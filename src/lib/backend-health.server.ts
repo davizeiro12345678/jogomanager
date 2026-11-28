@@ -20,7 +20,7 @@ export function selectBackendHealthEnvironment(
   // A partially configured Worker must fail closed, not borrow Node secrets.
   if (
     names.some(hasBinding) &&
-    (!hasBinding("SUPABASE_URL") || workerBindings.SUPABASE_URL !== nodeEnvironment.SUPABASE_URL)
+    (!hasBinding("SUPABASE_URL") || workerBindings["SUPABASE_URL"] !== nodeEnvironment["SUPABASE_URL"])
   ) {
     for (const name of names) delete selected[name];
   }
