@@ -1,6 +1,7 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
 import path from "node:path";
+import { verifyBrowserSupabaseBundle } from "./verify-production-supabase.mjs";
 
 const PROJECT_REF = "skycnsjbcqmsaejaairl";
 const SUPABASE_URL = "https://skycnsjbcqmsaejaairl.supabase.co";
@@ -68,7 +69,12 @@ export function stagingWorkerConfig(base, env) {
       throw new Error(`Unreviewed Worker configuration field: ${name}`);
     }
   }
-  if (typeof base.main !== "string" || !base.assets || base.assets.binding !== "ASSETS") {
+  if (
+    typeof base.main !== "string" ||
+    !base.assets ||
+    base.assets.binding !== "ASSETS" ||
+    base.assets.directory !== "../public"
+  ) {
     throw new Error("Expected the generated Nitro Worker and ASSETS binding.");
   }
   const config = Object.fromEntries(
@@ -109,6 +115,17 @@ if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.ar
       throw new Error("The staging configuration must be next to the generated configuration.");
     }
     const config = stagingWorkerConfig(JSON.parse(await readFile(source, "utf8")), process.env);
+    // Worker vars do not rewrite Vite's already compiled browser credentials.
+    // Verify the exact assets directory before emitting any staging configuration.
+    await verifyBrowserSupabaseBundle(
+      path.resolve(path.dirname(source), config.assets.directory, "assets"),
+      { url: config.vars.SUPABASE_URL, key: config.vars.SUPABASE_PUBLISHABLE_KEY },
+      {
+        expectedStripeKey: config.vars.VITE_PAYMENTS_CLIENT_TOKEN,
+        forbiddenProjectUrl: "https://lguqnwvsfeefxamzeyos.supabase.co",
+        environment: "staging",
+      },
+    );
     await writeFile(destination, `${JSON.stringify(config, null, 2)}\n`, {
       flag: "wx",
       mode: 0o600,
