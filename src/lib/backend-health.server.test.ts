@@ -225,8 +225,8 @@ describe("backend health credential isolation", () => {
       SUPABASE_URL: "https://staging.supabase.co",
       SUPABASE_PUBLISHABLE_KEY: "staging-public",
     });
-    expect(selected.SUPABASE_SERVICE_ROLE_KEY).toBeUndefined();
-    expect(selected.OTHER).toBe("preserved");
+    expect(selected["SUPABASE_SERVICE_ROLE_KEY"]).toBeUndefined();
+    expect(selected["OTHER"]).toBe("preserved");
     const fetcher = vi.fn().mockResolvedValue(Response.json({ external: {} }));
     const result = await checkBackendHealth(selected, fetcher);
     expect(result.failureStage).toBe("missing_service_role_key");
