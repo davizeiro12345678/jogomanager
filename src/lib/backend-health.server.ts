@@ -77,16 +77,42 @@ async function readProbeJson<T>(response: Response): Promise<T | null> {
   }
 }
 
+/** Accept a service origin, not a URL containing credentials or request paths.
+ * HTTP is supported only for local Supabase development on loopback.
+ */
+function backendOrigin(value: string | undefined): string | null {
+  if (!value) return null;
+  try {
+    const url = new URL(value);
+    const local = ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
+    if (
+      (url.protocol !== "https:" && !(url.protocol === "http:" && local)) ||
+      url.username ||
+      url.password ||
+      url.pathname !== "/" ||
+      url.search ||
+      url.hash
+    ) {
+      return null;
+    }
+    return url.origin;
+  } catch {
+    return null;
+  }
+}
+
 /** Check readiness without disclosing keys, URLs, provider responses or account data. */
 export async function checkBackendHealth(env: Environment, fetcher: typeof fetch = fetch) {
   const configured = Boolean(env["SUPABASE_URL"] && env["SUPABASE_PUBLISHABLE_KEY"]);
+  const origin = backendOrigin(env["SUPABASE_URL"]);
   let authReachable = false;
   let serverCredentialsValid = false;
   let databaseReachable = false;
   let failureStage = configured ? "auth_transport_error" : "missing_configuration";
-  if (configured) {
+  if (configured && !origin) failureStage = "invalid_backend_url";
+  if (configured && origin) {
     try {
-      const response = await fetcher(`${env["SUPABASE_URL"]}/auth/v1/settings`, {
+      const response = await fetcher(`${origin}/auth/v1/settings`, {
         headers: { apikey: env["SUPABASE_PUBLISHABLE_KEY"]! },
         signal: AbortSignal.timeout(5_000),
         cache: "no-store",
@@ -108,39 +134,35 @@ export async function checkBackendHealth(env: Environment, fetcher: typeof fetch
     }
   }
   const privateKey = env["SUPABASE_SERVICE_ROLE_KEY"];
-  if (configured && authReachable && privateKey) {
+  if (configured && origin && authReachable && privateKey) {
     const headers: Record<string, string> = { apikey: privateKey };
     // Legacy service-role keys are JWTs; current sb_secret_ keys use apikey only.
     if (privateKey.startsWith("eyJ")) headers["Authorization"] = `Bearer ${privateKey}`;
     try {
-      const response = await fetcher(
-        `${env["SUPABASE_URL"]}/auth/v1/admin/users?per_page=1&page=1`,
-        {
+      const response = await fetcher(`${origin}/auth/v1/admin/users?per_page=1&page=1`, {
+        headers,
+        signal: AbortSignal.timeout(5_000),
+        cache: "no-store",
+        redirect: PROBE_REDIRECT_MODE,
+      });
+      const payload = await readProbeJson<{ users?: unknown }>(response);
+      serverCredentialsValid = Boolean(payload && Array.isArray(payload.users));
+      failureStage =
+        response.status === 401 || response.status === 403
+          ? "admin_credentials_rejected"
+          : !response.ok || isRedirectHop(response)
+            ? "admin_upstream_http_error"
+            : serverCredentialsValid
+              ? "database_unreachable"
+              : "admin_invalid_response";
+      // Discard the admin response; never expose account records in this endpoint.
+      if (serverCredentialsValid) {
+        const database = await fetcher(`${origin}/rest/v1/competitions?select=id&limit=1`, {
           headers,
           signal: AbortSignal.timeout(5_000),
           cache: "no-store",
           redirect: PROBE_REDIRECT_MODE,
-        },
-      );
-      const payload = await readProbeJson<{ users?: unknown }>(response);
-      serverCredentialsValid = Boolean(payload && Array.isArray(payload.users));
-      failureStage =
-        !response.ok || isRedirectHop(response)
-          ? "admin_credentials_rejected"
-          : serverCredentialsValid
-            ? "database_unreachable"
-            : "admin_invalid_response";
-      // Discard the admin response; never expose account records in this endpoint.
-      if (serverCredentialsValid) {
-        const database = await fetcher(
-          `${env["SUPABASE_URL"]}/rest/v1/competitions?select=id&limit=1`,
-          {
-            headers,
-            signal: AbortSignal.timeout(5_000),
-            cache: "no-store",
-            redirect: PROBE_REDIRECT_MODE,
-          },
-        );
+        });
         databaseReachable = Array.isArray(await readProbeJson<unknown>(database));
         failureStage = databaseReachable ? "ready" : "database_unreachable";
       }

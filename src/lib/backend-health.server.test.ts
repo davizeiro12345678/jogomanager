@@ -57,6 +57,45 @@ describe("backend readiness", () => {
     expect(result.checks).toEqual({ auth: true, serverCredentials: false, database: false });
     expect(fetcher).toHaveBeenCalledTimes(2);
   });
+  it.each([429, 500, 503, 302])(
+    "does not misclassify admin upstream status %i as invalid credentials",
+    async (status) => {
+      const fetcher = vi
+        .fn()
+        .mockResolvedValueOnce(Response.json({ external: { email: true } }))
+        .mockResolvedValueOnce(new Response(null, { status }));
+      const result = await checkBackendHealth(env, fetcher);
+      expect(result.failureStage).toBe("admin_upstream_http_error");
+      expect(result.status).toBe("degraded");
+      expect(fetcher).toHaveBeenCalledTimes(2);
+    },
+  );
+  it.each([
+    "http://project.supabase.co",
+    "https://user:password@project.supabase.co",
+    "https://project.supabase.co/path",
+    "https://project.supabase.co/?unexpected=1",
+    "https://project.supabase.co/#fragment",
+  ])("does not transmit credentials to invalid backend origin %s", async (url) => {
+    const fetcher = vi.fn();
+    const result = await checkBackendHealth({ ...env, SUPABASE_URL: url }, fetcher);
+    expect(result.failureStage).toBe("invalid_backend_url");
+    expect(result.status).toBe("degraded");
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+  it.each(["https://project.supabase.co/", "http://127.0.0.1:54321"])(
+    "normalizes a valid backend origin %s",
+    async (url) => {
+      const fetcher = vi
+        .fn()
+        .mockResolvedValueOnce(Response.json({ external: {} }))
+        .mockResolvedValueOnce(Response.json({ users: [] }))
+        .mockResolvedValueOnce(Response.json([]));
+      const result = await checkBackendHealth({ ...env, SUPABASE_URL: url }, fetcher);
+      expect(result.status).toBe("ready");
+      expect(fetcher.mock.calls[0]![0]).toBe(new URL(url).origin + "/auth/v1/settings");
+    },
+  );
   it("requires the migrated database and does not disclose admin account data", async () => {
     const fetcher = vi
       .fn()
