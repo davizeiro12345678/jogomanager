@@ -23,6 +23,7 @@
     "test:stress": "vitest run src/game/sim.stress.test.ts --pool=forks --maxWorkers=1",
     "lint": "eslint . --max-warnings=0",
     "format": "prettier --write .",
+    "cloudflare:staging:build": "node scripts/cloudflare-staging-build.mjs",
     "cloudflare:build": "node scripts/cloudflare-deploy.mjs build",
     "cloudflare:check": "node scripts/cloudflare-deploy.mjs check",
     "cloudflare:deploy": "node scripts/cloudflare-deploy.mjs deploy",

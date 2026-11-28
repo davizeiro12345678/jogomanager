@@ -41,7 +41,7 @@ jobs:
       - run: node --test cloudflare/sportsdb-importer/api-quota.test.mjs cloudflare/sportsdb-importer/public-rate-limit.test.mjs cloudflare/sportsdb-importer/worker-security.test.mjs
       - run: node --test scripts/database-growth-snapshot.test.mjs
       - name: Verify production Supabase deployment guard
-        run: node --test scripts/verify-production-supabase.test.mjs scripts/cloudflare-staging-config.test.mjs scripts/prepare-bundle-baseline-compat.test.mjs
+        run: node --test scripts/verify-production-supabase.test.mjs scripts/cloudflare-staging-config.test.mjs scripts/cloudflare-staging-build.test.mjs scripts/prepare-bundle-baseline-compat.test.mjs
       - name: Verify protected deployment provenance and dependency release age
         run: node --test scripts/verify-cloudflare-deploy-provenance.test.mjs scripts/verify-security-scan-ci-pins.test.mjs
       - name: Compile read-only VPS catalog gateway
@@ -68,6 +68,24 @@ jobs:
           path: worker-startup-graph.json
           if-no-files-found: warn
       - run: npm run bundle:check
+
+  staging-package:
+    name: Compile and verify isolated staging package
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run cloudflare:staging:build
+        env:
+          VITE_SUPABASE_URL: https://skycnsjbcqmsaejaairl.supabase.co
+          VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_fixture
+          VITE_PAYMENTS_CLIENT_TOKEN: pk_test_fixture
+      - run: test ! -e .wrangler/deploy/config.json
 
   bundle-impact:
     name: Critical startup bundle comparison
