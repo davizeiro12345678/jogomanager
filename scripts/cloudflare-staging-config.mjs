@@ -70,10 +70,11 @@ export function stagingWorkerConfig(base, env) {
     }
   }
   if (
-    typeof base.main !== "string" ||
+    base.main !== "index.mjs" ||
     !base.assets ||
     base.assets.binding !== "ASSETS" ||
-    base.assets.directory !== "../public"
+    base.assets.directory !== "../public" ||
+    Object.keys(base.assets).some((name) => !["binding", "directory"].includes(name))
   ) {
     throw new Error("Expected the generated Nitro Worker and ASSETS binding.");
   }

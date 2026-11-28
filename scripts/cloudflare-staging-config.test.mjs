@@ -147,3 +147,15 @@ test("rejects asset directory redirection away from the generated public folder"
     stagingWorkerConfig({ ...base, assets: { ...base.assets, directory: "../../other" } }, env),
   );
 });
+
+test("rejects a Worker entrypoint outside the exact Nitro package", () => {
+  for (const main of ["../production/server/index.mjs", "/tmp/index.mjs", "other.mjs", ""]) {
+    assert.throws(() => stagingWorkerConfig({ ...base, main }, env));
+  }
+});
+
+test("rejects unreviewed nested asset routing options", () => {
+  assert.throws(() =>
+    stagingWorkerConfig({ ...base, assets: { ...base.assets, run_worker_first: true } }, env),
+  );
+});
