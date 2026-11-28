@@ -1,6 +1,7 @@
-import type { AppDb } from "@/lib/app-db";
 import type Stripe from "stripe";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { createSupabaseFetch } from "@/integrations/supabase/api-fetch";
+import type { AppDb } from "@/lib/app-db";
 import type { Database } from "@/integrations/supabase/types";
 import { assertCheckoutProductAllowed } from "@/lib/entitlement-contract";
 
@@ -49,23 +50,27 @@ type ProductRow = {
   sale_ends_at?: string | null;
 };
 
-let serviceSupabase: SupabaseClient<Database> | null = null;
-
 /**
  * Private catalog fields are available only to the payment server. Public
  * product cards use explicit column grants and never see Stripe lookup keys or
  * fulfillment contents.
  */
+let serviceConnection: { url: string; key: string; client: AppDb } | undefined;
+
 export function getStoreServiceSupabase(): AppDb {
-  if (!serviceSupabase) {
-    const url = process.env["SUPABASE_URL"];
-    const serviceRole = process.env["SUPABASE_SERVICE_ROLE_KEY"];
-    if (!url || !serviceRole) {
-      throw new Error("SUPABASE_URL e SUPABASE_SERVICE_ROLE_KEY são obrigatórios para pagamentos.");
-    }
-    serviceSupabase = createClient<Database>(url, serviceRole);
+  const url = process.env["SUPABASE_URL"];
+  const key = process.env["SUPABASE_SERVICE_ROLE_KEY"];
+  if (!url || !key) {
+    throw new Error("SUPABASE_URL e SUPABASE_SERVICE_ROLE_KEY são obrigatórios para pagamentos.");
   }
-  return serviceSupabase;
+  if (serviceConnection?.url === url && serviceConnection.key === key)
+    return serviceConnection.client;
+  const client = createClient<Database>(url, key, {
+    global: { fetch: createSupabaseFetch(key) },
+    auth: { storage: undefined, persistSession: false, autoRefreshToken: false },
+  });
+  serviceConnection = { url, key, client };
+  return client;
 }
 
 export function assertStoreProductKey(value: unknown): asserts value is string {

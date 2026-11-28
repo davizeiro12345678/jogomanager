@@ -1,9 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import {
-  checkBackendHealth,
-  requestCloudflareBindings,
-  selectBackendHealthEnvironment,
-} from "./backend-health.server";
+import { selectSupabaseRuntimeEnvironment } from "@/integrations/supabase/runtime-environment.server";
+import { checkBackendHealth, requestCloudflareBindings } from "./backend-health.server";
 
 const env = {
   SUPABASE_URL: "https://project.supabase.co",
@@ -180,7 +177,7 @@ describe("request-scoped Cloudflare health bindings", () => {
       value: { name: "cloudflare", cloudflare: { env } },
     });
     expect(requestCloudflareBindings(request)).toBe(env);
-    expect(selectBackendHealthEnvironment({}, requestCloudflareBindings(request))).toEqual(env);
+    expect(selectSupabaseRuntimeEnvironment({}, requestCloudflareBindings(request))).toEqual(env);
   });
 
   it("accepts adapter-attached Cloudflare env when Nitro omits runtime.name", () => {
@@ -209,7 +206,7 @@ describe("request-scoped Cloudflare health bindings", () => {
 
 describe("backend health runtime environment", () => {
   it("reads native Worker bindings when process.env lacks the backend keys", () => {
-    const selected = selectBackendHealthEnvironment(
+    const selected = selectSupabaseRuntimeEnvironment(
       {},
       {
         SUPABASE_URL: "https://isolated.supabase.co",
@@ -231,9 +228,9 @@ describe("backend health runtime environment", () => {
       SUPABASE_PUBLISHABLE_KEY: "node-public",
       SUPABASE_SERVICE_ROLE_KEY: "node-secret",
     };
-    expect(selectBackendHealthEnvironment(nodeEnvironment)).toBe(nodeEnvironment);
+    expect(selectSupabaseRuntimeEnvironment(nodeEnvironment)).toBe(nodeEnvironment);
     expect(
-      selectBackendHealthEnvironment(nodeEnvironment, {
+      selectSupabaseRuntimeEnvironment(nodeEnvironment, {
         SUPABASE_URL: "",
         SUPABASE_PUBLISHABLE_KEY: null,
         SUPABASE_SERVICE_ROLE_KEY: 42,
@@ -242,7 +239,7 @@ describe("backend health runtime environment", () => {
   });
 
   it("prefers Worker over stale Node process.env only for explicit health keys", () => {
-    const selected = selectBackendHealthEnvironment(
+    const selected = selectSupabaseRuntimeEnvironment(
       { SUPABASE_URL: "https://wrong.supabase.co", OTHER: "unmodified" },
       { SUPABASE_URL: "https://correct.supabase.co", OTHER: "do-not-overwrite" },
     );
@@ -260,7 +257,7 @@ describe("backend health credential isolation", () => {
   };
 
   it("never inherits private credentials across Supabase projects", async () => {
-    const selected = selectBackendHealthEnvironment(production, {
+    const selected = selectSupabaseRuntimeEnvironment(production, {
       SUPABASE_URL: "https://staging.supabase.co",
       SUPABASE_PUBLISHABLE_KEY: "staging-public",
     });
@@ -275,16 +272,17 @@ describe("backend health credential isolation", () => {
 
   it("does not inherit a public key across Supabase projects", () => {
     expect(
-      selectBackendHealthEnvironment(production, {
+      selectSupabaseRuntimeEnvironment(production, {
         SUPABASE_URL: "https://staging.supabase.co",
       }),
     ).toEqual({ SUPABASE_URL: "https://staging.supabase.co", OTHER: "preserved" });
   });
 
   it("rejects orphan Worker credentials without an explicit Worker URL", async () => {
-    const selected = selectBackendHealthEnvironment(production, {
+    const selected = selectSupabaseRuntimeEnvironment(production, {
       SUPABASE_SERVICE_ROLE_KEY: "unknown-project-private",
     });
+    expect(selected).toEqual({ OTHER: "preserved" });
     const fetcher = vi.fn();
     expect((await checkBackendHealth(selected, fetcher)).failureStage).toBe(
       "missing_configuration",
@@ -294,7 +292,7 @@ describe("backend health credential isolation", () => {
 
   it("keeps Node fallback when the Worker explicitly identifies the same project", () => {
     expect(
-      selectBackendHealthEnvironment(production, {
+      selectSupabaseRuntimeEnvironment(production, {
         SUPABASE_URL: production.SUPABASE_URL,
         SUPABASE_PUBLISHABLE_KEY: "replacement-public",
       }),

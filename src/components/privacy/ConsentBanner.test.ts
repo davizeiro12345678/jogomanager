@@ -43,8 +43,9 @@ it.each([false, true])(
       decidedAt: "2026-10-20T00:00:00Z",
     });
     const styles: { nonce?: string; textContent?: string }[] = [];
+    const localStorage = { getItem: (key: string) => (key === "pfm-consent-v1" ? stored : null) };
     runInNewContext(CONSENT_VISIBILITY_SCRIPT, {
-      localStorage: { getItem: () => stored },
+      localStorage,
       document: {
         readyState: "loading",
         currentScript: { nonce: "page-nonce" },

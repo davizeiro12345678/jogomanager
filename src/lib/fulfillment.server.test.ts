@@ -1,8 +1,30 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
-import { assertStoreProductKey, parseStoreProductContents } from "./store-products.server";
+import {
+  assertStoreProductKey,
+  getStoreServiceSupabase,
+  parseStoreProductContents,
+} from "./store-products.server";
 
 describe("server store-product contract", () => {
+  it("uses a modern Supabase secret as an API key for server catalog queries", async () => {
+    const secret = "sb_secret_catalog_fixture";
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(Response.json([]));
+    vi.stubEnv("SUPABASE_URL", "https://catalog.supabase.invalid");
+    vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", secret);
+    vi.stubGlobal("fetch", fetcher);
+    try {
+      const { error } = await getStoreServiceSupabase().from("store_products").select("key");
+      expect(error).toBeNull();
+      const headers = new Headers(fetcher.mock.calls[0]?.[1]?.headers);
+      expect(headers.get("apikey")).toBe(secret);
+      expect(headers.get("authorization")).toBeNull();
+    } finally {
+      vi.unstubAllGlobals();
+      vi.unstubAllEnvs();
+    }
+  });
+
   it("normaliza conteúdos completos e deduplica temas repetidos", () => {
     expect(
       parseStoreProductContents({

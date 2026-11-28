@@ -16,7 +16,8 @@ const DEFAULT: ConsentState = { analytics: false, telemetry: false, decidedAt: n
 // the trusted head script carries its CSP nonce onto the generated style.
 // HeadContent replays scripts after hydration, when this parser-only rule must
 // stay removed so a later reset/remount can show the question normally.
-export const CONSENT_VISIBILITY_SCRIPT = `(function(){if(document.readyState!=="loading")return;try{var c=JSON.parse(localStorage.getItem(${JSON.stringify(KEY)})||"null");if(c&&typeof c.decidedAt==="string"&&Number.isFinite(Date.parse(c.decidedAt))){var s=document.createElement("style");s.id="pfm-consent-bootstrap";s.nonce=document.currentScript?.nonce||"";s.textContent="[data-pfm-consent-banner]{display:none!important}";document.head.appendChild(s)}}catch{}})();`;
+// Keep the script literal and the storage key in sync with readConsent.
+export const CONSENT_VISIBILITY_SCRIPT = `(function(){if(document.readyState!=="loading")return;try{var c=JSON.parse(localStorage.getItem("pfm-consent-v1")||"null");if(c&&typeof c.decidedAt==="string"&&Number.isFinite(Date.parse(c.decidedAt))){var s=document.createElement("style");s.id="pfm-consent-bootstrap";s.nonce=document.currentScript?.nonce||"";s.textContent="[data-pfm-consent-banner]{display:none!important}";document.head.appendChild(s)}}catch{}})();`;
 
 export function readConsent(): ConsentState {
   if (typeof window === "undefined") return DEFAULT;

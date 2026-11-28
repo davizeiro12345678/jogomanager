@@ -1,35 +1,4 @@
-type Environment = Record<string, string | undefined>;
-
-/**
- * Read the three health-check dependencies from native Cloudflare Worker
- * bindings when available. Nitro/Node previews may expose only process.env.
- * Never copy arbitrary Worker bindings into a public response or global state.
- */
-export function selectBackendHealthEnvironment(
-  nodeEnvironment: Environment,
-  workerBindings?: Record<string, unknown>,
-): Environment {
-  if (!workerBindings) return nodeEnvironment;
-  const selected = { ...nodeEnvironment };
-  const names = ["SUPABASE_URL", "SUPABASE_PUBLISHABLE_KEY", "SUPABASE_SERVICE_ROLE_KEY"] as const;
-  const hasBinding = (name: (typeof names)[number]) => {
-    const value = workerBindings[name];
-    return typeof value === "string" && value.length > 0;
-  };
-  // Never inherit credentials from a different (or unidentified) project.
-  // A partially configured Worker must fail closed, not borrow Node secrets.
-  if (
-    names.some(hasBinding) &&
-    (!hasBinding("SUPABASE_URL") ||
-      workerBindings["SUPABASE_URL"] !== nodeEnvironment["SUPABASE_URL"])
-  ) {
-    for (const name of names) delete selected[name];
-  }
-  for (const name of names) {
-    if (hasBinding(name)) selected[name] = workerBindings[name] as string;
-  }
-  return selected;
-}
+import type { SupabaseRuntimeEnvironment } from "@/integrations/supabase/runtime-environment.server";
 
 /** Recover adapter-attached bindings from the *current* request only.
  * Nitro may attach runtime.cloudflare to the Request even when the
@@ -102,7 +71,10 @@ function backendOrigin(value: string | undefined): string | null {
 }
 
 /** Check readiness without disclosing keys, URLs, provider responses or account data. */
-export async function checkBackendHealth(env: Environment, fetcher: typeof fetch = fetch) {
+export async function checkBackendHealth(
+  env: SupabaseRuntimeEnvironment,
+  fetcher: typeof fetch = fetch,
+) {
   const configured = Boolean(env["SUPABASE_URL"] && env["SUPABASE_PUBLISHABLE_KEY"]);
   const origin = backendOrigin(env["SUPABASE_URL"]);
   let authReachable = false;
