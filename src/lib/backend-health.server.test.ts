@@ -211,3 +211,54 @@ describe("backend health runtime environment", () => {
     expect(selected["OTHER"]).toBe("unmodified");
   });
 });
+
+describe("backend health credential isolation", () => {
+  const production = {
+    SUPABASE_URL: "https://production.supabase.co",
+    SUPABASE_PUBLISHABLE_KEY: "production-public",
+    SUPABASE_SERVICE_ROLE_KEY: "production-private",
+    OTHER: "preserved",
+  };
+
+  it("never inherits private credentials across Supabase projects", async () => {
+    const selected = selectBackendHealthEnvironment(production, {
+      SUPABASE_URL: "https://staging.supabase.co",
+      SUPABASE_PUBLISHABLE_KEY: "staging-public",
+    });
+    expect(selected.SUPABASE_SERVICE_ROLE_KEY).toBeUndefined();
+    expect(selected.OTHER).toBe("preserved");
+    const fetcher = vi.fn().mockResolvedValue(Response.json({ external: {} }));
+    const result = await checkBackendHealth(selected, fetcher);
+    expect(result.failureStage).toBe("missing_service_role_key");
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    expect(JSON.stringify(fetcher.mock.calls)).not.toContain("production-private");
+  });
+
+  it("does not inherit a public key across Supabase projects", () => {
+    expect(
+      selectBackendHealthEnvironment(production, {
+        SUPABASE_URL: "https://staging.supabase.co",
+      }),
+    ).toEqual({ SUPABASE_URL: "https://staging.supabase.co", OTHER: "preserved" });
+  });
+
+  it("rejects orphan Worker credentials without an explicit Worker URL", async () => {
+    const selected = selectBackendHealthEnvironment(production, {
+      SUPABASE_SERVICE_ROLE_KEY: "unknown-project-private",
+    });
+    const fetcher = vi.fn();
+    expect((await checkBackendHealth(selected, fetcher)).failureStage).toBe(
+      "missing_configuration",
+    );
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+
+  it("keeps Node fallback when the Worker explicitly identifies the same project", () => {
+    expect(
+      selectBackendHealthEnvironment(production, {
+        SUPABASE_URL: production.SUPABASE_URL,
+        SUPABASE_PUBLISHABLE_KEY: "replacement-public",
+      }),
+    ).toEqual({ ...production, SUPABASE_PUBLISHABLE_KEY: "replacement-public" });
+  });
+});

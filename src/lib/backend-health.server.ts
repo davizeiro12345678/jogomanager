@@ -11,13 +11,21 @@ export function selectBackendHealthEnvironment(
 ): Environment {
   if (!workerBindings) return nodeEnvironment;
   const selected = { ...nodeEnvironment };
-  for (const name of [
-    "SUPABASE_URL",
-    "SUPABASE_PUBLISHABLE_KEY",
-    "SUPABASE_SERVICE_ROLE_KEY",
-  ] as const) {
-    const binding = workerBindings[name];
-    if (typeof binding === "string" && binding.length > 0) selected[name] = binding;
+  const names = ["SUPABASE_URL", "SUPABASE_PUBLISHABLE_KEY", "SUPABASE_SERVICE_ROLE_KEY"] as const;
+  const hasBinding = (name: (typeof names)[number]) => {
+    const value = workerBindings[name];
+    return typeof value === "string" && value.length > 0;
+  };
+  // Never inherit credentials from a different (or unidentified) project.
+  // A partially configured Worker must fail closed, not borrow Node secrets.
+  if (
+    names.some(hasBinding) &&
+    (!hasBinding("SUPABASE_URL") || workerBindings.SUPABASE_URL !== nodeEnvironment.SUPABASE_URL)
+  ) {
+    for (const name of names) delete selected[name];
+  }
+  for (const name of names) {
+    if (hasBinding(name)) selected[name] = workerBindings[name] as string;
   }
   return selected;
 }
