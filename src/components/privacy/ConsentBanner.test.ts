@@ -75,3 +75,10 @@ it.each(["interactive", "complete"])(
     expect(styles).toHaveLength(0);
   },
 );
+
+it("disables both consent decisions in SSR until the client can persist them", () => {
+  const html = renderToStaticMarkup(createElement(ConsentBanner));
+  const buttons = html.match(/<button\b[^>]*>/g) ?? [];
+  expect(buttons).toHaveLength(2);
+  for (const button of buttons) expect(button).toMatch(/\bdisabled(?:=""|(?=\s|>))/);
+});
