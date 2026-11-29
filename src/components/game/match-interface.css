@@ -356,6 +356,16 @@ body:has(#conteudo > .quick-match) {
   color: var(--match-muted);
   font-size: 0.75rem;
 }
+.match-quick-runtime-warning {
+  max-width: 24rem;
+  padding: 6px 8px;
+  border-top: 1px solid #e0b05c;
+  background: #35270f;
+  color: #ffe5a3;
+  font-size: 0.75rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
 .match-quick-transport {
   position: absolute;
   z-index: var(--career-z-match-transport, 20);

@@ -113,6 +113,10 @@ export default function QuickLive({
     matchHeading.current?.focus({ preventScroll: true });
   }, []);
   const [snap, setSnap] = useState<Snap>(() => snapshot(sim));
+  const [runtimeWarning, setRuntimeWarning] = useState<{
+    view: WorkerMatchView;
+    message: string;
+  } | null>(null);
   const controllerRef = useRef<LiveMatchController | null>(null);
 
   const speedRef = useRef(speed);
@@ -181,6 +185,7 @@ export default function QuickLive({
         setSnap(snapshot(view));
         setDone(true);
       },
+      onError: (message) => setRuntimeWarning({ view: sim, message }),
     });
     controllerRef.current = controller;
     const onVisibility = () => controller.pause(document.hidden || pausedRef.current);
@@ -294,6 +299,11 @@ export default function QuickLive({
               {t("match.possession")} {snap.poss[1]}%
             </span>
           </div>
+          {runtimeWarning?.view === sim ? (
+            <p role="alert" className="match-quick-runtime-warning">
+              {runtimeWarning.message}
+            </p>
+          ) : null}
         </div>
       </div>
 

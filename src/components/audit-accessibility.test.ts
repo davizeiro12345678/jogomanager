@@ -42,6 +42,12 @@ describe("audit regression guards", () => {
     expect(started.match(/<main\b/g)).toHaveLength(2);
     expect(quickLive).not.toMatch(/<main\b/);
   });
+  it("exposes quick-match controller warnings as accessible alerts without the deferred toaster", () => {
+    expect(quickLive).toMatch(/onError:\s*\(message\)\s*=>\s*setRuntimeWarning\(/);
+    expect(quickLive).toMatch(
+      /<p role="alert" className="match-quick-runtime-warning">\s*\{runtimeWarning.message\}/,
+    );
+  });
   it("explains which multiplayer mode is actually available without advertising unvalidated 2x2", () => {
     expect(multiplayer).toContain("copy.title");
     expect(multiplayer).toContain("copy.oneAvailable");
