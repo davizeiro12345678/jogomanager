@@ -16,7 +16,7 @@ import { LiveSnapshotEncoder } from "./live-transport";
 import { reportSilent } from "../lib/report-silent";
 import { SequentialWorkerQueue } from "./sequential-worker-queue";
 
-const { validMatchCommand } = await import("./match-command-validation");
+import { validMatchCommand } from "./match-command-validation";
 
 let live: MatchSim | null = null;
 let timer: ReturnType<typeof setInterval> | null = null;
@@ -56,10 +56,24 @@ function recoveryState() {
   }
   return { checkpointSeq, ticks: recoveryTicks.map((tick) => [...tick] as [number, number]) };
 }
-const telemetryModule = isLiveTelemetryWorker((self as unknown as { name?: unknown }).name)
-  ? await import("./snapshot-telemetry")
+// Do not suspend module evaluation before onmessage is registered: a browser
+// can dispatch the initial startLive while a top-level await is pending.
+let telemetryModule: typeof import("./snapshot-telemetry") | null = null;
+let snapshotTelemetry: import("./snapshot-telemetry").SnapshotTelemetryTracker | undefined;
+const telemetryReady = isLiveTelemetryWorker((self as unknown as { name?: unknown }).name)
+  ? import("./snapshot-telemetry")
+      .then((module) => {
+        telemetryModule = module;
+        snapshotTelemetry = module.createSnapshotTelemetryTracker();
+      })
+      .catch((error: unknown) => {
+        reportSilent("match-worker", error, {
+          class: "degradation",
+          code: "telemetry-init-failed",
+          phase: "startup",
+        });
+      })
   : null;
-const snapshotTelemetry = telemetryModule?.createSnapshotTelemetryTracker();
 let telemetryMarkCount = 0;
 
 function post(message: unknown) {
@@ -265,6 +279,7 @@ async function startLive(message: Extract<LiveWorkerRequest, { type: "startLive"
 }
 
 async function handleMessage(message: LiveWorkerRequest) {
+  if (telemetryReady) await telemetryReady;
   // Admission can precede execution by optional WASM initialization. Expired
   // controls are refused before changing the match or its recovery journal.
   if ("expiresAt" in message && Date.now() >= message.expiresAt) {
