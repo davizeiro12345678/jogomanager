@@ -6,6 +6,7 @@ const shell = readFileSync(new URL("./game/GameShell.tsx", import.meta.url), "ut
 const multiplayer = readFileSync(new URL("../pages/multiplayer.tsx", import.meta.url), "utf8");
 const pending = readFileSync(new URL("./RoutePending.tsx", import.meta.url), "utf8");
 const store = readFileSync(new URL("../pages/loja.tsx", import.meta.url), "utf8");
+const products = readFileSync(new URL("../pages/produtos.tsx", import.meta.url), "utf8");
 const quickMatch = readFileSync(new URL("./game/QuickMatchPage.tsx", import.meta.url), "utf8");
 const quickLive = readFileSync(new URL("./game/QuickLive.tsx", import.meta.url), "utf8");
 const managerArticle = readFileSync(
@@ -33,6 +34,11 @@ describe("audit regression guards", () => {
     expect(store).toContain('<main className="store-stage min-h-dvh px-4 py-6">');
     expect(store.split("<main ").length - 1).toBe(1);
     expect(store.split("</main>").length - 1).toBe(1);
+  });
+  it("exposes exactly one main landmark in the public product catalogue", () => {
+    expect(products).toContain('<main className="pitch-bg min-h-dvh">');
+    expect(products.match(/<main\b/g)).toHaveLength(1);
+    expect(products.match(/<\/main>/g)).toHaveLength(1);
   });
   it("keeps one main landmark across selection, loading and live quick match", () => {
     const started = quickMatch.split("if (started) {")[1] ?? "";

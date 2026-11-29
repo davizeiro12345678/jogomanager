@@ -119,7 +119,7 @@ export function ProdutosPage() {
     : "coins";
 
   return (
-    <div className="pitch-bg min-h-dvh">
+    <main className="pitch-bg min-h-dvh">
       <PaymentTestModeBanner />
       <div className="mx-auto max-w-6xl px-4 py-14">
         <p className="font-display text-xs uppercase tracking-[0.4em] text-primary">Loja oficial</p>
@@ -314,6 +314,6 @@ export function ProdutosPage() {
 
         <PublicLinks exclude={PATH} />
       </div>
-    </div>
+    </main>
   );
 }
