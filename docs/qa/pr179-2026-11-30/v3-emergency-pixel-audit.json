@@ -1,0 +1,63 @@
+{
+  "base": "9d0ced5a66a58ebfca9f7b8480a6d6d70b211f56",
+  "code": "aa223677081b14744617d8c0fa097a20d13ccb2c",
+  "tests": {
+    "red": 2,
+    "green": 44,
+    "suites": 6,
+    "ts": true,
+    "lint": true
+  },
+  "baseline": {
+    "stage": 8,
+    "canvas": [
+      1001,
+      570
+    ],
+    "rafCount": 47,
+    "rafMedian": 416.6,
+    "rafP95": 1516.7,
+    "rafMax": 2866.5,
+    "fps": 2.1119571976733686,
+    "drawSamples": 36,
+    "p95": 862.2,
+    "p99": 1744.9,
+    "draws": 113.91666666666667,
+    "triangles": 109721.11111111111,
+    "elapsedMs": 25299.8
+  },
+  "candidate": {
+    "stage": 8,
+    "canvas": [
+      759,
+      432
+    ],
+    "rafCount": 41,
+    "rafMedian": 449.9,
+    "rafP95": 1633.3,
+    "rafMax": 3016.5,
+    "fps": 2.0668630186566217,
+    "drawSamples": 32,
+    "p95": 1141.9,
+    "p99": 1603.4,
+    "draws": 113.0625,
+    "triangles": 109057.75,
+    "elapsedMs": 25406.7
+  },
+  "both": {
+    "renderer": "SwiftShader",
+    "scenario": "static kickoff, v3 compat, medium adaptive true",
+    "exceptions": 0,
+    "networkFailures": 0,
+    "http404": "/favicon.ico",
+    "complete": false
+  },
+  "decision": "HOLD; pixel workload reduced but FPS gain unproven, stage changes and software renderer; no force update after concurrent branch advance",
+  "evidence": {
+    "root": "/home/jmadmin/pr179-v3-cpu-GayxEX/emergency-qa",
+    "compactSheetSha256": "4f6dd8d735aa60a72a92d2feca55356814357835af0c88251d9b94b7b567b7c4",
+    "clip0Sha256": "6bad63d01754c3cc36d4f7653bd4c9e3654dac4e7ba565420a04ae728bacce27",
+    "clip1Sha256": "a6bd01debadbbb459dc61bb261b575dda1bd5c2465c06959c226edb75c96ccc4",
+    "clips": "128x72 VP8 re-encoded excerpts from prior genuine canvas recordings, 8 decoded frames each, no audio"
+  }
+}
