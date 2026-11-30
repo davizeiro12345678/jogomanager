@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { I18nContext } from "@/i18n/context";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it } from "vitest";
@@ -81,4 +83,25 @@ it("disables both consent decisions in SSR until the client can persist them", (
   const buttons = html.match(/<button\b[^>]*>/g) ?? [];
   expect(buttons).toHaveLength(2);
   for (const button of buttons) expect(button).toMatch(/\bdisabled(?:=""|(?=\s|>))/);
+});
+
+it.each([
+  ["en", "Privacy", "Accept", "Essential only"],
+  ["es", "Privacidad", "Aceptar", "Solo lo esencial"],
+] as const)("renders the consent prompt in %s", (lang, label, accept, essential) => {
+  const value = { lang, setLang: () => undefined, t: (key: string) => key, dir: "ltr" as const };
+  const html = renderToStaticMarkup(
+    createElement(I18nContext.Provider, { value }, createElement(ConsentBanner)),
+  );
+  expect(html).toContain('aria-label="' + label + '"');
+  expect(html).toContain(">" + accept + "</button>");
+  expect(html).toContain(">" + essential + "</button>");
+});
+
+it("keeps the mobile consent banner in normal flow, ahead of game content", () => {
+  const html = renderToStaticMarkup(createElement(ConsentBanner));
+  expect(html).toMatch(/class="relative [^"]*sm:fixed/);
+  expect(html).not.toMatch(/class="[^"]*\s+fixed\s/);
+  const root = readFileSync(new URL("../RootLayout.tsx", import.meta.url), "utf8");
+  expect(root.indexOf("<ConsentBanner />")).toBeLessThan(root.indexOf("<Outlet />"));
 });
