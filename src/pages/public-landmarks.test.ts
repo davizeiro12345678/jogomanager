@@ -25,3 +25,17 @@ describe("public page main landmarks", () => {
     });
   }
 });
+
+describe("profile empty state accessibility", () => {
+  it("renders a main landmark when there is no saved career", () => {
+    const source = readFileSync(new URL("./perfil.tsx", import.meta.url), "utf8");
+    const start = source.indexOf("  if (!career)\n    return (");
+    const end = source.indexOf("\n\n  const club =", start);
+    expect(start).toBeGreaterThanOrEqual(0);
+    expect(end).toBeGreaterThan(start);
+    const emptyState = source.slice(start, end);
+    expect(emptyState).toMatch(/return \(\s*<main\b/);
+    expect(emptyState).toMatch(/<\/main>\s*\);\s*$/);
+    expect((emptyState.match(/<main\b/g) ?? []).length).toBe(1);
+  });
+});
