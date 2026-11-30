@@ -1,4 +1,5 @@
-import { createFileRoute, lazyRouteComponent } from "@tanstack/react-router";
+import { lazyPage } from "@/lib/lazy-page";
+import { createFileRoute } from "@tanstack/react-router";
 
 export const Route = createFileRoute("/compras")({
   ssr: false,
@@ -27,5 +28,5 @@ export const Route = createFileRoute("/compras")({
   // Browser-only page: keep its dependencies out of SSR Worker initialization.
   component: import.meta.env.SSR
     ? () => null
-    : lazyRouteComponent(() => import("@/pages/compras"), "ComprasPage"),
+    : lazyPage(() => import("@/pages/compras"), "ComprasPage"),
 });

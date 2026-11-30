@@ -1,9 +1,10 @@
+import { lazyPage } from "@/lib/lazy-page";
 /**
  * Coletiva de imprensa jogável: antes do jogo, 5 perguntas da imprensa e 3
  * tons de resposta. Cada resposta mexe com moral, diretoria, torcida e
  * pressão — e a manchete do dia seguinte nasce do seu tom.
  */
-import { createFileRoute, lazyRouteComponent } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 
 export const Route = createFileRoute("/coletiva")({
   ssr: false,
@@ -23,5 +24,5 @@ export const Route = createFileRoute("/coletiva")({
   // Keep the browser's module graph out of the SSR Worker build.
   component: import.meta.env.SSR
     ? () => null
-    : lazyRouteComponent(() => import("@/pages/coletiva"), "PressPage"),
+    : lazyPage(() => import("@/pages/coletiva"), "PressPage"),
 });

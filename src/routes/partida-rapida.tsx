@@ -1,4 +1,5 @@
-import { createFileRoute, lazyRouteComponent } from "@tanstack/react-router";
+import { lazyPage } from "@/lib/lazy-page";
+import { createFileRoute } from "@tanstack/react-router";
 import { canonical, noindexMeta, seoMeta } from "@/lib/seo";
 
 export const Route = createFileRoute("/partida-rapida")({
@@ -17,5 +18,5 @@ export const Route = createFileRoute("/partida-rapida")({
     links: canonical("/partida-rapida"),
   }),
   // Preserve server-rendered selection/SEO; load the page only for this route.
-  component: lazyRouteComponent(() => import("@/components/game/QuickMatchPage"), "QuickMatchPage"),
+  component: lazyPage(() => import("@/components/game/QuickMatchPage"), "QuickMatchPage"),
 });

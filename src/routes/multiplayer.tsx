@@ -1,4 +1,5 @@
-import { createFileRoute, lazyRouteComponent } from "@tanstack/react-router";
+import { lazyPage } from "@/lib/lazy-page";
+import { createFileRoute } from "@tanstack/react-router";
 
 import { loadGamePageHead } from "@/lib/load-game-page-head";
 
@@ -9,5 +10,5 @@ export const Route = createFileRoute("/multiplayer")({
   // The route never SSRs. Exclude its heavy client graph from the Worker build.
   component: import.meta.env.SSR
     ? () => null
-    : lazyRouteComponent(() => import("@/pages/multiplayer"), "MultiplayerPage"),
+    : lazyPage(() => import("@/pages/multiplayer"), "MultiplayerPage"),
 });

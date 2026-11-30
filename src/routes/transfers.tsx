@@ -1,6 +1,7 @@
+import { lazyPage } from "@/lib/lazy-page";
 import { loadGamePageHead } from "@/lib/load-game-page-head";
 
-import { createFileRoute, lazyRouteComponent } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 
 export const Route = createFileRoute("/transfers")({
   ssr: false,
@@ -8,5 +9,5 @@ export const Route = createFileRoute("/transfers")({
   // Keep the browser's module graph out of the SSR Worker build.
   component: import.meta.env.SSR
     ? () => null
-    : lazyRouteComponent(() => import("@/pages/transfers"), "TransfersPage"),
+    : lazyPage(() => import("@/pages/transfers"), "TransfersPage"),
 });

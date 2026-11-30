@@ -1,4 +1,5 @@
-import { createFileRoute, lazyRouteComponent } from "@tanstack/react-router";
+import { lazyPage } from "@/lib/lazy-page";
+import { createFileRoute } from "@tanstack/react-router";
 
 function validIntent(value: unknown): value is string {
   return typeof value === "string" && /^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(value);
@@ -18,5 +19,5 @@ export const Route = createFileRoute("/checkout/claim")({
   // Preserve validated route search, but do not bundle its browser UI into SSR.
   component: import.meta.env.SSR
     ? () => null
-    : lazyRouteComponent(() => import("@/pages/checkout/claim"), "ClaimGuestCheckout"),
+    : lazyPage(() => import("@/pages/checkout/claim"), "ClaimGuestCheckout"),
 });

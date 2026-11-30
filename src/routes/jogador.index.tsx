@@ -1,4 +1,5 @@
-import { createFileRoute, lazyRouteComponent } from "@tanstack/react-router";
+import { lazyPage } from "@/lib/lazy-page";
+import { createFileRoute } from "@tanstack/react-router";
 
 export const Route = createFileRoute("/jogador/")({
   ssr: false,
@@ -22,5 +23,5 @@ export const Route = createFileRoute("/jogador/")({
   // Preserve validated route search, but do not bundle its browser UI into SSR.
   component: import.meta.env.SSR
     ? () => null
-    : lazyRouteComponent(() => import("@/pages/jogador.index"), "AthleteHub"),
+    : lazyPage(() => import("@/pages/jogador.index"), "AthleteHub"),
 });

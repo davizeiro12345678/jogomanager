@@ -1,4 +1,5 @@
-import { createFileRoute, lazyRouteComponent } from "@tanstack/react-router";
+import { lazyPage } from "@/lib/lazy-page";
+import { createFileRoute } from "@tanstack/react-router";
 
 export const Route = createFileRoute("/pre-jogo")({
   ssr: false,
@@ -19,5 +20,5 @@ export const Route = createFileRoute("/pre-jogo")({
   // A browser-only screen must not enter the Cloudflare server module graph.
   component: import.meta.env.SSR
     ? () => null
-    : lazyRouteComponent(() => import("@/pages/pre-jogo"), "PreMatchPage"),
+    : lazyPage(() => import("@/pages/pre-jogo"), "PreMatchPage"),
 });

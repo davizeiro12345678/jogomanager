@@ -1,9 +1,10 @@
+import { lazyPage } from "@/lib/lazy-page";
 /**
  * Carreira de treinador: cada semana você escolhe o foco do trabalho, vê o
  * efeito no elenco e na diretoria, e a rodada é resolvida. Momentos marcantes
  * abrem cenas 3D (treino, vestiário, sala de troféus, comissão técnica).
  */
-import { createFileRoute, lazyRouteComponent } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 
 export const Route = createFileRoute("/carreira")({
   ssr: false,
@@ -32,5 +33,5 @@ export const Route = createFileRoute("/carreira")({
   // The route never SSRs. Exclude its heavy client graph from the Worker build.
   component: import.meta.env.SSR
     ? () => null
-    : lazyRouteComponent(() => import("@/pages/carreira"), "CoachCareerPage"),
+    : lazyPage(() => import("@/pages/carreira"), "CoachCareerPage"),
 });

@@ -1,3 +1,4 @@
+import { lazyPage } from "@/lib/lazy-page";
 // ============================================================================
 //  /editor
 //  Modo editor e customização: elencos, clubes, competições e
@@ -5,7 +6,7 @@
 //  funciona sem login e é aplicado automaticamente ao mundo do jogo.
 // ============================================================================
 
-import { createFileRoute, lazyRouteComponent } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 
 export const Route = createFileRoute("/editor")({
   ssr: false,
@@ -34,5 +35,5 @@ export const Route = createFileRoute("/editor")({
   // The route never SSRs. Exclude its heavy client graph from the Worker build.
   component: import.meta.env.SSR
     ? () => null
-    : lazyRouteComponent(() => import("@/pages/editor"), "EditorPage"),
+    : lazyPage(() => import("@/pages/editor"), "EditorPage"),
 });

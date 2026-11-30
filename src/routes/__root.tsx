@@ -1,5 +1,6 @@
+import { lazyPage } from "@/lib/lazy-page";
 import type { QueryClient } from "@tanstack/react-query";
-import { createRootRouteWithContext, lazyRouteComponent } from "@tanstack/react-router";
+import { createRootRouteWithContext } from "@tanstack/react-router";
 import { RootShell } from "@/components/RootShell";
 import { GAME_STYLESHEET_URL as appCss } from "@/lib/game-stylesheet";
 import publicCss from "../public-styles.css?url";
@@ -11,7 +12,7 @@ import tablesCss from "../public-tables-styles.css?url";
 import { isLightweightCssPath, shouldPreloadArticleHeadingFont } from "@/lib/public-content-routes";
 import { CONSENT_VISIBILITY_SCRIPT } from "@/lib/consent";
 
-const RootComponent = lazyRouteComponent(() => import("@/components/RootLayout"), "RootComponent");
+const RootComponent = lazyPage(() => import("@/components/RootLayout"), "RootComponent");
 
 function stylesheetForPath(pathname: string) {
   const path = pathname.replace(/\/$/, "") || "/";
@@ -81,9 +82,6 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 
   shellComponent: RootShell,
   component: RootComponent,
-  notFoundComponent: lazyRouteComponent(
-    () => import("@/components/RootFailure"),
-    "NotFoundComponent",
-  ),
-  errorComponent: lazyRouteComponent(() => import("@/components/RootFailure"), "ErrorComponent"),
+  notFoundComponent: lazyPage(() => import("@/components/RootFailure"), "NotFoundComponent"),
+  errorComponent: lazyPage(() => import("@/components/RootFailure"), "ErrorComponent"),
 });

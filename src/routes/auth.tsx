@@ -1,4 +1,5 @@
-import { createFileRoute, lazyRouteComponent } from "@tanstack/react-router";
+import { lazyPage } from "@/lib/lazy-page";
+import { createFileRoute } from "@tanstack/react-router";
 
 import { safeAuthNext } from "@/lib/auth-next";
 
@@ -26,7 +27,5 @@ export const Route = createFileRoute("/auth")({
     ],
   }),
   // Browser-only page: keep its dependencies out of SSR Worker initialization.
-  component: import.meta.env.SSR
-    ? () => null
-    : lazyRouteComponent(() => import("@/pages/auth"), "AuthPage"),
+  component: import.meta.env.SSR ? () => null : lazyPage(() => import("@/pages/auth"), "AuthPage"),
 });

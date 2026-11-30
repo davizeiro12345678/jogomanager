@@ -136,3 +136,11 @@ Plano aprovado: `.lovable/plan/plano-partida-3d-muito-melhor-ia-mais-esperta-moe
 - [x] Resultados da carreira: forma recente, filtro por competição e totais; ajustes de CSS.
 - [x] Prints desktop/celular verificados (tabela com 20 clubes, sem overflow, sem erros JS); lint limpo e build OK.
 - [ ] Cutscenes, Stadium3D e rig: melhorias amplas seguem abertas para etapas seguintes.
+
+## Auditoria completa (30/11)
+- [x] Segurança: varredura profunda, dependências e linter limpos
+- [x] Erro de console use() nas páginas do jogo corrigido
+- [x] Região main em 8 páginas públicas
+- [ ] Matriz visual/interativa completa (6 tamanhos, logado, idiomas, cliques)
+- [ ] Jogo 3D: ciclo entrar/sair, áudio e canvas duplicados
+- [ ] Quality gates completos
