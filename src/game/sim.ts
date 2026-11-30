@@ -96,7 +96,7 @@ export class MatchSim {
   #perceptionBackend: "compat" | "wasm" = "compat";
   #execution: MatchExecutionContract | null = null;
   #rulesRevision: MatchRulesRevision = 1;
-  #contactPhysicsRevision: 2 | null = null;
+  #contactPhysicsRevision: 2 | 3 | null = null;
   #rulesState: MatchRulesStateV2 | null = null;
   #physicsFault = false;
   private passLaneKernel: PassLaneKernel = evaluatePassLanesFallback;
@@ -121,7 +121,9 @@ export class MatchSim {
       physics: this.ballPhysics ? "rapier" : "compat",
       perception: this.#perceptionBackend,
       ...(this.#rulesRevision === 2 ? { rulesRevision: 2 as const } : {}),
-      ...(this.#contactPhysicsRevision === 2 ? { contactPhysicsRevision: 2 as const } : {}),
+      ...(this.#contactPhysicsRevision !== null
+        ? { contactPhysicsRevision: this.#contactPhysicsRevision }
+        : {}),
     };
   }
 
@@ -131,7 +133,7 @@ export class MatchSim {
   }
 
   /** Movement/possession contact model pinned before kick-off. */
-  get contactPhysicsRevision(): 2 | null {
+  get contactPhysicsRevision(): 2 | 3 | null {
     return this.#contactPhysicsRevision;
   }
 
@@ -424,12 +426,16 @@ export class MatchSim {
       knockout?: boolean | undefined;
       weather?: WeatherKind | undefined;
       rulesRevision?: MatchRulesRevision | undefined;
-      contactPhysicsRevision?: 2 | undefined;
+      contactPhysicsRevision?: 2 | 3 | undefined;
     },
   ) {
     if (opts?.rulesRevision !== undefined && !validMatchRulesRevision(opts.rulesRevision))
       throw new RangeError("Unknown match rules revision");
-    if (opts?.contactPhysicsRevision !== undefined && opts.contactPhysicsRevision !== 2)
+    if (
+      opts?.contactPhysicsRevision !== undefined &&
+      opts.contactPhysicsRevision !== 2 &&
+      opts.contactPhysicsRevision !== 3
+    )
       throw new RangeError("Unknown contact physics revision");
     this.#rulesRevision = opts?.rulesRevision ?? 1;
     this.#contactPhysicsRevision = opts?.contactPhysicsRevision ?? null;
@@ -1301,7 +1307,7 @@ export class MatchSim {
     const R = 0.85; // raio do corpo
     const list = this.players;
     // Fixed during a step: read once instead of on every potential contact.
-    const boundedContact = this.#contactPhysicsRevision === 2;
+    const boundedContact = this.#contactPhysicsRevision !== null;
     const holderId = this.ball.holder;
     for (let i = 0; i < list.length; i++) {
       const a = list[i]!;
@@ -1520,7 +1526,7 @@ export class MatchSim {
     const h = this.ball.height;
     // bola muito alta não pode ser dominada; entre 0.9 e 2.4 é cabeceio
     const reachable = h <= 2.4;
-    const contactRadius = this.#contactPhysicsRevision === 2 ? (h > 0.9 ? 1.3 : 1.05) : 1.9;
+    const contactRadius = this.#contactPhysicsRevision !== null ? (h > 0.9 ? 1.3 : 1.05) : 1.9;
     if (closest && bestD < contactRadius && ballSpeed < 30 && reachable) {
       this.controlBall(closest, ballSpeed, h);
       return;
@@ -1530,7 +1536,7 @@ export class MatchSim {
       // Old replays used a rescue teleport here. New contact physics lets the
       // existing chasers reach the stationary ball under normal acceleration.
       // No player may jump to the ball merely because the timer expired.
-      if (this.#contactPhysicsRevision === 2) return;
+      if (this.#contactPhysicsRevision !== null) return;
       if (this.offsideAtContact(closest)) {
         this.controlBall(closest, ballSpeed, h);
         return;

@@ -119,7 +119,7 @@ export function chasers(sim: MatchSim): Set<string> {
       const dx = player.x - sim.ball.x;
       const dz = player.z - sim.ball.z;
       const distance =
-        sim.contactPhysicsRevision === 2
+        sim.contactPhysicsRevision !== null
           ? predictLooseBallInterception({
               playerX: player.x,
               playerZ: player.z,
@@ -163,7 +163,7 @@ export function moveOffBall(sim: MatchSim, dt: number) {
   const lateGame = remaining < 15;
   const goalDiff = sim.stats.home.goals - sim.stats.away.goals;
   const currentMinute = sim.minute();
-  const contactRevision2 = sim.contactPhysicsRevision === 2;
+  const contactRevision2 = sim.contactPhysicsRevision !== null;
   const motionPhase = sim.time * 0.4;
   const urgency = (side: Side) => {
     if (!lateGame) return 0;
