@@ -1,0 +1,27 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+
+const publicPages = [
+  { path: "/cadastro", file: "./cadastro.tsx", component: "CadastroPage" },
+  { path: "/contato", file: "./contato.tsx", component: "ContatoPage" },
+] as const;
+
+describe("public page main landmarks", () => {
+  for (const { path, file, component } of publicPages) {
+    it(path + " renders content inside a single top-level main landmark", () => {
+      const source = readFileSync(new URL(file, import.meta.url), "utf8");
+      const start = source.indexOf("export function " + component + "() {");
+      expect(start).toBeGreaterThanOrEqual(0);
+      const end = source.indexOf("\n}\n", start);
+      expect(end).toBeGreaterThan(start);
+      const body = source.slice(start, end);
+      const returnStart = body.indexOf("  return (\n");
+      expect(returnStart).toBeGreaterThanOrEqual(0);
+      const returned = body.slice(returnStart + "  return (\n".length).trim();
+
+      expect(returned).toMatch(/^<main\b/);
+      expect(returned).toMatch(/<\/main>\s*\);\s*$/);
+      expect((returned.match(/<main\b/g) ?? []).length).toBe(1);
+    });
+  }
+});
