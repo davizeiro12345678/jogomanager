@@ -24,7 +24,10 @@ export function coordinatedOffsideTrap(s: OffsideTrapSituation): number {
   if (
     (s.attackDirection !== 1 && s.attackDirection !== -1) ||
     s.pressing !== 2 ||
-    ![s.ballX, s.defenderLineX, s.minute, s.scoreDifference].every(Number.isFinite) ||
+    !Number.isFinite(s.ballX) ||
+    !Number.isFinite(s.defenderLineX) ||
+    !Number.isFinite(s.minute) ||
+    !Number.isFinite(s.scoreDifference) ||
     s.minute < 5 ||
     s.minute > 85 ||
     s.scoreDifference >= 2
@@ -49,7 +52,12 @@ export interface DefensiveCoverSituation {
 export function coordinatedDefensiveCover(s: DefensiveCoverSituation) {
   if (
     (s.attackDirection !== 1 && s.attackDirection !== -1) ||
-    ![s.ballZ, s.targetZ, s.stamina, s.pressing, s.minute, s.scoreDifference].every(Number.isFinite)
+    !Number.isFinite(s.ballZ) ||
+    !Number.isFinite(s.targetZ) ||
+    !Number.isFinite(s.stamina) ||
+    !Number.isFinite(s.pressing) ||
+    !Number.isFinite(s.minute) ||
+    !Number.isFinite(s.scoreDifference)
   )
     return { lateral: 0, forward: 0, sprint: 1 };
   const stamina = clamp(s.stamina, 0, 100) / 100;
@@ -129,7 +137,12 @@ export function coordinatedSupportRun(s: SupportRunSituation) {
   const neutral = { forward: 0, lateral: 0, sprint: 1 };
   if (
     (s.attackingDirection !== 1 && s.attackingDirection !== -1) ||
-    ![s.holderX, s.holderZ, s.playerX, s.playerZ, s.opponentLineX, s.stamina].every(Number.isFinite)
+    !Number.isFinite(s.holderX) ||
+    !Number.isFinite(s.holderZ) ||
+    !Number.isFinite(s.playerX) ||
+    !Number.isFinite(s.playerZ) ||
+    !Number.isFinite(s.opponentLineX) ||
+    !Number.isFinite(s.stamina)
   )
     return neutral;
   const distance = Math.hypot(s.playerX - s.holderX, s.playerZ - s.holderZ);

@@ -202,9 +202,27 @@ export function moveOffBall(sim: MatchSim, dt: number) {
     const attacking = sim.possession === side;
     const defendingWide = !attacking && Math.abs(bz) > FIELD_Z * 0.7;
     const surge = !attacking && sim.pressSurge[side] > 0;
+    const dir = sim.attackDir(side);
+    const scoreDifference = side === "home" ? goalDiff : -goalDiff;
+    const line = lineX[side];
+    const trap = attacking
+      ? 0
+      : setup.tacticalAiRevision === 2
+        ? coordinatedOffsideTrap({
+            pressing: setup.tactics.pressing,
+            ballX: bx,
+            defenderLineX: line,
+            attackDirection: dir > 0 ? 1 : -1,
+            minute: currentMinute,
+            scoreDifference,
+          })
+        : sim.rulesRevision === 2 && setup.tactics.pressing === 2 && Math.abs(bx - line) > 14
+          ? dir * 3.5
+          : 0;
     return {
       setup,
-      dir: sim.attackDir(side),
+      dir,
+      trap,
       attacking,
       surge,
       widthFactor: (0.62 + setup.tactics.width * 0.14) * (defendingWide ? 0.76 : 1),
@@ -213,7 +231,7 @@ export function moveOffBall(sim: MatchSim, dt: number) {
         : -6 + setup.tactics.pressing * 7 + (surge ? 7 : 0),
       shift: sim.mentalityShift(side),
       urgency: urgency(side),
-      scoreDifference: side === "home" ? goalDiff : -goalDiff,
+      scoreDifference,
     };
   };
   const contexts = { home: sideContext("home"), away: sideContext("away") };
@@ -231,7 +249,9 @@ export function moveOffBall(sim: MatchSim, dt: number) {
       shift,
       urgency: push,
       scoreDifference,
+      trap,
     } = contexts[p.side];
+    const chasing = chase.has(p.id);
 
     let tx = p.slotX * FIELD_X * 0.9 + shift + bx * 0.22 + pressLine * dir;
     let tz = p.slotZ * FIELD_Z * widthFactor + bz * 0.28;
@@ -268,7 +288,7 @@ export function moveOffBall(sim: MatchSim, dt: number) {
         tz = bz;
         sprint = 1.25;
       }
-    } else if (chase.has(p.id)) {
+    } else if (chasing) {
       // interceptação: mira num ponto à frente da bola
       if (contactRevision2) {
         const intercept = predictLooseBallInterception({
@@ -298,19 +318,6 @@ export function moveOffBall(sim: MatchSim, dt: number) {
         const line = lineX[p.side];
         // Historical matches keep their exact legacy behavior (pressing is 0..2).
         // The v2 opponent opts into a deterministic, bounded coordinated trap.
-        const trap =
-          setup.tacticalAiRevision === 2
-            ? coordinatedOffsideTrap({
-                pressing: setup.tactics.pressing,
-                ballX: bx,
-                defenderLineX: line,
-                attackDirection: dir > 0 ? 1 : -1,
-                minute: currentMinute,
-                scoreDifference,
-              })
-            : sim.rulesRevision === 2 && setup.tactics.pressing === 2 && Math.abs(bx - line) > 14
-              ? dir * 3.5
-              : 0;
         tx = tx * 0.35 + (line + trap) * 0.65;
         // marcação por zona: cobre o adversário mais perigoso da sua faixa
         let markZ: number | null = null;
@@ -405,7 +412,7 @@ export function moveOffBall(sim: MatchSim, dt: number) {
 
     // Interception already bounds the revision-2 chase target within one
     // metre of the lines. Apply the formation margin to the other runs.
-    if (!contactRevision2 || !chase.has(p.id)) {
+    if (!contactRevision2 || !chasing) {
       tx = Math.max(-FIELD_X + 2, Math.min(FIELD_X - 2, tx));
       tz = Math.max(-FIELD_Z + 2, Math.min(FIELD_Z - 2, tz));
     }
