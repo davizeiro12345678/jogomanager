@@ -125,17 +125,17 @@ export function tryBlock(
   previous?: { x: number; z: number; height: number },
 ): boolean {
   const speed = Math.hypot(sim.ball.vx, sim.ball.vz);
-  if (speed < 8 || (sim.contactPhysicsRevision !== 2 && sim.ball.height > 1.9)) return false;
+  if (speed < 8 || (sim.contactPhysicsRevision === null && sim.ball.height > 1.9)) return false;
   const attacking = sim.pendingShot?.side ?? (sim.pass ? sim.lastTouch : null);
   if (!attacking) return false;
 
   for (const p of sim.players) {
     if (p.side === attacking || p.pos === "GK" || p.sentOff) continue;
     const swept =
-      sim.contactPhysicsRevision === 2 && previous
+      sim.contactPhysicsRevision !== null && previous
         ? sweptBallPlayerContact(previous.x, previous.z, sim.ball.x, sim.ball.z, p.x, p.z, 1.25)
         : null;
-    if (sim.contactPhysicsRevision === 2 && previous) {
+    if (sim.contactPhysicsRevision !== null && previous) {
       if (!swept) continue;
       const height = previous.height + (sim.ball.height - previous.height) * swept.fraction;
       if (height > 1.9 || height < 0) continue;
@@ -215,7 +215,7 @@ export function resolveShot(
   // Revised physics checks whether the keeper really arrived at the contact
   // point; a distant dive cannot magically prevent an on-target goal.
   if (
-    sim.contactPhysicsRevision === 2 &&
+    sim.contactPhysicsRevision !== null &&
     s.outcome === "saved" &&
     gk &&
     !goalkeeperCanReach(gk.x, gk.z, planeX, crossingZ, crossingHeight, gk.defending, gk.stamina)
@@ -267,7 +267,7 @@ export function resolveShot(
     if (sim.rnd() < 0.45) {
       // Historical replays preserve the old keeper positioning. The revised
       // model keeps the actual dive location: a save cannot teleport a keeper.
-      if (sim.contactPhysicsRevision !== 2) {
+      if (sim.contactPhysicsRevision === null) {
         gk.x = sim.ball.x - dir * 0.4;
         gk.z = sim.ball.z * 0.6;
       }
@@ -388,12 +388,15 @@ export function pressure(sim: MatchSim, holder: SimPlayer, dt: number) {
   const { opp, dist } = sim.nearestOpponent(holder);
   // v2 requires body/foot reach before stealing possession; a successful
   // random tackle must not transfer the ball across two metres of open field.
-  const contactReach = sim.contactPhysicsRevision === 2 ? 1.08 : 2.2;
-  if (!opp || dist > contactReach || sim.restartTimer > 0) return;
+  const contactReach = sim.contactPhysicsRevision !== null ? 1.08 : 2.2;
+  // v3 distinguishes centre separation from the reaching foot. v2 stays
+  // frozen for recorded matches. The ball must still be within foot reach.
+  const bodyReach = sim.contactPhysicsRevision === 3 ? 1.85 : contactReach;
+  if (!opp || dist > bodyReach || sim.restartTimer > 0) return;
   // Body proximity alone is not enough: the defender must reach the actual
   // ball, otherwise a tackle on the carrier's back teleports possession.
   if (
-    sim.contactPhysicsRevision === 2 &&
+    sim.contactPhysicsRevision !== null &&
     Math.hypot(opp.x - sim.ball.x, opp.z - sim.ball.z) > contactReach
   )
     return;
@@ -473,7 +476,7 @@ export function pressure(sim: MatchSim, holder: SimPlayer, dt: number) {
     sim.noteOffsideControl(opp);
     sim.decisionTimer = 0.4;
     sim.trigger(opp, "intercept", 0.5);
-    if (sim.contactPhysicsRevision === 2) sim.synchronizeBallPhysics();
+    if (sim.contactPhysicsRevision !== null) sim.synchronizeBallPhysics();
     if (sim.rnd() < 0.008) sim.injure(holder, "na dividida");
   }
 }

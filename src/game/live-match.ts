@@ -76,7 +76,7 @@ export type LiveWorkerRequest =
       away: TeamSetup;
       seed: string;
       rulesRevision?: MatchRulesRevision | undefined;
-      contactPhysicsRevision?: 2 | undefined;
+      contactPhysicsRevision?: 2 | 3 | undefined;
       knockout?: boolean | undefined;
       weather?: WeatherKind | undefined;
       compact?: boolean;
@@ -104,7 +104,7 @@ export type LiveWorkerRequest =
       away: TeamSetup;
       seed: string;
       rulesRevision?: MatchRulesRevision | undefined;
-      contactPhysicsRevision?: 2 | undefined;
+      contactPhysicsRevision?: 2 | 3 | undefined;
       knockout?: boolean | undefined;
       weather?: WeatherKind | undefined;
     }
@@ -326,6 +326,8 @@ export class WorkerMatchView implements MatchRuntime {
   subsUsed: Record<Side, number> = { home: 0, away: 0 };
   finished = false;
   eventSeq = 0;
+  /** Sequence actually present in events; sparse snapshots can announce a newer one. */
+  eventHistorySeq: number | null = null;
   private ratings: PlayerRating[] = [];
   // x/z at receipt and x/z at target, reused until the roster size changes.
   private positions = new Float64Array(0);
@@ -339,7 +341,6 @@ export class WorkerMatchView implements MatchRuntime {
   private legacyPlayers: SimPlayer[] = [];
   private legacyBuffers: LiveSnapshotPacket["players"][] = [];
   private execution: MatchExecutionContract | undefined;
-  private hasEventSnapshot = false;
 
   executionContract(): MatchExecutionContract | undefined {
     return this.execution && { ...this.execution };
@@ -364,10 +365,14 @@ export class WorkerMatchView implements MatchRuntime {
       );
       const { players: _buffers, metadata: _metadata, eventDelta, ...envelope } = next;
       const events =
-        eventDelta && eventDelta.fromSeq === this.eventSeq
+        eventDelta && eventDelta.fromSeq === (this.eventHistorySeq ?? 0)
           ? [...this.events, ...eventDelta.added].slice(-80)
-          : this.events;
-      this.apply({ ...envelope, players: this.legacyPlayers, events });
+          : undefined;
+      this.apply({
+        ...envelope,
+        players: this.legacyPlayers,
+        ...(events ? { events } : {}),
+      });
       this.legacyBuffers.push(next.players);
       const recyclable = this.legacyBuffers.length > 2 ? this.legacyBuffers.shift() : undefined;
       return recyclable ? [recyclable.positions, recyclable.velocities, recyclable.states] : [];
@@ -445,9 +450,9 @@ export class WorkerMatchView implements MatchRuntime {
     this.refName = next.refName;
     this.possession = next.possession;
     this.stats = { home: { ...next.stats.home }, away: { ...next.stats.away } };
-    if (next.events && (!this.hasEventSnapshot || next.eventSeq !== this.eventSeq)) {
+    if (next.events && next.eventSeq !== this.eventHistorySeq) {
       this.events = next.events.map((event) => ({ ...event }));
-      this.hasEventSnapshot = true;
+      this.eventHistorySeq = next.eventSeq;
     }
     this.eventSeq = next.eventSeq;
     this.finished = next.finished;

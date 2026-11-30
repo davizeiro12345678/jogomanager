@@ -24,6 +24,7 @@ import { MatchScoreLine } from "@/features/match/MatchScoreLine";
 import { Stadium3D, type CameraMode, type Quality } from "@/components/game/Stadium3D";
 import { detectQuality } from "@/game/device";
 import type { NarrationEvent } from "@/game/narrator";
+import { unreadMatchEvents } from "@/game/match-event-cursor";
 import { useMatchNarration } from "@/hooks/useMatchNarration";
 import { NarrationSettings } from "@/components/accessibility/NarrationSettings";
 import { ShortcutsDialog } from "./ShortcutsDialog";
@@ -83,6 +84,7 @@ export default function QuickLive({
       away: buildTeamSetup(oppId, "4-4-2", ai.mentality, ai.pressing, { tacticalAiRevision: 2 }),
       seed,
       rulesRevision: 2 as const,
+      contactPhysicsRevision: 3 as const,
     };
   }, [myId, oppId, difficulty, seed]);
   const sim = useMemo(() => new WorkerMatchView(setups.home, setups.away), [setups]);
@@ -123,17 +125,19 @@ export default function QuickLive({
   speedRef.current = speed;
   const pausedRef = useRef(paused);
   pausedRef.current = paused;
-  const cursorRef = useRef(0);
+  const cursorRef = useRef<number | null>(null);
 
   useEffect(() => {
-    cursorRef.current = sim.events.length;
+    cursorRef.current = null;
   }, [sim]);
 
   useEffect(() => {
     const n = narratorRef.current;
     if (!n) return;
-    const fresh = sim.events.slice(cursorRef.current);
-    cursorRef.current = sim.events.length;
+    const historySeq = sim.eventHistorySeq;
+    if (historySeq === null) return;
+    const fresh = unreadMatchEvents(sim.events, historySeq, cursorRef.current);
+    cursorRef.current = Math.max(cursorRef.current ?? historySeq, historySeq);
     for (const e of fresh) {
       const ev: NarrationEvent | null =
         e.type === "red"

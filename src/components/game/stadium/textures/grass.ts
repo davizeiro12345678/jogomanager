@@ -128,14 +128,14 @@ function buildAlbedo(pattern: MowPattern = "checker", size = 1024) {
     const light = i % 2 === 0;
     const a = light ? "rgba(226,255,214," : "rgba(0,24,10,";
     const grad = ctx.createLinearGradient(x, 0, x + w, 0);
-    grad.addColorStop(0, `${a}0.06)`);
-    grad.addColorStop(0.12, `${a}0.12)`);
-    grad.addColorStop(0.88, `${a}0.12)`);
-    grad.addColorStop(1, `${a}0.06)`);
+    grad.addColorStop(0, `${a}0.035)`);
+    grad.addColorStop(0.12, `${a}0.075)`);
+    grad.addColorStop(0.88, `${a}0.075)`);
+    grad.addColorStop(1, `${a}0.035)`);
     ctx.fillStyle = grad;
     ctx.fillRect(x, 0, w, size * 2);
     // borda serrilhada da passagem do cortador
-    ctx.fillStyle = light ? "rgba(232,255,228,0.05)" : "rgba(0,28,12,0.05)";
+    ctx.fillStyle = light ? "rgba(232,255,228,0.025)" : "rgba(0,28,12,0.025)";
     for (let y = 0; y < size * 2; y += 8) {
       const j = (rand() - 0.5) * 7;
       ctx.fillRect(x + j, y, 3, 8);

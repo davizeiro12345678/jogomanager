@@ -28,7 +28,7 @@ export const StadiumEnvironment = memo(function StadiumEnvironment({
       <Lightformer
         intensity={
           quality === "media" && time === "dia" && (weather === "seco" || weather === "molhado")
-            ? 1.75
+            ? 1.48
             : lighting.environmentKey
         }
         color={lighting.keyColor}

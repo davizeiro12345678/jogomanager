@@ -21,7 +21,7 @@ export function matchLighting(time: TimeOfDay, weather: Weather, low: boolean) {
         ? "#4a3630"
         : "#8fbfe8";
   const keyColor = night ? "#e4ecff" : cloud ? "#e4edf3" : sunset ? "#ffc79a" : "#fff6e0";
-  const key = night ? 1.18 : sunset ? 1.5 : 1.72;
+  const key = night ? 1.18 : sunset ? 1.5 : 1.58;
   return {
     sky,
     keyColor,
@@ -31,7 +31,7 @@ export function matchLighting(time: TimeOfDay, weather: Weather, low: boolean) {
       number,
       number,
     ],
-    fillIntensity: night ? (cloud ? 0.84 : 0.72) : cloud ? 0.62 : 0.36,
+    fillIntensity: night ? (cloud ? 0.84 : 0.72) : cloud ? 0.62 : 0.44,
     hemiIntensity: low
       ? night
         ? cloud
@@ -50,7 +50,7 @@ export function matchLighting(time: TimeOfDay, weather: Weather, low: boolean) {
           ? 0.5
           : sunset
             ? 0.3
-            : 0.34,
+            : 0.39,
     hemiColor: night ? "#a9c9ef" : cloud ? "#c5d5e0" : sunset ? "#ffe0c6" : "#dde9f0",
     // Snow bounces more neutral blue light under the athletes than wet grass.
     // Retain the existing hemisphere light and floodlight count.
@@ -62,8 +62,18 @@ export function matchLighting(time: TimeOfDay, weather: Weather, low: boolean) {
         ? "#08131a"
         : cloud
           ? "#203027"
-          : "#102c1d",
-    environmentKey: night ? (cloud ? 1.58 : 1.45) : cloud ? 1.55 : sunset ? 1.45 : low ? 1.75 : 2.1,
+          : "#20352a",
+    environmentKey: night
+      ? cloud
+        ? 1.58
+        : 1.45
+      : cloud
+        ? 1.55
+        : sunset
+          ? 1.45
+          : low
+            ? 1.48
+            : 1.62,
     fogNear: snow ? (night ? 55 : 72) : night ? (cloud ? 65 : 80) : cloud ? 82 : sunset ? 95 : 120,
     fogFar: snow
       ? night

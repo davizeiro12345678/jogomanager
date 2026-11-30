@@ -1,0 +1,718 @@
+{
+  "base": "23efdb4112a6d5b61f24af034eab89baca114673",
+  "visualCommit": "07737378dd76e15a90db22fe566887ac88a48373",
+  "shotExperiment": "479beefa90b2f2c0b9131d76ef067066055be723",
+  "limitations": "First after capture interrupted by navigation/HMR during concurrent edits; recheck contains shot experiment and is not exact visual-only commit; video short and software rendered, no before video; not full continuous match or physical GPU benchmark.",
+  "archive": "/home/jmadmin/pr179-v3-visual-LXL08y/v3-visual-physics-evidence.tar.gz",
+  "sha256": "dfde4dd4fbc96eb6ae4fa95ac87d02f8732b1dcc996fe782fb11de5759b1aa6a",
+  "bytes": 1611511,
+  "photos": {
+    "before": 5,
+    "after": 3,
+    "recheck": 3
+  },
+  "video": {
+    "bytes": 66851,
+    "header": "1a45dfa3"
+  },
+  "before": {
+    "fixture": "actual stadium renderer, manually advanced v3 compatibility simulation; not authenticated or continuous real-time",
+    "gpu": {
+      "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+      "webgl2": true,
+      "webgpu": true
+    },
+    "exceptions": [],
+    "httpErrors": [
+      {
+        "status": 404,
+        "path": "/favicon.ico"
+      }
+    ],
+    "networkFailures": [],
+    "samples": [
+      {
+        "label": "01-start",
+        "layout": null,
+        "canvas": [
+          {
+            "width": 1280,
+            "height": 720
+          }
+        ],
+        "simulation": {
+          "execution": {
+            "revision": 2,
+            "physics": "compat",
+            "perception": "compat",
+            "rulesRevision": 2,
+            "contactPhysicsRevision": 3
+          },
+          "minute": 0,
+          "ball": {
+            "x": 0,
+            "z": 0,
+            "height": 0.12
+          },
+          "score": [
+            0,
+            0
+          ],
+          "possession": "home"
+        },
+        "metrics": {
+          "fps": null,
+          "p50": null,
+          "p95": null,
+          "p99": null
+        }
+      },
+      {
+        "label": "03-sample",
+        "layout": null,
+        "canvas": [
+          {
+            "width": 1280,
+            "height": 720
+          }
+        ],
+        "simulation": {
+          "execution": {
+            "revision": 2,
+            "physics": "compat",
+            "perception": "compat",
+            "rulesRevision": 2,
+            "contactPhysicsRevision": 3
+          },
+          "minute": 20,
+          "ball": {
+            "x": 24.7,
+            "z": -9.09,
+            "height": 0.12
+          },
+          "score": [
+            0,
+            0
+          ],
+          "possession": "home"
+        },
+        "metrics": {
+          "fps": 0.48860332738723655,
+          "p50": 1141.4000000953674,
+          "p95": 4832.700000047684,
+          "p99": 4832.700000047684
+        }
+      },
+      {
+        "label": "06-sample",
+        "layout": null,
+        "canvas": [
+          {
+            "width": 1280,
+            "height": 720
+          }
+        ],
+        "simulation": {
+          "execution": {
+            "revision": 2,
+            "physics": "compat",
+            "perception": "compat",
+            "rulesRevision": 2,
+            "contactPhysicsRevision": 3
+          },
+          "minute": 49,
+          "ball": {
+            "x": -11.29,
+            "z": 4.44,
+            "height": 0.12
+          },
+          "score": [
+            0,
+            1
+          ],
+          "possession": "home"
+        },
+        "metrics": {
+          "fps": 0.8863739505347411,
+          "p50": 960.7000000476837,
+          "p95": 1466.3999999761581,
+          "p99": 4832.700000047684
+        }
+      },
+      {
+        "label": "10-sample",
+        "layout": null,
+        "canvas": [
+          {
+            "width": 1280,
+            "height": 720
+          }
+        ],
+        "simulation": {
+          "execution": {
+            "revision": 2,
+            "physics": "compat",
+            "perception": "compat",
+            "rulesRevision": 2,
+            "contactPhysicsRevision": 3
+          },
+          "minute": 89,
+          "ball": {
+            "x": 29.89,
+            "z": 12.87,
+            "height": 0.12
+          },
+          "score": [
+            1,
+            1
+          ],
+          "possession": "away"
+        },
+        "metrics": {
+          "fps": 0.9058808304523858,
+          "p50": 909.7999999523163,
+          "p95": 1683.3999999761581,
+          "p99": 4832.700000047684
+        }
+      },
+      {
+        "label": "11-sample",
+        "layout": null,
+        "canvas": [
+          {
+            "width": 1280,
+            "height": 720
+          }
+        ],
+        "simulation": {
+          "execution": {
+            "revision": 2,
+            "physics": "compat",
+            "perception": "compat",
+            "rulesRevision": 2,
+            "contactPhysicsRevision": 3
+          },
+          "minute": 96,
+          "ball": {
+            "x": 28.68,
+            "z": 13.14,
+            "height": 0.12
+          },
+          "score": [
+            1,
+            1
+          ],
+          "possession": "home"
+        },
+        "metrics": {
+          "fps": 0.9,
+          "p50": 909.7999999523163,
+          "p95": 1683.3999999761581,
+          "p99": 4832.700000047684
+        }
+      }
+    ]
+  },
+  "after": {
+    "fixture": "actual stadium renderer, manually advanced v3 compatibility simulation; not authenticated or continuous real-time",
+    "error": "{'code': -32000, 'message': 'Inspected target navigated or closed'}",
+    "exceptions": [],
+    "httpErrors": [
+      {
+        "status": 404,
+        "path": "/favicon.ico"
+      }
+    ],
+    "networkFailures": [],
+    "samples": [
+      {
+        "label": "01-start",
+        "layout": {
+          "width": 1280,
+          "scrollWidth": 1265,
+          "height": 720
+        },
+        "canvas": [
+          {
+            "width": 1265,
+            "height": 720
+          }
+        ],
+        "simulation": {
+          "execution": {
+            "revision": 2,
+            "physics": "compat",
+            "perception": "compat",
+            "rulesRevision": 2,
+            "contactPhysicsRevision": 3
+          },
+          "minute": 0,
+          "ball": {
+            "x": 0,
+            "z": 0,
+            "height": 0.12
+          },
+          "score": [
+            0,
+            0
+          ],
+          "possession": "home"
+        },
+        "metrics": {
+          "fps": null,
+          "p50": null,
+          "p95": null,
+          "p99": null
+        }
+      },
+      {
+        "label": "02-sample",
+        "layout": {
+          "width": 1280,
+          "scrollWidth": 1265,
+          "height": 720
+        },
+        "canvas": [
+          {
+            "width": 1265,
+            "height": 720
+          }
+        ],
+        "simulation": {
+          "execution": {
+            "revision": 2,
+            "physics": "compat",
+            "perception": "compat",
+            "rulesRevision": 2,
+            "contactPhysicsRevision": 3
+          },
+          "minute": 9,
+          "ball": {
+            "x": -21.22,
+            "z": -6.22,
+            "height": 0.12
+          },
+          "score": [
+            0,
+            0
+          ],
+          "possession": "home"
+        },
+        "metrics": {
+          "fps": 1.2358495229402358,
+          "p50": 790.7000000476837,
+          "p95": 1047,
+          "p99": 1047
+        }
+      },
+      {
+        "label": "03-sample",
+        "layout": {
+          "width": 1280,
+          "scrollWidth": 1265,
+          "height": 720
+        },
+        "canvas": [
+          {
+            "width": 1265,
+            "height": 720
+          }
+        ],
+        "simulation": {
+          "execution": {
+            "revision": 2,
+            "physics": "compat",
+            "perception": "compat",
+            "rulesRevision": 2,
+            "contactPhysicsRevision": 3
+          },
+          "minute": 20,
+          "ball": {
+            "x": 24.7,
+            "z": -9.09,
+            "height": 0.12
+          },
+          "score": [
+            0,
+            0
+          ],
+          "possession": "home"
+        },
+        "metrics": {
+          "fps": 1.1025890168297214,
+          "p50": 815.6000000238419,
+          "p95": 1553.1999999284744,
+          "p99": 1553.1999999284744
+        }
+      }
+    ]
+  },
+  "recheck": {
+    "fixture": "actual stadium renderer, manually advanced v3 compatibility simulation; not authenticated or continuous real-time",
+    "gpu": {
+      "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+      "webgl2": true,
+      "webgpu": true
+    },
+    "exceptions": [],
+    "httpErrors": [
+      {
+        "status": 404,
+        "path": "/favicon.ico"
+      }
+    ],
+    "networkFailures": [],
+    "samples": [
+      {
+        "label": "01-start",
+        "layout": {
+          "width": 1280,
+          "scrollWidth": 1265,
+          "height": 720
+        },
+        "canvas": [
+          {
+            "width": 1265,
+            "height": 720
+          }
+        ],
+        "simulation": {
+          "execution": {
+            "revision": 2,
+            "physics": "compat",
+            "perception": "compat",
+            "rulesRevision": 2,
+            "contactPhysicsRevision": 3
+          },
+          "minute": 0,
+          "ball": {
+            "x": 0,
+            "z": 0,
+            "height": 0.12
+          },
+          "score": [
+            0,
+            0
+          ],
+          "possession": "home"
+        },
+        "metrics": {
+          "fps": null,
+          "p50": null,
+          "p95": null,
+          "p99": null
+        }
+      },
+      {
+        "label": "02-sample",
+        "layout": {
+          "width": 1280,
+          "scrollWidth": 1265,
+          "height": 720
+        },
+        "canvas": [
+          {
+            "width": 1265,
+            "height": 720
+          }
+        ],
+        "simulation": {
+          "execution": {
+            "revision": 2,
+            "physics": "compat",
+            "perception": "compat",
+            "rulesRevision": 2,
+            "contactPhysicsRevision": 3
+          },
+          "minute": 9,
+          "ball": {
+            "x": -21.22,
+            "z": -6.22,
+            "height": 0.12
+          },
+          "score": [
+            0,
+            0
+          ],
+          "possession": "home"
+        },
+        "metrics": {
+          "fps": 0.6756870893116623,
+          "p50": 1242,
+          "p95": 2332.5,
+          "p99": 2332.5
+        }
+      },
+      {
+        "label": "mobile-layout",
+        "layout": {
+          "width": 390,
+          "scrollWidth": 390,
+          "height": 844
+        },
+        "canvas": [
+          {
+            "width": 390,
+            "height": 720
+          }
+        ],
+        "simulation": {
+          "execution": {
+            "revision": 2,
+            "physics": "compat",
+            "perception": "compat",
+            "rulesRevision": 2,
+            "contactPhysicsRevision": 3
+          },
+          "minute": 10,
+          "ball": {
+            "x": 6.85,
+            "z": 27.85,
+            "height": 0.12
+          },
+          "score": [
+            0,
+            0
+          ],
+          "possession": "home"
+        },
+        "metrics": {
+          "fps": 0,
+          "p50": 0,
+          "p95": 0,
+          "p99": 0
+        }
+      }
+    ]
+  },
+  "shot": [
+    {
+      "home": "fla",
+      "away": "pal",
+      "weather": "clear",
+      "physics": "compat",
+      "seed": "expanded-1",
+      "ticks": 28985,
+      "finished": true,
+      "minute": 96,
+      "jumps": 0,
+      "max": 0.4196424273300014,
+      "nonFinite": 0,
+      "goals": 0,
+      "shots": 12,
+      "passes": 354,
+      "passesOk": 183,
+      "fouls": 2,
+      "offsides": 0
+    },
+    {
+      "home": "fla",
+      "away": "pal",
+      "weather": "clear",
+      "physics": "compat",
+      "seed": "expanded-2",
+      "ticks": 29882,
+      "finished": true,
+      "minute": 99,
+      "jumps": 0,
+      "max": 0.4546862103319824,
+      "nonFinite": 0,
+      "goals": 2,
+      "shots": 12,
+      "passes": 379,
+      "passesOk": 203,
+      "fouls": 5,
+      "offsides": 0
+    },
+    {
+      "home": "fla",
+      "away": "pal",
+      "weather": "clear",
+      "physics": "rapier",
+      "seed": "expanded-1",
+      "ticks": 29282,
+      "finished": true,
+      "minute": 97,
+      "jumps": 0,
+      "max": 0.42430846082870816,
+      "nonFinite": 0,
+      "goals": 1,
+      "shots": 20,
+      "passes": 352,
+      "passesOk": 232,
+      "fouls": 1,
+      "offsides": 0
+    },
+    {
+      "home": "fla",
+      "away": "pal",
+      "weather": "clear",
+      "physics": "rapier",
+      "seed": "expanded-2",
+      "ticks": 29882,
+      "finished": true,
+      "minute": 99,
+      "jumps": 0,
+      "max": 0.43834853171104676,
+      "nonFinite": 0,
+      "goals": 3,
+      "shots": 12,
+      "passes": 368,
+      "passesOk": 225,
+      "fouls": 3,
+      "offsides": 1
+    },
+    {
+      "home": "pal",
+      "away": "fla",
+      "weather": "rain",
+      "physics": "compat",
+      "seed": "expanded-1",
+      "ticks": 28682,
+      "finished": true,
+      "minute": 95,
+      "jumps": 0,
+      "max": 0.37235415185853976,
+      "nonFinite": 0,
+      "goals": 0,
+      "shots": 11,
+      "passes": 362,
+      "passesOk": 169,
+      "fouls": 6,
+      "offsides": 2
+    },
+    {
+      "home": "pal",
+      "away": "fla",
+      "weather": "rain",
+      "physics": "compat",
+      "seed": "expanded-2",
+      "ticks": 28982,
+      "finished": true,
+      "minute": 96,
+      "jumps": 0,
+      "max": 0.4000353440952069,
+      "nonFinite": 0,
+      "goals": 0,
+      "shots": 6,
+      "passes": 351,
+      "passesOk": 160,
+      "fouls": 2,
+      "offsides": 5
+    },
+    {
+      "home": "pal",
+      "away": "fla",
+      "weather": "rain",
+      "physics": "rapier",
+      "seed": "expanded-1",
+      "ticks": 29582,
+      "finished": true,
+      "minute": 98,
+      "jumps": 0,
+      "max": 0.427581807190601,
+      "nonFinite": 0,
+      "goals": 1,
+      "shots": 16,
+      "passes": 367,
+      "passesOk": 185,
+      "fouls": 5,
+      "offsides": 9
+    },
+    {
+      "home": "pal",
+      "away": "fla",
+      "weather": "rain",
+      "physics": "rapier",
+      "seed": "expanded-2",
+      "ticks": 28994,
+      "finished": true,
+      "minute": 96,
+      "jumps": 0,
+      "max": 0.5006916029959632,
+      "nonFinite": 0,
+      "goals": 0,
+      "shots": 9,
+      "passes": 371,
+      "passesOk": 204,
+      "fouls": 4,
+      "offsides": 3
+    },
+    {
+      "home": "fla",
+      "away": "pal",
+      "weather": "heat",
+      "physics": "compat",
+      "seed": "expanded-1",
+      "ticks": 28982,
+      "finished": true,
+      "minute": 96,
+      "jumps": 0,
+      "max": 0.40668001696919676,
+      "nonFinite": 0,
+      "goals": 0,
+      "shots": 12,
+      "passes": 384,
+      "passesOk": 216,
+      "fouls": 5,
+      "offsides": 3
+    },
+    {
+      "home": "fla",
+      "away": "pal",
+      "weather": "heat",
+      "physics": "compat",
+      "seed": "expanded-2",
+      "ticks": 28982,
+      "finished": true,
+      "minute": 96,
+      "jumps": 0,
+      "max": 0.4025777400482874,
+      "nonFinite": 0,
+      "goals": 0,
+      "shots": 11,
+      "passes": 364,
+      "passesOk": 222,
+      "fouls": 2,
+      "offsides": 2
+    },
+    {
+      "home": "fla",
+      "away": "pal",
+      "weather": "heat",
+      "physics": "rapier",
+      "seed": "expanded-1",
+      "ticks": 29582,
+      "finished": true,
+      "minute": 98,
+      "jumps": 0,
+      "max": 0.4410979720099513,
+      "nonFinite": 0,
+      "goals": 1,
+      "shots": 16,
+      "passes": 361,
+      "passesOk": 226,
+      "fouls": 1,
+      "offsides": 4
+    },
+    {
+      "home": "fla",
+      "away": "pal",
+      "weather": "heat",
+      "physics": "rapier",
+      "seed": "expanded-2",
+      "ticks": 29895,
+      "finished": true,
+      "minute": 99,
+      "jumps": 0,
+      "max": 0.44018958626001464,
+      "nonFinite": 0,
+      "goals": 1,
+      "shots": 11,
+      "passes": 373,
+      "passesOk": 215,
+      "fouls": 1,
+      "offsides": 2
+    }
+  ]
+}

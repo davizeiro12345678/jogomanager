@@ -49,8 +49,8 @@ describe("stadium environment capture", () => {
   });
 
   it.each([
-    ["dia", "seco", "alta", 1, 384, "#8fbfe8", "#fff6e0", 2.1, 1.2, "#d5e3ef"],
-    ["dia", "molhado", "media", 1, 192, "#8fbfe8", "#fff6e0", 1.75, 1.2, "#d5e3ef"],
+    ["dia", "seco", "alta", 1, 384, "#8fbfe8", "#fff6e0", 1.62, 1.2, "#d5e3ef"],
+    ["dia", "molhado", "media", 1, 192, "#8fbfe8", "#fff6e0", 1.48, 1.2, "#d5e3ef"],
     ["dia", "chuva", "alta", 0.75, 288, "#708895", "#e4edf3", 1.55, 1.2, "#d5e3ef"],
     ["dia", "neve", "media", 0.5, 96, "#9aa8b4", "#e4edf3", 1.55, 1.2, "#d5e3ef"],
     ["entardecer", "seco", "alta", 1, 384, "#4a3630", "#ffc79a", 1.45, 1.2, "#ff9b5c"],

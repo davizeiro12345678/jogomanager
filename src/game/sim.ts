@@ -45,6 +45,7 @@ import {
   xgForShot,
 } from "./sim-rules";
 import { pitchCondition, windFor, type WindVector } from "./ball-climate";
+import { planGroundPass } from "./v3-pass-trajectory";
 import { athleteContact, athleteRemainder, restoreAthleteRemainder } from "./athlete-dynamics";
 import { HIGH_FIDELITY_PHYSICS_STEP } from "./physics-quality";
 import type { Player, MatchEventLog } from "./types";
@@ -96,7 +97,7 @@ export class MatchSim {
   #perceptionBackend: "compat" | "wasm" = "compat";
   #execution: MatchExecutionContract | null = null;
   #rulesRevision: MatchRulesRevision = 1;
-  #contactPhysicsRevision: 2 | null = null;
+  #contactPhysicsRevision: 2 | 3 | null = null;
   #rulesState: MatchRulesStateV2 | null = null;
   #physicsFault = false;
   private passLaneKernel: PassLaneKernel = evaluatePassLanesFallback;
@@ -121,7 +122,9 @@ export class MatchSim {
       physics: this.ballPhysics ? "rapier" : "compat",
       perception: this.#perceptionBackend,
       ...(this.#rulesRevision === 2 ? { rulesRevision: 2 as const } : {}),
-      ...(this.#contactPhysicsRevision === 2 ? { contactPhysicsRevision: 2 as const } : {}),
+      ...(this.#contactPhysicsRevision !== null
+        ? { contactPhysicsRevision: this.#contactPhysicsRevision }
+        : {}),
     };
   }
 
@@ -131,7 +134,7 @@ export class MatchSim {
   }
 
   /** Movement/possession contact model pinned before kick-off. */
-  get contactPhysicsRevision(): 2 | null {
+  get contactPhysicsRevision(): 2 | 3 | null {
     return this.#contactPhysicsRevision;
   }
 
@@ -265,6 +268,23 @@ export class MatchSim {
       )
     )
       throw new Error("Invalid player checkpoint");
+    const ball = checkpoint.state["ball"] as MatchSim["ball"] | null;
+    if (
+      !ball ||
+      ![
+        ball.x,
+        ball.z,
+        ball.vx,
+        ball.vz,
+        ball.height,
+        checkpoint.state["ballVy"],
+        checkpoint.state["ballSpin"],
+        checkpoint.state["restartTimer"],
+      ].every(Number.isFinite) ||
+      ball.height < 0 ||
+      (ball.holder !== null && !players.some((p) => p.id === ball.holder && !p.sentOff))
+    )
+      throw new Error("Invalid ball checkpoint");
     const rulesRevision = checkpoint.version === 2 ? (checkpoint.execution!.rulesRevision ?? 1) : 1;
     if (rulesRevision === 1 && checkpoint.rulesState !== undefined)
       throw new Error("Invalid match rules state for legacy checkpoint");
@@ -424,12 +444,16 @@ export class MatchSim {
       knockout?: boolean | undefined;
       weather?: WeatherKind | undefined;
       rulesRevision?: MatchRulesRevision | undefined;
-      contactPhysicsRevision?: 2 | undefined;
+      contactPhysicsRevision?: 2 | 3 | undefined;
     },
   ) {
     if (opts?.rulesRevision !== undefined && !validMatchRulesRevision(opts.rulesRevision))
       throw new RangeError("Unknown match rules revision");
-    if (opts?.contactPhysicsRevision !== undefined && opts.contactPhysicsRevision !== 2)
+    if (
+      opts?.contactPhysicsRevision !== undefined &&
+      opts.contactPhysicsRevision !== 2 &&
+      opts.contactPhysicsRevision !== 3
+    )
       throw new RangeError("Unknown contact physics revision");
     this.#rulesRevision = opts?.rulesRevision ?? 1;
     this.#contactPhysicsRevision = opts?.contactPhysicsRevision ?? null;
@@ -1301,7 +1325,7 @@ export class MatchSim {
     const R = 0.85; // raio do corpo
     const list = this.players;
     // Fixed during a step: read once instead of on every potential contact.
-    const boundedContact = this.#contactPhysicsRevision === 2;
+    const boundedContact = this.#contactPhysicsRevision !== null;
     const holderId = this.ball.holder;
     for (let i = 0; i < list.length; i++) {
       const a = list[i]!;
@@ -1520,7 +1544,7 @@ export class MatchSim {
     const h = this.ball.height;
     // bola muito alta não pode ser dominada; entre 0.9 e 2.4 é cabeceio
     const reachable = h <= 2.4;
-    const contactRadius = this.#contactPhysicsRevision === 2 ? (h > 0.9 ? 1.3 : 1.05) : 1.9;
+    const contactRadius = this.#contactPhysicsRevision !== null ? (h > 0.9 ? 1.3 : 1.05) : 1.9;
     if (closest && bestD < contactRadius && ballSpeed < 30 && reachable) {
       this.controlBall(closest, ballSpeed, h);
       return;
@@ -1530,7 +1554,7 @@ export class MatchSim {
       // Old replays used a rescue teleport here. New contact physics lets the
       // existing chasers reach the stationary ball under normal acceleration.
       // No player may jump to the ball merely because the timer expired.
-      if (this.#contactPhysicsRevision === 2) return;
+      if (this.#contactPhysicsRevision !== null) return;
       if (this.offsideAtContact(closest)) {
         this.controlBall(closest, ballSpeed, h);
         return;
@@ -1760,14 +1784,29 @@ export class MatchSim {
       );
       lanes = this.#passLaneOutput;
     }
+    const revisedPassing = this.#contactPhysicsRevision === 3;
+    const illegalReceivers =
+      revisedPassing && !this.holdsExemptRestart(holder)
+        ? new Set(captureOffsidePhase(this.players, holder, this.time, this.ball.x).offsideIds)
+        : null;
     for (const [index, m] of mates.entries()) {
+      if (illegalReceivers?.has(m.id)) continue;
       const dist = lanes[index * 3]!;
       if (dist < 4 || dist > 42) continue;
       const forward = (m.x - holder.x) * dir;
       const cover = lanes[index * 3 + 1]!;
       const laneRisk = lanes[index * 3 + 2]!;
-      const score =
-        forward * (0.7 + mentality * 0.12) + cover * 1.7 - dist * 0.32 - laneRisk + this.rnd() * 8;
+      const score = revisedPassing
+        ? forward * (0.32 + mentality * 0.06) +
+          Math.min(cover, 10) * 1.5 -
+          dist * 0.65 -
+          laneRisk * 2.5 +
+          this.rnd() * 3
+        : forward * (0.7 + mentality * 0.12) +
+          cover * 1.7 -
+          dist * 0.32 -
+          laneRisk +
+          this.rnd() * 8;
       if (score > bestScore) {
         bestScore = score;
         best = m;
@@ -1781,20 +1820,26 @@ export class MatchSim {
       const pressingSide: Side = holder.side === "home" ? "away" : "home";
       this.pressSurge[pressingSide] = Math.max(this.pressSurge[pressingSide], 1.6);
     }
-    const power = Math.min(31, 10 + rawDist * 0.8);
+    const legacyPower = Math.min(31, 10 + rawDist * 0.8);
+    const groundPlan =
+      revisedPassing && !this.hasBallPhysicsAuthority()
+        ? planGroundPass(rawDist, pitchCondition(this.weather).rollDrag, 6)
+        : null;
+    const power = groundPlan?.reachable && rawDist <= 22 ? groundPlan.power : legacyPower;
     // passe na frente: mira onde o companheiro estará quando a bola chegar
-    const flight = rawDist / power;
+    const flight =
+      groundPlan?.reachable && rawDist <= 22 ? Math.min(1.8, groundPlan.flight) : rawDist / power;
     const aimX = best.x + best.vx * flight * 0.8;
     const aimZ = best.z + best.vz * flight * 0.8;
 
     const success = Math.min(0.96, (holder.passing / 100) * (1 - rawDist / 90) + 0.25);
     const errRoll = this.rnd() * passErrMult(this.weather);
     const err = success > errRoll ? 0 : (this.rnd() - 0.5) * 12;
-    const dx = aimX - holder.x;
-    const dz = aimZ - holder.z;
+    const dx = aimX - (revisedPassing ? this.ball.x : holder.x);
+    const dz = aimZ - (revisedPassing ? this.ball.z : holder.z);
     const d = Math.hypot(dx, dz) || 1;
     const wide = Math.abs(holder.z) > FIELD_Z * 0.55 && Math.abs(best.x - dir * FIELD_X) < 30;
-    const lofted = wide || rawDist > 22;
+    const lofted = wide || rawDist > 22 || (groundPlan !== null && !groundPlan.reachable);
     this.trigger(
       holder,
       wide ? "cross" : rawDist > 24 ? "passLong" : "pass",
@@ -1809,7 +1854,7 @@ export class MatchSim {
     this.pass = {
       to: best.id,
       from: holder.id,
-      until: this.time + 0.45,
+      until: this.time + (revisedPassing ? 2.7 : 0.45),
       fromX: holder.x,
       dir,
       side: holder.side,
