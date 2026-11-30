@@ -1,0 +1,102 @@
+{
+  "order": [
+    "A1",
+    "B1",
+    "B2",
+    "A2",
+    "B3",
+    "A3",
+    "A4",
+    "B4"
+  ],
+  "identical": true,
+  "matches": 24,
+  "rows": [
+    {
+      "match": "fla-pal",
+      "physics": "compat",
+      "baselineMs": [
+        1498.059092000014,
+        1598.9345609999768,
+        1076.6511339999802,
+        960.932778999987
+      ],
+      "candidateMs": [
+        1278.036617000005,
+        1084.2998849999733,
+        1144.8535750000315,
+        1008.7761419999961
+      ],
+      "medianBefore": 1287.3551129999971,
+      "medianAfter": 1114.5767300000025,
+      "ticks": 28982,
+      "checkpointHashes": [
+        "e9773ce7f16b3de2316d7ecad5877a9b606dec2eb0f625cfd7267f98b13707df",
+        "222aacc8509e3b257c28a4a1593e0dc43a9197866f12ab2424202c131c84459e",
+        "7b22f1427babb059dc06e526d86651ac800616fb98917d3320b29f5b4d6d866a",
+        "b776eff7eb4ec4fa87a5a8ab45f1034619b0afff3f43e466f514d81f5e2271e7",
+        "8f3afe51172185d0d17c94cbc6785b5f1dfcd5959ec5844b29f7ab966fc1a4b1",
+        "ca39ea5287451b777377f6be5583ced2683ae17df7877c7b47f49aaf5b2dd3d2",
+        "07f8b4ecaa824ced3f5e72fd3fad79bfda4d5c37a530f76bfae0dc7198fa97ff"
+      ]
+    },
+    {
+      "match": "liv-ars",
+      "physics": "compat",
+      "baselineMs": [
+        982.4965100001382,
+        1764.8469409999743,
+        864.2630530000083,
+        989.879149000011
+      ],
+      "candidateMs": [
+        1044.924912999997,
+        984.2186939999924,
+        1367.8452640000583,
+        911.0867009999579
+      ],
+      "medianBefore": 986.1878295000746,
+      "medianAfter": 1014.5718034999948,
+      "ticks": 29882,
+      "checkpointHashes": [
+        "7838fce7a5e7f5f698dc38d7055049e3d6584b38c0d589524b72047d822303f8",
+        "95bcb6324c8f9da4006418be313cbb78b0e0750eb8ca267d2bcb819744c55939",
+        "f989e13fdd04e9931a5de8ded345e57c82536353aebc516bae12ea5282719b90",
+        "809e2880529459b8659c090be7a1a528ade4b771da1e7612bd76cd48cbe124cd",
+        "9978b7dec2fd69e02f35257bae5b9545464bcb886d1f2ed4d4639185f502db55",
+        "baa95f1d969ecdef68912f9539edeec7c7136713cf83ff09dbd88596140dbc22",
+        "1a5ba14307b51468bf0f8d9f08e4423d6df518e657e37f5c09f1a9f1562f1622"
+      ]
+    },
+    {
+      "match": "liv-ars",
+      "physics": "rapier",
+      "baselineMs": [
+        5437.833964000002,
+        4400.803524999937,
+        4333.088203999959,
+        3755.0842860000494
+      ],
+      "candidateMs": [
+        4724.228762000124,
+        5456.757260999943,
+        4958.9399650001615,
+        3581.2134000000133
+      ],
+      "medianBefore": 4366.945864499948,
+      "medianAfter": 4841.584363500143,
+      "ticks": 29882,
+      "checkpointHashes": [
+        "249c2d9ba1a3a0c2b783f23e69a731bab9f4a500386fdd2a3982ecb23ba94ad4",
+        "e5a03b7c48362b43d9c72170bcd64876cea96ac45ebed130a55a1d5070db3f26",
+        "68d43f1ad22e8d95df16fd0595c8e3f31838c9843453a5c71118ff0eec66707a",
+        "86f20dd36cf83e29b81bd3298eeb08297eb26a58cb5600fdef00bf83bab59a19",
+        "8b6d3bddee304872eb356b07bd6674174d37b650de86e119b0d482e815057c2d",
+        "22a3b51c7fee4354ebfe2a4a12253a3fd450719eeaa80e0fbb05435365fe3b49",
+        "005d76eba3392333f97cf5b3a512d8fbd10e42cb144459fe009111c6f48e2e24"
+      ]
+    }
+  ],
+  "code": "d1b985da932355c4612d36e9f74998c48d4d5ce0",
+  "decision": "HOLD: mixed timing and Rapier regression; no integration into primary v3 branch"
+}
