@@ -34,6 +34,33 @@ describe("graphics fixture rules propagation", () => {
     receive({ data: { type: "advance", ms: 100 } } as MessageEvent);
     expect(posted.mock.calls[0]?.[0].execution).toMatchObject({ rulesRevision: 2 });
   });
+  it("preserves the requested v3 contact physics in the actual fixture worker", () => {
+    receive({
+      data: {
+        type: "init",
+        manual: true,
+        seed: "graphics-broadcast-v1",
+        rulesRevision: 2,
+        contactPhysicsRevision: 3,
+      },
+    } as MessageEvent);
+    expect(posted.mock.calls[0]?.[0].execution).toMatchObject({
+      rulesRevision: 2,
+      contactPhysicsRevision: 3,
+    });
+    posted.mockClear();
+    receive({ data: { type: "advance", ms: 100 } } as MessageEvent);
+    expect(posted.mock.calls[0]?.[0].execution).toMatchObject({ contactPhysicsRevision: 3 });
+  });
+  it.each([0, 1, 4, "3", null, NaN])(
+    "rejects unsupported worker contact physics revision %s before publishing a sample",
+    (contactPhysicsRevision) => {
+      expect(() =>
+        receive({ data: { type: "init", manual: true, contactPhysicsRevision } } as MessageEvent),
+      ).toThrow(/contact physics revision/i);
+      expect(posted).not.toHaveBeenCalled();
+    },
+  );
   it.each([0, 3, "2", null, NaN])(
     "rejects unsupported worker revision %s before publishing a sample",
     (rulesRevision) => {

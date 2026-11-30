@@ -1,0 +1,586 @@
+{
+  "date": "2026-11-30",
+  "baseCommit": "72d645e43b29a95924a72f33ec60225052ea1c3a",
+  "scope": "Candidato experimental; sem deploy; resultados válidos somente no ambiente descrito.",
+  "tests": {
+    "standard": {
+      "files": 487,
+      "passed": 3170,
+      "excluded": ["src/game/sim.stress.test.ts", "src/game/sim-rules-revision.stress.test.ts"],
+      "job": "job_01M8Q8YV0900XERJFW6Y5MAMP2"
+    },
+    "focused": {
+      "files": 8,
+      "passed": 108,
+      "job": "job_01M8Q8VXYQ00EDCQ81J8TA3AWA"
+    },
+    "legacyStress": {
+      "tests": 1,
+      "seeds": 200,
+      "matches": 200,
+      "replays": 200,
+      "job": "job_01M8Q8ZCWC00R309ZZP7ZZ39EN"
+    },
+    "rules2Stress": {
+      "tests": 200,
+      "seeds": 200,
+      "matches": 200,
+      "replays": 200,
+      "contactRevision": "omitida",
+      "job": "job_01M8Q8ZDBG0008M3CHD5RB4CSS"
+    }
+  },
+  "browser": {
+    "scope": "isolated fixture; software renderer; no FPS certification",
+    "chrome": "158.0.8127.88",
+    "renderer": "ANGLE Vulkan SwiftShader (software)",
+    "webgl2": true,
+    "webgpuExposedInProbe": false,
+    "cases": [
+      {
+        "name": "legado-desktop",
+        "ok": true,
+        "viewport": [1280, 720],
+        "documentWidth": 1280,
+        "canvas": {
+          "width": 1152,
+          "height": 648
+        },
+        "execution": {
+          "revision": 2,
+          "physics": "compat",
+          "perception": "compat",
+          "rulesRevision": 2
+        },
+        "exceptions": [],
+        "failedRequests": [],
+        "httpErrors": []
+      },
+      {
+        "name": "v3-desktop",
+        "ok": true,
+        "viewport": [1280, 720],
+        "documentWidth": 1280,
+        "canvas": {
+          "width": 1152,
+          "height": 648
+        },
+        "execution": {
+          "revision": 2,
+          "physics": "compat",
+          "perception": "compat",
+          "rulesRevision": 2,
+          "contactPhysicsRevision": 3
+        },
+        "camera": "tactical",
+        "minuteAfter": 1,
+        "exceptions": [],
+        "failedRequests": [],
+        "httpErrors": []
+      },
+      {
+        "name": "legado-mobile",
+        "ok": true,
+        "viewport": [390, 844],
+        "documentWidth": 390,
+        "canvas": {
+          "width": 351,
+          "height": 648
+        },
+        "execution": {
+          "revision": 2,
+          "physics": "compat",
+          "perception": "compat",
+          "rulesRevision": 2
+        },
+        "exceptions": [],
+        "failedRequests": [],
+        "httpErrors": []
+      },
+      {
+        "name": "v3-mobile",
+        "ok": true,
+        "viewport": [390, 844],
+        "documentWidth": 390,
+        "canvas": {
+          "width": 351,
+          "height": 648
+        },
+        "execution": {
+          "revision": 2,
+          "physics": "compat",
+          "perception": "compat",
+          "rulesRevision": 2,
+          "contactPhysicsRevision": 3
+        },
+        "exceptions": [],
+        "failedRequests": [],
+        "httpErrors": []
+      }
+    ],
+    "recovery": [
+      {
+        "backend": "compat",
+        "validContract": {
+          "revision": 2,
+          "physics": "compat",
+          "perception": "compat",
+          "rulesRevision": 2,
+          "contactPhysicsRevision": 3
+        },
+        "rejected": true,
+        "reason": "Recovery does not match confirmed snapshot (time=0, events=0, ball=0, player=0)"
+      },
+      {
+        "backend": "rapier",
+        "validContract": {
+          "revision": 2,
+          "physics": "rapier",
+          "perception": "compat",
+          "rulesRevision": 2,
+          "contactPhysicsRevision": 3
+        },
+        "rejected": true,
+        "reason": "Recovery does not match confirmed snapshot (time=0, events=0, ball=0, player=0)"
+      }
+    ],
+    "jsExceptions": []
+  },
+  "campaign": {
+    "scope": "Mesmo processo e backend; o estado semântico inclui metadados físicos, mas exclui bytes do mundo Rapier. Não compara integradores entre si.",
+    "seeds": 4,
+    "cases": [
+      {
+        "home": "fla",
+        "away": "pal",
+        "seed": "qa-v3-continue-01",
+        "weather": "clear",
+        "backend": "compat",
+        "finished": true,
+        "tick": 29582,
+        "minute": 98,
+        "score": [0, 0],
+        "observations": [
+          {
+            "minute": 15,
+            "tick": 4500,
+            "match": true,
+            "restored": null
+          },
+          {
+            "minute": 30,
+            "tick": 9000,
+            "match": true,
+            "restored": null
+          },
+          {
+            "minute": 45,
+            "tick": 13501,
+            "match": true,
+            "restored": true
+          },
+          {
+            "minute": 60,
+            "tick": 18182,
+            "match": true,
+            "restored": true
+          },
+          {
+            "minute": 75,
+            "tick": 22682,
+            "match": true,
+            "restored": true
+          },
+          {
+            "minute": 90,
+            "tick": 27182,
+            "match": true,
+            "restored": true
+          }
+        ],
+        "finalReplay": true,
+        "finalRestored": true
+      },
+      {
+        "home": "fla",
+        "away": "pal",
+        "seed": "qa-v3-continue-01",
+        "weather": "clear",
+        "backend": "rapier",
+        "finished": true,
+        "tick": 29595,
+        "minute": 98,
+        "score": [0, 0],
+        "observations": [
+          {
+            "minute": 15,
+            "tick": 4500,
+            "match": true,
+            "restored": null
+          },
+          {
+            "minute": 30,
+            "tick": 9000,
+            "match": true,
+            "restored": null
+          },
+          {
+            "minute": 45,
+            "tick": 13501,
+            "match": true,
+            "restored": true
+          },
+          {
+            "minute": 60,
+            "tick": 18182,
+            "match": true,
+            "restored": true
+          },
+          {
+            "minute": 75,
+            "tick": 22682,
+            "match": true,
+            "restored": true
+          },
+          {
+            "minute": 90,
+            "tick": 27182,
+            "match": true,
+            "restored": true
+          }
+        ],
+        "finalReplay": true,
+        "finalRestored": true
+      },
+      {
+        "home": "fla",
+        "away": "pal",
+        "seed": "qa-v3-continue-02",
+        "weather": "rain",
+        "backend": "compat",
+        "finished": true,
+        "tick": 28982,
+        "minute": 96,
+        "score": [0, 0],
+        "observations": [
+          {
+            "minute": 15,
+            "tick": 4500,
+            "match": true,
+            "restored": null
+          },
+          {
+            "minute": 30,
+            "tick": 9000,
+            "match": true,
+            "restored": null
+          },
+          {
+            "minute": 45,
+            "tick": 13501,
+            "match": true,
+            "restored": true
+          },
+          {
+            "minute": 60,
+            "tick": 18182,
+            "match": true,
+            "restored": true
+          },
+          {
+            "minute": 75,
+            "tick": 22682,
+            "match": true,
+            "restored": true
+          },
+          {
+            "minute": 90,
+            "tick": 27182,
+            "match": true,
+            "restored": true
+          }
+        ],
+        "finalReplay": true,
+        "finalRestored": true
+      },
+      {
+        "home": "fla",
+        "away": "pal",
+        "seed": "qa-v3-continue-02",
+        "weather": "rain",
+        "backend": "rapier",
+        "finished": true,
+        "tick": 29282,
+        "minute": 97,
+        "score": [0, 0],
+        "observations": [
+          {
+            "minute": 15,
+            "tick": 4500,
+            "match": true,
+            "restored": null
+          },
+          {
+            "minute": 30,
+            "tick": 9000,
+            "match": true,
+            "restored": null
+          },
+          {
+            "minute": 45,
+            "tick": 13501,
+            "match": true,
+            "restored": true
+          },
+          {
+            "minute": 60,
+            "tick": 18182,
+            "match": true,
+            "restored": true
+          },
+          {
+            "minute": 75,
+            "tick": 22682,
+            "match": true,
+            "restored": true
+          },
+          {
+            "minute": 90,
+            "tick": 27182,
+            "match": true,
+            "restored": true
+          }
+        ],
+        "finalReplay": true,
+        "finalRestored": true
+      },
+      {
+        "home": "liv",
+        "away": "ars",
+        "seed": "qa-v3-continue-03",
+        "weather": "clear",
+        "backend": "compat",
+        "finished": true,
+        "tick": 28126,
+        "minute": 93,
+        "score": [0, 0],
+        "observations": [
+          {
+            "minute": 15,
+            "tick": 4500,
+            "match": true,
+            "restored": null
+          },
+          {
+            "minute": 30,
+            "tick": 9000,
+            "match": true,
+            "restored": null
+          },
+          {
+            "minute": 45,
+            "tick": 13501,
+            "match": true,
+            "restored": true
+          },
+          {
+            "minute": 60,
+            "tick": 18182,
+            "match": true,
+            "restored": true
+          },
+          {
+            "minute": 75,
+            "tick": 22682,
+            "match": true,
+            "restored": true
+          },
+          {
+            "minute": 90,
+            "tick": 27182,
+            "match": true,
+            "restored": true
+          }
+        ],
+        "finalReplay": true,
+        "finalRestored": true
+      },
+      {
+        "home": "liv",
+        "away": "ars",
+        "seed": "qa-v3-continue-03",
+        "weather": "clear",
+        "backend": "rapier",
+        "finished": true,
+        "tick": 28982,
+        "minute": 96,
+        "score": [1, 1],
+        "observations": [
+          {
+            "minute": 15,
+            "tick": 4500,
+            "match": true,
+            "restored": null
+          },
+          {
+            "minute": 30,
+            "tick": 9000,
+            "match": true,
+            "restored": null
+          },
+          {
+            "minute": 45,
+            "tick": 13501,
+            "match": true,
+            "restored": true
+          },
+          {
+            "minute": 60,
+            "tick": 18182,
+            "match": true,
+            "restored": true
+          },
+          {
+            "minute": 75,
+            "tick": 22682,
+            "match": true,
+            "restored": true
+          },
+          {
+            "minute": 90,
+            "tick": 27182,
+            "match": true,
+            "restored": true
+          }
+        ],
+        "finalReplay": true,
+        "finalRestored": true
+      },
+      {
+        "home": "liv",
+        "away": "ars",
+        "seed": "qa-v3-continue-04",
+        "weather": "rain",
+        "backend": "compat",
+        "finished": true,
+        "tick": 28982,
+        "minute": 96,
+        "score": [1, 1],
+        "observations": [
+          {
+            "minute": 15,
+            "tick": 4500,
+            "match": true,
+            "restored": null
+          },
+          {
+            "minute": 30,
+            "tick": 9000,
+            "match": true,
+            "restored": null
+          },
+          {
+            "minute": 45,
+            "tick": 13501,
+            "match": true,
+            "restored": true
+          },
+          {
+            "minute": 60,
+            "tick": 18182,
+            "match": true,
+            "restored": true
+          },
+          {
+            "minute": 75,
+            "tick": 22682,
+            "match": true,
+            "restored": true
+          },
+          {
+            "minute": 90,
+            "tick": 27182,
+            "match": true,
+            "restored": true
+          }
+        ],
+        "finalReplay": true,
+        "finalRestored": true
+      },
+      {
+        "home": "liv",
+        "away": "ars",
+        "seed": "qa-v3-continue-04",
+        "weather": "rain",
+        "backend": "rapier",
+        "finished": true,
+        "tick": 28082,
+        "minute": 93,
+        "score": [0, 0],
+        "observations": [
+          {
+            "minute": 15,
+            "tick": 4500,
+            "match": true,
+            "restored": null
+          },
+          {
+            "minute": 30,
+            "tick": 9000,
+            "match": true,
+            "restored": null
+          },
+          {
+            "minute": 45,
+            "tick": 13501,
+            "match": true,
+            "restored": true
+          },
+          {
+            "minute": 60,
+            "tick": 18182,
+            "match": true,
+            "restored": true
+          },
+          {
+            "minute": 75,
+            "tick": 22682,
+            "match": true,
+            "restored": true
+          },
+          {
+            "minute": 90,
+            "tick": 27182,
+            "match": true,
+            "restored": true
+          }
+        ],
+        "finalReplay": true,
+        "finalRestored": true
+      }
+    ],
+    "job": "job_01M8Q9CZBR00TSXS41RXG2AYHN"
+  },
+  "images": [
+    {
+      "file": "legado-desktop.jpg",
+      "sha256": "826cad627fa132841e5170ae6bbc762a9ddb81bfa7933f70d1d965896af63036"
+    },
+    {
+      "file": "v3-desktop.jpg",
+      "sha256": "bd4047c4ecef1a66f30abe5501ee8cd769f54b2ba7ba5233e80ad2000f32240d"
+    },
+    {
+      "file": "legado-mobile.jpg",
+      "sha256": "c79eee149341db5f823c555753e9f6a26f9b7f812132abe8ea5ac1431d959073"
+    },
+    {
+      "file": "v3-mobile.jpg",
+      "sha256": "f78f4a020742e0abf4f0b077fc0edf212b5f4cce39712b96967deca880b05f27"
+    },
+    {
+      "file": "v3-desktop-tactical.jpg",
+      "sha256": "ac9cc53d3a46031cb679059c73a58b9431fed31cd068554663f114261ed501ec"
+    }
+  ]
+}

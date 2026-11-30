@@ -82,6 +82,7 @@ export type GraphicsBenchmarkScenarioId = keyof typeof GRAPHICS_BENCHMARK_SCENAR
 
 export interface GraphicsBenchmarkMetadata {
   rulesRevision: MatchRulesRevision;
+  contactPhysicsRevision?: 2 | 3;
   id: GraphicsBenchmarkScenarioId;
   label: string;
   seed: string;
@@ -105,6 +106,7 @@ export interface GraphicsBenchmarkMetadata {
     quality: string | null;
     camera: string | null;
     rulesRevision: string | null;
+    contactPhysicsRevision?: string | null;
   };
 }
 
@@ -114,7 +116,8 @@ export function graphicsBenchmarkSceneMetadata(
   benchmark: GraphicsBenchmarkMetadata,
   camera: CameraMode,
 ) {
-  if (benchmark.rulesRevision === 2) return { ...benchmark, camera };
+  if (benchmark.rulesRevision === 2 || benchmark.contactPhysicsRevision !== undefined)
+    return { ...benchmark, camera };
   const { rulesRevision: _rules, requested: fullRequested, ...legacy } = benchmark;
   const { rulesRevision: _requestedRules, ...requested } = fullRequested;
   return { ...legacy, requested, camera };
@@ -158,6 +161,19 @@ export function resolveGraphicsBenchmark(search: string): GraphicsBenchmarkMetad
   const id = scenarioIdFor(params.get("scenario"));
   const preset: GraphicsBenchmarkScenario = GRAPHICS_BENCHMARK_SCENARIOS[id];
   const requestedRules = params.getAll("rulesRevision");
+  const requestedContactPhysics = params.getAll("contactPhysicsRevision");
+  if (
+    requestedContactPhysics.length > 1 ||
+    (requestedContactPhysics.length === 1 &&
+      requestedContactPhysics[0] !== "2" &&
+      requestedContactPhysics[0] !== "3")
+  )
+    throw new RangeError("Unknown or ambiguous graphics contact physics revision");
+  const contactPhysicsRevision = requestedContactPhysics.length
+    ? requestedContactPhysics[0] === "3"
+      ? 3
+      : 2
+    : undefined;
   if (
     requestedRules.length > 1 ||
     (requestedRules.length === 1 && requestedRules[0] !== "1" && requestedRules[0] !== "2")
@@ -175,6 +191,7 @@ export function resolveGraphicsBenchmark(search: string): GraphicsBenchmarkMetad
 
   return {
     rulesRevision,
+    ...(contactPhysicsRevision === undefined ? {} : { contactPhysicsRevision }),
     id,
     label: preset.label,
     seed: seedFor(params.get("seed"), preset.seed),
@@ -196,6 +213,9 @@ export function resolveGraphicsBenchmark(search: string): GraphicsBenchmarkMetad
       quality: params.get("quality"),
       camera: requestedCamera,
       rulesRevision: params.get("rulesRevision"),
+      ...(contactPhysicsRevision === undefined
+        ? {}
+        : { contactPhysicsRevision: params.get("contactPhysicsRevision") }),
     },
   };
 }

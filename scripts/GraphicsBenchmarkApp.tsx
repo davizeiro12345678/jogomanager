@@ -78,6 +78,9 @@ export function Benchmark() {
       manual,
       seed: benchmark.seed,
       rulesRevision: benchmark.rulesRevision,
+      ...(benchmark.contactPhysicsRevision === undefined
+        ? {}
+        : { contactPhysicsRevision: benchmark.contactPhysicsRevision }),
     };
     worker.postMessage(request);
     let started = false;
@@ -85,6 +88,15 @@ export function Benchmark() {
       if ((event.data.execution?.rulesRevision ?? 1) !== benchmark.rulesRevision) {
         worker.terminate();
         throw new Error("Graphics fixture rules revision differs from the requested campaign");
+      }
+      if (
+        benchmark.contactPhysicsRevision !== undefined &&
+        event.data.execution?.contactPhysicsRevision !== benchmark.contactPhysicsRevision
+      ) {
+        worker.terminate();
+        throw new Error(
+          "Graphics fixture contact physics revision differs from the requested campaign",
+        );
       }
       view.apply(event.data);
       if (!started) {
@@ -130,7 +142,7 @@ export function Benchmark() {
         worker: Boolean(controller?.isWorker),
         simulation: controller
           ? {
-              ...(benchmark.rulesRevision === 2
+              ...(benchmark.rulesRevision === 2 || benchmark.contactPhysicsRevision !== undefined
                 ? { execution: controller.view.executionContract() }
                 : {}),
               minute: controller.view.minute(),

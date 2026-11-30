@@ -112,6 +112,25 @@ describe("graphics benchmark contract", () => {
     expect(resolveGraphicsBenchmark("?rulesRevision=1").rulesRevision).toBe(1);
   });
 
+  it("exposes an explicitly requested contact physics revision without changing the default", () => {
+    expect(resolveGraphicsBenchmark("?scenario=rules2")).not.toHaveProperty(
+      "contactPhysicsRevision",
+    );
+    const v3 = resolveGraphicsBenchmark("?scenario=rules2&contactPhysicsRevision=3");
+    expect(v3).toMatchObject({ rulesRevision: 2, contactPhysicsRevision: 3 });
+    expect(graphics.graphicsBenchmarkSceneMetadata(v3, "broadcast")).toMatchObject({
+      contactPhysicsRevision: 3,
+    });
+  });
+
+  it.each(["", "0", "1", "4", "03", "3.0", "3&contactPhysicsRevision=2"])(
+    "rejects ambiguous or unsupported contact physics revision %s",
+    (value) =>
+      expect(() => resolveGraphicsBenchmark(`?contactPhysicsRevision=${value}`)).toThrow(
+        /contact physics revision/i,
+      ),
+  );
+
   it.each(["", "0", "3", "02", "null", "2.0", "2&rulesRevision=1"])(
     "rejects ambiguous or unsupported query rule revision %s",
     (value) =>

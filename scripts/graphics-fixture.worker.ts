@@ -1,6 +1,10 @@
 import { MatchSim } from "../src/game/sim";
 import { snapshotMatch } from "../src/game/live-match";
-import { benchmarkTeam, graphicsFixtureRulesRevision } from "./graphics-fixture";
+import {
+  benchmarkTeam,
+  graphicsFixtureContactPhysicsRevision,
+  graphicsFixtureRulesRevision,
+} from "./graphics-fixture";
 
 let sim: MatchSim | null = null;
 let seq = 0;
@@ -25,9 +29,18 @@ function startAuto() {
   auto = setInterval(() => advance(100), 100);
 }
 
-function initialize(seed: string, manual: boolean, requestedRevision: unknown) {
+function initialize(
+  seed: string,
+  manual: boolean,
+  requestedRevision: unknown,
+  requestedContactRevision: unknown,
+) {
   const rulesRevision = graphicsFixtureRulesRevision(requestedRevision);
-  const next = new MatchSim(benchmarkTeam("fla"), benchmarkTeam("pal"), seed, { rulesRevision });
+  const contactPhysicsRevision = graphicsFixtureContactPhysicsRevision(requestedContactRevision);
+  const next = new MatchSim(benchmarkTeam("fla"), benchmarkTeam("pal"), seed, {
+    rulesRevision,
+    contactPhysicsRevision,
+  });
   stopAuto();
   seq = 0;
   sim?.dispose();
@@ -46,12 +59,14 @@ onmessage = ({
   manual?: boolean;
   seed?: string;
   rulesRevision?: unknown;
+  contactPhysicsRevision?: unknown;
 }>) => {
   if (data.type === "init") {
     initialize(
       data.seed?.trim().slice(0, 96) || "graphics-high-v1",
       data.manual === true,
       data.rulesRevision,
+      data.contactPhysicsRevision,
     );
     return;
   }

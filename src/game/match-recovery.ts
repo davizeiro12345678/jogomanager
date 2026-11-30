@@ -2,6 +2,21 @@ import { MatchSim, type MatchCheckpoint } from "./sim";
 import type { LiveSnapshot } from "./live-match";
 import { loadPassLaneIntoKernel } from "./wasm/match-perception";
 
+// A NaN difference does not satisfy `> tolerance`, so validate both inputs.
+function closeNumber(a: number, b: number, tolerance: number): boolean {
+  return Number.isFinite(a) && Number.isFinite(b) && Math.abs(a - b) <= tolerance;
+}
+
+function closeVector2(ax: number, az: number, bx: number, bz: number): boolean {
+  return (
+    Number.isFinite(ax) &&
+    Number.isFinite(az) &&
+    Number.isFinite(bx) &&
+    Number.isFinite(bz) &&
+    Math.hypot(ax - bx, az - bz) <= 0.002
+  );
+}
+
 /** Restore the confirmed checkpoint, then replay only its exact fixed ticks. */
 export async function recoverMatch(
   checkpoint: MatchCheckpoint,
@@ -56,7 +71,7 @@ export async function recoverMatch(
     }
     if (cancelled()) throw new Error("Recovery cancelled");
     if (
-      Math.abs(sim.time - snapshot.time) > 0.001 ||
+      !closeNumber(sim.time, snapshot.time, 0.001) ||
       sim.lastEventId !== snapshot.eventSeq ||
       sim.stats.home.goals !== snapshot.stats.home.goals ||
       sim.stats.away.goals !== snapshot.stats.away.goals ||
@@ -65,16 +80,16 @@ export async function recoverMatch(
         const expected = snapshot.players[index]!;
         return (
           player.id !== expected.id ||
-          Math.hypot(player.x - expected.x, player.z - expected.z) > 0.002 ||
-          Math.hypot(player.vx - expected.vx, player.vz - expected.vz) > 0.002
+          !closeVector2(player.x, player.z, expected.x, expected.z) ||
+          !closeVector2(player.vx, player.vz, expected.vx, expected.vz)
         );
       }) ||
       // A visually plausible snapshot may still conceal a divergent next tick.
       // Compare movement, holder and the pinned execution contract, not only
       // scoreboard/positions. Compact packets quantize players to Float32.
-      Math.hypot(sim.ball.x - snapshot.ball.x, sim.ball.z - snapshot.ball.z) > 0.002 ||
-      Math.hypot(sim.ball.vx - snapshot.ball.vx, sim.ball.vz - snapshot.ball.vz) > 0.002 ||
-      Math.abs(sim.ball.height - snapshot.ball.height) > 0.002 ||
+      !closeVector2(sim.ball.x, sim.ball.z, snapshot.ball.x, snapshot.ball.z) ||
+      !closeVector2(sim.ball.vx, sim.ball.vz, snapshot.ball.vx, snapshot.ball.vz) ||
+      !closeNumber(sim.ball.height, snapshot.ball.height, 0.002) ||
       sim.ball.holder !== snapshot.ball.holder ||
       sim.possession !== snapshot.possession ||
       sim.phase !== snapshot.phase ||

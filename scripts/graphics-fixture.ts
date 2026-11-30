@@ -11,10 +11,17 @@ export interface GraphicsFixtureInit {
   seed: string;
   manual: boolean;
   rulesRevision?: MatchRulesRevision;
+  contactPhysicsRevision?: 2 | 3;
 }
 
 export function graphicsFixtureRulesRevision(value: unknown = 1): MatchRulesRevision {
   if (!validMatchRulesRevision(value)) throw new RangeError("Unknown graphics rules revision");
+  return value;
+}
+
+export function graphicsFixtureContactPhysicsRevision(value: unknown): 2 | 3 | undefined {
+  if (value !== undefined && value !== 2 && value !== 3)
+    throw new RangeError("Unknown graphics contact physics revision");
   return value;
 }
 

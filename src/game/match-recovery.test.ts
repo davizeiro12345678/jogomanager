@@ -108,6 +108,63 @@ describe("confirmed match recovery", () => {
     }
   });
 
+  it("rejects non-finite values in confirmed clock and movement data", async () => {
+    const sim = new MatchSim(buildTeamSetup("fla"), buildTeamSetup("pal"), "recovery-nonfinite");
+    try {
+      for (let tick = 0; tick < 15; tick++) sim.step(1 / 30, 6);
+      const checkpoint = sim.checkpoint();
+      const original = snapshotMatch(sim, 3);
+      const corruptions: Array<(snapshot: typeof original, value: number) => void> = [
+        (snapshot, value) => {
+          snapshot.time = value;
+        },
+        (snapshot, value) => {
+          snapshot.players[0]!.x = value;
+        },
+        (snapshot, value) => {
+          snapshot.players[0]!.z = value;
+        },
+        (snapshot, value) => {
+          snapshot.players[0]!.vx = value;
+        },
+        (snapshot, value) => {
+          snapshot.players[0]!.vz = value;
+        },
+        (snapshot, value) => {
+          snapshot.ball.x = value;
+        },
+        (snapshot, value) => {
+          snapshot.ball.z = value;
+        },
+        (snapshot, value) => {
+          snapshot.ball.vx = value;
+        },
+        (snapshot, value) => {
+          snapshot.ball.vz = value;
+        },
+        (snapshot, value) => {
+          snapshot.ball.height = value;
+        },
+      ];
+      for (const corrupt of corruptions) {
+        for (const value of [NaN, Infinity, -Infinity]) {
+          const snapshot = structuredClone(original);
+          corrupt(snapshot, value);
+          await expect(
+            recoverMatch(
+              checkpoint,
+              { ...snapshot, recovery: { checkpointSeq: 1, ticks: [] } },
+              () => false,
+            ),
+          ).rejects.toThrow(/confirmed/);
+        }
+      }
+      expect(sim.checkpoint()).toEqual(checkpoint);
+    } finally {
+      sim.dispose();
+    }
+  });
+
   it("rejects divergence instead of restarting the score", async () => {
     const sim = new MatchSim(buildTeamSetup("fla"), buildTeamSetup("pal"), "recovery-failure");
     try {
