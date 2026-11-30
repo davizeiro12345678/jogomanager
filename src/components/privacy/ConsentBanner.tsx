@@ -1,10 +1,42 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useT } from "@/i18n/provider";
+import { featureMessages } from "@/i18n/feature-messages";
 import { readConsent, saveConsent } from "@/lib/consent";
+
+const consentCopy = {
+  pt: {
+    label: "Privacidade",
+    description:
+      "Usamos só o essencial para salvar seu jogo. Quer ajudar a melhorar o desempenho com dados anônimos?",
+    more: "Saiba mais",
+    accept: "Aceitar",
+    essential: "Só o essencial",
+  },
+  en: {
+    label: "Privacy",
+    description:
+      "We use only essentials to save your game. Help improve performance with anonymous data?",
+    more: "Learn more",
+    accept: "Accept",
+    essential: "Essential only",
+  },
+  es: {
+    label: "Privacidad",
+    description:
+      "Solo usamos lo esencial para guardar tu juego. ¿Quieres ayudar a mejorar el rendimiento con datos anónimos?",
+    more: "Más información",
+    accept: "Aceptar",
+    essential: "Solo lo esencial",
+  },
+} as const;
 
 /** Isolated from consent settings, Firebase push and data-export UI.
  * Every route needs the banner but not the entire preferences editor. */
 /** Aviso discreto na primeira visita; some depois da escolha. */
 export function ConsentBanner() {
+  const { lang } = useT();
+  const copy = featureMessages(lang, consentCopy);
+  const bannerRef = useRef<HTMLDivElement>(null);
   // First-time visitors receive the question in SSR instead of a new LCP-sized
   // block after hydration. The head bootstrap hides it before first paint when
   // this browser already has a decision; hydration still reads the same store.
@@ -19,8 +51,8 @@ export function ConsentBanner() {
     setReady(true);
     return () => window.removeEventListener("consent-changed", close);
   }, []);
-  // Enquanto o aviso está aberto ele reserva espaço no fim da página: sem isso
-  // ele cobria os botões do rodapé (ex.: "Jogar" na partida rápida) no celular.
+  // Mobile uses normal document flow before the outlet. On desktop reserve
+  // the actual height of the floating prompt, including text zoom and reflow.
   useEffect(() => {
     if (typeof document === "undefined") return;
     if (!open) {
@@ -29,10 +61,25 @@ export function ConsentBanner() {
       document.getElementById("pfm-consent-bootstrap")?.remove();
       return;
     }
-    const previous = document.body.style.paddingBottom;
-    document.body.style.paddingBottom = "11rem";
+    const banner = bannerRef.current;
+    if (!banner) return;
+    const body = document.body;
+    const previous = body.style.paddingBottom;
+    const baseline = getComputedStyle(body).paddingBottom;
+    const reserve = () => {
+      body.style.paddingBottom =
+        getComputedStyle(banner).position === "fixed"
+          ? `calc(${baseline} + ${Math.ceil(banner.getBoundingClientRect().height) + 24}px)`
+          : previous;
+    };
+    reserve();
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(reserve);
+    observer?.observe(banner);
+    window.addEventListener("resize", reserve);
     return () => {
-      document.body.style.paddingBottom = previous;
+      observer?.disconnect();
+      window.removeEventListener("resize", reserve);
+      body.style.paddingBottom = previous;
     };
   }, [open]);
   if (!open) return null;
@@ -42,18 +89,18 @@ export function ConsentBanner() {
   };
   return (
     <div
+      ref={bannerRef}
       data-pfm-consent-banner
       role="dialog"
-      aria-label="Privacidade"
+      aria-label={copy.label}
       aria-busy={!ready}
-      className="pointer-events-none fixed inset-x-3 bottom-3 z-40 mx-auto max-w-lg"
+      className="relative z-40 mx-3 my-3 sm:pointer-events-none sm:fixed sm:inset-x-3 sm:bottom-3 sm:mx-auto sm:my-0 sm:max-w-lg"
     >
       <div className="pointer-events-auto rounded-xl border border-border bg-card p-4 shadow-lg">
         <p className="text-sm text-muted-foreground">
-          Usamos só o essencial para salvar seu jogo. Quer ajudar a melhorar o desempenho com dados
-          anônimos?{" "}
+          {copy.description}{" "}
           <a href="/privacidade" className="text-primary underline">
-            Saiba mais
+            {copy.more}
           </a>
         </p>
         <div className="mt-3 flex flex-wrap gap-2">
@@ -63,7 +110,7 @@ export function ConsentBanner() {
             className="inline-flex min-h-11 items-center justify-center rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-wait disabled:opacity-60"
             onClick={() => choose(true)}
           >
-            Aceitar
+            {copy.accept}
           </button>
           <button
             type="button"
@@ -71,7 +118,7 @@ export function ConsentBanner() {
             className="inline-flex min-h-11 items-center justify-center rounded-md border border-input bg-background px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-wait disabled:opacity-60"
             onClick={() => choose(false)}
           >
-            Só o essencial
+            {copy.essential}
           </button>
         </div>
       </div>
