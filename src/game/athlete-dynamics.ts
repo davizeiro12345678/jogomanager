@@ -66,6 +66,9 @@ export function advanceAthlete(
   const response = useFixedSlices ? FIXED_SLICE_RESPONSE : 1 - Math.exp(-6 * h);
   const maxDesired = Math.max(0, maxSpeed);
   const halfH = 0.5 * h;
+  // Conservative guard: far from the braking threshold the minimum is
+  // already maxDesired. Keep the original sqrt at the rounding boundary.
+  const desiredSquaredGuard = maxDesired * maxDesired * (1 + 4 * Number.EPSILON);
   // These bounds are invariant over every deterministic physics substep.
   const brakingTwice = 2 * braking;
   const brakingStepLimit = braking * h;
@@ -80,10 +83,11 @@ export function advanceAthlete(
     const dx = tx - x,
       dz = tz - z,
       distance = Math.hypot(dx, dz);
-    const desiredSpeed = Math.min(
-      maxDesired,
-      Math.sqrt(brakingTwice * Math.max(0, distance - 0.08)),
-    );
+    const brakingSquared = brakingTwice * Math.max(0, distance - 0.08);
+    const desiredSpeed =
+      brakingSquared > desiredSquaredGuard
+        ? maxDesired
+        : Math.min(maxDesired, Math.sqrt(brakingSquared));
     let ux = 0,
       uz = 0;
     if (distance > 0.00001) {
