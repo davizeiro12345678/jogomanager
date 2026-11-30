@@ -141,3 +141,21 @@ describe("live visual-ball snapshots", () => {
     expect(view.visualBall?.vz).toBeCloseTo(0.4, 8);
   });
 });
+
+it("ignores a non-finite render clock and resumes with finite poses", () => {
+  const { home, away, sim } = fixture();
+  const view = new WorkerMatchView(home, away);
+  try {
+    view.apply(snapshotMatch(sim, 1));
+    view.renderTick(performance.now() + 300);
+    const before = view.players.map((p) => [p.x, p.z]);
+    const ball = { ...view.ball };
+    view.renderTick(NaN);
+    expect(view.players.map((p) => [p.x, p.z])).toEqual(before);
+    expect(view.ball).toEqual(ball);
+    view.renderTick(performance.now() + 300);
+    expect(view.players.map((p) => [p.x, p.z])).toEqual(before);
+  } finally {
+    sim.dispose();
+  }
+});

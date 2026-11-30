@@ -335,6 +335,7 @@ export class WorkerMatchView implements MatchRuntime {
   private targetVisualBall: VisualBallState | null = null;
   private receivedAt = 0;
   private intervalMs = 100;
+  private renderedAlpha = -1;
   private legacyMetadata: readonly LivePlayerMeta[] = [];
   private legacyPlayers: SimPlayer[] = [];
   private legacyBuffers: LiveSnapshotPacket["players"][] = [];
@@ -375,6 +376,7 @@ export class WorkerMatchView implements MatchRuntime {
     const now = performance.now();
     if (this.receivedAt) this.intervalMs = Math.max(50, Math.min(250, now - this.receivedAt));
     this.receivedAt = now;
+    this.renderedAlpha = -1;
     const previousPlayers = this.players;
     const nextPlayers = next.players;
     const rosterChanged =
@@ -461,7 +463,12 @@ export class WorkerMatchView implements MatchRuntime {
   }
 
   renderTick(now = performance.now()) {
+    if (!Number.isFinite(now)) return;
     const alpha = Math.max(0, Math.min(1, (now - this.receivedAt) / this.intervalMs));
+    // Repeated rendering of an identical interpolation pose is unnecessary.
+    // A new snapshot always invalidates this cache, including roster changes.
+    if (alpha === this.renderedAlpha) return;
+    this.renderedAlpha = alpha;
     for (let index = 0; index < this.players.length; index += 1) {
       const player = this.players[index]!;
       const offset = index * 4;
