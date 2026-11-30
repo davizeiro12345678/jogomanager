@@ -121,6 +121,9 @@ const projectConfig = defineConfig({
   },
   vite: {
     define: { __JOGOMANAGER_BUILD_COMMIT__: JSON.stringify(buildCommit) },
+    // Native Workers bindings resolve only in the server runtime. The Node dev
+    // scanner must not pre-bundle them or restart hydration on demand.
+    optimizeDeps: { exclude: ["cloudflare:workers"] },
     build: {
       modulePreload: { resolveDependencies: preloadPlan.resolveDependencies },
       rolldownOptions: {
