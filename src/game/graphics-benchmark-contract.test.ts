@@ -118,3 +118,10 @@ describe("graphics benchmark contract", () => {
       expect(() => resolveGraphicsBenchmark(`?rulesRevision=${value}`)).toThrow(/rules revision/i),
   );
 });
+
+it("keeps native benchmarks fixed and enables variable pixel ratio only on explicit request", () => {
+  expect(graphics.graphicsBenchmarkAdaptive("")).toBe(false);
+  expect(graphics.graphicsBenchmarkAdaptive("?adaptive=0")).toBe(false);
+  expect(graphics.graphicsBenchmarkAdaptive("?adaptive=1")).toBe(true);
+  expect(graphics.graphicsBenchmarkAdaptive("?adaptive=1&adaptive=0")).toBe(false);
+});

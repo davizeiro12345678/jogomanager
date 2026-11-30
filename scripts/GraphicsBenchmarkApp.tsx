@@ -15,6 +15,7 @@ import { nativeMeasurementTiming } from "../src/game/native-performance-contract
 
 import {
   resolveGraphicsBenchmark,
+  graphicsBenchmarkAdaptive,
   graphicsBenchmarkSceneMetadata,
   type GraphicsBenchmarkMetadata,
 } from "./graphics-benchmark-contract";
@@ -24,6 +25,7 @@ import {
 const settingsKey = "manager3d.visual.v3";
 
 const benchmark = resolveGraphicsBenchmark(location.search);
+const adaptiveDiagnostic = graphicsBenchmarkAdaptive(location.search);
 
 const rendererQuality: Quality = benchmark.quality === "cinema" ? "alta" : benchmark.quality;
 
@@ -42,7 +44,7 @@ localStorage.setItem(
   JSON.stringify({
     ...DEFAULT_VISUAL,
     quality: benchmark.quality,
-    adaptive: false,
+    adaptive: adaptiveDiagnostic,
     showFps: false,
     time: benchmark.time,
     weather: benchmark.weather,
@@ -206,7 +208,7 @@ export function Benchmark() {
             sim={controller.view}
             mode={mode}
             quality={rendererQuality}
-            pixelRatio={benchmark.viewport.dpr}
+            {...(adaptiveDiagnostic ? {} : { pixelRatio: benchmark.viewport.dpr })}
           />
         )}
       </div>

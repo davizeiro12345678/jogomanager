@@ -121,7 +121,18 @@ export function resolveRuntimeSceneBudget(
         post: "off" as const,
       }
     : requested;
-  const resolutionScale = stage >= 3 ? 0.66 : stage >= 2 ? 0.76 : stage >= 1 ? 0.88 : 1;
+  const resolutionScale =
+    stage >= 8
+      ? 0.5
+      : stage >= 6
+        ? 0.58
+        : stage >= 3
+          ? 0.66
+          : stage >= 2
+            ? 0.76
+            : stage >= 1
+              ? 0.88
+              : 1;
   const textureScale = stage >= 7 ? 0.5 : stage >= 5 ? 0.75 : 1;
   const grassScale = stage >= 4 ? 0.32 : stage >= 3 ? 0.58 : 1;
   const crowdScale = stage >= 6 ? 0.42 : stage >= 5 ? 0.62 : stage >= 4 ? 0.78 : 1;

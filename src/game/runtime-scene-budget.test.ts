@@ -58,3 +58,14 @@ describe("RuntimeSceneBudget", () => {
     expect(pressure.goalFxDensity).toBeLessThan(base.goalFxDensity);
   });
 });
+
+it("reserves additional pixel savings for sustained emergency pressure", () => {
+  for (const tier of ["baixa", "media", "alta", "cinema"] as const) {
+    for (const mobile of [false, true]) {
+      expect(resolveRuntimeSceneBudget(tier, 0, mobile).resolutionScale).toBe(1);
+      expect(resolveRuntimeSceneBudget(tier, 3, mobile).resolutionScale).toBe(0.66);
+      expect(resolveRuntimeSceneBudget(tier, 6, mobile).resolutionScale).toBe(0.58);
+      expect(resolveRuntimeSceneBudget(tier, 8, mobile).resolutionScale).toBe(0.5);
+    }
+  }
+});

@@ -199,3 +199,9 @@ export function resolveGraphicsBenchmark(search: string): GraphicsBenchmarkMetad
     },
   };
 }
+
+/** Explicit adaptive diagnostics are not fixed-quality native certification. */
+export function graphicsBenchmarkAdaptive(search: string): boolean {
+  const values = new URLSearchParams(search).getAll("adaptive");
+  return values.length === 1 && values[0] === "1";
+}
