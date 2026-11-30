@@ -23,6 +23,28 @@ Encontrar e corrigir, com prova, todo erro real do site e do jogo: segurança, h
 2. Corrigir as causas na origem: leitura de armazenamento/janela durante a renderização, datas/números formatados diferente no servidor e no navegador, aleatoriedade no render.
 - Aceite: zero aviso de hidratação e zero erro de console nas páginas percorridas.
 
+
+### Fase 2.5 — Auditoria visual e interativa mega profunda (P1/P2)
+Matriz completa: cada página × 6 tamanhos (320, 375, 428 retrato; 844 paisagem; 768 tablet; 1280 e 1920 desktop) × 2 estados (deslogado/logado) × 2 temas de movimento (normal/reduzido).
+
+**Visual (automático + revisão humana dos prints)**
+- Prints de cada combinação, organizados num painel de contato por página para comparação lado a lado.
+- Detecção automática: transbordo horizontal, texto cortado ou com reticências indevidas, elementos sobrepostos (caixas que se cruzam), elementos fora da tela, imagens quebradas/distorcidas, fontes não carregadas, saltos de layout ao carregar (CLS por página), contraste abaixo do mínimo.
+- Camadas: menu, modais, toasts, placar e HUD do jogo — nada escondido atrás de outro; áreas seguras de celular com entalhe.
+- Consistência do design: cores fora do tema, tamanhos de fonte e espaçamentos fora da escala, botões com estilos diferentes para a mesma ação.
+- Comparação antes/depois pixel a pixel das páginas corrigidas para provar que nada piorou.
+
+**Interativo (robô clicando como um usuário)**
+- Clicar em TODO botão, link, aba, menu e alternador visível de cada página, registrando: navegou, abriu algo, mudou estado, ou não fez nada (botão morto) e se gerou erro.
+- Teclado: navegar só com Tab/Enter/Esc/setas por cada página; foco sempre visível, ordem lógica, modais prendendo e devolvendo foco.
+- Toque: alvos ≥44px, gestos de arrastar no jogo sem rolar a página, toque duplo sem zoom acidental.
+- Formulários: enviar vazio, com dados inválidos, com textos enormes e emojis; mensagens de erro claras; sem envio duplo.
+- Estados de borda: rede lenta (3G simulado), servidor falhando, lista vazia, sessão expirada no meio do fluxo, voltar/avançar do navegador, recarregar no meio de uma ação.
+- Jogo 3D: carregar partida, pausar, trocar câmera, pular cutscene, sair e voltar 3x; medir quadros por segundo e contagem de desenho no celular simulado.
+- Idiomas: repetir a varredura visual em português, inglês, alemão (textos longos), japonês e árabe para detectar estouro.
+
+**Saída**: tabela por página com nota (0–10) visual, interação, acessibilidade e desempenho; cada defeito com print, passos para reproduzir e severidade.
+
 ### Fase 3 — Botões, links e fluxos quebrados (P1/P2)
 1. Varredura automática de todos os links internos (nenhum 404) e de botões sem ação, desativados sem motivo ou cobertos por outro elemento.
 2. Fluxos principais testados de ponta a ponta com conta real: entrar, criar carreira, avançar rodada, partida 3D, loja/checkout até o pagamento, chat, conquistas.
@@ -53,6 +75,14 @@ Encontrar e corrigir, com prova, todo erro real do site e do jogo: segurança, h
 ### Fase 9 — Relatório final
 - `docs/report-2026-11-30-auditoria.md`: tabela com cada erro (severidade, página, causa, correção, evidência), prints antes/depois e lista honesta do que ficou pendente.
 - Roadmap atualizado.
+
+## Critérios globais de "pronto"
+- Zero achado crítico/alto de segurança aberto.
+- Zero aviso de hidratação, zero erro de console e zero 404 nas páginas percorridas.
+- Zero botão morto e zero transbordo horizontal nos 6 tamanhos.
+- Zero chave de tradução faltando nos 25 idiomas.
+- Lint, testes e quality gates verdes, sem afrouxar limites.
+- Tudo com evidência; o que não puder ser verificado fica listado como pendente, nunca declarado "corrigido".
 
 ## Fora do escopo
 - Vídeo publicitário, Gmail, Resend, n8n, PostHog, Analytics, Bing: não corrigem erros; posso usá-los depois se pedir.
