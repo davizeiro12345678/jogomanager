@@ -1,3 +1,4 @@
+import { selectV3ShotTechnique } from "./v3-shot-technique";
 /**
  * Disputas de bola: domínio, bloqueios, finalizações, drible e pressão.
  * Extraído de sim.ts sem mudar a ordem dos sorteios: cada função recebe a
@@ -516,17 +517,19 @@ export function shoot(sim: MatchSim, holder: SimPlayer, distGoal: number) {
 
   const roll = sim.rnd();
   const technique: ShotTechnique =
-    distGoal > 22
-      ? "shotPower"
-      : roll < 0.12
-        ? "chip"
-        : roll < 0.24
-          ? "volley"
-          : roll < 0.32
-            ? "bicycle"
-            : roll < 0.6
-              ? "shotPlaced"
-              : "shot";
+    sim.contactPhysicsRevision === 3
+      ? selectV3ShotTechnique(distGoal, sim.ball.height, roll)
+      : distGoal > 22
+        ? "shotPower"
+        : roll < 0.12
+          ? "chip"
+          : roll < 0.24
+            ? "volley"
+            : roll < 0.32
+              ? "bicycle"
+              : roll < 0.6
+                ? "shotPlaced"
+                : "shot";
   sim.trigger(holder, technique, 0.8);
   const profile = shotProfile(technique);
   sim.ball.holder = null;
