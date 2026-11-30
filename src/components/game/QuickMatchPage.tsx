@@ -18,6 +18,7 @@ import {
   type QuickMatchLeagueGroup,
 } from "@/game/quick-match-catalog";
 import { useT } from "@/i18n/provider";
+import { quickMatchStrengthMessages } from "@/i18n/quick-match-strength";
 import { existingCareerAnalyticsId } from "@/lib/career-analytics-id";
 
 const QuickLive = lazy(loadQuickLive);
@@ -262,6 +263,8 @@ function TeamPicker({
   onChange: (id: string) => void;
   disabled: string;
 }) {
+  const { lang } = useT();
+  const strengthMessages = quickMatchStrengthMessages(lang);
   const pickerId = useId();
   const selected = clubs.find((club) => club.id === value) ?? clubs[0]!;
   return (
@@ -278,9 +281,9 @@ function TeamPicker({
           </span>
           <span
             className="rounded-md border border-border px-2 py-1 text-xs tabular-nums"
-            aria-label={`Força de referência ${selected.strength}`}
+            aria-label={`${strengthMessages.accessibleLabel} ${selected.strength}`}
           >
-            Força {selected.strength}
+            {strengthMessages.label} {selected.strength}
           </span>
         </div>
         <select
