@@ -24,6 +24,7 @@ import { MatchScoreLine } from "@/features/match/MatchScoreLine";
 import { Stadium3D, type CameraMode, type Quality } from "@/components/game/Stadium3D";
 import { detectQuality } from "@/game/device";
 import type { NarrationEvent } from "@/game/narrator";
+import { unreadMatchEvents } from "@/game/match-event-cursor";
 import { useMatchNarration } from "@/hooks/useMatchNarration";
 import { NarrationSettings } from "@/components/accessibility/NarrationSettings";
 import { ShortcutsDialog } from "./ShortcutsDialog";
@@ -127,14 +128,14 @@ export default function QuickLive({
   const cursorRef = useRef(0);
 
   useEffect(() => {
-    cursorRef.current = sim.events.length;
+    cursorRef.current = sim.eventSeq;
   }, [sim]);
 
   useEffect(() => {
     const n = narratorRef.current;
     if (!n) return;
-    const fresh = sim.events.slice(cursorRef.current);
-    cursorRef.current = sim.events.length;
+    const fresh = unreadMatchEvents(sim.events, sim.eventSeq, cursorRef.current);
+    cursorRef.current = Math.max(cursorRef.current, sim.eventSeq);
     for (const e of fresh) {
       const ev: NarrationEvent | null =
         e.type === "red"
