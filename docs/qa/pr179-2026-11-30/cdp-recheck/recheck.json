@@ -1,0 +1,674 @@
+{
+  "browser": "Chrome/158.0.8127.88",
+  "site": "https://jogomanager.com",
+  "locale": "pt-BR",
+  "tabs": 4,
+  "captured": "2026-11-30T15:48:01.978Z",
+  "productionOnly": true,
+  "results": [
+    {
+      "width": 390,
+      "route": "/loja",
+      "navError": null,
+      "timeline": [
+        {
+          "ms": 900,
+          "pathname": "/loja",
+          "ready": "complete",
+          "htmlLang": "pt-BR",
+          "main": 1,
+          "h1": [],
+          "mainOuter": [
+            "<main class=\"mx-auto max-w-7xl space-y-5 px-4 py-8\" role=\"status\" aria-label=\"Carregando página\"><div class=\"h-8 w-48 animate-pulse rounded-lg bg-muted\"></div><div class=\"h-24 w-fu"
+          ],
+          "loaded": "Pular para o conteúdo\nCarregando página\n\nUsamos só o essencial para salvar seu jogo. Quer ajudar a melhorar o desempenho com dados anônimos? Saiba mais\n\nAceitar\nSó o essencial",
+          "bodyLength": 175,
+          "loading": true,
+          "overflow": false,
+          "visible": true,
+          "active": "BODY"
+        },
+        {
+          "ms": 2300,
+          "pathname": "/loja",
+          "ready": "complete",
+          "htmlLang": "en",
+          "main": 0,
+          "h1": [
+            "Loja"
+          ],
+          "mainOuter": [],
+          "loaded": "Skip to content\n← PAINEL\nLOJA\n\nMoedas, olheiros, treinos, visuais e o passe de temporada. Todo pacote vem com bônus extras, e quanto maior o pacote, mais você ganha por real.\n\nPagamento seguro\nEntrega imediata\nBônus em todo pacote\n\nSign in to make a purchase\n\nSign in free to buy, save your career in the cloud, use chat, play online and earn achieve",
+          "bodyLength": 6014,
+          "loading": false,
+          "overflow": false,
+          "visible": true,
+          "active": "BODY"
+        },
+        {
+          "ms": 4900,
+          "pathname": "/loja",
+          "ready": "complete",
+          "htmlLang": "en",
+          "main": 0,
+          "h1": [
+            "Loja"
+          ],
+          "mainOuter": [],
+          "loaded": "Skip to content\n← PAINEL\nLOJA\n\nMoedas, olheiros, treinos, visuais e o passe de temporada. Todo pacote vem com bônus extras, e quanto maior o pacote, mais você ganha por real.\n\nPagamento seguro\nEntrega imediata\nBônus em todo pacote\n\nSign in to make a purchase\n\nSign in free to buy, save your career in the cloud, use chat, play online and earn achieve",
+          "bodyLength": 6014,
+          "loading": false,
+          "overflow": false,
+          "visible": true,
+          "active": "BODY"
+        },
+        {
+          "ms": 8200,
+          "pathname": "/loja",
+          "ready": "complete",
+          "htmlLang": "en",
+          "main": 0,
+          "h1": [
+            "Loja"
+          ],
+          "mainOuter": [],
+          "loaded": "Skip to content\n← PAINEL\nLOJA\n\nMoedas, olheiros, treinos, visuais e o passe de temporada. Todo pacote vem com bônus extras, e quanto maior o pacote, mais você ganha por real.\n\nPagamento seguro\nEntrega imediata\nBônus em todo pacote\n\nSign in to make a purchase\n\nSign in free to buy, save your career in the cloud, use chat, play online and earn achieve",
+          "bodyLength": 6014,
+          "loading": false,
+          "overflow": false,
+          "visible": true,
+          "active": "BODY"
+        }
+      ],
+      "mainSnippet": "",
+      "jsErrors": [],
+      "httpErrors": [],
+      "screenshot": "390-loja.jpg"
+    },
+    {
+      "width": 390,
+      "route": "/produtos",
+      "navError": null,
+      "timeline": [
+        {
+          "ms": 900,
+          "pathname": "/produtos",
+          "ready": "interactive",
+          "htmlLang": "pt-BR",
+          "main": 0,
+          "h1": [
+            "Pacotes e passe de temporada"
+          ],
+          "mainOuter": [],
+          "loaded": "Pular para o conteúdo\n\nLOJA OFICIAL\n\nPACOTES E PASSE DE TEMPORADA\n\nConsulte o catálogo atual antes de entrar. O checkout seguro confirma o total e a disponibilidade antes do pagamento.\n\nVerificando sua conta para mostrar a ação de compra segura…\n\nGUIA COMPLETO DA LOJA\n\nCOMO ESCOLHER O PACOTE CERTO PARA A SUA CARREIRA\n\nA loja do Pro Football Manager",
+          "bodyLength": 13799,
+          "loading": false,
+          "overflow": false,
+          "visible": true,
+          "active": "BODY"
+        },
+        {
+          "ms": 2300,
+          "pathname": "/produtos",
+          "ready": "complete",
+          "htmlLang": "pt-BR",
+          "main": 0,
+          "h1": [
+            "Pacotes e passe de temporada"
+          ],
+          "mainOuter": [],
+          "loaded": "Skip to content\n\nLOJA OFICIAL\n\nPACOTES E PASSE DE TEMPORADA\n\nConsulte o catálogo atual antes de entrar. O checkout seguro confirma o total e a disponibilidade antes do pagamento.\n\nSign in to make a purchase\n\nSign in free to buy, save your career in the cloud, use chat, play online and earn achievements.\n\nSign in or create an account\nVISUAL DO PACOT",
+          "bodyLength": 20163,
+          "loading": false,
+          "overflow": false,
+          "visible": true,
+          "active": "BODY"
+        },
+        {
+          "ms": 4900,
+          "pathname": "/produtos",
+          "ready": "complete",
+          "htmlLang": "pt-BR",
+          "main": 0,
+          "h1": [
+            "Pacotes e passe de temporada"
+          ],
+          "mainOuter": [],
+          "loaded": "Skip to content\n\nLOJA OFICIAL\n\nPACOTES E PASSE DE TEMPORADA\n\nConsulte o catálogo atual antes de entrar. O checkout seguro confirma o total e a disponibilidade antes do pagamento.\n\nSign in to make a purchase\n\nSign in free to buy, save your career in the cloud, use chat, play online and earn achievements.\n\nSign in or create an account\nVISUAL DO PACOT",
+          "bodyLength": 20163,
+          "loading": false,
+          "overflow": false,
+          "visible": true,
+          "active": "BODY"
+        },
+        {
+          "ms": 8200,
+          "pathname": "/produtos",
+          "ready": "complete",
+          "htmlLang": "pt-BR",
+          "main": 0,
+          "h1": [
+            "Pacotes e passe de temporada"
+          ],
+          "mainOuter": [],
+          "loaded": "Skip to content\n\nLOJA OFICIAL\n\nPACOTES E PASSE DE TEMPORADA\n\nConsulte o catálogo atual antes de entrar. O checkout seguro confirma o total e a disponibilidade antes do pagamento.\n\nSign in to make a purchase\n\nSign in free to buy, save your career in the cloud, use chat, play online and earn achievements.\n\nSign in or create an account\nVISUAL DO PACOT",
+          "bodyLength": 20163,
+          "loading": false,
+          "overflow": false,
+          "visible": true,
+          "active": "BODY"
+        }
+      ],
+      "mainSnippet": "",
+      "jsErrors": [],
+      "httpErrors": [],
+      "screenshot": "390-produtos.jpg"
+    },
+    {
+      "width": 390,
+      "route": "/partida-rapida",
+      "navError": null,
+      "timeline": [
+        {
+          "ms": 900,
+          "pathname": "/partida-rapida",
+          "ready": "complete",
+          "htmlLang": "pt-BR",
+          "main": 2,
+          "h1": [
+            "Partida rápida"
+          ],
+          "mainOuter": [
+            "<main class=\"mx-auto max-w-7xl space-y-5 px-4 py-8\" role=\"status\" aria-label=\"Carregando página\"><div class=\"h-8 w-48 animate-pulse rounded-lg bg-muted\"></div><div class=\"h-24 w-fu",
+            "<main class=\"min-h-dvh bg-background px-4 py-6 sm:px-8 sm:py-10\"><div class=\"mx-auto max-w-5xl\"><div class=\"grid grid-cols-[minmax(0,1fr)_auto] items-start gap-4\"><h1 class=\"min-h-"
+          ],
+          "loaded": "Pular para o conteúdo\nCarregando página\n\nUsamos só o essencial para salvar seu jogo. Quer ajudar a melhorar o desempenho com dados anônimos? Saiba mais\n\nAceitar\nSó o essencial",
+          "bodyLength": 175,
+          "loading": true,
+          "overflow": false,
+          "visible": true,
+          "active": "BODY"
+        },
+        {
+          "ms": 2300,
+          "pathname": "/partida-rapida",
+          "ready": "complete",
+          "htmlLang": "en",
+          "main": 2,
+          "h1": [
+            "Quick match",
+            "Partida rápida"
+          ],
+          "mainOuter": [
+            "<main class=\"min-h-dvh bg-background px-4 py-6 sm:px-8 sm:py-10\"><div class=\"mx-auto max-w-5xl\"><div class=\"grid grid-cols-[minmax(0,1fr)_auto] items-start gap-4\"><h1 class=\"min-h-",
+            "<main class=\"min-h-dvh bg-background px-4 py-6 sm:px-8 sm:py-10\"><div class=\"mx-auto max-w-5xl\"><div class=\"grid grid-cols-[minmax(0,1fr)_auto] items-start gap-4\"><h1 class=\"min-h-"
+          ],
+          "loaded": "Skip to content\nQUICK MATCH\n\nChoose your team and opponent. The computer controls the other side. Your career is unchanged.\n\nLeague\nBrasileirão Série A\nBrasileirão Série B\nBrasileirão Série C\nCampeonato Acreano\nCampeonato Amapaense\nCampeonato Brasiliense\nCampeonato Baiano\nCampeonato Capixaba\nCampeonato Mato-Grossense\nCampeonato Paraibano\nCampeonato",
+          "bodyLength": 6997,
+          "loading": false,
+          "overflow": false,
+          "visible": true,
+          "active": "BODY"
+        },
+        {
+          "ms": 4900,
+          "pathname": "/partida-rapida",
+          "ready": "complete",
+          "htmlLang": "en",
+          "main": 2,
+          "h1": [
+            "Quick match",
+            "Partida rápida"
+          ],
+          "mainOuter": [
+            "<main class=\"min-h-dvh bg-background px-4 py-6 sm:px-8 sm:py-10\"><div class=\"mx-auto max-w-5xl\"><div class=\"grid grid-cols-[minmax(0,1fr)_auto] items-start gap-4\"><h1 class=\"min-h-",
+            "<main class=\"min-h-dvh bg-background px-4 py-6 sm:px-8 sm:py-10\"><div class=\"mx-auto max-w-5xl\"><div class=\"grid grid-cols-[minmax(0,1fr)_auto] items-start gap-4\"><h1 class=\"min-h-"
+          ],
+          "loaded": "Skip to content\nQUICK MATCH\n\nChoose your team and opponent. The computer controls the other side. Your career is unchanged.\n\nLeague\nBrasileirão Série A\nBrasileirão Série B\nBrasileirão Série C\nCampeonato Acreano\nCampeonato Amapaense\nCampeonato Brasiliense\nCampeonato Baiano\nCampeonato Capixaba\nCampeonato Mato-Grossense\nCampeonato Paraibano\nCampeonato",
+          "bodyLength": 6997,
+          "loading": false,
+          "overflow": false,
+          "visible": true,
+          "active": "BODY"
+        },
+        {
+          "ms": 8200,
+          "pathname": "/partida-rapida",
+          "ready": "complete",
+          "htmlLang": "en",
+          "main": 2,
+          "h1": [
+            "Quick match",
+            "Partida rápida"
+          ],
+          "mainOuter": [
+            "<main class=\"min-h-dvh bg-background px-4 py-6 sm:px-8 sm:py-10\"><div class=\"mx-auto max-w-5xl\"><div class=\"grid grid-cols-[minmax(0,1fr)_auto] items-start gap-4\"><h1 class=\"min-h-",
+            "<main class=\"min-h-dvh bg-background px-4 py-6 sm:px-8 sm:py-10\"><div class=\"mx-auto max-w-5xl\"><div class=\"grid grid-cols-[minmax(0,1fr)_auto] items-start gap-4\"><h1 class=\"min-h-"
+          ],
+          "loaded": "Skip to content\nQUICK MATCH\n\nChoose your team and opponent. The computer controls the other side. Your career is unchanged.\n\nLeague\nBrasileirão Série A\nBrasileirão Série B\nBrasileirão Série C\nCampeonato Acreano\nCampeonato Amapaense\nCampeonato Brasiliense\nCampeonato Baiano\nCampeonato Capixaba\nCampeonato Mato-Grossense\nCampeonato Paraibano\nCampeonato",
+          "bodyLength": 6997,
+          "loading": false,
+          "overflow": false,
+          "visible": true,
+          "active": "BODY"
+        }
+      ],
+      "mainSnippet": "<main class=\"min-h-dvh bg-background px-4 py-6 sm:px-8 sm:py-10\"><div class=\"mx-auto max-w-5xl\"><div class=\"grid grid-cols-[minmax(0,1fr)_auto] items-start gap-4\"><h1 class=\"min-h-[2lh] font-display text-4xl uppercase tr",
+      "jsErrors": [],
+      "httpErrors": [],
+      "screenshot": "390-partida-rapida.jpg"
+    },
+    {
+      "width": 390,
+      "route": "/perfil",
+      "navError": null,
+      "timeline": [
+        {
+          "ms": 900,
+          "pathname": "/perfil",
+          "ready": "complete",
+          "htmlLang": "pt-BR",
+          "main": 1,
+          "h1": [],
+          "mainOuter": [
+            "<main class=\"mx-auto max-w-7xl space-y-5 px-4 py-8\" role=\"status\" aria-label=\"Carregando página\"><div class=\"h-8 w-48 animate-pulse rounded-lg bg-muted\"></div><div class=\"h-24 w-fu"
+          ],
+          "loaded": "Pular para o conteúdo\nCarregando página\n\nUsamos só o essencial para salvar seu jogo. Quer ajudar a melhorar o desempenho com dados anônimos? Saiba mais\n\nAceitar\nSó o essencial",
+          "bodyLength": 175,
+          "loading": true,
+          "overflow": false,
+          "visible": true,
+          "active": "BODY"
+        },
+        {
+          "ms": 2300,
+          "pathname": "/perfil",
+          "ready": "complete",
+          "htmlLang": "en",
+          "main": 0,
+          "h1": [
+            "Perfil vazio"
+          ],
+          "mainOuter": [],
+          "loaded": "Skip to content\nPerfil vazio\n\nCrie um treinador para começar a somar jogos, títulos e conquistas.\n\nCRIAR TREINADOR\n\nUsamos só o essencial para salvar seu jogo. Quer ajudar a melhorar o desempenho com dados anônimos? Saiba mais\n\nAceitar\nSó o essencial",
+          "bodyLength": 250,
+          "loading": false,
+          "overflow": false,
+          "visible": true,
+          "active": "BODY"
+        },
+        {
+          "ms": 4900,
+          "pathname": "/perfil",
+          "ready": "complete",
+          "htmlLang": "en",
+          "main": 0,
+          "h1": [
+            "Perfil vazio"
+          ],
+          "mainOuter": [],
+          "loaded": "Skip to content\nPerfil vazio\n\nCrie um treinador para começar a somar jogos, títulos e conquistas.\n\nCRIAR TREINADOR\n\nUsamos só o essencial para salvar seu jogo. Quer ajudar a melhorar o desempenho com dados anônimos? Saiba mais\n\nAceitar\nSó o essencial",
+          "bodyLength": 250,
+          "loading": false,
+          "overflow": false,
+          "visible": true,
+          "active": "BODY"
+        },
+        {
+          "ms": 8200,
+          "pathname": "/perfil",
+          "ready": "complete",
+          "htmlLang": "en",
+          "main": 0,
+          "h1": [
+            "Perfil vazio"
+          ],
+          "mainOuter": [],
+          "loaded": "Skip to content\nPerfil vazio\n\nCrie um treinador para começar a somar jogos, títulos e conquistas.\n\nCRIAR TREINADOR\n\nUsamos só o essencial para salvar seu jogo. Quer ajudar a melhorar o desempenho com dados anônimos? Saiba mais\n\nAceitar\nSó o essencial",
+          "bodyLength": 250,
+          "loading": false,
+          "overflow": false,
+          "visible": true,
+          "active": "BODY"
+        }
+      ],
+      "mainSnippet": "",
+      "jsErrors": [],
+      "httpErrors": [],
+      "screenshot": "390-perfil.jpg"
+    },
+    {
+      "width": 1440,
+      "route": "/loja",
+      "navError": null,
+      "timeline": [
+        {
+          "ms": 900,
+          "pathname": "/loja",
+          "ready": "complete",
+          "htmlLang": "pt-BR",
+          "main": 2,
+          "h1": [],
+          "mainOuter": [
+            "<main class=\"mx-auto max-w-7xl space-y-5 px-4 py-8\" role=\"status\" aria-label=\"Carregando página\" style=\"display: none !important;\"><div class=\"h-8 w-48 animate-pulse rounded-lg bg-",
+            "<main class=\"mx-auto max-w-7xl space-y-5 px-4 py-8\" role=\"status\" aria-label=\"Carregando página\"><div class=\"h-8 w-48 animate-pulse rounded-lg bg-muted\"></div><div class=\"h-24 w-fu"
+          ],
+          "loaded": "Pular para o conteúdo\nCarregando página\n\nUsamos só o essencial para salvar seu jogo. Quer ajudar a melhorar o desempenho com dados anônimos? Saiba mais\n\nAceitar\nSó o essencial",
+          "bodyLength": 175,
+          "loading": true,
+          "overflow": false,
+          "visible": true,
+          "active": "BODY"
+        },
+        {
+          "ms": 2300,
+          "pathname": "/loja",
+          "ready": "complete",
+          "htmlLang": "en",
+          "main": 0,
+          "h1": [
+            "Loja"
+          ],
+          "mainOuter": [],
+          "loaded": "Skip to content\n← PAINEL\nLOJA\n\nMoedas, olheiros, treinos, visuais e o passe de temporada. Todo pacote vem com bônus extras, e quanto maior o pacote, mais você ganha por real.\n\nPagamento seguro\nEntrega imediata\nBônus em todo pacote\n\nSign in to make a purchase\n\nSign in free to buy, save your career in the cloud, use chat, play online and earn achieve",
+          "bodyLength": 6014,
+          "loading": false,
+          "overflow": false,
+          "visible": true,
+          "active": "BODY"
+        },
+        {
+          "ms": 4900,
+          "pathname": "/loja",
+          "ready": "complete",
+          "htmlLang": "en",
+          "main": 0,
+          "h1": [
+            "Loja"
+          ],
+          "mainOuter": [],
+          "loaded": "Skip to content\n← PAINEL\nLOJA\n\nMoedas, olheiros, treinos, visuais e o passe de temporada. Todo pacote vem com bônus extras, e quanto maior o pacote, mais você ganha por real.\n\nPagamento seguro\nEntrega imediata\nBônus em todo pacote\n\nSign in to make a purchase\n\nSign in free to buy, save your career in the cloud, use chat, play online and earn achieve",
+          "bodyLength": 6014,
+          "loading": false,
+          "overflow": false,
+          "visible": true,
+          "active": "BODY"
+        },
+        {
+          "ms": 8200,
+          "pathname": "/loja",
+          "ready": "complete",
+          "htmlLang": "en",
+          "main": 0,
+          "h1": [
+            "Loja"
+          ],
+          "mainOuter": [],
+          "loaded": "Skip to content\n← PAINEL\nLOJA\n\nMoedas, olheiros, treinos, visuais e o passe de temporada. Todo pacote vem com bônus extras, e quanto maior o pacote, mais você ganha por real.\n\nPagamento seguro\nEntrega imediata\nBônus em todo pacote\n\nSign in to make a purchase\n\nSign in free to buy, save your career in the cloud, use chat, play online and earn achieve",
+          "bodyLength": 6014,
+          "loading": false,
+          "overflow": false,
+          "visible": true,
+          "active": "BODY"
+        }
+      ],
+      "mainSnippet": "",
+      "jsErrors": [],
+      "httpErrors": [],
+      "screenshot": "1440-loja.jpg"
+    },
+    {
+      "width": 1440,
+      "route": "/produtos",
+      "navError": null,
+      "timeline": [
+        {
+          "ms": 900,
+          "pathname": "/produtos",
+          "ready": "complete",
+          "htmlLang": "pt-BR",
+          "main": 0,
+          "h1": [
+            "Pacotes e passe de temporada"
+          ],
+          "mainOuter": [],
+          "loaded": "Pular para o conteúdo\n\nLOJA OFICIAL\n\nPACOTES E PASSE DE TEMPORADA\n\nConsulte o catálogo atual antes de entrar. O checkout seguro confirma o total e a disponibilidade antes do pagamento.\n\nVerificando sua conta para mostrar a ação de compra segura…\n\nGUIA COMPLETO DA LOJA\n\nCOMO ESCOLHER O PACOTE CERTO PARA A SUA CARREIRA\n\nA loja do Pro Football Manager",
+          "bodyLength": 13799,
+          "loading": false,
+          "overflow": false,
+          "visible": true,
+          "active": "BODY"
+        },
+        {
+          "ms": 2300,
+          "pathname": "/produtos",
+          "ready": "complete",
+          "htmlLang": "pt-BR",
+          "main": 0,
+          "h1": [
+            "Pacotes e passe de temporada"
+          ],
+          "mainOuter": [],
+          "loaded": "Skip to content\n\nLOJA OFICIAL\n\nPACOTES E PASSE DE TEMPORADA\n\nConsulte o catálogo atual antes de entrar. O checkout seguro confirma o total e a disponibilidade antes do pagamento.\n\nSign in to make a purchase\n\nSign in free to buy, save your career in the cloud, use chat, play online and earn achievements.\n\nSign in or create an account\nVISUAL DO PACOT",
+          "bodyLength": 20163,
+          "loading": false,
+          "overflow": false,
+          "visible": true,
+          "active": "BODY"
+        },
+        {
+          "ms": 4900,
+          "pathname": "/produtos",
+          "ready": "complete",
+          "htmlLang": "pt-BR",
+          "main": 0,
+          "h1": [
+            "Pacotes e passe de temporada"
+          ],
+          "mainOuter": [],
+          "loaded": "Skip to content\n\nLOJA OFICIAL\n\nPACOTES E PASSE DE TEMPORADA\n\nConsulte o catálogo atual antes de entrar. O checkout seguro confirma o total e a disponibilidade antes do pagamento.\n\nSign in to make a purchase\n\nSign in free to buy, save your career in the cloud, use chat, play online and earn achievements.\n\nSign in or create an account\nVISUAL DO PACOT",
+          "bodyLength": 20163,
+          "loading": false,
+          "overflow": false,
+          "visible": true,
+          "active": "BODY"
+        },
+        {
+          "ms": 8200,
+          "pathname": "/produtos",
+          "ready": "complete",
+          "htmlLang": "pt-BR",
+          "main": 0,
+          "h1": [
+            "Pacotes e passe de temporada"
+          ],
+          "mainOuter": [],
+          "loaded": "Skip to content\n\nLOJA OFICIAL\n\nPACOTES E PASSE DE TEMPORADA\n\nConsulte o catálogo atual antes de entrar. O checkout seguro confirma o total e a disponibilidade antes do pagamento.\n\nSign in to make a purchase\n\nSign in free to buy, save your career in the cloud, use chat, play online and earn achievements.\n\nSign in or create an account\nVISUAL DO PACOT",
+          "bodyLength": 20163,
+          "loading": false,
+          "overflow": false,
+          "visible": true,
+          "active": "BODY"
+        }
+      ],
+      "mainSnippet": "",
+      "jsErrors": [],
+      "httpErrors": [],
+      "screenshot": "1440-produtos.jpg"
+    },
+    {
+      "width": 1440,
+      "route": "/partida-rapida",
+      "navError": null,
+      "timeline": [
+        {
+          "ms": 900,
+          "pathname": "/partida-rapida",
+          "ready": "complete",
+          "htmlLang": "pt-BR",
+          "main": 2,
+          "h1": [
+            "Partida rápida"
+          ],
+          "mainOuter": [
+            "<main class=\"mx-auto max-w-7xl space-y-5 px-4 py-8\" role=\"status\" aria-label=\"Carregando página\"><div class=\"h-8 w-48 animate-pulse rounded-lg bg-muted\"></div><div class=\"h-24 w-fu",
+            "<main class=\"min-h-dvh bg-background px-4 py-6 sm:px-8 sm:py-10\"><div class=\"mx-auto max-w-5xl\"><div class=\"grid grid-cols-[minmax(0,1fr)_auto] items-start gap-4\"><h1 class=\"min-h-"
+          ],
+          "loaded": "Pular para o conteúdo\nCarregando página\n\nUsamos só o essencial para salvar seu jogo. Quer ajudar a melhorar o desempenho com dados anônimos? Saiba mais\n\nAceitar\nSó o essencial",
+          "bodyLength": 175,
+          "loading": true,
+          "overflow": false,
+          "visible": true,
+          "active": "BODY"
+        },
+        {
+          "ms": 2300,
+          "pathname": "/partida-rapida",
+          "ready": "complete",
+          "htmlLang": "en",
+          "main": 2,
+          "h1": [
+            "Quick match",
+            "Partida rápida"
+          ],
+          "mainOuter": [
+            "<main class=\"min-h-dvh bg-background px-4 py-6 sm:px-8 sm:py-10\"><div class=\"mx-auto max-w-5xl\"><div class=\"grid grid-cols-[minmax(0,1fr)_auto] items-start gap-4\"><h1 class=\"min-h-",
+            "<main class=\"min-h-dvh bg-background px-4 py-6 sm:px-8 sm:py-10\"><div class=\"mx-auto max-w-5xl\"><div class=\"grid grid-cols-[minmax(0,1fr)_auto] items-start gap-4\"><h1 class=\"min-h-"
+          ],
+          "loaded": "Skip to content\nQUICK MATCH\nReading and accessibility\n\nChoose your team and opponent. The computer controls the other side. Your career is unchanged.\n\nLeague\nBrasileirão Série A\nBrasileirão Série B\nBrasileirão Série C\nCampeonato Acreano\nCampeonato Amapaense\nCampeonato Brasiliense\nCampeonato Baiano\nCampeonato Capixaba\nCampeonato Mato-Grossense\nCampe",
+          "bodyLength": 7023,
+          "loading": false,
+          "overflow": false,
+          "visible": true,
+          "active": "BODY"
+        },
+        {
+          "ms": 4900,
+          "pathname": "/partida-rapida",
+          "ready": "complete",
+          "htmlLang": "en",
+          "main": 2,
+          "h1": [
+            "Quick match",
+            "Partida rápida"
+          ],
+          "mainOuter": [
+            "<main class=\"min-h-dvh bg-background px-4 py-6 sm:px-8 sm:py-10\"><div class=\"mx-auto max-w-5xl\"><div class=\"grid grid-cols-[minmax(0,1fr)_auto] items-start gap-4\"><h1 class=\"min-h-",
+            "<main class=\"min-h-dvh bg-background px-4 py-6 sm:px-8 sm:py-10\"><div class=\"mx-auto max-w-5xl\"><div class=\"grid grid-cols-[minmax(0,1fr)_auto] items-start gap-4\"><h1 class=\"min-h-"
+          ],
+          "loaded": "Skip to content\nQUICK MATCH\nReading and accessibility\n\nChoose your team and opponent. The computer controls the other side. Your career is unchanged.\n\nLeague\nBrasileirão Série A\nBrasileirão Série B\nBrasileirão Série C\nCampeonato Acreano\nCampeonato Amapaense\nCampeonato Brasiliense\nCampeonato Baiano\nCampeonato Capixaba\nCampeonato Mato-Grossense\nCampe",
+          "bodyLength": 7023,
+          "loading": false,
+          "overflow": false,
+          "visible": true,
+          "active": "BODY"
+        },
+        {
+          "ms": 8200,
+          "pathname": "/partida-rapida",
+          "ready": "complete",
+          "htmlLang": "en",
+          "main": 2,
+          "h1": [
+            "Quick match",
+            "Partida rápida"
+          ],
+          "mainOuter": [
+            "<main class=\"min-h-dvh bg-background px-4 py-6 sm:px-8 sm:py-10\"><div class=\"mx-auto max-w-5xl\"><div class=\"grid grid-cols-[minmax(0,1fr)_auto] items-start gap-4\"><h1 class=\"min-h-",
+            "<main class=\"min-h-dvh bg-background px-4 py-6 sm:px-8 sm:py-10\"><div class=\"mx-auto max-w-5xl\"><div class=\"grid grid-cols-[minmax(0,1fr)_auto] items-start gap-4\"><h1 class=\"min-h-"
+          ],
+          "loaded": "Skip to content\nQUICK MATCH\nReading and accessibility\n\nChoose your team and opponent. The computer controls the other side. Your career is unchanged.\n\nLeague\nBrasileirão Série A\nBrasileirão Série B\nBrasileirão Série C\nCampeonato Acreano\nCampeonato Amapaense\nCampeonato Brasiliense\nCampeonato Baiano\nCampeonato Capixaba\nCampeonato Mato-Grossense\nCampe",
+          "bodyLength": 7023,
+          "loading": false,
+          "overflow": false,
+          "visible": true,
+          "active": "BODY"
+        }
+      ],
+      "mainSnippet": "<main class=\"min-h-dvh bg-background px-4 py-6 sm:px-8 sm:py-10\"><div class=\"mx-auto max-w-5xl\"><div class=\"grid grid-cols-[minmax(0,1fr)_auto] items-start gap-4\"><h1 class=\"min-h-[2lh] font-display text-4xl uppercase tr",
+      "jsErrors": [],
+      "httpErrors": [],
+      "screenshot": "1440-partida-rapida.jpg"
+    },
+    {
+      "width": 1440,
+      "route": "/perfil",
+      "navError": null,
+      "timeline": [
+        {
+          "ms": 900,
+          "pathname": "/perfil",
+          "ready": "complete",
+          "htmlLang": "pt-BR",
+          "main": 2,
+          "h1": [],
+          "mainOuter": [
+            "<main class=\"mx-auto max-w-7xl space-y-5 px-4 py-8\" role=\"status\" aria-label=\"Carregando página\" style=\"display: none !important;\"><div class=\"h-8 w-48 animate-pulse rounded-lg bg-",
+            "<main class=\"mx-auto max-w-7xl space-y-5 px-4 py-8\" role=\"status\" aria-label=\"Carregando página\"><div class=\"h-8 w-48 animate-pulse rounded-lg bg-muted\"></div><div class=\"h-24 w-fu"
+          ],
+          "loaded": "Pular para o conteúdo\nCarregando página\n\nUsamos só o essencial para salvar seu jogo. Quer ajudar a melhorar o desempenho com dados anônimos? Saiba mais\n\nAceitar\nSó o essencial",
+          "bodyLength": 175,
+          "loading": true,
+          "overflow": false,
+          "visible": true,
+          "active": "BODY"
+        },
+        {
+          "ms": 2300,
+          "pathname": "/perfil",
+          "ready": "complete",
+          "htmlLang": "en",
+          "main": 0,
+          "h1": [
+            "Perfil vazio"
+          ],
+          "mainOuter": [],
+          "loaded": "Skip to content\nPerfil vazio\n\nCrie um treinador para começar a somar jogos, títulos e conquistas.\n\nCRIAR TREINADOR\n\nUsamos só o essencial para salvar seu jogo. Quer ajudar a melhorar o desempenho com dados anônimos? Saiba mais\n\nAceitar\nSó o essencial",
+          "bodyLength": 250,
+          "loading": false,
+          "overflow": false,
+          "visible": true,
+          "active": "BODY"
+        },
+        {
+          "ms": 4900,
+          "pathname": "/perfil",
+          "ready": "complete",
+          "htmlLang": "en",
+          "main": 0,
+          "h1": [
+            "Perfil vazio"
+          ],
+          "mainOuter": [],
+          "loaded": "Skip to content\nPerfil vazio\n\nCrie um treinador para começar a somar jogos, títulos e conquistas.\n\nCRIAR TREINADOR\n\nUsamos só o essencial para salvar seu jogo. Quer ajudar a melhorar o desempenho com dados anônimos? Saiba mais\n\nAceitar\nSó o essencial",
+          "bodyLength": 250,
+          "loading": false,
+          "overflow": false,
+          "visible": true,
+          "active": "BODY"
+        },
+        {
+          "ms": 8200,
+          "pathname": "/perfil",
+          "ready": "complete",
+          "htmlLang": "en",
+          "main": 0,
+          "h1": [
+            "Perfil vazio"
+          ],
+          "mainOuter": [],
+          "loaded": "Skip to content\nPerfil vazio\n\nCrie um treinador para começar a somar jogos, títulos e conquistas.\n\nCRIAR TREINADOR\n\nUsamos só o essencial para salvar seu jogo. Quer ajudar a melhorar o desempenho com dados anônimos? Saiba mais\n\nAceitar\nSó o essencial",
+          "bodyLength": 250,
+          "loading": false,
+          "overflow": false,
+          "visible": true,
+          "active": "BODY"
+        }
+      ],
+      "mainSnippet": "",
+      "jsErrors": [],
+      "httpErrors": [],
+      "screenshot": "1440-perfil.jpg"
+    }
+  ]
+}
