@@ -4,6 +4,8 @@ import { describe, expect, it } from "vitest";
 const publicPages = [
   { path: "/cadastro", file: "./cadastro.tsx", component: "CadastroPage" },
   { path: "/contato", file: "./contato.tsx", component: "ContatoPage" },
+  { path: "/loja", file: "./loja.tsx", component: "LojaPage" },
+  { path: "/produtos", file: "./produtos.tsx", component: "ProdutosPage" },
 ] as const;
 
 describe("public page main landmarks", () => {
@@ -37,5 +39,27 @@ describe("profile empty state accessibility", () => {
     expect(emptyState).toMatch(/return \(\s*<main\b/);
     expect(emptyState).toMatch(/<\/main>\s*\);\s*$/);
     expect((emptyState.match(/<main\b/g) ?? []).length).toBe(1);
+  });
+});
+
+describe("quick match main landmark across mutually exclusive states", () => {
+  it("uses exactly one main in setup and one main in started mode", () => {
+    const source = readFileSync(
+      new URL("../components/game/QuickMatchPage.tsx", import.meta.url),
+      "utf8",
+    );
+    const start = source.indexOf("export function QuickMatchPage() {");
+    const end = source.indexOf("\nfunction ", start);
+    expect(start).toBeGreaterThanOrEqual(0);
+    expect(end).toBeGreaterThan(start);
+    const component = source.slice(start, end);
+    const setup = component.match(/ {2}if \(started\) \{[\s\S]*? {2}\}\n\n {2}const leagueGroups/);
+    expect(setup).not.toBeNull();
+    const started = setup![0];
+    const notStarted = component.slice(component.indexOf("  const leagueGroups"));
+    expect((started.match(/<main\b/g) ?? []).length).toBe(1);
+    expect((notStarted.match(/<main\b/g) ?? []).length).toBe(1);
+    expect((started.match(/<\/main>/g) ?? []).length).toBe(1);
+    expect((notStarted.match(/<\/main>/g) ?? []).length).toBe(1);
   });
 });
