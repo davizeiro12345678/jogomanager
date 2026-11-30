@@ -47,7 +47,11 @@ export function ConsentCenter() {
       telemetry: patch.telemetry ?? state.telemetry,
     });
     setState(next);
-    setMessage("Preferências salvas.");
+    setMessage(
+      next.decidedAt === null
+        ? "Não foi possível salvar as preferências. A coleta opcional está desativada nesta página."
+        : "Preferências salvas.",
+    );
   };
 
   const handleExport = () => {
