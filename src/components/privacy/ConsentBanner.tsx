@@ -11,6 +11,8 @@ const consentCopy = {
     more: "Saiba mais",
     accept: "Aceitar",
     essential: "Só o essencial",
+    storageError:
+      "Não foi possível salvar a escolha. A coleta opcional está desativada nesta página. Você pode tentar novamente ou continuar usando o jogo.",
   },
   en: {
     label: "Privacy",
@@ -19,6 +21,8 @@ const consentCopy = {
     more: "Learn more",
     accept: "Accept",
     essential: "Essential only",
+    storageError:
+      "Your choice could not be saved. Optional collection is disabled on this page. You can retry or keep playing.",
   },
   es: {
     label: "Privacidad",
@@ -27,6 +31,8 @@ const consentCopy = {
     more: "Más información",
     accept: "Aceptar",
     essential: "Solo lo esencial",
+    storageError:
+      "No se pudo guardar tu elección. La recopilación opcional está desactivada en esta página. Puedes volver a intentarlo o seguir jugando.",
   },
 } as const;
 
@@ -44,9 +50,12 @@ export function ConsentBanner() {
   // SSR renders the question immediately, but decisions are not interactive
   // until the client has installed the persistence/event handlers.
   const [ready, setReady] = useState(false);
+  const [storageError, setStorageError] = useState(false);
   useEffect(() => {
     setOpen(readConsent().decidedAt === null);
-    const close = () => setOpen(false);
+    const close = () => {
+      if (readConsent().decidedAt !== null) setOpen(false);
+    };
     window.addEventListener("consent-changed", close);
     setReady(true);
     return () => window.removeEventListener("consent-changed", close);
@@ -84,7 +93,11 @@ export function ConsentBanner() {
   }, [open]);
   if (!open) return null;
   const choose = (all: boolean) => {
-    saveConsent({ analytics: all, telemetry: all });
+    const saved = saveConsent({ analytics: all, telemetry: all });
+    if (saved.decidedAt === null) {
+      setStorageError(true);
+      return;
+    }
     setOpen(false);
   };
   return (
@@ -103,6 +116,11 @@ export function ConsentBanner() {
             {copy.more}
           </a>
         </p>
+        {storageError && (
+          <p role="alert" className="mt-2 text-xs text-muted-foreground">
+            {copy.storageError}
+          </p>
+        )}
         <div className="mt-3 flex flex-wrap gap-2">
           <button
             type="button"
