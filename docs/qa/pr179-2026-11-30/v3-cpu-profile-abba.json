@@ -1,0 +1,467 @@
+{
+  "base": "9d0ced5a66a58ebfca9f7b8480a6d6d70b211f56",
+  "code": "302ec944fb029de1ba8cf3973d5219b67f66bf96",
+  "profile": {
+    "backend": "compat",
+    "seed": "cpu-v3-pair",
+    "ticks": 30182,
+    "finished": true,
+    "minute": 100,
+    "score": [
+      1,
+      0
+    ],
+    "hashes": [
+      "c199ea9848ef0f74c0774d0dbc6d265d291335f9efc47c19687d18e755e668ba",
+      "bdc285d49200aa2f7defe6558069d623bd86e01b66d81d0474442c50af59d4a5",
+      "93fc0e4dca5bfd9c661ea9bd6e53fa2143931354a36b7d078978bed7ed2d1a99",
+      "a32da29e75b6174b47c1daf306c27b8e62c24c3f06199645b3cce9dda29068b9",
+      "a28a6b4501ae9eeb5a5dc974fba85a9ed3eaf08fd829f9fd7837c6a39f2ed522",
+      "53ad70690dd7f9f1c693bdfbd9be60a41dcfbd8af1bc3452590299fca4137e2d",
+      "d38907f4af657892dc852c4fd4d3737af7c48cac11989792d87483a8f61cabbc"
+    ],
+    "stepMs": 1311.3608280000606,
+    "wallMs": 1333.738243,
+    "cpu": {
+      "user": 2220965,
+      "system": 129104
+    }
+  },
+  "abba": [
+    {
+      "backend": "compat",
+      "seed": "cpu-v3-pair",
+      "ticks": 30182,
+      "finished": true,
+      "minute": 100,
+      "score": [
+        1,
+        0
+      ],
+      "hashes": [
+        "c199ea9848ef0f74c0774d0dbc6d265d291335f9efc47c19687d18e755e668ba",
+        "bdc285d49200aa2f7defe6558069d623bd86e01b66d81d0474442c50af59d4a5",
+        "93fc0e4dca5bfd9c661ea9bd6e53fa2143931354a36b7d078978bed7ed2d1a99",
+        "a32da29e75b6174b47c1daf306c27b8e62c24c3f06199645b3cce9dda29068b9",
+        "a28a6b4501ae9eeb5a5dc974fba85a9ed3eaf08fd829f9fd7837c6a39f2ed522",
+        "53ad70690dd7f9f1c693bdfbd9be60a41dcfbd8af1bc3452590299fca4137e2d",
+        "d38907f4af657892dc852c4fd4d3737af7c48cac11989792d87483a8f61cabbc"
+      ],
+      "stepMs": 1319.060455000018,
+      "wallMs": 1337.7514750000003,
+      "cpu": {
+        "user": 2126038,
+        "system": 87402
+      },
+      "variant": "before"
+    },
+    {
+      "backend": "compat",
+      "seed": "cpu-v3-second",
+      "ticks": 29582,
+      "finished": true,
+      "minute": 98,
+      "score": [
+        2,
+        1
+      ],
+      "hashes": [
+        "9aa2896b2ef7378508c85d67d67332372c6b28c1ca2eb945c55cdbbe3938d1a0",
+        "fa531cdd73f3e0f37e6e8bc1c59df0239421a7927b3cfcbb4ecc83b83c5e696c",
+        "5bce6558c0e16899295961a633fc99ce13bb3207e7e61356e87a59a06f1ed69d",
+        "d54dd3bdec0e2b90cc15f2618b9e5be63bff437d0aec99e1045957d8ddabbd81",
+        "6cf0ac6410c5bf603bb80cc583a92bb631f3434574c909b83bd4b36442721d7f",
+        "ea05b6777d3a26aaad3174bd4afe093de865996c809d5d5a2506ccc484e367ae",
+        "dc795ea51d9218a8aeb02d53308072de8c89a0dcf852f185f5e165acddb9a06c"
+      ],
+      "stepMs": 1943.8169459999965,
+      "wallMs": 1965.9113390000002,
+      "cpu": {
+        "user": 2765952,
+        "system": 172617
+      },
+      "variant": "before"
+    },
+    {
+      "backend": "compat",
+      "seed": "cpu-v3-pair",
+      "ticks": 30182,
+      "finished": true,
+      "minute": 100,
+      "score": [
+        1,
+        0
+      ],
+      "hashes": [
+        "c199ea9848ef0f74c0774d0dbc6d265d291335f9efc47c19687d18e755e668ba",
+        "bdc285d49200aa2f7defe6558069d623bd86e01b66d81d0474442c50af59d4a5",
+        "93fc0e4dca5bfd9c661ea9bd6e53fa2143931354a36b7d078978bed7ed2d1a99",
+        "a32da29e75b6174b47c1daf306c27b8e62c24c3f06199645b3cce9dda29068b9",
+        "a28a6b4501ae9eeb5a5dc974fba85a9ed3eaf08fd829f9fd7837c6a39f2ed522",
+        "53ad70690dd7f9f1c693bdfbd9be60a41dcfbd8af1bc3452590299fca4137e2d",
+        "d38907f4af657892dc852c4fd4d3737af7c48cac11989792d87483a8f61cabbc"
+      ],
+      "stepMs": 1421.2898010000217,
+      "wallMs": 1443.5404830000002,
+      "cpu": {
+        "user": 2245896,
+        "system": 101768
+      },
+      "variant": "after"
+    },
+    {
+      "backend": "compat",
+      "seed": "cpu-v3-second",
+      "ticks": 29582,
+      "finished": true,
+      "minute": 98,
+      "score": [
+        2,
+        1
+      ],
+      "hashes": [
+        "9aa2896b2ef7378508c85d67d67332372c6b28c1ca2eb945c55cdbbe3938d1a0",
+        "fa531cdd73f3e0f37e6e8bc1c59df0239421a7927b3cfcbb4ecc83b83c5e696c",
+        "5bce6558c0e16899295961a633fc99ce13bb3207e7e61356e87a59a06f1ed69d",
+        "d54dd3bdec0e2b90cc15f2618b9e5be63bff437d0aec99e1045957d8ddabbd81",
+        "6cf0ac6410c5bf603bb80cc583a92bb631f3434574c909b83bd4b36442721d7f",
+        "ea05b6777d3a26aaad3174bd4afe093de865996c809d5d5a2506ccc484e367ae",
+        "dc795ea51d9218a8aeb02d53308072de8c89a0dcf852f185f5e165acddb9a06c"
+      ],
+      "stepMs": 1709.7309479999803,
+      "wallMs": 1733.5394250000002,
+      "cpu": {
+        "user": 2334009,
+        "system": 110610
+      },
+      "variant": "after"
+    },
+    {
+      "backend": "compat",
+      "seed": "cpu-v3-pair",
+      "ticks": 30182,
+      "finished": true,
+      "minute": 100,
+      "score": [
+        1,
+        0
+      ],
+      "hashes": [
+        "c199ea9848ef0f74c0774d0dbc6d265d291335f9efc47c19687d18e755e668ba",
+        "bdc285d49200aa2f7defe6558069d623bd86e01b66d81d0474442c50af59d4a5",
+        "93fc0e4dca5bfd9c661ea9bd6e53fa2143931354a36b7d078978bed7ed2d1a99",
+        "a32da29e75b6174b47c1daf306c27b8e62c24c3f06199645b3cce9dda29068b9",
+        "a28a6b4501ae9eeb5a5dc974fba85a9ed3eaf08fd829f9fd7837c6a39f2ed522",
+        "53ad70690dd7f9f1c693bdfbd9be60a41dcfbd8af1bc3452590299fca4137e2d",
+        "d38907f4af657892dc852c4fd4d3737af7c48cac11989792d87483a8f61cabbc"
+      ],
+      "stepMs": 1300.6662009999811,
+      "wallMs": 1318.956761,
+      "cpu": {
+        "user": 2059209,
+        "system": 90297
+      },
+      "variant": "after"
+    },
+    {
+      "backend": "compat",
+      "seed": "cpu-v3-second",
+      "ticks": 29582,
+      "finished": true,
+      "minute": 98,
+      "score": [
+        2,
+        1
+      ],
+      "hashes": [
+        "9aa2896b2ef7378508c85d67d67332372c6b28c1ca2eb945c55cdbbe3938d1a0",
+        "fa531cdd73f3e0f37e6e8bc1c59df0239421a7927b3cfcbb4ecc83b83c5e696c",
+        "5bce6558c0e16899295961a633fc99ce13bb3207e7e61356e87a59a06f1ed69d",
+        "d54dd3bdec0e2b90cc15f2618b9e5be63bff437d0aec99e1045957d8ddabbd81",
+        "6cf0ac6410c5bf603bb80cc583a92bb631f3434574c909b83bd4b36442721d7f",
+        "ea05b6777d3a26aaad3174bd4afe093de865996c809d5d5a2506ccc484e367ae",
+        "dc795ea51d9218a8aeb02d53308072de8c89a0dcf852f185f5e165acddb9a06c"
+      ],
+      "stepMs": 1213.4167399999899,
+      "wallMs": 1236.8621040000003,
+      "cpu": {
+        "user": 1926526,
+        "system": 77122
+      },
+      "variant": "after"
+    },
+    {
+      "backend": "compat",
+      "seed": "cpu-v3-pair",
+      "ticks": 30182,
+      "finished": true,
+      "minute": 100,
+      "score": [
+        1,
+        0
+      ],
+      "hashes": [
+        "c199ea9848ef0f74c0774d0dbc6d265d291335f9efc47c19687d18e755e668ba",
+        "bdc285d49200aa2f7defe6558069d623bd86e01b66d81d0474442c50af59d4a5",
+        "93fc0e4dca5bfd9c661ea9bd6e53fa2143931354a36b7d078978bed7ed2d1a99",
+        "a32da29e75b6174b47c1daf306c27b8e62c24c3f06199645b3cce9dda29068b9",
+        "a28a6b4501ae9eeb5a5dc974fba85a9ed3eaf08fd829f9fd7837c6a39f2ed522",
+        "53ad70690dd7f9f1c693bdfbd9be60a41dcfbd8af1bc3452590299fca4137e2d",
+        "d38907f4af657892dc852c4fd4d3737af7c48cac11989792d87483a8f61cabbc"
+      ],
+      "stepMs": 1266.8446289999767,
+      "wallMs": 1281.938911,
+      "cpu": {
+        "user": 2115871,
+        "system": 99350
+      },
+      "variant": "before"
+    },
+    {
+      "backend": "compat",
+      "seed": "cpu-v3-second",
+      "ticks": 29582,
+      "finished": true,
+      "minute": 98,
+      "score": [
+        2,
+        1
+      ],
+      "hashes": [
+        "9aa2896b2ef7378508c85d67d67332372c6b28c1ca2eb945c55cdbbe3938d1a0",
+        "fa531cdd73f3e0f37e6e8bc1c59df0239421a7927b3cfcbb4ecc83b83c5e696c",
+        "5bce6558c0e16899295961a633fc99ce13bb3207e7e61356e87a59a06f1ed69d",
+        "d54dd3bdec0e2b90cc15f2618b9e5be63bff437d0aec99e1045957d8ddabbd81",
+        "6cf0ac6410c5bf603bb80cc583a92bb631f3434574c909b83bd4b36442721d7f",
+        "ea05b6777d3a26aaad3174bd4afe093de865996c809d5d5a2506ccc484e367ae",
+        "dc795ea51d9218a8aeb02d53308072de8c89a0dcf852f185f5e165acddb9a06c"
+      ],
+      "stepMs": 1113.8624190000232,
+      "wallMs": 1131.111459,
+      "cpu": {
+        "user": 1935926,
+        "system": 85550
+      },
+      "variant": "before"
+    },
+    {
+      "backend": "rapier",
+      "seed": "cpu-v3-pair",
+      "ticks": 30182,
+      "finished": true,
+      "minute": 100,
+      "score": [
+        2,
+        1
+      ],
+      "hashes": [
+        "e29aca8be5286daa84d53f65c30706a5a2afdcff570e8cf5b677c77458eb7edc",
+        "4ef5025a38f3bd3af81309e14fcbdb7beeddd4ec73dc469afe0719da9473feaa",
+        "4401e5832efec09faf4906cac7e5620a937f26ca420c775b0868d2af4dc48f98",
+        "fd95037ac92b413f94fe5c2c221a4eae80aa6824437f1076b466b8a85e56dea6",
+        "f243088f83f5a56cbdad4a8ef9bcb06c0fe86117e59cbe1032e701b1d6c97ace",
+        "2208fb29f151d696370bba129fe1dd7f7a798d6ffd16e3a46741c4a53eb80e82",
+        "b54da6d748d16ee531a3918f6c97acf640e707d6ae0745f6664ecb9b93c8ed68"
+      ],
+      "stepMs": 4821.02769499998,
+      "wallMs": 4844.164706,
+      "cpu": {
+        "user": 7159603,
+        "system": 449904
+      },
+      "variant": "before"
+    },
+    {
+      "backend": "rapier",
+      "seed": "cpu-v3-second",
+      "ticks": 28682,
+      "finished": true,
+      "minute": 95,
+      "score": [
+        0,
+        0
+      ],
+      "hashes": [
+        "36c0e9a84ae601a8e249e6e67f7b19bbcc6c0f4d56c585ae13787ee7a23c1589",
+        "0dd6f8311d95fdff894598aeff28c393c6948e5b33c4193f0c4dce193c81b0c9",
+        "ba43dd7d587cf048809896c9ab8d35e5e4d21ca6f3edbba36f4bfa92a6d29796",
+        "b38c98f38e47fea57f8f06653a1a36ed4dd4eb6ec6557363b27f06ac5b3011e4",
+        "065c124d0a8b2f4fb5e866ae371fedef5edfdb48ed373ee355725567d1cf38f5",
+        "eb28c1195ba9e549ebc5bef58d4a4cb466c2b7e7b00ebe1802fed66b26dd0240",
+        "21c8b4508c7af4cd7bfde4fb6a1f0dfed65867f63a90c45b9c7b06f65200013c"
+      ],
+      "stepMs": 4022.4988669999852,
+      "wallMs": 4043.3247759999995,
+      "cpu": {
+        "user": 5811148,
+        "system": 331101
+      },
+      "variant": "before"
+    },
+    {
+      "backend": "rapier",
+      "seed": "cpu-v3-pair",
+      "ticks": 30182,
+      "finished": true,
+      "minute": 100,
+      "score": [
+        2,
+        1
+      ],
+      "hashes": [
+        "e29aca8be5286daa84d53f65c30706a5a2afdcff570e8cf5b677c77458eb7edc",
+        "4ef5025a38f3bd3af81309e14fcbdb7beeddd4ec73dc469afe0719da9473feaa",
+        "4401e5832efec09faf4906cac7e5620a937f26ca420c775b0868d2af4dc48f98",
+        "fd95037ac92b413f94fe5c2c221a4eae80aa6824437f1076b466b8a85e56dea6",
+        "75aae12b93449716665820f6c19daa7295cd7db3604105ced11029393f8cac38",
+        "be71faa5b46adb6c1373e4f8adfceeed7aad8e2ca1acda964a84a0a642308018",
+        "b54da6d748d16ee531a3918f6c97acf640e707d6ae0745f6664ecb9b93c8ed68"
+      ],
+      "stepMs": 4213.960439000037,
+      "wallMs": 4236.915718,
+      "cpu": {
+        "user": 6270281,
+        "system": 381897
+      },
+      "variant": "after"
+    },
+    {
+      "backend": "rapier",
+      "seed": "cpu-v3-second",
+      "ticks": 28682,
+      "finished": true,
+      "minute": 95,
+      "score": [
+        0,
+        0
+      ],
+      "hashes": [
+        "36c0e9a84ae601a8e249e6e67f7b19bbcc6c0f4d56c585ae13787ee7a23c1589",
+        "0dd6f8311d95fdff894598aeff28c393c6948e5b33c4193f0c4dce193c81b0c9",
+        "ba43dd7d587cf048809896c9ab8d35e5e4d21ca6f3edbba36f4bfa92a6d29796",
+        "b38c98f38e47fea57f8f06653a1a36ed4dd4eb6ec6557363b27f06ac5b3011e4",
+        "065c124d0a8b2f4fb5e866ae371fedef5edfdb48ed373ee355725567d1cf38f5",
+        "127e4a023fb3e5aebf38ba9b9c621e3cb6d4dd8ab21dfe4ab9481a8db4feddaf",
+        "a7d6031a13e8be548015bcd746423c47dcf8ab4c021c4685b4d7e4cc77d05262"
+      ],
+      "stepMs": 4081.819599999966,
+      "wallMs": 4103.449338,
+      "cpu": {
+        "user": 5812103,
+        "system": 379909
+      },
+      "variant": "after"
+    },
+    {
+      "backend": "rapier",
+      "seed": "cpu-v3-pair",
+      "ticks": 30182,
+      "finished": true,
+      "minute": 100,
+      "score": [
+        2,
+        1
+      ],
+      "hashes": [
+        "e29aca8be5286daa84d53f65c30706a5a2afdcff570e8cf5b677c77458eb7edc",
+        "4ef5025a38f3bd3af81309e14fcbdb7beeddd4ec73dc469afe0719da9473feaa",
+        "4401e5832efec09faf4906cac7e5620a937f26ca420c775b0868d2af4dc48f98",
+        "fd95037ac92b413f94fe5c2c221a4eae80aa6824437f1076b466b8a85e56dea6",
+        "75aae12b93449716665820f6c19daa7295cd7db3604105ced11029393f8cac38",
+        "be71faa5b46adb6c1373e4f8adfceeed7aad8e2ca1acda964a84a0a642308018",
+        "b54da6d748d16ee531a3918f6c97acf640e707d6ae0745f6664ecb9b93c8ed68"
+      ],
+      "stepMs": 5007.868396000068,
+      "wallMs": 5053.716107,
+      "cpu": {
+        "user": 7279558,
+        "system": 469598
+      },
+      "variant": "after"
+    },
+    {
+      "backend": "rapier",
+      "seed": "cpu-v3-second",
+      "ticks": 28682,
+      "finished": true,
+      "minute": 95,
+      "score": [
+        0,
+        0
+      ],
+      "hashes": [
+        "36c0e9a84ae601a8e249e6e67f7b19bbcc6c0f4d56c585ae13787ee7a23c1589",
+        "0dd6f8311d95fdff894598aeff28c393c6948e5b33c4193f0c4dce193c81b0c9",
+        "ba43dd7d587cf048809896c9ab8d35e5e4d21ca6f3edbba36f4bfa92a6d29796",
+        "b38c98f38e47fea57f8f06653a1a36ed4dd4eb6ec6557363b27f06ac5b3011e4",
+        "065c124d0a8b2f4fb5e866ae371fedef5edfdb48ed373ee355725567d1cf38f5",
+        "127e4a023fb3e5aebf38ba9b9c621e3cb6d4dd8ab21dfe4ab9481a8db4feddaf",
+        "a7d6031a13e8be548015bcd746423c47dcf8ab4c021c4685b4d7e4cc77d05262"
+      ],
+      "stepMs": 4467.600970000057,
+      "wallMs": 4493.942991,
+      "cpu": {
+        "user": 6260389,
+        "system": 388500
+      },
+      "variant": "after"
+    },
+    {
+      "backend": "rapier",
+      "seed": "cpu-v3-pair",
+      "ticks": 30182,
+      "finished": true,
+      "minute": 100,
+      "score": [
+        2,
+        1
+      ],
+      "hashes": [
+        "e29aca8be5286daa84d53f65c30706a5a2afdcff570e8cf5b677c77458eb7edc",
+        "4ef5025a38f3bd3af81309e14fcbdb7beeddd4ec73dc469afe0719da9473feaa",
+        "4401e5832efec09faf4906cac7e5620a937f26ca420c775b0868d2af4dc48f98",
+        "fd95037ac92b413f94fe5c2c221a4eae80aa6824437f1076b466b8a85e56dea6",
+        "75aae12b93449716665820f6c19daa7295cd7db3604105ced11029393f8cac38",
+        "be71faa5b46adb6c1373e4f8adfceeed7aad8e2ca1acda964a84a0a642308018",
+        "b54da6d748d16ee531a3918f6c97acf640e707d6ae0745f6664ecb9b93c8ed68"
+      ],
+      "stepMs": 4453.761814000011,
+      "wallMs": 4479.338807,
+      "cpu": {
+        "user": 6619958,
+        "system": 406021
+      },
+      "variant": "before"
+    },
+    {
+      "backend": "rapier",
+      "seed": "cpu-v3-second",
+      "ticks": 28682,
+      "finished": true,
+      "minute": 95,
+      "score": [
+        0,
+        0
+      ],
+      "hashes": [
+        "36c0e9a84ae601a8e249e6e67f7b19bbcc6c0f4d56c585ae13787ee7a23c1589",
+        "0dd6f8311d95fdff894598aeff28c393c6948e5b33c4193f0c4dce193c81b0c9",
+        "ba43dd7d587cf048809896c9ab8d35e5e4d21ca6f3edbba36f4bfa92a6d29796",
+        "b38c98f38e47fea57f8f06653a1a36ed4dd4eb6ec6557363b27f06ac5b3011e4",
+        "065c124d0a8b2f4fb5e866ae371fedef5edfdb48ed373ee355725567d1cf38f5",
+        "127e4a023fb3e5aebf38ba9b9c621e3cb6d4dd8ab21dfe4ab9481a8db4feddaf",
+        "a7d6031a13e8be548015bcd746423c47dcf8ab4c021c4685b4d7e4cc77d05262"
+      ],
+      "stepMs": 3983.115376999979,
+      "wallMs": 4006.633536,
+      "cpu": {
+        "user": 5769915,
+        "system": 378626
+      },
+      "variant": "before"
+    }
+  ],
+  "tests": 73,
+  "suites": 7,
+  "decision": "HOLD; no demonstrated CPU gain; cross-process Rapier V8 serialization hash differences include baseline repetitions, not solely the refactor."
+}
