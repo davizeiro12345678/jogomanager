@@ -1331,10 +1331,13 @@ export class MatchSim {
     // Fixed during a step: read once instead of on every potential contact.
     const boundedContact = this.#contactPhysicsRevision !== null;
     const holderId = this.ball.holder;
+    const ignoreDismissed = this.#contactPhysicsRevision === 3;
     for (let i = 0; i < list.length; i++) {
       const a = list[i]!;
+      if (ignoreDismissed && a.sentOff) continue;
       for (let j = i + 1; j < list.length; j++) {
         const b = list[j]!;
+        if (ignoreDismissed && b.sentOff) continue;
         let dx = b.x - a.x;
         let dz = b.z - a.z;
         // Reject only provably separated axes before multiplication/square root.
@@ -1375,6 +1378,7 @@ export class MatchSim {
     const POST_CLEAR = 0.46; // body radius at the hips + post radius
     const NET_CLEAR = 0.38; // body radius beside the side netting
     for (const p of list) {
+      if (ignoreDismissed && p.sentOff) continue;
       p.x = Math.max(-FIELD_X - 1, Math.min(FIELD_X + 1, p.x));
       p.z = Math.max(-FIELD_Z - 1, Math.min(FIELD_Z + 1, p.z));
       // Side netting behind the goal line is a wall: nobody walks through it.
