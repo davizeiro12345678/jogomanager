@@ -83,6 +83,7 @@
     "@radix-ui/react-toggle": "1.2.1",
     "@radix-ui/react-toggle-group": "1.2.1",
     "@radix-ui/react-tooltip": "1.4.1",
+    "@react-email/components": "1.0.12",
     "@react-email/render": "2.3.1",
     "@react-three/drei": "^10.7.9",
     "@react-three/fiber": "9.8.2",
