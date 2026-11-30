@@ -268,6 +268,23 @@ export class MatchSim {
       )
     )
       throw new Error("Invalid player checkpoint");
+    const ball = checkpoint.state["ball"] as MatchSim["ball"] | null;
+    if (
+      !ball ||
+      ![
+        ball.x,
+        ball.z,
+        ball.vx,
+        ball.vz,
+        ball.height,
+        checkpoint.state["ballVy"],
+        checkpoint.state["ballSpin"],
+        checkpoint.state["restartTimer"],
+      ].every(Number.isFinite) ||
+      ball.height < 0 ||
+      (ball.holder !== null && !players.some((p) => p.id === ball.holder && !p.sentOff))
+    )
+      throw new Error("Invalid ball checkpoint");
     const rulesRevision = checkpoint.version === 2 ? (checkpoint.execution!.rulesRevision ?? 1) : 1;
     if (rulesRevision === 1 && checkpoint.rulesState !== undefined)
       throw new Error("Invalid match rules state for legacy checkpoint");

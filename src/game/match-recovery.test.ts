@@ -160,3 +160,42 @@ it.each([false, true])(
     }
   },
 );
+
+it.each([false, true])(
+  "rejects invalid ball checkpoints atomically (Rapier=%s)",
+  async (rapier) => {
+    const sim = new MatchSim(buildTeamSetup("fla"), buildTeamSetup("pal"), "v3-invalid-ball", {
+      rulesRevision: 2,
+      contactPhysicsRevision: 3,
+    });
+    try {
+      if (rapier) sim.setBallPhysicsAuthority(await createRapierBallAuthority());
+      for (let i = 0; i < 150; i++) sim.step(1 / 30, 6);
+      const current = sim.checkpoint();
+      for (const key of ["x", "z", "vx", "vz", "height"]) {
+        const invalid = structuredClone(current);
+        (invalid.state["ball"] as Record<string, unknown>)[key] = NaN;
+        const authority = rapier ? await createRapierBallAuthority() : undefined;
+        try {
+          expect(() => sim.restoreCheckpoint(invalid, authority)).toThrow(/ball checkpoint/);
+          expect(sim.checkpoint()).toEqual(current);
+        } finally {
+          authority?.dispose();
+        }
+      }
+      for (const key of ["ballVy", "ballSpin", "restartTimer"]) {
+        const invalid = structuredClone(current);
+        invalid.state[key] = Infinity;
+        const authority = rapier ? await createRapierBallAuthority() : undefined;
+        try {
+          expect(() => sim.restoreCheckpoint(invalid, authority)).toThrow(/ball checkpoint/);
+          expect(sim.checkpoint()).toEqual(current);
+        } finally {
+          authority?.dispose();
+        }
+      }
+    } finally {
+      sim.dispose();
+    }
+  },
+);
