@@ -165,7 +165,13 @@ export function moveOffBall(sim: MatchSim, dt: number) {
   const chase = sim.chasers();
   // The holder is skipped below, so its position stays fixed throughout sim pass.
   const holder = sim.ball.holder ? sim.players.find((q) => q.id === sim.ball.holder) : undefined;
-  const passingTarget = sim.pass ? sim.players.find((q) => q.id === sim.pass?.to) : undefined;
+  const passingTarget = sim.pass
+    ? sim.players.find(
+        (q) =>
+          q.id === sim.pass?.to &&
+          (sim.contactPhysicsRevision !== 3 || (!q.sentOff && q.side === sim.pass.side)),
+      )
+    : undefined;
 
   // Urgência pelo placar e pelo relógio: quem está perdendo no fim empurra a
   // equipe para a frente; quem está ganhando recua e segura o resultado.

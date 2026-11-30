@@ -6,6 +6,9 @@ const publicPages = [
   { path: "/contato", file: "./contato.tsx", component: "ContatoPage" },
   { path: "/loja", file: "./loja.tsx", component: "LojaPage" },
   { path: "/produtos", file: "./produtos.tsx", component: "ProdutosPage" },
+  { path: "/sobre", file: "./sobre.tsx", component: "SobrePage" },
+  { path: "/termos", file: "./termos.tsx", component: "TermosPage" },
+  { path: "/privacidade", file: "./privacidade.tsx", component: "PrivacidadePage" },
 ] as const;
 
 describe("public page main landmarks", () => {
@@ -61,5 +64,14 @@ describe("quick match main landmark across mutually exclusive states", () => {
     expect((notStarted.match(/<main\b/g) ?? []).length).toBe(1);
     expect((started.match(/<\/main>/g) ?? []).length).toBe(1);
     expect((notStarted.match(/<\/main>/g) ?? []).length).toBe(1);
+  });
+});
+
+describe("anonymous replay gallery", () => {
+  it("uses a main landmark outside GameShell", () => {
+    const source = readFileSync(new URL("./replays.tsx", import.meta.url), "utf8");
+    expect(source).toMatch(
+      /return career \? \(\s*<GameShell[^>]*>\{body\}<\/GameShell>\s*\) : \(\s*<main\b[\s\S]*?<\/main>\s*\);/,
+    );
   });
 });
