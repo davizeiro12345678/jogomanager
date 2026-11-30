@@ -67,10 +67,10 @@ export function RootComponent() {
       <I18nProvider>
         <AccessibilityProvider>
           <RootReadingControls pathname={pathname} />
+          <ConsentBanner />
           <div id="conteudo" tabIndex={-1}>
             {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
             <Outlet />
-            <ConsentBanner />
           </div>
           {shouldMountDeferredToaster(pathname) ? <DeferredToaster /> : null}
         </AccessibilityProvider>
