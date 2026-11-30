@@ -49,7 +49,7 @@ export function createPitchSurfaceMaterial(options: PitchSurfaceOptions) {
     pitchWet: { value: wet },
   };
   material.customProgramCacheKey = () =>
-    `match-pitch-layers-v6:${options.mergeLayers !== false}:${Boolean(wear)}:${Boolean(markings)}:${Boolean(options.microRoughness)}`;
+    `match-pitch-layers-v7:${options.mergeLayers !== false}:${Boolean(wear)}:${Boolean(markings)}:${Boolean(options.microRoughness)}`;
   if (options.mergeLayers !== false && (wear || markings || options.microRoughness))
     material.onBeforeCompile = (shader) => {
       Object.assign(shader.uniforms, uniforms);
@@ -68,7 +68,7 @@ export function createPitchSurfaceMaterial(options: PitchSurfaceOptions) {
         .replace(
           "#include <map_fragment>",
           `#include <map_fragment>
-        ${options.microRoughness ? "float pitchFibre = texture2D(pitchDetailRoughness, vPitchUv * vec2(48.0, 32.0)).g; diffuseColor.rgb *= mix(0.94, 1.06, pitchFibre);" : ""}
+        ${options.microRoughness ? "vec2 pitchFibreUv = vPitchUv * vec2(48.0, 32.0); vec2 pitchFibreFootprint = fwidth(pitchFibreUv); float pitchFibreVisibility = 1.0 - smoothstep(0.025, 0.12, max(pitchFibreFootprint.x, pitchFibreFootprint.y)); float pitchFibreSample = texture2D(pitchDetailRoughness, pitchFibreUv).g; float pitchFibre = mix(0.5, pitchFibreSample, pitchFibreVisibility); diffuseColor.rgb *= mix(0.94, 1.06, pitchFibre);" : ""}
         ${
           wear
             ? `vec4 soil = texture2D(pitchWear, vPitchUv);

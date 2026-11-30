@@ -147,3 +147,35 @@ it("uses one fine fibre sample for high-tier diffuse and roughness without tinti
   material.dispose();
   texture.dispose();
 });
+
+it("fades subpixel turf fibre detail instead of shimmering at broadcast distance", () => {
+  const map = new THREE.Texture();
+  const mat = createPitchSurfaceMaterial({
+    albedo: map,
+    roughness: map,
+    microRoughness: map,
+    normal: map,
+    normalScale: new THREE.Vector2(0.4, 0.4),
+    markings: null,
+    wear: null,
+    wearOpacity: 0.2,
+    tint: new THREE.Color("white"),
+    wet: 0,
+    high: true,
+  });
+  const source = THREE.ShaderLib.standard;
+  const shader = {
+    uniforms: { ...source.uniforms },
+    vertexShader: source.vertexShader,
+    fragmentShader: source.fragmentShader,
+  };
+  mat.onBeforeCompile(
+    shader as Parameters<typeof mat.onBeforeCompile>[0],
+    {} as THREE.WebGLRenderer,
+  );
+  expect(shader.fragmentShader).toContain("fwidth(pitchFibreUv)");
+  expect(shader.fragmentShader).toContain("mix(0.5, pitchFibreSample, pitchFibreVisibility)");
+  expect(shader.fragmentShader.match(/texture2D\(pitchDetailRoughness,/g)).toHaveLength(1);
+  mat.dispose();
+  map.dispose();
+});

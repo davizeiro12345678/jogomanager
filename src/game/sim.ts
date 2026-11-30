@@ -1766,14 +1766,29 @@ export class MatchSim {
       );
       lanes = this.#passLaneOutput;
     }
+    const revisedPassing = this.#contactPhysicsRevision === 3;
+    const illegalReceivers =
+      revisedPassing && !this.holdsExemptRestart(holder)
+        ? new Set(captureOffsidePhase(this.players, holder, this.time, this.ball.x).offsideIds)
+        : null;
     for (const [index, m] of mates.entries()) {
+      if (illegalReceivers?.has(m.id)) continue;
       const dist = lanes[index * 3]!;
       if (dist < 4 || dist > 42) continue;
       const forward = (m.x - holder.x) * dir;
       const cover = lanes[index * 3 + 1]!;
       const laneRisk = lanes[index * 3 + 2]!;
-      const score =
-        forward * (0.7 + mentality * 0.12) + cover * 1.7 - dist * 0.32 - laneRisk + this.rnd() * 8;
+      const score = revisedPassing
+        ? forward * (0.32 + mentality * 0.06) +
+          Math.min(cover, 10) * 1.5 -
+          dist * 0.65 -
+          laneRisk * 2.5 +
+          this.rnd() * 3
+        : forward * (0.7 + mentality * 0.12) +
+          cover * 1.7 -
+          dist * 0.32 -
+          laneRisk +
+          this.rnd() * 8;
       if (score > bestScore) {
         bestScore = score;
         best = m;
@@ -1796,8 +1811,8 @@ export class MatchSim {
     const success = Math.min(0.96, (holder.passing / 100) * (1 - rawDist / 90) + 0.25);
     const errRoll = this.rnd() * passErrMult(this.weather);
     const err = success > errRoll ? 0 : (this.rnd() - 0.5) * 12;
-    const dx = aimX - holder.x;
-    const dz = aimZ - holder.z;
+    const dx = aimX - (revisedPassing ? this.ball.x : holder.x);
+    const dz = aimZ - (revisedPassing ? this.ball.z : holder.z);
     const d = Math.hypot(dx, dz) || 1;
     const wide = Math.abs(holder.z) > FIELD_Z * 0.55 && Math.abs(best.x - dir * FIELD_X) < 30;
     const lofted = wide || rawDist > 22;
@@ -1815,7 +1830,7 @@ export class MatchSim {
     this.pass = {
       to: best.id,
       from: holder.id,
-      until: this.time + 0.45,
+      until: this.time + (revisedPassing ? 2.7 : 0.45),
       fromX: holder.x,
       dir,
       side: holder.side,
