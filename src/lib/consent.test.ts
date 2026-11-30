@@ -31,3 +31,51 @@ it("preserves an explicit valid decision", () => {
   });
   expect(readConsent()).toEqual(decision);
 });
+
+it("keeps optional collection disabled if revoking a stored opt-in cannot be persisted", async () => {
+  vi.resetModules();
+  const { readConsent: read, saveConsent: save } = await import("./consent");
+  const dispatchEvent = vi.fn();
+  const prior = { analytics: true, telemetry: true, decidedAt: "2026-11-27T00:00:00.000Z" };
+  vi.stubGlobal("window", {
+    localStorage: {
+      getItem: () => JSON.stringify(prior),
+      setItem: () => {
+        throw new DOMException("Storage denied", "SecurityError");
+      },
+    },
+    dispatchEvent,
+  });
+  expect(read()).toEqual(prior);
+  const safe = { analytics: false, telemetry: false, decidedAt: null };
+  expect(save({ analytics: false, telemetry: false })).toEqual(safe);
+  expect(read()).toEqual(safe);
+  expect(dispatchEvent).toHaveBeenCalledWith(expect.objectContaining({ detail: safe }));
+});
+
+it("does not grant opt-in when a write fails and recovers when storage works again", async () => {
+  vi.resetModules();
+  const { readConsent: read, saveConsent: save } = await import("./consent");
+  let stored: string | null = null;
+  let blocked = true;
+  vi.stubGlobal("window", {
+    localStorage: {
+      getItem: () => stored,
+      setItem: (_key: string, value: string) => {
+        if (blocked) throw new DOMException("Quota", "QuotaExceededError");
+        stored = value;
+      },
+    },
+    dispatchEvent: vi.fn(),
+  });
+  expect(save({ analytics: true, telemetry: true })).toEqual({
+    analytics: false,
+    telemetry: false,
+    decidedAt: null,
+  });
+  expect(read().analytics).toBe(false);
+  blocked = false;
+  const persisted = save({ analytics: true, telemetry: false });
+  expect(persisted.decidedAt).not.toBeNull();
+  expect(read()).toEqual(persisted);
+});
