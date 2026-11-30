@@ -6,6 +6,7 @@
 import type { MatchSim } from "./sim";
 import { halfTimePlan } from "./ai-halftime";
 import { predictLooseBallInterception } from "./ai-ball-interception";
+import { defensiveLineReference } from "./v3-defensive-line";
 import {
   coordinatedDefensiveCover,
   coordinatedHalfTimePlan,
@@ -191,6 +192,11 @@ export function moveOffBall(sim: MatchSim, dt: number) {
     if (q.side === "home") {
       if (q.x < lineX.home) lineX.home = q.x;
     } else if (q.x > lineX.away) lineX.away = q.x;
+  }
+
+  if (sim.contactPhysicsRevision === 3) {
+    lineX.home = defensiveLineReference(sim.players, "home", 1);
+    lineX.away = defensiveLineReference(sim.players, "away", -1);
   }
 
   // Values that are the same for every player of a side are computed once per
