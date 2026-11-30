@@ -1,3 +1,4 @@
+import { turfOptics } from "./stadium-visual-calibration";
 import * as THREE from "three";
 
 export type PitchSurfaceOptions = {
@@ -24,13 +25,14 @@ export function createPitchSurfaceMaterial(options: PitchSurfaceOptions) {
   const { albedo, roughness, normal, normalScale, markings, wear, wearOpacity, tint, high } =
     options;
   const wet = THREE.MathUtils.clamp(options.wet, 0, 1);
+  const optics = turfOptics(wet);
   const parameters: THREE.MeshStandardMaterialParameters = {
     ...(albedo ? { map: albedo, color: tint } : { color: "#2a5c32" }),
     ...(roughness ? { roughnessMap: roughness } : {}),
     ...(normal ? { normalMap: normal, normalScale } : {}),
-    roughness: 0.94 - wet * 0.16,
+    roughness: optics.roughness,
     metalness: 0,
-    envMapIntensity: 0.32 + wet * 0.35,
+    envMapIntensity: optics.environment,
   };
   const material =
     wet > 0.45

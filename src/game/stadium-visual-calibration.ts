@@ -1,0 +1,35 @@
+/** Presentation-only deterministic variation. No shared simulation RNG. */
+function mix(value: number): number {
+  value = Math.imul(value ^ (value >>> 16), 0x7feb352d);
+  value = Math.imul(value ^ (value >>> 15), 0x846ca68b);
+  return ((value ^ (value >>> 16)) >>> 0) / 4294967296;
+}
+export function crowdSeatVariation(seat: number, row: number, side: number, stand: number) {
+  const key =
+    Math.imul(seat + 1, 0x9e3779b1) ^
+    Math.imul(row + 1, 0x85ebca77) ^
+    Math.imul(side + 2, 0xc2b2ae3d) ^
+    Math.imul(stand + 1, 0x27d4eb2f);
+  return {
+    shirt: mix(key),
+    skin: Math.floor(mix(key ^ 0x35a4f123) * 6),
+    offset: mix(key ^ 0x16c2f8b9),
+    shade: mix(key ^ 0x4bf725a1),
+  };
+}
+export function broadcastFraming(bx: number, bz: number, nearGoal: number, height: number) {
+  const close = Math.max(0, Math.min(1, nearGoal));
+  return {
+    px: bx * 0.62,
+    py: 37 - close * 5,
+    pz: 68 - close * 7,
+    lx: bx * 0.78,
+    ly: 1.1 + Math.min(2.4, Math.max(0, height) * 0.5),
+    lz: bz * 0.74,
+    fov: 45 - close * 4,
+  };
+}
+export function turfOptics(wet: number) {
+  const w = Math.max(0, Math.min(1, Number.isFinite(wet) ? wet : 0));
+  return { environment: 0.24 + w * 0.27, roughness: 0.96 - w * 0.17 };
+}

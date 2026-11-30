@@ -1,3 +1,4 @@
+import { broadcastFraming } from "@/game/stadium-visual-calibration";
 /** Stateless broadcast shot composition and framing metadata. */
 import { standCameraPosition } from "@/game/stand-camera";
 import { FIELD_X, FIELD_Z } from "@/game/sim-rules";
@@ -185,15 +186,7 @@ export function framingFor(id: ShotId, c: ShotContext, t: number): Framing {
     }
     case "wide":
     default:
-      return {
-        px: bx * 0.55,
-        py: 44,
-        pz: FIELD_Z + 42,
-        lx: bx * 0.6,
-        ly: 0.9 + Math.min(2.4, c.height * 0.5),
-        lz: bz * 0.6,
-        fov: 42,
-      };
+      return broadcastFraming(bx, bz, c.nearGoal, c.height);
   }
 }
 
