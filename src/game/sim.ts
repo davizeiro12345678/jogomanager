@@ -45,6 +45,7 @@ import {
   xgForShot,
 } from "./sim-rules";
 import { pitchCondition, windFor, type WindVector } from "./ball-climate";
+import { planGroundPass } from "./v3-pass-trajectory";
 import { athleteContact, athleteRemainder, restoreAthleteRemainder } from "./athlete-dynamics";
 import { HIGH_FIDELITY_PHYSICS_STEP } from "./physics-quality";
 import type { Player, MatchEventLog } from "./types";
@@ -1802,9 +1803,15 @@ export class MatchSim {
       const pressingSide: Side = holder.side === "home" ? "away" : "home";
       this.pressSurge[pressingSide] = Math.max(this.pressSurge[pressingSide], 1.6);
     }
-    const power = Math.min(31, 10 + rawDist * 0.8);
+    const legacyPower = Math.min(31, 10 + rawDist * 0.8);
+    const groundPlan =
+      revisedPassing && !this.hasBallPhysicsAuthority()
+        ? planGroundPass(rawDist, pitchCondition(this.weather).rollDrag, 6)
+        : null;
+    const power = groundPlan?.reachable && rawDist <= 22 ? groundPlan.power : legacyPower;
     // passe na frente: mira onde o companheiro estará quando a bola chegar
-    const flight = rawDist / power;
+    const flight =
+      groundPlan?.reachable && rawDist <= 22 ? Math.min(1.8, groundPlan.flight) : rawDist / power;
     const aimX = best.x + best.vx * flight * 0.8;
     const aimZ = best.z + best.vz * flight * 0.8;
 
@@ -1815,7 +1822,7 @@ export class MatchSim {
     const dz = aimZ - (revisedPassing ? this.ball.z : holder.z);
     const d = Math.hypot(dx, dz) || 1;
     const wide = Math.abs(holder.z) > FIELD_Z * 0.55 && Math.abs(best.x - dir * FIELD_X) < 30;
-    const lofted = wide || rawDist > 22;
+    const lofted = wide || rawDist > 22 || (groundPlan !== null && !groundPlan.reachable);
     this.trigger(
       holder,
       wide ? "cross" : rawDist > 24 ? "passLong" : "pass",
