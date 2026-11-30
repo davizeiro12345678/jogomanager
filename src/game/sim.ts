@@ -468,12 +468,16 @@ export class MatchSim {
     this.addedET = Math.floor(this.rnd() * 2);
     this.ref = refFor(this.rnd);
     this.reset();
-    this.events.push({
+    const opening: MatchEventLog = {
       minute: 0,
       type: "kickoff",
       side: "neutral",
       text: `Bola rolando no duelo entre ${home.name} e ${away.name}. Apita ${this.ref.name}.`,
-    });
+    };
+    // Revision 3 publishes kickoff with the same event sequence as all later
+    // referee signals. Legacy replay numbering is preserved.
+    if (this.#contactPhysicsRevision === 3) this.pushEvent(opening);
+    else this.events.push(opening);
   }
 
   /** Entrega uma cópia serializável da bola para apresentação ou física ao vivo. */

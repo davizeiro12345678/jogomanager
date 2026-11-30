@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { Play, Shuffle } from "lucide-react";
-import { lazy, memo, Suspense, useId, useRef, useState } from "react";
+import { lazy, memo, Suspense, useEffect, useId, useRef, useState } from "react";
 
 import AccessibilitySettings from "@/components/accessibility/AccessibilitySettings";
 import { Crest } from "@/components/game/Crest";
@@ -17,6 +17,8 @@ import {
   QUICK_MATCH_LEAGUE_DIRECTORY,
   type QuickMatchLeagueGroup,
 } from "@/game/quick-match-catalog";
+import { RefereeWhistle } from "@/game/referee-whistle";
+import { refereeWhistleMessages } from "@/i18n/referee-whistle";
 import { useT } from "@/i18n/provider";
 import { quickMatchStrengthMessages } from "@/i18n/quick-match-strength";
 import { existingCareerAnalyticsId } from "@/lib/career-analytics-id";
@@ -37,6 +39,15 @@ export function QuickMatchPage() {
   const [catalogLoading, setCatalogLoading] = useState(false);
   const [catalogError, setCatalogError] = useState(false);
   const catalogRequest = useRef(0);
+  const [whistleEnabled, setWhistleEnabled] = useState(false);
+  const whistle = useRef<RefereeWhistle | null>(null);
+  useEffect(
+    () => () => {
+      whistle.current?.dispose();
+      whistle.current = null;
+    },
+    [],
+  );
 
   async function chooseLeague(id: string) {
     const request = ++catalogRequest.current;
@@ -103,7 +114,10 @@ export function QuickMatchPage() {
             oppId={oppClub}
             difficulty={difficulty}
             seed={seed}
+            whistle={whistle.current}
             onExit={() => {
+              whistle.current?.dispose();
+              whistle.current = null;
               setSeed(`quick-${Date.now()}`);
               setStarted(false);
             }}
@@ -221,8 +235,18 @@ export function QuickMatchPage() {
           >
             <Shuffle size={14} aria-hidden="true" /> {t("quick.random")}
           </button>
+          <label className="flex min-h-11 items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={whistleEnabled}
+              onChange={(e) => setWhistleEnabled(e.target.checked)}
+            />
+            {refereeWhistleMessages(lang).label}
+          </label>
           <button
             onClick={() => {
+              whistle.current?.dispose();
+              whistle.current = whistleEnabled ? RefereeWhistle.create() : null;
               setStarted(true);
               const careerId = existingCareerAnalyticsId();
               window.__lovableEvents?.track?.("project.match_started", {

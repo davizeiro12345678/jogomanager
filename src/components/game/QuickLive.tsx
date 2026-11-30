@@ -24,6 +24,7 @@ import { MatchScoreLine } from "@/features/match/MatchScoreLine";
 import { Stadium3D, type CameraMode, type Quality } from "@/components/game/Stadium3D";
 import { detectQuality } from "@/game/device";
 import type { NarrationEvent } from "@/game/narrator";
+import { type RefereeWhistle, refereeWhistlePattern } from "@/game/referee-whistle";
 import { unreadMatchEvents } from "@/game/match-event-cursor";
 import { useMatchNarration } from "@/hooks/useMatchNarration";
 import { NarrationSettings } from "@/components/accessibility/NarrationSettings";
@@ -67,12 +68,14 @@ export default function QuickLive({
   oppId,
   difficulty,
   seed,
+  whistle,
   onExit,
 }: {
   myId: string;
   oppId: string;
   difficulty: Difficulty;
   seed: string;
+  whistle?: RefereeWhistle | null;
   onExit: () => void;
 }) {
   const setups = useMemo(() => {
@@ -126,6 +129,18 @@ export default function QuickLive({
   const pausedRef = useRef(paused);
   pausedRef.current = paused;
   const cursorRef = useRef(0);
+  const whistleCursor = useRef(0);
+  useEffect(() => {
+    whistleCursor.current = 0;
+  }, [sim]);
+  useEffect(() => {
+    const fresh = unreadMatchEvents(sim.events, sim.eventSeq, whistleCursor.current);
+    whistleCursor.current = Math.max(whistleCursor.current, sim.eventSeq);
+    if (!whistle || document.hidden) return;
+    // Avoid overlapping whistles if a batch contains several referee decisions.
+    const cue = [...fresh].reverse().find((e) => refereeWhistlePattern(e.type).length);
+    if (cue) whistle.play(cue.type);
+  }, [snap, sim, whistle]);
 
   useEffect(() => {
     cursorRef.current = sim.eventSeq;
