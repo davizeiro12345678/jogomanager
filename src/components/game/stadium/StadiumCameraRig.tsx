@@ -6,6 +6,7 @@ import { useMemo, useRef } from "react";
 import * as THREE from "three";
 import {
   framingFor,
+  avoidBroadcastRoofOcclusion,
   MANUAL_SHOT,
   SHOT_MIN_TIME,
   type ShotContext,
@@ -152,7 +153,9 @@ export function Rig({
       s.since = 0;
       s.cut = 0.45;
     }
-    const f = framingFor(s.shot, ctx, clock.elapsedTime);
+    const shot = framingFor(s.shot, ctx, clock.elapsedTime);
+    const aspect = (camera as THREE.PerspectiveCamera).aspect;
+    const f = avoidBroadcastRoofOcclusion(s.shot, shot, aspect);
     pos.set(f.px, f.py, f.pz);
     // Nenhum modo manual coloca a lente abaixo do gramado, mesmo após o shake.
     pos.y = Math.max(2.1, pos.y);
