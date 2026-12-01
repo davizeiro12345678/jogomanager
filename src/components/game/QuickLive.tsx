@@ -283,7 +283,7 @@ export default function QuickLive({
         {paused ? t("match.paused") : ""}
       </p>
       <h1 ref={matchHeading} tabIndex={-1} className="sr-only">
-        Partida rápida: {home.name} x {away.name}
+        {t("quick.title")}: {home.name} x {away.name}
       </h1>
 
       <div className="match-quick-score-wrap">
