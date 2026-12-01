@@ -190,6 +190,24 @@ export function framingFor(id: ShotId, c: ShotContext, t: number): Framing {
   }
 }
 
+/**
+ * In portrait broadcast shots, a 68m telephoto position looks across the
+ * foreground grandstand's roof slab, obscuring the lower part of the pitch.
+ * Move only the automatic wide lens inside the nearest roof edge, smoothly
+ * across aspect changes. Manual and historic desktop shots stay untouched.
+ */
+export function avoidBroadcastRoofOcclusion(id: ShotId, framing: Framing, aspect: number): Framing {
+  if (id !== "wide" || !Number.isFinite(aspect) || aspect <= 0 || aspect >= 0.85)
+    return framing;
+  const amount = Math.min(1, (0.85 - aspect) / 0.25);
+  // The innermost roof edge is FIELD_Z + 14.5 even with five low-end rings.
+  const clearZ = FIELD_Z + 8;
+  return {
+    ...framing,
+    pz: framing.pz + (Math.min(clearZ, framing.pz) - framing.pz) * amount,
+  };
+}
+
 /** Planos manuais: o jogador escolheu um enquadramento fixo, o diretor obedece. */
 export const MANUAL_SHOT: Partial<Record<CameraMode, ShotId>> = {
   broadcast: "wide",
