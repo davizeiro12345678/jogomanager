@@ -253,13 +253,27 @@ describe("opt-in contact physics / historical replay boundaries", () => {
 
 it("opts new quick matches into bounded contact while keeping the historical constructor default", () => {
   const source = readFileSync(new URL("../components/game/QuickLive.tsx", import.meta.url), "utf8");
-  expect(source).toMatch(/rulesRevision: 2 as const,\s*contactPhysicsRevision: 3 as const,/);
+  expect(source).toMatch(/rulesRevision: 2 as const,\s*contactPhysicsRevision: 4 as const,/);
   expect(source).toMatch(/createLiveMatchController\(\{\s*\.\.\.setups,/);
   const historical = create("legacy-unchanged");
   try {
     expect(historical.contactPhysicsRevision).toBeNull();
   } finally {
     historical.dispose();
+  }
+});
+
+it("accepts the versioned moving-contact v4 while keeping v3 available", () => {
+  const sim = new MatchSim(buildTeamSetup("fla"), buildTeamSetup("pal"), "revision-v4", {
+    rulesRevision: 2,
+    contactPhysicsRevision: 4,
+  });
+  try {
+    expect(sim.contactPhysicsRevision).toBe(4);
+    expect(sim.executionContract().contactPhysicsRevision).toBe(4);
+    expect(validExecutionContract(sim.executionContract())).toBe(true);
+  } finally {
+    sim.dispose();
   }
 });
 

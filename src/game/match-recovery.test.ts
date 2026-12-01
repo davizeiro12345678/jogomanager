@@ -124,12 +124,17 @@ describe("confirmed match recovery", () => {
   });
 });
 
-it.each([false, true])(
-  "restores the v3 execution contract and complete checkpoint (Rapier=%s)",
-  async (rapier) => {
+it.each([
+  [3, false],
+  [3, true],
+  [4, false],
+  [4, true],
+] as const)(
+  "restores the revision %s execution contract and complete checkpoint (Rapier=%s)",
+  async (revision, rapier) => {
     const sim = new MatchSim(buildTeamSetup("fla"), buildTeamSetup("pal"), "v3-recovery-expanded", {
       rulesRevision: 2,
-      contactPhysicsRevision: 3,
+      contactPhysicsRevision: revision,
       weather: "rain",
     });
     let restored: MatchSim | undefined;
@@ -147,7 +152,7 @@ it.each([false, true])(
         { ...snapshotMatch(sim, 5), recovery: { checkpointSeq: 1, ticks } },
         () => false,
       );
-      expect(restored.contactPhysicsRevision).toBe(3);
+      expect(restored.contactPhysicsRevision).toBe(revision);
       expect(restored.checkpoint()).toEqual(sim.checkpoint());
       for (let i = 0; i < 180; i++) {
         sim.step(1 / 30, 6);

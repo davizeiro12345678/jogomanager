@@ -12,6 +12,16 @@ describe("untrusted match command boundary", () => {
     expect(start).toEqual(before);
     expect(validMatchCommand({ ...start, weather: "heat", compact: true })).toBe(true);
   });
+  it("pins legacy and moving-contact revisions at the worker message boundary", () => {
+    for (const type of ["startLive", "simulate"] as const) {
+      for (const revision of [2, 3, 4]) {
+        expect(validMatchCommand({ ...start, type, contactPhysicsRevision: revision })).toBe(true);
+      }
+      for (const invalid of [null, 1, 5, "4", NaN, Infinity]) {
+        expect(validMatchCommand({ ...start, type, contactPhysicsRevision: invalid })).toBe(false);
+      }
+    }
+  });
   it("rejects an ineligible startLive lineup at the worker command boundary", () => {
     const noGoalkeeper = {
       ...home,
