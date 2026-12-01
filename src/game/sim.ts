@@ -97,7 +97,7 @@ export class MatchSim {
   #perceptionBackend: "compat" | "wasm" = "compat";
   #execution: MatchExecutionContract | null = null;
   #rulesRevision: MatchRulesRevision = 1;
-  #contactPhysicsRevision: 2 | 3 | null = null;
+  #contactPhysicsRevision: 2 | 3 | 4 | null = null;
   #rulesState: MatchRulesStateV2 | null = null;
   #physicsFault = false;
   private passLaneKernel: PassLaneKernel = evaluatePassLanesFallback;
@@ -134,7 +134,7 @@ export class MatchSim {
   }
 
   /** Movement/possession contact model pinned before kick-off. */
-  get contactPhysicsRevision(): 2 | 3 | null {
+  get contactPhysicsRevision(): 2 | 3 | 4 | null {
     return this.#contactPhysicsRevision;
   }
 
@@ -444,7 +444,7 @@ export class MatchSim {
       knockout?: boolean | undefined;
       weather?: WeatherKind | undefined;
       rulesRevision?: MatchRulesRevision | undefined;
-      contactPhysicsRevision?: 2 | 3 | undefined;
+      contactPhysicsRevision?: 2 | 3 | 4 | undefined;
     },
   ) {
     if (opts?.rulesRevision !== undefined && !validMatchRulesRevision(opts.rulesRevision))
@@ -452,7 +452,8 @@ export class MatchSim {
     if (
       opts?.contactPhysicsRevision !== undefined &&
       opts.contactPhysicsRevision !== 2 &&
-      opts.contactPhysicsRevision !== 3
+      opts.contactPhysicsRevision !== 3 &&
+      opts.contactPhysicsRevision !== 4
     )
       throw new RangeError("Unknown contact physics revision");
     this.#rulesRevision = opts?.rulesRevision ?? 1;
@@ -474,9 +475,9 @@ export class MatchSim {
       side: "neutral",
       text: `Bola rolando no duelo entre ${home.name} e ${away.name}. Apita ${this.ref.name}.`,
     };
-    // Revision 3 publishes kickoff with the same event sequence as all later
+    // Revision 3+ publishes kickoff with the same event sequence as all later
     // referee signals. Legacy replay numbering is preserved.
-    if (this.#contactPhysicsRevision === 3) this.pushEvent(opening);
+    if ((this.#contactPhysicsRevision ?? 0) >= 3) this.pushEvent(opening);
     else this.events.push(opening);
   }
 
@@ -1331,7 +1332,7 @@ export class MatchSim {
     // Fixed during a step: read once instead of on every potential contact.
     const boundedContact = this.#contactPhysicsRevision !== null;
     const holderId = this.ball.holder;
-    const ignoreDismissed = this.#contactPhysicsRevision === 3;
+    const ignoreDismissed = (this.#contactPhysicsRevision ?? 0) >= 3;
     for (let i = 0; i < list.length; i++) {
       const a = list[i]!;
       if (ignoreDismissed && a.sentOff) continue;
@@ -1792,7 +1793,7 @@ export class MatchSim {
       );
       lanes = this.#passLaneOutput;
     }
-    const revisedPassing = this.#contactPhysicsRevision === 3;
+    const revisedPassing = (this.#contactPhysicsRevision ?? 0) >= 3;
     const illegalReceivers =
       revisedPassing && !this.holdsExemptRestart(holder)
         ? new Set(captureOffsidePhase(this.players, holder, this.time, this.ball.x).offsideIds)
