@@ -163,3 +163,57 @@ export function sweptBallPlayerContact(
   const distance = Math.hypot(fromX + dx * closest - athleteX, fromZ + dz * closest - athleteZ);
   return Number.isFinite(distance) && distance <= radius ? { fraction: closest, distance } : null;
 }
+
+/**
+ * Continuous v3 contact against an athlete moving during the same tick.
+ * Calculate first surface entry in relative space, not the point of closest
+ * approach. Both trajectories are interpolated linearly over [0,1].
+ * The historical v2 endpoint/closest-approach solver is left untouched.
+ */
+export function sweptMovingBallPlayerContact(
+  ballStartX: number,
+  ballStartZ: number,
+  ballEndX: number,
+  ballEndZ: number,
+  playerStartX: number,
+  playerStartZ: number,
+  playerEndX: number,
+  playerEndZ: number,
+  radius: number,
+): { fraction: number; distance: number } | null {
+  if (
+    ![
+      ballStartX,
+      ballStartZ,
+      ballEndX,
+      ballEndZ,
+      playerStartX,
+      playerStartZ,
+      playerEndX,
+      playerEndZ,
+      radius,
+    ].every(Number.isFinite) ||
+    radius <= 0 ||
+    radius > 3
+  )
+    return null;
+
+  const rx = ballStartX - playerStartX;
+  const rz = ballStartZ - playerStartZ;
+  const dx = ballEndX - ballStartX - (playerEndX - playerStartX);
+  const dz = ballEndZ - ballStartZ - (playerEndZ - playerStartZ);
+  const a = dx * dx + dz * dz;
+  const c = rx * rx + rz * rz - radius * radius;
+  if (![a, c].every(Number.isFinite)) return null;
+  // An overlap at the start of the tick has already entered the collider.
+  if (c <= 0) return { fraction: 0, distance: Math.hypot(rx, rz) };
+  if (a <= 1e-12) return null;
+
+  const b = 2 * (rx * dx + rz * dz);
+  const discriminant = b * b - 4 * a * c;
+  if (!Number.isFinite(discriminant) || discriminant < 0) return null;
+  const fraction = (-b - Math.sqrt(discriminant)) / (2 * a);
+  if (!Number.isFinite(fraction) || fraction < 0 || fraction > 1) return null;
+  const distance = Math.hypot(rx + dx * fraction, rz + dz * fraction);
+  return Number.isFinite(distance) ? { fraction, distance } : null;
+}
