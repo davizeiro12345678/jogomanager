@@ -133,7 +133,7 @@ export function tryBlock(
   for (const p of sim.players) {
     if (p.side === attacking || p.pos === "GK" || p.sentOff) continue;
     const swept =
-      sim.contactPhysicsRevision === 3 && previous
+      sim.contactPhysicsRevision === 4 && previous
         ? sweptMovingBallPlayerContact(
             previous.x,
             previous.z,
@@ -406,7 +406,7 @@ export function pressure(sim: MatchSim, holder: SimPlayer, dt: number) {
   const contactReach = sim.contactPhysicsRevision !== null ? 1.08 : 2.2;
   // v3 distinguishes centre separation from the reaching foot. v2 stays
   // frozen for recorded matches. The ball must still be within foot reach.
-  const bodyReach = sim.contactPhysicsRevision === 3 ? 1.85 : contactReach;
+  const bodyReach = (sim.contactPhysicsRevision ?? 0) >= 3 ? 1.85 : contactReach;
   if (!opp || dist > bodyReach || sim.restartTimer > 0) return;
   // Body proximity alone is not enough: the defender must reach the actual
   // ball, otherwise a tackle on the carrier's back teleports possession.
