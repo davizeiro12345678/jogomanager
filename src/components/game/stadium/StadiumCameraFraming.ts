@@ -197,8 +197,7 @@ export function framingFor(id: ShotId, c: ShotContext, t: number): Framing {
  * across aspect changes. Manual and historic desktop shots stay untouched.
  */
 export function avoidBroadcastRoofOcclusion(id: ShotId, framing: Framing, aspect: number): Framing {
-  if (id !== "wide" || !Number.isFinite(aspect) || aspect <= 0 || aspect >= 0.85)
-    return framing;
+  if (id !== "wide" || !Number.isFinite(aspect) || aspect <= 0 || aspect >= 0.85) return framing;
   const amount = Math.min(1, (0.85 - aspect) / 0.25);
   // The innermost roof edge is FIELD_Z + 14.5 even with five low-end rings.
   const clearZ = FIELD_Z + 8;
