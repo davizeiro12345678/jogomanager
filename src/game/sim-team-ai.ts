@@ -111,7 +111,7 @@ export function chasers(sim: MatchSim): Set<string> {
   if (sim.ball.holder) return set;
   for (const side of ["home", "away"] as Side[]) {
     const receiver =
-      sim.contactPhysicsRevision === 3 && sim.pass?.side === side
+      (sim.contactPhysicsRevision ?? 0) >= 3 && sim.pass?.side === side
         ? sim.players.find((p) => p.id === sim.pass?.to && !p.sentOff)
         : undefined;
     let first: SimPlayer | null = null;
@@ -121,7 +121,7 @@ export function chasers(sim: MatchSim): Set<string> {
     for (const player of sim.players) {
       if (player.side !== side || player.pos === "GK" || player.sentOff) continue;
       if (
-        sim.contactPhysicsRevision === 3 &&
+        (sim.contactPhysicsRevision ?? 0) >= 3 &&
         (player.id === receiver?.id || (player.id === sim.pass?.from && sim.time < sim.pass.until))
       )
         continue;
@@ -169,7 +169,7 @@ export function moveOffBall(sim: MatchSim, dt: number) {
     ? sim.players.find(
         (q) =>
           q.id === sim.pass?.to &&
-          (sim.contactPhysicsRevision !== 3 || (!q.sentOff && q.side === sim.pass.side)),
+          ((sim.contactPhysicsRevision ?? 0) < 3 || (!q.sentOff && q.side === sim.pass.side)),
       )
     : undefined;
 
