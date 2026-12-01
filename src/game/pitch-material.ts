@@ -24,10 +24,10 @@ export type PitchSurfaceOptions = {
 export function createPitchSurfaceMaterial(options: PitchSurfaceOptions) {
   const { albedo, roughness, normal, normalScale, markings, wear, wearOpacity, tint, high } =
     options;
-  const wet = THREE.MathUtils.clamp(options.wet, 0, 1);
+  const wet = THREE.MathUtils.clamp(Number.isFinite(options.wet) ? options.wet : 0, 0, 1);
   const optics = turfOptics(wet);
   const parameters: THREE.MeshStandardMaterialParameters = {
-    ...(albedo ? { map: albedo, color: tint } : { color: "#2a5c32" }),
+    ...(albedo ? { map: albedo, color: tint } : { color: new THREE.Color("#2a5c32").multiply(tint) }),
     ...(roughness ? { roughnessMap: roughness } : {}),
     ...(normal ? { normalMap: normal, normalScale } : {}),
     roughness: optics.roughness,
@@ -44,7 +44,7 @@ export function createPitchSurfaceMaterial(options: PitchSurfaceOptions) {
       : new THREE.MeshStandardMaterial(parameters);
   const uniforms = {
     pitchWear: { value: wear },
-    pitchWearOpacity: { value: THREE.MathUtils.clamp(wearOpacity, 0, 0.75) },
+    pitchWearOpacity: { value: THREE.MathUtils.clamp(Number.isFinite(wearOpacity) ? wearOpacity : 0, 0, 0.75) },
     pitchMarkings: { value: markings },
     pitchPaintColor: { value: new THREE.Color("#d7ddd2") },
     pitchDetailRoughness: { value: options.microRoughness ?? null },
