@@ -3,7 +3,7 @@ import { sweptMovingBallPlayerContact } from "./match-physics-extras";
 import { MatchSim } from "./sim";
 import { buildTeamSetup } from "./quickMatch";
 
-describe("contact v3: moving defender versus swept ball", () => {
+describe("contact revision 4: moving defender versus swept ball", () => {
   it("finds first entry of two crossing trajectories, instead of closest approach", () => {
     const hit = sweptMovingBallPlayerContact(-3, 0, 3, 0, 0, 3, 0, -3, 0.6);
     expect(hit).not.toBeNull();
@@ -35,7 +35,7 @@ describe("contact v3: moving defender versus swept ball", () => {
   it("blocks a moving defender crossing the pass while the stationary endpoint is out of reach", () => {
     const sim = new MatchSim(buildTeamSetup("fla"), buildTeamSetup("pal"), "v3-moving-defender", {
       rulesRevision: 2,
-      contactPhysicsRevision: 3,
+      contactPhysicsRevision: 4,
     });
     try {
       const passer = sim.players.find((p) => p.side === "home" && p.pos !== "GK")!;
