@@ -179,3 +179,42 @@ it("fades subpixel turf fibre detail instead of shimmering at broadcast distance
   mat.dispose();
   map.dispose();
 });
+
+it("preserves the requested turf tint when albedo is unavailable", () => {
+  const tint = new THREE.Color("#80b090");
+  const before = tint.clone();
+  const material = createPitchSurfaceMaterial({
+    albedo: null, roughness: null, normal: null,
+    normalScale: new THREE.Vector2(0.4, 0.4),
+    markings: null, wear: null, wearOpacity: 0,
+    tint, wet: 0, high: true,
+  });
+  expect(material.color.toArray()).toEqual(new THREE.Color("#2a5c32").multiply(before).toArray());
+  expect(tint.toArray()).toEqual(before.toArray());
+  material.dispose();
+});
+
+it.each([NaN, Infinity, -Infinity])("keeps non-finite weather and wear out of the shader (%s)", (invalid) => {
+  const map = new THREE.Texture();
+  const material = createPitchSurfaceMaterial({
+    albedo: map, roughness: map, normal: null,
+    normalScale: new THREE.Vector2(0.4, 0.4),
+    markings: null, wear: map, wearOpacity: invalid,
+    tint: new THREE.Color("white"), wet: invalid, high: true,
+  });
+  const source = THREE.ShaderLib.standard;
+  const shader = {
+    uniforms: { ...source.uniforms },
+    vertexShader: source.vertexShader,
+    fragmentShader: source.fragmentShader,
+  };
+  material.onBeforeCompile(
+    shader as Parameters<typeof material.onBeforeCompile>[0],
+    {} as THREE.WebGLRenderer,
+  );
+  expect(material).not.toBeInstanceOf(THREE.MeshPhysicalMaterial);
+  expect(shader.uniforms).toHaveProperty("pitchWet", { value: 0 });
+  expect(shader.uniforms).toHaveProperty("pitchWearOpacity", { value: 0 });
+  material.dispose();
+  map.dispose();
+});
