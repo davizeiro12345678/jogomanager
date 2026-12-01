@@ -13,6 +13,7 @@ import {
   parryReboundSpeed,
   shotProfile,
   sweptBallPlayerContact,
+  sweptMovingBallPlayerContact,
 } from "./match-physics-extras";
 import { type Side, type SimPlayer } from "./sim-contracts";
 import {
@@ -132,9 +133,23 @@ export function tryBlock(
   for (const p of sim.players) {
     if (p.side === attacking || p.pos === "GK" || p.sentOff) continue;
     const swept =
-      sim.contactPhysicsRevision !== null && previous
-        ? sweptBallPlayerContact(previous.x, previous.z, sim.ball.x, sim.ball.z, p.x, p.z, 1.25)
-        : null;
+      sim.contactPhysicsRevision === 3 && previous
+        ? sweptMovingBallPlayerContact(
+            previous.x,
+            previous.z,
+            sim.ball.x,
+            sim.ball.z,
+            // The current athlete velocity estimates where the body was at
+            // the start of this tick; no new simulation RNG or saved state.
+            p.x - p.vx * dt,
+            p.z - p.vz * dt,
+            p.x,
+            p.z,
+            1.25,
+          )
+        : sim.contactPhysicsRevision !== null && previous
+          ? sweptBallPlayerContact(previous.x, previous.z, sim.ball.x, sim.ball.z, p.x, p.z, 1.25)
+          : null;
     if (sim.contactPhysicsRevision !== null && previous) {
       if (!swept) continue;
       const height = previous.height + (sim.ball.height - previous.height) * swept.fraction;
