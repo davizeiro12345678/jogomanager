@@ -248,7 +248,7 @@ Prioridades de homologação antes da liberação: verificação de OAuth real, 
 - Para falhas de segurança, **não abra issue público com prova de exploração**; leia [SECURITY.md](SECURITY.md).
 - Faça mudanças em branch, preserve contratos de simulação e operações, acrescente testes e descreva riscos e plano de reversão.
 - Revisões de terceiros e automações ajudam, mas não devem impor aprovações impossíveis ao mantenedor único nem liberar o release com gates vermelhos.
-- O repositório é público. **Disponibilidade do código não equivale, por si, a uma licença de reutilização:** verifique as permissões aplicáveis antes de redistribuir código, conteúdo ou assets.
+- O código-fonte original do projeto, na medida em que os respectivos titulares detêm os direitos necessários para licenciá-lo, é disponibilizado sob a [GNU AGPL v3.0](LICENSE) (`AGPL-3.0-only`). A licença não concede direitos sobre materiais independentes de terceiros, marcas, escudos, dados ou recursos audiovisuais que tenham termos próprios. Consulte [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) para o escopo e a preservação dos avisos aplicáveis. As obrigações da AGPL sobre obras abrangidas, inclusive o código-fonte correspondente de versões modificadas acessíveis pela rede, permanecem integralmente aplicáveis.
 
 ### Leituras complementares
 
