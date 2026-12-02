@@ -22,6 +22,7 @@ import {
   FIELD_Z,
   type FoulInput,
   GOAL_Z,
+  THROW_IN_BOUNDARY_Z,
   cardForFoul,
   controlFailAdd,
   defensiveLineX,
@@ -131,7 +132,15 @@ export function tryBlock(
   const attacking = sim.pendingShot?.side ?? (sim.pass ? sim.lastTouch : null);
   if (!attacking) return false;
 
-  if (sim.contactPhysicsRevision === 5 && previous) {
+  const revision = sim.contactPhysicsRevision;
+  if (revision !== null && revision >= 5 && previous) {
+    let exitFraction: number | undefined;
+    if (revision === 6 && Math.abs(sim.ball.z) > THROW_IN_BOUNDARY_Z) {
+      // Let the existing throw-in rule resolve an already-out ball without a block.
+      if (Math.abs(previous.z) > THROW_IN_BOUNDARY_Z) return false;
+      const boundary = Math.sign(sim.ball.z) * THROW_IN_BOUNDARY_Z;
+      exitFraction = (boundary - previous.z) / (sim.ball.z - previous.z);
+    }
     let contacts: { player: SimPlayer; fraction: number }[] | undefined;
     for (const player of sim.players) {
       if (player.side === attacking || player.pos === "GK" || player.sentOff) continue;
@@ -145,7 +154,9 @@ export function tryBlock(
         1.25,
         1.9,
       );
-      if (fraction !== null) (contacts ??= []).push({ player, fraction });
+      if (fraction !== null && (exitFraction === undefined || fraction <= exitFraction)) {
+        (contacts ??= []).push({ player, fraction });
+      }
     }
     if (!contacts) return false;
     contacts.sort((left, right) => left.fraction - right.fraction);

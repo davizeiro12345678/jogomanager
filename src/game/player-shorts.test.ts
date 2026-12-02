@@ -331,6 +331,55 @@ describe("tailored player shorts", () => {
     rig.dispose();
   });
 
+  it.each([8, 24])(
+    "keeps the tucked jersey aligned with the waist through a kick at %i sides",
+    (radial) => {
+      const look = lookFor("shorts-kick-jersey", "FW");
+      const p = proportionsFor(look);
+      const mats = playerMaterials(look, kitFor("fla", "#cc1e32", "#161b21"), null, "alta");
+      const rig = buildRigSkin(
+        {
+          P: p,
+          look,
+          mats,
+          hi: radial > 8,
+          segs: { radial, cap: 4 },
+          handR: p.handR,
+          handMat: mats.skin,
+          jerseyInk: "#fff",
+        },
+        [0, 0, 0],
+      );
+      try {
+        const jersey = rig.groups.find(
+          (group) => group.material === mats.jersey && group.lod === "core",
+        )!;
+        const mesh = new THREE.SkinnedMesh(jersey.geometry, jersey.material);
+        mesh.bind(rig.skeleton, rig.bindMatrix);
+        const position = jersey.geometry.getAttribute("position");
+        const waist = p.hipY + p.hipH * 0.5;
+        const hemVertices = Array.from({ length: position.count }, (_, index) => index).filter(
+          (index) => position.getY(index) < waist,
+        );
+        expect(hemVertices.length).toBeGreaterThan(25);
+        const sample = (index: number) =>
+          mesh.applyBoneTransform(index, new THREE.Vector3().fromBufferAttribute(position, index));
+        rig.root.updateMatrixWorld(true);
+        const before = hemVertices.map(sample);
+        rig.boneOf.spine.rotation.set(-0.24, 0.18, -0.34);
+        rig.boneOf.legL.rotation.x = -0.9;
+        rig.root.updateMatrixWorld(true);
+        rig.skeleton.update();
+        const displacement = Math.max(
+          ...hemVertices.map((index, offset) => sample(index).distanceTo(before[offset]!)),
+        );
+        expect(displacement).toBeLessThan(0.001);
+      } finally {
+        rig.dispose();
+      }
+    },
+  );
+
   it("keeps both inner hems on their own femur when the openings cross the centre plane", () => {
     const look = lookFor("shorts-inner-hem", "MF"),
       p = proportionsFor(look),

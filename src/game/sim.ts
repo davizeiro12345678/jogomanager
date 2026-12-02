@@ -34,6 +34,7 @@ import {
   BOX_DEPTH,
   BOX_HALF,
   PENALTY_DIST,
+  THROW_IN_BOUNDARY_Z,
   clockText,
   type MatchPhase,
   passErrMult,
@@ -1510,7 +1511,7 @@ export class MatchSim {
     if (this.pendingShot && this.resolveShot(previousBall)) return;
 
     // lateral: sai pela linha lateral, reposição do time que não tocou por último
-    if (Math.abs(this.ball.z) > FIELD_Z - 0.5) {
+    if (Math.abs(this.ball.z) > THROW_IN_BOUNDARY_Z) {
       this.ball.z = Math.sign(this.ball.z) * (FIELD_Z - 1);
       this.ball.vz = 0;
       this.ball.height = 0.12;

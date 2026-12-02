@@ -4,6 +4,12 @@
 
 O [checkpoint de física v5, atmosfera e controles](../../operations/pr179-2026-12-02-contact-v5-visual-continuation.md) documenta a retomada a partir de `20e2590d`. A fase atual é a validação do candidato no PR em rascunho. Auth, checkout, multiplayer autenticado e recuperação externa exigem homologação isolada.
 
+O candidato integra o PR #191 sobre `a95f39b`, incluindo iluminação, enquadramento lateral, reposicionamento visual da bola, localização, validação de classificações e retry limitado da imagem de migrações. Novas partidas rápidas usam a física v6, que impede bloqueios após a saída pela lateral. A campanha de 72 partidas com os integradores compatível e Rapier preservou os hashes dos 30 checkpoints históricos e reproduziu os seis cenários v6. A barra da camisa acompanha os quadris durante o chute. Nos dois níveis de detalhe testados, o deslocamento caiu de 31,4 mm para menos de 1 mm.
+
+O script `scripts/requeue-featured-standings-2026.sql` prepara uma única atualização das 12 tabelas públicas. O padrão é rollback. A execução efetiva depende da publicação do importador validado, que rejeita payloads de outra liga, temporada ou sem classificação válida. A transação confere a elegibilidade dos trabalhos e preserva os dados servidos, os recibos e os contadores de cota.
+
+O pacote privado de staging foi compilado com dados de teste. A homologação autenticada exige uma identidade aprovada pelo Access, reconciliação do histórico de migrações da instância gerenciada e o segredo de assinatura do canal de risco no Stripe Sandbox. O backup externo exige um destino criptografado verificado. A publicação continua condicionada aos gates do commit candidato e à verificação em GPU física.
+
 ## Evidência e escopo
 
 Baseline auditada: `8072393507a34eec7c9a8ae201909daf0543e894`.
