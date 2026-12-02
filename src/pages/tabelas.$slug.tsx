@@ -14,6 +14,8 @@ import {
   Zones,
 } from "@/components/LeagueExtras";
 import { leagueFaq } from "@/lib/league-faq";
+import { useT } from "@/i18n/provider";
+import { standingsMessages } from "@/i18n/standings-messages";
 
 import { type LeagueTable, type StandingRow } from "@/lib/real-football.functions";
 import { getRouteApi } from "@tanstack/react-router";
@@ -156,6 +158,8 @@ function Table({ rows }: { rows: StandingRow[] }) {
 }
 
 export function LeaguePage() {
+  const { lang } = useT();
+  const heading = standingsMessages(lang).title;
   const { table, label } = Route.useLoaderData() as {
     table: LeagueTable | null;
     label: { name: string; country: string };
@@ -169,7 +173,7 @@ export function LeaguePage() {
           {label.country}
         </p>
         <h1 className="mt-3 font-display text-4xl leading-tight sm:text-5xl">
-          Classificação · {label.name}
+          {heading} · {label.name}
           {table ? ` ${table.season}` : ""}
         </h1>
         {!table ? (
