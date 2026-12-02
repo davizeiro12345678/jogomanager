@@ -1,7 +1,10 @@
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
-import { shouldShowCameraSideRoof } from "@/game/stadium-near-roof-visibility";
+import {
+  CAMERA_SIDE_ROOF_BATCH_USER_DATA,
+  shouldShowCameraSideRoof,
+} from "@/game/stadium-near-roof-visibility";
 import { FIELD_X, FIELD_Z } from "@/game/sim-rules";
 import { stadiumRoofStructure } from "@/game/stadium-structure";
 import { StaticBatch } from "./StaticBatch";
@@ -10,8 +13,21 @@ export function StadiumRoof({ rings }: { rings: number }) {
   const outer = 9 + rings * 1.5;
   const depth = 12;
   const height = 2.0 + rings * 1.45 + 7;
-  const structure = useMemo(() => stadiumRoofStructure(rings, FIELD_X, FIELD_Z), [rings]);
-  useEffect(() => () => structure.dispose(), [structure]);
+  const structure = useMemo(
+    () => stadiumRoofStructure(rings, FIELD_X, FIELD_Z, "permanent"),
+    [rings],
+  );
+  const cameraSideSteel = useMemo(
+    () => stadiumRoofStructure(rings, FIELD_X, FIELD_Z, "camera-side"),
+    [rings],
+  );
+  useEffect(
+    () => () => {
+      structure.dispose();
+      cameraSideSteel.dispose();
+    },
+    [structure, cameraSideSteel],
+  );
   const cameraSide = useRef<THREE.Group>(null);
   const direction = useMemo(() => new THREE.Vector3(), []);
   useFrame(({ camera }) => {
@@ -85,9 +101,12 @@ export function StadiumRoof({ rings }: { rings: number }) {
           </mesh>
         ))}
       </StaticBatch>
-      {/* The nearest roof is a separate dynamic mesh; the other roof beams,
-        walls and slabs remain under StaticBatch's static draw merging. */}
-      <group ref={cameraSide}>
+      {/* Only the camera-facing +Z slab and cantilever steel are dynamic.
+        Interior and low cameras retain the complete roof and its supports. */}
+      <group ref={cameraSide} userData={CAMERA_SIDE_ROOF_BATCH_USER_DATA}>
+        <mesh geometry={cameraSideSteel}>
+          <meshStandardMaterial color="#5a6672" roughness={0.7} metalness={0.35} />
+        </mesh>
         <mesh position={[0, height, FIELD_Z + outer + depth / 2 - 2]}>
           <boxGeometry args={[FIELD_X * 2 + 36, 0.6, depth]} />
           <meshStandardMaterial color="#4b5661" roughness={0.75} metalness={0.25} />

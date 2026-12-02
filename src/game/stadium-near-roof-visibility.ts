@@ -1,5 +1,8 @@
 import { FIELD_Z } from "./sim-rules";
 
+/** Keep camera-controlled roof meshes outside any enclosing static batch. */
+export const CAMERA_SIDE_ROOF_BATCH_USER_DATA = { staticBatchDynamic: true } as const;
+
 /** Camera-only occlusion protection; does not affect physics or replay state. */
 export function shouldShowCameraSideRoof(
   camera: { y: number; z: number },
