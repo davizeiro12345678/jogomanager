@@ -105,3 +105,11 @@ it("keeps the mobile consent banner in normal flow, ahead of game content", () =
   const root = readFileSync(new URL("../RootLayout.tsx", import.meta.url), "utf8");
   expect(root.indexOf("<ConsentBanner />")).toBeLessThan(root.indexOf("<Outlet />"));
 });
+
+it("keeps the first-visit banner above the nested live-match canvas", () => {
+  const css = readFileSync(new URL("../game/match-interface.css", import.meta.url), "utf8");
+  expect(css).toMatch(
+    /\[data-pfm-consent-banner\]:has\(\+\s*#conteudo\s+\.quick-match\)\s*\{\s*position:\s*static/,
+  );
+  expect(css).toMatch(/body:has\(#conteudo \.quick-match\)/);
+});

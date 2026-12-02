@@ -301,13 +301,13 @@
   background: #070b12;
   font-variant-numeric: tabular-nums;
 }
-#conteudo:has(> .quick-match) > [data-pfm-consent-banner] {
+[data-pfm-consent-banner]:has(+ #conteudo .quick-match) {
   position: static;
   margin-block: 12px;
   margin-inline: auto;
   width: calc(100% - 24px);
 }
-body:has(#conteudo > .quick-match) {
+body:has(#conteudo .quick-match) {
   padding-bottom: env(safe-area-inset-bottom) !important;
 }
 .match-quick-stage {

@@ -16,7 +16,11 @@ import type {
 import type { WindVector } from "./ball-climate";
 import type { VisualBallState } from "./visual-ball";
 import type { MatchPhase, ShootoutKick, WeatherKind } from "./sim-rules";
-import type { MatchExecutionContract, MatchRulesRevision } from "./match-execution-contract";
+import type {
+  ContactPhysicsRevision,
+  MatchExecutionContract,
+  MatchRulesRevision,
+} from "./match-execution-contract";
 import type { PackedLiveSnapshot } from "./live-transport";
 import {
   applyLivePlayerBuffer,
@@ -76,7 +80,7 @@ export type LiveWorkerRequest =
       away: TeamSetup;
       seed: string;
       rulesRevision?: MatchRulesRevision | undefined;
-      contactPhysicsRevision?: 2 | 3 | 4 | undefined;
+      contactPhysicsRevision?: ContactPhysicsRevision | undefined;
       knockout?: boolean | undefined;
       weather?: WeatherKind | undefined;
       compact?: boolean;
@@ -104,7 +108,7 @@ export type LiveWorkerRequest =
       away: TeamSetup;
       seed: string;
       rulesRevision?: MatchRulesRevision | undefined;
-      contactPhysicsRevision?: 2 | 3 | 4 | undefined;
+      contactPhysicsRevision?: ContactPhysicsRevision | undefined;
       knockout?: boolean | undefined;
       weather?: WeatherKind | undefined;
     }

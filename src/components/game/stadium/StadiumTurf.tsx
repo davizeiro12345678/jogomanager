@@ -30,8 +30,11 @@ import { LINES_H, LINES_W, pitchLinesTexture } from "./textures/lines";
 import { retainTurfDetail } from "./textures/turf-detail";
 import { pitchWearTexture } from "./textures/wear";
 
-function useBladeMaterial(color: string, webgl2: boolean) {
-  const data = useMemo(() => createGrassBladeMaterial(color, { webgl2 }), [color, webgl2]);
+function useBladeMaterial(color: string, webgl2: boolean, wet: number) {
+  const data = useMemo(
+    () => createGrassBladeMaterial(color, { webgl2, wet }),
+    [color, webgl2, wet],
+  );
   return { mat: data.material, uniforms: data.uniforms };
 }
 
@@ -39,15 +42,17 @@ export function GrassField({
   sim,
   quality,
   webgl2,
+  wet,
 }: {
   sim: SimView;
   quality: Quality;
   webgl2: boolean;
+  wet: number;
 }) {
   const vis = useVisual();
   const pressure = useQualityPressure();
   const budget = useRuntimeSceneBudget();
-  const { mat, uniforms } = useBladeMaterial("#46824b", webgl2);
+  const { mat, uniforms } = useBladeMaterial("#46824b", webgl2, wet);
   useEffect(() => () => mat.dispose(), [mat]);
   useFrame(({ clock }) => {
     if (!webgl2) return;
@@ -271,7 +276,7 @@ export function Pitch({
           />
         </mesh>
       ) : null}
-      {quality !== "baixa" && <GrassField sim={sim} quality={quality} webgl2={webgl2} />}
+      {quality !== "baixa" && <GrassField sim={sim} quality={quality} webgl2={webgl2} wet={wet} />}
       {quality !== "baixa" && <PitchMarks sim={sim} />}
       {quality !== "baixa" && wet > 0.72 ? <Puddles wet={wet} /> : null}
       <Goal side={1} quality={quality} sim={sim} />

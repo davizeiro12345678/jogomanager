@@ -217,3 +217,48 @@ export function sweptMovingBallPlayerContact(
   const distance = Math.hypot(rx + dx * fraction, rz + dz * fraction);
   return Number.isFinite(distance) ? { fraction, distance } : null;
 }
+
+/** First playable contact inside a moving defender's horizontal reach and height range. */
+export function sweptPlayableBallContact(
+  start: { x: number; z: number; height: number },
+  end: { x: number; z: number; height: number },
+  playerStartX: number,
+  playerStartZ: number,
+  playerEndX: number,
+  playerEndZ: number,
+  radius: number,
+  maxHeight: number,
+) {
+  const rise = end.height - start.height;
+  if (!Number.isFinite(rise) || !Number.isFinite(maxHeight) || maxHeight <= 0) return null;
+  let enter = 0;
+  let exit = 1;
+  if (rise === 0) {
+    if (start.height < 0 || start.height > maxHeight) return null;
+  } else {
+    const atGround = -start.height / rise;
+    const atReach = (maxHeight - start.height) / rise;
+    enter = Math.max(0, Math.min(atGround, atReach));
+    exit = Math.min(1, Math.max(atGround, atReach));
+    if (enter > exit) return null;
+  }
+
+  // In the defender's frame both trajectories become one relative segment.
+  // Clip that segment to playable heights before asking for first entry.
+  const x = start.x - playerStartX;
+  const z = start.z - playerStartZ;
+  const dx = end.x - playerEndX - x;
+  const dz = end.z - playerEndZ - z;
+  const hit = sweptMovingBallPlayerContact(
+    x + dx * enter,
+    z + dz * enter,
+    x + dx * exit,
+    z + dz * exit,
+    0,
+    0,
+    0,
+    0,
+    radius,
+  );
+  return hit ? enter + (exit - enter) * hit.fraction : null;
+}

@@ -48,11 +48,7 @@ export function sendOff(sim: MatchSim, p: SimPlayer, why: string) {
   p.vz = 0;
   // An expelled receiver is no longer a legal tactical target. Preserve the
   // ball velocity and the historical numbering/rules of older revisions.
-  if (
-    (sim.contactPhysicsRevision === 3 || sim.contactPhysicsRevision === 4) &&
-    sim.pass?.to === p.id
-  )
-    sim.pass = null;
+  if ((sim.contactPhysicsRevision ?? 0) >= 3 && sim.pass?.to === p.id) sim.pass = null;
   if (sim.ball.holder === p.id) {
     sim.resetOffsidePhase();
     sim.ball.holder = null;

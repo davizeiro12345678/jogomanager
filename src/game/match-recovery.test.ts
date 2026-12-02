@@ -129,6 +129,8 @@ it.each([
   [3, true],
   [4, false],
   [4, true],
+  [5, false],
+  [5, true],
 ] as const)(
   "restores the revision %s execution contract and complete checkpoint (Rapier=%s)",
   async (revision, rapier) => {

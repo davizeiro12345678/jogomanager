@@ -38,7 +38,7 @@ import { LIVE_CONTROL_RESPONSE_TIMEOUT_MS, validMatchCommand } from "./match-com
 import { MAX_PENDING_SIMULATION_COMMANDS } from "./sequential-worker-queue";
 import { initializeMatchExecution } from "./match-execution";
 import { getMatchEligibilityFailure } from "./match-eligibility";
-import type { MatchRulesRevision } from "./match-execution-contract";
+import type { ContactPhysicsRevision, MatchRulesRevision } from "./match-execution-contract";
 
 let worker: Worker | null = null;
 let seq = 0;
@@ -194,7 +194,7 @@ interface LiveMatchOptions {
   away: TeamSetup;
   seed: string;
   rulesRevision?: MatchRulesRevision | undefined;
-  contactPhysicsRevision?: 2 | 3 | 4 | undefined;
+  contactPhysicsRevision?: ContactPhysicsRevision | undefined;
   knockout?: boolean;
   weather?: WeatherKind;
   view?: WorkerMatchView;

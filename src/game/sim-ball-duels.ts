@@ -14,6 +14,7 @@ import {
   shotProfile,
   sweptBallPlayerContact,
   sweptMovingBallPlayerContact,
+  sweptPlayableBallContact,
 } from "./match-physics-extras";
 import { type Side, type SimPlayer } from "./sim-contracts";
 import {
@@ -130,6 +131,31 @@ export function tryBlock(
   const attacking = sim.pendingShot?.side ?? (sim.pass ? sim.lastTouch : null);
   if (!attacking) return false;
 
+  if (sim.contactPhysicsRevision === 5 && previous) {
+    let contacts: { player: SimPlayer; fraction: number }[] | undefined;
+    for (const player of sim.players) {
+      if (player.side === attacking || player.pos === "GK" || player.sentOff) continue;
+      const fraction = sweptPlayableBallContact(
+        previous,
+        sim.ball,
+        player.x - player.vx * dt,
+        player.z - player.vz * dt,
+        player.x,
+        player.z,
+        1.25,
+        1.9,
+      );
+      if (fraction !== null) (contacts ??= []).push({ player, fraction });
+    }
+    if (!contacts) return false;
+    contacts.sort((left, right) => left.fraction - right.fraction);
+    for (const { player, fraction } of contacts) {
+      if (sim.rnd() <= blockChance(player, dt))
+        return applyBlock(sim, player, attacking, speed, previous, fraction);
+    }
+    return false;
+  }
+
   for (const p of sim.players) {
     if (p.side === attacking || p.pos === "GK" || p.sentOff) continue;
     const swept =
@@ -156,44 +182,55 @@ export function tryBlock(
       if (height > 1.9 || height < 0) continue;
     } else if (Math.hypot(p.x - sim.ball.x, p.z - sim.ball.z) > 1.25 || sim.ball.height > 1.9)
       continue;
-    const chance = (0.35 + (p.defending / 100) * 0.5) * Math.min(1, dt * 30);
-    if (sim.rnd() > chance) continue;
-
-    // Move the v2 collision to the actual swept contact point before the
-    // rebound. A fast ball cannot jump the defender and then rebound metres
-    // ahead of the athlete. Historical revision-1 games stay unchanged.
-    if (swept && previous) {
-      sim.ball.x = previous.x + (sim.ball.x - previous.x) * swept.fraction;
-      sim.ball.z = previous.z + (sim.ball.z - previous.z) * swept.fraction;
-      sim.ball.height = previous.height + (sim.ball.height - previous.height) * swept.fraction;
-    }
-    const slide = sim.rnd() < 0.45;
-    sim.trigger(p, slide ? "slide" : "block", 0.7);
-    p.tackles++;
-    sim.noteOffsideDeflection(p);
-    sim.lastTouch = p.side;
-    const wasShot = !!sim.pendingShot;
-    sim.pendingShot = null;
-    sim.pass = null;
-    // rebote: a bola volta desviada e perde muita força
-    const ang = Math.atan2(sim.ball.vz, sim.ball.vx) + Math.PI + (sim.rnd() - 0.5) * 1.6;
-    const back = speed * (0.2 + sim.rnd() * 0.25) * blockRestitution(slide, p.weightKg);
-    sim.ball.vx = Math.cos(ang) * back;
-    sim.ball.vz = Math.sin(ang) * back;
-    sim.ballVy = 1.6 + sim.rnd() * 2.4;
-    sim.ballSpin = 0;
-    sim.synchronizeBallPhysics();
-    if (wasShot) {
-      sim.pushEvent({
-        minute: sim.minute(),
-        type: "shot",
-        side: attacking,
-        text: `${p.name} se joga e bloqueia a finalização!`,
-      });
-    }
-    return true;
+    if (sim.rnd() > blockChance(p, dt)) continue;
+    return applyBlock(sim, p, attacking, speed, previous, swept?.fraction);
   }
   return false;
+}
+
+function blockChance(player: SimPlayer, dt: number) {
+  return (0.35 + (player.defending / 100) * 0.5) * Math.min(1, dt * 30);
+}
+
+function applyBlock(
+  sim: MatchSim,
+  p: SimPlayer,
+  attacking: Side,
+  speed: number,
+  previous: { x: number; z: number; height: number } | undefined,
+  fraction: number | undefined,
+): true {
+  // Rebound from the swept point rather than the end of the entire tick.
+  if (previous && fraction !== undefined) {
+    sim.ball.x = previous.x + (sim.ball.x - previous.x) * fraction;
+    sim.ball.z = previous.z + (sim.ball.z - previous.z) * fraction;
+    sim.ball.height = previous.height + (sim.ball.height - previous.height) * fraction;
+  }
+  const slide = sim.rnd() < 0.45;
+  sim.trigger(p, slide ? "slide" : "block", 0.7);
+  p.tackles++;
+  sim.noteOffsideDeflection(p);
+  sim.lastTouch = p.side;
+  const wasShot = !!sim.pendingShot;
+  sim.pendingShot = null;
+  sim.pass = null;
+  // rebote: a bola volta desviada e perde muita força
+  const ang = Math.atan2(sim.ball.vz, sim.ball.vx) + Math.PI + (sim.rnd() - 0.5) * 1.6;
+  const back = speed * (0.2 + sim.rnd() * 0.25) * blockRestitution(slide, p.weightKg);
+  sim.ball.vx = Math.cos(ang) * back;
+  sim.ball.vz = Math.sin(ang) * back;
+  sim.ballVy = 1.6 + sim.rnd() * 2.4;
+  sim.ballSpin = 0;
+  sim.synchronizeBallPhysics();
+  if (wasShot) {
+    sim.pushEvent({
+      minute: sim.minute(),
+      type: "shot",
+      side: attacking,
+      text: `${p.name} se joga e bloqueia a finalização!`,
+    });
+  }
+  return true;
 }
 
 /**
@@ -406,8 +443,7 @@ export function pressure(sim: MatchSim, holder: SimPlayer, dt: number) {
   const contactReach = sim.contactPhysicsRevision !== null ? 1.08 : 2.2;
   // v3 distinguishes centre separation from the reaching foot. v2 stays
   // frozen for recorded matches. The ball must still be within foot reach.
-  const bodyReach =
-    sim.contactPhysicsRevision === 3 || sim.contactPhysicsRevision === 4 ? 1.85 : contactReach;
+  const bodyReach = (sim.contactPhysicsRevision ?? 0) >= 3 ? 1.85 : contactReach;
   if (!opp || dist > bodyReach || sim.restartTimer > 0) return;
   // Body proximity alone is not enough: the defender must reach the actual
   // ball, otherwise a tackle on the carrier's back teleports possession.

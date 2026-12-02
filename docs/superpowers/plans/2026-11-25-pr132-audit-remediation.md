@@ -1,5 +1,9 @@
 # PR #132 — checkpoint de auditoria e implementação, 25/11/2026
 
+## Continuação do PR #179 em 02/12/2026
+
+O [checkpoint de física v5, atmosfera e controles](../../operations/pr179-2026-12-02-contact-v5-visual-continuation.md) documenta a retomada a partir de `20e2590d`. A fase atual é a validação do candidato no PR em rascunho. Auth, checkout, multiplayer autenticado e recuperação externa exigem homologação isolada.
+
 ## Evidência e escopo
 
 Baseline auditada: `8072393507a34eec7c9a8ae201909daf0543e894`.

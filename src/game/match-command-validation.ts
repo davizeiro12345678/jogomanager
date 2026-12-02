@@ -1,4 +1,5 @@
 import type { LiveWorkerRequest } from "./live-match";
+import { validContactPhysicsRevision } from "./match-execution-contract";
 
 export const MAX_MATCH_BENCH_PLAYERS = 64;
 export const LIVE_CONTROL_RESPONSE_TIMEOUT_MS = 3_000;
@@ -185,9 +186,7 @@ export function validMatchCommand(v: unknown): v is LiveWorkerRequest {
           v["rulesRevision"] === 1 ||
           v["rulesRevision"] === 2) &&
         (v["contactPhysicsRevision"] === undefined ||
-          v["contactPhysicsRevision"] === 2 ||
-          v["contactPhysicsRevision"] === 3 ||
-          v["contactPhysicsRevision"] === 4) &&
+          validContactPhysicsRevision(v["contactPhysicsRevision"])) &&
         (v["knockout"] === undefined || typeof v["knockout"] === "boolean") &&
         (v["weather"] === undefined || WEATHER.includes(v["weather"] as string)) &&
         (v["compact"] === undefined || typeof v["compact"] === "boolean")

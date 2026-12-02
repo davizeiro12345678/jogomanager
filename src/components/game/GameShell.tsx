@@ -153,9 +153,12 @@ export function GameShell({
     setMenuQuery("");
   }, [pathname]);
   useEffect(() => {
-    // The global consent notice is a sibling of this shell. Share only the
-    // measured footer height with their common outlet, never a global override.
-    const outlet = shell.current?.closest<HTMLElement>("#conteudo");
+    // The notice precedes the outlet that contains this shell.
+    const previous = shell.current?.closest("#conteudo")?.previousElementSibling;
+    const consentBanner =
+      previous instanceof HTMLElement && previous.hasAttribute("data-pfm-consent-banner")
+        ? previous
+        : null;
     const measure = () => {
       const footerHeight = `${bottomNav.current?.getBoundingClientRect().height ?? 0}px`;
       shell.current?.style.setProperty(
@@ -163,7 +166,7 @@ export function GameShell({
         `${header.current?.getBoundingClientRect().height ?? 0}px`,
       );
       shell.current?.style.setProperty("--career-footer-height", footerHeight);
-      outlet?.style.setProperty("--pfm-career-nav-height", footerHeight);
+      consentBanner?.style.setProperty("--pfm-career-nav-height", footerHeight);
     };
     measure();
     const observer =
@@ -174,7 +177,7 @@ export function GameShell({
     return () => {
       observer?.disconnect();
       window.removeEventListener("resize", measure);
-      outlet?.style.removeProperty("--pfm-career-nav-height");
+      consentBanner?.style.removeProperty("--pfm-career-nav-height");
     };
   }, []);
   const [density, setDensity] = useState<"comfortable" | "compact">("comfortable");

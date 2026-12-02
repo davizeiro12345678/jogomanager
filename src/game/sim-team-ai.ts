@@ -109,10 +109,10 @@ export function chasers(sim: MatchSim): Set<string> {
   const set = sim.chaseIds;
   set.clear();
   if (sim.ball.holder) return set;
+  const revisedPassing = (sim.contactPhysicsRevision ?? 0) >= 3;
   for (const side of ["home", "away"] as Side[]) {
     const receiver =
-      (sim.contactPhysicsRevision === 3 || sim.contactPhysicsRevision === 4) &&
-      sim.pass?.side === side
+      revisedPassing && sim.pass?.side === side
         ? sim.players.find((p) => p.id === sim.pass?.to && !p.sentOff)
         : undefined;
     let first: SimPlayer | null = null;
@@ -122,7 +122,7 @@ export function chasers(sim: MatchSim): Set<string> {
     for (const player of sim.players) {
       if (player.side !== side || player.pos === "GK" || player.sentOff) continue;
       if (
-        (sim.contactPhysicsRevision === 3 || sim.contactPhysicsRevision === 4) &&
+        revisedPassing &&
         (player.id === receiver?.id || (player.id === sim.pass?.from && sim.time < sim.pass.until))
       )
         continue;
@@ -166,12 +166,11 @@ export function moveOffBall(sim: MatchSim, dt: number) {
   const chase = sim.chasers();
   // The holder is skipped below, so its position stays fixed throughout sim pass.
   const holder = sim.ball.holder ? sim.players.find((q) => q.id === sim.ball.holder) : undefined;
+  const revisedPassing = (sim.contactPhysicsRevision ?? 0) >= 3;
   const passingTarget = sim.pass
     ? sim.players.find(
         (q) =>
-          q.id === sim.pass?.to &&
-          ((sim.contactPhysicsRevision !== 3 && sim.contactPhysicsRevision !== 4) ||
-            (!q.sentOff && q.side === sim.pass.side)),
+          q.id === sim.pass?.to && (!revisedPassing || (!q.sentOff && q.side === sim.pass.side)),
       )
     : undefined;
 

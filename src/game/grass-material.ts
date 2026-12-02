@@ -3,13 +3,14 @@ import * as THREE from "three";
 export type GrassBladeMaterialOptions = Readonly<{
   /** WebGPURenderer does not execute GLSL `onBeforeCompile` hooks. */
   webgl2?: boolean;
+  wet?: number;
 }>;
 
 /** One material for all field chunks. World-space wind is converted into each
  * blade's local orientation; root shading and distance fade need no textures. */
 export function createGrassBladeMaterial(
   color = "#46824b",
-  { webgl2 = true }: GrassBladeMaterialOptions = {},
+  { webgl2 = true, wet = 0 }: GrassBladeMaterialOptions = {},
 ) {
   const uniforms = {
     uTime: { value: 0 },
@@ -19,9 +20,11 @@ export function createGrassBladeMaterial(
     uPlayers: { value: Array.from({ length: 22 }, () => new THREE.Vector3(1000, 0, 1000)) },
     uPlayerCount: { value: 0 },
   };
+  const wetness = THREE.MathUtils.clamp(Number.isFinite(wet) ? wet : 0, 0, 1);
   const material = new THREE.MeshStandardMaterial({
-    color,
-    roughness: 0.9,
+    // Wet blades reflect less diffuse light and have smoother surfaces.
+    color: new THREE.Color(color).multiplyScalar(1 - wetness * 0.24),
+    roughness: 0.9 - wetness * 0.18,
     metalness: 0,
     vertexColors: true,
     side: THREE.DoubleSide,
