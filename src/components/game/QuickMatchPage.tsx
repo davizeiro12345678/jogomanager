@@ -14,6 +14,7 @@ import {
   DEFAULT_QUICK_MATCH_LEAGUE,
   preloadQuickMatchCatalog,
   quickMatchLeagueGroups,
+  quickMatchLeagueOptionLabel,
   QUICK_MATCH_LEAGUE_DIRECTORY,
   type QuickMatchLeagueGroup,
 } from "@/game/quick-match-catalog";
@@ -334,7 +335,7 @@ const LeagueOptions = memo(function LeagueOptions({
     <optgroup key={country} label={country}>
       {leagues.map((entry) => (
         <option key={entry.id} value={entry.id}>
-          {entry.name}
+          {quickMatchLeagueOptionLabel(entry)}
         </option>
       ))}
     </optgroup>

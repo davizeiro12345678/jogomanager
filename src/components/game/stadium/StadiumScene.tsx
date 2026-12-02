@@ -233,7 +233,7 @@ export function StadiumScene({
         shadows={budget.shadows}
         signature={`fixed:${quality}:${time}:${budget.stage}:${sim.home.primary}:${sim.away.primary}:${supporters?.occupancy}`}
       >
-        <Floodlights time={time} quality={quality} />
+        <Floodlights time={time} quality={quality} wet={look.wet} />
         <Stands
           sim={sim}
           homeColor={sim.home.primary}
