@@ -500,6 +500,7 @@ try {
   for (const { width, textSize } of [
     { width: 390, textSize: "normal" },
     { width: 320, textSize: "xlarge" },
+    { width: 820, textSize: "xlarge" },
   ]) {
     const consentContext = await browser.newContext({
       locale: "pt-BR",
@@ -534,14 +535,14 @@ try {
       await nav.waitFor({ state: "visible" });
       await consentPage.waitForFunction(
         (size) => {
-          const outlet = document.getElementById("conteudo");
+          const banner = document.querySelector("[data-pfm-consent-banner]");
           const footer = document.querySelector(".career-bottom-nav");
           return (
-            outlet &&
+            banner &&
             footer &&
             document.documentElement.dataset.textSize === size &&
             Math.abs(
-              parseFloat(outlet.style.getPropertyValue("--pfm-career-nav-height")) -
+              parseFloat(banner.style.getPropertyValue("--pfm-career-nav-height")) -
                 footer.getBoundingClientRect().height,
             ) < 1
           );
