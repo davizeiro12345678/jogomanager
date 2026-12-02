@@ -136,10 +136,13 @@ function build(time: SkyTime, w = 1024, h = 512) {
     const x = rand() * w;
     const y = h * (0.12 + rand() * 0.5);
     const scale = h * (0.04 + rand() * 0.1) * (1 + (y / h) * 0.8);
-    drawCloud(ctx, x, y, scale, rand, time);
-    // repete perto da borda para a textura fechar sem emenda visível
-    if (x < scale * 3) drawCloud(ctx, x + w, y, scale, rand, time);
-    if (x > w - scale * 3) drawCloud(ctx, x - w, y, scale, rand, time);
+    // Each tile-wrap copy must reuse the exact puff positions, shading and
+    // opacity. Reusing the advancing atlas RNG redraws a different cloud at
+    // the other edge, revealing a hard panoramic seam when the dome rotates.
+    const cloudSeed = Math.floor(rand() * 4294967296);
+    drawCloud(ctx, x, y, scale, rng(cloudSeed), time);
+    if (x < scale * 3) drawCloud(ctx, x + w, y, scale, rng(cloudSeed), time);
+    if (x > w - scale * 3) drawCloud(ctx, x - w, y, scale, rng(cloudSeed), time);
   }
 
   // névoa no horizonte
