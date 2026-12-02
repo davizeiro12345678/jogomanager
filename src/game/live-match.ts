@@ -378,9 +378,19 @@ export class WorkerMatchView implements MatchRuntime {
       return recyclable ? [recyclable.positions, recyclable.velocities, recyclable.states] : [];
     }
     const now = performance.now();
-    if (this.receivedAt) this.intervalMs = Math.max(50, Math.min(250, now - this.receivedAt));
+    const firstSnapshot = this.receivedAt === 0;
+    if (!firstSnapshot) this.intervalMs = Math.max(50, Math.min(250, now - this.receivedAt));
     this.receivedAt = now;
     this.renderedAlpha = -1;
+    // Scoring moves the ball and the new kickoff taker together. The score
+    // travels with every frame, including snapshots without event history.
+    const kickoff =
+      next.stats.home.goals > this.stats.home.goals ||
+      next.stats.away.goals > this.stats.away.goals ||
+      (next.phase !== this.phase &&
+        (next.phase === "second" || next.phase === "et1" || next.phase === "et2"));
+    const snapBall = firstSnapshot || kickoff;
+    const kickoffTaker = kickoff ? next.ball.holder : null;
     const previousPlayers = this.players;
     const nextPlayers = next.players;
     const rosterChanged =
@@ -391,7 +401,10 @@ export class WorkerMatchView implements MatchRuntime {
     const positions = this.positions;
     if (rosterChanged) {
       this.players = nextPlayers.map((target, index) => {
-        const previous = previousPlayers.find((player) => player.id === target.id);
+        const previous =
+          target.id === kickoffTaker
+            ? undefined
+            : previousPlayers.find((player) => player.id === target.id);
         const offset = index * 4;
         positions[offset] = previous?.x ?? target.x;
         positions[offset + 1] = previous?.z ?? target.z;
@@ -403,8 +416,9 @@ export class WorkerMatchView implements MatchRuntime {
       for (let index = 0; index < nextPlayers.length; index += 1) {
         const target = nextPlayers[index]!;
         const current = previousPlayers[index]!;
-        const x = current.x;
-        const z = current.z;
+        const isKickoffTaker = target.id === kickoffTaker;
+        const x = isKickoffTaker ? target.x : current.x;
+        const z = isKickoffTaker ? target.z : current.z;
         const offset = index * 4;
         positions[offset] = x;
         positions[offset + 1] = z;
@@ -415,9 +429,10 @@ export class WorkerMatchView implements MatchRuntime {
         current.z = z;
       }
     }
-    this.previousBall.x = this.ball.x;
-    this.previousBall.z = this.ball.z;
-    this.previousBall.height = this.ball.height;
+    const previousBall = snapBall ? next.ball : this.ball;
+    this.previousBall.x = previousBall.x;
+    this.previousBall.z = previousBall.z;
+    this.previousBall.height = previousBall.height;
     this.targetBall.x = next.ball.x;
     this.targetBall.z = next.ball.z;
     this.targetBall.height = next.ball.height;
@@ -425,7 +440,8 @@ export class WorkerMatchView implements MatchRuntime {
     if (next.visualBall) {
       // Three stable poses instead of three temporary objects per delivery.
       this.previousVisualBall ??= { ...next.visualBall };
-      Object.assign(this.previousVisualBall, this.visualBall ?? next.visualBall);
+      const previousVisualBall = snapBall ? next.visualBall : (this.visualBall ?? next.visualBall);
+      Object.assign(this.previousVisualBall, previousVisualBall);
       this.targetVisualBall ??= { ...next.visualBall };
       Object.assign(this.targetVisualBall, next.visualBall);
       // Mantém referências que uma cena R3F já recebeu apontando para a pose

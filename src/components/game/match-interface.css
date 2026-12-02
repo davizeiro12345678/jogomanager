@@ -455,9 +455,23 @@ html[dir="rtl"] .match-quick-transport {
   font-size: 0.8125rem;
   color: #d4e4f1;
 }
-.match-quick-feed > p {
+.match-quick-feed > p,
+.match-quick-event {
   padding: 5px 2px;
   font-size: 0.875rem;
+}
+.match-quick-event {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-block-end: 4px;
+}
+.match-quick-event summary {
+  cursor: pointer;
+}
+.match-quick-event details > p {
+  margin-block-start: 4px;
+  color: var(--match-ink);
 }
 .match-tool-action {
   display: flex;

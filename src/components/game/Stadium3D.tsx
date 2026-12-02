@@ -28,6 +28,7 @@ import { RenderedFrameBridge } from "./stadium/RenderedFrameBridge";
 import type { RenderedFrameSample } from "./graphics-probe";
 import type { FpsMeasurementContext } from "@/game/fps-meter";
 import { StadiumScene } from "./stadium/StadiumScene";
+import { MatchRendererStatus } from "./MatchLoading";
 
 export type { CameraMode } from "@/game/camera-modes";
 import type { Quality } from "./stadium/quality";
@@ -192,7 +193,7 @@ function Stadium3DImpl({
           className="h-5 w-5 motion-safe:animate-spin rounded-full border-2 border-primary border-t-transparent"
           aria-hidden
         />
-        Preparando o estádio 3D…
+        <MatchRendererStatus phase="starting3D" />
       </div>
     );
 
@@ -219,8 +220,7 @@ function Stadium3DImpl({
               aria-hidden={rendererReady || undefined}
               className="flex h-full min-h-64 items-center justify-center px-6 text-center text-sm text-muted-foreground"
             >
-              Não foi possível iniciar os gráficos 3D. Os controles e o placar continuam
-              disponíveis.
+              <MatchRendererStatus phase="failed3D" />
             </div>
           }
           onCreated={({ gl }) => {

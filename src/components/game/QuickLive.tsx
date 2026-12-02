@@ -30,11 +30,13 @@ import { useMatchNarration } from "@/hooks/useMatchNarration";
 import { NarrationSettings } from "@/components/accessibility/NarrationSettings";
 import { ShortcutsDialog } from "./ShortcutsDialog";
 import { aiTactics, buildTeamSetup, type Difficulty } from "@/game/quickMatch";
-import { WorkerMatchView, type MatchRuntime } from "@/game/live-match";
+import { WorkerMatchView } from "@/game/live-match";
 import { createLiveMatchController, type LiveMatchController } from "@/game/simWorkerClient";
 import { safeClub } from "@/game/squad";
 import { CAMERA_OPTIONS } from "@/game/camera-modes";
 import { useT } from "@/i18n/provider";
+import { quickMatchEventCopy } from "@/i18n/quick-match-events";
+import type { MatchEventLog } from "@/game/types";
 import "./match-interface.css";
 
 interface Snap {
@@ -44,11 +46,12 @@ interface Snap {
   hShots: number;
   aShots: number;
   poss: [number, number];
-  events: { type: string; text: string; minute: number }[];
+  events: MatchEventLog[];
+  eventSeq: number;
   finished: boolean;
 }
 
-function snapshot(sim: MatchRuntime): Snap {
+function snapshot(sim: WorkerMatchView): Snap {
   const started = sim.stats.home.possessionTicks + sim.stats.away.possessionTicks > 30;
   const [ph, pa] = started ? sim.possessionPct() : ([50, 50] as [number, number]);
   return {
@@ -58,7 +61,8 @@ function snapshot(sim: MatchRuntime): Snap {
     hShots: sim.stats.home.shots,
     aShots: sim.stats.away.shots,
     poss: [ph, pa],
-    events: sim.events.slice(-12).map((e) => ({ type: e.type, text: e.text, minute: e.minute })),
+    events: sim.events.slice(-12),
+    eventSeq: sim.eventSeq,
     finished: sim.finished,
   };
 }
@@ -92,7 +96,7 @@ export default function QuickLive({
   }, [myId, oppId, difficulty, seed]);
   const sim = useMemo(() => new WorkerMatchView(setups.home, setups.away), [setups]);
 
-  const { t } = useT();
+  const { t, lang } = useT();
   const [quality] = useState<Quality>(() => {
     // `?q=baixa|media|alta` força o nível gráfico (testes, suporte e aparelhos fracos)
     if (typeof window !== "undefined") {
@@ -342,15 +346,36 @@ export default function QuickLive({
           {snap.events.length === 0 ? (
             <p className="p-2 text-white/80">{t("match.eventsEmpty")}</p>
           ) : null}
-          {[...snap.events].reverse().map((e, i) => (
-            <p
-              key={`${e.minute}-${i}`}
-              className={`mb-1 flex gap-2 ${e.type === "goal" ? "font-display text-sm text-primary" : ""}`}
-            >
-              <span className="w-8 shrink-0 tabular-nums text-white/45">{e.minute}'</span>
-              <span>{e.text}</span>
-            </p>
-          ))}
+          {[...snap.events].reverse().map((event, index) => {
+            const team = event.side === "neutral" ? null : event.side === "home" ? home : away;
+            const copy = quickMatchEventCopy(lang, event.type);
+            return (
+              <div
+                key={snap.eventSeq - index}
+                className={`match-quick-event ${event.type === "goal" ? "font-display text-primary" : ""}`}
+              >
+                <span className="w-8 shrink-0 tabular-nums text-white/45">{event.minute}'</span>
+                {lang.startsWith("pt") ? (
+                  <span lang="pt-BR">{event.text}</span>
+                ) : (
+                  <details>
+                    <summary>
+                      <bdi lang={copy.lang}>{copy.label}</bdi>
+                      {team && (
+                        <>
+                          {" "}
+                          · <bdi>{team.short}</bdi>
+                        </>
+                      )}
+                    </summary>
+                    <p lang="pt-BR" dir="ltr">
+                      {event.text}
+                    </p>
+                  </details>
+                )}
+              </div>
+            );
+          })}
         </div>
       ) : null}
 

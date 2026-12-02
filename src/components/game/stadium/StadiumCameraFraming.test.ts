@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { broadcastFraming } from "@/game/stadium-visual-calibration";
 import { FIELD_Z } from "@/game/sim-rules";
-import { avoidBroadcastRoofOcclusion } from "./StadiumCameraFraming";
+import { avoidBroadcastRoofOcclusion, framingFor } from "./StadiumCameraFraming";
 
 describe("mobile broadcast shot roof clearance", () => {
   const original = broadcastFraming(0, 0, 0, 0);
@@ -29,4 +29,29 @@ describe("mobile broadcast shot roof clearance", () => {
     expect(near.pz).toBeLessThan(original.pz);
     expect(near.pz).toBeGreaterThan(FIELD_Z + 8);
   });
+});
+
+it.each([-1, 1])("keeps the sideline lens at the field side of the dugout (%i)", (side) => {
+  const bz = side * 12;
+  const shot = framingFor(
+    "sideline",
+    {
+      bx: 0,
+      bz,
+      speed: 0,
+      height: 0,
+      attackDir: 1,
+      pulse: 0,
+      nearGoal: 0,
+      holder: null,
+      heading: 0,
+      focusX: null,
+      focusZ: null,
+    },
+    0,
+  );
+  const dugoutFront = FIELD_Z + 6.5 - 3.4 / 2;
+  expect(side * shot.pz).toBeGreaterThan(FIELD_Z);
+  expect(side * shot.pz).toBeLessThan(dugoutFront);
+  expect(shot.lz).toBe(bz);
 });

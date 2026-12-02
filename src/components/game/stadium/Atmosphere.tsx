@@ -1,16 +1,15 @@
 // ============================================================================
 //  Atmosphere.tsx
-//  Atmosfera do estádio: feixe volumétrico dos refletores, poeira em suspensão
-//  e discos de brilho nas lâmpadas.
+//  Atmosfera do estádio: feixes dos refletores e poeira em suspensão.
 //
 //  Regras que este arquivo segue (as mesmas do plano de gráficos do projeto):
-//   - o custo é fixo e pequeno: 4 cones + 1 nuvem de pontos + N sprites. Nada
+//   - o custo é fixo: até 4 cones + 1 nuvem de pontos. Nada
 //     aqui cresce com a torcida, com o número de atletas ou com o replay;
 //   - nada é desenhado em qualidade baixa;
 //   - todo o resto é escalado pelo orçamento de cena (`useRuntimeSceneBudget`),
 //     então o governor desliga os detalhes antes de derrubar o quadro;
 //   - shader próprio (ShaderMaterial) só roda no caminho WebGL2. No caminho
-//     WebGPU experimental os feixes saem, mas o resto continua — nada quebra.
+//     WebGPU experimental, a poeira usa material padrão.
 // ============================================================================
 
 import { capPointSize } from "@/game/point-size-guard";
@@ -23,6 +22,7 @@ import { useRuntimeSceneBudget } from "@/components/game/runtime-budget-context"
 import type { Weather } from "@/game/matchday";
 import { censusRef } from "@/game/scene-census";
 import { FIELD_X, FIELD_Z } from "@/game/sim";
+import { FLOODLIGHTS, floodlightsOn } from "./floodlight-layout";
 import {
   createStadiumCosmeticRng,
   DEFAULT_STADIUM_FIXTURE,
@@ -43,15 +43,17 @@ const HAZE_BY_WEATHER: Record<Weather, number> = {
   neve: 1.15,
 };
 
-/** Altura dos refletores, igual à das torres do estádio. */
-const TOWER_Y = 34;
-/** Onde ficam as torres: quatro cantos, um pouco fora do campo. */
-const TOWERS: [number, number][] = [
-  [-FIELD_X * 0.92, -FIELD_Z * 1.05],
-  [FIELD_X * 0.92, -FIELD_Z * 1.05],
-  [-FIELD_X * 0.92, FIELD_Z * 1.05],
-  [FIELD_X * 0.92, FIELD_Z * 1.05],
-];
+const CONE_AXIS = new THREE.Vector3(0, 1, 0);
+const beams = FLOODLIGHTS.map(({ aperture, target }) => {
+  const lamp = new THREE.Vector3(...aperture);
+  const turf = new THREE.Vector3(...target);
+  const axis = lamp.clone().sub(turf);
+  return {
+    position: lamp.lerp(turf, 0.5),
+    height: axis.length(),
+    quaternion: new THREE.Quaternion().setFromUnitVectors(CONE_AXIS, axis.normalize()),
+  };
+});
 
 const BEAM_VERT = /* glsl */ `
   varying vec3 vLocal;
@@ -118,7 +120,7 @@ function useBeamMaterial(
   }, [color, height, radius, haze, seed]);
 }
 
-/** Textura radial usada pelos discos de brilho e pela poeira. */
+/** Textura radial usada pela poeira. */
 function radialSprite(
   inner = "rgba(255,255,255,1)",
   outer = "rgba(255,255,255,0)",
@@ -141,12 +143,6 @@ function radialSprite(
   return tex;
 }
 
-let sharedGlow: THREE.Texture | null | undefined;
-function glowTexture(): THREE.Texture | null {
-  if (sharedGlow === undefined) sharedGlow = radialSprite();
-  return sharedGlow;
-}
-
 let sharedMote: THREE.Texture | null | undefined;
 function moteTexture(): THREE.Texture | null {
   if (sharedMote === undefined)
@@ -159,24 +155,25 @@ function moteTexture(): THREE.Texture | null {
  * gramado. Um desenho cada; o "volume" vem do shader, não de geometria extra.
  */
 function Beam({
-  position,
+  transform,
   color,
   intensity,
   haze,
   seed,
   radius,
 }: {
-  position: [number, number];
+  transform: (typeof beams)[number];
   color: string;
   intensity: number;
   haze: number;
   seed: number;
   radius: number;
 }) {
-  const material = useBeamMaterial(color, TOWER_Y, radius, haze, seed);
+  const { height, position, quaternion } = transform;
+  const material = useBeamMaterial(color, height, radius, haze, seed);
   const geometry = useDisposable(
-    () => new THREE.ConeGeometry(radius, TOWER_Y, 14, 1, true),
-    [radius],
+    () => new THREE.ConeGeometry(radius, height, 14, 1, true),
+    [height, radius],
   );
   useFrame((state) => {
     material.uniforms["uTime"]!.value = state.clock.elapsedTime;
@@ -186,51 +183,15 @@ function Beam({
   });
   return (
     <mesh
+      name="floodlight-beam"
       dispose={null}
       geometry={geometry}
       material={material}
-      position={[position[0], TOWER_Y / 2, position[1]]}
+      position={position}
+      quaternion={quaternion}
       frustumCulled={false}
       renderOrder={3}
     />
-  );
-}
-
-/** Disco de brilho na lâmpada: alimenta o bloom com uma forma reconhecível. */
-function LampGlow({
-  position,
-  color,
-  size,
-  opacity,
-}: {
-  position: [number, number];
-  color: string;
-  size: number;
-  opacity: number;
-}) {
-  const tex = glowTexture();
-  const ref = useRef<THREE.Sprite>(null);
-  useFrame((state) => {
-    const sprite = ref.current;
-    if (!sprite) return;
-    // quanto mais longe, maior o disco: mantém o brilho legível na arquibancada
-    const d = state.camera.position.distanceTo(sprite.position);
-    const scale = size * (1 + Math.min(2.4, d / 90));
-    sprite.scale.set(scale, scale, 1);
-  });
-  if (!tex) return null;
-  return (
-    <sprite ref={ref} position={[position[0], TOWER_Y - 1.5, position[1]]} renderOrder={4}>
-      <spriteMaterial
-        map={tex}
-        color={color}
-        transparent
-        opacity={opacity}
-        depthWrite={false}
-        blending={THREE.AdditiveBlending}
-        toneMapped={false}
-      />
-    </sprite>
   );
 }
 
@@ -315,8 +276,7 @@ function DustMotes({
 }
 
 /**
- * Atmosfera completa. `webgl2` desliga só os feixes no caminho WebGPU; poeira
- * e brilho seguem porque usam materiais padrão do three.js.
+ * Os feixes precisam de WebGL2. A poeira usa material padrão do three.js.
  */
 export const Atmosphere = memo(function Atmosphere({
   time,
@@ -337,43 +297,28 @@ export const Atmosphere = memo(function Atmosphere({
   const night = time === "noite";
   const dusk = time === "entardecer";
   // O feixe só existe quando há luz artificial e algo no ar para revelá-lo.
-  const hazeBase = night ? 1 : dusk ? 0.55 : 0.12;
-  const haze = hazeBase * (HAZE_BY_WEATHER[weather] ?? 1);
-  const intensity = (night ? 0.5 : dusk ? 0.3 : 0.09) * (quality === "alta" ? 1 : 0.7);
-  const color = night ? "#dcebff" : dusk ? "#ffd7ac" : "#eaf2ff";
-  const beamsOn = quality !== "baixa" && webgl2 && intensity > 0.04 && budget.stage < 6;
+  const haze = (night ? 1 : 0.55) * HAZE_BY_WEATHER[weather];
+  const intensity = (night ? 0.5 : 0.3) * (quality === "alta" ? 1 : 0.7);
+  const color = night ? "#dcebff" : "#ffd7ac";
+  const beamsOn = floodlightsOn(time) && quality !== "baixa" && webgl2 && budget.stage < 6;
 
   const motes = quality === "alta" ? 420 : quality === "media" ? 180 : 0;
   const moteCount = Math.round(motes * Math.min(1, budget.textureScale + 0.25));
   const moteOpacity = (night ? 0.5 : dusk ? 0.42 : 0.28) * (weather === "chuva" ? 0.5 : 1);
   const wind = weather === "chuva" ? 1.2 : weather === "neve" ? 0.8 : 0.5;
 
-  const glowSize = night ? 7.5 : dusk ? 6 : 3.4;
-  const glowOpacity = night ? 0.85 : dusk ? 0.6 : 0.28;
-
   return (
     <group ref={censusRef("props")} name="atmosphere">
       {beamsOn
-        ? TOWERS.map((tower, i) => (
+        ? beams.map((transform, i) => (
             <Beam
               key={`beam-${i}`}
-              position={tower}
+              transform={transform}
               color={color}
               intensity={intensity}
               haze={haze}
               seed={i * 3.77}
               radius={16 + i * 0.5}
-            />
-          ))
-        : null}
-      {quality !== "baixa"
-        ? TOWERS.map((tower, i) => (
-            <LampGlow
-              key={`glow-${i}`}
-              position={tower}
-              color={color}
-              size={glowSize}
-              opacity={glowOpacity}
             />
           ))
         : null}

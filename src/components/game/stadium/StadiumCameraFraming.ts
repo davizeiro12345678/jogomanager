@@ -87,7 +87,8 @@ export function framingFor(id: ShotId, c: ShotContext, t: number): Framing {
       return {
         px: bx * 0.88 - attackDir * 2.5,
         py: 3.65,
-        pz: side * (FIELD_Z + 7.5),
+        // Keep the lens on the pitch side of the dugout and advertising boards.
+        pz: side * (FIELD_Z + 3.5),
         lx: bx + attackDir * 3.6,
         ly: 1.15 + Math.min(1.4, c.height * 0.34),
         lz: bz,
