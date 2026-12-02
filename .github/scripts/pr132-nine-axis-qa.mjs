@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { createRequire } from "node:module";
 import { appendFile, mkdir, writeFile } from "node:fs/promises";
 import { committedSourceInventory } from "./read-qa-committed-source.mjs";
+import { classifyQaHttpFailure } from "./pr132-nine-axis-response-policy.mjs";
 import path from "node:path";
 import { studioFixtureUrl } from "../../scripts/studio-qa-origin.mjs";
 
@@ -163,15 +164,8 @@ try {
     const url = new URL(response.url());
     const texture = isStudioTexture(url);
     if (texture && response.ok()) loadedStudioTextures.add(url.pathname);
-    if (response.status() < 400) return;
-    if (texture || (url.origin === origin.origin && /\.(js|css|wasm)(\?|$)/.test(url.pathname))) {
-      networkFailures.push({
-        asset: url.pathname,
-        status: response.status(),
-        route: new URL(page.url()).pathname,
-        requiredTexture: texture,
-      });
-    }
+    const failure = classifyQaHttpFailure(url, response.status(), origin.origin, texture);
+    if (failure) networkFailures.push({ ...failure, route: new URL(page.url()).pathname });
   });
 
   const routes = ["/", "/contato", "/auth", "/new"];
@@ -805,6 +799,9 @@ try {
   report.axes.runtime.metrics.pageErrors = pageErrors.length;
   report.axes.runtime.metrics.consoleErrors = consoleErrors.length;
   report.axes.network.metrics.failed = networkFailures.length;
+  report.axes.network.metrics.unavailableApiResponses = networkFailures.filter(
+    (failure) => failure.category === "api-5xx",
+  ).length;
   report.axes.network.metrics.loadedStudioTextures = loadedStudioTextures.size;
   if (!loadedStudioTextures.size) {
     find(
