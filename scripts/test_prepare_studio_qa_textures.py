@@ -75,6 +75,23 @@ class StudioTexturesTests(unittest.TestCase):
             finally:
                 os.chdir(previous)
 
+    def test_versioned_texture_can_be_staged_for_isolated_vite_public_preview(self):
+        opener = Mock()
+        opener.open.return_value.__enter__ = Mock(return_value=Mock(read=Mock(return_value=PAYLOAD)))
+        opener.open.return_value.__exit__ = Mock(return_value=False)
+        previous = Path.cwd()
+        with tempfile.TemporaryDirectory() as directory:
+            try:
+                os.chdir(directory)
+                with self.manifest(), patch.object(studio, "build_opener", return_value=opener):
+                    self.assertEqual(
+                        studio.prepare_texture(ENTRY, output_root="public"), len(PAYLOAD)
+                    )
+                self.assertEqual((Path("public") / PATH.lstrip("/")).read_bytes(), PAYLOAD)
+                self.assertFalse((Path("dist-benchmark") / PATH.lstrip("/")).exists())
+            finally:
+                os.chdir(previous)
+
     def test_missing_versioned_uuid_never_falls_back_to_network(self):
         with self.manifest(), patch.object(studio, "build_opener") as opener:
             with self.assertRaisesRegex(ValueError, "Missing verified Studio texture"):
