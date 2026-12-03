@@ -15,6 +15,7 @@ import {
   sweptBallPlayerContact,
   sweptMovingBallPlayerContact,
   sweptPlayableBallContact,
+  tackleDeflection,
 } from "./match-physics-extras";
 import { type Side, type SimPlayer } from "./sim-contracts";
 import {
@@ -135,7 +136,7 @@ export function tryBlock(
   const revision = sim.contactPhysicsRevision;
   if (revision !== null && revision >= 5 && previous) {
     let exitFraction: number | undefined;
-    if (revision === 6 && Math.abs(sim.ball.z) > THROW_IN_BOUNDARY_Z) {
+    if (revision >= 6 && Math.abs(sim.ball.z) > THROW_IN_BOUNDARY_Z) {
       // Let the existing throw-in rule resolve an already-out ball without a block.
       if (Math.abs(previous.z) > THROW_IN_BOUNDARY_Z) return false;
       const boundary = Math.sign(sim.ball.z) * THROW_IN_BOUNDARY_Z;
@@ -447,22 +448,77 @@ export function dribble(sim: MatchSim, holder: SimPlayer, dt: number) {
   holder.z = Math.max(-FIELD_Z + 1, Math.min(FIELD_Z - 1, holder.z));
 }
 
+// Within this radius a defender can reach the actual ball with an outstretched foot.
+const DUEL_FOOT_REACH = 1.08;
+const DUEL_BODY_REACH = 1.85;
+
+function reachableChallenger(sim: MatchSim, holder: SimPlayer) {
+  let challenger: SimPlayer | null = null;
+  let nearestBall2 = DUEL_FOOT_REACH ** 2;
+  for (const player of sim.players) {
+    if (player.side === holder.side || player.sentOff) continue;
+    if ((player.x - holder.x) ** 2 + (player.z - holder.z) ** 2 > DUEL_BODY_REACH ** 2) continue;
+    const ballDistance2 = (player.x - sim.ball.x) ** 2 + (player.z - sim.ball.z) ** 2;
+    // Stable player order decides exact ties: no new RNG draw or sort.
+    if (ballDistance2 > nearestBall2 || (challenger && ballDistance2 === nearestBall2)) continue;
+    nearestBall2 = ballDistance2;
+    challenger = player;
+  }
+  return challenger;
+}
+
+function dislodgeBall(sim: MatchSim, challenger: SimPlayer, slide: boolean) {
+  const ball = sim.ball;
+  const impulse = tackleDeflection(
+    ball.x - challenger.x,
+    ball.z - challenger.z,
+    Math.hypot(challenger.vx, challenger.vz),
+    sim.attackDir(challenger.side),
+    slide,
+  );
+  // Release from the physical contact point. Resetting Rapier with a new holder
+  // would snap to that player's dribble anchor on the next simulation frame.
+  ball.holder = null;
+  ball.vx = impulse.vx;
+  ball.vz = impulse.vz;
+  sim.ballVy = impulse.vy;
+  sim.ballSpin = 0;
+  sim.pass = null;
+  sim.pendingShot = null;
+  sim.lastTouch = challenger.side;
+  sim.noteOffsideDeflection(challenger);
+  // Negative looseTime marks the short rollout before anyone can trap the ball.
+  // It is already checkpointed and resets at an existing possession/restart.
+  sim.looseTime = -impulse.beforeTrap;
+  sim.decisionTimer = 0.4;
+  sim.synchronizeBallPhysics();
+}
+
 export function pressure(sim: MatchSim, holder: SimPlayer, dt: number) {
-  const { opp, dist } = sim.nearestOpponent(holder);
-  // v2 requires body/foot reach before stealing possession; a successful
-  // random tackle must not transfer the ball across two metres of open field.
-  const contactReach = sim.contactPhysicsRevision !== null ? 1.08 : 2.2;
-  // v3 distinguishes centre separation from the reaching foot. v2 stays
-  // frozen for recorded matches. The ball must still be within foot reach.
-  const bodyReach = (sim.contactPhysicsRevision ?? 0) >= 3 ? 1.85 : contactReach;
-  if (!opp || dist > bodyReach || sim.restartTimer > 0) return;
-  // Body proximity alone is not enough: the defender must reach the actual
-  // ball, otherwise a tackle on the carrier's back teleports possession.
-  if (
-    sim.contactPhysicsRevision !== null &&
-    Math.hypot(opp.x - sim.ball.x, opp.z - sim.ball.z) > contactReach
-  )
-    return;
+  const contestedContact = (sim.contactPhysicsRevision ?? 0) >= 7;
+  let opp: SimPlayer | null;
+  if (contestedContact) {
+    if (sim.restartTimer > 0 || sim.ball.holder !== holder.id) return;
+    opp = reachableChallenger(sim, holder);
+    if (!opp) return;
+  } else {
+    const nearest = sim.nearestOpponent(holder);
+    opp = nearest.opp;
+    // v2 requires body/foot reach before stealing possession; a successful
+    // random tackle must not transfer the ball across two metres of open field.
+    const contactReach = sim.contactPhysicsRevision !== null ? DUEL_FOOT_REACH : 2.2;
+    // v3 distinguishes centre separation from the reaching foot. v2 stays
+    // frozen for recorded matches. The ball must still be within foot reach.
+    const bodyReach = (sim.contactPhysicsRevision ?? 0) >= 3 ? DUEL_BODY_REACH : contactReach;
+    if (!opp || nearest.dist > bodyReach || sim.restartTimer > 0) return;
+    // Body proximity alone is not enough: the defender must reach the actual
+    // ball, otherwise a tackle on the carrier's back teleports possession.
+    if (
+      sim.contactPhysicsRevision !== null &&
+      Math.hypot(opp.x - sim.ball.x, opp.z - sim.ball.z) > contactReach
+    )
+      return;
+  }
   const press = 0.55 + sim.setup(opp.side).tactics.pressing * 0.22;
   let support = 0;
   for (const defender of sim.players) {
@@ -533,13 +589,17 @@ export function pressure(sim: MatchSim, holder: SimPlayer, dt: number) {
       else sim.restartTimer = 1.4;
       return;
     }
-    sim.ball.holder = opp.id;
-    sim.possession = opp.side;
-    sim.lastTouch = opp.side;
-    sim.noteOffsideControl(opp);
-    sim.decisionTimer = 0.4;
-    sim.trigger(opp, "intercept", 0.5);
-    if (sim.contactPhysicsRevision !== null) sim.synchronizeBallPhysics();
+    if (contestedContact) {
+      dislodgeBall(sim, opp, slide);
+    } else {
+      sim.ball.holder = opp.id;
+      sim.possession = opp.side;
+      sim.lastTouch = opp.side;
+      sim.noteOffsideControl(opp);
+      sim.decisionTimer = 0.4;
+      sim.trigger(opp, "intercept", 0.5);
+      if (sim.contactPhysicsRevision !== null) sim.synchronizeBallPhysics();
+    }
     if (sim.rnd() < 0.008) sim.injure(holder, "na dividida");
   }
 }

@@ -457,6 +457,51 @@ describe("live match worker lifecycle", () => {
 });
 
 describe("live startup recovery", () => {
+  it("releases the first-frame gate only after a real snapshot, once", () => {
+    const home = buildTeamSetup("fla");
+    const away = buildTeamSetup("pal");
+    const seed = "first-frame-gate";
+    const onFirstFrame = vi.fn();
+    const controller = createLiveMatchController({
+      home,
+      away,
+      seed,
+      onFirstFrame,
+      onSnapshot: () => undefined,
+      onFinished: () => undefined,
+    });
+    controllers.push(controller);
+    const worker = TestWorker.instances.at(-1)!;
+    worker.emitMessage({ id: 1, ok: true, type: "ready" });
+    expect(onFirstFrame).not.toHaveBeenCalled();
+    const sim = new MatchSim(home, away, seed);
+    try {
+      worker.emitMessage({ id: 1, ok: true, type: "snapshot", snapshot: snapshotMatch(sim, 1) });
+      worker.emitMessage({ id: 1, ok: true, type: "snapshot", snapshot: snapshotMatch(sim, 2) });
+      expect(onFirstFrame).toHaveBeenCalledExactlyOnceWith(controller.view);
+    } finally {
+      sim.dispose();
+    }
+  });
+
+  it("releases the first-frame gate when a silent worker falls back", async () => {
+    const onFirstFrame = vi.fn();
+    const controller = createLiveMatchController({
+      home: buildTeamSetup("fla"),
+      away: buildTeamSetup("pal"),
+      seed: "fallback-first-frame",
+      onFirstFrame,
+      onSnapshot: () => undefined,
+      onFinished: () => undefined,
+    });
+    controllers.push(controller);
+    await vi.advanceTimersByTimeAsync(14999);
+    expect(onFirstFrame).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(401);
+    expect(onFirstFrame).toHaveBeenCalledExactlyOnceWith(controller.view);
+    expect(controller.isWorker).toBe(false);
+  });
+
   it("recovers when the start command is rejected instead of leaving the match at zero", async () => {
     const { controller, worker } = createController(false);
     worker.emitMessage({

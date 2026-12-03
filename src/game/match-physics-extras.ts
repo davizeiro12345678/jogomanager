@@ -1,5 +1,5 @@
 /**
- * Ten deterministic physics refinements for the 3D match.
+ * Deterministic physics refinements for the 3D match.
  *
  * Pure functions only (no randomness, no React/three): MatchSim and the Rapier
  * ball authority call them with values they already own, so seeds, replays and
@@ -95,6 +95,24 @@ export function headerPower(base: number, incomingSpeed: number, physical: numbe
 export function firstTouchSpill(base: number, incomingSpeed: number, weather: WeatherKind): number {
   const pace = 0.7 + clamp(incomingSpeed, 0, 34) * 0.02;
   return base * pace * (weather === "rain" ? 1.18 : 1);
+}
+
+/** Clean tackles start an independent ball rollout from the existing point. */
+export function tackleDeflection(
+  contactX: number,
+  contactZ: number,
+  challengeSpeed: number,
+  attackDirection: number,
+  slide: boolean,
+) {
+  const reach = Math.hypot(contactX, contactZ);
+  const speed = (slide ? 5.2 : 3.2) + Math.min(1.2, challengeSpeed * 0.14);
+  return {
+    vx: reach > 0.01 ? (contactX / reach) * speed : attackDirection * speed,
+    vz: reach > 0.01 ? (contactZ / reach) * speed : 0,
+    vy: slide ? 1.15 : 0.3,
+    beforeTrap: slide ? 0.16 : 0.12,
+  };
 }
 
 /**

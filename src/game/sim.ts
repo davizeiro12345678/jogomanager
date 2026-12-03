@@ -1277,7 +1277,11 @@ export class MatchSim {
       this.dribble(holder, dt);
       this.pressure(holder, dt);
       this.decisionTimer -= dt;
-      if (this.decisionTimer <= 0 && this.restartTimer <= 0) {
+      if (
+        this.decisionTimer <= 0 &&
+        this.restartTimer <= 0 &&
+        ((this.#contactPhysicsRevision ?? 0) < 7 || this.ball.holder === holder.id)
+      ) {
         this.decide(holder);
         const tempo = this.setup(holder.side).tactics.tempo;
         this.decisionTimer = 1.5 - tempo * 0.35 + this.rnd() * 0.6;
@@ -1537,6 +1541,9 @@ export class MatchSim {
       }
       return;
     }
+
+    // A tackle release allows boundary calls immediately but no instant recapture.
+    if ((this.#contactPhysicsRevision ?? 0) >= 7 && this.looseTime < 0) return;
 
     // --- domínio: quem chega perto tenta o primeiro toque ---
     let closest: SimPlayer | null = null;

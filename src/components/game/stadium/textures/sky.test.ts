@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { matchLighting } from "@/game/match-lighting";
+
 type Puff = { x: number; y: number; w: number; h: number };
 
 describe("deterministic seamless sky atlas", () => {
@@ -21,14 +23,21 @@ describe("deterministic seamless sky atlas", () => {
       const cloudGroups: Puff[][] = [];
       let current: Puff[] = [];
       let depth = 0;
-      let halos = 0;
+      const halos: { x: number; y: number; radius: number }[] = [];
       const drawStar = vi.fn();
       const ctx = {
         fillStyle: "" as unknown,
         globalAlpha: 1,
         createLinearGradient: () => ({ addColorStop: () => {} }),
-        createRadialGradient: () => {
-          if (depth === 0) halos++;
+        createRadialGradient: (
+          x: number,
+          y: number,
+          _r0: number,
+          _x1: number,
+          _y1: number,
+          radius: number,
+        ) => {
+          if (depth === 0) halos.push({ x, y, radius });
           return { addColorStop: () => {} };
         },
         fillRect(x: number, y: number, w: number, h: number) {
@@ -52,7 +61,30 @@ describe("deterministic seamless sky atlas", () => {
       const texture = skyTexture(time, overcast);
       expect(texture).not.toBeNull();
       expect(skyTexture(time, overcast)).toBe(texture);
-      expect(halos).toBe(overcast ? 0 : 1);
+      if (overcast) {
+        expect(halos).toEqual([]);
+      } else {
+        const primary = halos.find(({ x }) => x >= 0 && x < 1024)!;
+        expect(primary).toBeDefined();
+        // Invert the mirrored dome's UV mapping to recover the visible world ray.
+        const azimuth = (primary.x / 1024) * Math.PI * 2;
+        const inclination = (primary.y / 512) * Math.PI;
+        const [x, y, z] = matchLighting(time, "seco", false).keyPosition;
+        const length = Math.hypot(x, y, z);
+        expect(Math.cos(azimuth) * Math.sin(inclination)).toBeCloseTo(x / length, 10);
+        expect(Math.cos(inclination)).toBeCloseTo(y / length, 10);
+        expect(Math.sin(azimuth) * Math.sin(inclination)).toBeCloseTo(z / length, 10);
+        expect(primary.y).toBeLessThan(256);
+        const expectedX = [
+          primary.x,
+          ...(primary.x < primary.radius ? [primary.x + 1024] : []),
+          ...(primary.x + primary.radius > 1024 ? [primary.x - 1024] : []),
+        ];
+        expect(halos.map(({ x }) => x)).toEqual(expectedX);
+        expect(halos.every(({ y, radius }) => y === primary.y && radius === primary.radius)).toBe(
+          true,
+        );
+      }
       expect(drawStar).toHaveBeenCalledTimes(starCount);
 
       // A copied edge cloud must use identical puffs, radii, shadows and alpha;

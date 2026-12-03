@@ -204,6 +204,8 @@ interface LiveMatchOptions {
   weather?: WeatherKind;
   view?: WorkerMatchView;
   onSnapshot: (view: WorkerMatchView) => void;
+  /** Runs once after the first applied worker or fallback snapshot, not the bootstrap pose. */
+  onFirstFrame?: (view: WorkerMatchView) => void;
   onFinished: (view: WorkerMatchView) => void;
   onError?: (message: string) => void;
   telemetry?: LiveMatchTelemetryOptions;
@@ -316,7 +318,9 @@ export function createLiveMatchController(options: LiveMatchOptions): LiveMatchC
         // O consumidor é opcional e externo à simulação.
       }
     }
+    const firstFrame = latestState === null;
     latestState = state;
+    if (firstFrame) options.onFirstFrame?.(view);
     options.onSnapshot(view);
     if (state.finished) options.onFinished(view);
   };

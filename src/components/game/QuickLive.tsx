@@ -91,7 +91,7 @@ export default function QuickLive({
       away: buildTeamSetup(oppId, "4-4-2", ai.mentality, ai.pressing, { tacticalAiRevision: 2 }),
       seed,
       rulesRevision: 2 as const,
-      contactPhysicsRevision: 6 as const,
+      contactPhysicsRevision: 7 as const,
     };
   }, [myId, oppId, difficulty, seed]);
   const sim = useMemo(() => new WorkerMatchView(setups.home, setups.away), [setups]);
@@ -122,6 +122,7 @@ export default function QuickLive({
     matchHeading.current?.focus({ preventScroll: true });
   }, []);
   const [snap, setSnap] = useState<Snap>(() => snapshot(sim));
+  const [renderReadyView, setRenderReadyView] = useState<WorkerMatchView | null>(null);
   const [runtimeWarning, setRuntimeWarning] = useState<{
     view: WorkerMatchView;
     message: string;
@@ -201,6 +202,7 @@ export default function QuickLive({
     const controller = createLiveMatchController({
       ...setups,
       view: sim,
+      onFirstFrame: setRenderReadyView,
       onSnapshot: (view) => setSnap(snapshot(view)),
       onFinished: (view) => {
         setSnap(snapshot(view));
@@ -265,15 +267,21 @@ export default function QuickLive({
   return (
     <div className="match-interface quick-match">
       <div className="match-quick-stage">
-        <Suspense fallback={<MatchLoading />}>
-          <Stadium3D
-            sim={sim}
-            mode={camera}
-            quality={quality}
-            paused={paused || done}
-            measurementKey={`quick:r${setups.rulesRevision ?? 1}:${setups.seed}:${setups.home.clubId}:${setups.away.clubId}`}
-          />
-        </Suspense>
+        {/* Give the simulation its first frame before starting the renderer's
+            WebGL, shader compilation and optional crowd/turf workers. */}
+        {renderReadyView !== sim ? (
+          <MatchLoading />
+        ) : (
+          <Suspense fallback={<MatchLoading />}>
+            <Stadium3D
+              sim={sim}
+              mode={camera}
+              quality={quality}
+              paused={paused || done}
+              measurementKey={`quick:r${setups.rulesRevision ?? 1}:${setups.seed}:${setups.home.clubId}:${setups.away.clubId}`}
+            />
+          </Suspense>
+        )}
       </div>
       <button
         type="button"
