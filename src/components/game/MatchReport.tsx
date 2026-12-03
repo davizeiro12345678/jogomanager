@@ -8,6 +8,7 @@ import type { MatchRuntime } from "@/game/live-match";
 import { Button } from "@/components/ui/button";
 import { CornerAd, NativeSponsoredCard } from "@/features/ads/AdZones";
 import { useT } from "@/i18n/context";
+import { matchReportMessages } from "@/i18n/match-report-messages";
 
 type Tab = "resumo" | "notas" | "chutes" | "sumula";
 
@@ -29,8 +30,9 @@ export function MatchReport({
   advancing?: boolean;
   mode?: "career" | "quick";
 }) {
-  const { t } = useT();
-  const finishLabel = mode === "quick" ? t("match.back") : "Voltar à central";
+  const { lang, t } = useT();
+  const messages = matchReportMessages(lang);
+  const finishLabel = mode === "quick" ? t("match.back") : messages.backToClub;
   const [tab, setTab] = useState<Tab>("resumo");
   const titleRef = useRef<HTMLParagraphElement>(null);
   const ratings = useMemo(() => sim.playerRatings(), [sim]);
@@ -61,7 +63,7 @@ export function MatchReport({
               tabIndex={-1}
               className="text-center font-display text-xs uppercase tracking-[0.3em] text-primary"
             >
-              Fim de jogo
+              {messages.title}
             </p>
           </DialogPrimitive.Title>
           <div className="mt-3 flex items-center justify-center gap-4">
@@ -80,7 +82,7 @@ export function MatchReport({
             <div className="mt-4 flex items-center justify-between rounded-xl border border-primary/40 bg-primary/10 px-4 py-3">
               <div>
                 <p className="font-display text-[10px] uppercase tracking-[0.25em] text-primary">
-                  Melhor em campo
+                  {messages.bestPlayer}
                 </p>
                 <p className="mt-0.5 text-sm">
                   {motm.name} · {motm.pos} · {motm.side === "home" ? home.short : away.short}
@@ -93,10 +95,10 @@ export function MatchReport({
           <div className="mt-4 flex gap-1 rounded-xl bg-secondary p-1 text-xs">
             {(
               [
-                ["resumo", "Resumo"],
-                ["notas", "Notas"],
-                ["chutes", "Chutes"],
-                ["sumula", "Súmula"],
+                ["resumo", messages.summary],
+                ["notas", messages.ratings],
+                ["chutes", messages.shots],
+                ["sumula", messages.matchLog],
               ] as [Tab, string][]
             ).map(([k, label]) => (
               <Button
@@ -118,17 +120,21 @@ export function MatchReport({
           <div className="mt-4">
             {tab === "resumo" ? (
               <div className="space-y-2">
-                <Bar label="Posse" h={ph} a={pa} suffix="%" />
-                <Bar label="Chutes" h={sim.stats.home.shots} a={sim.stats.away.shots} />
-                <Bar label="No gol" h={sim.stats.home.onTarget} a={sim.stats.away.onTarget} />
-                <Bar label="Faltas" h={sim.stats.home.fouls} a={sim.stats.away.fouls} />
+                <Bar label={messages.possession} h={ph} a={pa} suffix="%" />
+                <Bar label={messages.shots} h={sim.stats.home.shots} a={sim.stats.away.shots} />
+                <Bar
+                  label={messages.onTarget}
+                  h={sim.stats.home.onTarget}
+                  a={sim.stats.away.onTarget}
+                />
+                <Bar label={messages.fouls} h={sim.stats.home.fouls} a={sim.stats.away.fouls} />
                 <ul className="mt-3 space-y-1 text-sm text-muted-foreground">
                   {sim.scorers.map((s, i) => (
                     <li key={i}>
                       {s.minute}' {s.name} ({s.side === "home" ? home.short : away.short})
                     </li>
                   ))}
-                  {sim.scorers.length === 0 ? <li>Sem gols na partida.</li> : null}
+                  {sim.scorers.length === 0 ? <li>{messages.noGoals}</li> : null}
                 </ul>
               </div>
             ) : null}
@@ -184,9 +190,7 @@ export function MatchReport({
                     />
                   ))}
                 </div>
-                <p className="mt-2 text-xs text-muted-foreground">
-                  Verde: gol · amarelo: defendido · cinza: para fora.
-                </p>
+                <p className="mt-2 text-xs text-muted-foreground">{messages.shotLegend}</p>
               </div>
             ) : null}
 
@@ -212,7 +216,7 @@ export function MatchReport({
             onClick={onFinish}
             className="mt-5 w-full rounded-lg bg-primary px-4 py-2.5 font-display text-sm uppercase tracking-widest text-primary-foreground disabled:opacity-50 disabled:cursor-wait"
           >
-            {advancing ? "Processando..." : finishLabel}
+            {advancing ? messages.advancing : finishLabel}
           </Button>
         </div>
         <CornerAd context="postmatch" delayMs={1800} />
