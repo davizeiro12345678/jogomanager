@@ -284,6 +284,7 @@ export default function QuickLive({
               mode={camera}
               quality={quality}
               paused={paused || done}
+              showStartupOverlay
               measurementKey={`quick:r${setups.rulesRevision ?? 1}:${setups.seed}:${setups.home.clubId}:${setups.away.clubId}`}
             />
           </Suspense>

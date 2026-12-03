@@ -383,7 +383,7 @@ export function initKtx2(
   loadQueue = new BoundedWorkQueue(decodeWorkers);
 
   loader = new KTX2Loader()
-    .setTranscoderPath("/basis/")
+    .setTranscoderPath("/basis/csp-v1/")
     .setWorkerLimit(decodeWorkers)
     .detectSupport(renderer);
   policy = gpuTexturePolicy(

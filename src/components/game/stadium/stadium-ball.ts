@@ -1,6 +1,8 @@
 import type { SimView } from "@/game/sim-contracts";
 import type { Object3D, Vector3 } from "three";
 
+const BALL_RADIUS = 0.12;
+
 /** Visual-only presentation. The match simulation stays authoritative. */
 export function presentationBall(sim: SimView) {
   return sim.visualBall ?? sim.ball;
@@ -14,15 +16,26 @@ export function rotatePresentationBall(
   spin: number,
   delta: number,
   discontinuity: boolean,
+  dx: number,
+  dz: number,
 ) {
   if (discontinuity) return;
-  const speed = Math.hypot(state.vx, state.vz);
-  const rolling = state.height <= 0.2;
-  if (speed > 0.03) {
-    axis.set(state.vz, 0, -state.vx).normalize();
-    ball.rotateOnWorldAxis(axis, Math.min(90, speed / 0.12) * delta * (rolling ? 1 : 0.35));
+  if (state.height <= 0.2) {
+    // Rolling without slipping: advance orientation by rendered distance.
+    // This follows interpolation and playback speed, and stops on pause.
+    const distance = Math.hypot(dx, dz);
+    if (Number.isFinite(distance) && distance > 0.00001) {
+      axis.set(dz, 0, -dx).normalize();
+      ball.rotateOnWorldAxis(axis, distance / BALL_RADIUS);
+    }
+    return;
   }
-  if (!rolling && Number.isFinite(spin) && spin !== 0) {
+  const speed = Math.hypot(state.vx, state.vz);
+  if (Number.isFinite(speed) && speed > 0.03) {
+    axis.set(state.vz, 0, -state.vx).normalize();
+    ball.rotateOnWorldAxis(axis, Math.min(90, speed / BALL_RADIUS) * delta * 0.35);
+  }
+  if (Number.isFinite(spin) && spin !== 0) {
     ball.rotateOnWorldAxis(axis.set(0, 1, 0), spin * delta);
   }
 }
@@ -42,8 +55,6 @@ export function ballHorizontalBlend(
   const dt = Number.isFinite(deltaSeconds) ? Math.max(0, Math.min(deltaSeconds, 0.05)) : 0;
   return 1 - Math.exp(-42 * dt);
 }
-
-const BALL_RADIUS = 0.12;
 
 /**
  * Stadium lights cast a diffused contact shadow. As the ball rises the

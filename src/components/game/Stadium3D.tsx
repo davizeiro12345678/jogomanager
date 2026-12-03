@@ -28,7 +28,7 @@ import { RenderedFrameBridge } from "./stadium/RenderedFrameBridge";
 import type { RenderedFrameSample } from "./graphics-probe";
 import type { FpsMeasurementContext } from "@/game/fps-meter";
 import { StadiumScene } from "./stadium/StadiumScene";
-import { MatchRendererStatus } from "./MatchLoading";
+import { MatchLoading, MatchRendererStatus } from "./MatchLoading";
 
 export type { CameraMode } from "@/game/camera-modes";
 import type { Quality } from "./stadium/quality";
@@ -42,6 +42,7 @@ function Stadium3DImpl({
   pixelRatio,
   supporters,
   paused = false,
+  showStartupOverlay = false,
   onFirstFrame,
   onRenderedFrame,
   measurementKey,
@@ -51,6 +52,7 @@ function Stadium3DImpl({
   quality: Quality;
   pixelRatio?: number;
   paused?: boolean;
+  showStartupOverlay?: boolean;
   supporters?: SupporterMatchday | undefined;
   onFirstFrame?: (() => void) | undefined;
   onRenderedFrame?:
@@ -144,6 +146,7 @@ function Stadium3DImpl({
   // o contexto (e perder todas as texturas) no meio da partida.
   const [backend, setBackend] = useState<GpuBackend | null>(null);
   const [rendererReady, setRendererReady] = useState(false);
+  const [drawnBackend, setDrawnBackend] = useState<GpuBackend | null>(null);
   useLayoutEffect(() => {
     let alive = true;
     // Fast path: WebGL2 is the stable default, so resolve it before paint.
@@ -270,10 +273,15 @@ function Stadium3DImpl({
             startedAt={startedAt.current}
             quality={quality}
             backend={backend}
-            onFirstFrame={onFirstFrame}
+            onFirstFrame={() => {
+              if (showStartupOverlay) setDrawnBackend(backend);
+              onFirstFrame?.();
+            }}
           />
           <PausedCameraFrames paused={paused} visible={visible} mode={mode} />
-          <CompressedTextures enabled={quality === "alta"} />
+          <CompressedTextures
+            enabled={quality === "alta" && (!showStartupOverlay || drawnBackend === backend)}
+          />
           <RuntimeBudget
             tier={sceneTier}
             enabled={vis.adaptive}
@@ -306,6 +314,7 @@ function Stadium3DImpl({
             />
           ) : null}
         </Canvas>
+        {showStartupOverlay && drawnBackend !== backend && <MatchLoading phase="renderer" />}
       </GraphicsBoundary>
       {vis.showFps && !paused && fps?.measurementKey === renderMeasurementKey ? (
         <div className="pointer-events-none absolute left-2 top-2 rounded-lg bg-black/55 px-2 py-1 font-mono text-[10px] leading-tight text-white/85">

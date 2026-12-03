@@ -47,46 +47,39 @@ describe("outer response protection", () => {
     }
   });
 
-  it("enforces nonce-only script execution when the staging strict-CSP flag is enabled", () => {
-    vi.stubEnv("CSP_ENFORCE_STRICT", "1");
-    try {
-      const nonce = createCspNonce();
-      const response = secureResponse(
-        new Response("<html></html>", { headers: { "content-type": "text/html" } }),
-        new Request("https://jogomanager.com/auth"),
-        nonce,
-      );
-      const policy = response.headers.get("content-security-policy")!;
-      expect(policy).toContain(`'nonce-${nonce}'`);
-      expect(policy).toContain("'wasm-unsafe-eval'");
-      expect(policy).toContain("script-src-attr 'none'");
-      expect(policy).not.toContain("'unsafe-inline' 'unsafe-eval'");
-      const scripts = policy.split("; ").find((part) => part.startsWith("script-src "))!;
-      expect(scripts).not.toContain("https://*.lovable.app");
-      expect(scripts).not.toContain("https://cdn.gpteng.co");
-      // The edge injects its challenge and Access login page as scripts; a CSP
-      // that refuses them leaves the visitor on an unresolved challenge.
-      expect(scripts).toContain("https://challenges.cloudflare.com");
-      expect(scripts).toContain("https://*.cloudflareaccess.com");
-      expect(response.headers.get("cache-control")).toBe("no-store");
-    } finally {
-      vi.unstubAllEnvs();
-    }
+  it("enforces nonce-based inline scripts by default", () => {
+    const nonce = createCspNonce();
+    const response = secureResponse(
+      new Response("<html></html>", { headers: { "content-type": "text/html" } }),
+      new Request("https://jogomanager.com/auth"),
+      nonce,
+    );
+    const policy = response.headers.get("content-security-policy")!;
+    expect(policy).toContain(`'nonce-${nonce}'`);
+    expect(policy).toContain("'wasm-unsafe-eval'");
+    expect(policy).toContain("script-src-attr 'none'");
+    expect(policy).not.toContain("'unsafe-inline' 'unsafe-eval'");
+    const scripts = policy.split("; ").find((part) => part.startsWith("script-src "))!;
+    expect(scripts).not.toContain("https://*.lovable.app");
+    expect(scripts).not.toContain("https://cdn.gpteng.co");
+    // The edge injects its challenge and Access login page as scripts; a CSP
+    // that refuses them leaves the visitor on an unresolved challenge.
+    expect(scripts).toContain("https://challenges.cloudflare.com");
+    expect(scripts).toContain("https://*.cloudflareaccess.com");
+    expect(response.headers.get("cache-control")).toBe("no-store");
   });
 
-  it("keeps the legacy script policy when strict rollout has no server-issued nonce", () => {
-    vi.stubEnv("CSP_ENFORCE_STRICT", "1");
-    try {
-      const response = secureResponse(
-        new Response("<html></html>", { headers: { "content-type": "text/html" } }),
-        new Request("https://jogomanager.com/"),
-      );
-      const policy = response.headers.get("content-security-policy")!;
-      expect(policy).toContain("'unsafe-inline' 'unsafe-eval'");
-      expect(policy).not.toContain("'nonce-");
-    } finally {
-      vi.unstubAllEnvs();
-    }
+  it.each([undefined, "malformed"])("fails closed without a valid nonce (%s)", (nonce) => {
+    const response = secureResponse(
+      new Response("<html></html>", { headers: { "content-type": "text/html" } }),
+      new Request("https://jogomanager.com/"),
+      nonce,
+    );
+    const policy = response.headers.get("content-security-policy")!;
+    const script = policy.split("; ").find((part) => part.startsWith("script-src "))!;
+    expect(script).not.toContain("'unsafe-inline'");
+    expect(script).not.toContain("'unsafe-eval'");
+    expect(script).not.toContain("'nonce-");
   });
 
   it("sets same-site resource policy and preserves popup-based OAuth/Stripe without COEP", () => {
@@ -242,7 +235,7 @@ describe("outer response protection", () => {
       expect(html).not.toContain("private details");
     }
   });
-  it("replaces an incoming nonce with a new server nonce and keeps the strict policy report-only", async () => {
+  it("replaces an incoming nonce and enforces the policy with the server nonce", async () => {
     deps.fetch.mockResolvedValue(
       new Response("<html></html>", { headers: { "content-type": "text/html" } }),
     );
@@ -255,11 +248,12 @@ describe("outer response protection", () => {
     const nonce = request.headers.get("x-manager-csp-nonce");
     expect(nonce).toMatch(/^[A-Za-z0-9+/]{32}$/);
     expect(nonce).not.toBe("attacker");
-    const report = response.headers.get("content-security-policy-report-only")!;
-    expect(report).toContain(`'nonce-${nonce}'`);
-    expect(report).toContain("'wasm-unsafe-eval'");
-    expect(report).not.toContain("'unsafe-eval'");
-    expect(report).not.toContain("'unsafe-inline' https://js.stripe.com");
+    const policy = response.headers.get("content-security-policy")!;
+    const script = policy.split("; ").find((part) => part.startsWith("script-src "))!;
+    expect(script).toContain(`'nonce-${nonce}'`);
+    expect(script).toContain("'wasm-unsafe-eval'");
+    expect(script).not.toContain("'unsafe-eval'");
+    expect(script).not.toContain("'unsafe-inline'");
     expect(createCspNonce()).not.toBe(nonce);
   });
   it("adds a same-site resource isolation policy to app responses without imposing COEP on OAuth or Stripe", () => {
@@ -291,9 +285,6 @@ describe("outer response protection", () => {
         expect(csp, `${path} ${name}`).toContain("manifest-src 'self'");
         expect(csp, `${path} ${name}`).toContain("object-src 'none'");
       }
-      // Existing SSR injects inline script blocks: migration to nonce enforcement
-      // must be staged and browser-tested rather than silently breaking auth/Stripe.
-      expect(response.headers.get("content-security-policy")).toContain("'unsafe-inline'");
     }
   });
 
