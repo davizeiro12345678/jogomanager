@@ -14,6 +14,7 @@ import { protectThreeSourceTags } from "./scripts/r3f-source-compat.ts";
 import { rapierWasmAsset } from "./scripts/rapier-wasm-asset.ts";
 import { bundleModuleAudit } from "./scripts/bundle-module-audit.ts";
 import { postfxLookupAssets } from "./scripts/postfx-lookup-assets.ts";
+import { localStudioQaTextures } from "./scripts/local-studio-qa-textures.ts";
 import { modulePreloadPlan } from "./scripts/module-preload-plan.ts";
 import { compactShaderSource } from "./scripts/compact-shader-source.ts";
 import { resolveBuildCommit } from "./src/lib/release-identity.ts";
@@ -170,6 +171,10 @@ const projectConfig = defineConfig({
     // excludes server environments so SSR retains the official initialization.
     plugins: [
       ...(enableMcpRouteGenerator ? [mcpPlugin()] : []),
+      ...(process.env["NODE_ENV"] !== "production" &&
+      process.env["PFM_LOCAL_STUDIO_FIXTURES"] === "1"
+        ? [localStudioQaTextures()]
+        : []),
       imagetools(),
       compactShaderSource(),
       postfxLookupAssets(),
