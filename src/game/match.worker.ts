@@ -10,6 +10,7 @@ import type { MatchSim } from "./sim";
 
 import type { RapierVisualPhysics } from "./rapier-ball-visual";
 import { isLiveTelemetryWorker } from "./snapshot-telemetry-flag";
+import { MATCH_WORKER_STARTUP_NAME, markMatchWorkerStartup } from "./match-worker-startup";
 import { visualBallFromCanonical, type VisualBallState } from "./visual-ball";
 import { initializeMatchExecution } from "./match-execution";
 import { LiveSnapshotEncoder } from "./live-transport";
@@ -75,6 +76,7 @@ const telemetryReady = isLiveTelemetryWorker((self as unknown as { name?: unknow
       })
   : null;
 let telemetryMarkCount = 0;
+const startupTrace = (self as unknown as { name?: unknown }).name === MATCH_WORKER_STARTUP_NAME;
 
 function post(message: unknown) {
   if (telemetryModule && snapshotTelemetry && telemetryModule.isLiveSnapshotResponse(message)) {
@@ -247,13 +249,16 @@ async function startLive(message: Extract<LiveWorkerRequest, { type: "startLive"
   // Load the full deterministic simulator only when the worker receives a
   // start command. Lobby/worker bootstrap no longer pays for all football AI,
   // physics and rule modules before it actually needs them.
+  markMatchWorkerStartup(startupTrace, "sim-import-start");
   const { MatchSim } = await import("./sim");
+  markMatchWorkerStartup(startupTrace, "sim-imported");
   live = new MatchSim(message.home, message.away, message.seed, {
     rulesRevision: message.rulesRevision,
     contactPhysicsRevision: message.contactPhysicsRevision,
     knockout: message.knockout,
     weather: message.weather,
   });
+  markMatchWorkerStartup(startupTrace, "sim-constructed");
   paused = false;
   speed = 1;
   sequence = 0;
@@ -265,7 +270,9 @@ async function startLive(message: Extract<LiveWorkerRequest, { type: "startLive"
   checkpointAt = 0;
   recoveryDirty = true;
   recoveryTicks = [];
+  markMatchWorkerStartup(startupTrace, "execution-start");
   await initializeMatchExecution(target);
+  markMatchWorkerStartup(startupTrace, "execution-ready");
   if (target !== live || epoch !== liveEpoch) {
     target.dispose();
     return;
@@ -274,11 +281,14 @@ async function startLive(message: Extract<LiveWorkerRequest, { type: "startLive"
     latestVisualBall = visualBallFromCanonical(target.physicsBallState());
   } else void attachVisualFallback(target, epoch);
   publishSnapshot();
+  markMatchWorkerStartup(startupTrace, "first-snapshot-published");
   ensureTimer();
   post({ id: message.id, ok: true, type: "ready" });
+  markMatchWorkerStartup(startupTrace, "ready-posted");
 }
 
 async function handleMessage(message: LiveWorkerRequest) {
+  if (message.type === "startLive") markMatchWorkerStartup(startupTrace, "start-dequeued");
   if (telemetryReady) await telemetryReady;
   // Admission can precede execution by optional WASM initialization. Expired
   // controls are refused before changing the match or its recovery journal.
@@ -464,6 +474,7 @@ function admitMessage(message: unknown) {
   }
   // `startLive` aguarda o WASM. A fila evita que pause, velocidade ou troca
   // de atleta ultrapassem essa inicialização e produzam snapshots fora de ordem.
+  if (message.type === "startLive") markMatchWorkerStartup(startupTrace, "start-admitted");
   const accepted = commandQueue.enqueue(
     () => handleMessage(message),
     (error) => {
@@ -510,3 +521,4 @@ self.onmessage = (event: MessageEvent<unknown>) => {
   if (!isTrustedWorkerSender(event)) return;
   admitMessage(event.data);
 };
+markMatchWorkerStartup(startupTrace, "receiver-ready");

@@ -79,6 +79,38 @@ afterEach(() => {
 });
 
 describe("live match worker lifecycle", () => {
+  it.each([false, true])(
+    "records opt-in client milestones without changing the watchdog (%s)",
+    async (ready) => {
+      vi.stubGlobal("location", { search: "?matchWorkerStartup=1" });
+      const mark = vi.spyOn(performance, "mark");
+      try {
+        const { controller, worker } = createController(ready);
+        expect(worker.options?.name).toBe("stadium-live-match-startup");
+        await vi.advanceTimersByTimeAsync(14_999);
+        expect(controller.isWorker).toBe(true);
+        await vi.advanceTimersByTimeAsync(1);
+        expect(controller.isWorker).toBe(ready);
+        expect(
+          mark.mock.calls
+            .map(([name]) => name)
+            .filter((name) => name.startsWith("pfm-match-worker-startup:")),
+        ).toEqual([
+          "pfm-match-worker-startup:client-bootstrap-start",
+          "pfm-match-worker-startup:client-bootstrap-finished",
+          "pfm-match-worker-startup:client-worker-create",
+          "pfm-match-worker-startup:client-start-dispatched",
+          ready
+            ? "pfm-match-worker-startup:client-ready-received"
+            : "pfm-match-worker-startup:client-timeout",
+        ]);
+      } finally {
+        mark.mockRestore();
+        performance.clearMarks();
+      }
+    },
+  );
+
   it.each([true, false])(
     "keeps selected rules in bootstrap and worker=%s execution",
     async (useWorker) => {
