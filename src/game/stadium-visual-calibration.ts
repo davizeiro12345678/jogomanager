@@ -33,3 +33,25 @@ export function turfOptics(wet: number) {
   const w = Math.max(0, Math.min(1, Number.isFinite(wet) ? wet : 0));
   return { environment: 0.24 + w * 0.27, roughness: 0.96 - w * 0.17 };
 }
+
+/** Keep recognizable home/away sections in the distant crowd atlas without
+ * painting perfectly vertical color boundaries through every row. */
+export function crowdBackdropShirt(
+  row: number,
+  col: number,
+  columns: number,
+  homeColor: string,
+  awayColor: string,
+  neutral: readonly string[],
+) {
+  const sector = (col + 0.5) / columns;
+  const rowKey = Math.imul(row + 1, 0x85ebca77);
+  const seatKey = rowKey ^ Math.imul(col + 1, 0x9e3779b1);
+  const edgeOffset = (mix(rowKey ^ 0x16c2f8b9) - 0.5) * 0.036;
+  const home = Math.max(0, Math.min(1, (0.34 + edgeOffset - sector) / 0.08));
+  const away = Math.max(0, Math.min(1, (sector - 0.78 + edgeOffset) / 0.08));
+  const draw = mix(seatKey ^ 0x4bf725a1);
+  if (draw < home * 0.82) return homeColor;
+  if (draw < away * 0.82) return awayColor;
+  return neutral[Math.floor(mix(seatKey ^ 0x35a4f123) * neutral.length)]!;
+}

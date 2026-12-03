@@ -1,4 +1,5 @@
 import { crowdBackdropRing } from "@/game/crowd-backdrop-geometry";
+import { crowdBackdropShirt } from "@/game/stadium-visual-calibration";
 import type { SimView } from "@/game/sim-contracts";
 import { FIELD_X, FIELD_Z } from "@/game/sim-rules";
 import { useFrame } from "@react-three/fiber";
@@ -94,13 +95,7 @@ function crowdBackdropTexture(homeColor: string, awayColor: string, occupancy: n
     for (let col = 0; col < columns; col++) {
       if (random() > occupancy || col % 29 < 2) continue;
       const x = 3 + col * 12 + random() * 2;
-      const sector = col / columns;
-      const shirt =
-        sector < 0.3
-          ? homeColor
-          : sector > 0.82
-            ? awayColor
-            : neutral[(row * 3 + col) % neutral.length]!;
+      const shirt = crowdBackdropShirt(row, col, columns, homeColor, awayColor, neutral);
       const height = 7 + random() * 5;
       const shoulder = 7 + random() * 2;
       // Shoulder slope, neck, arms and occlusion replace the rectangular
