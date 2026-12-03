@@ -35,3 +35,26 @@ test("native renderer flags are platform appropriate", () => {
   assert.ok(!linux.args.includes("--use-angle=d3d11"));
   assert.ok(windows.args.includes("--use-angle=d3d11"));
 });
+
+
+test("selects the verified NVIDIA Vulkan path only for native Windows evidence", () => {
+  const native = chromiumLaunchOptions({
+    native: true,
+    platform: "win32",
+    env: { REALISM_ANGLE: "vulkan" },
+  });
+  assert.ok(native.args.includes("--use-angle=vulkan"));
+  assert.ok(!native.args.includes("--use-angle=d3d11"));
+  const invalid = chromiumLaunchOptions({
+    native: true,
+    platform: "win32",
+    env: { REALISM_ANGLE: "vulkan --no-sandbox" },
+  });
+  assert.ok(invalid.args.includes("--use-angle=d3d11"));
+  const linux = chromiumLaunchOptions({
+    native: true,
+    platform: "linux",
+    env: { REALISM_ANGLE: "vulkan" },
+  });
+  assert.ok(!linux.args.some((flag) => flag.startsWith("--use-angle=")));
+});

@@ -12,9 +12,16 @@ export function chromiumLaunchOptions({
   native = false,
 } = {}) {
   const executablePath = env.PLAYWRIGHT_CHROMIUM_EXECUTABLE?.trim();
+  // Hybrid laptops may route D3D11 to integrated graphics even with a
+  // discrete GPU installed. Allow explicitly selected, known ANGLE backends
+  // for reproducible native-GPU evidence without changing OS graphics settings.
+  const requestedAngle = env.REALISM_ANGLE?.trim();
+  const angle = ["d3d11", "d3d12", "gl", "vulkan"].includes(requestedAngle)
+    ? requestedAngle
+    : "d3d11";
   const args = native
     ? [
-        ...(platform === "win32" ? ["--use-angle=d3d11"] : []),
+        ...(platform === "win32" ? [`--use-angle=${angle}`] : []),
         "--enable-gpu",
         "--ignore-gpu-blocklist",
         "--disable-software-rasterizer",

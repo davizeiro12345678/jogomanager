@@ -14,13 +14,13 @@ const clamp = (n: number, lo: number, hi: number) =>
 export type ShotTechnique = "shotPower" | "shot" | "shotPlaced" | "chip" | "volley" | "bicycle";
 
 export interface ShotProfile {
-  power: number;
-  spin: number;
+  readonly power: number;
+  readonly spin: number;
   /** Extra arrival height (m) relative to the decided target. */
-  loft: number;
+  readonly loft: number;
 }
 
-const SHOT_PROFILES: Record<ShotTechnique, ShotProfile> = {
+const SHOT_PROFILES: Readonly<Record<ShotTechnique, ShotProfile>> = {
   shotPower: { power: 1.12, spin: 0.55, loft: 0 },
   shot: { power: 1, spin: 1, loft: 0 },
   shotPlaced: { power: 0.82, spin: 1.7, loft: 0 },
@@ -28,7 +28,9 @@ const SHOT_PROFILES: Record<ShotTechnique, ShotProfile> = {
   volley: { power: 1.08, spin: 0.7, loft: 0.15 },
   bicycle: { power: 0.9, spin: 0.5, loft: 0.3 },
 };
+for (const profile of Object.values(SHOT_PROFILES)) Object.freeze(profile);
 
+/** Return a shared, immutable authored profile; neither half can poison it. */
 export function shotProfile(technique: ShotTechnique): ShotProfile {
   return SHOT_PROFILES[technique];
 }
@@ -105,11 +107,17 @@ export function tackleDeflection(
   attackDirection: number,
   slide: boolean,
 ) {
-  const reach = Math.hypot(contactX, contactZ);
-  const speed = (slide ? 5.2 : 3.2) + Math.min(1.2, challengeSpeed * 0.14);
+  // A non-finite source must not propagate NaNs into the authoritative
+  // ball state and every replay checkpoint. Valid positive speeds are
+  // preserved, while corrupted/negative inputs fail closed.
+  const x = Number.isFinite(contactX) ? contactX : 0;
+  const z = Number.isFinite(contactZ) ? contactZ : 0;
+  const reach = Math.hypot(x, z);
+  const speed = (slide ? 5.2 : 3.2) + Math.min(1.2, clamp(challengeSpeed, 0, 60) * 0.14);
+  const forward = Number.isFinite(attackDirection) && attackDirection < 0 ? -1 : 1;
   return {
-    vx: reach > 0.01 ? (contactX / reach) * speed : attackDirection * speed,
-    vz: reach > 0.01 ? (contactZ / reach) * speed : 0,
+    vx: reach > 0.01 ? (x / reach) * speed : forward * speed,
+    vz: reach > 0.01 ? (z / reach) * speed : 0,
     vy: slide ? 1.15 : 0.3,
     beforeTrap: slide ? 0.16 : 0.12,
   };

@@ -26,7 +26,13 @@ import type { Quality } from "../Stadium3D";
 import { ArenaArchitecture } from "./ArenaArchitecture";
 import { CrowdLod } from "./CrowdLod";
 import { StaticBatch } from "./StaticBatch";
-import { concreteAlbedo, concreteRoughness, seatsTexture } from "./textures/concrete";
+import {
+  concreteAlbedo,
+  concreteRoughness,
+  retainSeatsTexture,
+  seatsTexture,
+} from "./textures/concrete";
+import { STADIUM_SEATS_PER_TILE } from "@/game/stadium-seat-palette";
 import { Banners, CrowdBackdrop, CrowdFlags } from "./StadiumCrowdDecor";
 import { StadiumRoof } from "./StadiumRoof";
 
@@ -205,8 +211,10 @@ function Tiers({
   );
   useEffect(() => () => chairFront.dispose(), [chairFront]);
 
+  const seatTexture = useMemo(() => seatsTexture(homeColor, awayColor), [homeColor, awayColor]);
+  useEffect(() => retainSeatsTexture(seatTexture), [seatTexture]);
   const seatMat = useMemo(() => {
-    const t = seatsTexture(homeColor, awayColor);
+    const t = seatTexture;
     const m = physical
       ? new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 0.82 })
       : new THREE.MeshLambertMaterial({ color: "#ffffff" });
@@ -215,19 +223,19 @@ function Tiers({
       c.needsUpdate = true;
       // A dedicated single-row atlas gives ~55cm chairs on this 1.2m riser.
       // Its horizontal repeat is derived from metres, never from tier count.
-      c.repeat.set(lenX / (8 * 0.55), 1);
+      c.repeat.set(lenX / (STADIUM_SEATS_PER_TILE * 0.55), 1);
       m.map = c;
     } else {
       m.color = new THREE.Color(homeColor);
     }
     return m;
-  }, [homeColor, awayColor, lenX, physical]);
+  }, [homeColor, lenX, physical, seatTexture]);
   const seatMatSide = useMemo(() => {
     const c = seatMat.clone();
     if (c.map) {
       const t = c.map.clone();
       t.needsUpdate = true;
-      t.repeat.set(lenZ / (8 * 0.55), 1);
+      t.repeat.set(lenZ / (STADIUM_SEATS_PER_TILE * 0.55), 1);
       c.map = t;
     }
     return c;
