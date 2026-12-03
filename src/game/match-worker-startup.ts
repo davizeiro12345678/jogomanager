@@ -1,6 +1,12 @@
 export const MATCH_WORKER_STARTUP_NAME = "stadium-live-match-startup";
 
 type StartupStage =
+  | "quick-entry-requested"
+  | "quick-page-ready"
+  | "quick-world-ready"
+  | "quick-style-ready"
+  | "quick-style-failed"
+  | "quick-entry-ready"
   | "client-bootstrap-start"
   | "client-bootstrap-finished"
   | "client-worker-create"

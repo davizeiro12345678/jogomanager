@@ -99,7 +99,8 @@ export function framingFor(id: ShotId, c: ShotContext, t: number): Framing {
       return {
         px: bx * 0.7,
         py: 3.2,
-        pz: FIELD_Z + 9,
+        // In front of the +4.4m press line, +4.8m dugout and +7m front crowd row.
+        pz: FIELD_Z + 4.2,
         lx: bx,
         ly: 1.2 + c.height * 0.4,
         lz: bz,

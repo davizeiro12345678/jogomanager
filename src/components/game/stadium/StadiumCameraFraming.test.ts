@@ -55,3 +55,28 @@ it.each([-1, 1])("keeps the sideline lens at the field side of the dugout (%i)",
   expect(side * shot.pz).toBeLessThan(dugoutFront);
   expect(shot.lz).toBe(bz);
 });
+
+it.each([-28, 0, 28])("keeps the low rail view pitch-side of the front row (ball z=%i)", (bz) => {
+  const shot = framingFor(
+    "lowline",
+    {
+      bx: 16,
+      bz,
+      speed: 0,
+      height: 0,
+      attackDir: 1,
+      pulse: 0,
+      nearGoal: 0,
+      holder: null,
+      heading: 0,
+      focusX: null,
+      focusZ: null,
+    },
+    0,
+  );
+  expect(shot.pz).toBeGreaterThan(FIELD_Z + 3.5); // separate from the sideline lens
+  expect(shot.pz).toBeLessThan(FIELD_Z + 4.4); // pitch-side of photographers and stands
+  expect(shot.py).toBe(3.2);
+  expect(shot.fov).toBe(40);
+  expect(shot.lz).toBe(bz);
+});

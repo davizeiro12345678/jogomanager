@@ -6,25 +6,48 @@ import appCss from "../styles.css?url";
  * so every game page linked a missing stylesheet and painted unstyled. */
 export const GAME_STYLESHEET_URL = appCss;
 
-let pending: Promise<void> | undefined;
+let pending: Promise<boolean> | undefined;
 
-/** Adds the full game stylesheet on lightweight pages and waits until it applies. */
-export function ensureGameStylesheet(): Promise<void> {
-  if (typeof document === "undefined") return Promise.resolve();
-  return (pending ??= new Promise<void>((resolve) => {
-    const existing = Array.from(
-      document.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]'),
-    ).find((link) => link.getAttribute("href") === GAME_STYLESHEET_URL);
-    if (existing) {
-      resolve();
-      return;
-    }
-    const link = document.createElement("link");
-    link.rel = "stylesheet";
-    link.href = GAME_STYLESHEET_URL;
-    // A failed stylesheet must not block the match; it still plays unstyled.
-    link.onload = () => resolve();
-    link.onerror = () => resolve();
-    document.head.appendChild(link);
-  }));
+/** Adds the full game stylesheet on lightweight pages, with one bounded retry. */
+export function ensureGameStylesheet(): Promise<boolean> {
+  if (typeof document === "undefined") return Promise.resolve(true);
+  if (pending) return pending;
+  if (
+    Array.from(document.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]')).some(
+      (link) => link.getAttribute("href") === GAME_STYLESHEET_URL,
+    )
+  ) {
+    return (pending = Promise.resolve(true));
+  }
+
+  const request = new Promise<boolean>((resolve) => {
+    const append = (retry: boolean) => {
+      const link = document.createElement("link");
+      link.rel = "stylesheet";
+      link.href = GAME_STYLESHEET_URL;
+      const clearHandlers = () => {
+        link.onload = null;
+        link.onerror = null;
+      };
+      link.onload = () => {
+        clearHandlers();
+        resolve(true);
+      };
+      link.onerror = () => {
+        clearHandlers();
+        link.remove();
+        if (retry) {
+          append(false);
+          return;
+        }
+        // Keep the match playable and let a future entry retry the asset.
+        pending = undefined;
+        resolve(false);
+      };
+      document.head.appendChild(link);
+    };
+    append(true);
+  });
+  pending = request;
+  return request;
 }

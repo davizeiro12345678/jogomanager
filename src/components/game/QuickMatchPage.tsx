@@ -1,6 +1,15 @@
 import { Link } from "@tanstack/react-router";
 import { Play, Shuffle } from "lucide-react";
-import { lazy, memo, Suspense, useEffect, useId, useRef, useState } from "react";
+import {
+  lazy,
+  memo,
+  Suspense,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 
 import AccessibilitySettings from "@/components/accessibility/AccessibilitySettings";
 import { Crest } from "@/components/game/Crest";
@@ -27,9 +36,14 @@ import { existingCareerAnalyticsId } from "@/lib/career-analytics-id";
 const QuickLive = lazy(loadQuickLive);
 const preloadQuickLive = () => loadQuickLive().catch(() => undefined);
 const DIFFS: Difficulty[] = ["facil", "normal", "dificil"];
+// Keep the native action disabled during SSR and until its event handlers exist.
+const subscribeHydration = () => () => {};
+const serverHydrated = () => false;
+const clientHydrated = () => true;
 
 export function QuickMatchPage() {
   const { t, lang } = useT();
+  const hydrated = useSyncExternalStore(subscribeHydration, clientHydrated, serverHydrated);
   const [leagueId, setLeagueId] = useState(DEFAULT_QUICK_MATCH_LEAGUE.id);
   const [league, setLeague] = useState<League>(DEFAULT_QUICK_MATCH_LEAGUE);
   const [myClub, setMyClub] = useState(DEFAULT_QUICK_MATCH_LEAGUE.clubs[0]!.id);
@@ -258,7 +272,8 @@ export function QuickMatchPage() {
             }}
             onPointerEnter={preloadQuickLive}
             onFocus={preloadQuickLive}
-            disabled={catalogLoading || myClub === oppClub}
+            disabled={!hydrated || catalogLoading || myClub === oppClub}
+            aria-busy={!hydrated}
             className="flex min-h-12 items-center justify-center gap-2 rounded-lg bg-primary px-6 py-2 font-display text-base uppercase tracking-wide text-primary-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-40 sm:ms-auto"
           >
             <Play size={17} aria-hidden="true" /> {t("quick.start")}

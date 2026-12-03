@@ -33,7 +33,8 @@ const COMMON_CSP = [
   "script-src-attr 'none'",
   "manifest-src 'self'",
   "form-action 'self' https://*.stripe.com",
-  "frame-ancestors 'self' https://*.lovable.app https://*.lovable.dev https://lovable.dev",
+  // Apply to the whole SPA shell: a public entry can navigate into a private screen.
+  "frame-ancestors 'self'",
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "font-src 'self' data: https://fonts.gstatic.com",
   "img-src 'self' data: blob: https:",
@@ -67,6 +68,8 @@ export function secureResponse(response: Response, request: Request, nonce?: str
   if (url.protocol === "https:")
     headers.set("strict-transport-security", "max-age=63072000; includeSubDomains; preload");
   if (contentType.includes("text/html")) {
+    // Keep older clients aligned with the enforced CSP, not a separate edge policy.
+    headers.set("x-frame-options", "SAMEORIGIN");
     // Only turn on enforcement with a server-issued nonce; never trust client
     // headers. Monitor in production until Stripe/OAuth and 3D are verified.
     const enforceStrict = Boolean(nonce) && strictCspEnabled();

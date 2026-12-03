@@ -24,6 +24,29 @@ describe("outer response protection", () => {
     }
   });
 
+  it("limits all HTML entry points to same-origin framing without blocking outgoing Stripe frames", () => {
+    // A public SPA entry can navigate to account screens without a new HTML response.
+    for (const path of ["/", "/partida-rapida", "/auth", "/compras", "/checkout/return"]) {
+      const response = secureResponse(
+        new Response("<html></html>", {
+          headers: { "content-type": "text/html", "x-frame-options": "ALLOWALL" },
+        }),
+        new Request(`https://jogomanager.com${path}`),
+        createCspNonce(),
+      );
+      expect(response.headers.get("x-frame-options")).toBe("SAMEORIGIN");
+      for (const name of ["content-security-policy", "content-security-policy-report-only"]) {
+        const directives = response.headers.get(name)!.split("; ");
+        expect(directives.filter((part) => part.startsWith("frame-ancestors "))).toEqual([
+          "frame-ancestors 'self'",
+        ]);
+        expect(directives.find((part) => part.startsWith("frame-src "))).toContain(
+          "https://checkout.stripe.com",
+        );
+      }
+    }
+  });
+
   it("enforces nonce-only script execution when the staging strict-CSP flag is enabled", () => {
     vi.stubEnv("CSP_ENFORCE_STRICT", "1");
     try {

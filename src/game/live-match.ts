@@ -311,6 +311,63 @@ export function snapshotMatchPacket(
   };
 }
 
+/**
+ * A dead-ball setup replaces the old scene composition. Blending across that
+ * boundary makes immobile athletes skate and can move the ball through them.
+ * Use fields already sent in compact snapshots; event history is optional.
+ */
+function beginsStagedRestart(
+  next: LiveSnapshot,
+  previous: WorkerMatchView,
+  previousTargets: Float64Array,
+) {
+  const ball = next.ball;
+  if (next.finished || ball.height > 0.24 || Math.hypot(ball.vx, ball.vz) > 0.25) return false;
+  if (
+    next.stats.home.corners > previous.stats.home.corners ||
+    next.stats.away.corners > previous.stats.away.corners
+  ) {
+    return true;
+  }
+  for (const player of next.players) {
+    const action = player.action;
+    if (
+      player.sentOff ||
+      player.actionT <= 0 ||
+      (action !== "freeKick" &&
+        action !== "throwIn" &&
+        action !== "penalty" &&
+        action !== "goalKick" &&
+        action !== "distribute") ||
+      (player.x - ball.x) ** 2 + (player.z - ball.z) ** 2 > 4
+    ) {
+      continue;
+    }
+    const index = previous.players.findIndex((item) => item.id === player.id);
+    if (index < 0) continue;
+    const last = previous.players[index]!;
+    // Quantized compact action timers can vary by a few milliseconds.
+    if (last.action === action && player.actionT <= last.actionT + 0.1) continue;
+    if (action === "goalKick" || action === "distribute") {
+      // Collection from live play can use the same animation. Only a keeper
+      // actually staged onto a stationary goal-kick spot should force a cut.
+      const dx = player.x - previousTargets[index * 4 + 2]!;
+      const dz = player.z - previousTargets[index * 4 + 3]!;
+      if (
+        player.pos !== "GK" ||
+        ball.holder !== player.id ||
+        Math.abs(ball.x) < 42 ||
+        Math.abs(ball.z) > 9.2 ||
+        dx * dx + dz * dz < 4
+      ) {
+        continue;
+      }
+    }
+    return true;
+  }
+  return false;
+}
+
 export class WorkerMatchView implements MatchRuntime {
   time = 0;
   clock = "0'";
@@ -330,6 +387,7 @@ export class WorkerMatchView implements MatchRuntime {
   subsUsed: Record<Side, number> = { home: 0, away: 0 };
   finished = false;
   eventSeq = 0;
+  restartCameraCut = 0;
   private ratings: PlayerRating[] = [];
   // x/z at receipt and x/z at target, reused until the roster size changes.
   private positions = new Float64Array(0);
@@ -389,7 +447,10 @@ export class WorkerMatchView implements MatchRuntime {
       next.stats.away.goals > this.stats.away.goals ||
       (next.phase !== this.phase &&
         (next.phase === "second" || next.phase === "et1" || next.phase === "et2"));
-    const snapBall = firstSnapshot || kickoff;
+    const stagedRestart =
+      !firstSnapshot && !kickoff && beginsStagedRestart(next, this, this.positions);
+    if (stagedRestart) this.restartCameraCut += 1;
+    const snapBall = firstSnapshot || kickoff || stagedRestart;
     const kickoffTaker = kickoff ? next.ball.holder : null;
     const previousPlayers = this.players;
     const nextPlayers = next.players;
@@ -402,7 +463,7 @@ export class WorkerMatchView implements MatchRuntime {
     if (rosterChanged) {
       this.players = nextPlayers.map((target, index) => {
         const previous =
-          target.id === kickoffTaker
+          stagedRestart || target.id === kickoffTaker
             ? undefined
             : previousPlayers.find((player) => player.id === target.id);
         const offset = index * 4;
@@ -416,9 +477,9 @@ export class WorkerMatchView implements MatchRuntime {
       for (let index = 0; index < nextPlayers.length; index += 1) {
         const target = nextPlayers[index]!;
         const current = previousPlayers[index]!;
-        const isKickoffTaker = target.id === kickoffTaker;
-        const x = isKickoffTaker ? target.x : current.x;
-        const z = isKickoffTaker ? target.z : current.z;
+        const snapPlayer = stagedRestart || target.id === kickoffTaker;
+        const x = snapPlayer ? target.x : current.x;
+        const z = snapPlayer ? target.z : current.z;
         const offset = index * 4;
         positions[offset] = x;
         positions[offset + 1] = z;

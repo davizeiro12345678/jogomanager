@@ -116,6 +116,12 @@ export default function QuickLive({
   const paused = pausedManually || overlayPausesMatch;
   const { narrating, setNarrating, caption, narratorRef } = useMatchNarration(sim, paused);
   const toolsTrigger = useRef<HTMLButtonElement>(null);
+  const eventFeedClose = useRef<HTMLButtonElement>(null);
+  // Opening the feed hides the Tools button that had focus. Move focus to
+  // the new panel so keyboard and screen-reader users do not fall back to body.
+  useLayoutEffect(() => {
+    if (showEvents) eventFeedClose.current?.focus({ preventScroll: true });
+  }, [showEvents]);
   const matchHeading = useRef<HTMLHeadingElement>(null);
   useLayoutEffect(() => {
     window.scrollTo({ top: 0, behavior: "instant" });
@@ -341,6 +347,7 @@ export default function QuickLive({
           <div className="match-quick-tools-heading">
             <strong>{t("match.events")}</strong>
             <button
+              ref={eventFeedClose}
               type="button"
               aria-label={t("common.close")}
               onClick={() => {
