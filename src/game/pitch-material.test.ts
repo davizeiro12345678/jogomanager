@@ -233,3 +233,42 @@ it.each([NaN, Infinity, -Infinity])(
     map.dispose();
   },
 );
+
+it("merges the broadcast grass response and soft architectural shade only in WebGL", () => {
+  const fallback = {
+    albedo: null,
+    roughness: null,
+    normal: null,
+    normalScale: new THREE.Vector2(),
+    markings: null,
+    wear: null,
+    wearOpacity: 0,
+    tint: new THREE.Color("white"),
+    wet: 0,
+    high: false,
+  };
+  const broadcastSurface = {
+    fieldHalf: [57.5, 39] as const,
+    shade: { edgeX: 45, edgeZ: 25, sideX: 1, sideZ: 1, strength: 0.36 },
+  };
+  const material = createPitchSurfaceMaterial({ ...fallback, broadcastSurface });
+  const plain = createPitchSurfaceMaterial(fallback);
+  const native = createPitchSurfaceMaterial({ ...fallback, broadcastSurface, mergeLayers: false });
+  expect(material.customProgramCacheKey()).not.toBe(plain.customProgramCacheKey());
+  expect(native.onBeforeCompile).toBe(THREE.Material.prototype.onBeforeCompile);
+  const lib = THREE.ShaderLib.physical;
+  const shader = {
+    uniforms: { ...lib.uniforms },
+    vertexShader: lib.vertexShader,
+    fragmentShader: lib.fragmentShader,
+  };
+  material.onBeforeCompile(
+    shader as Parameters<typeof material.onBeforeCompile>[0],
+    {} as THREE.WebGLRenderer,
+  );
+  expect(shader.fragmentShader).toContain("cameraPosition.xz - groundXZ");
+  expect(shader.fragmentShader).toContain("outgoingLight *= mix");
+  expect(material.transparent).toBe(false);
+  expect(material.depthWrite).toBe(true);
+  [material, plain, native].forEach((entry) => entry.dispose());
+});

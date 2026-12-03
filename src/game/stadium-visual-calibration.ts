@@ -20,13 +20,13 @@ export function crowdSeatVariation(seat: number, row: number, side: number, stan
 export function broadcastFraming(bx: number, bz: number, nearGoal: number, height: number) {
   const close = Math.max(0, Math.min(1, nearGoal));
   return {
-    px: bx * 0.62,
-    py: 37 - close * 5,
-    pz: 68 - close * 7,
-    lx: bx * 0.78,
+    px: bx * 0.8,
+    py: 29 - close * 4,
+    pz: 60 - close * 6,
+    lx: bx * 0.86,
     ly: 1.1 + Math.min(2.4, Math.max(0, height) * 0.5),
-    lz: bz * 0.74,
-    fov: 45 - close * 4,
+    lz: bz * 0.83,
+    fov: 40 - close * 3,
   };
 }
 export function turfOptics(wet: number) {

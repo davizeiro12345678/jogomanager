@@ -200,6 +200,18 @@ export function StadiumScene({
         sim={sim}
         wet={look.wet}
         mow={look.mow}
+        lightVector={lighting.keyPosition}
+        standRings={budget.propRings}
+        shadeStrength={
+          (shadows && budget.shadows) ||
+          time === "noite" ||
+          look.weather === "chuva" ||
+          look.weather === "neve"
+            ? 0
+            : time === "entardecer"
+              ? 0.48
+              : 0.36
+        }
         webgl2={backend === "webgl2"}
       />
       {/* Marcas localizadas de chute e escorregão em uma única malha. */}

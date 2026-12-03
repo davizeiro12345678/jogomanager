@@ -2,6 +2,7 @@ import {
   useQualityPressure,
   useRuntimeSceneBudget,
 } from "@/components/game/runtime-budget-context";
+import { roofPitchShade } from "@/game/broadcast-surface";
 import { createGrassBladeMaterial } from "@/game/grass-material";
 import { createPitchSurfaceMaterial } from "@/game/pitch-material";
 import { resolveRuntimeSceneBudget } from "@/game/runtime-scene-budget";
@@ -151,12 +152,18 @@ export function Pitch({
   wet,
   mow,
   webgl2,
+  lightVector,
+  standRings,
+  shadeStrength,
 }: {
   quality: Quality;
   sim: SimView;
   wet: number;
   mow: MowPattern;
   webgl2: boolean;
+  lightVector: readonly [number, number, number];
+  standRings: number;
+  shadeStrength: number;
 }) {
   const textureRevision = useKtx2Revision();
   const compressed = quality === "alta";
@@ -201,6 +208,7 @@ export function Pitch({
   // uma camada de lama em uma partida seca vista da transmissão.
   const wearOpacity = 0.018 + vis.grassWear * 0.17;
   const markings = useMemo(pitchLinesTexture, []);
+  const [lx, ly, lz] = lightVector;
   const surface = useMemo(
     () =>
       createPitchSurfaceMaterial({
@@ -216,6 +224,14 @@ export function Pitch({
         wet,
         high: quality === "alta",
         mergeLayers: webgl2,
+        ...(webgl2 && quality !== "baixa"
+          ? {
+              broadcastSurface: {
+                fieldHalf: [FIELD_X + 5, FIELD_Z + 5] as const,
+                shade: roofPitchShade([lx, ly, lz], [FIELD_X, FIELD_Z], standRings, shadeStrength),
+              },
+            }
+          : {}),
       }),
     [
       tex,
@@ -230,6 +246,11 @@ export function Pitch({
       wet,
       quality,
       webgl2,
+      lx,
+      ly,
+      lz,
+      standRings,
+      shadeStrength,
     ],
   );
   useEffect(() => () => surface.dispose(), [surface]);

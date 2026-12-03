@@ -19,7 +19,7 @@ describe("mobile broadcast shot roof clearance", () => {
     expect(avoidBroadcastRoofOcclusion("wide", original, 1440 / 900)).toBe(original);
     expect(avoidBroadcastRoofOcclusion("skycam", original, 390 / 844)).toBe(original);
     expect(avoidBroadcastRoofOcclusion("wide", original, Number.NaN)).toBe(original);
-    expect(original.pz).toBe(68);
+    expect(original.pz).toBe(60);
   });
 
   it("interpolates without a visible jump around landscape breakpoints", () => {

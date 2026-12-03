@@ -1,3 +1,4 @@
+import type { roofPitchShade } from "./broadcast-surface";
 import { turfOptics } from "./stadium-visual-calibration";
 import * as THREE from "three";
 
@@ -15,6 +16,10 @@ export type PitchSurfaceOptions = {
   high: boolean;
   /** Native WebGPU ignores GLSL onBeforeCompile; retain separate layers there. */
   mergeLayers?: boolean;
+  broadcastSurface?: {
+    fieldHalf: readonly [number, number];
+    shade: ReturnType<typeof roofPitchShade>;
+  };
 };
 
 /** Soil wear, paint and turf share one opaque, shadow-receiving surface.
@@ -24,6 +29,7 @@ export type PitchSurfaceOptions = {
 export function createPitchSurfaceMaterial(options: PitchSurfaceOptions) {
   const { albedo, roughness, normal, normalScale, markings, wear, wearOpacity, tint, high } =
     options;
+  const broadcast = options.broadcastSurface;
   const wet = THREE.MathUtils.clamp(Number.isFinite(options.wet) ? options.wet : 0, 0, 1);
   const optics = turfOptics(wet);
   const parameters: THREE.MeshStandardMaterialParameters = {
@@ -53,10 +59,22 @@ export function createPitchSurfaceMaterial(options: PitchSurfaceOptions) {
     pitchPaintColor: { value: new THREE.Color("#d7ddd2") },
     pitchDetailRoughness: { value: options.microRoughness ?? null },
     pitchWet: { value: wet },
+    pitchHalf: { value: new THREE.Vector2(...(broadcast?.fieldHalf ?? [1, 1])) },
+    pitchShade: {
+      value: broadcast
+        ? new THREE.Vector4(
+            broadcast.shade.edgeX,
+            broadcast.shade.edgeZ,
+            broadcast.shade.sideX,
+            broadcast.shade.sideZ,
+          )
+        : new THREE.Vector4(),
+    },
+    pitchShadeStrength: { value: broadcast?.shade.strength ?? 0 },
   };
   material.customProgramCacheKey = () =>
-    `match-pitch-layers-v7:${options.mergeLayers !== false}:${Boolean(wear)}:${Boolean(markings)}:${Boolean(options.microRoughness)}`;
-  if (options.mergeLayers !== false && (wear || markings || options.microRoughness))
+    `match-pitch-layers-v8:${options.mergeLayers !== false}:${Boolean(wear)}:${Boolean(markings)}:${Boolean(options.microRoughness)}:${Boolean(broadcast)}`;
+  if (options.mergeLayers !== false && (wear || markings || options.microRoughness || broadcast))
     material.onBeforeCompile = (shader) => {
       Object.assign(shader.uniforms, uniforms);
       shader.vertexShader = shader.vertexShader
@@ -69,11 +87,27 @@ export function createPitchSurfaceMaterial(options: PitchSurfaceOptions) {
         varying vec2 vPitchUv; uniform sampler2D pitchWear;
         uniform float pitchWearOpacity; uniform sampler2D pitchMarkings;
         uniform vec3 pitchPaintColor; uniform sampler2D pitchDetailRoughness;
-        uniform float pitchWet;`,
+        uniform float pitchWet;
+        ${broadcast ? "uniform vec2 pitchHalf; uniform vec4 pitchShade; uniform float pitchShadeStrength;" : ""}`,
         )
         .replace(
           "#include <map_fragment>",
           `#include <map_fragment>
+        ${
+          broadcast
+            ? `
+        // Wide, low-frequency variations survive downsampling and do not replace club mowing.
+        vec2 groundXZ = vec2(vPitchUv.x * 2.0 - 1.0, 1.0 - vPitchUv.y * 2.0) * pitchHalf;
+        float grassVariation = sin(groundXZ.x * 0.083 + groundXZ.y * 0.061)
+                             * sin(groundXZ.y * 0.18 - groundXZ.x * 0.052);
+        float eyeHeight = max(abs(cameraPosition.y), 0.2);
+        float grazing = 1.0 - eyeHeight / (eyeHeight + length(cameraPosition.xz - groundXZ));
+        diffuseColor.rgb *= vec3(0.84, 0.98, 0.86) * (0.97 + grassVariation * 0.075);
+        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.16, 1.12, 0.88),
+          grazing * grazing * mix(0.32, 0.12, pitchWet));
+        `
+            : ""
+        }
         ${options.microRoughness ? "vec2 pitchFibreUv = vPitchUv * vec2(48.0, 32.0); vec2 pitchFibreFootprint = fwidth(pitchFibreUv); float pitchFibreVisibility = 1.0 - smoothstep(0.025, 0.12, max(pitchFibreFootprint.x, pitchFibreFootprint.y)); float pitchFibreSample = texture2D(pitchDetailRoughness, pitchFibreUv).g; float pitchFibre = mix(0.5, pitchFibreSample, pitchFibreVisibility); diffuseColor.rgb *= mix(0.94, 1.06, pitchFibre);" : ""}
         ${
           wear
@@ -110,6 +144,21 @@ export function createPitchSurfaceMaterial(options: PitchSurfaceOptions) {
           material.clearcoat *= ${wear ? "mix(0.28, 0.9, clamp(soil.a * pitchWearOpacity * 2.0, 0.0, 1.0))" : "0.28"};
           ${markings ? "material.clearcoat *= 1.0 - pitchPaintCoverage * 0.45;" : ""}
           #endif`,
+        )
+        .replace(
+          "#include <opaque_fragment>",
+          `${
+            broadcast
+              ? `
+          // Cheap soft roof shadow for the shadowless tier; no additional draw or map.
+          float roofX = smoothstep(-2.0, 2.0, groundXZ.x * pitchShade.z - pitchShade.x);
+          float roofZ = smoothstep(-2.0, 2.0, groundXZ.y * pitchShade.w - pitchShade.y);
+          outgoingLight *= mix(vec3(1.0), vec3(0.37, 0.54, 0.73),
+            max(roofX, roofZ) * pitchShadeStrength);
+          `
+              : ""
+          }
+          #include <opaque_fragment>`,
         )
         .replace(
           "#include <normal_fragment_maps>",
