@@ -26,13 +26,15 @@ export function buildArenaArchitecture(rings: number, color: string, night: bool
     emissiveIntensity: night ? 0.3 : 0.03,
   });
   const parts: RigPart[] = [];
+  const cameraSideParts: RigPart[] = [];
   const box = (
     size: [number, number, number],
     position: [number, number, number],
     material: THREE.Material,
     rotation?: [number, number, number],
+    cameraSide = false,
   ) =>
-    parts.push(
+    (cameraSide ? cameraSideParts : parts).push(
       rigPart(new THREE.BoxGeometry(...size), material, {
         position,
         ...(rotation ? { rotation } : {}),
@@ -69,21 +71,41 @@ export function buildArenaArchitecture(rings: number, color: string, night: bool
     const roofY = 2 + rings * 1.45 + 7;
     const outer = 9 + rings * 1.5;
     // The roof edge has a recognisable continuous club-coloured fascia.
-    box([FIELD_X * 2 + 36, 0.36, 0.22], [0, roofY - 0.32, side * (FIELD_Z + outer - 2)], accent);
+    box(
+      [FIELD_X * 2 + 36, 0.36, 0.22],
+      [0, roofY - 0.32, side * (FIELD_Z + outer - 2)],
+      accent,
+      undefined,
+      side === 1,
+    );
     box([0.22, 0.36, FIELD_Z * 2 + 40], [side * (FIELD_X + outer - 2), roofY - 0.32, 0], accent);
     for (let i = -5; i <= 5; i++)
-      box([0.09, 0.12, 11.2], [i * 12, roofY - 0.48, side * (FIELD_Z + outer + 4)], metal);
+      box(
+        [0.09, 0.12, 11.2],
+        [i * 12, roofY - 0.48, side * (FIELD_Z + outer + 4)],
+        metal,
+        undefined,
+        side === 1,
+      );
     // Braced roof bays have depth when viewed from the pitch. All braces
     // remain in the existing metal batch; they need no lights or textures.
     for (let i = -5; i < 5; i++) {
       const center = i * 12 + 6;
       for (const diagonal of [-1, 1])
-        box([0.075, 0.075, 16.4], [center, roofY - 0.6, side * (FIELD_Z + outer + 4)], metal, [
-          0,
-          diagonal * 0.82,
-          0,
-        ]);
-      box([11.9, 0.09, 0.09], [center, roofY - 0.65, side * (FIELD_Z + outer - 1)], metal);
+        box(
+          [0.075, 0.075, 16.4],
+          [center, roofY - 0.6, side * (FIELD_Z + outer + 4)],
+          metal,
+          [0, diagonal * 0.82, 0],
+          side === 1,
+        );
+      box(
+        [11.9, 0.09, 0.09],
+        [center, roofY - 0.65, side * (FIELD_Z + outer - 1)],
+        metal,
+        undefined,
+        side === 1,
+      );
     }
     // Inner guardrails, fascia and circulation portals give the concrete
     // bowl a readable scale while keeping every stair tread unobstructed.
@@ -117,8 +139,20 @@ export function buildArenaArchitecture(rings: number, color: string, night: bool
         box([0.055, 0.85, 0.055], [endX, 2.47, span * (3 + post * 4.3)], metal);
     }
     // A continuous service fascia and soffit add depth beneath the roof.
-    box([FIELD_X * 2 + 30, 0.16, 1.7], [0, roofY - 0.8, side * (FIELD_Z + outer - 1)], concrete);
-    box([FIELD_X * 2 + 30, 0.07, 0.09], [0, roofY - 0.94, side * (FIELD_Z + outer - 1.8)], accent);
+    box(
+      [FIELD_X * 2 + 30, 0.16, 1.7],
+      [0, roofY - 0.8, side * (FIELD_Z + outer - 1)],
+      concrete,
+      undefined,
+      side === 1,
+    );
+    box(
+      [FIELD_X * 2 + 30, 0.07, 0.09],
+      [0, roofY - 0.94, side * (FIELD_Z + outer - 1.8)],
+      accent,
+      undefined,
+      side === 1,
+    );
     // Braced entrance portals, with recessed lintels and club-colour edges.
     for (const lane of [-48, -12, 12, 48]) {
       const z = side * (FIELD_Z + 7.1);
@@ -131,7 +165,9 @@ export function buildArenaArchitecture(rings: number, color: string, night: bool
     }
   }
   const meshes = mergeRigParts(parts);
-  // mergeRigParts clones its inputs. Release the construction geometry too.
-  parts.forEach((part) => part.geometry.dispose());
-  return { meshes, materials: [concrete, metal, accent] };
+  // Separate the camera-facing +Z roof fascia and braces from permanently
+  // visible seating/portals so they can follow the same camera occlusion
+  // predicate as StadiumRoof without changing the established TV framing.
+  const cameraSideMeshes = mergeRigParts(cameraSideParts);
+  return { meshes, cameraSideMeshes, materials: [concrete, metal, accent] };
 }

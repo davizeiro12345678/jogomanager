@@ -157,6 +157,8 @@ describe("anonymous SSR edge cache safety", () => {
   });
 
   it("rewrites every cached nonce for each hit, without invoking SSR", async () => {
+    const firstNonce = "A".repeat(32);
+    const secondNonce = "B".repeat(32);
     const values = new Map<string, Response>();
     const cache = {
       match: vi.fn(async (key: Request) => values.get(key.url)?.clone()),
@@ -174,18 +176,18 @@ describe("anonymous SSR edge cache safety", () => {
     const source = secureResponse(
       new Response(html, { headers: { "content-type": "text/html" } }),
       request(),
-      "first",
+      firstNonce,
     );
-    expect(await edge.read("second")).toBeNull();
+    expect(await edge.read(secondNonce)).toBeNull();
     edge.store(source);
     await Promise.all(fills);
-    const cached = (await edge.read("second"))!;
-    const serving = secureResponse(cached, request(), "second");
+    const cached = (await edge.read(secondNonce))!;
+    const serving = secureResponse(cached, request(), secondNonce);
     const body = await serving.text();
-    expect(body).toContain('nonce="second"');
-    expect(body).toContain('property="csp-nonce" content="second"');
+    expect(body).toContain(`nonce="${secondNonce}"`);
+    expect(body).toContain(`property="csp-nonce" content="${secondNonce}"`);
     expect(body).not.toContain('content="old"');
-    expect(serving.headers.get("content-security-policy-report-only")).toContain("'nonce-second'");
+    expect(serving.headers.get("content-security-policy")).toContain(`'nonce-${secondNonce}'`);
     expect(serving.headers.get("cache-control")).toContain("max-age=0");
     expect(serving.headers.get("cloudflare-cdn-cache-control")).toBe("no-store");
     expect(serving.headers.get("cdn-cache-control")).toBe("no-store");

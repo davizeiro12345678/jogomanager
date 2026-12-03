@@ -123,24 +123,17 @@ function buildAlbedo(pattern: MowPattern = "checker", size = 1024) {
     ctx.fillRect(x - r, y - r, r * 2, r * 2);
   }
 
-  // faixas de corte com borda irregular
+  // Passagem principal do cortador, com transição curta entre as faixas.
   withStripes(ctx, size, spec, (i, x, w) => {
     const light = i % 2 === 0;
     const a = light ? "rgba(226,255,214," : "rgba(0,24,10,";
     const grad = ctx.createLinearGradient(x, 0, x + w, 0);
-    grad.addColorStop(0, `${a}0.06)`);
-    grad.addColorStop(0.12, `${a}0.12)`);
-    grad.addColorStop(0.88, `${a}0.12)`);
-    grad.addColorStop(1, `${a}0.06)`);
+    grad.addColorStop(0, `${a}0.035)`);
+    grad.addColorStop(0.12, `${a}0.075)`);
+    grad.addColorStop(0.88, `${a}0.075)`);
+    grad.addColorStop(1, `${a}0.035)`);
     ctx.fillStyle = grad;
     ctx.fillRect(x, 0, w, size * 2);
-    // borda serrilhada da passagem do cortador
-    ctx.fillStyle = light ? "rgba(232,255,228,0.05)" : "rgba(0,28,12,0.05)";
-    for (let y = 0; y < size * 2; y += 8) {
-      const j = (rand() - 0.5) * 7;
-      ctx.fillRect(x + j, y, 3, 8);
-      ctx.fillRect(x + w + j, y, 3, 8);
-    }
   });
 
   // anéis radiais de corte em volta do círculo central (caracol do cortador)
@@ -165,11 +158,19 @@ function buildAlbedo(pattern: MowPattern = "checker", size = 1024) {
     ctx.rotate(spec.angle + Math.PI / 2);
     ctx.translate(-size, -size);
     const cellW = (size * 2) / spec.count;
-    const strong = pattern === "checker" ? 2.6 : 1;
     for (let i = 0; i < spec.count; i += 2) {
-      ctx.fillStyle =
-        i % 4 === 0 ? `rgba(230,255,220,${0.028 * strong})` : `rgba(0,22,9,${0.032 * strong})`;
-      ctx.fillRect(i * cellW, 0, cellW, size * 2);
+      const x = i * cellW;
+      const gradient = ctx.createLinearGradient(x, 0, x + cellW, 0);
+      const color = i % 4 === 0 ? "230,255,220" : "0,22,9";
+      const opacity = i % 4 === 0 ? 0.028 : 0.032;
+      // The cross pass bends already cut blades slightly. A weak, feathered
+      // transition avoids a checkerboard painted on top of the mowing bands.
+      gradient.addColorStop(0, `rgba(${color},0)`);
+      gradient.addColorStop(0.14, `rgba(${color},${opacity})`);
+      gradient.addColorStop(0.86, `rgba(${color},${opacity})`);
+      gradient.addColorStop(1, `rgba(${color},0)`);
+      ctx.fillStyle = gradient;
+      ctx.fillRect(x, 0, cellW, size * 2);
     }
     ctx.restore();
   }

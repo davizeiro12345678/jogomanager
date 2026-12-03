@@ -67,16 +67,30 @@ function build(primary: string, secondary: string, sponsors: string[]) {
 
   const n = SPONSORS.length;
   const panel = w / n;
+  const indexColor = [
+    primary,
+    "#366f76",
+    "#8a7855",
+    secondary,
+    "#516aa1",
+    "#6f875b",
+    primary,
+    "#66578b",
+  ];
   for (let i = 0; i < n; i++) {
     const x = i * panel;
-    const even = i % 2 === 0;
     const g = ctx.createLinearGradient(x, 0, x + panel, h);
-    g.addColorStop(0, even ? primary : "#0d1117");
-    g.addColorStop(1, even ? secondary : primary);
+    g.addColorStop(0, "#17222b");
+    g.addColorStop(1, "#0a0e14");
     ctx.fillStyle = g;
     ctx.fillRect(x, 0, panel, h);
 
-    ctx.fillStyle = even ? "rgba(255,255,255,0.96)" : "rgba(255,255,255,0.9)";
+    // Matchday typography and small color cues separate the panels without
+    // turning the whole perimeter into a saturated stripe in the TV frame.
+    ctx.fillStyle = indexColor[i]!;
+    ctx.fillRect(x + panel * 0.14, h * 0.74, panel * 0.72, 7);
+    ctx.fillRect(x + panel * 0.07, h * 0.33, 6, h * 0.31);
+    ctx.fillStyle = "#e7edf1";
     // Fit the label to its panel instead of letting fillText squash it.
     const label = SPONSORS[i]!;
     let size = Math.min(92, h * 0.62);

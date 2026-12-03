@@ -36,7 +36,7 @@ export const spendScoutReportFn = createServerFn({ method: "POST" })
 /** Trades coins for a scout report or a training boost at fixed server-side rates. */
 export const exchangeCoinsForItem = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: { item: ExchangeItem }) => {
+  .validator((input: { item: ExchangeItem }) => {
     if (!(input?.item in COIN_EXCHANGE)) throw new Error("Item inválido.");
     return input;
   })

@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { buildTeamSetup } from "./quickMatch";
 import { FIELD_X, MatchSim, MATCH_SIMULATION_STEP } from "./sim";
@@ -27,7 +28,7 @@ describe("opt-in contact physics / historical replay boundaries", () => {
       expect(sim.executionContract().contactPhysicsRevision).toBe(2);
       expect(validExecutionContract(sim.executionContract())).toBe(true);
       expect(
-        validExecutionContract({ ...sim.executionContract(), contactPhysicsRevision: 5 }),
+        validExecutionContract({ ...sim.executionContract(), contactPhysicsRevision: 8 }),
       ).toBe(false);
     } finally {
       sim.dispose();
@@ -248,4 +249,64 @@ describe("opt-in contact physics / historical replay boundaries", () => {
       replay.dispose();
     }
   });
+});
+
+it("opts new quick matches into bounded contact while keeping the historical constructor default", () => {
+  const source = readFileSync(new URL("../components/game/QuickLive.tsx", import.meta.url), "utf8");
+  expect(source).toMatch(/rulesRevision: 2 as const,\s*contactPhysicsRevision: 7 as const,/);
+  expect(source).toMatch(/createLiveMatchController\(\{\s*\.\.\.setups,/);
+  const historical = create("legacy-unchanged");
+  try {
+    expect(historical.contactPhysicsRevision).toBeNull();
+  } finally {
+    historical.dispose();
+  }
+});
+
+it("accepts the versioned moving-contact v4 while keeping v3 available", () => {
+  const sim = new MatchSim(buildTeamSetup("fla"), buildTeamSetup("pal"), "revision-v4", {
+    rulesRevision: 2,
+    contactPhysicsRevision: 4,
+  });
+  try {
+    expect(sim.contactPhysicsRevision).toBe(4);
+    expect(sim.executionContract().contactPhysicsRevision).toBe(4);
+    expect(validExecutionContract(sim.executionContract())).toBe(true);
+  } finally {
+    sim.dispose();
+  }
+});
+
+describe("candidate contact model v3", () => {
+  it.each([true, false])(
+    "permits actual ball reach at separated body centres, ball in reach=%s",
+    (reachable) => {
+      const sim = new MatchSim(buildTeamSetup("fla"), buildTeamSetup("pal"), "contact-v3-fixture", {
+        rulesRevision: 2,
+        contactPhysicsRevision: 3,
+      });
+      try {
+        const holder = sim.players.find((p) => p.side === "home" && p.pos !== "GK")!;
+        const challenger = sim.players.find((p) => p.side === "away" && p.pos !== "GK")!;
+        for (const player of sim.players) {
+          player.x = 25;
+          player.z = player.side === "home" ? -12 : 12;
+        }
+        holder.x = holder.z = 0;
+        challenger.x = 1.7;
+        challenger.z = 0;
+        sim.ball.holder = holder.id;
+        sim.ball.x = reachable ? 0.9 : -0.9;
+        sim.ball.z = 0;
+        sim.possession = holder.side;
+        sim.restartTimer = 0;
+        const random = vi.spyOn(sim, "rnd").mockReturnValue(0.5);
+        pressure(sim, holder, 4);
+        expect(sim.ball.holder).toBe(reachable ? challenger.id : holder.id);
+        if (!reachable) expect(random).not.toHaveBeenCalled();
+      } finally {
+        sim.dispose();
+      }
+    },
+  );
 });

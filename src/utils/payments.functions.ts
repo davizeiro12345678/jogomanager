@@ -55,9 +55,11 @@ const APP_HOSTS = new Set([
   "futebolmanager.xyz",
   "soccermanagement.fun",
 ]);
-function isApprovedAppOrigin(url: URL) {
-  if (url.hostname === "localhost") return true;
+function isApprovedAppOrigin(url: URL, environment: StripeEnv) {
+  if (url.username || url.password) return false;
+  if (url.hostname === "localhost") return url.protocol === "http:" || url.protocol === "https:";
   if (url.protocol !== "https:" || url.port) return false;
+  if (url.hostname === "app-staging.jogomanager.com") return environment === "sandbox";
   const host = url.hostname.replace(/^www\./, "");
   return (
     APP_HOSTS.has(host) ||
@@ -90,9 +92,8 @@ export const createCheckoutSession = createServerFn({ method: "POST" })
       if (data.clientEnvironment !== environment) throw new Error(PAYMENTS_UNAVAILABLE);
       const returnUrl = new URL(data.returnUrl);
       if (
-        returnUrl.protocol !== "https:" && returnUrl.hostname !== "localhost"
-          ? true
-          : !isApprovedAppOrigin(returnUrl) || returnUrl.pathname !== "/checkout/return"
+        !isApprovedAppOrigin(returnUrl, environment) ||
+        returnUrl.pathname !== "/checkout/return"
       ) {
         throw new Error("Invalid returnUrl");
       }
@@ -192,7 +193,7 @@ export const createPortalSession = createServerFn({ method: "POST" })
       let approvedReturnUrl: string | undefined;
       if (data.returnUrl) {
         const returnUrl = new URL(data.returnUrl);
-        if (!isApprovedAppOrigin(returnUrl)) {
+        if (!isApprovedAppOrigin(returnUrl, environment)) {
           throw new Error("Invalid returnUrl");
         }
         approvedReturnUrl = returnUrl.toString();

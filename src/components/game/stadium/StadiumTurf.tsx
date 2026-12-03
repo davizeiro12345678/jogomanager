@@ -2,6 +2,7 @@ import {
   useQualityPressure,
   useRuntimeSceneBudget,
 } from "@/components/game/runtime-budget-context";
+import { roofPitchShade } from "@/game/broadcast-surface";
 import { createGrassBladeMaterial } from "@/game/grass-material";
 import { createPitchSurfaceMaterial } from "@/game/pitch-material";
 import { resolveRuntimeSceneBudget } from "@/game/runtime-scene-budget";
@@ -30,8 +31,11 @@ import { LINES_H, LINES_W, pitchLinesTexture } from "./textures/lines";
 import { retainTurfDetail } from "./textures/turf-detail";
 import { pitchWearTexture } from "./textures/wear";
 
-function useBladeMaterial(color: string, webgl2: boolean) {
-  const data = useMemo(() => createGrassBladeMaterial(color, { webgl2 }), [color, webgl2]);
+function useBladeMaterial(color: string, webgl2: boolean, wet: number) {
+  const data = useMemo(
+    () => createGrassBladeMaterial(color, { webgl2, wet }),
+    [color, webgl2, wet],
+  );
   return { mat: data.material, uniforms: data.uniforms };
 }
 
@@ -39,15 +43,17 @@ export function GrassField({
   sim,
   quality,
   webgl2,
+  wet,
 }: {
   sim: SimView;
   quality: Quality;
   webgl2: boolean;
+  wet: number;
 }) {
   const vis = useVisual();
   const pressure = useQualityPressure();
   const budget = useRuntimeSceneBudget();
-  const { mat, uniforms } = useBladeMaterial("#46824b", webgl2);
+  const { mat, uniforms } = useBladeMaterial("#46824b", webgl2, wet);
   useEffect(() => () => mat.dispose(), [mat]);
   useFrame(({ clock }) => {
     if (!webgl2) return;
@@ -146,12 +152,18 @@ export function Pitch({
   wet,
   mow,
   webgl2,
+  lightVector,
+  standRings,
+  shadeStrength,
 }: {
   quality: Quality;
   sim: SimView;
   wet: number;
   mow: MowPattern;
   webgl2: boolean;
+  lightVector: readonly [number, number, number];
+  standRings: number;
+  shadeStrength: number;
 }) {
   const textureRevision = useKtx2Revision();
   const compressed = quality === "alta";
@@ -196,6 +208,7 @@ export function Pitch({
   // uma camada de lama em uma partida seca vista da transmissão.
   const wearOpacity = 0.018 + vis.grassWear * 0.17;
   const markings = useMemo(pitchLinesTexture, []);
+  const [lx, ly, lz] = lightVector;
   const surface = useMemo(
     () =>
       createPitchSurfaceMaterial({
@@ -211,6 +224,14 @@ export function Pitch({
         wet,
         high: quality === "alta",
         mergeLayers: webgl2,
+        ...(webgl2 && quality !== "baixa"
+          ? {
+              broadcastSurface: {
+                fieldHalf: [FIELD_X + 5, FIELD_Z + 5] as const,
+                shade: roofPitchShade([lx, ly, lz], [FIELD_X, FIELD_Z], standRings, shadeStrength),
+              },
+            }
+          : {}),
       }),
     [
       tex,
@@ -225,6 +246,11 @@ export function Pitch({
       wet,
       quality,
       webgl2,
+      lx,
+      ly,
+      lz,
+      standRings,
+      shadeStrength,
     ],
   );
   useEffect(() => () => surface.dispose(), [surface]);
@@ -271,7 +297,7 @@ export function Pitch({
           />
         </mesh>
       ) : null}
-      {quality !== "baixa" && <GrassField sim={sim} quality={quality} webgl2={webgl2} />}
+      {quality !== "baixa" && <GrassField sim={sim} quality={quality} webgl2={webgl2} wet={wet} />}
       {quality !== "baixa" && <PitchMarks sim={sim} />}
       {quality !== "baixa" && wet > 0.72 ? <Puddles wet={wet} /> : null}
       <Goal side={1} quality={quality} sim={sim} />

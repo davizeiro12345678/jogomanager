@@ -200,9 +200,21 @@ export function StadiumScene({
         sim={sim}
         wet={look.wet}
         mow={look.mow}
+        lightVector={lighting.keyPosition}
+        standRings={budget.propRings}
+        shadeStrength={
+          (shadows && budget.shadows) ||
+          time === "noite" ||
+          look.weather === "chuva" ||
+          look.weather === "neve"
+            ? 0
+            : time === "entardecer"
+              ? 0.48
+              : 0.36
+        }
         webgl2={backend === "webgl2"}
       />
-      {/* Arranhões de chute, escorregões e rastro da bola: 1 desenho no total */}
+      {/* Marcas localizadas de chute e escorregão em uma única malha. */}
       <PitchResponse sim={sim} quality={quality} />
       {quality !== "baixa" ? (
         <WeatherParticles
@@ -233,7 +245,7 @@ export function StadiumScene({
         shadows={budget.shadows}
         signature={`fixed:${quality}:${time}:${budget.stage}:${sim.home.primary}:${sim.away.primary}:${supporters?.occupancy}`}
       >
-        <Floodlights time={time} quality={quality} />
+        <Floodlights time={time} quality={quality} wet={look.wet} />
         <Stands
           sim={sim}
           homeColor={sim.home.primary}

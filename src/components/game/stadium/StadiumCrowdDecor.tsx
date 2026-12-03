@@ -1,4 +1,5 @@
 import { crowdBackdropRing } from "@/game/crowd-backdrop-geometry";
+import { crowdBackdropShirt } from "@/game/stadium-visual-calibration";
 import type { SimView } from "@/game/sim-contracts";
 import { FIELD_X, FIELD_Z } from "@/game/sim-rules";
 import { useFrame } from "@react-three/fiber";
@@ -76,35 +77,30 @@ export function Banners({ color, alt, rings }: { color: string; alt: string; rin
 function crowdBackdropTexture(homeColor: string, awayColor: string, occupancy: number) {
   if (typeof document === "undefined") return null;
   const canvas = document.createElement("canvas");
-  canvas.width = 1024;
+  canvas.width = 2048;
   canvas.height = 320;
   const ctx = canvas.getContext("2d");
   if (!ctx) return null;
 
-  const neutral = ["#d6dbe0", "#55708c", "#d1b36e", "#80909e", "#adbac4"];
+  const neutral = ["#c1c5cb", "#3e4c65", "#a59b83", "#5f6f7d", "#949a9f"];
   let seed = 0x9e3779b9;
   const random = () => {
     seed = (Math.imul(seed, 1664525) + 1013904223) | 0;
     return (seed >>> 0) / 4294967296;
   };
   const rows = 20;
-  const columns = 86;
+  const columns = 224;
+  ctx.scale(0.76, 1);
   for (let row = 0; row < rows; row++) {
     const y = 5 + row * 16 + random() * 2;
     for (let col = 0; col < columns; col++) {
-      if (random() > occupancy || col % 29 < 2) continue;
+      if (random() > occupancy || [39, 86, 139, 189].some((aisle) => col === aisle)) continue;
       const x = 3 + col * 12 + random() * 2;
-      const sector = col / columns;
-      const shirt =
-        sector < 0.3
-          ? homeColor
-          : sector > 0.82
-            ? awayColor
-            : neutral[(row * 3 + col) % neutral.length]!;
+      const shirt = crowdBackdropShirt(row, col, columns, homeColor, awayColor, neutral);
       const height = 7 + random() * 5;
       const shoulder = 7 + random() * 2;
       // Shoulder slope, neck, arms and occlusion replace the rectangular
-      // shirt grid while retaining the same atlas and four background draws.
+      // shirt grid while retaining one batched background draw.
       ctx.fillStyle = shirt;
       ctx.beginPath();
       ctx.moveTo(x + 2, y + 6);
@@ -149,10 +145,8 @@ function crowdBackdropTexture(homeColor: string, awayColor: string, occupancy: n
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.minFilter = THREE.LinearMipmapLinearFilter;
   texture.magFilter = THREE.LinearFilter;
-  // Cada lateral usa uma proporção diferente. Os UVs dos painéis repetem a
-  // mesma textura sem duplicá-la, então a silhueta permanece humana em vez de
-  // virar uma faixa horizontal quando ocupa uma arquibancada longa.
-  texture.wrapS = THREE.RepeatWrapping;
+  // Open runs of seats and a few irregular aisles, with no repeated panels.
+  texture.wrapS = THREE.ClampToEdgeWrapping;
   texture.anisotropy = 8;
   return texture;
 }
@@ -184,7 +178,7 @@ export function CrowdBackdrop({
           transparent
           opacity={1}
           depthWrite={false}
-          toneMapped={false}
+          toneMapped
           side={THREE.DoubleSide}
           forceSinglePass
         />

@@ -69,9 +69,14 @@ export async function verifyProductionSupabase(env, fetchImpl = fetch) {
 
 // The Worker and the browser can differ even if their deployment variables match:
 // Vite substitutes the browser values at build time. Inspect the built client.
-export async function verifyBrowserSupabaseBundle(assetDir, config) {
+export async function verifyBrowserSupabaseBundle(
+  assetDir,
+  config,
+  { expectedStripeKey, forbiddenProjectUrl, environment = "production" } = {},
+) {
   const files = await readdir(assetDir, { withFileTypes: true });
   const clients = [];
+  let stripeKeyFound = false;
   for (const file of files) {
     if (!file.name.endsWith(".js")) continue;
     // CI assets are untrusted generated output. Refuse symlinks even if a
@@ -87,6 +92,15 @@ export async function verifyBrowserSupabaseBundle(assetDir, config) {
       if (!stat.isFile() || stat.size > 16 * 1024 * 1024)
         throw new Error("Browser bundle asset too large or not regular");
       const contents = await handle.readFile({ encoding: "utf8" });
+      if (forbiddenProjectUrl && contents.includes(forbiddenProjectUrl))
+        throw new Error("The built browser contains a forbidden Supabase project.");
+      if (expectedStripeKey) {
+        for (const key of contents.matchAll(/\bpk_(?:test|live)_[A-Za-z0-9_]+\b/g)) {
+          if (key[0] !== expectedStripeKey)
+            throw new Error("The built browser contains an unexpected Stripe publishable key.");
+          stripeKeyFound = true;
+        }
+      }
       if (contents.includes("Missing Supabase environment variable")) clients.push(contents);
     } finally {
       await handle.close();
@@ -97,8 +111,10 @@ export async function verifyBrowserSupabaseBundle(assetDir, config) {
     clients.some((contents) => !contents.includes(config.url) || !contents.includes(config.key))
   )
     throw new Error(
-      "The built browser Supabase client does not match the verified production configuration.",
+      `The built browser Supabase client does not match the verified ${environment} configuration.`,
     );
+  if (expectedStripeKey && !stripeKeyFound)
+    throw new Error("The built browser is missing the expected Stripe publishable key.");
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {

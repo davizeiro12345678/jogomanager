@@ -6,11 +6,13 @@ import { useMemo, useRef } from "react";
 import * as THREE from "three";
 import {
   framingFor,
+  avoidBroadcastRoofOcclusion,
   MANUAL_SHOT,
   SHOT_MIN_TIME,
   type ShotContext,
   type ShotId,
 } from "./StadiumCameraFraming";
+import { advanceRestartCameraCut } from "./restart-camera-cut";
 import { presentationBall } from "./stadium-ball";
 import { type CameraMode } from "@/game/camera-modes";
 import { type GoalFocusRef } from "@/game/goal-choreography";
@@ -33,7 +35,14 @@ export function Rig({
   const smoothLook = useMemo(() => new THREE.Vector3(0, 0.8, 0), []);
   const anchor = useMemo(() => new THREE.Vector2(), []); // bola com zona morta
   const hold = useRef(new ShotHold<ShotId>("wide"));
-  const state = useRef({ shot: "wide" as ShotId, since: 0, prev: "wide" as ShotId, cut: 0 });
+  const state = useRef({
+    shot: "wide" as ShotId,
+    since: 0,
+    prev: "wide" as ShotId,
+    cut: 0,
+    restartSignal: sim.restartCameraCut ?? 0,
+    restartHold: 0,
+  });
 
   useFrame(({ camera, clock }, dtRaw) => {
     const dt = Math.min(0.05, dtRaw); // trava picos de frame para não dar solavanco
@@ -43,6 +52,7 @@ export function Rig({
 
     const visualBall = presentationBall(sim);
     const pulse = goalPulse.current;
+    const hardRestartCut = advanceRestartCameraCut(s, sim.restartCameraCut ?? 0, mode, pulse, dt);
     const focus = pulse > 0.05 ? goalFocus.current : null;
     const goalHero = focus
       ? (sim.players.find((player) => player.id === focus.scorerId) ?? null)
@@ -57,7 +67,8 @@ export function Rig({
     const dx = rawX - anchor.x;
     const dz = rawZ - anchor.y;
     const dist = Math.hypot(dx, dz);
-    if (dist > dead) {
+    if (hardRestartCut) anchor.set(visualBall.x, visualBall.z);
+    else if (dist > dead) {
       const k = (dist - dead) / dist;
       anchor.x += dx * k;
       anchor.y += dz * k;
@@ -93,7 +104,9 @@ export function Rig({
     // tem uma composição própria; o ShotHold impede cortes frenéticos quando a
     // bola cruza o meio-campo ou o simulador oscila entre dois limiares.
     let want: ShotId;
-    if (manual) {
+    if (s.restartHold > 0) {
+      want = "wide";
+    } else if (manual) {
       want = manual;
     } else if (mode === "director") {
       // Diretor cinematográfico: alterna planos com uma lógica editorial
@@ -144,7 +157,7 @@ export function Rig({
       want,
       dt,
       SHOT_MIN_TIME[s.shot],
-      Boolean(manual) || goalCut,
+      Boolean(manual) || goalCut || s.restartHold > 0,
     );
     if (selected !== s.shot) {
       s.prev = s.shot;
@@ -152,7 +165,9 @@ export function Rig({
       s.since = 0;
       s.cut = 0.45;
     }
-    const f = framingFor(s.shot, ctx, clock.elapsedTime);
+    const shot = framingFor(s.shot, ctx, clock.elapsedTime);
+    const aspect = (camera as THREE.PerspectiveCamera).aspect;
+    const f = avoidBroadcastRoofOcclusion(s.shot, shot, aspect);
     pos.set(f.px, f.py, f.pz);
     // Nenhum modo manual coloca a lente abaixo do gramado, mesmo após o shake.
     pos.y = Math.max(2.1, pos.y);
@@ -168,8 +183,14 @@ export function Rig({
     // amortecimento por tempo real + limite de velocidade linear
     const closeShot = s.shot === "duel" || s.shot === "playercam" || s.shot === "celebration";
     const base = s.cut > 0 ? 0.18 : closeShot ? 0.3 : s.shot === "skycam" ? 0.7 : 0.55;
-    easing.damp3(camera.position, pos, base, dt);
-    easing.damp3(smoothLook, look, s.cut > 0 ? 0.16 : 0.3, dt);
+    // A true broadcast edit never flies through the obsolete player layout.
+    if (hardRestartCut) {
+      camera.position.copy(pos);
+      smoothLook.copy(look);
+    } else {
+      easing.damp3(camera.position, pos, base, dt);
+      easing.damp3(smoothLook, look, s.cut > 0 ? 0.16 : 0.3, dt);
+    }
     camera.lookAt(smoothLook);
 
     const cam = camera as THREE.PerspectiveCamera;
@@ -186,7 +207,9 @@ export function Rig({
             )
           : horizontalFov;
       if (Math.abs(cam.fov - wantFov) > 0.01) {
-        cam.fov += (wantFov - cam.fov) * (1 - Math.exp(-dt * 3.2));
+        cam.fov = hardRestartCut
+          ? wantFov
+          : cam.fov + (wantFov - cam.fov) * (1 - Math.exp(-dt * 3.2));
         cam.updateProjectionMatrix();
       }
     }

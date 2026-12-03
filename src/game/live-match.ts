@@ -16,7 +16,11 @@ import type {
 import type { WindVector } from "./ball-climate";
 import type { VisualBallState } from "./visual-ball";
 import type { MatchPhase, ShootoutKick, WeatherKind } from "./sim-rules";
-import type { MatchExecutionContract, MatchRulesRevision } from "./match-execution-contract";
+import type {
+  ContactPhysicsRevision,
+  MatchExecutionContract,
+  MatchRulesRevision,
+} from "./match-execution-contract";
 import type { PackedLiveSnapshot } from "./live-transport";
 import {
   applyLivePlayerBuffer,
@@ -76,7 +80,7 @@ export type LiveWorkerRequest =
       away: TeamSetup;
       seed: string;
       rulesRevision?: MatchRulesRevision | undefined;
-      contactPhysicsRevision?: 2 | undefined;
+      contactPhysicsRevision?: ContactPhysicsRevision | undefined;
       knockout?: boolean | undefined;
       weather?: WeatherKind | undefined;
       compact?: boolean;
@@ -104,7 +108,7 @@ export type LiveWorkerRequest =
       away: TeamSetup;
       seed: string;
       rulesRevision?: MatchRulesRevision | undefined;
-      contactPhysicsRevision?: 2 | undefined;
+      contactPhysicsRevision?: ContactPhysicsRevision | undefined;
       knockout?: boolean | undefined;
       weather?: WeatherKind | undefined;
     }
@@ -307,6 +311,63 @@ export function snapshotMatchPacket(
   };
 }
 
+/**
+ * A dead-ball setup replaces the old scene composition. Blending across that
+ * boundary makes immobile athletes skate and can move the ball through them.
+ * Use fields already sent in compact snapshots; event history is optional.
+ */
+function beginsStagedRestart(
+  next: LiveSnapshot,
+  previous: WorkerMatchView,
+  previousTargets: Float64Array,
+) {
+  const ball = next.ball;
+  if (next.finished || ball.height > 0.24 || Math.hypot(ball.vx, ball.vz) > 0.25) return false;
+  if (
+    next.stats.home.corners > previous.stats.home.corners ||
+    next.stats.away.corners > previous.stats.away.corners
+  ) {
+    return true;
+  }
+  for (const player of next.players) {
+    const action = player.action;
+    if (
+      player.sentOff ||
+      player.actionT <= 0 ||
+      (action !== "freeKick" &&
+        action !== "throwIn" &&
+        action !== "penalty" &&
+        action !== "goalKick" &&
+        action !== "distribute") ||
+      (player.x - ball.x) ** 2 + (player.z - ball.z) ** 2 > 4
+    ) {
+      continue;
+    }
+    const index = previous.players.findIndex((item) => item.id === player.id);
+    if (index < 0) continue;
+    const last = previous.players[index]!;
+    // Quantized compact action timers can vary by a few milliseconds.
+    if (last.action === action && player.actionT <= last.actionT + 0.1) continue;
+    if (action === "goalKick" || action === "distribute") {
+      // Collection from live play can use the same animation. Only a keeper
+      // actually staged onto a stationary goal-kick spot should force a cut.
+      const dx = player.x - previousTargets[index * 4 + 2]!;
+      const dz = player.z - previousTargets[index * 4 + 3]!;
+      if (
+        player.pos !== "GK" ||
+        ball.holder !== player.id ||
+        Math.abs(ball.x) < 42 ||
+        Math.abs(ball.z) > 9.2 ||
+        dx * dx + dz * dz < 4
+      ) {
+        continue;
+      }
+    }
+    return true;
+  }
+  return false;
+}
+
 export class WorkerMatchView implements MatchRuntime {
   time = 0;
   clock = "0'";
@@ -326,6 +387,7 @@ export class WorkerMatchView implements MatchRuntime {
   subsUsed: Record<Side, number> = { home: 0, away: 0 };
   finished = false;
   eventSeq = 0;
+  restartCameraCut = 0;
   private ratings: PlayerRating[] = [];
   // x/z at receipt and x/z at target, reused until the roster size changes.
   private positions = new Float64Array(0);
@@ -335,6 +397,7 @@ export class WorkerMatchView implements MatchRuntime {
   private targetVisualBall: VisualBallState | null = null;
   private receivedAt = 0;
   private intervalMs = 100;
+  private renderedAlpha = -1;
   private legacyMetadata: readonly LivePlayerMeta[] = [];
   private legacyPlayers: SimPlayer[] = [];
   private legacyBuffers: LiveSnapshotPacket["players"][] = [];
@@ -373,8 +436,22 @@ export class WorkerMatchView implements MatchRuntime {
       return recyclable ? [recyclable.positions, recyclable.velocities, recyclable.states] : [];
     }
     const now = performance.now();
-    if (this.receivedAt) this.intervalMs = Math.max(50, Math.min(250, now - this.receivedAt));
+    const firstSnapshot = this.receivedAt === 0;
+    if (!firstSnapshot) this.intervalMs = Math.max(50, Math.min(250, now - this.receivedAt));
     this.receivedAt = now;
+    this.renderedAlpha = -1;
+    // Scoring moves the ball and the new kickoff taker together. The score
+    // travels with every frame, including snapshots without event history.
+    const kickoff =
+      next.stats.home.goals > this.stats.home.goals ||
+      next.stats.away.goals > this.stats.away.goals ||
+      (next.phase !== this.phase &&
+        (next.phase === "second" || next.phase === "et1" || next.phase === "et2"));
+    const stagedRestart =
+      !firstSnapshot && !kickoff && beginsStagedRestart(next, this, this.positions);
+    if (stagedRestart) this.restartCameraCut += 1;
+    const snapBall = firstSnapshot || kickoff || stagedRestart;
+    const kickoffTaker = kickoff ? next.ball.holder : null;
     const previousPlayers = this.players;
     const nextPlayers = next.players;
     const rosterChanged =
@@ -385,7 +462,10 @@ export class WorkerMatchView implements MatchRuntime {
     const positions = this.positions;
     if (rosterChanged) {
       this.players = nextPlayers.map((target, index) => {
-        const previous = previousPlayers.find((player) => player.id === target.id);
+        const previous =
+          stagedRestart || target.id === kickoffTaker
+            ? undefined
+            : previousPlayers.find((player) => player.id === target.id);
         const offset = index * 4;
         positions[offset] = previous?.x ?? target.x;
         positions[offset + 1] = previous?.z ?? target.z;
@@ -397,8 +477,9 @@ export class WorkerMatchView implements MatchRuntime {
       for (let index = 0; index < nextPlayers.length; index += 1) {
         const target = nextPlayers[index]!;
         const current = previousPlayers[index]!;
-        const x = current.x;
-        const z = current.z;
+        const snapPlayer = stagedRestart || target.id === kickoffTaker;
+        const x = snapPlayer ? target.x : current.x;
+        const z = snapPlayer ? target.z : current.z;
         const offset = index * 4;
         positions[offset] = x;
         positions[offset + 1] = z;
@@ -409,9 +490,10 @@ export class WorkerMatchView implements MatchRuntime {
         current.z = z;
       }
     }
-    this.previousBall.x = this.ball.x;
-    this.previousBall.z = this.ball.z;
-    this.previousBall.height = this.ball.height;
+    const previousBall = snapBall ? next.ball : this.ball;
+    this.previousBall.x = previousBall.x;
+    this.previousBall.z = previousBall.z;
+    this.previousBall.height = previousBall.height;
     this.targetBall.x = next.ball.x;
     this.targetBall.z = next.ball.z;
     this.targetBall.height = next.ball.height;
@@ -419,7 +501,8 @@ export class WorkerMatchView implements MatchRuntime {
     if (next.visualBall) {
       // Three stable poses instead of three temporary objects per delivery.
       this.previousVisualBall ??= { ...next.visualBall };
-      Object.assign(this.previousVisualBall, this.visualBall ?? next.visualBall);
+      const previousVisualBall = snapBall ? next.visualBall : (this.visualBall ?? next.visualBall);
+      Object.assign(this.previousVisualBall, previousVisualBall);
       this.targetVisualBall ??= { ...next.visualBall };
       Object.assign(this.targetVisualBall, next.visualBall);
       // Mantém referências que uma cena R3F já recebeu apontando para a pose
@@ -461,7 +544,12 @@ export class WorkerMatchView implements MatchRuntime {
   }
 
   renderTick(now = performance.now()) {
+    if (!Number.isFinite(now)) return;
     const alpha = Math.max(0, Math.min(1, (now - this.receivedAt) / this.intervalMs));
+    // Repeated rendering of an identical interpolation pose is unnecessary.
+    // A new snapshot always invalidates this cache, including roster changes.
+    if (alpha === this.renderedAlpha) return;
+    this.renderedAlpha = alpha;
     for (let index = 0; index < this.players.length; index += 1) {
       const player = this.players[index]!;
       const offset = index * 4;

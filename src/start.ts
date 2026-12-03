@@ -17,6 +17,7 @@ const errorMiddleware = createMiddleware().server(async ({ next, request }) => {
       }),
       request,
       request.headers.get(CSP_NONCE_HEADER) ?? undefined,
+      import.meta.env.DEV,
     );
   }
 });
@@ -30,6 +31,7 @@ const securityHeadersMiddleware = createMiddleware().server(async ({ next, reque
       result.response,
       request,
       request.headers.get(CSP_NONCE_HEADER) ?? undefined,
+      import.meta.env.DEV,
     );
   }
   return result;

@@ -1,3 +1,4 @@
+import { broadcastFraming } from "@/game/stadium-visual-calibration";
 /** Stateless broadcast shot composition and framing metadata. */
 import { standCameraPosition } from "@/game/stand-camera";
 import { FIELD_X, FIELD_Z } from "@/game/sim-rules";
@@ -86,7 +87,8 @@ export function framingFor(id: ShotId, c: ShotContext, t: number): Framing {
       return {
         px: bx * 0.88 - attackDir * 2.5,
         py: 3.65,
-        pz: side * (FIELD_Z + 7.5),
+        // Keep the lens on the pitch side of the dugout and advertising boards.
+        pz: side * (FIELD_Z + 3.5),
         lx: bx + attackDir * 3.6,
         ly: 1.15 + Math.min(1.4, c.height * 0.34),
         lz: bz,
@@ -97,7 +99,8 @@ export function framingFor(id: ShotId, c: ShotContext, t: number): Framing {
       return {
         px: bx * 0.7,
         py: 3.2,
-        pz: FIELD_Z + 9,
+        // In front of the +4.4m press line, +4.8m dugout and +7m front crowd row.
+        pz: FIELD_Z + 4.2,
         lx: bx,
         ly: 1.2 + c.height * 0.4,
         lz: bz,
@@ -185,16 +188,25 @@ export function framingFor(id: ShotId, c: ShotContext, t: number): Framing {
     }
     case "wide":
     default:
-      return {
-        px: bx * 0.55,
-        py: 44,
-        pz: FIELD_Z + 42,
-        lx: bx * 0.6,
-        ly: 0.9 + Math.min(2.4, c.height * 0.5),
-        lz: bz * 0.6,
-        fov: 42,
-      };
+      return broadcastFraming(bx, bz, c.nearGoal, c.height);
   }
+}
+
+/**
+ * In portrait broadcast shots, a 68m telephoto position looks across the
+ * foreground grandstand's roof slab, obscuring the lower part of the pitch.
+ * Move only the automatic wide lens inside the nearest roof edge, smoothly
+ * across aspect changes. Manual and historic desktop shots stay untouched.
+ */
+export function avoidBroadcastRoofOcclusion(id: ShotId, framing: Framing, aspect: number): Framing {
+  if (id !== "wide" || !Number.isFinite(aspect) || aspect <= 0 || aspect >= 0.85) return framing;
+  const amount = Math.min(1, (0.85 - aspect) / 0.25);
+  // The innermost roof edge is FIELD_Z + 14.5 even with five low-end rings.
+  const clearZ = FIELD_Z + 8;
+  return {
+    ...framing,
+    pz: framing.pz + (Math.min(clearZ, framing.pz) - framing.pz) * amount,
+  };
 }
 
 /** Planos manuais: o jogador escolheu um enquadramento fixo, o diretor obedece. */

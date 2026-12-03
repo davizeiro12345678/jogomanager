@@ -1,0 +1,9 @@
+{
+  "name": "jogomanager-typescript-compiler",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Isolated native compiler; root TypeScript remains required by typed ESLint and tsconfck.",
+  "devDependencies": {
+    "typescript": "7.0.2"
+  }
+}

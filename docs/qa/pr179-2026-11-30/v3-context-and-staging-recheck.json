@@ -1,0 +1,79 @@
+{
+  "code": "87924b8aab6a995119e24155748a9d40aedc54d6",
+  "pr": {
+    "sha": "fb808268b66f77e1eba5dc535912aed51cb9562f",
+    "draft": true,
+    "passedWorkflows": 12,
+    "totalWorkflows": 12
+  },
+  "focused": {
+    "suites": 37,
+    "tests": 282,
+    "typescript": true,
+    "lint": true
+  },
+  "fullSuite": {
+    "status": "timed_out",
+    "timeoutSeconds": 240,
+    "observedPassedSuites": 110,
+    "observedPassedTests": 1452,
+    "observedFailingSuiteLines": 0,
+    "certified": false
+  },
+  "context": {
+    "backend": "compat",
+    "revision": 3,
+    "renderer": "SwiftShader",
+    "deviceDriver": "bochs-drm",
+    "injected": true,
+    "restored": true,
+    "canvas": [
+      1265,
+      720
+    ],
+    "minutes": [
+      0,
+      0,
+      0,
+      9
+    ],
+    "greenFractions": [
+      0.5742513020833333,
+      0.00016276041666666666,
+      0.5826497395833333,
+      0.5655598958333333
+    ],
+    "jsExceptions": 0,
+    "networkFailures": 0,
+    "httpErrors": [
+      {
+        "status": 404,
+        "path": "/favicon.ico"
+      }
+    ],
+    "archive": "/home/jmadmin/pr179-v3-final-qa-jSByF9/context-qa",
+    "compactWebPHash": "d284e3aea1bbf091b3586419ec58edeb45632adde73d600e77cf83d3cf2c2971"
+  },
+  "staging": {
+    "status": "MIGRATIONS_FAILED",
+    "users": 0,
+    "publicTables": 78,
+    "rlsTables": 78,
+    "localMigrations": 73,
+    "remoteMigrations": 86,
+    "common": 72,
+    "localOnly": 1,
+    "remoteOnly": 14,
+    "sameSqlAlias": {
+      "local": "20261126163000",
+      "remote": "20261127224522",
+      "md5": "09f4366f6f5dcccdb109cdc09303e9ae"
+    },
+    "authorityEnabled": false,
+    "queueCronEnabled": false,
+    "workersDevEnabled": false,
+    "previewsEnabled": false,
+    "mutations": false
+  },
+  "limits": "No physical GPU, no staging authenticated users, no complete v3 continuous rendered match or whistle audio certificate. No merge or production deployment."
+}

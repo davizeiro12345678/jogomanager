@@ -1,0 +1,1055 @@
+{
+  "base": "fb808268b66f77e1eba5dc535912aed51cb9562f",
+  "experimental": "5d1bc965e0c0e7a947eba59bcf9e149bed5436cd",
+  "photos": {
+    "first": 10,
+    "complete": 13
+  },
+  "archiveSha256": "b2f2a0f299a87a46e66bd8aa9ee168e2206909faac7c841f5896c351fafe3dd3",
+  "pairedSimulation": [
+    {
+      "seed": "audit-derby-a",
+      "physics": "compat",
+      "revision": 1,
+      "ticks": 29014,
+      "finished": true,
+      "minute": 96,
+      "goals": 2,
+      "shots": 45,
+      "passes": 411,
+      "passesOk": 73,
+      "fouls": 24,
+      "offsides": 33,
+      "jumps": 2,
+      "restartJumps": 140,
+      "max": 10.946569238652298,
+      "examples": [
+        {
+          "minute": 50,
+          "tick": 15186,
+          "id": "away-pal-3",
+          "d": 10.183104090438611,
+          "restart": -0.01666666666666663,
+          "afterRestart": -0.01666666666666663
+        },
+        {
+          "minute": 54,
+          "tick": 16400,
+          "id": "away-pal-4",
+          "d": 10.946569238652298,
+          "restart": -0.01666666666666663,
+          "afterRestart": -0.01666666666666663
+        }
+      ]
+    },
+    {
+      "seed": "audit-derby-a",
+      "physics": "compat",
+      "revision": 2,
+      "ticks": 28082,
+      "finished": true,
+      "minute": 93,
+      "goals": 0,
+      "shots": 4,
+      "passes": 348,
+      "passesOk": 26,
+      "fouls": 0,
+      "offsides": 48,
+      "jumps": 0,
+      "restartJumps": 61,
+      "max": 0,
+      "examples": []
+    },
+    {
+      "seed": "audit-derby-a",
+      "physics": "compat",
+      "revision": 3,
+      "ticks": 28982,
+      "finished": true,
+      "minute": 96,
+      "goals": 1,
+      "shots": 17,
+      "passes": 358,
+      "passesOk": 32,
+      "fouls": 10,
+      "offsides": 57,
+      "jumps": 0,
+      "restartJumps": 83,
+      "max": 0,
+      "examples": []
+    },
+    {
+      "seed": "audit-derby-b",
+      "physics": "compat",
+      "revision": 1,
+      "ticks": 29882,
+      "finished": true,
+      "minute": 99,
+      "goals": 2,
+      "shots": 26,
+      "passes": 433,
+      "passesOk": 65,
+      "fouls": 16,
+      "offsides": 38,
+      "jumps": 2,
+      "restartJumps": 92,
+      "max": 5.8676545662619155,
+      "examples": [
+        {
+          "minute": 69,
+          "tick": 21141,
+          "id": "home-fla-0",
+          "d": 5.8676545662619155,
+          "restart": -0.01666666666666663,
+          "afterRestart": -0.01666666666666663
+        },
+        {
+          "minute": 86,
+          "tick": 26101,
+          "id": "away-pal-11",
+          "d": 2.578883060818285,
+          "restart": -0.01666666666666663,
+          "afterRestart": -0.01666666666666663
+        }
+      ]
+    },
+    {
+      "seed": "audit-derby-b",
+      "physics": "compat",
+      "revision": 2,
+      "ticks": 28982,
+      "finished": true,
+      "minute": 96,
+      "goals": 0,
+      "shots": 7,
+      "passes": 351,
+      "passesOk": 32,
+      "fouls": 0,
+      "offsides": 58,
+      "jumps": 0,
+      "restartJumps": 72,
+      "max": 0,
+      "examples": []
+    },
+    {
+      "seed": "audit-derby-b",
+      "physics": "compat",
+      "revision": 3,
+      "ticks": 28982,
+      "finished": true,
+      "minute": 96,
+      "goals": 0,
+      "shots": 10,
+      "passes": 345,
+      "passesOk": 37,
+      "fouls": 6,
+      "offsides": 56,
+      "jumps": 0,
+      "restartJumps": 66,
+      "max": 0,
+      "examples": []
+    },
+    {
+      "seed": "audit-derby-c",
+      "physics": "compat",
+      "revision": 1,
+      "ticks": 29374,
+      "finished": true,
+      "minute": 97,
+      "goals": 3,
+      "shots": 39,
+      "passes": 424,
+      "passesOk": 60,
+      "fouls": 23,
+      "offsides": 41,
+      "jumps": 1,
+      "restartJumps": 85,
+      "max": 3.508026665477466,
+      "examples": [
+        {
+          "minute": 88,
+          "tick": 26868,
+          "id": "home-fla-0",
+          "d": 3.508026665477466,
+          "restart": -0.01666666666666663,
+          "afterRestart": -0.01666666666666663
+        }
+      ]
+    },
+    {
+      "seed": "audit-derby-c",
+      "physics": "compat",
+      "revision": 2,
+      "ticks": 29283,
+      "finished": true,
+      "minute": 97,
+      "goals": 2,
+      "shots": 12,
+      "passes": 361,
+      "passesOk": 34,
+      "fouls": 0,
+      "offsides": 55,
+      "jumps": 0,
+      "restartJumps": 63,
+      "max": 0,
+      "examples": []
+    },
+    {
+      "seed": "audit-derby-c",
+      "physics": "compat",
+      "revision": 3,
+      "ticks": 29282,
+      "finished": true,
+      "minute": 97,
+      "goals": 1,
+      "shots": 15,
+      "passes": 363,
+      "passesOk": 31,
+      "fouls": 4,
+      "offsides": 46,
+      "jumps": 0,
+      "restartJumps": 85,
+      "max": 0,
+      "examples": []
+    },
+    {
+      "seed": "audit-derby-a",
+      "physics": "rapier",
+      "revision": 1,
+      "ticks": 28982,
+      "finished": true,
+      "minute": 96,
+      "goals": 4,
+      "shots": 34,
+      "passes": 381,
+      "passesOk": 48,
+      "fouls": 25,
+      "offsides": 29,
+      "jumps": 1,
+      "restartJumps": 111,
+      "max": 1.5398360372231106,
+      "examples": [
+        {
+          "minute": 21,
+          "tick": 6386,
+          "id": "home-fla-0",
+          "d": 1.5398360372231106,
+          "restart": -0.01666666666666663,
+          "afterRestart": -0.01666666666666663
+        }
+      ]
+    },
+    {
+      "seed": "audit-derby-a",
+      "physics": "rapier",
+      "revision": 2,
+      "ticks": 28982,
+      "finished": true,
+      "minute": 96,
+      "goals": 3,
+      "shots": 14,
+      "passes": 324,
+      "passesOk": 27,
+      "fouls": 0,
+      "offsides": 59,
+      "jumps": 0,
+      "restartJumps": 98,
+      "max": 0,
+      "examples": []
+    },
+    {
+      "seed": "audit-derby-a",
+      "physics": "rapier",
+      "revision": 3,
+      "ticks": 28382,
+      "finished": true,
+      "minute": 94,
+      "goals": 0,
+      "shots": 12,
+      "passes": 328,
+      "passesOk": 16,
+      "fouls": 6,
+      "offsides": 51,
+      "jumps": 0,
+      "restartJumps": 115,
+      "max": 0,
+      "examples": []
+    },
+    {
+      "seed": "audit-derby-b",
+      "physics": "rapier",
+      "revision": 1,
+      "ticks": 29882,
+      "finished": true,
+      "minute": 99,
+      "goals": 2,
+      "shots": 24,
+      "passes": 472,
+      "passesOk": 45,
+      "fouls": 17,
+      "offsides": 37,
+      "jumps": 3,
+      "restartJumps": 84,
+      "max": 22.344476537678364,
+      "examples": [
+        {
+          "minute": 37,
+          "tick": 11348,
+          "id": "away-pal-4",
+          "d": 22.344476537678364,
+          "restart": -0.01666666666666663,
+          "afterRestart": -0.01666666666666663
+        },
+        {
+          "minute": 51,
+          "tick": 15632,
+          "id": "home-fla-0",
+          "d": 2.3906003094213966,
+          "restart": -0.01666666666666663,
+          "afterRestart": -0.01666666666666663
+        },
+        {
+          "minute": 71,
+          "tick": 21779,
+          "id": "home-fla-0",
+          "d": 1.3717858464149564,
+          "restart": -0.01666666666666663,
+          "afterRestart": -0.01666666666666663
+        }
+      ]
+    },
+    {
+      "seed": "audit-derby-b",
+      "physics": "rapier",
+      "revision": 2,
+      "ticks": 29882,
+      "finished": true,
+      "minute": 99,
+      "goals": 1,
+      "shots": 15,
+      "passes": 381,
+      "passesOk": 46,
+      "fouls": 0,
+      "offsides": 75,
+      "jumps": 0,
+      "restartJumps": 102,
+      "max": 0,
+      "examples": []
+    },
+    {
+      "seed": "audit-derby-b",
+      "physics": "rapier",
+      "revision": 3,
+      "ticks": 29882,
+      "finished": true,
+      "minute": 99,
+      "goals": 1,
+      "shots": 13,
+      "passes": 363,
+      "passesOk": 55,
+      "fouls": 2,
+      "offsides": 84,
+      "jumps": 0,
+      "restartJumps": 153,
+      "max": 0,
+      "examples": []
+    },
+    {
+      "seed": "audit-derby-c",
+      "physics": "rapier",
+      "revision": 1,
+      "ticks": 29282,
+      "finished": true,
+      "minute": 97,
+      "goals": 2,
+      "shots": 34,
+      "passes": 431,
+      "passesOk": 40,
+      "fouls": 28,
+      "offsides": 48,
+      "jumps": 5,
+      "restartJumps": 111,
+      "max": 20.037264906562132,
+      "examples": [
+        {
+          "minute": 35,
+          "tick": 10699,
+          "id": "away-pal-0",
+          "d": 3.747581331907036,
+          "restart": -0.01666666666666663,
+          "afterRestart": -0.01666666666666663
+        },
+        {
+          "minute": 44,
+          "tick": 13323,
+          "id": "away-pal-2",
+          "d": 20.037264906562132,
+          "restart": -0.01666666666666663,
+          "afterRestart": -0.01666666666666663
+        },
+        {
+          "minute": 60,
+          "tick": 18300,
+          "id": "home-fla-0",
+          "d": 2.367304052641912,
+          "restart": -0.01666666666666663,
+          "afterRestart": -0.01666666666666663
+        },
+        {
+          "minute": 78,
+          "tick": 23793,
+          "id": "away-pal-17",
+          "d": 12.373374672114759,
+          "restart": -0.01666666666666663,
+          "afterRestart": -0.01666666666666663
+        }
+      ]
+    },
+    {
+      "seed": "audit-derby-c",
+      "physics": "rapier",
+      "revision": 2,
+      "ticks": 28682,
+      "finished": true,
+      "minute": 95,
+      "goals": 2,
+      "shots": 6,
+      "passes": 365,
+      "passesOk": 42,
+      "fouls": 0,
+      "offsides": 80,
+      "jumps": 0,
+      "restartJumps": 96,
+      "max": 0,
+      "examples": []
+    },
+    {
+      "seed": "audit-derby-c",
+      "physics": "rapier",
+      "revision": 3,
+      "ticks": 28382,
+      "finished": true,
+      "minute": 94,
+      "goals": 0,
+      "shots": 7,
+      "passes": 361,
+      "passesOk": 39,
+      "fouls": 3,
+      "offsides": 82,
+      "jumps": 0,
+      "restartJumps": 135,
+      "max": 0,
+      "examples": []
+    }
+  ],
+  "productionBrowser": {
+    "environment": "production public quick match; virtual GPU",
+    "samples": [
+      {
+        "label": "01-selection",
+        "state": {
+          "heading": [
+            "PARTIDA RÁPIDA"
+          ],
+          "text": "Pular para o conteúdo\nPARTIDA RÁPIDA\nLeitura e acessibilidade\n\nEscolha seu time e o adversário. O computador comanda o outro lado. Sua carreira não é afetada.\n\nLiga\nBrasileirão Série A\nBrasileirão Série B\nBrasileirão Série C\nCampeonato Acreano\nCampeonato Amapaense\nCampeonato Brasiliense\nCampeonato Baiano\nCampeonato Capixaba\nCampeonato Mato-Grossense\nCampeonato Paraibano\nCampeonato Paraense\nCampeonato Paranaense\nCampeonato Piauiense\nCampeonato Sergipano\nCampeonato Roraimense\nCampeonato Sul-Mato-Grossense\nCampeonato Tocantinense\nBrasileirão Série D · Grupo A1\nBrasileirão Série D · Grupo A2\nBrasileirão Série D · Grupo A3\nBrasileirão Série D · Grupo A4\nBrasileirão Série D · Grupo A5\nBrasileirão Série D · Grupo A6\nBrasileirão Série D · Grupo A7\nBrasileirão Série D · Grupo A8\nBrasileirão Série D · Grupo A9\nBrasileirão Série D · Grupo A10\nBrasileirão Série D · Grupo A11\nBrasileirão Série D · Grupo A12\nBrasileirão Série D · Grupo A13\nBrasileirão Série D · Grupo A14\nBrasileirão Série D · Grupo A15\nBrasileirão Série D · Grupo A16\nBetway Premiership\nKategoria Superiore\nBundesliga\n2. Bundesliga\nGermany Liga 3\nGerman Regionalliga Nord\nGerman Regionalliga West\nRegionalliga Südwest\nRegionalliga Bayern\nRegionalliga Nordost\nOberliga Baden-Württemberg\nOberliga Bayern Nord\nOberliga Bayern Süd\nOberliga Bremen\nOberliga Hamburg\nOberliga Hessen\nOberliga Mittelrhein\nOberliga Niederrhein\nOberliga Niedersachsen\nAndorran 1a Divisió\nGirabola\nSaudi Pro League\nLigue 1\nLiga Profesional\nPrimera Nacional · Zona B\nArgentina Primera B Metropolitana\nPrimera Nacional · Zona A\nPremier League Armênia\nA-League\nAustralia ACT NPL\nAustralia Northern NSW NPL\nBundesliga Austríaca\nAustrian Erste Liga\nPremyer Liqa\nVysheyshaya Liga\nPro League\nBelgian Challenger Pro League\nDivisión Profesional\nNacional B\nPremijer Liga",
+          "canvas": [],
+          "controls": [
+            {
+              "text": "Leitura e acessibilidade",
+              "label": "Leitura e acessibilidade",
+              "value": ""
+            },
+            {
+              "text": "Brasileirão Série A\nBrasileirão Série B\nBrasileirão Série C\nCampeonato Acreano\nCampeonato Amapaense\nCampeonato Brasiliense\nCampeonato Baiano\nCampeonato Capixaba\nCampeonato Mato-Grossense\nCampeonato Paraibano\nCampeonato Paraense\nCampeonato Paranaense\nCampeonato Piauiense\nCampeonato Sergipano\nCampeonato Roraimense\nCampeonato Sul-Mato-Grossense\nCampeonato Tocantinense\nBrasileirão Série D · Grupo A1\nBrasileirão Série D · Grupo A2\nBrasileirão Série D · Grupo A3\nBrasileirão Série D · Grupo A4\nBrasileirão Série D · Grupo A5\nBrasileirão Série D · Grupo A6\nBrasileirão Série D · Grupo A7\nBrasileirão Série D · Grupo A8\nBrasileirão Série D · Grupo A9\nBrasileirão Série D · Grupo A10\nBrasileirão Série D · Grupo A11\nBrasileirão Série D · Grupo A12\nBrasileirão Série D · Grupo A13\nBrasileirão Série D · Grupo A14\nBrasileirão Série D · Grupo A15\nBrasileirão Série D · Grupo A16\nBetway Premiership\nKategoria Superiore\nBundesliga\n2. Bundesliga\nGermany Liga 3\nGerman Regionalliga Nord\nGerman Regionalliga West\nRegionalliga Südwest\nRegionalliga Bayern\nRegionalliga Nordost\nOberliga Baden-Württemberg\nOberliga Bayern Nord\nOberliga Bayern Süd\nOberliga Bremen\nOberliga Hamburg\nOberliga Hessen\nOberliga Mittelrhein\nOberliga Niederrhein\nOberliga Niedersachsen\nAndorran 1a Divisió\nGirabola\nSaudi Pro League\nLigue 1\nLiga Profesional\nPrimera Nacional · Zona B\nArgentina Primera B Metropolitana\nPrimera Nacional · Zona A\nPremier League Armênia\nA-League\nAustralia ACT NPL\nAustralia Northern NSW NPL\nBundesliga Austríaca\nAustrian Erste Liga\nPremyer Liqa\nVysheyshaya Liga\nPro League\nBelgian Challenger Pro League\nDivisión Profesional\nNacional B\nPremijer Liga\nParva Liga\nBulgarian Second League\nElite One\nPremier League\nStars League\nPremier League Cazaque\nPrimera División\nPrimera B\nChile Segunda División\nChinese Super League\nChina League One\nChina league Two\nFirst Division\nLiga BetPlay\nTorneo BetPlay\nK League 1\nK League 2\nLigue 1 Marfinense\nPrimera División\nSuperSport HNL\nCroatian Druga HNL\nCroatian Second Football League\nSuperliga\nDanish 2nd Division\nDenmark A-Liga\nDanish 1st Division\nPremier League Egípcia\nPro League\nLigaPro\nEcuadorian Serie B\nScottish Premiership\nScottish Championship\nScottish League 1\nScottish League 2\nHighland League\nNiké Liga\nSlovakian 2 Liga\nPrvaLiga\nSlovenian 2 SNL\nLaLiga\nLaLiga Hypermotion\nSpanish Primera Federación Group 1\nSpanish Segunda Federación Group 1\nPrimera Federación Grupo 2\nSegunda Federación Grupo 2\nSegunda Federación Grupo 3\nSegunda Federación Grupo 4\nSegunda Federación Grupo 5\nTercera Federación Grupo 1\nTercera Federación Grupo 2\nTercera Federación Grupo 3\nTercera Federación Grupo 4\nTercera Federación Grupo 5\nTercera Federación Grupo 6\nTercera Federación Grupo 7\nTercera Federación Grupo 8\nTercera Federación Grupo 9\nTercera Federación Grupo 10\nTercera Federación Grupo 11\nTercera Federación Grupo 12\nTercera Federación Grupo 13\nTercera Federación Grupo 14\nTercera Federación Grupo 15\nTercera Federación Grupo 16\nTercera Federación Grupo 17\nTercera Federación Grupo 18\nMajor League Soccer\nMLS Next Pro\nMeistriliiga\nEstonian Esiliiga\nPhilippines Football League\nVeikkausliiga\nFinnish Ykkönen\nFinnish Ykkösliiga\nLigue 1\nLigue 2\nFrench Ligue 3\nFrench Première Ligue\nNational 1 · Grupo A\nNational 1 · Grupo B\nNational 1 · Grupo C\nNational 2 · Grupo A\nNational 2 · Grupo B\nNational 2 · Grupo C\nNational 2 · Grupo D\nNational 2 · Grupo E\nNational 2 · Grupo F\nNational 2 · Grupo G\nNational 2 · Grupo H\nPremier League\nErovnuli Liga\nSuper League\nGreek Super League 2\nLiga Nacional\nEredivisie\nEerste Divisie\nLiga Nacional\nHong Kong Premier League\nNB I\nHungarian NB II\nFaroe Islands Premier League\nIndian Super League\nIndian I-League\nIndian I-League 2nd Division\nLiga 1\nPremier League\nEFL Championship\nEnglish League 1\nEnglish League 2\nEnglish National League\nNational League North\nNational League South\nNorthern Premier League\nIsthmian League\nSouthern League South\nSouthern League Central\nIsthmian League North Division\nIsthmian League South Central Division\nSouthern Football League Division 1 South\nIsthmian League South East Division\nNorthern Premier League Division One East\nNorthern Premier League Division One Midlands\nSouthern Football League Division 1 Central\nNorthern Premier League Division One West\nPersian Gulf Pro League\nIranian Azadegan League\nStars League Iraquiana\nPremier Division\nIrish First Division\nBesta deild\nIcelandic 1 deild karla\nIcelandic 2 deild karla\nLigat ha'Al\nIsraeli Liga Leumit\nSerie A\nSerie B\nItalian Serie C Girone C\nItaly Serie D Girone D\nSerie C Girone A\nSerie C Girone B\nItaly Serie D Girone B\nItaly Serie D Girone C\nItaly Serie D Girone E\nItaly Serie D Girone F\nItaly Serie D Girone H\nItaly Serie D Girone I\nItaly Serie D Girone G\nItaly Serie D Girone A\nJamaica Premier League\nJ1 League\nJapanese J2 League\nJapanese J3 League\nPro League Jordaniana\nPremier League Kuwaitiana\nVirsliga\nA Lyga\nPrva Liga\nSuper League\nMalaysian Premier League\nPremier League Maltesa\nBotola Pro\nMoroccan Botola 2\nLiga MX\nMexican Liga de Expansión MX\nMexican Liga Femenil\nPrva CFL\nNPFL\nEliteserien\nNorwegian 1. Divisjon\nNorway Toppserien\nNew Zealand National League\nProfessional League\nCymru Premier\nLiga Panameña\nPrimera División\nLiga 1\nPeruvian Segunda División\nEkstraklasa\nPolish I liga\nPolish II liga\nIII liga Group I\nIII liga Group II\nIII liga Group IV\nIII liga Group III\nLiga Portugal\nLiga Portugal 2\nPortugal Liga 3\nCampeonato de Portugal Serie A\nCampeonato de Portugal\nPremier League\nLinafoot\nSuperLiga\nRomanian Liga II\nRomanian Liga III Seria I\nPremier Liga\nRussian First League\nRussia FNL 2 Group 1\nLigue 1 Senegalesa\nSuperLiga\nSerbian Prva Liga\nSingapore Premier League\nAllsvenskan\nSwedish Superettan\nSweden Damallsvenskan\nSuper League Suíça\nSwiss Challenge League\nSwiss Promotion League\nThai League 1\nFortuna Liga\nCzech National Football League\nCzech Bohemian Football League Group A\nLigue Professionnelle 1\nSüper Lig\n1. Lig\nTurkish 3 Lig Group 1\nTurkish 3 Lig Group 2\n3 Lig Group 3\nPremier Liha\nUkrainian First League\nPrimera División\nSegunda División\nSuperliga\nLiga FUTVE\nVenezuelan Segunda Division\nV.League 1\nVietnam V.League 2\nSuper League Zambiana",
+              "label": null,
+              "value": "bra"
+            },
+            {
+              "text": "Athletico Paranaense\nAtlético Mineiro\nBahia\nBotafogo\nBragantino\nChapecoense\nCorinthians\nCoritiba\nCruzeiro\nFlamengo\nFluminense\nGrêmio\nInternacional\nMirassol\nPalmeiras\nRemo\nSantos\nSão Paulo\nVasco da Gama\nVitória",
+              "label": null,
+              "value": "ath"
+            },
+            {
+              "text": "Athletico Paranaense\nAtlético Mineiro\nBahia\nBotafogo\nBragantino\nChapecoense\nCorinthians\nCoritiba\nCruzeiro\nFlamengo\nFluminense\nGrêmio\nInternacional\nMirassol\nPalmeiras\nRemo\nSantos\nSão Paulo\nVasco da Gama\nVitória",
+              "label": null,
+              "value": "mgo"
+            },
+            {
+              "text": "FÁCIL",
+              "label": null,
+              "value": ""
+            },
+            {
+              "text": "NORMAL",
+              "label": null,
+              "value": ""
+            },
+            {
+              "text": "DIFÍCIL",
+              "label": null,
+              "value": ""
+            },
+            {
+              "text": "SORTEAR CONFRONTO",
+              "label": null,
+              "value": ""
+            },
+            {
+              "text": "JOGAR",
+              "label": null,
+              "value": ""
+            },
+            {
+              "text": "Aceitar",
+              "label": null,
+              "value": ""
+            },
+            {
+              "text": "Só o essencial",
+              "label": null,
+              "value": ""
+            }
+          ]
+        }
+      },
+      {
+        "label": "02-start",
+        "state": {
+          "heading": [
+            "Partida rápida: Athletico Paranaense x Atlético Mineiro"
+          ],
+          "text": "Pular para o conteúdo\n\nPartida rápida: Athletico Paranaense x Atlético Mineiro\nCAP\nCAP\n0 – 0\nCAM\nCAM\n0'\nPosse 50%\nChutes 0 – 0\nPosse 50%\n1×\n2×\n4×\n8×\nTV\nDiretor\nCinema\nTrilho\nJogador\nGol\nTática\nSkycam\nLateral\nAtrás\nTorcida",
+          "canvas": [
+            {
+              "w": 889,
+              "h": 560
+            }
+          ],
+          "controls": [
+            {
+              "text": "",
+              "label": "Voltar à escolha de times",
+              "value": ""
+            },
+            {
+              "text": "",
+              "label": "Pausar partida",
+              "value": ""
+            },
+            {
+              "text": "1×\n2×\n4×\n8×",
+              "label": "Velocidade",
+              "value": "1"
+            },
+            {
+              "text": "TV\nDiretor\nCinema\nTrilho\nJogador\nGol\nTática\nSkycam\nLateral\nAtrás\nTorcida",
+              "label": "Câmera da partida",
+              "value": "broadcast"
+            },
+            {
+              "text": "",
+              "label": "Opções da partida",
+              "value": ""
+            }
+          ]
+        }
+      },
+      {
+        "label": "03-live",
+        "state": {
+          "heading": [
+            "Partida rápida: Athletico Paranaense x Atlético Mineiro"
+          ],
+          "text": "Pular para o conteúdo\n\nPartida rápida: Athletico Paranaense x Atlético Mineiro\nCAP\nCAP\n0 – 1\nCAM\nCAM\n10'\nPosse 55%\nChutes 5 – 3\nPosse 45%\n1×\n2×\n4×\n8×\nTV\nDiretor\nCinema\nTrilho\nJogador\nGol\nTática\nSkycam\nLateral\nAtrás\nTorcida",
+          "canvas": [
+            {
+              "w": 586,
+              "h": 369
+            }
+          ],
+          "controls": [
+            {
+              "text": "",
+              "label": "Voltar à escolha de times",
+              "value": ""
+            },
+            {
+              "text": "",
+              "label": "Pausar partida",
+              "value": ""
+            },
+            {
+              "text": "1×\n2×\n4×\n8×",
+              "label": "Velocidade",
+              "value": "8"
+            },
+            {
+              "text": "TV\nDiretor\nCinema\nTrilho\nJogador\nGol\nTática\nSkycam\nLateral\nAtrás\nTorcida",
+              "label": "Câmera da partida",
+              "value": "broadcast"
+            },
+            {
+              "text": "",
+              "label": "Opções da partida",
+              "value": ""
+            }
+          ]
+        }
+      },
+      {
+        "label": "04-live",
+        "state": {
+          "heading": [
+            "Partida rápida: Athletico Paranaense x Atlético Mineiro"
+          ],
+          "text": "Pular para o conteúdo\n\nPartida rápida: Athletico Paranaense x Atlético Mineiro\nCAP\nCAP\n0 – 2\nCAM\nCAM\n20'\nPosse 51%\nChutes 6 – 7\nPosse 49%\n1×\n2×\n4×\n8×\nTV\nDiretor\nCinema\nTrilho\nJogador\nGol\nTática\nSkycam\nLateral\nAtrás\nTorcida",
+          "canvas": [
+            {
+              "w": 586,
+              "h": 369
+            }
+          ],
+          "controls": [
+            {
+              "text": "",
+              "label": "Voltar à escolha de times",
+              "value": ""
+            },
+            {
+              "text": "",
+              "label": "Pausar partida",
+              "value": ""
+            },
+            {
+              "text": "1×\n2×\n4×\n8×",
+              "label": "Velocidade",
+              "value": "8"
+            },
+            {
+              "text": "TV\nDiretor\nCinema\nTrilho\nJogador\nGol\nTática\nSkycam\nLateral\nAtrás\nTorcida",
+              "label": "Câmera da partida",
+              "value": "broadcast"
+            },
+            {
+              "text": "",
+              "label": "Opções da partida",
+              "value": ""
+            }
+          ]
+        }
+      },
+      {
+        "label": "05-live",
+        "state": {
+          "heading": [
+            "Partida rápida: Athletico Paranaense x Atlético Mineiro"
+          ],
+          "text": "Pular para o conteúdo\n\nPartida rápida: Athletico Paranaense x Atlético Mineiro\nCAP\nCAP\n0 – 2\nCAM\nCAM\n30'\nPosse 51%\nChutes 9 – 8\nPosse 49%\n1×\n2×\n4×\n8×\nTV\nDiretor\nCinema\nTrilho\nJogador\nGol\nTática\nSkycam\nLateral\nAtrás\nTorcida",
+          "canvas": [
+            {
+              "w": 586,
+              "h": 369
+            }
+          ],
+          "controls": [
+            {
+              "text": "",
+              "label": "Voltar à escolha de times",
+              "value": ""
+            },
+            {
+              "text": "",
+              "label": "Pausar partida",
+              "value": ""
+            },
+            {
+              "text": "1×\n2×\n4×\n8×",
+              "label": "Velocidade",
+              "value": "8"
+            },
+            {
+              "text": "TV\nDiretor\nCinema\nTrilho\nJogador\nGol\nTática\nSkycam\nLateral\nAtrás\nTorcida",
+              "label": "Câmera da partida",
+              "value": "broadcast"
+            },
+            {
+              "text": "",
+              "label": "Opções da partida",
+              "value": ""
+            }
+          ]
+        }
+      },
+      {
+        "label": "06-live",
+        "state": {
+          "heading": [
+            "Partida rápida: Athletico Paranaense x Atlético Mineiro"
+          ],
+          "text": "Pular para o conteúdo\n\nPartida rápida: Athletico Paranaense x Atlético Mineiro\nCAP\nCAP\n0 – 2\nCAM\nCAM\n40'\nPosse 49%\nChutes 9 – 10\nPosse 51%\n1×\n2×\n4×\n8×\nTV\nDiretor\nCinema\nTrilho\nJogador\nGol\nTática\nSkycam\nLateral\nAtrás\nTorcida",
+          "canvas": [
+            {
+              "w": 586,
+              "h": 369
+            }
+          ],
+          "controls": [
+            {
+              "text": "",
+              "label": "Voltar à escolha de times",
+              "value": ""
+            },
+            {
+              "text": "",
+              "label": "Pausar partida",
+              "value": ""
+            },
+            {
+              "text": "1×\n2×\n4×\n8×",
+              "label": "Velocidade",
+              "value": "8"
+            },
+            {
+              "text": "TV\nDiretor\nCinema\nTrilho\nJogador\nGol\nTática\nSkycam\nLateral\nAtrás\nTorcida",
+              "label": "Câmera da partida",
+              "value": "broadcast"
+            },
+            {
+              "text": "",
+              "label": "Opções da partida",
+              "value": ""
+            }
+          ]
+        }
+      },
+      {
+        "label": "07-live",
+        "state": {
+          "heading": [
+            "Partida rápida: Athletico Paranaense x Atlético Mineiro"
+          ],
+          "text": "Pular para o conteúdo\n\nPartida rápida: Athletico Paranaense x Atlético Mineiro\nCAP\nCAP\n0 – 2\nCAM\nCAM\n50'\nPosse 48%\nChutes 9 – 14\nPosse 52%\n1×\n2×\n4×\n8×\nTV\nDiretor\nCinema\nTrilho\nJogador\nGol\nTática\nSkycam\nLateral\nAtrás\nTorcida",
+          "canvas": [
+            {
+              "w": 586,
+              "h": 369
+            }
+          ],
+          "controls": [
+            {
+              "text": "",
+              "label": "Voltar à escolha de times",
+              "value": ""
+            },
+            {
+              "text": "",
+              "label": "Pausar partida",
+              "value": ""
+            },
+            {
+              "text": "1×\n2×\n4×\n8×",
+              "label": "Velocidade",
+              "value": "8"
+            },
+            {
+              "text": "TV\nDiretor\nCinema\nTrilho\nJogador\nGol\nTática\nSkycam\nLateral\nAtrás\nTorcida",
+              "label": "Câmera da partida",
+              "value": "broadcast"
+            },
+            {
+              "text": "",
+              "label": "Opções da partida",
+              "value": ""
+            }
+          ]
+        }
+      },
+      {
+        "label": "08-live",
+        "state": {
+          "heading": [
+            "Partida rápida: Athletico Paranaense x Atlético Mineiro"
+          ],
+          "text": "Pular para o conteúdo\n\nPartida rápida: Athletico Paranaense x Atlético Mineiro\nCAP\nCAP\n0 – 2\nCAM\nCAM\n59'\nPosse 47%\nChutes 12 – 14\nPosse 53%\n1×\n2×\n4×\n8×\nTV\nDiretor\nCinema\nTrilho\nJogador\nGol\nTática\nSkycam\nLateral\nAtrás\nTorcida",
+          "canvas": [
+            {
+              "w": 586,
+              "h": 369
+            }
+          ],
+          "controls": [
+            {
+              "text": "",
+              "label": "Voltar à escolha de times",
+              "value": ""
+            },
+            {
+              "text": "",
+              "label": "Pausar partida",
+              "value": ""
+            },
+            {
+              "text": "1×\n2×\n4×\n8×",
+              "label": "Velocidade",
+              "value": "8"
+            },
+            {
+              "text": "TV\nDiretor\nCinema\nTrilho\nJogador\nGol\nTática\nSkycam\nLateral\nAtrás\nTorcida",
+              "label": "Câmera da partida",
+              "value": "broadcast"
+            },
+            {
+              "text": "",
+              "label": "Opções da partida",
+              "value": ""
+            }
+          ]
+        }
+      },
+      {
+        "label": "09-live",
+        "state": {
+          "heading": [
+            "Partida rápida: Athletico Paranaense x Atlético Mineiro"
+          ],
+          "text": "Pular para o conteúdo\n\nPartida rápida: Athletico Paranaense x Atlético Mineiro\nCAP\nCAP\n0 – 2\nCAM\nCAM\n69'\nPosse 48%\nChutes 17 – 15\nPosse 52%\n1×\n2×\n4×\n8×\nTV\nDiretor\nCinema\nTrilho\nJogador\nGol\nTática\nSkycam\nLateral\nAtrás\nTorcida",
+          "canvas": [
+            {
+              "w": 586,
+              "h": 369
+            }
+          ],
+          "controls": [
+            {
+              "text": "",
+              "label": "Voltar à escolha de times",
+              "value": ""
+            },
+            {
+              "text": "",
+              "label": "Pausar partida",
+              "value": ""
+            },
+            {
+              "text": "1×\n2×\n4×\n8×",
+              "label": "Velocidade",
+              "value": "8"
+            },
+            {
+              "text": "TV\nDiretor\nCinema\nTrilho\nJogador\nGol\nTática\nSkycam\nLateral\nAtrás\nTorcida",
+              "label": "Câmera da partida",
+              "value": "broadcast"
+            },
+            {
+              "text": "",
+              "label": "Opções da partida",
+              "value": ""
+            }
+          ]
+        }
+      },
+      {
+        "label": "10-live",
+        "state": {
+          "heading": [
+            "Partida rápida: Athletico Paranaense x Atlético Mineiro"
+          ],
+          "text": "Pular para o conteúdo\n\nPartida rápida: Athletico Paranaense x Atlético Mineiro\nCAP\nCAP\n0 – 3\nCAM\nCAM\n79'\nPosse 47%\nChutes 19 – 18\nPosse 53%\n1×\n2×\n4×\n8×\nTV\nDiretor\nCinema\nTrilho\nJogador\nGol\nTática\nSkycam\nLateral\nAtrás\nTorcida",
+          "canvas": [
+            {
+              "w": 586,
+              "h": 369
+            }
+          ],
+          "controls": [
+            {
+              "text": "",
+              "label": "Voltar à escolha de times",
+              "value": ""
+            },
+            {
+              "text": "",
+              "label": "Pausar partida",
+              "value": ""
+            },
+            {
+              "text": "1×\n2×\n4×\n8×",
+              "label": "Velocidade",
+              "value": "8"
+            },
+            {
+              "text": "TV\nDiretor\nCinema\nTrilho\nJogador\nGol\nTática\nSkycam\nLateral\nAtrás\nTorcida",
+              "label": "Câmera da partida",
+              "value": "broadcast"
+            },
+            {
+              "text": "",
+              "label": "Opções da partida",
+              "value": ""
+            }
+          ]
+        }
+      },
+      {
+        "label": "11-live",
+        "state": {
+          "heading": [
+            "Partida rápida: Athletico Paranaense x Atlético Mineiro"
+          ],
+          "text": "Pular para o conteúdo\n\nPartida rápida: Athletico Paranaense x Atlético Mineiro\nCAP\nCAP\n0 – 3\nCAM\nCAM\n90'\nPosse 47%\nChutes 27 – 18\nPosse 53%\n1×\n2×\n4×\n8×\nTV\nDiretor\nCinema\nTrilho\nJogador\nGol\nTática\nSkycam\nLateral\nAtrás\nTorcida",
+          "canvas": [
+            {
+              "w": 586,
+              "h": 369
+            }
+          ],
+          "controls": [
+            {
+              "text": "",
+              "label": "Voltar à escolha de times",
+              "value": ""
+            },
+            {
+              "text": "",
+              "label": "Pausar partida",
+              "value": ""
+            },
+            {
+              "text": "1×\n2×\n4×\n8×",
+              "label": "Velocidade",
+              "value": "8"
+            },
+            {
+              "text": "TV\nDiretor\nCinema\nTrilho\nJogador\nGol\nTática\nSkycam\nLateral\nAtrás\nTorcida",
+              "label": "Câmera da partida",
+              "value": "broadcast"
+            },
+            {
+              "text": "",
+              "label": "Opções da partida",
+              "value": ""
+            }
+          ]
+        }
+      },
+      {
+        "label": "12-live",
+        "state": {
+          "heading": [
+            "Partida rápida: Athletico Paranaense x Atlético Mineiro"
+          ],
+          "text": "Pular para o conteúdo\n\nPartida rápida: Athletico Paranaense x Atlético Mineiro\nCAP\nCAP\n0 – 3\nCAM\nCAM\n100'\nPosse 46%\nChutes 28 – 23\nPosse 54%\n1×\n2×\n4×\n8×\nTV\nDiretor\nCinema\nTrilho\nJogador\nGol\nTática\nSkycam\nLateral\nAtrás\nTorcida",
+          "canvas": [
+            {
+              "w": 586,
+              "h": 369
+            }
+          ],
+          "controls": [
+            {
+              "text": "",
+              "label": "Voltar à escolha de times",
+              "value": ""
+            },
+            {
+              "text": "",
+              "label": "Pausar partida",
+              "value": ""
+            },
+            {
+              "text": "1×\n2×\n4×\n8×",
+              "label": "Velocidade",
+              "value": "8"
+            },
+            {
+              "text": "TV\nDiretor\nCinema\nTrilho\nJogador\nGol\nTática\nSkycam\nLateral\nAtrás\nTorcida",
+              "label": "Câmera da partida",
+              "value": "broadcast"
+            },
+            {
+              "text": "",
+              "label": "Opções da partida",
+              "value": ""
+            }
+          ]
+        }
+      },
+      {
+        "label": "13-live",
+        "state": {
+          "heading": [
+            "Partida rápida: Athletico Paranaense x Atlético Mineiro"
+          ],
+          "text": "Pular para o conteúdo\n\nPartida rápida: Athletico Paranaense x Atlético Mineiro\nCAP\nCAP\n0 – 4\nCAM\nCAM\n101'\nPosse 45%\nChutes 28 – 24\nPosse 55%\n1×\n2×\n4×\n8×\nTV\nDiretor\nCinema\nTrilho\nJogador\nGol\nTática\nSkycam\nLateral\nAtrás\nTorcida\n\nFIM DE JOGO\n\nCAP\n\n0 x 4\n\nCAM\n\nCAP x CAM\n\nMELHOR EM CAMPO\n\nBernard · MF · CAM\n\n10.0\n\nRESUMO\nNOTAS\nCHUTES\nSÚMULA\n45%\nPosse\n55%\n28\nChutes\n24\n14\nNo gol\n10\n8\nFaltas\n6\n3' Bernard (CAM)\n15' Bernard (CAM)\n76' Rodrigo Santos (CAM)\n100' Rodrigo Carvalho (CAM)\n\nSALVE SUA CARREIRA NA NUVEM\n\nEntre com Google para continuar em qualquer aparelho e preservar partidas, títulos e compras.\n\nSALVAR COM GOOGLE\n\nDICA PATROCINADA · PRO FOOTBALL MANAGER 3D\n\nPREPARE O TIME ANTES DA PRÓXIMA RODADA\nAbrir treinos\nVOLTAR À CENTRAL",
+          "canvas": [
+            {
+              "w": 586,
+              "h": 369
+            }
+          ],
+          "controls": [
+            {
+              "text": "",
+              "label": "Voltar à escolha de times",
+              "value": ""
+            },
+            {
+              "text": "",
+              "label": "Pausar partida",
+              "value": ""
+            },
+            {
+              "text": "1×\n2×\n4×\n8×",
+              "label": "Velocidade",
+              "value": "8"
+            },
+            {
+              "text": "TV\nDiretor\nCinema\nTrilho\nJogador\nGol\nTática\nSkycam\nLateral\nAtrás\nTorcida",
+              "label": "Câmera da partida",
+              "value": "broadcast"
+            },
+            {
+              "text": "",
+              "label": "Opções da partida",
+              "value": ""
+            },
+            {
+              "text": "RESUMO",
+              "label": null,
+              "value": ""
+            },
+            {
+              "text": "NOTAS",
+              "label": null,
+              "value": ""
+            },
+            {
+              "text": "CHUTES",
+              "label": null,
+              "value": ""
+            },
+            {
+              "text": "SÚMULA",
+              "label": null,
+              "value": ""
+            },
+            {
+              "text": "VOLTAR À CENTRAL",
+              "label": null,
+              "value": ""
+            }
+          ]
+        }
+      }
+    ],
+    "gpu": {
+      "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+      "webgl2": true,
+      "webgpu": true
+    },
+    "exceptions": [],
+    "httpErrors": [],
+    "networkFailures": []
+  },
+  "gate": "HOLD; revision 3 restores tackling but fails realism calibration; no merge or production deployment."
+}

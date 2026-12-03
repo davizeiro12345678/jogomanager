@@ -1,0 +1,74 @@
+{
+  "base": "c20814b2b8073ad7e782e50c1b9ac0d5f5bb447b",
+  "code": "9e49fc2722d788f162342d9b9e03e1e8466b0717",
+  "tests": {
+    "red": 4,
+    "green": 45,
+    "suites": 7,
+    "typescript": true,
+    "eslint": true
+  },
+  "scope": "One sequential A/B, static kickoff, medium adaptive, v3 compat, Chrome SwiftShader, requested viewport 1280x720, canvas1265x720; different startup times, no ABBA, no native FPS certification",
+  "baseline": {
+    "stage": 3,
+    "rafIntervals": [
+      1566.5,
+      1750,
+      1600,
+      1683.2,
+      33.4,
+      66.6,
+      11982.9,
+      5799.7
+    ],
+    "elapsedMs": 27820.6,
+    "drawSamples": 1,
+    "fps": 0.13975459093877798,
+    "p95": 7155.4,
+    "draws": 132,
+    "triangles": 114292
+  },
+  "candidate": {
+    "stage": 8,
+    "rafIntervals": [
+      4766.5,
+      1566.6,
+      1300,
+      1783.3,
+      1783.2,
+      1666.7,
+      2966.4,
+      1283.4,
+      2599.9,
+      1749.9,
+      4383.1,
+      883.3,
+      3016.6
+    ],
+    "elapsedMs": 26893.4,
+    "drawSamples": 3,
+    "fps": 0.36849604480696074,
+    "p95": 4278.3,
+    "draws": 129.33333333333334,
+    "triangles": 104765.33333333333
+  },
+  "both": {
+    "jsExceptions": 0,
+    "networkFailures": 0,
+    "http404": "/favicon.ico",
+    "minute": 0,
+    "score": [
+      0,
+      0
+    ]
+  },
+  "evidence": {
+    "vps": "/home/jmadmin/pr179-v3-perf-CObMv1/adaptive-qa",
+    "compactWebpSha256": "662bfc2424ba18514473a05389004225f4256ef747ceb6055ba942ad61748dfc",
+    "dimensions": [
+      320,
+      90
+    ]
+  },
+  "limitations": "Sparse frames, differing pressure stages, partial measurement. No new full-match simulation or physical GPU benchmark. CodSpeed branch has no runs. No merge/deploy."
+}

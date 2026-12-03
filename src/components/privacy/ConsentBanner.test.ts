@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { I18nContext } from "@/i18n/context";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it } from "vitest";
@@ -13,21 +15,26 @@ it("renders the initial consent question before downloading or hydrating JavaScr
   expect(html).toContain("Aceitar");
 });
 
-it.each([null, "broken json", "{}", '{"decidedAt":null}', '{"decidedAt":12}'])(
-  "keeps the question visible for missing or invalid decisions: %s",
-  (stored) => {
-    const styles: unknown[] = [];
-    runInNewContext(CONSENT_VISIBILITY_SCRIPT, {
-      localStorage: { getItem: () => stored },
-      document: {
-        readyState: "loading",
-        createElement: () => ({}),
-        head: { appendChild: (element: unknown) => styles.push(element) },
-      },
-    });
-    expect(styles).toHaveLength(0);
-  },
-);
+it.each([
+  null,
+  "broken json",
+  "{}",
+  '{"decidedAt":null}',
+  '{"decidedAt":12}',
+  '{"decidedAt":""}',
+  '{"decidedAt":"not-a-date"}',
+])("keeps the question visible for missing or invalid decisions: %s", (stored) => {
+  const styles: unknown[] = [];
+  runInNewContext(CONSENT_VISIBILITY_SCRIPT, {
+    localStorage: { getItem: () => stored },
+    document: {
+      readyState: "loading",
+      createElement: () => ({}),
+      head: { appendChild: (element: unknown) => styles.push(element) },
+    },
+  });
+  expect(styles).toHaveLength(0);
+});
 
 it.each([false, true])(
   "hides a prior decision before paint without changing analytics=%s",
@@ -38,8 +45,9 @@ it.each([false, true])(
       decidedAt: "2026-10-20T00:00:00Z",
     });
     const styles: { nonce?: string; textContent?: string }[] = [];
+    const localStorage = { getItem: (key: string) => (key === "pfm-consent-v1" ? stored : null) };
     runInNewContext(CONSENT_VISIBILITY_SCRIPT, {
-      localStorage: { getItem: () => stored },
+      localStorage,
       document: {
         readyState: "loading",
         currentScript: { nonce: "page-nonce" },
@@ -69,3 +77,39 @@ it.each(["interactive", "complete"])(
     expect(styles).toHaveLength(0);
   },
 );
+
+it("disables both consent decisions in SSR until the client can persist them", () => {
+  const html = renderToStaticMarkup(createElement(ConsentBanner));
+  const buttons = html.match(/<button\b[^>]*>/g) ?? [];
+  expect(buttons).toHaveLength(2);
+  for (const button of buttons) expect(button).toMatch(/\bdisabled(?:=""|(?=\s|>))/);
+});
+
+it.each([
+  ["en", "Privacy", "Accept", "Essential only"],
+  ["es", "Privacidad", "Aceptar", "Solo lo esencial"],
+] as const)("renders the consent prompt in %s", (lang, label, accept, essential) => {
+  const value = { lang, setLang: () => undefined, t: (key: string) => key, dir: "ltr" as const };
+  const html = renderToStaticMarkup(
+    createElement(I18nContext.Provider, { value }, createElement(ConsentBanner)),
+  );
+  expect(html).toContain('aria-label="' + label + '"');
+  expect(html).toContain(">" + accept + "</button>");
+  expect(html).toContain(">" + essential + "</button>");
+});
+
+it("keeps the mobile consent banner in normal flow, ahead of game content", () => {
+  const html = renderToStaticMarkup(createElement(ConsentBanner));
+  expect(html).toMatch(/class="relative [^"]*sm:fixed/);
+  expect(html).not.toMatch(/class="[^"]*\s+fixed\s/);
+  const root = readFileSync(new URL("../RootLayout.tsx", import.meta.url), "utf8");
+  expect(root.indexOf("<ConsentBanner />")).toBeLessThan(root.indexOf("<Outlet />"));
+});
+
+it("keeps the first-visit banner above the nested live-match canvas", () => {
+  const css = readFileSync(new URL("../game/match-interface.css", import.meta.url), "utf8");
+  expect(css).toMatch(
+    /\[data-pfm-consent-banner\]:has\(\+\s*#conteudo\s+\.quick-match\)\s*\{\s*position:\s*static/,
+  );
+  expect(css).toMatch(/body:has\(#conteudo \.quick-match\)/);
+});

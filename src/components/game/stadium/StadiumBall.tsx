@@ -1,14 +1,19 @@
-/** Match ball mesh, bounce deformation, trails and contact shadow. */
+/** Match ball mesh, bounce deformation and contact shadow. */
 import { useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
-import { Trail } from "@react-three/drei";
 import * as THREE from "three";
 import { censusRef } from "@/game/scene-census";
 import { footballTextures } from "./textures/ball";
 import { BallResponse } from "@/game/ball-response";
 import type { SimView } from "@/game/sim-contracts";
 import type { Quality } from "../Stadium3D";
-import { presentationBall } from "./stadium-ball";
+import {
+  ballHorizontalBlend,
+  ballShadowAppearance,
+  presentationBall,
+  rotatePresentationBall,
+} from "./stadium-ball";
+import { softShadowTexture } from "../players/soft-shadow";
 
 export function Ball({
   sim,
@@ -27,6 +32,7 @@ export function Ball({
   const prevH = useRef(0.12);
   const spray = useRef(0);
   const textures = useMemo(footballTextures, []);
+  const shadowTexture = useMemo(softShadowTexture, []);
   const response = useMemo(() => new BallResponse(), []);
   const previous = useRef<{
     x: number;
@@ -47,9 +53,15 @@ export function Ball({
     const delta = Math.min(Math.max(0, dt), 0.05);
     const snap =
       !previous.current || Math.hypot(visualBall.x - m.position.x, visualBall.z - m.position.z) > 4;
-    const blend = snap ? 1 : 1 - Math.exp(-42 * delta);
-    m.position.x += (visualBall.x - m.position.x) * blend;
-    m.position.z += (visualBall.z - m.position.z) * blend;
+    const blend = ballHorizontalBlend(delta, {
+      hasVisualBall: sim.visualBall != null,
+      isHeld: sim.ball.holder != null,
+      discontinuity: snap,
+    });
+    const dx = (visualBall.x - m.position.x) * blend;
+    const dz = (visualBall.z - m.position.z) * blend;
+    m.position.x += dx;
+    m.position.z += dz;
     // The simulation exposes height of the centre, including the ball radius.
     m.position.y = Math.max(0.12, visualBall.height);
     const prior = previous.current;
@@ -66,13 +78,7 @@ export function Ball({
         squashAxis.set(visualBall.vx - prior.vx, 0, visualBall.vz - prior.vz).normalize();
       }
     }
-    const sp = Math.hypot(visualBall.vx, visualBall.vz);
-    if (sp > 0.03 && !snap) {
-      axis.set(visualBall.vz, 0, -visualBall.vx).normalize();
-      const rolling = visualBall.height <= 0.2;
-      m.rotateOnWorldAxis(axis, Math.min(90, sp / 0.12) * delta * (rolling ? 1 : 0.35));
-      if (!rolling) m.rotateOnWorldAxis(axis.set(0, 1, 0), (sim.visualBall?.spin ?? 0) * delta);
-    }
+    rotatePresentationBall(m, axis, visualBall, sim.visualBall?.spin ?? 0, delta, snap, dx, dz);
     const scale = response.step(delta);
     // Convert the collision normal to mesh-local coordinates so spin does not
     // rotate the flattening plane away from the foot or the ground.
@@ -96,9 +102,9 @@ export function Ball({
     const s = shadow.current;
     if (s) {
       s.position.set(m.position.x, 0.015, m.position.z);
-      const k = Math.max(0.35, 1 - visualBall.height * 0.25);
-      s.scale.setScalar(k);
-      (s.material as THREE.MeshBasicMaterial).opacity = 0.36 * k;
+      const appearance = ballShadowAppearance(visualBall.height);
+      s.scale.setScalar(appearance.scale);
+      (s.material as THREE.MeshBasicMaterial).opacity = appearance.opacity;
     }
     // respingo: quicada no gramado molhado levanta água
     const p = puff.current;
@@ -134,17 +140,16 @@ export function Ball({
   );
   return (
     <group ref={censusRef("ball")}>
-      {/* rastro de velocidade (meshline) em chutes fortes — só média/alta */}
-      {quality === "baixa" ? (
-        ball
-      ) : (
-        <Trail width={1.1} length={5.5} color="#dff2ff" attenuation={(t) => t * t}>
-          {ball}
-        </Trail>
-      )}
+      {ball}
       <mesh ref={shadow} rotation={[-Math.PI / 2, 0, 0]}>
         <circleGeometry args={[0.18, 16]} />
-        <meshBasicMaterial color="#000000" transparent opacity={0.36} />
+        <meshBasicMaterial
+          map={shadowTexture}
+          color="#000000"
+          transparent
+          opacity={0.34}
+          depthWrite={false}
+        />
       </mesh>
       <mesh ref={puff} rotation={[-Math.PI / 2, 0, 0]} visible={false}>
         <ringGeometry args={[0.12, 0.3, 20]} />

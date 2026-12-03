@@ -51,8 +51,10 @@ const buildCommit = resolveBuildCommit(process.env["PFM_BUILD_SHA"], gitCommit, 
 // while validating a future plugin version on Windows.
 const enableMcpRouteGenerator =
   process.platform !== "win32" || process.env["PFM_ENABLE_MCP_GENERATOR"] === "1";
-const verificationOutput =
-  process.env["PFM_ATHLETE_PHYSICS_VERIFY"] === "1"
+const stagingBuild = process.env["PFM_CLOUDFLARE_STAGING_BUILD"] === "1";
+const verificationOutput = stagingBuild
+  ? ".cloudflare/staging"
+  : process.env["PFM_ATHLETE_PHYSICS_VERIFY"] === "1"
     ? "verification/athlete-physics-2026-10-03/production"
     : process.env["PFM_REALISM_VERIFY"] === "1"
       ? "verification/realism-2026-10-02/production"
@@ -90,30 +92,38 @@ const projectConfig = defineConfig({
       // only declares nodeCompat and deployConfig. Keep the supported settings.
       ...{
         wrangler: {
-          name: "jogomanager-web",
+          name: stagingBuild ? "jogomanager-web-staging" : "jogomanager-web",
           compatibility_date: "2026-10-02",
-          workers_dev: true,
-          keep_vars: true,
+          workers_dev: !stagingBuild,
+          keep_vars: !stagingBuild,
+          ...(stagingBuild ? { preview_urls: false, routes: [] } : {}),
           observability: { enabled: true, redact_query_string: true },
           // Keep Worker Previews isolated from the production D1 database.
-          previews: {
-            // This flag is scoped to isolated Workers Previews. The top-level
-            // production Worker never receives it by default.
-            vars: { PUBLIC_HTML_EDGE_CACHE_ENABLED: "1" },
-            d1_databases: [
-              {
-                binding: "SPORTS_DB",
-                database_name: "jogomanager-preview",
-                database_id: "63ba0032-507e-4efc-9f8f-54f4b1b00830",
-              },
-            ],
-          },
+          ...(!stagingBuild
+            ? {
+                previews: {
+                  // This flag is scoped to isolated Workers Previews. The top-level
+                  // production Worker never receives it by default.
+                  vars: { PUBLIC_HTML_EDGE_CACHE_ENABLED: "1" },
+                  d1_databases: [
+                    {
+                      binding: "SPORTS_DB",
+                      database_name: "jogomanager-preview",
+                      database_id: "63ba0032-507e-4efc-9f8f-54f4b1b00830",
+                    },
+                  ],
+                },
+              }
+            : {}),
         },
       },
     },
   },
   vite: {
     define: { __JOGOMANAGER_BUILD_COMMIT__: JSON.stringify(buildCommit) },
+    // Native Workers bindings resolve only in the server runtime. The Node dev
+    // scanner must not pre-bundle them or restart hydration on demand.
+    optimizeDeps: { exclude: ["cloudflare:workers"] },
     build: {
       modulePreload: { resolveDependencies: preloadPlan.resolveDependencies },
       rolldownOptions: {

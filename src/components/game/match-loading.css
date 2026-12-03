@@ -1,0 +1,49 @@
+.match-loading {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+  min-block-size: 70vh;
+  padding: 1.5rem;
+  overflow: clip;
+  color: var(--foreground);
+  background: radial-gradient(ellipse at 50% 90%, #123729, #081317 68%);
+}
+
+.match-loading::before {
+  position: absolute;
+  z-index: -1;
+  inset: max(1rem, 8%) max(1rem, 12%);
+  border: 1px solid #b5dfc32c;
+  border-radius: 0.75rem;
+  background:
+    radial-gradient(circle at center, transparent 13%, #b5dfc330 13.2%, transparent 13.6%),
+    linear-gradient(
+      90deg,
+      transparent calc(50% - 0.5px),
+      #b5dfc335 50%,
+      transparent calc(50% + 0.5px)
+    ),
+    repeating-linear-gradient(90deg, #acd9bb08 0 8%, transparent 8% 16%);
+  content: "";
+}
+
+.match-loading-panel {
+  display: grid;
+  justify-items: center;
+  gap: 0.75rem;
+  inline-size: min(100%, 28rem);
+  padding: clamp(1.25rem, 4vw, 2rem);
+  border: 1px solid #b5dfc33d;
+  border-radius: 1rem;
+  background: #0d1c1b;
+  color: #f0fbf4;
+  text-align: center;
+}
+
+.match-loading-overlay {
+  position: absolute;
+  inset: 0;
+  min-block-size: 0;
+  pointer-events: none;
+}

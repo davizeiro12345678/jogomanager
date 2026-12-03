@@ -1,0 +1,273 @@
+{
+  "baseline": "7bfcfea60eef026208c6b2ab38400d0d4acf2c04",
+  "candidateBase": "fbbdcef25550d9d8945fc4f374b143aac034c8ee",
+  "candidateSource": "ef58502b47b797b6d7610270c59d6588bbc5280a",
+  "previewLimitations": "Vite dependency optimization errors with shared node_modules; some routes did not hydrate. Zero detected blocked controls is not a full E2E pass.",
+  "reports": {
+    "production": {
+      "results": [
+        {
+          "path": "/partida-rapida",
+          "width": 390,
+          "requestedLang": "pt-BR",
+          "before": {
+            "lang": "pt-BR",
+            "browserLang": "pt-BR",
+            "main": [
+              {
+                "visible": true,
+                "heading": "Partida rápida"
+              }
+            ],
+            "banner": "Usamos só o essencial para salvar seu jogo. Quer ajudar a melhorar o desempenho com dados anônimos? Saiba mais\n\nAceitar\nSó o essencial",
+            "blocked": [
+              {
+                "label": "FÁCIL",
+                "x": 73,
+                "y": 716
+              },
+              {
+                "label": "NORMAL",
+                "x": 195,
+                "y": 716
+              },
+              {
+                "label": "DIFÍCIL",
+                "x": 317,
+                "y": 716
+              },
+              {
+                "label": "SORTEAR CONFRONTO",
+                "x": 195,
+                "y": 772
+              },
+              {
+                "label": "JOGAR",
+                "x": 195,
+                "y": 828
+              }
+            ],
+            "bodyPadding": "176px",
+            "viewport": 390
+          },
+          "after": {
+            "lang": "pt-BR",
+            "browserLang": "pt-BR",
+            "main": [
+              {
+                "visible": true,
+                "heading": "Partida rápida"
+              }
+            ],
+            "blocked": [],
+            "bodyPadding": "0px",
+            "viewport": 390
+          },
+          "exceptions": []
+        },
+        {
+          "path": "/partida-rapida",
+          "width": 1440,
+          "requestedLang": "en-US",
+          "before": {
+            "lang": "en",
+            "browserLang": "en-US",
+            "main": [
+              {
+                "visible": true,
+                "heading": "Quick match"
+              },
+              {
+                "visible": false,
+                "heading": "Partida rápida"
+              }
+            ],
+            "banner": "Usamos só o essencial para salvar seu jogo. Quer ajudar a melhorar o desempenho com dados anônimos? Saiba mais\n\nAceitar\nSó o essencial",
+            "blocked": [],
+            "bodyPadding": "176px",
+            "viewport": 1440
+          },
+          "after": {
+            "lang": "en",
+            "browserLang": "en-US",
+            "main": [
+              {
+                "visible": true,
+                "heading": "Quick match"
+              }
+            ],
+            "blocked": [],
+            "bodyPadding": "0px",
+            "viewport": 1440
+          },
+          "exceptions": []
+        },
+        {
+          "path": "/auth",
+          "width": 390,
+          "requestedLang": "pt-BR",
+          "before": {
+            "lang": "pt-BR",
+            "browserLang": "pt-BR",
+            "main": [
+              {
+                "visible": true,
+                "heading": "Entrar e continuar"
+              }
+            ],
+            "banner": "Usamos só o essencial para salvar seu jogo. Quer ajudar a melhorar o desempenho com dados anônimos? Saiba mais\n\nAceitar\nSó o essencial",
+            "blocked": [
+              {
+                "label": "INPUT",
+                "x": 195,
+                "y": 702
+              },
+              {
+                "label": "INPUT",
+                "x": 195,
+                "y": 790
+              },
+              {
+                "label": "Mostrar senha",
+                "x": 326,
+                "y": 790
+              }
+            ],
+            "bodyPadding": "176px",
+            "viewport": 390
+          },
+          "after": {
+            "lang": "pt-BR",
+            "browserLang": "pt-BR",
+            "main": [
+              {
+                "visible": true,
+                "heading": "Entrar e continuar"
+              }
+            ],
+            "blocked": [],
+            "bodyPadding": "0px",
+            "viewport": 390
+          },
+          "exceptions": []
+        },
+        {
+          "path": "/loja",
+          "width": 390,
+          "requestedLang": "en-US",
+          "before": {
+            "lang": "en",
+            "browserLang": "en-US",
+            "main": [],
+            "banner": "Usamos só o essencial para salvar seu jogo. Quer ajudar a melhorar o desempenho com dados anônimos? Saiba mais\n\nAceitar\nSó o essencial",
+            "blocked": [
+              {
+                "label": "Verificar pagamentos",
+                "x": 110,
+                "y": 714
+              }
+            ],
+            "bodyPadding": "176px",
+            "viewport": 390
+          },
+          "after": {
+            "lang": "en",
+            "browserLang": "en-US",
+            "main": [],
+            "blocked": [],
+            "bodyPadding": "0px",
+            "viewport": 390
+          },
+          "exceptions": []
+        }
+      ],
+      "chrome": "Chrome/158.0.8127.88",
+      "tabs": 4
+    },
+    "preview": {
+      "results": [
+        {
+          "path": "/partida-rapida",
+          "width": 390,
+          "requestedLang": "pt-BR",
+          "before": {
+            "lang": "pt-BR",
+            "browserLang": "pt-BR",
+            "main": [
+              {
+                "visible": true,
+                "heading": "Partida rápida"
+              }
+            ],
+            "banner": "Usamos só o essencial para salvar seu jogo. Quer ajudar a melhorar o desempenho com dados anônimos? Saiba mais\n\nAceitar\nSó o essencial",
+            "blocked": [],
+            "bodyPadding": "0px",
+            "viewport": 390
+          },
+          "exceptions": []
+        },
+        {
+          "path": "/partida-rapida",
+          "width": 1440,
+          "requestedLang": "en-US",
+          "before": {
+            "lang": "pt-BR",
+            "browserLang": "en-US",
+            "main": [
+              {
+                "visible": true,
+                "heading": "Partida rápida"
+              }
+            ],
+            "banner": "Usamos só o essencial para salvar seu jogo. Quer ajudar a melhorar o desempenho com dados anônimos? Saiba mais\n\nAceitar\nSó o essencial",
+            "blocked": [],
+            "bodyPadding": "0px",
+            "viewport": 1440
+          },
+          "exceptions": []
+        },
+        {
+          "path": "/loja",
+          "width": 390,
+          "requestedLang": "en-US",
+          "before": {
+            "lang": "en",
+            "browserLang": "en-US",
+            "main": [],
+            "banner": "We use only essentials to save your game. Help improve performance with anonymous data? Learn more\n\nAccept\nEssential only",
+            "blocked": [],
+            "bodyPadding": "0px",
+            "viewport": 390
+          },
+          "after": {
+            "lang": "en",
+            "browserLang": "en-US",
+            "main": [],
+            "blocked": [],
+            "bodyPadding": "0px",
+            "viewport": 390
+          },
+          "exceptions": []
+        },
+        {
+          "path": "/auth",
+          "width": 390,
+          "requestedLang": "pt-BR",
+          "before": {
+            "lang": "pt-BR",
+            "browserLang": "pt-BR",
+            "main": [],
+            "banner": "Usamos só o essencial para salvar seu jogo. Quer ajudar a melhorar o desempenho com dados anônimos? Saiba mais\n\nAceitar\nSó o essencial",
+            "blocked": [],
+            "bodyPadding": "0px",
+            "viewport": 390
+          },
+          "exceptions": []
+        }
+      ],
+      "chrome": "Chrome/158.0.8127.88",
+      "tabs": 4
+    }
+  },
+  "archiveSHA256": "c1b90fbc45e93ba4f67a7d9e421c49e757ed92b1b52ca88ffd8d53586b797f3a"
+}

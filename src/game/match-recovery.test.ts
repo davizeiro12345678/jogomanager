@@ -123,3 +123,88 @@ describe("confirmed match recovery", () => {
     }
   });
 });
+
+it.each([
+  [3, false],
+  [3, true],
+  [4, false],
+  [4, true],
+  [5, false],
+  [5, true],
+  [6, false],
+  [6, true],
+] as const)(
+  "restores the revision %s execution contract and complete checkpoint (Rapier=%s)",
+  async (revision, rapier) => {
+    const sim = new MatchSim(buildTeamSetup("fla"), buildTeamSetup("pal"), "v3-recovery-expanded", {
+      rulesRevision: 2,
+      contactPhysicsRevision: revision,
+      weather: "rain",
+    });
+    let restored: MatchSim | undefined;
+    try {
+      if (rapier) sim.setBallPhysicsAuthority(await createRapierBallAuthority());
+      for (let i = 0; i < 240; i++) sim.step(1 / 30, 6);
+      const checkpoint = sim.checkpoint();
+      const ticks: Array<[number, number]> = [];
+      for (let i = 0; i < 90; i++) {
+        ticks.push([1 / 30, 6]);
+        sim.step(1 / 30, 6);
+      }
+      restored = await recoverMatch(
+        checkpoint,
+        { ...snapshotMatch(sim, 5), recovery: { checkpointSeq: 1, ticks } },
+        () => false,
+      );
+      expect(restored.contactPhysicsRevision).toBe(revision);
+      expect(restored.checkpoint()).toEqual(sim.checkpoint());
+      for (let i = 0; i < 180; i++) {
+        sim.step(1 / 30, 6);
+        restored.step(1 / 30, 6);
+      }
+      expect(restored.checkpoint()).toEqual(sim.checkpoint());
+    } finally {
+      sim.dispose();
+      restored?.dispose();
+    }
+  },
+);
+
+it.each([false, true])(
+  "rejects invalid ball checkpoints atomically (Rapier=%s)",
+  async (rapier) => {
+    const sim = new MatchSim(buildTeamSetup("fla"), buildTeamSetup("pal"), "v3-invalid-ball", {
+      rulesRevision: 2,
+      contactPhysicsRevision: 3,
+    });
+    try {
+      if (rapier) sim.setBallPhysicsAuthority(await createRapierBallAuthority());
+      for (let i = 0; i < 150; i++) sim.step(1 / 30, 6);
+      const current = sim.checkpoint();
+      for (const key of ["x", "z", "vx", "vz", "height"]) {
+        const invalid = structuredClone(current);
+        (invalid.state["ball"] as Record<string, unknown>)[key] = NaN;
+        const authority = rapier ? await createRapierBallAuthority() : undefined;
+        try {
+          expect(() => sim.restoreCheckpoint(invalid, authority)).toThrow(/ball checkpoint/);
+          expect(sim.checkpoint()).toEqual(current);
+        } finally {
+          authority?.dispose();
+        }
+      }
+      for (const key of ["ballVy", "ballSpin", "restartTimer"]) {
+        const invalid = structuredClone(current);
+        invalid.state[key] = Infinity;
+        const authority = rapier ? await createRapierBallAuthority() : undefined;
+        try {
+          expect(() => sim.restoreCheckpoint(invalid, authority)).toThrow(/ball checkpoint/);
+          expect(sim.checkpoint()).toEqual(current);
+        } finally {
+          authority?.dispose();
+        }
+      }
+    } finally {
+      sim.dispose();
+    }
+  },
+);

@@ -13,6 +13,9 @@ import {
   parryReboundSpeed,
   shotProfile,
   sweptBallPlayerContact,
+  sweptMovingBallPlayerContact,
+  sweptPlayableBallContact,
+  tackleDeflection,
 } from "./match-physics-extras";
 import { type Side, type SimPlayer } from "./sim-contracts";
 import {
@@ -20,6 +23,7 @@ import {
   FIELD_Z,
   type FoulInput,
   GOAL_Z,
+  THROW_IN_BOUNDARY_Z,
   cardForFoul,
   controlFailAdd,
   defensiveLineX,
@@ -125,60 +129,120 @@ export function tryBlock(
   previous?: { x: number; z: number; height: number },
 ): boolean {
   const speed = Math.hypot(sim.ball.vx, sim.ball.vz);
-  if (speed < 8 || (sim.contactPhysicsRevision !== 2 && sim.ball.height > 1.9)) return false;
+  if (speed < 8 || (sim.contactPhysicsRevision === null && sim.ball.height > 1.9)) return false;
   const attacking = sim.pendingShot?.side ?? (sim.pass ? sim.lastTouch : null);
   if (!attacking) return false;
+
+  const revision = sim.contactPhysicsRevision;
+  if (revision !== null && revision >= 5 && previous) {
+    let exitFraction: number | undefined;
+    if (revision >= 6 && Math.abs(sim.ball.z) > THROW_IN_BOUNDARY_Z) {
+      // Let the existing throw-in rule resolve an already-out ball without a block.
+      if (Math.abs(previous.z) > THROW_IN_BOUNDARY_Z) return false;
+      const boundary = Math.sign(sim.ball.z) * THROW_IN_BOUNDARY_Z;
+      exitFraction = (boundary - previous.z) / (sim.ball.z - previous.z);
+    }
+    let contacts: { player: SimPlayer; fraction: number }[] | undefined;
+    for (const player of sim.players) {
+      if (player.side === attacking || player.pos === "GK" || player.sentOff) continue;
+      const fraction = sweptPlayableBallContact(
+        previous,
+        sim.ball,
+        player.x - player.vx * dt,
+        player.z - player.vz * dt,
+        player.x,
+        player.z,
+        1.25,
+        1.9,
+      );
+      if (fraction !== null && (exitFraction === undefined || fraction <= exitFraction)) {
+        (contacts ??= []).push({ player, fraction });
+      }
+    }
+    if (!contacts) return false;
+    contacts.sort((left, right) => left.fraction - right.fraction);
+    for (const { player, fraction } of contacts) {
+      if (sim.rnd() <= blockChance(player, dt))
+        return applyBlock(sim, player, attacking, speed, previous, fraction);
+    }
+    return false;
+  }
 
   for (const p of sim.players) {
     if (p.side === attacking || p.pos === "GK" || p.sentOff) continue;
     const swept =
-      sim.contactPhysicsRevision === 2 && previous
-        ? sweptBallPlayerContact(previous.x, previous.z, sim.ball.x, sim.ball.z, p.x, p.z, 1.25)
-        : null;
-    if (sim.contactPhysicsRevision === 2 && previous) {
+      sim.contactPhysicsRevision === 4 && previous
+        ? sweptMovingBallPlayerContact(
+            previous.x,
+            previous.z,
+            sim.ball.x,
+            sim.ball.z,
+            // The current athlete velocity estimates where the body was at
+            // the start of this tick; no new simulation RNG or saved state.
+            p.x - p.vx * dt,
+            p.z - p.vz * dt,
+            p.x,
+            p.z,
+            1.25,
+          )
+        : sim.contactPhysicsRevision !== null && previous
+          ? sweptBallPlayerContact(previous.x, previous.z, sim.ball.x, sim.ball.z, p.x, p.z, 1.25)
+          : null;
+    if (sim.contactPhysicsRevision !== null && previous) {
       if (!swept) continue;
       const height = previous.height + (sim.ball.height - previous.height) * swept.fraction;
       if (height > 1.9 || height < 0) continue;
     } else if (Math.hypot(p.x - sim.ball.x, p.z - sim.ball.z) > 1.25 || sim.ball.height > 1.9)
       continue;
-    const chance = (0.35 + (p.defending / 100) * 0.5) * Math.min(1, dt * 30);
-    if (sim.rnd() > chance) continue;
-
-    // Move the v2 collision to the actual swept contact point before the
-    // rebound. A fast ball cannot jump the defender and then rebound metres
-    // ahead of the athlete. Historical revision-1 games stay unchanged.
-    if (swept && previous) {
-      sim.ball.x = previous.x + (sim.ball.x - previous.x) * swept.fraction;
-      sim.ball.z = previous.z + (sim.ball.z - previous.z) * swept.fraction;
-      sim.ball.height = previous.height + (sim.ball.height - previous.height) * swept.fraction;
-    }
-    const slide = sim.rnd() < 0.45;
-    sim.trigger(p, slide ? "slide" : "block", 0.7);
-    p.tackles++;
-    sim.noteOffsideDeflection(p);
-    sim.lastTouch = p.side;
-    const wasShot = !!sim.pendingShot;
-    sim.pendingShot = null;
-    sim.pass = null;
-    // rebote: a bola volta desviada e perde muita força
-    const ang = Math.atan2(sim.ball.vz, sim.ball.vx) + Math.PI + (sim.rnd() - 0.5) * 1.6;
-    const back = speed * (0.2 + sim.rnd() * 0.25) * blockRestitution(slide, p.weightKg);
-    sim.ball.vx = Math.cos(ang) * back;
-    sim.ball.vz = Math.sin(ang) * back;
-    sim.ballVy = 1.6 + sim.rnd() * 2.4;
-    sim.ballSpin = 0;
-    sim.synchronizeBallPhysics();
-    if (wasShot) {
-      sim.pushEvent({
-        minute: sim.minute(),
-        type: "shot",
-        side: attacking,
-        text: `${p.name} se joga e bloqueia a finalização!`,
-      });
-    }
-    return true;
+    if (sim.rnd() > blockChance(p, dt)) continue;
+    return applyBlock(sim, p, attacking, speed, previous, swept?.fraction);
   }
   return false;
+}
+
+function blockChance(player: SimPlayer, dt: number) {
+  return (0.35 + (player.defending / 100) * 0.5) * Math.min(1, dt * 30);
+}
+
+function applyBlock(
+  sim: MatchSim,
+  p: SimPlayer,
+  attacking: Side,
+  speed: number,
+  previous: { x: number; z: number; height: number } | undefined,
+  fraction: number | undefined,
+): true {
+  // Rebound from the swept point rather than the end of the entire tick.
+  if (previous && fraction !== undefined) {
+    sim.ball.x = previous.x + (sim.ball.x - previous.x) * fraction;
+    sim.ball.z = previous.z + (sim.ball.z - previous.z) * fraction;
+    sim.ball.height = previous.height + (sim.ball.height - previous.height) * fraction;
+  }
+  const slide = sim.rnd() < 0.45;
+  sim.trigger(p, slide ? "slide" : "block", 0.7);
+  p.tackles++;
+  sim.noteOffsideDeflection(p);
+  sim.lastTouch = p.side;
+  const wasShot = !!sim.pendingShot;
+  sim.pendingShot = null;
+  sim.pass = null;
+  // rebote: a bola volta desviada e perde muita força
+  const ang = Math.atan2(sim.ball.vz, sim.ball.vx) + Math.PI + (sim.rnd() - 0.5) * 1.6;
+  const back = speed * (0.2 + sim.rnd() * 0.25) * blockRestitution(slide, p.weightKg);
+  sim.ball.vx = Math.cos(ang) * back;
+  sim.ball.vz = Math.sin(ang) * back;
+  sim.ballVy = 1.6 + sim.rnd() * 2.4;
+  sim.ballSpin = 0;
+  sim.synchronizeBallPhysics();
+  if (wasShot) {
+    sim.pushEvent({
+      minute: sim.minute(),
+      type: "shot",
+      side: attacking,
+      text: `${p.name} se joga e bloqueia a finalização!`,
+    });
+  }
+  return true;
 }
 
 /**
@@ -215,7 +279,7 @@ export function resolveShot(
   // Revised physics checks whether the keeper really arrived at the contact
   // point; a distant dive cannot magically prevent an on-target goal.
   if (
-    sim.contactPhysicsRevision === 2 &&
+    sim.contactPhysicsRevision !== null &&
     s.outcome === "saved" &&
     gk &&
     !goalkeeperCanReach(gk.x, gk.z, planeX, crossingZ, crossingHeight, gk.defending, gk.stamina)
@@ -267,7 +331,7 @@ export function resolveShot(
     if (sim.rnd() < 0.45) {
       // Historical replays preserve the old keeper positioning. The revised
       // model keeps the actual dive location: a save cannot teleport a keeper.
-      if (sim.contactPhysicsRevision !== 2) {
+      if (sim.contactPhysicsRevision === null) {
         gk.x = sim.ball.x - dir * 0.4;
         gk.z = sim.ball.z * 0.6;
       }
@@ -384,19 +448,77 @@ export function dribble(sim: MatchSim, holder: SimPlayer, dt: number) {
   holder.z = Math.max(-FIELD_Z + 1, Math.min(FIELD_Z - 1, holder.z));
 }
 
+// Within this radius a defender can reach the actual ball with an outstretched foot.
+const DUEL_FOOT_REACH = 1.08;
+const DUEL_BODY_REACH = 1.85;
+
+function reachableChallenger(sim: MatchSim, holder: SimPlayer) {
+  let challenger: SimPlayer | null = null;
+  let nearestBall2 = DUEL_FOOT_REACH ** 2;
+  for (const player of sim.players) {
+    if (player.side === holder.side || player.sentOff) continue;
+    if ((player.x - holder.x) ** 2 + (player.z - holder.z) ** 2 > DUEL_BODY_REACH ** 2) continue;
+    const ballDistance2 = (player.x - sim.ball.x) ** 2 + (player.z - sim.ball.z) ** 2;
+    // Stable player order decides exact ties: no new RNG draw or sort.
+    if (ballDistance2 > nearestBall2 || (challenger && ballDistance2 === nearestBall2)) continue;
+    nearestBall2 = ballDistance2;
+    challenger = player;
+  }
+  return challenger;
+}
+
+function dislodgeBall(sim: MatchSim, challenger: SimPlayer, slide: boolean) {
+  const ball = sim.ball;
+  const impulse = tackleDeflection(
+    ball.x - challenger.x,
+    ball.z - challenger.z,
+    Math.hypot(challenger.vx, challenger.vz),
+    sim.attackDir(challenger.side),
+    slide,
+  );
+  // Release from the physical contact point. Resetting Rapier with a new holder
+  // would snap to that player's dribble anchor on the next simulation frame.
+  ball.holder = null;
+  ball.vx = impulse.vx;
+  ball.vz = impulse.vz;
+  sim.ballVy = impulse.vy;
+  sim.ballSpin = 0;
+  sim.pass = null;
+  sim.pendingShot = null;
+  sim.lastTouch = challenger.side;
+  sim.noteOffsideDeflection(challenger);
+  // Negative looseTime marks the short rollout before anyone can trap the ball.
+  // It is already checkpointed and resets at an existing possession/restart.
+  sim.looseTime = -impulse.beforeTrap;
+  sim.decisionTimer = 0.4;
+  sim.synchronizeBallPhysics();
+}
+
 export function pressure(sim: MatchSim, holder: SimPlayer, dt: number) {
-  const { opp, dist } = sim.nearestOpponent(holder);
-  // v2 requires body/foot reach before stealing possession; a successful
-  // random tackle must not transfer the ball across two metres of open field.
-  const contactReach = sim.contactPhysicsRevision === 2 ? 1.08 : 2.2;
-  if (!opp || dist > contactReach || sim.restartTimer > 0) return;
-  // Body proximity alone is not enough: the defender must reach the actual
-  // ball, otherwise a tackle on the carrier's back teleports possession.
-  if (
-    sim.contactPhysicsRevision === 2 &&
-    Math.hypot(opp.x - sim.ball.x, opp.z - sim.ball.z) > contactReach
-  )
-    return;
+  const contestedContact = (sim.contactPhysicsRevision ?? 0) >= 7;
+  let opp: SimPlayer | null;
+  if (contestedContact) {
+    if (sim.restartTimer > 0 || sim.ball.holder !== holder.id) return;
+    opp = reachableChallenger(sim, holder);
+    if (!opp) return;
+  } else {
+    const nearest = sim.nearestOpponent(holder);
+    opp = nearest.opp;
+    // v2 requires body/foot reach before stealing possession; a successful
+    // random tackle must not transfer the ball across two metres of open field.
+    const contactReach = sim.contactPhysicsRevision !== null ? DUEL_FOOT_REACH : 2.2;
+    // v3 distinguishes centre separation from the reaching foot. v2 stays
+    // frozen for recorded matches. The ball must still be within foot reach.
+    const bodyReach = (sim.contactPhysicsRevision ?? 0) >= 3 ? DUEL_BODY_REACH : contactReach;
+    if (!opp || nearest.dist > bodyReach || sim.restartTimer > 0) return;
+    // Body proximity alone is not enough: the defender must reach the actual
+    // ball, otherwise a tackle on the carrier's back teleports possession.
+    if (
+      sim.contactPhysicsRevision !== null &&
+      Math.hypot(opp.x - sim.ball.x, opp.z - sim.ball.z) > contactReach
+    )
+      return;
+  }
   const press = 0.55 + sim.setup(opp.side).tactics.pressing * 0.22;
   let support = 0;
   for (const defender of sim.players) {
@@ -467,13 +589,17 @@ export function pressure(sim: MatchSim, holder: SimPlayer, dt: number) {
       else sim.restartTimer = 1.4;
       return;
     }
-    sim.ball.holder = opp.id;
-    sim.possession = opp.side;
-    sim.lastTouch = opp.side;
-    sim.noteOffsideControl(opp);
-    sim.decisionTimer = 0.4;
-    sim.trigger(opp, "intercept", 0.5);
-    if (sim.contactPhysicsRevision === 2) sim.synchronizeBallPhysics();
+    if (contestedContact) {
+      dislodgeBall(sim, opp, slide);
+    } else {
+      sim.ball.holder = opp.id;
+      sim.possession = opp.side;
+      sim.lastTouch = opp.side;
+      sim.noteOffsideControl(opp);
+      sim.decisionTimer = 0.4;
+      sim.trigger(opp, "intercept", 0.5);
+      if (sim.contactPhysicsRevision !== null) sim.synchronizeBallPhysics();
+    }
     if (sim.rnd() < 0.008) sim.injure(holder, "na dividida");
   }
 }

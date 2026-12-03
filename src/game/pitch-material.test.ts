@@ -147,3 +147,128 @@ it("uses one fine fibre sample for high-tier diffuse and roughness without tinti
   material.dispose();
   texture.dispose();
 });
+
+it("fades subpixel turf fibre detail instead of shimmering at broadcast distance", () => {
+  const map = new THREE.Texture();
+  const mat = createPitchSurfaceMaterial({
+    albedo: map,
+    roughness: map,
+    microRoughness: map,
+    normal: map,
+    normalScale: new THREE.Vector2(0.4, 0.4),
+    markings: null,
+    wear: null,
+    wearOpacity: 0.2,
+    tint: new THREE.Color("white"),
+    wet: 0,
+    high: true,
+  });
+  const source = THREE.ShaderLib.standard;
+  const shader = {
+    uniforms: { ...source.uniforms },
+    vertexShader: source.vertexShader,
+    fragmentShader: source.fragmentShader,
+  };
+  mat.onBeforeCompile(
+    shader as Parameters<typeof mat.onBeforeCompile>[0],
+    {} as THREE.WebGLRenderer,
+  );
+  expect(shader.fragmentShader).toContain("fwidth(pitchFibreUv)");
+  expect(shader.fragmentShader).toContain("mix(0.5, pitchFibreSample, pitchFibreVisibility)");
+  expect(shader.fragmentShader.match(/texture2D\(pitchDetailRoughness,/g)).toHaveLength(1);
+  mat.dispose();
+  map.dispose();
+});
+
+it("preserves the requested turf tint when albedo is unavailable", () => {
+  const tint = new THREE.Color("#80b090");
+  const before = tint.clone();
+  const material = createPitchSurfaceMaterial({
+    albedo: null,
+    roughness: null,
+    normal: null,
+    normalScale: new THREE.Vector2(0.4, 0.4),
+    markings: null,
+    wear: null,
+    wearOpacity: 0,
+    tint,
+    wet: 0,
+    high: true,
+  });
+  expect(material.color.toArray()).toEqual(new THREE.Color("#2a5c32").multiply(before).toArray());
+  expect(tint.toArray()).toEqual(before.toArray());
+  material.dispose();
+});
+
+it.each([NaN, Infinity, -Infinity])(
+  "keeps non-finite weather and wear out of the shader (%s)",
+  (invalid) => {
+    const map = new THREE.Texture();
+    const material = createPitchSurfaceMaterial({
+      albedo: map,
+      roughness: map,
+      normal: null,
+      normalScale: new THREE.Vector2(0.4, 0.4),
+      markings: null,
+      wear: map,
+      wearOpacity: invalid,
+      tint: new THREE.Color("white"),
+      wet: invalid,
+      high: true,
+    });
+    const source = THREE.ShaderLib.standard;
+    const shader = {
+      uniforms: { ...source.uniforms },
+      vertexShader: source.vertexShader,
+      fragmentShader: source.fragmentShader,
+    };
+    material.onBeforeCompile(
+      shader as Parameters<typeof material.onBeforeCompile>[0],
+      {} as THREE.WebGLRenderer,
+    );
+    expect(material).not.toBeInstanceOf(THREE.MeshPhysicalMaterial);
+    expect(shader.uniforms).toHaveProperty("pitchWet", { value: 0 });
+    expect(shader.uniforms).toHaveProperty("pitchWearOpacity", { value: 0 });
+    material.dispose();
+    map.dispose();
+  },
+);
+
+it("merges the broadcast grass response and soft architectural shade only in WebGL", () => {
+  const fallback = {
+    albedo: null,
+    roughness: null,
+    normal: null,
+    normalScale: new THREE.Vector2(),
+    markings: null,
+    wear: null,
+    wearOpacity: 0,
+    tint: new THREE.Color("white"),
+    wet: 0,
+    high: false,
+  };
+  const broadcastSurface = {
+    fieldHalf: [57.5, 39] as const,
+    shade: { edgeX: 45, edgeZ: 25, sideX: 1, sideZ: 1, strength: 0.36 },
+  };
+  const material = createPitchSurfaceMaterial({ ...fallback, broadcastSurface });
+  const plain = createPitchSurfaceMaterial(fallback);
+  const native = createPitchSurfaceMaterial({ ...fallback, broadcastSurface, mergeLayers: false });
+  expect(material.customProgramCacheKey()).not.toBe(plain.customProgramCacheKey());
+  expect(native.onBeforeCompile).toBe(THREE.Material.prototype.onBeforeCompile);
+  const lib = THREE.ShaderLib.physical;
+  const shader = {
+    uniforms: { ...lib.uniforms },
+    vertexShader: lib.vertexShader,
+    fragmentShader: lib.fragmentShader,
+  };
+  material.onBeforeCompile(
+    shader as Parameters<typeof material.onBeforeCompile>[0],
+    {} as THREE.WebGLRenderer,
+  );
+  expect(shader.fragmentShader).toContain("cameraPosition.xz - groundXZ");
+  expect(shader.fragmentShader).toContain("outgoingLight *= mix");
+  expect(material.transparent).toBe(false);
+  expect(material.depthWrite).toBe(true);
+  [material, plain, native].forEach((entry) => entry.dispose());
+});

@@ -109,17 +109,27 @@ export function chasers(sim: MatchSim): Set<string> {
   const set = sim.chaseIds;
   set.clear();
   if (sim.ball.holder) return set;
+  const revisedPassing = (sim.contactPhysicsRevision ?? 0) >= 3;
   for (const side of ["home", "away"] as Side[]) {
+    const receiver =
+      revisedPassing && sim.pass?.side === side
+        ? sim.players.find((p) => p.id === sim.pass?.to && !p.sentOff)
+        : undefined;
     let first: SimPlayer | null = null;
     let second: SimPlayer | null = null;
     let firstDistance = Infinity;
     let secondDistance = Infinity;
     for (const player of sim.players) {
       if (player.side !== side || player.pos === "GK" || player.sentOff) continue;
+      if (
+        revisedPassing &&
+        (player.id === receiver?.id || (player.id === sim.pass?.from && sim.time < sim.pass.until))
+      )
+        continue;
       const dx = player.x - sim.ball.x;
       const dz = player.z - sim.ball.z;
       const distance =
-        sim.contactPhysicsRevision === 2
+        sim.contactPhysicsRevision !== null
           ? predictLooseBallInterception({
               playerX: player.x,
               playerZ: player.z,
@@ -143,8 +153,9 @@ export function chasers(sim: MatchSim): Set<string> {
         secondDistance = distance;
       }
     }
+    if (receiver) set.add(receiver.id);
     if (first) set.add(first.id);
-    if (second) set.add(second.id);
+    if (second && !receiver) set.add(second.id);
   }
   return set;
 }
@@ -155,7 +166,13 @@ export function moveOffBall(sim: MatchSim, dt: number) {
   const chase = sim.chasers();
   // The holder is skipped below, so its position stays fixed throughout sim pass.
   const holder = sim.ball.holder ? sim.players.find((q) => q.id === sim.ball.holder) : undefined;
-  const passingTarget = sim.pass ? sim.players.find((q) => q.id === sim.pass?.to) : undefined;
+  const revisedPassing = (sim.contactPhysicsRevision ?? 0) >= 3;
+  const passingTarget = sim.pass
+    ? sim.players.find(
+        (q) =>
+          q.id === sim.pass?.to && (!revisedPassing || (!q.sentOff && q.side === sim.pass.side)),
+      )
+    : undefined;
 
   // Urgência pelo placar e pelo relógio: quem está perdendo no fim empurra a
   // equipe para a frente; quem está ganhando recua e segura o resultado.
@@ -163,7 +180,7 @@ export function moveOffBall(sim: MatchSim, dt: number) {
   const lateGame = remaining < 15;
   const goalDiff = sim.stats.home.goals - sim.stats.away.goals;
   const currentMinute = sim.minute();
-  const contactRevision2 = sim.contactPhysicsRevision === 2;
+  const contactRevision2 = sim.contactPhysicsRevision !== null;
   const motionPhase = sim.time * 0.4;
   const urgency = (side: Side) => {
     if (!lateGame) return 0;
