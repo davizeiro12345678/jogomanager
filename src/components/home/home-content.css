@@ -299,3 +299,36 @@
     width: 100%;
   }
 }
+
+/* Keep SSR anchors and semantic content in the document, but avoid laying out
+   below-the-fold sections before the hero has painted. Chromium reveals these
+   sections automatically when scrolled or focused. Intrinsic size estimates
+   minimize scroll jumps while the skipped content is materialized. */
+@supports (content-visibility: auto) {
+  .home-body > .home-section {
+    content-visibility: auto;
+    contain-intrinsic-block-size: auto 620px;
+  }
+  .home-body > .home-first-season {
+    content-visibility: auto;
+    contain-intrinsic-block-size: auto 450px;
+  }
+  .home-body > .home-final-cta {
+    content-visibility: auto;
+    contain-intrinsic-block-size: auto 230px;
+  }
+  @media (max-width: 760px) {
+    .home-body > #modos {
+      contain-intrinsic-block-size: auto 1160px;
+    }
+    .home-body > .home-manager-section {
+      contain-intrinsic-block-size: auto 780px;
+    }
+    .home-body > .home-first-season {
+      contain-intrinsic-block-size: auto 820px;
+    }
+    .home-body > .home-final-cta {
+      contain-intrinsic-block-size: auto 340px;
+    }
+  }
+}

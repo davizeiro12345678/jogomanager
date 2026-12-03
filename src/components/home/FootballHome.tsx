@@ -91,11 +91,118 @@ function DeferredTacticalPreview() {
   );
 }
 
-export function FootballHome() {
-  const { leagues } = getRouteApi("/").useLoaderData();
+/** Keep mobile navigation state out of the heavy, SSR-rendered Home body. */
+function HomeNav({ hasCareer }: { hasCareer: boolean }) {
   const [menu, setMenu] = useState(false);
   const menuButton = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!menu) return;
+    const close = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setMenu(false);
+        menuButton.current?.focus();
+      }
+    };
+    window.addEventListener("keydown", close);
+    return () => window.removeEventListener("keydown", close);
+  }, [menu]);
+  return (
+    <header className="home-nav">
+      <Link to="/" className="home-brand" aria-label="jogomanager — início">
+        <img
+          src={brandLogo}
+          srcSet={`${brandLogoSources}, ${brandLogo} 560w`}
+          sizes="(max-width: 640px) 106px, 141px"
+          alt="jogomanager — Da várzea à final, cada decisão é sua"
+          width={560}
+          height={223}
+          className="home-brand-logo"
+          decoding="async"
+        />
+      </Link>
+      <nav aria-label="Navegação principal" className="home-desktop-nav">
+        <a href="#modos">Modos de jogo</a>
+        <Link to="/carreiras">Minhas carreiras</Link>
+        <Link to="/guias">Guias</Link>
+        <DiscordLink>Comunidade</DiscordLink>
+        <Link to="/auth">Entrar</Link>
+      </nav>
+      <Link to={hasCareer ? "/dashboard" : "/new"} className="home-button home-nav-cta">
+        {hasCareer ? "Continuar carreira" : "Começar a jogar"}
+        <ArrowRight size={16} />
+      </Link>
+      <button
+        ref={menuButton}
+        className="home-menu-button"
+        type="button"
+        aria-label={menu ? "Fechar menu" : "Abrir menu"}
+        aria-expanded={menu}
+        aria-controls="home-mobile-menu"
+        onClick={() => setMenu(!menu)}
+      >
+        {menu ? <X /> : <Menu />}
+      </button>
+      {menu ? (
+        <nav id="home-mobile-menu" className="home-mobile-menu" aria-label="Navegação no celular">
+          <a href="#modos" onClick={() => setMenu(false)}>
+            Modos de jogo
+          </a>
+          <Link to="/carreiras" onClick={() => setMenu(false)}>
+            Minhas carreiras
+          </Link>
+          <Link to="/guias" onClick={() => setMenu(false)}>
+            Guias do treinador
+          </Link>
+          <DiscordLink>Comunidade</DiscordLink>
+          <Link to="/auth">Entrar na conta</Link>
+        </nav>
+      ) : null}
+    </header>
+  );
+}
+
+/** A tab change must not reconcile the hero, navigation or editorial sections. */
+function HomeSystems() {
   const [system, setSystem] = useState(0);
+  const active = SYSTEMS[system]!;
+  return (
+    <section className="home-manager-section home-section" aria-labelledby="home-manager-title">
+      <div className="home-manager-copy">
+        <p className="home-kicker">PENSE COMO TREINADOR</p>
+        <h2 id="home-manager-title">
+          O futebol começa
+          <br />
+          antes da bola rolar.
+        </h2>
+        <div className="home-system-buttons" role="group" aria-label="Explorar gestão">
+          {SYSTEMS.map((item, i) => (
+            <button
+              key={item.id}
+              type="button"
+              aria-pressed={system === i}
+              onClick={() => setSystem(i)}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+        <div className="home-system-detail" aria-live="polite">
+          <h3>{active.title}</h3>
+          <p>{active.text}</p>
+          <small>{active.detail}</small>
+          <Link to={active.to}>
+            Conhecer as decisões
+            <ArrowRight size={16} />
+          </Link>
+        </div>
+      </div>
+      <DeferredTacticalPreview />
+    </section>
+  );
+}
+
+export function FootballHome() {
+  const { leagues } = getRouteApi("/").useLoaderData();
   const [resume, setResume] = useState<{
     club: string;
     season: number;
@@ -157,71 +264,9 @@ export function FootballHome() {
       active = false;
     };
   }, []);
-  useEffect(() => {
-    if (!menu) return;
-    const close = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        setMenu(false);
-        menuButton.current?.focus();
-      }
-    };
-    window.addEventListener("keydown", close);
-    return () => window.removeEventListener("keydown", close);
-  }, [menu]);
-  const active = SYSTEMS[system]!;
   return (
     <main className="football-home">
-      <header className="home-nav">
-        <Link to="/" className="home-brand" aria-label="jogomanager — início">
-          <img
-            src={brandLogo}
-            srcSet={`${brandLogoSources}, ${brandLogo} 560w`}
-            sizes="(max-width: 640px) 106px, 141px"
-            alt="jogomanager — Da várzea à final, cada decisão é sua"
-            width={560}
-            height={223}
-            className="home-brand-logo"
-            decoding="async"
-          />
-        </Link>
-        <nav aria-label="Navegação principal" className="home-desktop-nav">
-          <a href="#modos">Modos de jogo</a>
-          <Link to="/carreiras">Minhas carreiras</Link>
-          <Link to="/guias">Guias</Link>
-          <DiscordLink>Comunidade</DiscordLink>
-          <Link to="/auth">Entrar</Link>
-        </nav>
-        <Link to={resume ? "/dashboard" : "/new"} className="home-button home-nav-cta">
-          {resume ? "Continuar carreira" : "Começar a jogar"}
-          <ArrowRight size={16} />
-        </Link>
-        <button
-          ref={menuButton}
-          className="home-menu-button"
-          type="button"
-          aria-label={menu ? "Fechar menu" : "Abrir menu"}
-          aria-expanded={menu}
-          aria-controls="home-mobile-menu"
-          onClick={() => setMenu(!menu)}
-        >
-          {menu ? <X /> : <Menu />}
-        </button>
-        {menu ? (
-          <nav id="home-mobile-menu" className="home-mobile-menu" aria-label="Navegação no celular">
-            <a href="#modos" onClick={() => setMenu(false)}>
-              Modos de jogo
-            </a>
-            <Link to="/carreiras" onClick={() => setMenu(false)}>
-              Minhas carreiras
-            </Link>
-            <Link to="/guias" onClick={() => setMenu(false)}>
-              Guias do treinador
-            </Link>
-            <DiscordLink>Comunidade</DiscordLink>
-            <Link to="/auth">Entrar na conta</Link>
-          </nav>
-        ) : null}
-      </header>
+      <HomeNav hasCareer={Boolean(resume)} />
       <section id="home-content" className="home-hero" aria-labelledby="home-title" tabIndex={-1}>
         <picture>
           <source
@@ -405,38 +450,7 @@ export function FootballHome() {
             </Link>
           </div>
         </section>
-        <section className="home-manager-section home-section" aria-labelledby="home-manager-title">
-          <div className="home-manager-copy">
-            <p className="home-kicker">PENSE COMO TREINADOR</p>
-            <h2 id="home-manager-title">
-              O futebol começa
-              <br />
-              antes da bola rolar.
-            </h2>
-            <div className="home-system-buttons" role="group" aria-label="Explorar gestão">
-              {SYSTEMS.map((item, i) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  aria-pressed={system === i}
-                  onClick={() => setSystem(i)}
-                >
-                  {item.label}
-                </button>
-              ))}
-            </div>
-            <div className="home-system-detail" aria-live="polite">
-              <h3>{active.title}</h3>
-              <p>{active.text}</p>
-              <small>{active.detail}</small>
-              <Link to={active.to}>
-                Conhecer as decisões
-                <ArrowRight size={16} />
-              </Link>
-            </div>
-          </div>
-          <DeferredTacticalPreview />
-        </section>
+        <HomeSystems />
         <section className="home-first-season" aria-labelledby="home-first-title">
           <p className="home-kicker">SEU PRIMEIRO DIA NO CLUBE</p>
           <h2 id="home-first-title">Quatro passos até o vestiário.</h2>
