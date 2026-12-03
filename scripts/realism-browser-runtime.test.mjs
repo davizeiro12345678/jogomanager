@@ -36,7 +36,6 @@ test("native renderer flags are platform appropriate", () => {
   assert.ok(windows.args.includes("--use-angle=d3d11"));
 });
 
-
 test("selects the verified NVIDIA Vulkan path only for native Windows evidence", () => {
   const native = chromiumLaunchOptions({
     native: true,
