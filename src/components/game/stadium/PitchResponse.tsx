@@ -1,6 +1,6 @@
 // ============================================================================
 //  PitchResponse.tsx
-//  Resposta do gramado: marcas de chute, escorregões e rastro da bola.
+//  Resposta do gramado: marcas locais de chute e escorregão.
 //
 //  Um gramado que não guarda marca nenhuma entrega que o jogo é renderizado,
 //  não jogado. Aqui as marcas ficam no campo até o fim da partida (como na
@@ -12,16 +12,16 @@
 // ============================================================================
 
 import { useFrame } from "@react-three/fiber";
-import { memo, useEffect, useMemo, useRef } from "react";
+import { memo, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 
 import { useRuntimeSceneBudget } from "@/components/game/runtime-budget-context";
 import { censusRef } from "@/game/scene-census";
-import { FIELD_X, FIELD_Z, type SimView } from "@/game/sim";
+import type { SimView } from "@/game/sim-contracts";
+import { createPitchContactSampler } from "./pitch-contact";
+import { createStadiumCosmeticRng, stadiumFixtureKey } from "./stadium-cosmetics";
 
 const MAX_MARKS = 64;
-const SCUFF = 0;
-const TRAIL = 1;
 
 interface Mark {
   x: number;
@@ -31,8 +31,6 @@ interface Mark {
   /** comprimento (rastro) e largura */
   length: number;
   width: number;
-  /** 0 = arranhão de chute, 1 = rastro de bola rolada */
-  kind: number;
   /** tom: mais escuro = terra solta */
   dark: number;
 }
@@ -55,11 +53,12 @@ function scuffTexture(): THREE.Texture | null {
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, size, size);
   // respingos de terra
+  const rand = createStadiumCosmeticRng(undefined, "pitch-scuff-texture");
   for (let i = 0; i < 26; i++) {
-    const a = Math.random() * Math.PI * 2;
-    const r = 8 + Math.random() * 22;
-    const rad = 0.8 + Math.random() * 2.2;
-    ctx.fillStyle = `rgba(44,34,20,${0.12 + Math.random() * 0.22})`;
+    const a = rand() * Math.PI * 2;
+    const r = 8 + rand() * 22;
+    const rad = 0.8 + rand() * 2.2;
+    ctx.fillStyle = `rgba(44,34,20,${0.12 + rand() * 0.22})`;
     ctx.beginPath();
     ctx.arc(size / 2 + Math.cos(a) * r, size / 2 + Math.sin(a) * r, rad, 0, Math.PI * 2);
     ctx.fill();
@@ -71,8 +70,8 @@ function scuffTexture(): THREE.Texture | null {
 
 /**
  * Escreve as marcas no campo. Detecta finalização e falta pela mudança nas
- * estatísticas (o `SimView` não expõe o fluxo de eventos) e o rastro pela
- * distância rolada pela bola.
+ * estatísticas (o `SimView` não expõe o fluxo de eventos). A bola rolando
+ * pode dobrar as fibras no shader, mas não deixa um traço permanente.
  */
 export const PitchResponse = memo(function PitchResponse({
   sim,
@@ -87,7 +86,8 @@ export const PitchResponse = memo(function PitchResponse({
   const meshRef = useRef<THREE.InstancedMesh>(null);
   const cursor = useRef(0);
   const live = useRef(0);
-  const last = useRef({ shots: 0, fouls: 0, x: 0, z: 0, rolled: 0 });
+  const sampler = useRef<ReturnType<typeof createPitchContactSampler> | null>(null);
+  const fixtureKey = stadiumFixtureKey(sim.home.clubId, sim.away.clubId);
   const dummy = useMemo(() => new THREE.Object3D(), []);
   const color = useMemo(() => new THREE.Color(), []);
 
@@ -98,15 +98,13 @@ export const PitchResponse = memo(function PitchResponse({
     quality === "baixa" ? 0 : quality === "media" ? Math.round(MAX_MARKS * 0.5) : MAX_MARKS;
   const capacity = Math.round(qualityCapacity * (budget.stage >= 6 ? 0.5 : 1));
 
-  useEffect(() => {
-    // troca de partida/qualidade: limpa o campo sem recriar a malha
+  useLayoutEffect(() => {
     cursor.current = 0;
     live.current = 0;
-    const previous = last.current;
-    previous.shots = previous.fouls = previous.x = previous.z = previous.rolled = 0;
+    sampler.current = createPitchContactSampler();
     const mesh = meshRef.current;
     if (mesh) mesh.count = 0;
-  }, [capacity]);
+  }, [capacity, enabled, sim]);
 
   const write = (mark: Mark) => {
     const mesh = meshRef.current;
@@ -120,7 +118,6 @@ export const PitchResponse = memo(function PitchResponse({
     dummy.scale.set(mark.length, mark.width, 1);
     dummy.updateMatrix();
     mesh.setMatrixAt(index, dummy.matrix);
-    // tom: marcas de chute são mais escuras que o rastro de rolamento
     color.setRGB(mark.dark, mark.dark * 0.96, mark.dark * 0.9);
     mesh.setColorAt(index, color);
     mesh.count = live.current;
@@ -128,78 +125,45 @@ export const PitchResponse = memo(function PitchResponse({
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
   };
 
-  useFrame((_, dt) => {
-    if (!enabled || capacity <= 0) return;
-    const mesh = meshRef.current;
-    if (!mesh) return;
-
-    const home = sim.stats.home;
-    const away = sim.stats.away;
-    const shots = home.shots + away.shots;
-    const fouls = home.fouls + away.fouls;
-    const prev = last.current;
-    const bx = sim.ball.x;
-    const bz = sim.ball.z;
-    const speed = Math.hypot(sim.ball.vx, sim.ball.vz);
-    const rolling = sim.ball.height < 0.35 && speed > 3.2;
+  useFrame(() => {
+    if (!enabled || capacity <= 0 || !meshRef.current) return;
+    const contact = sampler.current?.(sim);
+    if (!contact) return;
+    const { x, z, vx, vz } = sim.ball;
+    const rand = createStadiumCosmeticRng(
+      fixtureKey,
+      "pitch-scuff",
+      contact.kind,
+      contact.sequence,
+    );
 
     // finalização: leque de arranhões apontando para onde a bola foi
-    if (shots > prev.shots) {
-      const angle = Math.atan2(sim.ball.vz, sim.ball.vx);
+    if (contact.kind === "shot") {
+      if (!Number.isFinite(vx) || !Number.isFinite(vz)) return;
+      const angle = Math.atan2(vz, vx);
       for (let i = 0; i < 2; i++) {
         const spread = (i - 0.5) * 0.16;
         write({
-          x: bx + Math.cos(angle + spread) * (0.3 + i * 0.12),
-          z: bz + Math.sin(angle + spread) * (0.3 + i * 0.12),
+          x: x + Math.cos(angle + spread) * (0.3 + i * 0.12),
+          z: z + Math.sin(angle + spread) * (0.3 + i * 0.12),
           angle: -(angle + spread),
-          length: 0.3 + Math.random() * 0.35,
-          width: 0.1 + Math.random() * 0.12,
-          kind: SCUFF,
-          dark: 0.32 + Math.random() * 0.16,
+          length: 0.3 + rand() * 0.35,
+          width: 0.1 + rand() * 0.12,
+          dark: 0.32 + rand() * 0.16,
         });
       }
-    }
-
-    // falta: escorregão mais largo e mais escuro
-    if (fouls > prev.fouls) {
+    } else {
       for (let i = 0; i < 3; i++) {
         write({
-          x: bx - 0.6 + Math.random() * 1.2,
-          z: bz - 0.6 + Math.random() * 1.2,
-          angle: Math.random() * Math.PI,
-          length: 0.75 + Math.random() * 0.6,
-          width: 0.18 + Math.random() * 0.16,
-          kind: SCUFF,
-          dark: 0.24 + Math.random() * 0.12,
+          x: x - 0.26 + rand() * 0.52,
+          z: z - 0.26 + rand() * 0.52,
+          angle: rand() * Math.PI,
+          length: 0.52 + rand() * 0.34,
+          width: 0.16 + rand() * 0.1,
+          dark: 0.24 + rand() * 0.12,
         });
       }
     }
-
-    // rastro da bola rolada: uma marca a cada ~1,4 m percorridos
-    if (rolling) {
-      const moved = Math.hypot(bx - prev.x, bz - prev.z);
-      prev.rolled += moved;
-      if (prev.rolled > 1.4) {
-        prev.rolled = 0;
-        if (Math.abs(bx) < FIELD_X && Math.abs(bz) < FIELD_Z) {
-          write({
-            x: bx,
-            z: bz,
-            angle: -Math.atan2(sim.ball.vz, sim.ball.vx),
-            length: Math.min(1.2, 0.4 + speed * 0.025),
-            width: 0.075,
-            kind: TRAIL,
-            dark: 0.4 + Math.random() * 0.1,
-          });
-        }
-      }
-    }
-
-    prev.shots = shots;
-    prev.fouls = fouls;
-    prev.x = bx;
-    prev.z = bz;
-    void dt;
   });
 
   if (!enabled || capacity <= 0 || !texture) return null;

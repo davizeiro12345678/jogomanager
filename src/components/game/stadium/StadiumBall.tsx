@@ -1,14 +1,18 @@
-/** Match ball mesh, bounce deformation, trails and contact shadow. */
+/** Match ball mesh, bounce deformation and contact shadow. */
 import { useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
-import { Trail } from "@react-three/drei";
 import * as THREE from "three";
 import { censusRef } from "@/game/scene-census";
 import { footballTextures } from "./textures/ball";
 import { BallResponse } from "@/game/ball-response";
 import type { SimView } from "@/game/sim-contracts";
 import type { Quality } from "../Stadium3D";
-import { ballHorizontalBlend, ballShadowAppearance, presentationBall } from "./stadium-ball";
+import {
+  ballHorizontalBlend,
+  ballShadowAppearance,
+  presentationBall,
+  rotatePresentationBall,
+} from "./stadium-ball";
 import { softShadowTexture } from "../players/soft-shadow";
 
 export function Ball({
@@ -72,13 +76,7 @@ export function Ball({
         squashAxis.set(visualBall.vx - prior.vx, 0, visualBall.vz - prior.vz).normalize();
       }
     }
-    const sp = Math.hypot(visualBall.vx, visualBall.vz);
-    if (sp > 0.03 && !snap) {
-      axis.set(visualBall.vz, 0, -visualBall.vx).normalize();
-      const rolling = visualBall.height <= 0.2;
-      m.rotateOnWorldAxis(axis, Math.min(90, sp / 0.12) * delta * (rolling ? 1 : 0.35));
-      if (!rolling) m.rotateOnWorldAxis(axis.set(0, 1, 0), (sim.visualBall?.spin ?? 0) * delta);
-    }
+    rotatePresentationBall(m, axis, visualBall, sim.visualBall?.spin ?? 0, delta, snap);
     const scale = response.step(delta);
     // Convert the collision normal to mesh-local coordinates so spin does not
     // rotate the flattening plane away from the foot or the ground.
@@ -140,14 +138,7 @@ export function Ball({
   );
   return (
     <group ref={censusRef("ball")}>
-      {/* rastro de velocidade (meshline) em chutes fortes — só média/alta */}
-      {quality === "baixa" ? (
-        ball
-      ) : (
-        <Trail width={1.1} length={5.5} color="#dff2ff" attenuation={(t) => t * t}>
-          {ball}
-        </Trail>
-      )}
+      {ball}
       <mesh ref={shadow} rotation={[-Math.PI / 2, 0, 0]}>
         <circleGeometry args={[0.18, 16]} />
         <meshBasicMaterial

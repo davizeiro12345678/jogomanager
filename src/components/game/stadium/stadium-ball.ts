@@ -1,8 +1,30 @@
 import type { SimView } from "@/game/sim-contracts";
+import type { Object3D, Vector3 } from "three";
 
 /** Visual-only presentation. The match simulation stays authoritative. */
 export function presentationBall(sim: SimView) {
   return sim.visualBall ?? sim.ball;
+}
+
+/** Apply cosmetic rolling and airborne spin independently of match physics. */
+export function rotatePresentationBall(
+  ball: Object3D,
+  axis: Vector3,
+  state: { vx: number; vz: number; height: number },
+  spin: number,
+  delta: number,
+  discontinuity: boolean,
+) {
+  if (discontinuity) return;
+  const speed = Math.hypot(state.vx, state.vz);
+  const rolling = state.height <= 0.2;
+  if (speed > 0.03) {
+    axis.set(state.vz, 0, -state.vx).normalize();
+    ball.rotateOnWorldAxis(axis, Math.min(90, speed / 0.12) * delta * (rolling ? 1 : 0.35));
+  }
+  if (!rolling && Number.isFinite(spin) && spin !== 0) {
+    ball.rotateOnWorldAxis(axis.set(0, 1, 0), spin * delta);
+  }
 }
 
 /**

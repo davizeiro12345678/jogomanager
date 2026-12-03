@@ -202,7 +202,7 @@ export function StadiumScene({
         mow={look.mow}
         webgl2={backend === "webgl2"}
       />
-      {/* Arranhões de chute, escorregões e rastro da bola: 1 desenho no total */}
+      {/* Marcas localizadas de chute e escorregão em uma única malha. */}
       <PitchResponse sim={sim} quality={quality} />
       {quality !== "baixa" ? (
         <WeatherParticles
