@@ -88,16 +88,28 @@ export interface GroundContactResult {
 
 type Point = { x: number; y: number; z: number };
 /** Same XYZ order as the skeleton's local rotations. */
-function rotate(v: Point, pitch: number, yaw: number, roll: number): Point {
-  const x1 = v.x * Math.cos(roll) - v.y * Math.sin(roll);
-  const y1 = v.x * Math.sin(roll) + v.y * Math.cos(roll);
-  const x2 = x1 * Math.cos(yaw) + v.z * Math.sin(yaw);
-  const z2 = -x1 * Math.sin(yaw) + v.z * Math.cos(yaw);
-  return {
-    x: x2,
-    y: y1 * Math.cos(pitch) - z2 * Math.sin(pitch),
-    z: y1 * Math.sin(pitch) + z2 * Math.cos(pitch),
+function prepareRotation(pitch: number, yaw: number, roll: number): (v: Point) => Point {
+  const cosRoll = Math.cos(roll);
+  const sinRoll = Math.sin(roll);
+  const cosYaw = Math.cos(yaw);
+  const sinYaw = Math.sin(yaw);
+  const cosPitch = Math.cos(pitch);
+  const sinPitch = Math.sin(pitch);
+  return (v: Point): Point => {
+    const x1 = v.x * cosRoll - v.y * sinRoll;
+    const y1 = v.x * sinRoll + v.y * cosRoll;
+    const x2 = x1 * cosYaw + v.z * sinYaw;
+    const z2 = -x1 * sinYaw + v.z * cosYaw;
+    return {
+      x: x2,
+      y: y1 * cosPitch - z2 * sinPitch,
+      z: y1 * sinPitch + z2 * cosPitch,
+    };
   };
+}
+
+function rotate(v: Point, pitch: number, yaw: number, roll: number): Point {
+  return prepareRotation(pitch, yaw, roll)(v);
 }
 
 /** FK for sole, ankle and toe. Includes pelvis shift, hip roll, leg abduction
@@ -110,19 +122,30 @@ export function soleHeightFor(input: GroundContactInput, left: boolean, ankleDel
   const ankle = (left ? pose.ankleL : pose.ankleR) + ankleDelta;
   const footH = P.footH ?? 0.07;
   const footLen = P.footLen ?? 0.26;
+  // All four basis points share the same articulated joint rotations.
+  // Prepare the angles once per sole instead of repeating trig per point.
+  const rotateAnkle = prepareRotation(ankle, 0, 0);
+  const rotateKnee = prepareRotation(-knee, 0, 0);
+  const rotateLeg = prepareRotation(pitch, 0, roll);
+  const rotateHip = prepareRotation(
+    pose.hipPitch,
+    pose.hipYaw,
+    pose.hipRoll + (input.hipRollOffset ?? 0),
+  );
+  const rotateRoot = prepareRotation(input.leanX, 0, input.leanZ);
   const transform = (point: Point) => {
-    let v = rotate(point, ankle, 0, 0);
+    let v = rotateAnkle(point);
     v.y -= P.shin;
-    v = rotate(v, -knee, 0, 0);
+    v = rotateKnee(v);
     v.y -= P.thigh;
-    v = rotate(v, pitch, 0, roll);
+    v = rotateLeg(v);
     v.x += (left ? 1 : -1) * (P.hipW ?? 0.255) * 0.36;
     v.y -= P.hipH * 0.4;
-    v = rotate(v, pose.hipPitch, pose.hipYaw, pose.hipRoll + (input.hipRollOffset ?? 0));
+    v = rotateHip(v);
     v.x += input.hipShiftX;
     v.y += P.hipY + pose.hipY;
     // YXZ root yaw has no effect on height: roll then pitch are sufficient.
-    return rotate(v, input.leanX, 0, input.leanZ).y;
+    return rotateRoot(v).y;
   };
   const origin = transform({ x: 0, y: 0, z: 0 });
   const axisX = transform({ x: 1, y: 0, z: 0 }) - origin;
