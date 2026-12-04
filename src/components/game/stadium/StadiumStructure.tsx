@@ -1,4 +1,5 @@
 import { crowdSeatVariation } from "@/game/stadium-visual-calibration";
+import { stadiumCrowdSeatPosition } from "@/game/crowd-seat-position";
 /** Stadium architecture, grandstands, crowds and signage.
  * Geometry and resource lifecycles are isolated from match broadcast logic.
  */
@@ -344,8 +345,8 @@ export function Stands({
       (c) => new THREE.Color(c),
     );
     const skinTones = ["#e8b98f", "#d19b6d", "#a9713f", "#7a4b26", "#f2cfa8", "#5c3418"];
-    const pick = (i: number, ring: number, side: number, stand: number) =>
-      new THREE.Color(skinTones[crowdSeatVariation(i, ring, side, stand).skin]!);
+    const pick = (variation: ReturnType<typeof crowdSeatVariation>) =>
+      new THREE.Color(skinTones[variation.skin]!);
 
     /** Setores: a torcida se agrupa em blocos, como num estádio de verdade.
      *  Cada bloco tem uma cor dominante e uma minoria de camisas neutras. */
@@ -357,10 +358,9 @@ export function Stands({
       if (s >= 11) return away; // setor visitante
       return neutral[s % neutral.length]!;
     };
-    const shirtFor = (sector: number, side: number, i: number, ring: number, stand = 0) => {
+    const shirtFor = (sector: number, side: number, v: ReturnType<typeof crowdSeatVariation>) => {
       const dominant = sectorColor(sector, side);
-      // 22% de torcedores fora do padrão do setor, para o bloco não ficar chapado
-      const v = crowdSeatVariation(i, ring, side, stand);
+      // A deterministic minority breaks the block colour without re-hashing the seat.
       const base = v.shirt < 0.28 ? neutral[Math.floor(v.offset * neutral.length)]! : dominant;
       return base.clone().multiplyScalar(0.78 + v.shade * 0.34);
     };
@@ -377,15 +377,18 @@ export function Stands({
           continue;
         const sector = Math.floor(t * SECTORS);
         for (const zSide of [-1, 1]) {
+          const variation = crowdSeatVariation(i, ring, zSide, 0);
           positions.push(
-            new THREE.Vector3(
-              px + (crowdSeatVariation(i, ring, zSide, 0).offset - 0.5) * 0.24,
+            stadiumCrowdSeatPosition(
+              px,
               2.8 + ring * 1.45,
               zSide * (FIELD_Z + 7 + ring * 1.5),
+              variation,
+              "x",
             ),
           );
-          colors.push(shirtFor(sector, zSide, i, ring));
-          skins.push(pick(i, ring, zSide, 0));
+          colors.push(shirtFor(sector, zSide, variation));
+          skins.push(pick(variation));
         }
       }
     }
@@ -397,18 +400,26 @@ export function Stands({
         if ([-24, 24].some((aisle) => Math.abs(pz - aisle) < 0.88)) continue;
         const sector = Math.floor(t * SECTORS);
         for (const xSide of [-1, 1]) {
+          const variation = crowdSeatVariation(i, ring, xSide, 1);
           positions.push(
-            new THREE.Vector3(xSide * (FIELD_X + 10 + ring * 1.5), 2.8 + ring * 1.45, pz),
+            stadiumCrowdSeatPosition(
+              xSide * (FIELD_X + 10 + ring * 1.5),
+              2.8 + ring * 1.45,
+              pz,
+              variation,
+              "z",
+            ),
           );
-          // atrás do gol mandante: mosaico em faixas alternadas
+          // Alternate colours behind the home goal, but preserve the exact
+          // palette and seed as before; vary only each spectator's position.
           const mosaic =
             xSide === 1
-              ? crowdSeatVariation(i, ring, xSide, 1).shirt < 0.27
+              ? variation.shirt < 0.27
                 ? new THREE.Color("#f2f2f2")
                 : home
-              : shirtFor(sector, xSide, i, ring, 1);
+              : shirtFor(sector, xSide, variation);
           colors.push(mosaic);
-          skins.push(pick(i, ring, xSide, 1));
+          skins.push(pick(variation));
         }
       }
     }

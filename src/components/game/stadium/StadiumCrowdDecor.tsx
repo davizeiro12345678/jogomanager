@@ -1,5 +1,6 @@
 import { crowdBackdropRing } from "@/game/crowd-backdrop-geometry";
 import { crowdBackdropShirt } from "@/game/stadium-visual-calibration";
+import { createStadiumTifoGeometry, stadiumTifoLayout } from "@/game/stadium-tifo-geometry";
 import type { SimView } from "@/game/sim-contracts";
 import { FIELD_X, FIELD_Z } from "@/game/sim-rules";
 import { useFrame } from "@react-three/fiber";
@@ -20,7 +21,9 @@ export function Banners({ color, alt, rings }: { color: string; alt: string; rin
     [color, alt],
   );
   const mosaic = useMemo(() => mosaicTexture(color, alt), [color, alt]);
-  const top = 2.0 + rings * 1.45;
+  const tifo = useMemo(() => stadiumTifoLayout(rings, FIELD_X, FIELD_Z), [rings]);
+  const tifoGeometry = useMemo(() => createStadiumTifoGeometry(tifo), [tifo]);
+  useEffect(() => () => tifoGeometry.dispose(), [tifoGeometry]);
 
   return (
     <group>
@@ -50,15 +53,17 @@ export function Banners({ color, alt, rings }: { color: string; alt: string; rin
         ? [-1, 1].map((x) => (
             <mesh
               key={`m${x}`}
-              position={[x * (FIELD_X + 11), top * 0.55 + 2, 0]}
+              geometry={tifoGeometry}
+              position={[x * tifo.centerX, tifo.centerY, 0]}
               rotation={[0, x > 0 ? -Math.PI / 2 : Math.PI / 2, 0]}
             >
-              <planeGeometry args={[FIELD_Z * 1.6, Math.max(6, top * 0.7)]} />
               <meshStandardMaterial
                 map={mosaic}
                 roughness={0.95}
                 transparent
-                opacity={0.85}
+                alphaTest={0.28}
+                opacity={0.92}
+                depthWrite={false}
                 side={THREE.DoubleSide}
                 forceSinglePass
               />

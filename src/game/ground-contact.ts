@@ -5,6 +5,7 @@
 
 import type { Pose } from "./animation-core";
 import { SOLE_CONTACT_PROFILE } from "./boot-profile";
+import { projectSoleBasis } from "./sole-height-projection";
 
 const clamp = (v: number, lo: number, hi: number) =>
   Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : 0;
@@ -117,40 +118,12 @@ function rotate(v: Point, pitch: number, yaw: number, roll: number): Point {
 export function soleHeightFor(input: GroundContactInput, left: boolean, ankleDelta = 0) {
   const { P, pose } = input;
   const pitch = left ? pose.legLPitch : pose.legRPitch;
-  const roll = left ? pose.legLRoll : pose.legRRoll;
   const knee = left ? pose.kneeL : pose.kneeR;
-  const ankle = (left ? pose.ankleL : pose.ankleR) + ankleDelta;
   const footH = P.footH ?? 0.07;
   const footLen = P.footLen ?? 0.26;
-  // All four basis points share the same articulated joint rotations.
-  // Prepare the angles once per sole instead of repeating trig per point.
-  const rotateAnkle = prepareRotation(ankle, 0, 0);
-  const rotateKnee = prepareRotation(-knee, 0, 0);
-  const rotateLeg = prepareRotation(pitch, 0, roll);
-  const rotateHip = prepareRotation(
-    pose.hipPitch,
-    pose.hipYaw,
-    pose.hipRoll + (input.hipRollOffset ?? 0),
-  );
-  const rotateRoot = prepareRotation(input.leanX, 0, input.leanZ);
-  const transform = (point: Point) => {
-    let v = rotateAnkle(point);
-    v.y -= P.shin;
-    v = rotateKnee(v);
-    v.y -= P.thigh;
-    v = rotateLeg(v);
-    v.x += (left ? 1 : -1) * (P.hipW ?? 0.255) * 0.36;
-    v.y -= P.hipH * 0.4;
-    v = rotateHip(v);
-    v.x += input.hipShiftX;
-    v.y += P.hipY + pose.hipY;
-    // YXZ root yaw has no effect on height: roll then pitch are sufficient.
-    return rotateRoot(v).y;
-  };
-  const origin = transform({ x: 0, y: 0, z: 0 });
-  const axisX = transform({ x: 1, y: 0, z: 0 }) - origin;
-  const axisY = transform({ x: 0, y: 1, z: 0 }) - origin;
-  const axisZ = transform({ x: 0, y: 0, z: 1 }) - origin;
+  // The same articulated FK basis without allocating 20 temporary vectors
+  // and five per-joint closures for every sole / ankle correction.
+  const { origin, axisX, axisY, axisZ } = projectSoleBasis(input, left, ankleDelta);
   const lateralScale = axisX * footH;
   const depthSquared = (axisY * footH * 0.045) ** 2;
   const centreY = origin - axisY * footH * 0.64;

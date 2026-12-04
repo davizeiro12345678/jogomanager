@@ -56,20 +56,27 @@ export function mosaicTexture(a: string, b: string) {
   }
   const { c, ctx } = made;
   const rand = rng(0x70f0);
-  const cell = 8;
-  ctx.fillStyle = "#1b1f24";
-  ctx.fillRect(0, 0, 512, 256);
-  for (let y = 0; y < 256; y += cell) {
-    for (let x = 0; x < 512; x += cell) {
-      const band = Math.floor((x + y * 1.4) / 46) % 2 === 0;
-      let col = band ? a : b;
+  // Individual 0.5 m-ish cards in a raked tier. The canvas is transparent,
+  // so gaps expose real stadium geometry and close-range spectators.
+  const cardWidth = 6;
+  const cardHeight = 14;
+  ctx.clearRect(0, 0, 512, 256);
+  for (let y = 0; y < 256; y += cardHeight) {
+    for (let x = 0; x < 512; x += cardWidth) {
       const r = rand();
-      if (r < 0.07)
-        col = "#20252b"; // cartolina não levantada
-      else if (r < 0.1) col = "#e8e8e8";
+      if (r < 0.14) continue; // an empty seat or a supporter not holding a card
+      const band = Math.floor((x + y * 0.85) / 46) % 2 === 0;
+      const col = r < 0.16 ? "#20252b" : r < 0.19 ? "#e8e8e8" : band ? a : b;
+      ctx.save();
+      ctx.translate(
+        x + cardWidth * 0.5 + (rand() - 0.5) * 0.5,
+        y + cardHeight * 0.5 + (rand() - 0.5) * 0.7,
+      );
+      ctx.rotate((rand() - 0.5) * 0.16);
       ctx.fillStyle = col;
       ctx.globalAlpha = 0.82 + rand() * 0.18;
-      ctx.fillRect(x, y, cell - 1, cell - 1);
+      ctx.fillRect(-2.35, -5.7, 4.7, 11.4);
+      ctx.restore();
     }
   }
   ctx.globalAlpha = 1;

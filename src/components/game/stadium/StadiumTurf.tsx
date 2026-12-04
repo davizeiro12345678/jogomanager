@@ -4,6 +4,7 @@ import {
 } from "@/components/game/runtime-budget-context";
 import { roofPitchShade } from "@/game/broadcast-surface";
 import { createGrassBladeMaterial } from "@/game/grass-material";
+import { updateGrassWindResponse } from "@/game/grass-wind-response";
 import { createPitchSurfaceMaterial } from "@/game/pitch-material";
 import { resolveRuntimeSceneBudget } from "@/game/runtime-scene-budget";
 import type { SimView } from "@/game/sim-contracts";
@@ -55,14 +56,12 @@ export function GrassField({
   const budget = useRuntimeSceneBudget();
   const { mat, uniforms } = useBladeMaterial("#46824b", webgl2, wet);
   useEffect(() => () => mat.dispose(), [mat]);
-  useFrame(({ clock }) => {
+  useFrame(({ clock }, dt) => {
     if (!webgl2) return;
     const visualBall = presentationBall(sim);
     uniforms.uTime.value = clock.elapsedTime;
     uniforms.uBall.value.set(visualBall.x, visualBall.height, visualBall.z);
-    uniforms.uWind.value = (sim.wind?.strength01 ?? 0.25) * 1.6;
-    if (sim.wind && Math.hypot(sim.wind.x, sim.wind.z) > 0.001)
-      uniforms.uWindDirection.value.set(sim.wind.x, sim.wind.z).normalize();
+    updateGrassWindResponse(uniforms, sim.wind, dt);
   });
   return (
     <GrassChunks
