@@ -108,21 +108,32 @@ function Dugout({ x, color }: { x: number; color: string }) {
 function Tunnel() {
   return (
     <group position={[0, 0, -(FIELD_Z + 9.5)]}>
-      <mesh position={[0, 1.9, 0]}>
-        <boxGeometry args={[7.4, 3.8, 7]} />
-        <meshStandardMaterial color="#12161b" roughness={1} />
-      </mesh>
-      {/* boca do túnel, com luz quente vindo de dentro */}
-      <mesh position={[0, 1.6, 3.55]}>
-        <planeGeometry args={[5, 3.2]} />
-        <meshStandardMaterial
-          color="#0a0d10"
-          emissive="#ffcf94"
-          emissiveIntensity={0.35}
-          roughness={1}
-        />
-      </mesh>
-      <pointLight position={[0, 2, 2.4]} intensity={30} distance={16} color="#ffd6a2" />
+      <group>
+        {/* Recess the opening so the frame catches light at grazing angles. */}
+        <mesh position={[0, 1.9, -2]} receiveShadow>
+          <boxGeometry args={[7.4, 3.8, 3]} />
+          <meshStandardMaterial color="#182028" roughness={0.92} />
+        </mesh>
+        {[-3.08, 3.08].map((x) => (
+          <mesh key={x} position={[x, 1.65, 1.5]} receiveShadow>
+            <boxGeometry args={[1.24, 3.3, 4]} />
+            <meshStandardMaterial color="#182028" roughness={0.92} />
+          </mesh>
+        ))}
+        <mesh position={[0, 3.55, 1.5]} receiveShadow>
+          <boxGeometry args={[7.4, 0.5, 4]} />
+          <meshStandardMaterial color="#182028" roughness={0.92} />
+        </mesh>
+        <mesh position={[0, 0.035, 1.5]} receiveShadow>
+          <boxGeometry args={[4.92, 0.07, 4]} />
+          <meshStandardMaterial color="#3b4145" roughness={0.94} />
+        </mesh>
+        <mesh position={[0, 3.25, 0.75]} rotation={[Math.PI / 2, 0, 0]}>
+          <planeGeometry args={[2.8, 0.22]} />
+          <meshBasicMaterial color="#ffdda8" />
+        </mesh>
+        <pointLight position={[0, 2.9, 0.8]} intensity={24} distance={12} color="#ffd6a2" />
+      </group>
     </group>
   );
 }
@@ -378,7 +389,7 @@ export function StadiumProps({
         cobertura era um desenho separado. Com anéis em 11, eram mais de cem
         chamadas só de cenário. O `TvCameras` fica fora porque gira com a bola.
       */}
-      <StaticBatch signature={`props:${rings}:${homeColor}:${awayColor}:${quality}`}>
+      <StaticBatch immutable signature={`props:${rings}:${homeColor}:${awayColor}:${quality}`}>
         <Dugout x={-14} color={homeColor} />
         <Dugout x={14} color={awayColor} />
         <Tunnel />

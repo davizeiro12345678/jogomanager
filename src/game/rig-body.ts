@@ -394,6 +394,7 @@ function buildRigBodyUnprepared(ctx: RigBodyContext): RigBody {
               ),
               P.chestW,
               torsoHeight,
+              portrait,
             ),
             P.chestW,
           ),

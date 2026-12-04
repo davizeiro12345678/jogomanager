@@ -75,6 +75,7 @@ export function PostFX({
       <EffectComposer key="media" enableNormalPass={false} multisampling={0} resolutionScale={0.62}>
         <HdrSanitize />
         <Bloom
+          levels={5}
           intensity={Math.max(0.04, p.bloom * 0.55)}
           luminanceThreshold={0.92}
           luminanceSmoothing={0.18}
@@ -128,6 +129,7 @@ export function PostFX({
       )}
       <HdrSanitize />
       <Bloom
+        levels={cinema ? 8 : 5}
         intensity={Math.max(0.05, p.bloom)}
         luminanceThreshold={Math.max(0.82, p.bloomThreshold)}
         luminanceSmoothing={0.22}

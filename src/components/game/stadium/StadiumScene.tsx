@@ -223,6 +223,7 @@ export function StadiumScene({
           quality={quality}
           density={budget.weatherDensity}
           fixtureKey={fixtureKey}
+          webgl2={backend === "webgl2"}
         />
       ) : null}
       {quality !== "baixa" ? <Officials sim={sim} quality={quality} /> : null}

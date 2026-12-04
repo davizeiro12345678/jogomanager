@@ -19,12 +19,15 @@ export function StaticBatch({
   enabled = true,
   bucket,
   shadows,
+  immutable = false,
 }: {
   children: ReactNode;
   signature?: string | number;
   enabled?: boolean;
   bucket?: CensusBucket;
   shadows?: boolean;
+  /** All source mutations must be represented by signature or texture revision. */
+  immutable?: boolean;
 }) {
   const parentOwns = useContext(StaticBatchOwner);
   const active = enabled && !parentOwns;
@@ -46,12 +49,12 @@ export function StaticBatch({
       observer.current?.dispose();
       observer.current = undefined;
     };
-  }, [signature, active, bucket, shadows, textureRevision]);
+  }, [signature, active, bucket, shadows, textureRevision, immutable]);
 
   useFrame(() => {
     const currentRoot = root.current;
     if (!currentRoot) return;
-    if (!active) return;
+    if (!active || (immutable && !pending.current)) return;
 
     const currentBatch = cleanup.current;
     const observation = (observer.current ??= createStaticStadiumObserver(currentRoot));
@@ -84,6 +87,10 @@ export function StaticBatch({
         });
         cleanup.current = next;
         pending.current = false;
+        if (immutable) {
+          observation.dispose();
+          observer.current = undefined;
+        }
       }
     }
     cleanup.current?.hideSources();

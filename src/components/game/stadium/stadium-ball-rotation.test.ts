@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import * as THREE from "three";
-import { rotatePresentationBall } from "./stadium-ball";
+import { ballGroundImpact, ballWaterSpray, rotatePresentationBall } from "./stadium-ball";
 
 describe("ball presentation rotation", () => {
   it("shows spin on an airborne ball travelling vertically", () => {
@@ -36,4 +36,15 @@ describe("ball presentation rotation", () => {
     rotatePresentationBall(ball, axis, { vx: 0, vz: 0, height: 2 }, NaN, 0.05, false, 0, 0);
     expect(ball.quaternion.equals(before)).toBe(true);
   });
+});
+
+it("scales the water splash with the impact and accepts a low bounce across nearby frames", () => {
+  const impact = ballGroundImpact(-4, 1.8, 0.19);
+  expect(impact).toBe(4);
+  expect(ballWaterSpray(impact, 0.88)).toBeGreaterThan(ballWaterSpray(2, 0.88));
+  expect(ballWaterSpray(impact, 0.88)).toBeGreaterThan(ballWaterSpray(impact, 0.6));
+  expect(ballWaterSpray(impact, 0.2)).toBe(0);
+  expect(ballWaterSpray(0.8, 1)).toBe(0);
+  expect(ballGroundImpact(-4, -0.2, 0.15)).toBe(0);
+  expect(ballGroundImpact(-4, 1.8, 0.8)).toBe(0);
 });

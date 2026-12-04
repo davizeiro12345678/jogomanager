@@ -208,17 +208,15 @@ export function sweptMovingBallPlayerContact(
   radius: number,
 ): { fraction: number; distance: number } | null {
   if (
-    ![
-      ballStartX,
-      ballStartZ,
-      ballEndX,
-      ballEndZ,
-      playerStartX,
-      playerStartZ,
-      playerEndX,
-      playerEndZ,
-      radius,
-    ].every(Number.isFinite) ||
+    !Number.isFinite(ballStartX) ||
+    !Number.isFinite(ballStartZ) ||
+    !Number.isFinite(ballEndX) ||
+    !Number.isFinite(ballEndZ) ||
+    !Number.isFinite(playerStartX) ||
+    !Number.isFinite(playerStartZ) ||
+    !Number.isFinite(playerEndX) ||
+    !Number.isFinite(playerEndZ) ||
+    !Number.isFinite(radius) ||
     radius <= 0 ||
     radius > 3
   )
@@ -230,7 +228,7 @@ export function sweptMovingBallPlayerContact(
   const dz = ballEndZ - ballStartZ - (playerEndZ - playerStartZ);
   const a = dx * dx + dz * dz;
   const c = rx * rx + rz * rz - radius * radius;
-  if (![a, c].every(Number.isFinite)) return null;
+  if (!Number.isFinite(a) || !Number.isFinite(c)) return null;
   // An overlap at the start of the tick has already entered the collider.
   if (c <= 0) return { fraction: 0, distance: Math.hypot(rx, rz) };
   if (a <= 1e-12) return null;

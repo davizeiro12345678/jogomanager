@@ -8,8 +8,10 @@ import { BallResponse } from "@/game/ball-response";
 import type { SimView } from "@/game/sim-contracts";
 import type { Quality } from "../Stadium3D";
 import {
+  ballGroundImpact,
   ballHorizontalBlend,
   ballShadowAppearance,
+  ballWaterSpray,
   presentationBall,
   rotatePresentationBall,
 } from "./stadium-ball";
@@ -29,7 +31,6 @@ export function Ball({
   const ref = useRef<THREE.Mesh>(null);
   const shadow = useRef<THREE.Mesh>(null);
   const puff = useRef<THREE.Mesh>(null);
-  const prevH = useRef(0.12);
   const spray = useRef(0);
   const textures = useMemo(footballTextures, []);
   const shadowTexture = useMemo(softShadowTexture, []);
@@ -67,11 +68,12 @@ export function Ball({
     const prior = previous.current;
     const verticalVelocity =
       sim.visualBall?.vy ?? (prior && delta > 0 ? (visualBall.height - prior.height) / delta : 0);
+    const impact =
+      prior && !snap ? ballGroundImpact(prior.vy, verticalVelocity, visualBall.height) : 0;
     if (prior && !snap) {
       const kick = Math.hypot(visualBall.vx - prior.vx, visualBall.vz - prior.vz);
-      const bounce = prior.vy < -0.6 && verticalVelocity >= 0 && visualBall.height < 0.35;
-      if (bounce) {
-        response.impact(Math.abs(prior.vy));
+      if (impact > 0) {
+        response.impact(impact);
         squashAxis.set(0, 1, 0);
       } else if (kick > 3.5) {
         response.impact(kick);
@@ -109,10 +111,9 @@ export function Ball({
     // respingo: quicada no gramado molhado levanta água
     const p = puff.current;
     if (p) {
-      if (wet > 0.5 && prevH.current > 0.35 && visualBall.height <= 0.16) spray.current = 1;
-      prevH.current = visualBall.height;
+      spray.current = Math.max(spray.current, ballWaterSpray(impact, wet));
       if (spray.current > 0) {
-        spray.current = Math.max(0, spray.current - dt * 3);
+        spray.current = Math.max(0, spray.current - delta * 3);
         p.visible = true;
         p.position.set(m.position.x, 0.06, m.position.z);
         p.scale.setScalar(0.3 + (1 - spray.current) * 1.4);

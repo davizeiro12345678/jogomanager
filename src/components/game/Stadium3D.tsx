@@ -119,10 +119,9 @@ function Stadium3DImpl({
       : Math.min(cap, base * s);
   }, [eff, vis.resolutionScale, sceneBudget.resolutionScale, sceneTier]);
 
-  const requestedDpr =
-    pixelRatio === undefined
-      ? dpr
-      : Math.min(GRAPHICS_PROFILES[quality].maxPixelRatio, Math.max(0.6, pixelRatio));
+  // Explicit DPR is a fixed physical capture request (the isolated graphics benchmark);
+  // regular matches still obey the quality and device caps computed above.
+  const requestedDpr = pixelRatio === undefined ? dpr : Math.min(2, Math.max(0.6, pixelRatio));
   const renderMeasurementKey = JSON.stringify({
     match: measurementKey ?? `${sim.home.clubId}:${sim.away.clubId}`,
     quality: sceneTier,

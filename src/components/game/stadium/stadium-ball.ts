@@ -69,3 +69,21 @@ export function ballShadowAppearance(height: number): { scale: number; opacity: 
     opacity: 0.34 / (1 + elevation * 0.65),
   };
 }
+
+/** Ground contact follows the vertical reversal, even when several frames
+ * separate the bounce from the ball's previous apex. */
+export function ballGroundImpact(previousVelocity: number, velocity: number, height: number) {
+  return Number.isFinite(previousVelocity) &&
+    Number.isFinite(velocity) &&
+    Number.isFinite(height) &&
+    previousVelocity < -0.6 &&
+    velocity >= 0 &&
+    height < 0.35
+    ? -previousVelocity
+    : 0;
+}
+
+export function ballWaterSpray(impact: number, wet: number) {
+  if (!Number.isFinite(impact) || !Number.isFinite(wet) || wet <= 0.5) return 0;
+  return Math.max(0, Math.min(1, (impact - 1.4) * 0.26)) * Math.min(1, (wet - 0.5) * 2);
+}

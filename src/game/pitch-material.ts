@@ -73,7 +73,7 @@ export function createPitchSurfaceMaterial(options: PitchSurfaceOptions) {
     pitchShadeStrength: { value: broadcast?.shade.strength ?? 0 },
   };
   material.customProgramCacheKey = () =>
-    `match-pitch-layers-v8:${options.mergeLayers !== false}:${Boolean(wear)}:${Boolean(markings)}:${Boolean(options.microRoughness)}:${Boolean(broadcast)}`;
+    `match-pitch-layers-v9:${options.mergeLayers !== false}:${Boolean(wear)}:${Boolean(markings)}:${Boolean(options.microRoughness)}:${Boolean(broadcast)}`;
   if (options.mergeLayers !== false && (wear || markings || options.microRoughness || broadcast))
     material.onBeforeCompile = (shader) => {
       Object.assign(shader.uniforms, uniforms);
@@ -142,6 +142,7 @@ export function createPitchSurfaceMaterial(options: PitchSurfaceOptions) {
           // instead of coating the whole pitch like a varnished green floor.
           // Reuse soil and paint already sampled above: no extra texture fetch.
           material.clearcoat *= ${wear ? "mix(0.28, 0.9, clamp(soil.a * pitchWearOpacity * 2.0, 0.0, 1.0))" : "0.28"};
+          ${broadcast ? "material.clearcoatRoughness = mix(material.clearcoatRoughness, 0.5, (1.0 - grazing) * 0.75);" : ""}
           ${markings ? "material.clearcoat *= 1.0 - pitchPaintCoverage * 0.45;" : ""}
           #endif`,
         )

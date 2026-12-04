@@ -5,6 +5,7 @@ import { useVisual } from "@/game/visual-settings";
 import { FIELD_X, FIELD_Z } from "@/game/sim";
 import type { Quality } from "../Stadium3D";
 import {
+  createWeatherParticleGeometry,
   initializeWeatherInstanceMatrices,
   writeWeatherInstancePosition,
 } from "@/game/weather-instance-data";
@@ -30,12 +31,14 @@ export function Weather({
   quality,
   density = 1,
   fixtureKey = DEFAULT_STADIUM_FIXTURE,
+  webgl2 = false,
 }: {
   weather: "seco" | "molhado" | "chuva" | "neve";
   wind: number;
   quality: Quality;
   density?: number;
   fixtureKey?: string;
+  webgl2?: boolean;
 }) {
   const rain = weather === "chuva";
   const snow = weather === "neve";
@@ -46,6 +49,79 @@ export function Weather({
     ),
     WEATHER_POOL_CAPACITY,
   );
+  if (count === 0 || (!rain && !snow)) return null;
+  return webgl2 ? (
+    <GpuWeather rain={rain} wind={wind} count={count} fixtureKey={fixtureKey} />
+  ) : (
+    <CpuWeather rain={rain} wind={wind} count={count} fixtureKey={fixtureKey} />
+  );
+}
+
+type WeatherLayerProps = { rain: boolean; wind: number; count: number; fixtureKey: string };
+
+function GpuWeather({ rain, wind, count, fixtureKey }: WeatherLayerProps) {
+  const resources = useMemo(() => {
+    const drops = createWeatherDrops(fixtureKey);
+    const geometry = createWeatherParticleGeometry(drops, rain);
+    const time = { value: 0 };
+    const airflow = { value: 0 };
+    const material = new THREE.MeshBasicMaterial({
+      color: rain ? "#cfe6ff" : "#ffffff",
+      transparent: true,
+      opacity: rain ? 0.35 : 0.8,
+      depthWrite: false,
+    });
+    material.customProgramCacheKey = () => (rain ? "stadium-rain-v1" : "stadium-snow-v1");
+    material.onBeforeCompile = (shader) => {
+      shader.uniforms["precipitationTime"] = time;
+      shader.uniforms["precipitationWind"] = airflow;
+      shader.vertexShader = shader.vertexShader
+        .replace(
+          "#include <common>",
+          "#include <common>\nattribute vec3 weatherStart; attribute vec2 weatherMotion;\n" +
+            "uniform float precipitationTime; uniform float precipitationWind;",
+        )
+        .replace(
+          "#include <begin_vertex>",
+          `#include <begin_vertex>
+        float travel = precipitationTime * weatherMotion.x * ${rain ? "34.0" : "2.4"};
+        float height = mod(weatherStart.y - travel, 34.0);
+        float age = (34.0 - height) / (weatherMotion.x * ${rain ? "34.0" : "2.4"});
+        float lap = floor((travel - weatherStart.y) / 34.0) + 1.0;
+        float phase = weatherMotion.y;
+        float shape = fract(phase * 4.7);
+        transformed.xy *= ${rain ? "vec2(0.78, 0.68) + shape * vec2(0.42, 0.55)" : "vec2(0.74, 0.32) + shape * vec2(0.52, 0.27)"};
+        float tilt = ${rain ? "precipitationWind * 0.28" : "0.0"} + (shape - 0.5) * ${rain ? "0.12" : "0.16"};
+        mat2 rotation = mat2(cos(tilt), sin(tilt), -sin(tilt), cos(tilt));
+        transformed.xy = rotation * transformed.xy;
+        vec2 bounds = vec2(${(FIELD_X + 26).toFixed(1)}, ${(FIELD_Z + 24).toFixed(1)});
+        vec2 drift = vec2(
+          precipitationWind * age * ${rain ? "5.0" : "1.6"},
+          ${rain ? "0.0" : "sin(phase + height * 0.38) * 0.85"}
+        );
+        vec2 center = mod(weatherStart.xz + drift + vec2(12.819, 18.423) * lap + bounds, bounds * 2.0) - bounds;
+        transformed += vec3(center.x, height, center.y);`,
+        );
+    };
+    return { geometry, material, time, airflow };
+  }, [fixtureKey, rain]);
+  useLayoutEffect(() => {
+    return () => {
+      resources.geometry.dispose();
+      resources.material.dispose();
+    };
+  }, [resources]);
+  useLayoutEffect(() => {
+    resources.geometry.instanceCount = count;
+    resources.airflow.value = wind;
+  }, [resources, count, wind]);
+  useFrame((_, rawDt) => {
+    resources.time.value += Math.min(rawDt, 0.05);
+  });
+  return <mesh geometry={resources.geometry} material={resources.material} frustumCulled={false} />;
+}
+
+function CpuWeather({ rain, wind, count, fixtureKey }: WeatherLayerProps) {
   const ref = useRef<THREE.InstancedMesh>(null);
   const drops = useMemo(() => createWeatherDrops(fixtureKey), [fixtureKey]);
   useLayoutEffect(() => {
@@ -53,8 +129,9 @@ export function Weather({
     if (!mesh) return;
     initializeWeatherInstanceMatrices(mesh.instanceMatrix.array as Float32Array, rain, wind);
     mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    mesh.count = 0;
     mesh.instanceMatrix.needsUpdate = true;
-  }, [rain, snow, wind]);
+  }, [rain, wind, fixtureKey]);
 
   useFrame((_, rawDt) => {
     const mesh = ref.current;
@@ -74,14 +151,10 @@ export function Weather({
       }
       writeWeatherInstancePosition(matrices, i, d.x, d.y, d.z);
     }
-    if (count > 0) {
-      mesh.instanceMatrix.clearUpdateRanges();
-      mesh.instanceMatrix.addUpdateRange(0, count * 16);
-      mesh.instanceMatrix.needsUpdate = true;
-    }
+    mesh.instanceMatrix.clearUpdateRanges();
+    mesh.instanceMatrix.addUpdateRange(0, count * 16);
+    mesh.instanceMatrix.needsUpdate = true;
   });
-
-  if (!rain && !snow) return null;
 
   return (
     <instancedMesh

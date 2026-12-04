@@ -280,13 +280,20 @@ export function CrowdLod({
            if (crowdRegion > 0.5 && crowdRegion < 1.5) vColor.rgb = crowdSkin;
            else if (crowdRegion > 1.5 && crowdRegion < 2.5) vColor.rgb = mix(vec3(0.021, 0.035, 0.049), vec3(0.15, 0.18, 0.22), crowdStyle.x);
            else if (crowdRegion > 2.5 && crowdRegion < 3.5) vColor.rgb = mix(vec3(0.012, 0.009, 0.007), vec3(0.23, 0.12, 0.047), crowdStyle.y);
-           else if (crowdRegion > 3.5) vColor.rgb = mix(vColor.rgb, vec3(0.75), step(0.6, crowdStyle.x));`,
+           else if (crowdRegion > 3.5) {
+             vec3 knit = vColor.rgb * mix(0.68, 1.12, crowdStyle.x);
+             float bands = step(0.54, fract(position.x * 21.0 + crowdStyle.y * 2.0));
+             vColor.rgb = mix(knit, mix(knit, vec3(0.76, 0.72, 0.65), 0.56), bands);
+           }`,
             );
           else
             shader.vertexShader = shader.vertexShader.replace(
               "#include <color_vertex>",
               `#include <color_vertex>
-           if (uv.y > 0.70) vColor.rgb = mix(crowdSkin, vec3(0.024, 0.014, 0.009), step(0.89, uv.y));
+           if (uv.y > 0.70) {
+             vec3 hair = mix(vec3(0.024, 0.014, 0.009), vec3(0.19, 0.095, 0.042), crowdStyle.y);
+             vColor.rgb = mix(crowdSkin, hair, step(mix(0.86, 0.93, crowdStyle.x), uv.y));
+           }
            else if (uv.y < 0.37) vColor.rgb = vec3(0.028, 0.043, 0.06);`,
             );
         };
