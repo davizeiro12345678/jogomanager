@@ -307,6 +307,28 @@
   margin-inline: auto;
   width: calc(100% - 24px);
 }
+/* On wide match viewports the consent prompt must not consume vertical space
+   above the 100dvh pitch. Dock it away from the centred scoreboard, while
+   keeping both explicit consent choices visible and keyboard accessible.
+   Narrow screens retain the original in-flow prompt to avoid HUD overlap. */
+@media (min-width: 1100px) {
+  [data-pfm-consent-banner]:has(+ #conteudo .quick-match) {
+    position: fixed;
+    inset-block-start: max(12px, env(safe-area-inset-top));
+    inset-block-end: auto;
+    inset-inline-start: auto;
+    inset-inline-end: max(12px, env(safe-area-inset-right));
+    z-index: 70;
+    width: min(21rem, calc(100vw - 24px));
+    max-width: calc(100vw - 24px);
+    margin: 0;
+    pointer-events: auto;
+  }
+  [data-pfm-consent-banner]:has(+ #conteudo .quick-match) > div {
+    max-height: calc(100dvh - 24px);
+    overflow-y: auto;
+  }
+}
 body:has(#conteudo .quick-match) {
   padding-bottom: env(safe-area-inset-bottom) !important;
 }
