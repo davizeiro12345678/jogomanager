@@ -39,8 +39,7 @@ export function createGoalNetSurface(
   quality: "alta" | "media" | "baixa",
   sim: SimView,
 ) {
-  const point = new THREE.Vector3(),
-    localBefore = new THREE.Vector3(),
+  const localBefore = new THREE.Vector3(),
     localBall = new THREE.Vector3();
   let previous: NetBall | null = null,
     lastFlight: NetBall | null = null,
@@ -148,24 +147,46 @@ export function createGoalNetSurface(
       wave.step(dt, time, Math.min(1, normalWind));
       if (!updateMesh) continue;
       const positions = geometry.getAttribute("position") as THREE.BufferAttribute;
-      for (let index = 0; index < positions.count; index++)
-        positions.setZ(index, sag[index]! + wave.displacement[index]!);
-      positions.needsUpdate = true;
-      if (normalChanged) geometry.computeVertexNormals();
-      const localNormals = geometry.getAttribute("normal");
+      const local = positions.array as Float32Array;
+      const merged = output.array as Float32Array;
+      const m = spec.matrix.elements;
+      // Each panel is an affine plane. Transform its Float32 positions directly
+      // instead of decoding every vertex through Vector3.fromBufferAttribute.
       for (let index = 0; index < positions.count; index++) {
-        point.fromBufferAttribute(positions, index).applyMatrix4(spec.matrix);
-        output.setXYZ(panel.offset + index, point.x, point.y, point.z);
-        if (normalChanged) {
-          point
-            .fromBufferAttribute(localNormals, index)
-            .applyMatrix3(spec.normalMatrix)
-            .normalize();
-          normals.setXYZ(panel.offset + index, point.x, point.y, point.z);
-        }
+        const localIndex = index * 3;
+        const mergedIndex = (panel.offset + index) * 3;
+        const x = local[localIndex]!;
+        const y = local[localIndex + 1]!;
+        const z = Math.fround(sag[index]! + wave.displacement[index]!);
+        local[localIndex + 2] = z;
+        merged[mergedIndex] = m[0]! * x + m[4]! * y + m[8]! * z + m[12]!;
+        merged[mergedIndex + 1] = m[1]! * x + m[5]! * y + m[9]! * z + m[13]!;
+        merged[mergedIndex + 2] = m[2]! * x + m[6]! * y + m[10]! * z + m[14]!;
       }
+      positions.needsUpdate = true;
       output.needsUpdate = true;
-      if (normalChanged) normals.needsUpdate = true;
+      if (normalChanged) {
+        geometry.computeVertexNormals();
+        const localNormals = (geometry.getAttribute("normal") as THREE.BufferAttribute)
+          .array as Float32Array;
+        const mergedNormals = normals.array as Float32Array;
+        const n = spec.normalMatrix.elements;
+        for (let index = 0; index < positions.count; index++) {
+          const localIndex = index * 3;
+          const mergedIndex = (panel.offset + index) * 3;
+          const x = localNormals[localIndex]!;
+          const y = localNormals[localIndex + 1]!;
+          const z = localNormals[localIndex + 2]!;
+          const nx = n[0]! * x + n[3]! * y + n[6]! * z;
+          const ny = n[1]! * x + n[4]! * y + n[7]! * z;
+          const nz = n[2]! * x + n[5]! * y + n[8]! * z;
+          const length = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1;
+          mergedNormals[mergedIndex] = nx / length;
+          mergedNormals[mergedIndex + 1] = ny / length;
+          mergedNormals[mergedIndex + 2] = nz / length;
+        }
+        normals.needsUpdate = true;
+      }
     }
     goalCount = goals;
     if (!previous) previous = { ...b };

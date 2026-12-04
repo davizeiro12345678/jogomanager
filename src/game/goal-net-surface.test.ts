@@ -1,7 +1,28 @@
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
+import * as THREE from "three";
 import { createGoalNetSurface } from "./goal-net-surface";
 import reference from "./goal-net-reference.json";
 import type { SimView } from "./sim";
+
+it("updates the animated high-quality net without per-vertex Vector3 buffer reads", () => {
+  const sim = {
+    stats: { home: { goals: 0 }, away: { goals: 0 } },
+    wind: { x: 0.7, z: -0.4, strength01: 0.4 },
+    ball: { x: 0, z: 0, height: 1, vx: 0, vz: 0 },
+  } as unknown as SimView;
+  const surface = createGoalNetSurface(1, "alta", sim);
+  const read = vi.spyOn(THREE.Vector3.prototype, "fromBufferAttribute");
+  try {
+    surface.update(sim, 1 / 30, 1 / 30);
+    expect(read).not.toHaveBeenCalled();
+    expect(
+      (surface.geometry.getAttribute("position") as THREE.BufferAttribute).version,
+    ).toBeGreaterThan(0);
+  } finally {
+    read.mockRestore();
+    surface.dispose();
+  }
+});
 
 it.each(["baixa", "media"] as const)(
   "preserves recorded panel contacts, wind, positions, normals and texture repeats in one %s draw",
