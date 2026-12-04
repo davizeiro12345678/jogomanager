@@ -347,7 +347,11 @@ function hasDynamicAncestor(object: THREE.Object3D): boolean {
   return false;
 }
 
-function eligibleMesh(mesh: THREE.Mesh, exclude?: ReadonlySet<THREE.Mesh>): boolean {
+function eligibleMesh(
+  mesh: THREE.Mesh,
+  exclude?: ReadonlySet<THREE.Mesh>,
+  knownStatic = false,
+): boolean {
   if (exclude?.has(mesh)) return false;
   if (
     !mesh.isMesh ||
@@ -361,7 +365,7 @@ function eligibleMesh(mesh: THREE.Mesh, exclude?: ReadonlySet<THREE.Mesh>): bool
     callbacksAreCustom(mesh) ||
     Boolean(mesh.customDepthMaterial) ||
     Boolean(mesh.customDistanceMaterial) ||
-    hasDynamicAncestor(mesh)
+    (!knownStatic && hasDynamicAncestor(mesh))
   )
     return false;
   return Boolean(mesh.geometry?.getAttribute("position"));
@@ -599,14 +603,15 @@ export function createStaticStadiumObserver(group: THREE.Group, onHierarchyChang
   };
   let exclude: ReadonlySet<THREE.Mesh> | undefined;
   const visit = (object: THREE.Object3D) => {
-    if (generatedBatch(object) || (object !== group && hasDynamicAncestor(object))) return;
+    if (generatedBatch(object)) return;
+    const isDynamic = hasDynamicAncestor(object);
+    if (object !== group && isDynamic) return;
     const mesh = object as THREE.Mesh;
     if (mesh.isMesh && exclude?.has(mesh)) {
       for (const child of object.children) visit(child);
       return;
     }
-    const includeTransform =
-      !hasDynamicAncestor(object) && (!mesh.isMesh || eligibleMesh(mesh, exclude));
+    const includeTransform = !isDynamic && (!mesh.isMesh || eligibleMesh(mesh, exclude, true));
     raw.put(object.uuid);
     raw.put(object.type);
     raw.put(hiddenSources.has(object) || object.visible);
