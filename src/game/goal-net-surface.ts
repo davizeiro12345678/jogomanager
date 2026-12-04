@@ -31,6 +31,49 @@ function panelSpec(side: number, face: Face) {
     normalMatrix: new THREE.Matrix3().getNormalMatrix(matrix),
   };
 }
+
+// PlaneGeometry owns contiguous Float32 positions/normals and distinct indices
+// per triangle. Keep Three.js's face order, area weighting, and Float32 stores.
+function updatePanelNormals(
+  indices: Uint16Array | Uint32Array,
+  positions: Float32Array,
+  normals: Float32Array,
+) {
+  normals.fill(0);
+  for (let triangle = 0; triangle < indices.length; triangle += 3) {
+    const a = indices[triangle]! * 3;
+    const b = indices[triangle + 1]! * 3;
+    const c = indices[triangle + 2]! * 3;
+    const bx = positions[b]!;
+    const by = positions[b + 1]!;
+    const bz = positions[b + 2]!;
+    const cbX = positions[c]! - bx;
+    const cbY = positions[c + 1]! - by;
+    const cbZ = positions[c + 2]! - bz;
+    const abX = positions[a]! - bx;
+    const abY = positions[a + 1]! - by;
+    const abZ = positions[a + 2]! - bz;
+    const x = cbY * abZ - cbZ * abY;
+    const y = cbZ * abX - cbX * abZ;
+    const z = cbX * abY - cbY * abX;
+    for (let vertex = triangle; vertex < triangle + 3; vertex++) {
+      const offset = indices[vertex]! * 3;
+      normals[offset] = normals[offset]! + x;
+      normals[offset + 1] = normals[offset + 1]! + y;
+      normals[offset + 2] = normals[offset + 2]! + z;
+    }
+  }
+  for (let offset = 0; offset < normals.length; offset += 3) {
+    const x = normals[offset]!;
+    const y = normals[offset + 1]!;
+    const z = normals[offset + 2]!;
+    const inverseLength = 1 / (Math.sqrt(x * x + y * y + z * z) || 1);
+    normals[offset] = x * inverseLength;
+    normals[offset + 1] = y * inverseLength;
+    normals[offset + 2] = z * inverseLength;
+  }
+}
+
 /** Four independent original cloth fields share one GPU surface. Texture
  * repetition is baked into each panel's UVs; contacts and wave cadence stay
  * independent. The caller owns all generated buffers. */
@@ -166,9 +209,10 @@ export function createGoalNetSurface(
       positions.needsUpdate = true;
       output.needsUpdate = true;
       if (normalChanged) {
-        geometry.computeVertexNormals();
-        const localNormals = (geometry.getAttribute("normal") as THREE.BufferAttribute)
-          .array as Float32Array;
+        const panelNormals = geometry.getAttribute("normal") as THREE.BufferAttribute;
+        const localNormals = panelNormals.array as Float32Array;
+        updatePanelNormals(geometry.index!.array as Uint16Array | Uint32Array, local, localNormals);
+        panelNormals.needsUpdate = true;
         const mergedNormals = normals.array as Float32Array;
         const n = spec.normalMatrix.elements;
         for (let index = 0; index < positions.count; index++) {

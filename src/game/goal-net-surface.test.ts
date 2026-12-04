@@ -14,15 +14,51 @@ it("updates the animated high-quality net without per-vertex Vector3 buffer read
   const read = vi.spyOn(THREE.Vector3.prototype, "fromBufferAttribute");
   try {
     surface.update(sim, 1 / 30, 1 / 30);
-    expect(read).not.toHaveBeenCalled();
+    surface.update(sim, 1 / 30, 2 / 30);
+    expect(read.mock.calls.length).toBe(0);
     expect(
       (surface.geometry.getAttribute("position") as THREE.BufferAttribute).version,
+    ).toBeGreaterThan(0);
+    expect(
+      (surface.geometry.getAttribute("normal") as THREE.BufferAttribute).version,
     ).toBeGreaterThan(0);
   } finally {
     read.mockRestore();
     surface.dispose();
   }
 });
+
+it.each(["baixa", "media", "alta"] as const)(
+  "matches the Three.js normal buffer byte for byte through wind and impact in %s",
+  (quality) => {
+    for (const side of [-1, 1]) {
+      const sim = {
+        stats: { home: { goals: 0 }, away: { goals: 0 } },
+        wind: { x: 0.7, z: -0.4, strength01: 0.4 },
+        ball: { x: side * 52, z: 0.3, height: 1.1, vx: side * 14, vz: 0.8 },
+      } as unknown as SimView;
+      const surface = createGoalNetSurface(side, quality, sim);
+      try {
+        for (let frame = 1; frame <= 18; frame++) {
+          sim.ball.x += side * 0.5;
+          if (frame === 6) (side > 0 ? sim.stats.home : sim.stats.away).goals++;
+          surface.update(sim, 1 / 30, frame / 30);
+          if (frame % 2 !== 0) continue;
+          for (const { geometry } of surface.panels) {
+            const reference = geometry.clone();
+            reference.computeVertexNormals();
+            expect(geometry.getAttribute("normal").array).toEqual(
+              reference.getAttribute("normal").array,
+            );
+            reference.dispose();
+          }
+        }
+      } finally {
+        surface.dispose();
+      }
+    }
+  },
+);
 
 it.each(["baixa", "media"] as const)(
   "preserves recorded panel contacts, wind, positions, normals and texture repeats in one %s draw",
