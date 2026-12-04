@@ -14,8 +14,8 @@ vi.mock("@/components/GuestCloudPrompt", () => ({
   GuestCloudPrompt: () => createElement("aside", { "aria-label": "Salvar carreira na nuvem" }),
 }));
 vi.mock("@/features/ads/AdZones", () => ({
-  NativeSponsoredCard: () => null,
-  CornerAd: () => null,
+  NativeSponsoredCard: () => createElement("article", { "aria-label": "Patrocínio no relatório" }),
+  CornerAd: () => createElement("aside", { "aria-label": "Anúncio flutuante" }),
 }));
 
 function renderReport(options: { mode?: "quick"; advancing?: boolean } = {}, lang: Lang = "pt-BR") {
@@ -55,6 +55,13 @@ it("retains the career destination and cloud saving for career matches", () => {
   const report = renderReport();
   expect(report).toContain("Voltar à central");
   expect(report).toContain("Salvar carreira na nuvem");
+});
+
+it("keeps sponsorship inside the report so it cannot cover the match log", () => {
+  for (const report of [renderReport(), renderReport({ mode: "quick" })]) {
+    expect(report).toContain("Patrocínio no relatório");
+    expect(report).not.toContain("Anúncio flutuante");
+  }
 });
 
 it("renders the English quick report chrome and return action in one language", () => {

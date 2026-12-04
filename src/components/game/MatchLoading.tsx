@@ -55,16 +55,14 @@ export function MatchLoading({ phase = "download" }: { phase?: "download" | "ren
           aria-hidden
           className="h-9 w-9 animate-spin rounded-full border-2 border-border border-t-primary motion-reduce:animate-none"
         />
-        <p className="font-display text-xl">{messages.title}</p>
-        <p className="max-w-sm text-sm text-muted-foreground">
-          {phase === "renderer"
-            ? messages.starting3D
-            : offline
-              ? messages.offline
-              : slow
-                ? messages.slow
-                : messages.downloading}
+        <p className="font-display text-xl">
+          {phase === "renderer" ? messages.starting3D : messages.title}
         </p>
+        {phase === "download" && (
+          <p className="max-w-sm text-sm text-muted-foreground">
+            {offline ? messages.offline : slow ? messages.slow : messages.downloading}
+          </p>
+        )}
         <p className="mt-2 max-w-sm text-xs text-muted-foreground" aria-live="off">
           <span className="font-semibold text-primary">{messages.tip} </span>
           {messages[MATCH_LOADING_TIPS[tip]!]}

@@ -6,7 +6,7 @@ import { GuestCloudPrompt } from "@/components/GuestCloudPrompt";
 import { CLUBS } from "@/game/data/leagues";
 import type { MatchRuntime } from "@/game/live-match";
 import { Button } from "@/components/ui/button";
-import { CornerAd, NativeSponsoredCard } from "@/features/ads/AdZones";
+import { NativeSponsoredCard } from "@/features/ads/AdZones";
 import { useT } from "@/i18n/context";
 import { matchReportMessages } from "@/i18n/match-report-messages";
 
@@ -56,170 +56,173 @@ export function MatchReport({
         onInteractOutside={(event) => event.preventDefault()}
         className="absolute inset-0 z-30 flex items-center justify-center bg-background/85 p-3 backdrop-blur"
       >
-        <div className="max-h-[92dvh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-border/60 bg-card p-5">
-          <DialogPrimitive.Title asChild>
-            <p
-              ref={titleRef}
-              tabIndex={-1}
-              className="text-center font-display text-xs uppercase tracking-[0.3em] text-primary"
-            >
-              {messages.title}
-            </p>
-          </DialogPrimitive.Title>
-          <div className="mt-3 flex items-center justify-center gap-4">
-            <Crest club={home} size={40} detail="simple" />
-            <p className="font-display text-4xl tabular-nums">
-              {sim.stats.home.goals} <span className="text-muted-foreground">x</span>{" "}
-              {sim.stats.away.goals}
-            </p>
-            <Crest club={away} size={40} detail="simple" />
-          </div>
-          <p className="mt-1 text-center text-xs text-muted-foreground">
-            {home.short} x {away.short}
-          </p>
-
-          {motm ? (
-            <div className="mt-4 flex items-center justify-between rounded-xl border border-primary/40 bg-primary/10 px-4 py-3">
-              <div>
-                <p className="font-display text-[10px] uppercase tracking-[0.25em] text-primary">
-                  {messages.bestPlayer}
-                </p>
-                <p className="mt-0.5 text-sm">
-                  {motm.name} · {motm.pos} · {motm.side === "home" ? home.short : away.short}
-                </p>
-              </div>
-              <p className="font-display text-3xl tabular-nums">{motm.rating.toFixed(1)}</p>
-            </div>
-          ) : null}
-
-          <div className="mt-4 flex gap-1 rounded-xl bg-secondary p-1 text-xs">
-            {(
-              [
-                ["resumo", messages.summary],
-                ["notas", messages.ratings],
-                ["chutes", messages.shots],
-                ["sumula", messages.matchLog],
-              ] as [Tab, string][]
-            ).map(([k, label]) => (
-              <Button
-                key={k}
-                type="button"
-                variant="ghost"
-                onClick={() => setTab(k)}
-                role="tab"
-                aria-selected={tab === k}
-                className={`flex-1 rounded-lg py-1.5 font-display uppercase tracking-wide transition ${
-                  tab === k ? "bg-primary text-primary-foreground" : "text-muted-foreground"
-                }`}
+        <div className="flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-border/60 bg-card">
+          <div className="min-h-0 overflow-y-auto overscroll-contain px-5 pt-5">
+            <DialogPrimitive.Title asChild>
+              <p
+                ref={titleRef}
+                tabIndex={-1}
+                className="text-center font-display text-xs uppercase tracking-[0.3em] text-primary"
               >
-                {label}
-              </Button>
-            ))}
-          </div>
+                {messages.title}
+              </p>
+            </DialogPrimitive.Title>
+            <div className="mt-3 flex items-center justify-center gap-4">
+              <Crest club={home} size={40} detail="simple" />
+              <p className="font-display text-4xl tabular-nums">
+                {sim.stats.home.goals} <span className="text-muted-foreground">x</span>{" "}
+                {sim.stats.away.goals}
+              </p>
+              <Crest club={away} size={40} detail="simple" />
+            </div>
+            <p className="mt-1 text-center text-xs text-muted-foreground">
+              {home.short} x {away.short}
+            </p>
 
-          <div className="mt-4">
-            {tab === "resumo" ? (
-              <div className="space-y-2">
-                <Bar label={messages.possession} h={ph} a={pa} suffix="%" />
-                <Bar label={messages.shots} h={sim.stats.home.shots} a={sim.stats.away.shots} />
-                <Bar
-                  label={messages.onTarget}
-                  h={sim.stats.home.onTarget}
-                  a={sim.stats.away.onTarget}
-                />
-                <Bar label={messages.fouls} h={sim.stats.home.fouls} a={sim.stats.away.fouls} />
-                <ul className="mt-3 space-y-1 text-sm text-muted-foreground">
-                  {sim.scorers.map((s, i) => (
-                    <li key={i}>
-                      {s.minute}' {s.name} ({s.side === "home" ? home.short : away.short})
+            {motm ? (
+              <div className="mt-4 flex items-center justify-between rounded-xl border border-primary/40 bg-primary/10 px-4 py-3">
+                <div>
+                  <p className="font-display text-[10px] uppercase tracking-[0.25em] text-primary">
+                    {messages.bestPlayer}
+                  </p>
+                  <p className="mt-0.5 text-sm">
+                    {motm.name} · {motm.pos} · {motm.side === "home" ? home.short : away.short}
+                  </p>
+                </div>
+                <p className="font-display text-3xl tabular-nums">{motm.rating.toFixed(1)}</p>
+              </div>
+            ) : null}
+
+            <div className="mt-4 flex gap-1 rounded-xl bg-secondary p-1 text-xs">
+              {(
+                [
+                  ["resumo", messages.summary],
+                  ["notas", messages.ratings],
+                  ["chutes", messages.shots],
+                  ["sumula", messages.matchLog],
+                ] as [Tab, string][]
+              ).map(([k, label]) => (
+                <Button
+                  key={k}
+                  type="button"
+                  variant="ghost"
+                  onClick={() => setTab(k)}
+                  role="tab"
+                  aria-selected={tab === k}
+                  className={`flex-1 rounded-lg py-1.5 font-display uppercase tracking-wide transition ${
+                    tab === k ? "bg-primary text-primary-foreground" : "text-muted-foreground"
+                  }`}
+                >
+                  {label}
+                </Button>
+              ))}
+            </div>
+
+            <div className="mt-4">
+              {tab === "resumo" ? (
+                <div className="space-y-2">
+                  <Bar label={messages.possession} h={ph} a={pa} suffix="%" />
+                  <Bar label={messages.shots} h={sim.stats.home.shots} a={sim.stats.away.shots} />
+                  <Bar
+                    label={messages.onTarget}
+                    h={sim.stats.home.onTarget}
+                    a={sim.stats.away.onTarget}
+                  />
+                  <Bar label={messages.fouls} h={sim.stats.home.fouls} a={sim.stats.away.fouls} />
+                  <ul className="mt-3 space-y-1 text-sm text-muted-foreground">
+                    {sim.scorers.map((s, i) => (
+                      <li key={i}>
+                        {s.minute}' {s.name} ({s.side === "home" ? home.short : away.short})
+                      </li>
+                    ))}
+                    {sim.scorers.length === 0 ? <li>{messages.noGoals}</li> : null}
+                  </ul>
+                </div>
+              ) : null}
+
+              {tab === "notas" ? (
+                <ul className="divide-y divide-border/50">
+                  {mine.map((r) => (
+                    <li key={r.pid} className="flex items-center gap-3 py-2 text-sm">
+                      <span className="w-6 text-right font-display text-muted-foreground">
+                        {r.number}
+                      </span>
+                      <span className="flex-1 truncate">{r.name}</span>
+                      <span className="hidden w-40 gap-2 text-xs text-muted-foreground sm:flex">
+                        <span>{r.goals}G</span>
+                        <span>{r.assists}A</span>
+                        <span>{r.passes}P</span>
+                        <span>{r.tackles}D</span>
+                        {r.pos === "GK" ? <span>{r.saves}S</span> : null}
+                      </span>
+                      <span
+                        className={`w-11 rounded-md px-1 py-0.5 text-center font-display tabular-nums ${
+                          r.rating >= 7.5
+                            ? "bg-primary/20 text-primary"
+                            : r.rating >= 6
+                              ? "bg-secondary"
+                              : "bg-destructive/20 text-destructive"
+                        }`}
+                      >
+                        {r.rating.toFixed(1)}
+                      </span>
                     </li>
                   ))}
-                  {sim.scorers.length === 0 ? <li>{messages.noGoals}</li> : null}
                 </ul>
-              </div>
-            ) : null}
+              ) : null}
 
-            {tab === "notas" ? (
-              <ul className="divide-y divide-border/50">
-                {mine.map((r) => (
-                  <li key={r.pid} className="flex items-center gap-3 py-2 text-sm">
-                    <span className="w-6 text-right font-display text-muted-foreground">
-                      {r.number}
-                    </span>
-                    <span className="flex-1 truncate">{r.name}</span>
-                    <span className="hidden w-40 gap-2 text-xs text-muted-foreground sm:flex">
-                      <span>{r.goals}G</span>
-                      <span>{r.assists}A</span>
-                      <span>{r.passes}P</span>
-                      <span>{r.tackles}D</span>
-                      {r.pos === "GK" ? <span>{r.saves}S</span> : null}
-                    </span>
-                    <span
-                      className={`w-11 rounded-md px-1 py-0.5 text-center font-display tabular-nums ${
-                        r.rating >= 7.5
-                          ? "bg-primary/20 text-primary"
-                          : r.rating >= 6
-                            ? "bg-secondary"
-                            : "bg-destructive/20 text-destructive"
-                      }`}
-                    >
-                      {r.rating.toFixed(1)}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            ) : null}
-
-            {tab === "chutes" ? (
-              <div>
-                <div className="relative mx-auto aspect-[3/2] w-full overflow-hidden rounded-xl border border-border/60 bg-[linear-gradient(180deg,#14472c,#0d3521)]">
-                  <div className="absolute inset-x-3 inset-y-3 rounded border border-white/20" />
-                  <div className="absolute inset-y-0 left-1/2 w-px bg-white/20" />
-                  {sim.shotMap.map((s, i) => (
-                    <span
-                      key={i}
-                      title={`${s.minute}' ${s.name}`}
-                      className={`absolute h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full ${
-                        s.result === "goal"
-                          ? "bg-primary ring-2 ring-white"
-                          : s.result === "saved"
-                            ? "bg-amber-400"
-                            : "bg-white/40"
-                      }`}
-                      style={{ left: `${50 + s.x * 0.9}%`, top: `${50 + s.z * 1.2}%` }}
-                    />
-                  ))}
+              {tab === "chutes" ? (
+                <div>
+                  <div className="relative mx-auto aspect-[3/2] w-full overflow-hidden rounded-xl border border-border/60 bg-[linear-gradient(180deg,#14472c,#0d3521)]">
+                    <div className="absolute inset-x-3 inset-y-3 rounded border border-white/20" />
+                    <div className="absolute inset-y-0 left-1/2 w-px bg-white/20" />
+                    {sim.shotMap.map((s, i) => (
+                      <span
+                        key={i}
+                        title={`${s.minute}' ${s.name}`}
+                        className={`absolute h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full ${
+                          s.result === "goal"
+                            ? "bg-primary ring-2 ring-white"
+                            : s.result === "saved"
+                              ? "bg-amber-400"
+                              : "bg-white/40"
+                        }`}
+                        style={{ left: `${50 + s.x * 0.9}%`, top: `${50 + s.z * 1.2}%` }}
+                      />
+                    ))}
+                  </div>
+                  <p className="mt-2 text-xs text-muted-foreground">{messages.shotLegend}</p>
                 </div>
-                <p className="mt-2 text-xs text-muted-foreground">{messages.shotLegend}</p>
-              </div>
-            ) : null}
+              ) : null}
 
-            {tab === "sumula" ? (
-              <ul className="space-y-1 text-sm text-muted-foreground">
-                {sim.events.map((e, i) => (
-                  <li key={i}>{e.text}</li>
-                ))}
-              </ul>
-            ) : null}
+              {tab === "sumula" ? (
+                <ul className="space-y-1 text-sm text-muted-foreground">
+                  {sim.events.map((e, i) => (
+                    <li key={i}>{e.text}</li>
+                  ))}
+                </ul>
+              ) : null}
+            </div>
+
+            {mode === "career" && (
+              <div className="mt-5">
+                <GuestCloudPrompt next="/club" compact />
+              </div>
+            )}
+
+            <NativeSponsoredCard context="postmatch" compact className="mt-3" />
           </div>
 
-          {mode === "career" && (
-            <div className="mt-5">
-              <GuestCloudPrompt next="/club" compact />
-            </div>
-          )}
-
-          <NativeSponsoredCard context="postmatch" compact className="mt-3" />
-
-          <Button
-            disabled={advancing}
-            onClick={onFinish}
-            className="mt-5 w-full rounded-lg bg-primary px-4 py-2.5 font-display text-sm uppercase tracking-widest text-primary-foreground disabled:opacity-50 disabled:cursor-wait"
-          >
-            {advancing ? messages.advancing : finishLabel}
-          </Button>
+          <div className="shrink-0 border-t border-border/60 bg-card px-5 py-3">
+            <Button
+              disabled={advancing}
+              onClick={onFinish}
+              className="w-full rounded-lg bg-primary px-4 py-2.5 font-display text-sm uppercase tracking-widest text-primary-foreground disabled:opacity-50 disabled:cursor-wait"
+            >
+              {advancing ? messages.advancing : finishLabel}
+            </Button>
+          </div>
         </div>
-        <CornerAd context="postmatch" delayMs={1800} />
       </DialogPrimitive.Content>
     </DialogPrimitive.Root>
   );
