@@ -39,7 +39,7 @@ export function StadiumRoof({ rings }: { rings: number }) {
 
   return (
     <>
-      <StaticBatch signature={`roof:${rings}`}>
+      <StaticBatch immutable signature={`roof:${rings}`}>
         <mesh geometry={structure}>
           <meshStandardMaterial color="#5a6672" roughness={0.7} metalness={0.35} />
         </mesh>

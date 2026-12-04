@@ -20,7 +20,7 @@ export function Floodlights({
   const haloColor = time === "entardecer" ? "#ffd1aa" : "#cfe3ff";
   const lamps = [-2.6, -0.9, 0.9, 2.6];
   return (
-    <StaticBatch signature={`floodlights:${time}:${quality}`}>
+    <StaticBatch immutable signature={`floodlights:${time}:${quality}:${wet}`}>
       {FLOODLIGHTS.map(({ x, z, yaw }, i) => {
         return (
           <group key={i} position={[x, 0, z]} rotation={[0, yaw, 0]}>
