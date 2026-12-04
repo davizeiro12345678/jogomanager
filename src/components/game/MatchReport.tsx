@@ -110,7 +110,9 @@ export function MatchReport({
                   role="tab"
                   aria-selected={tab === k}
                   className={`flex-1 rounded-lg py-1.5 font-display uppercase tracking-wide transition ${
-                    tab === k ? "bg-primary text-primary-foreground" : "text-muted-foreground"
+                    tab === k
+                      ? "bg-primary text-primary-foreground hover:bg-primary hover:text-primary-foreground"
+                      : "text-muted-foreground"
                   }`}
                 >
                   {label}
