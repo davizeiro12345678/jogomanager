@@ -121,6 +121,12 @@ export function createGoalNetSurface(
   });
   const geometry = mergeGeometries(parts)!;
   parts.forEach((part) => part.dispose());
+  // Bound the whole cloth once. Simulated displacement stays within
+  // [-0.18, 0.85] m; sagging adds at most 0.12 m. A 1.1 m envelope allows
+  // Three.js frustum culling without invalidating dynamic goal reactions.
+  // No per-frame sphere traversal or allocations are needed.
+  geometry.computeBoundingSphere();
+  if (geometry.boundingSphere) geometry.boundingSphere.radius += 1.1;
   (geometry.getAttribute("position") as THREE.BufferAttribute).setUsage(THREE.DynamicDrawUsage);
   (geometry.getAttribute("normal") as THREE.BufferAttribute).setUsage(THREE.DynamicDrawUsage);
   function update(sim: SimView, dt: number, time: number) {

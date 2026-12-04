@@ -136,7 +136,7 @@ export function Goal({ side, quality, sim }: { side: number; quality: Quality; s
         />
       </mesh>
       <group ref={frame}>
-        <StaticBatch signature={`goal-frame:${side}:${quality}`}>
+        <StaticBatch immutable signature={`goal-frame:${side}:${quality}`}>
           {[-3.66, 3.66].map((z) => (
             <group key={z}>
               <mesh position={[0, 1.22, z]} castShadow={quality === "alta"}>

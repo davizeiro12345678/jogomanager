@@ -4,6 +4,38 @@ import { createGoalNetSurface } from "./goal-net-surface";
 import reference from "./goal-net-reference.json";
 import type { SimView } from "./sim";
 
+it("keeps conservative bounds for culling both dynamically moving goal nets", () => {
+  for (const side of [-1, 1]) {
+    const sim = {
+      stats: { home: { goals: 0 }, away: { goals: 0 } },
+      wind: { x: 1, z: 1, strength01: 1 },
+      ball: { x: side * 53.7, z: 0.3, height: 1, vx: side * 35, vz: 0 },
+    } as unknown as SimView;
+    const surface = createGoalNetSurface(side, "alta", sim);
+    try {
+      const bounds = surface.geometry.boundingSphere;
+      expect(bounds).not.toBeNull();
+      const sphere = bounds!;
+      for (let frame = 0; frame < 120; frame++) {
+        if (frame === 2) {
+          sim.ball.x = side * 55;
+          (side > 0 ? sim.stats.home : sim.stats.away).goals++;
+        }
+        surface.update(sim, 1 / 30, frame / 30);
+        const positions = surface.geometry.getAttribute("position") as THREE.BufferAttribute;
+        for (let index = 0; index < positions.count; index++) {
+          const dx = positions.getX(index) - sphere.center.x;
+          const dy = positions.getY(index) - sphere.center.y;
+          const dz = positions.getZ(index) - sphere.center.z;
+          expect(dx * dx + dy * dy + dz * dz).toBeLessThanOrEqual(sphere.radius ** 2);
+        }
+      }
+    } finally {
+      surface.dispose();
+    }
+  }
+});
+
 it("updates the animated high-quality net without per-vertex Vector3 buffer reads", () => {
   const sim = {
     stats: { home: { goals: 0 }, away: { goals: 0 } },

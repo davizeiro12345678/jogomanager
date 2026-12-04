@@ -12,10 +12,23 @@ vi.mock("./StaticBatch", () => ({
     }),
 }));
 
+vi.mock("./GoalNet", () => ({ GoalNet: () => null }));
+vi.mock("@/game/textures/ktx2", () => ({ useKtx2Revision: () => 0, ktx2: () => null }));
+
 import { Floodlights } from "./StadiumFloodlights";
+import { Goal } from "./StadiumGoals";
+import type { SimView } from "@/game/sim-contracts";
 import { StadiumRoof } from "./StadiumRoof";
 
 describe("static scene observation budgets", () => {
+  it("batches the fixed goalposts once while the parent frame shakes independently", () => {
+    const sim = {} as SimView;
+    for (const side of [-1, 1]) {
+      const markup = renderToStaticMarkup(createElement(Goal, { side, quality: "alta", sim }));
+      expect(markup).toContain('data-batch-immutable="true"');
+      expect(markup).toContain(`data-batch-signature="goal-frame:${side}:alta"`);
+    }
+  });
   it("commits permanent roof geometry as an immutable batch", () => {
     const markup = renderToStaticMarkup(createElement(StadiumRoof, { rings: 8 }));
     expect(markup).toContain('data-batch-immutable="true"');

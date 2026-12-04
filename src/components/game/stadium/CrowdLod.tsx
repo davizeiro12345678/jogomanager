@@ -2,6 +2,7 @@ import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { CROWD_MOTION_GLSL } from "@/game/crowd-motion";
+import { CROWD_CARD_VARIANTS, injectCrowdCardAtlasUv } from "@/game/crowd-card-variants";
 import { supporterGeometry } from "@/game/crowd-geometry";
 import { crowdLodMaterial } from "@/game/crowd-lod-material";
 
@@ -73,31 +74,72 @@ function copySeatToInstance(
   );
 }
 
-function crowdCard() {
+function crowdCard(atlas: boolean) {
   if (typeof document === "undefined") return new THREE.Texture();
   const canvas = document.createElement("canvas");
-  canvas.width = 64;
+  canvas.width = 64 * (atlas ? CROWD_CARD_VARIANTS : 1);
   canvas.height = 128;
-  const c = canvas.getContext("2d")!;
-  c.fillStyle = "#ffffff";
-  c.beginPath();
-  c.ellipse(32, 20, 11, 14, 0, 0, Math.PI * 2);
-  c.fill();
-  c.fillStyle = "#ffffff";
-  c.beginPath();
-  c.ellipse(32, 12, 11, 7, 0, 0, Math.PI * 2);
-  c.fill();
-  c.fillStyle = "#ffffff";
-  c.beginPath();
-  c.moveTo(17, 37);
-  c.lineTo(47, 37);
-  c.lineTo(55, 81);
-  c.lineTo(10, 81);
-  c.closePath();
-  c.fill();
-  c.fillStyle = "#ffffff";
-  c.fillRect(18, 81, 12, 42);
-  c.fillRect(34, 81, 12, 42);
+  const c = canvas.getContext("2d");
+  if (!c) return new THREE.Texture();
+
+  // Draw four silhouettes into one cached, alpha-tested GPU texture.
+  // Variation is purely cosmetic: no extra CPU animation or draw calls.
+  for (let pose = 0; pose < (atlas ? CROWD_CARD_VARIANTS : 1); pose++) {
+    c.save();
+    c.translate(pose * 64, 0);
+    c.fillStyle = "#ffffff";
+    c.strokeStyle = "#ffffff";
+    c.lineCap = "round";
+    c.lineJoin = "round";
+    c.lineWidth = 9;
+
+    // Arms are behind the body, with rest/cheer/wave/scarf poses.
+    c.beginPath();
+    if (pose === 0) {
+      c.moveTo(18, 43);
+      c.lineTo(10, 77);
+      c.moveTo(46, 43);
+      c.lineTo(55, 78);
+    } else if (pose === 1) {
+      c.moveTo(18, 42);
+      c.lineTo(10, 64);
+      c.moveTo(46, 43);
+      c.lineTo(53, 23);
+      c.lineTo(46, 8);
+    } else if (pose === 2) {
+      c.moveTo(18, 43);
+      c.lineTo(11, 22);
+      c.lineTo(7, 9);
+      c.moveTo(46, 43);
+      c.lineTo(53, 21);
+      c.lineTo(57, 9);
+    } else {
+      c.moveTo(18, 43);
+      c.lineTo(13, 17);
+      c.lineTo(10, 8);
+      c.moveTo(46, 43);
+      c.lineTo(52, 16);
+      c.lineTo(54, 8);
+      c.moveTo(12, 7);
+      c.lineTo(52, 7);
+    }
+    c.stroke();
+
+    c.fillRect(18, 79, 12, 44);
+    c.fillRect(34, 79, 12, 44);
+    c.beginPath();
+    c.moveTo(18, 36);
+    c.lineTo(46, 36);
+    c.lineTo(pose === 3 ? 51 : 53, 81);
+    c.lineTo(pose === 1 ? 13 : 11, 81);
+    c.closePath();
+    c.fill();
+    c.fillRect(28, 29, 8, 13);
+    c.beginPath();
+    c.ellipse(32, pose === 3 ? 22 : 20, pose === 2 ? 10 : 11, 14, 0, 0, Math.PI * 2);
+    c.fill();
+    c.restore();
+  }
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   return texture;
@@ -228,7 +270,7 @@ export function CrowdLod({
     };
   }, [layout, seatUpload]);
   const data = useMemo(() => {
-    const card = crowdCard();
+    const card = crowdCard(webgl2);
     const uniforms = {
       time: { value: 0 },
       pulse: { value: 0 },
@@ -271,6 +313,7 @@ export function CrowdLod({
               float dw = abs(mod(ang - crowdWave + 3.14159265, 6.2831853) - 3.14159265);
               transformed.y += exp(-dw * dw * 5.0) * (0.1 + crowdPulse * 0.6);`,
             );
+          if (tier === 2) shader.vertexShader = injectCrowdCardAtlasUv(shader.vertexShader);
           if (tier < 2)
             // color_vertex includes the instance tint when available; its vColor
             // is also valid during the first render before setColorAt allocates it.
