@@ -54,6 +54,24 @@ describe("tied goal cloth", () => {
   });
 });
 
+describe("net cloth wind invariance", () => {
+  it("produces equivalent wind motion at 30 and 120 render frames per second", () => {
+    const coarse = new NetDynamics(18, 10, true);
+    const fine = new NetDynamics(18, 10, true);
+    coarse.impact(0.37, 0.44, 22);
+    fine.impact(0.37, 0.44, 22);
+    for (let frame = 0; frame < 150; frame++) coarse.step(1 / 30, (frame + 1) / 30, 0.9);
+    for (let frame = 0; frame < 600; frame++) fine.step(1 / 120, (frame + 1) / 120, 0.9);
+    let maxDifference = 0;
+    for (let index = 0; index < coarse.displacement.length; index++)
+      maxDifference = Math.max(
+        maxDifference,
+        Math.abs(coarse.displacement[index]! - fine.displacement[index]!),
+      );
+    expect(maxDifference).toBeLessThan(0.00001);
+  });
+});
+
 describe("net wind performance safeguards", () => {
   it("evaluates the time-dependent trigonometric phase once per update, not once per vertex", () => {
     const net = new NetDynamics(28, 16);

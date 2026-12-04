@@ -61,17 +61,14 @@ export function GrassField({
     uniforms.uTime.value = clock.elapsedTime;
     uniforms.uBall.value.set(visualBall.x, visualBall.height, visualBall.z);
     uniforms.uWind.value = (sim.wind?.strength01 ?? 0.25) * 1.6;
-    let count = 0;
-    for (const player of sim.players) {
-      if (player.sentOff || count >= 22) continue;
-      uniforms.uPlayers.value[count++]!.set(player.x, 0, player.z);
-    }
-    uniforms.uPlayerCount.value = count;
     if (sim.wind && Math.hypot(sim.wind.x, sim.wind.z) > 0.001)
       uniforms.uWindDirection.value.set(sim.wind.x, sim.wind.z).normalize();
   });
   return (
     <GrassChunks
+      sim={sim}
+      uniforms={uniforms}
+      webgl2={webgl2}
       pressure={pressure}
       material={mat}
       density={vis.grassDensity * budget.grassDensity}

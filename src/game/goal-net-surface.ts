@@ -107,7 +107,7 @@ export function createGoalNetSurface(
       spec,
       geometry,
       offset,
-      wave: new NetDynamics(cols, rows),
+      wave: new NetDynamics(cols, rows, quality === "alta"),
     };
     offset += geometry.getAttribute("position").count;
     return panel;

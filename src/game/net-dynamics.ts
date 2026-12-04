@@ -1,3 +1,7 @@
+const WIND_PHASE_STEP = 1.7 / 120;
+const WIND_PHASE_SIN_STEP = Math.sin(WIND_PHASE_STEP);
+const WIND_PHASE_COS_STEP = Math.cos(WIND_PHASE_STEP);
+
 /** Bounded presentation-only cloth. Fixed edges and double buffering keep the
  * wave isotropic and stable at any render rate; no values enter the match save. */
 export class NetDynamics {
@@ -12,6 +16,7 @@ export class NetDynamics {
   constructor(
     readonly cols: number,
     readonly rows: number,
+    private readonly fixedWindPhase = false,
   ) {
     const size = (cols + 1) * (rows + 1);
     this.displacement = new Float32Array(size);
@@ -49,9 +54,12 @@ export class NetDynamics {
     const stride = this.cols + 1;
     const decay = Math.exp(-4.2 * step);
     const windScale = wind * 0.45;
-    const phase = time * 1.7;
-    const sinTime = Math.sin(phase);
-    const cosTime = Math.cos(phase);
+    // High-detail cloth may sample wind at each fixed 120 Hz substep;
+    // default/legacy timing remains byte-identical for recorded replays.
+    // Advance by recurrence: only two trigonometric calls per render update.
+    const phase = (this.fixedWindPhase ? time - this.accumulator + step : time) * 1.7;
+    let sinTime = Math.sin(phase);
+    let cosTime = Math.cos(phase);
     while (this.accumulator + 1e-9 >= step) {
       this.accumulator -= step;
       for (let y = 1; y < this.rows; y++) {
@@ -71,6 +79,11 @@ export class NetDynamics {
         }
       }
       this.displacement.set(this.next);
+      if (this.fixedWindPhase) {
+        const nextSin = sinTime * WIND_PHASE_COS_STEP + cosTime * WIND_PHASE_SIN_STEP;
+        cosTime = cosTime * WIND_PHASE_COS_STEP - sinTime * WIND_PHASE_SIN_STEP;
+        sinTime = nextSin;
+      }
     }
   }
 }
