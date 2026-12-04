@@ -2,6 +2,29 @@ import { expect, it } from "vitest";
 import * as THREE from "three";
 import { captureStaticStadiumState, createStaticStadiumObserver } from "./static-stadium-batch";
 
+it("notices a dynamic ancestor outside the observed group without losing a static subtree", () => {
+  const outside = new THREE.Group();
+  const root = new THREE.Group();
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial());
+  outside.add(root);
+  root.add(mesh);
+  const observer = createStaticStadiumObserver(root);
+  try {
+    const initial = observer.read();
+    outside.userData["cinematicDynamic"] = true;
+    const hidden = observer.read();
+    expect(hidden).toEqual(captureStaticStadiumState(root));
+    expect(hidden.revision).not.toBe(initial.revision);
+    outside.userData["cinematicDynamic"] = false;
+    expect(observer.read()).toEqual(captureStaticStadiumState(root));
+    expect(observer.read().revision).toBe(initial.revision);
+  } finally {
+    observer.dispose();
+    mesh.geometry.dispose();
+    (mesh.material as THREE.Material).dispose();
+  }
+});
+
 it("scans each static branch ancestry only once per clean observer visit", () => {
   const root = new THREE.Group();
   let parent: THREE.Group = root;
@@ -40,7 +63,7 @@ it("scans each static branch ancestry only once per clean observer visit", () =>
     expect(observer.read()).toBe(first);
     // Never scan the same static mesh hierarchy repeatedly inside one
     // observation; the ancestor-tag access budget prevents that regression.
-    expect(tagReads).toBeLessThan(5500);
+    expect(tagReads).toBeLessThan(1200);
   } finally {
     observer.dispose();
     sharedGeometry.dispose();
