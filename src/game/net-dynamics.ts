@@ -4,6 +4,10 @@ export class NetDynamics {
   readonly displacement: Float32Array;
   private velocity: Float32Array;
   private next: Float32Array;
+  // Stable spatial phase for the breeze. Two trigonometric calls per simulation
+  // substep replace hundreds of per-vertex Math.sin calls per cloth panel.
+  private readonly windSin: Float64Array;
+  private readonly windCos: Float64Array;
   private accumulator = 0;
   constructor(
     readonly cols: number,
@@ -13,6 +17,17 @@ export class NetDynamics {
     this.displacement = new Float32Array(size);
     this.velocity = new Float32Array(size);
     this.next = new Float32Array(size);
+    this.windSin = new Float64Array(size);
+    this.windCos = new Float64Array(size);
+    const stride = cols + 1;
+    for (let y = 1; y < rows; y++) {
+      for (let x = 1; x < cols; x++) {
+        const i = y * stride + x;
+        const phase = x * 0.3 + y * 0.25;
+        this.windSin[i] = Math.sin(phase);
+        this.windCos[i] = Math.cos(phase);
+      }
+    }
   }
   impact(u: number, v: number, speed: number) {
     const stride = this.cols + 1;
@@ -32,6 +47,11 @@ export class NetDynamics {
     this.accumulator += Math.max(0, Math.min(0.1, dt));
     const step = 1 / 120;
     const stride = this.cols + 1;
+    const decay = Math.exp(-4.2 * step);
+    const windScale = wind * 0.45;
+    const phase = time * 1.7;
+    const sinTime = Math.sin(phase);
+    const cosTime = Math.cos(phase);
     while (this.accumulator + 1e-9 >= step) {
       this.accumulator -= step;
       for (let y = 1; y < this.rows; y++) {
@@ -44,10 +64,8 @@ export class NetDynamics {
             this.displacement[i - stride]! +
             this.displacement[i + stride]! -
             4 * current;
-          const breeze = Math.sin(time * 1.7 + x * 0.3 + y * 0.25) * wind * 0.45;
-          const velocity =
-            (this.velocity[i]! + (lap * 380 - current * 24 + breeze) * step) *
-            Math.exp(-4.2 * step);
+          const breeze = (sinTime * this.windCos[i]! + cosTime * this.windSin[i]!) * windScale;
+          const velocity = (this.velocity[i]! + (lap * 380 - current * 24 + breeze) * step) * decay;
           this.velocity[i] = velocity;
           this.next[i] = Math.max(-0.18, Math.min(0.85, current + velocity * step));
         }

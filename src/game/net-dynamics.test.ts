@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { NetDynamics, rearNetImpact } from "./net-dynamics";
 import { BallResponse } from "./ball-response";
 
@@ -50,6 +50,27 @@ describe("tied goal cloth", () => {
       expect(rearNetImpact(ball, ball, side, 52.5)).toBeNull();
       expect(rearNetImpact(before, { ...ball, height: 5 }, side, 52.5)).toBeNull();
       expect(rearNetImpact(before, { ...ball, x: side * 70 }, side, 52.5)).toBeNull();
+    }
+  });
+});
+
+describe("net wind performance safeguards", () => {
+  it("evaluates the time-dependent trigonometric phase once per update, not once per vertex", () => {
+    const net = new NetDynamics(28, 16);
+    const sin = vi.spyOn(Math, "sin");
+    const cos = vi.spyOn(Math, "cos");
+    try {
+      net.impact(0.5, 0.5, 25);
+      net.step(1 / 60, 1.8, 0.4);
+      expect(sin.mock.calls.length).toBeLessThanOrEqual(2);
+      expect(cos.mock.calls.length).toBeLessThanOrEqual(2);
+      // Cloth still moves in nonzero wind, with both fixed edge rows anchored.
+      expect(net.displacement.some((value) => value !== 0)).toBe(true);
+      expect(net.displacement[0]).toBe(0);
+      expect(net.displacement[net.cols]).toBe(0);
+    } finally {
+      sin.mockRestore();
+      cos.mockRestore();
     }
   });
 });
