@@ -51,7 +51,7 @@ it("requeues mounted material textures when a same-turn replacement has a differ
       await Promise.resolve();
       expect(refresh.mock.calls).toEqual([[true], [false]]);
       expect(load).toHaveBeenCalledTimes(2);
-      expect(load.mock.calls[1]?.[0]).toBe("/textures/detail-v1/hair-normal.ktx2");
+      expect(load.mock.calls[1]?.[0]).toBe("/textures/match-v2/hair-normal.ktx2");
     } finally {
       releaseReplacement();
     }
@@ -95,7 +95,7 @@ it("requeues mounted material textures after the last renderer is lost and reacq
       await Promise.resolve();
       expect(refresh).toHaveBeenNthCalledWith(2, false);
       expect(load).toHaveBeenCalledTimes(2);
-      expect(load.mock.calls[1]?.[0]).toBe("/textures/detail-v1/hair-normal.ktx2");
+      expect(load.mock.calls[1]?.[0]).toBe("/textures/match-v2/hair-normal.ktx2");
     } finally {
       releaseRestored();
     }

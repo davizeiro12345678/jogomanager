@@ -87,7 +87,10 @@ function crowdBackdropTexture(homeColor: string, awayColor: string, occupancy: n
   const ctx = canvas.getContext("2d");
   if (!ctx) return null;
 
-  const neutral = ["#c1c5cb", "#3e4c65", "#a59b83", "#5f6f7d", "#949a9f"];
+  const neutral = ["#c0c2c3", "#3d4c61", "#9b927c", "#5b685f", "#737b85", "#483c38"];
+  const skin = ["#e4b991", "#bc825b", "#985d3e", "#633d2c"];
+  const hair = ["#27201d", "#4b392b", "#232629", "#71695c"];
+  const aisleColumns = new Set([39, 86, 139, 189]);
   let seed = 0x9e3779b9;
   const random = () => {
     seed = (Math.imul(seed, 1664525) + 1013904223) | 0;
@@ -99,51 +102,60 @@ function crowdBackdropTexture(homeColor: string, awayColor: string, occupancy: n
   for (let row = 0; row < rows; row++) {
     const y = 5 + row * 16 + random() * 2;
     for (let col = 0; col < columns; col++) {
-      if (random() > occupancy || [39, 86, 139, 189].some((aisle) => col === aisle)) continue;
-      const x = 3 + col * 12 + random() * 2;
+      if (random() > occupancy || aisleColumns.has(col)) continue;
+      const x = 2 + col * 12 + random() * 2.2;
+      const seatY = y + (random() - 0.5) * 3.8;
+      ctx.save();
+      ctx.translate(x, seatY);
+      ctx.scale(random() < 0.5 ? -1 : 1, 1);
+      ctx.translate(-4.5, 0);
       const shirt = crowdBackdropShirt(row, col, columns, homeColor, awayColor, neutral);
       const height = 7 + random() * 5;
-      const shoulder = 7 + random() * 2;
+      const shoulder = 6.5 + random() * 2.5;
       // Shoulder slope, neck, arms and occlusion replace the rectangular
       // shirt grid while retaining one batched background draw.
       ctx.fillStyle = shirt;
       ctx.beginPath();
-      ctx.moveTo(x + 2, y + 6);
-      ctx.lineTo(x - 0.5, y + 8);
-      ctx.lineTo(x + 0.7, y + height + 5);
-      ctx.lineTo(x + shoulder, y + height + 5);
-      ctx.lineTo(x + shoulder + 1, y + 8);
-      ctx.lineTo(x + shoulder - 1, y + 6);
+      ctx.moveTo(2, 6);
+      ctx.lineTo(-0.5, 8);
+      ctx.lineTo(0.7, height + 5);
+      ctx.lineTo(shoulder, height + 5);
+      ctx.lineTo(shoulder + 1, 8);
+      ctx.lineTo(shoulder - 1, 6);
       ctx.closePath();
       ctx.fill();
       ctx.fillStyle = "rgba(0,0,0,0.20)";
-      ctx.fillRect(x + 1, y + height + 2, shoulder - 1, 3);
+      ctx.fillRect(1, height + 2, shoulder - 1, 3);
+      ctx.fillStyle = "rgba(19,20,23,0.17)";
+      ctx.fillRect(0.8, 9.5, 1.4, height - 3);
+      ctx.fillRect(shoulder - 1.1, 9.5, 1.3, height - 3);
       ctx.fillStyle = "rgba(255,245,225,0.12)";
-      ctx.fillRect(x + 1.2, y + 7, shoulder - 1, 1);
-      ctx.fillStyle = ["#f0c9a5", "#d79d70", "#9b603a", "#70401f"][Math.floor(random() * 4)]!;
-      ctx.fillRect(x + 3.2, y + 4.8, 2.6, 2);
+      ctx.fillRect(1.2, 7, shoulder - 1, 1);
+      ctx.fillStyle = skin[Math.floor(random() * skin.length)]!;
+      ctx.fillRect(3.2, 4.8, 2.6, 2);
       ctx.beginPath();
-      ctx.ellipse(x + 4.5, y + 3.5, 2.7 + random() * 0.5, 3.3, 0, 0, Math.PI * 2);
+      ctx.ellipse(4.5, 3.5, 2.7 + random() * 0.5, 3.3, 0, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = ["#29231f", "#44342c", "#1d2023", "#77716a"][Math.floor(random() * 4)]!;
+      ctx.fillStyle = hair[Math.floor(random() * hair.length)]!;
       ctx.beginPath();
-      ctx.ellipse(x + 4.5, y + 2, 3, 1.8, 0, Math.PI, Math.PI * 2);
+      ctx.ellipse(4.5, 2, 3, 1.8, 0, Math.PI, Math.PI * 2);
       ctx.fill();
       if ((row + col) % 7 === 0) {
         ctx.strokeStyle = shirt;
         ctx.lineWidth = 1.6;
         ctx.beginPath();
-        ctx.moveTo(x, y + 8);
-        ctx.lineTo(x - 2, y + 2);
-        ctx.lineTo(x - 1, y - 2);
+        ctx.moveTo(0, 8);
+        ctx.lineTo(-2, 2);
+        ctx.lineTo(-1, -2);
         ctx.stroke();
       }
       // cabeças, braços e bandeiras não ficam regulares como um grid de UI
       if (random() > 0.91) {
         ctx.fillStyle = shirt;
-        ctx.fillRect(x - 1, y - 6 - random() * 12, 1.5, 11 + random() * 8);
-        ctx.fillRect(x, y - 6 - random() * 12, 9, 5);
+        ctx.fillRect(-1, -6 - random() * 12, 1.5, 11 + random() * 8);
+        ctx.fillRect(0, -6 - random() * 12, 9, 5);
       }
+      ctx.restore();
     }
   }
   const texture = new THREE.CanvasTexture(canvas);

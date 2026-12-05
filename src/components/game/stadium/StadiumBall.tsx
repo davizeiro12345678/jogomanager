@@ -4,6 +4,7 @@ import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { censusRef } from "@/game/scene-census";
 import { footballTextures } from "./textures/ball";
+import { ktx2, needsKtx2ProceduralFallback, useKtx2Revision } from "@/game/textures/ktx2";
 import { BallResponse } from "@/game/ball-response";
 import type { SimView } from "@/game/sim-contracts";
 import type { Quality } from "../Stadium3D";
@@ -32,7 +33,26 @@ export function Ball({
   const shadow = useRef<THREE.Mesh>(null);
   const puff = useRef<THREE.Mesh>(null);
   const spray = useRef(0);
-  const textures = useMemo(footballTextures, []);
+  const high = quality === "alta";
+  const textureRevision = useKtx2Revision();
+  const textures = useMemo(() => {
+    void textureRevision;
+    if (!high) return footballTextures();
+    const map = ktx2("ballAlbedo");
+    const bumpMap = ktx2("ballRelief");
+    const roughnessMap = ktx2("ballRough");
+    const fallback =
+      (!map && needsKtx2ProceduralFallback("ballAlbedo")) ||
+      (!bumpMap && needsKtx2ProceduralFallback("ballRelief")) ||
+      (!roughnessMap && needsKtx2ProceduralFallback("ballRough"))
+        ? footballTextures()
+        : null;
+    return {
+      map: map ?? fallback?.map ?? null,
+      bumpMap: bumpMap ?? fallback?.bumpMap ?? null,
+      roughnessMap: roughnessMap ?? fallback?.roughnessMap ?? null,
+    };
+  }, [high, textureRevision]);
   const shadowTexture = useMemo(softShadowTexture, []);
   const response = useMemo(() => new BallResponse(), []);
   const previous = useRef<{

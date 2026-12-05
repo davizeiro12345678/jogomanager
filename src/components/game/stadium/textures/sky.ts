@@ -22,7 +22,7 @@ function rng(seed: number) {
 }
 
 const STOPS: Record<SkyTime, [string, string, string]> = {
-  dia: ["#2f78c8", "#8cc0ea", "#dcefff"],
+  dia: ["#2a6fbc", "#6ea9d9", "#afcfe6"],
   entardecer: ["#1b2a49", "#7a5570", "#ffb277"],
   noite: ["#01030a", "#070d1a", "#152238"],
 };
@@ -35,7 +35,7 @@ const OVERCAST_STOPS: typeof STOPS = {
 
 type CloudAppearance = { light: string; dark: string; alpha: number; count: number };
 const CLOUD: Record<SkyTime, CloudAppearance> = {
-  dia: { light: "rgba(255,255,255,0.95)", dark: "rgba(176,192,210,0.85)", alpha: 0.9, count: 26 },
+  dia: { light: "#f0f4f6", dark: "#a5b6c9", alpha: 0.68, count: 21 },
   entardecer: {
     light: "rgba(255,214,186,0.92)",
     dark: "rgba(112,86,104,0.8)",
@@ -74,7 +74,7 @@ function drawCloud(
   for (let i = 0; i < puffs; i++) {
     const px = x + (i - puffs / 2) * scale * 0.5 * spread + rand() * scale * 0.3;
     const py = y + rand() * scale * 0.18 * rise;
-    const r = scale * (0.32 + rand() * 0.4);
+    const r = scale * (0.27 + rand() * 0.35);
     puff(ctx, px, py, r, ctx.fillStyle as string);
     left = Math.min(left, px - r);
     right = Math.max(right, px + r);
@@ -175,7 +175,7 @@ function build(time: SkyTime, overcast: boolean, w = 1024, h = 512) {
     const x = rand() * w;
     const high = i % (overcast ? 5 : 3) === 0;
     const y = h * (high ? 0.1 + rand() * 0.15 : 0.28 + rand() * 0.22);
-    const scale = h * (high ? 0.024 + rand() * 0.043 : 0.042 + rand() * 0.09);
+    const scale = h * (high ? 0.02 + rand() * 0.031 : 0.035 + rand() * 0.07);
     // Each tile-wrap copy must reuse the exact puff positions, shading and
     // opacity. Reusing the advancing atlas RNG redraws a different cloud at
     // the other edge, revealing a hard panoramic seam when the dome rotates.
@@ -194,7 +194,7 @@ function build(time: SkyTime, overcast: boolean, w = 1024, h = 512) {
       ? "rgba(12,18,30,0.85)"
       : overcast
         ? "rgba(180,191,194,0.5)"
-        : "rgba(226,236,246,0.55)",
+        : "rgba(213,229,243,0.38)",
   );
   ctx.fillStyle = haze;
   ctx.fillRect(0, h * 0.39, w, h * 0.61);
