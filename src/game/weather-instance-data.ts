@@ -28,9 +28,10 @@ export function initializeWeatherInstanceMatrices(
   target: Float32Array,
   rain: boolean,
   wind: number,
+  windZ = 0,
 ): void {
   const transform = new THREE.Object3D();
-  transform.rotation.set(0, 0, rain ? wind * 0.28 : 0);
+  transform.rotation.set(rain && windZ !== 0 ? -windZ * 0.28 : 0, 0, rain ? wind * 0.28 : 0);
   transform.scale.set(1, rain ? 1 : 0.5, 1);
   transform.updateMatrix();
   for (let offset = 0; offset + 16 <= target.length; offset += 16)

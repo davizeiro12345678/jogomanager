@@ -295,7 +295,7 @@ export function Pitch({
       ) : null}
       {quality !== "baixa" && <GrassField sim={sim} quality={quality} webgl2={webgl2} wet={wet} />}
       {quality !== "baixa" && <PitchMarks sim={sim} />}
-      {quality !== "baixa" && wet > 0.72 ? <Puddles wet={wet} /> : null}
+      {quality !== "baixa" && wet > 0.72 ? <Puddles wet={wet} webgl2={webgl2} /> : null}
       <Goal side={1} quality={quality} sim={sim} />
       <Goal side={-1} quality={quality} sim={sim} />
       <CornerFlags sim={sim} webgl2={webgl2} />

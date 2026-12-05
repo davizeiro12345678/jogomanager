@@ -220,6 +220,7 @@ export function StadiumScene({
         <WeatherParticles
           weather={look.weather}
           wind={look.wind}
+          windVector={sim.wind}
           quality={quality}
           density={budget.weatherDensity}
           fixtureKey={fixtureKey}

@@ -1,8 +1,10 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { FIELD_X, FIELD_Z } from "@/game/sim-rules";
 import { puddleWaterCoverage } from "@/game/broadcast-surface";
 import { buildPuddleInstanceMatrices, PUDDLE_COUNT } from "@/game/puddle-instance-data";
+import { createPuddleRippleMaterial } from "@/game/puddle-ripple-material";
 
 function waterMask() {
   const size = 64;
@@ -27,27 +29,18 @@ function waterMask() {
 
 /** One instanced optical layer: the feathered mask leaves the grass visible
  * through the edge of each puddle instead of a hard floating black ellipse. */
-export function Puddles({ wet }: { wet: number }) {
+export function Puddles({ wet, webgl2 = true }: { wet: number; webgl2?: boolean }) {
   const ref = useRef<THREE.InstancedMesh>(null);
   const matrices = useMemo(() => buildPuddleInstanceMatrices(FIELD_X, FIELD_Z), []);
   const geometry = useMemo(() => new THREE.CircleGeometry(1, 20), []);
   const mask = useMemo(waterMask, []);
-  const material = useMemo(
-    () =>
-      new THREE.MeshPhysicalMaterial({
-        color: "#496a60",
-        alphaMap: mask,
-        roughness: 0.18,
-        metalness: 0,
-        clearcoat: 1,
-        clearcoatRoughness: 0.05,
-        transparent: true,
-        opacity: 0.12,
-        depthWrite: false,
-        envMapIntensity: 1.35,
-      }),
-    [mask],
+  const { material, uniforms } = useMemo(
+    () => createPuddleRippleMaterial(mask, webgl2),
+    [mask, webgl2],
   );
+  useFrame(({ clock }) => {
+    uniforms.uPuddleTime.value = clock.elapsedTime;
+  });
   useLayoutEffect(() => {
     material.opacity = 0.09 + wet * 0.16;
   }, [material, wet]);
