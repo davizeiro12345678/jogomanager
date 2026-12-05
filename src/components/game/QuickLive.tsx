@@ -88,10 +88,10 @@ export default function QuickLive({
       home: buildTeamSetup(myId),
       // Activate v2 only for newly started CPU quick-match opponents.
       // Old replay/career simulations remain on the historical ruleset.
-      away: buildTeamSetup(oppId, "4-4-2", ai.mentality, ai.pressing, { tacticalAiRevision: 2 }),
+      away: buildTeamSetup(oppId, "4-4-2", ai.mentality, ai.pressing, { tacticalAiRevision: 3 }),
       seed,
       rulesRevision: 2 as const,
-      contactPhysicsRevision: 7 as const,
+      contactPhysicsRevision: 8 as const,
     };
   }, [myId, oppId, difficulty, seed]);
   const sim = useMemo(() => new WorkerMatchView(setups.home, setups.away), [setups]);

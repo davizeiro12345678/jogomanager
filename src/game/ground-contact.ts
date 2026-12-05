@@ -74,6 +74,8 @@ export interface GroundContactInput {
   dt: number;
   /** The free foot retains its authored orientation at ball contact. */
   plantedFoot?: "left" | "right" | undefined;
+  /** Rendering-only gait envelopes; absent on authored action poses. */
+  gaitSupport?: { left: number; right: number; flight: number } | undefined;
   /** Landing on the hip/seat during a slide or goalkeeper recovery. */
   bodyContact?: number | undefined;
 }
@@ -167,7 +169,10 @@ export function solveGroundContact(input: GroundContactInput): GroundContactResu
   // Feet remain protected against penetration while the seat/side of the
   // pelvis becomes the support surface. Flight remains an authored offset.
   const supported = planted + (Math.max(planted, bodyPlanted) - planted) * bodyContact;
-  const target = supported * (1 - air);
+  // Suspension is a bounded offset above the collision-safe result rather
+  // than disabling the sole clamp (which could push a sprint leg through turf).
+  const strideFlight = clamp(input.gaitSupport?.flight ?? 0, 0, 1);
+  const target = supported * (1 - air) + strideFlight * 0.035;
   // A missing clock sample freezes suspension rather than snapping the root
   // to zero or permanently contaminating subsequent ankle/support samples.
   const elapsed = Number.isFinite(dt) ? Math.max(0, dt) : 0;
@@ -182,11 +187,13 @@ export function solveGroundContact(input: GroundContactInput): GroundContactResu
   const contactL =
     clamp(1 - Math.max(0, l.y + rootY - 0.008) / band, 0, 1) *
     (1 - air) *
-    (input.plantedFoot === "right" ? 0 : 1);
+    (input.plantedFoot === "right" ? 0 : 1) *
+    clamp(input.gaitSupport?.left ?? 1, 0, 1);
   const contactR =
     clamp(1 - Math.max(0, r.y + rootY - 0.008) / band, 0, 1) *
     (1 - air) *
-    (input.plantedFoot === "left" ? 0 : 1);
+    (input.plantedFoot === "left" ? 0 : 1) *
+    clamp(input.gaitSupport?.right ?? 1, 0, 1);
 
   const ankleLFix = clamp(-l.footAngle - pose.ankleL, -0.6, 0.6) * contactL * 0.5;
   const ankleRFix = clamp(-r.footAngle - pose.ankleR, -0.6, 0.6) * contactR * 0.5;

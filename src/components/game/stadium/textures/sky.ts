@@ -1,9 +1,10 @@
 import * as THREE from "three";
+import { shadeClouds } from "./cloud-field";
 import { matchLighting } from "@/game/match-lighting";
 import { OwnedTextureCache } from "@/game/owned-texture-cache";
 
 /**
- * Céu do estádio: degradê por horário + nuvens desenhadas com blobs suaves,
+ * Céu do estádio: espalhamento por horário, bancos de nuvens em camadas,
  * estrelas à noite e um brilho de sol/lua. Cada horário é gerado uma vez e
  * fica em cache — nada é redesenhado por quadro.
  */
@@ -22,8 +23,8 @@ function rng(seed: number) {
 }
 
 const STOPS: Record<SkyTime, [string, string, string]> = {
-  dia: ["#2a6fbc", "#6ea9d9", "#afcfe6"],
-  entardecer: ["#1b2a49", "#7a5570", "#ffb277"],
+  dia: ["#3974b0", "#77a5cb", "#bbd2dd"],
+  entardecer: ["#263856", "#927483", "#eca976"],
   noite: ["#01030a", "#070d1a", "#152238"],
 };
 
@@ -33,79 +34,16 @@ const OVERCAST_STOPS: typeof STOPS = {
   noite: ["#07111b", "#101d2a", "#283646"],
 };
 
-type CloudAppearance = { light: string; dark: string; alpha: number; count: number };
-const CLOUD: Record<SkyTime, CloudAppearance> = {
-  dia: { light: "#f0f4f6", dark: "#a5b6c9", alpha: 0.68, count: 21 },
-  entardecer: {
-    light: "rgba(255,214,186,0.92)",
-    dark: "rgba(112,86,104,0.8)",
-    alpha: 0.85,
-    count: 22,
-  },
-  noite: { light: "rgba(120,134,158,0.5)", dark: "rgba(20,28,44,0.7)", alpha: 0.5, count: 16 },
-};
-const OVERCAST_CLOUD: typeof CLOUD = {
-  dia: { light: "#b9c4c7", dark: "#556571", alpha: 0.76, count: 29 },
-  entardecer: { light: "#a4a2ad", dark: "#4b505f", alpha: 0.7, count: 26 },
-  noite: { light: "#435464", dark: "#152331", alpha: 0.65, count: 22 },
-};
-
-/** Um cúmulo: vários círculos sobrepostos com base achatada e topo iluminado. */
-function drawCloud(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  scale: number,
-  rand: () => number,
-  { light, dark, alpha }: CloudAppearance,
-  high: boolean,
-) {
-  const puffs = 7 + Math.floor(rand() * 7);
-  const spread = high ? 1.55 : 1;
-  const rise = high ? 0.5 : 1;
-  let left = Infinity;
-  let right = -Infinity;
-  ctx.save();
-  ctx.globalAlpha = alpha * (0.6 + rand() * 0.4) * (high ? 0.42 : 1);
-  // Soft edges: hard-edged circles read as giant lens bokeh instead of clouds.
-
-  // base sombreada
-  ctx.fillStyle = dark;
-  for (let i = 0; i < puffs; i++) {
-    const px = x + (i - puffs / 2) * scale * 0.5 * spread + rand() * scale * 0.3;
-    const py = y + rand() * scale * 0.18 * rise;
-    const r = scale * (0.27 + rand() * 0.35);
-    puff(ctx, px, py, r, ctx.fillStyle as string);
-    left = Math.min(left, px - r);
-    right = Math.max(right, px + r);
-  }
-  // topo iluminado
-  ctx.fillStyle = light;
-  for (let i = 0; i < puffs; i++) {
-    const px = x + (i - puffs / 2) * scale * 0.48 * spread + rand() * scale * 0.25;
-    const crown = Math.sin(((i + 0.5) * Math.PI) / puffs);
-    const py = y - scale * (0.07 + crown * 0.3 + rand() * 0.2) * rise;
-    const r = scale * (0.24 + crown * 0.22 + rand() * 0.25);
-    puff(ctx, px, py, r, ctx.fillStyle as string);
-    left = Math.min(left, px - r);
-    right = Math.max(right, px + r);
-  }
-  ctx.restore();
-  return { left, right };
-}
-
-/** Radial-gradient puff: soft edges on every browser (ctx.filter is missing on Safari). */
-function puff(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, color: string) {
-  const g = ctx.createRadialGradient(x, y, 0, x, y, r);
-  g.addColorStop(0, color);
-  g.addColorStop(0.55, color);
-  g.addColorStop(1, "rgba(0,0,0,0)");
-  ctx.save();
-  ctx.globalAlpha *= 0.85;
-  ctx.fillStyle = g;
-  ctx.fillRect(x - r, y - r, r * 2, r * 2);
-  ctx.restore();
-}
+const CLOUD_LIGHT = {
+  dia: [252, 249, 239],
+  entardecer: [255, 202, 159],
+  noite: [105, 122, 143],
+} as const;
+const CLOUD_SHADOW = {
+  dia: [143, 164, 186],
+  entardecer: [93, 92, 121],
+  noite: [17, 26, 42],
+} as const;
 
 function build(time: SkyTime, overcast: boolean, w = 1024, h = 512) {
   if (typeof document === "undefined") return null;
@@ -169,20 +107,34 @@ function build(time: SkyTime, overcast: boolean, w = 1024, h = 512) {
     if (sx + radius > w) paintHalo(sx - w);
   }
 
-  // camadas de nuvens: altas e finas no topo, cúmulos perto do horizonte
-  const style = (overcast ? OVERCAST_CLOUD : CLOUD)[time];
-  for (let i = 0; i < style.count; i++) {
-    const x = rand() * w;
-    const high = i % (overcast ? 5 : 3) === 0;
-    const y = h * (high ? 0.1 + rand() * 0.15 : 0.28 + rand() * 0.22);
-    const scale = h * (high ? 0.02 + rand() * 0.031 : 0.035 + rand() * 0.07);
-    // Each tile-wrap copy must reuse the exact puff positions, shading and
-    // opacity. Reusing the advancing atlas RNG redraws a different cloud at
-    // the other edge, revealing a hard panoramic seam when the dome rotates.
-    const cloudSeed = Math.floor(rand() * 4294967296);
-    const bounds = drawCloud(ctx, x, y, scale, rng(cloudSeed), style, high);
-    if (bounds.left < 0) drawCloud(ctx, x + w, y, scale, rng(cloudSeed), style, high);
-    if (bounds.right > w) drawCloud(ctx, x - w, y, scale, rng(cloudSeed), style, high);
+  // One baked sky draw across both backends. Bake at a modest resolution
+  // and duplicate edge texels before filtering the cylindrical seam.
+  const clouds = document.createElement("canvas");
+  const cw = 384;
+  const ch = 100;
+  clouds.width = cw + 2;
+  clouds.height = ch;
+  const cloudCtx = clouds.getContext("2d");
+  if (cloudCtx) {
+    const [lx, , lz] = matchLighting(time, "seco", false).keyPosition;
+    const rgb = shadeClouds(
+      cw,
+      ch,
+      overcast,
+      Math.atan2(lz, lx) / (2 * Math.PI),
+      CLOUD_LIGHT[time],
+      CLOUD_SHADOW[time],
+    );
+    const layer = cloudCtx.createImageData(cw + 2, ch);
+    for (let y = 0; y < ch; y++) {
+      const row = y * cw * 4;
+      const dst = y * (cw + 2) * 4;
+      layer.data.set(rgb.subarray(row, row + cw * 4), dst + 4);
+      layer.data.set(rgb.subarray(row + (cw - 1) * 4, row + cw * 4), dst);
+      layer.data.set(rgb.subarray(row, row + 4), dst + (cw + 1) * 4);
+    }
+    cloudCtx.putImageData(layer, 0, 0);
+    ctx.drawImage(clouds, -(w / cw), 0, w + (2 * w) / cw, h * 0.56);
   }
 
   // névoa no horizonte

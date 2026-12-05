@@ -103,21 +103,21 @@ function buildAlbedo(pattern: MowPattern = "checker", size = 1024) {
 
   // base: variação larga de tonalidade, sem verde chapado
   const g = ctx.createLinearGradient(0, 0, size * 0.35, size);
-  g.addColorStop(0, "#214d25");
-  g.addColorStop(0.35, "#2b6430");
-  g.addColorStop(0.7, "#245829");
-  g.addColorStop(1, "#204823");
+  g.addColorStop(0, "#33572b");
+  g.addColorStop(0.35, "#356431");
+  g.addColorStop(0.7, "#2e5c2b");
+  g.addColorStop(1, "#2d5430");
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, size, size);
 
   // manchas largas de irrigação/solo (baixa frequência)
-  for (let i = 0; i < 160; i++) {
+  for (let i = 0; i < 92; i++) {
     const x = rand() * size;
     const y = rand() * size;
     const r = size * (0.03 + rand() * 0.09);
     const rg = ctx.createRadialGradient(x, y, 0, x, y, r);
     const dark = rand() > 0.5;
-    rg.addColorStop(0, dark ? "rgba(6,50,26,0.10)" : "rgba(140,205,140,0.08)");
+    rg.addColorStop(0, dark ? "rgba(22,56,28,0.065)" : "rgba(127,165,83,0.065)");
     rg.addColorStop(1, "rgba(0,0,0,0)");
     ctx.fillStyle = rg;
     ctx.fillRect(x - r, y - r, r * 2, r * 2);
@@ -206,12 +206,12 @@ function buildAlbedo(pattern: MowPattern = "checker", size = 1024) {
     for (let y = 0; y < size; y += step) {
       for (let x = 0; x < size; x += step) {
         const n = sample(grid, x, y);
-        if (n < 0.34) continue; // só os topos do ruído viram mancha
-        const a = Math.min(0.16, (n - 0.34) * 0.35);
+        if (n < 0.18) continue;
+        const a = Math.min(0.076, (n - 0.18) * 0.13);
         const warm = sample(warmGrid, x, y) > 0;
-        const rC = warm ? 150 : 10;
-        const gC = warm ? 132 : 52;
-        const bC = warm ? 84 : 26;
+        const rC = warm ? 115 : 27;
+        const gC = warm ? 129 : 76;
+        const bC = warm ? 65 : 30;
         for (let dy = 0; dy < step; dy++) {
           for (let dx = 0; dx < step; dx++) {
             const i = ((y + dy) * size + (x + dx)) * 4;
@@ -226,11 +226,11 @@ function buildAlbedo(pattern: MowPattern = "checker", size = 1024) {
   }
 
   // microfibras: granulação vista de perto
-  ctx.lineWidth = 1;
-  for (let i = 0; i < 16000; i++) {
+  ctx.lineWidth = 0.85;
+  for (let i = 0; i < 12000; i++) {
     const x = rand() * size;
     const y = rand() * size;
-    const len = 1 + rand() * 4;
+    const len = 0.55 + rand() * 2.1;
     const bright = rand() > 0.44;
     ctx.strokeStyle = `rgba(${bright ? "160,191,117" : "20,49,18"},${0.04 + rand() * 0.06})`;
     ctx.beginPath();
@@ -239,30 +239,8 @@ function buildAlbedo(pattern: MowPattern = "checker", size = 1024) {
     ctx.stroke();
   }
 
-  // desgaste localizado (goleiras, círculo central, laterais)
-  const wear = (cx: number, cy: number, rx: number, ry: number, strength: number) => {
-    const rg = ctx.createRadialGradient(cx, cy, 0, cx, cy, Math.max(rx, ry));
-    rg.addColorStop(0, `rgba(158,138,88,${strength})`);
-    rg.addColorStop(0.6, `rgba(158,138,88,${strength * 0.4})`);
-    rg.addColorStop(1, "rgba(158,138,88,0)");
-    ctx.save();
-    ctx.translate(cx, cy);
-    ctx.scale(1, ry / rx);
-    ctx.fillStyle = rg;
-    ctx.beginPath();
-    ctx.arc(0, 0, rx, 0, 7);
-    ctx.fill();
-    ctx.restore();
-  };
-  wear(size * 0.5, size * 0.5, size * 0.1, size * 0.1, 0.12);
-  wear(size * 0.045, size * 0.5, size * 0.085, size * 0.17, 0.2);
-  wear(size * 0.955, size * 0.5, size * 0.085, size * 0.17, 0.2);
-  wear(size * 0.16, size * 0.5, size * 0.05, size * 0.12, 0.08);
-  wear(size * 0.84, size * 0.5, size * 0.05, size * 0.12, 0.08);
-  for (let i = 0; i < 26; i++) {
-    wear(rand() * size, rand() * size, size * 0.015, size * 0.02, 0.05 + rand() * 0.05);
-  }
-
+  // Wear is painted once, in metres, by the dedicated atlas. Baking
+  // stretched yellow blobs here also produced camo on the medium preset.
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
@@ -282,23 +260,23 @@ function buildRoughness(pattern: MowPattern = "checker", size = 256) {
   if (!made) return null;
   const { c, ctx } = made;
   const rand = rng(0x5eed03);
-  ctx.fillStyle = "#b0b0b0";
+  ctx.fillStyle = "#d8d8d8";
   ctx.fillRect(0, 0, size, size);
 
   // grama penteada para lados opostos reflete diferente: brilho úmido rasante
   withStripes(ctx, size, spec, (i, x, w) => {
-    ctx.fillStyle = i % 2 === 0 ? "#c0c0c0" : "#d2d2d2";
+    ctx.fillStyle = i % 2 === 0 ? "#cfd0cf" : "#dbdcdb";
     ctx.fillRect(x, 0, w, size * 2);
   });
 
   // poças de brilho e áreas gastas (mais ásperas)
-  for (let i = 0; i < 700; i++) {
+  for (let i = 0; i < 165; i++) {
     const gloss = rand() > 0.45;
     ctx.fillStyle = gloss
-      ? `rgba(0,0,0,${0.03 + rand() * 0.07})`
+      ? `rgba(0,0,0,${0.008 + rand() * 0.022})`
       : `rgba(255,255,255,${0.03 + rand() * 0.06})`;
     ctx.beginPath();
-    ctx.ellipse(rand() * size, rand() * size, 5 + rand() * 22, 3 + rand() * 10, rand() * 3, 0, 7);
+    ctx.ellipse(rand() * size, rand() * size, 3 + rand() * 13, 2 + rand() * 7, rand() * 3, 0, 7);
     ctx.fill();
   }
 

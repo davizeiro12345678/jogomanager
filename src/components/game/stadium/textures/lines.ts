@@ -1,6 +1,7 @@
 import * as THREE from "three";
 
-import { FIELD_X, FIELD_Z } from "@/game/sim";
+import { pitchCornerArc } from "@/game/pitch-markings-layout";
+import { FIELD_X, FIELD_Z } from "@/game/sim-rules";
 
 /**
  * Marcação do campo pintada como textura (em vez de linhas de 1 pixel).
@@ -57,7 +58,7 @@ function build() {
     draw();
     ctx.filter = "none";
     ctx.strokeStyle = "rgba(240,248,242,0.86)";
-    ctx.lineWidth = width * PX_PER_M * 1.45;
+    ctx.lineWidth = width * PX_PER_M * 1.18;
     draw();
     ctx.strokeStyle = "rgba(255,255,255,0.97)";
     ctx.lineWidth = width * PX_PER_M;
@@ -87,7 +88,7 @@ function build() {
   paint(seg(0, -FIELD_Z, 0, FIELD_Z));
   paint(arc(0, 0, 9.15, 0, Math.PI * 2));
 
-  for (const s of [1, -1]) {
+  for (const s of [1, -1] as const) {
     // grande área e pequena área
     paint(rect(s * FIELD_X, -20.16, s * (FIELD_X - 16.5), 20.16));
     paint(rect(s * FIELD_X, -9.16, s * (FIELD_X - 5.5), 9.16));
@@ -109,8 +110,9 @@ function build() {
     ctx.arc(X(px), Y(0), 0.16 * PX_PER_M, 0, 7);
     ctx.fill();
     // cantos
-    for (const z of [1, -1]) {
-      paint(arc(s * FIELD_X, z * FIELD_Z, 1, 0, Math.PI * 2), 0.1);
+    for (const z of [1, -1] as const) {
+      // Only the inward quadrant is painted; the prior ring was 3/4 outside.
+      paint(arc(s * FIELD_X, z * FIELD_Z, 1, ...pitchCornerArc(s, z)), 0.1);
     }
   }
   // ponto central
@@ -131,7 +133,8 @@ function build() {
   }
   ctx.globalCompositeOperation = "source-over";
 
-  // respingos de cal fora da linha
+  // Microporos no corpo da tinta; não espalhar respingos aleatórios pelo campo.
+  ctx.globalCompositeOperation = "source-atop";
   for (let i = 0; i < 900; i++) {
     ctx.fillStyle = `rgba(240,246,240,${0.05 + rand() * 0.16})`;
     ctx.beginPath();
@@ -139,6 +142,7 @@ function build() {
     ctx.fill();
   }
 
+  ctx.globalCompositeOperation = "source-over";
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 16;

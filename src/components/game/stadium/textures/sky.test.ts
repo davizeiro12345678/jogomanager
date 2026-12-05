@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { matchLighting } from "@/game/match-lighting";
 
-type Puff = { x: number; y: number; w: number; h: number };
+import { cloudDensity, shadeClouds } from "./cloud-field";
 
 describe("deterministic seamless sky atlas", () => {
   beforeEach(() => {
@@ -20,9 +20,7 @@ describe("deterministic seamless sky atlas", () => {
   ] as const)(
     "repeats every cloud across the seam (%s, overcast=%s)",
     async (time, overcast, starCount) => {
-      const cloudGroups: Puff[][] = [];
-      let current: Puff[] = [];
-      let depth = 0;
+      const layers: ImageData[] = [];
       const halos: { x: number; y: number; radius: number }[] = [];
       const drawStar = vi.fn();
       const ctx = {
@@ -37,23 +35,20 @@ describe("deterministic seamless sky atlas", () => {
           _y1: number,
           radius: number,
         ) => {
-          if (depth === 0) halos.push({ x, y, radius });
+          halos.push({ x, y, radius });
           return { addColorStop: () => {} };
         },
-        fillRect(x: number, y: number, w: number, h: number) {
-          if (depth === 2) current.push({ x, y, w, h });
-        },
-        beginPath: () => {},
+        fillRect() {},
+        beginPath() {},
         arc: drawStar,
-        fill: () => {},
-        save() {
-          if (depth === 0) current = [];
-          depth += 1;
-        },
-        restore() {
-          depth -= 1;
-          if (depth === 0) cloudGroups.push(current);
-        },
+        fill() {},
+        createImageData: (width: number, height: number) => ({
+          width,
+          height,
+          data: new Uint8ClampedArray(width * height * 4),
+        }),
+        putImageData: (data: ImageData) => layers.push(data),
+        drawImage() {},
       };
       const canvas = { width: 0, height: 0, getContext: () => ctx };
       vi.stubGlobal("document", { createElement: () => canvas });
@@ -87,31 +82,31 @@ describe("deterministic seamless sky atlas", () => {
       }
       expect(drawStar).toHaveBeenCalledTimes(starCount);
 
-      // A copied edge cloud must use identical puffs, radii, shadows and alpha;
-      // otherwise rotating the panoramic sky exposes visibly different halves.
-      const sameTranslatedCloud = (a: Puff[], b: Puff[], shift: number) =>
-        a.length === b.length &&
-        a.length > 0 &&
-        a.every(
-          (p, i) =>
-            Math.abs(p.x + shift - b[i]!.x) < 0.0001 &&
-            Math.abs(p.y - b[i]!.y) < 0.0001 &&
-            Math.abs(p.w - b[i]!.w) < 0.0001 &&
-            Math.abs(p.h - b[i]!.h) < 0.0001,
+      expect(layers).toHaveLength(1);
+      const { data, width, height } = layers[0]!;
+      for (let y = 0; y < height; y++) {
+        const start = y * width * 4;
+        expect(data.slice(start, start + 4)).toEqual(
+          data.slice(start + (width - 2) * 4, start + (width - 1) * 4),
         );
-      const wrapped = cloudGroups.flatMap((cloud) => {
-        const left = Math.min(...cloud.map(({ x }) => x));
-        const right = Math.max(...cloud.map(({ x, w }) => x + w));
-        if (left < 0 && right > 0) return [{ cloud, shift: 1024 }];
-        if (left < 1024 && right > 1024) return [{ cloud, shift: -1024 }];
-        return [];
-      });
-      expect(wrapped.length).toBeGreaterThan(0);
-      for (const { cloud, shift } of wrapped) {
-        expect(cloudGroups.some((candidate) => sameTranslatedCloud(cloud, candidate, shift))).toBe(
-          true,
+        expect(data.slice(start + 4, start + 8)).toEqual(
+          data.slice(start + (width - 1) * 4, start + width * 4),
         );
       }
     },
   );
+
+  it("is periodic and storm banks cover more sky than fair-weather clouds", () => {
+    for (const v of [0.13, 0.24, 0.35, 0.52, 0.67, 0.8]) {
+      expect(cloudDensity(0, v, false)).toBeCloseTo(cloudDensity(1, v, false), 12);
+      expect(cloudDensity(0.14, v, true)).toBeCloseTo(cloudDensity(1.14, v, true), 12);
+    }
+    const clear = shadeClouds(96, 36, false, 0.25, [247, 236, 210], [110, 117, 132]);
+    const storm = shadeClouds(96, 36, true, 0.25, [247, 236, 210], [110, 117, 132]);
+    const coverage = (a: Uint8ClampedArray) =>
+      a.filter((value, i) => i % 4 === 3 && value > 96).length;
+    expect(coverage(clear)).toBeGreaterThan(150);
+    expect(coverage(storm)).toBeGreaterThan(coverage(clear) * 1.4);
+    expect(shadeClouds(96, 36, false, 0.75, [247, 236, 210], [110, 117, 132])).not.toEqual(clear);
+  });
 });

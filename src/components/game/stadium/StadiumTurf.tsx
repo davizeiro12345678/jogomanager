@@ -189,7 +189,7 @@ export function Pitch({
   }, [compressed, textureRevision]);
   useEffect(() => retainTurfDetail(norm, microRoughness), [norm, microRoughness]);
   const normalScale = useMemo(
-    () => new THREE.Vector2(quality === "alta" ? 0.42 : 0.28, quality === "alta" ? 0.42 : 0.28),
+    () => new THREE.Vector2(quality === "alta" ? 0.55 : 0.28, quality === "alta" ? 0.55 : 0.28),
     [quality],
   );
   const wear = useMemo(() => (quality === "baixa" ? null : pitchWearTexture()), [quality]);
@@ -202,7 +202,7 @@ export function Pitch({
   }, [vis.grassTint]);
   // A textura de desgaste mantém fibras e zonas de uso, mas nunca deve virar
   // uma camada de lama em uma partida seca vista da transmissão.
-  const wearOpacity = 0.018 + vis.grassWear * 0.17;
+  const wearOpacity = 0.045 + vis.grassWear * 0.36;
   const markings = useMemo(pitchLinesTexture, []);
   const [lx, ly, lz] = lightVector;
   const surface = useMemo(
@@ -224,6 +224,7 @@ export function Pitch({
           ? {
               broadcastSurface: {
                 fieldHalf: [FIELD_X + 5, FIELD_Z + 5] as const,
+                light: [lx, ly, lz] as const,
                 shade: roofPitchShade([lx, ly, lz], [FIELD_X, FIELD_Z], standRings, shadeStrength),
               },
             }

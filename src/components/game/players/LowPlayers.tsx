@@ -3,6 +3,7 @@ import { createElement, useEffect, useLayoutEffect, useMemo, useRef } from "reac
 import type { MutableRefObject } from "react";
 import * as THREE from "three";
 import { softShadowTexture } from "./soft-shadow";
+import { locomotionSupport, refineAthleticMechanics } from "./player-athletic-mechanics";
 import { emptyPose, getClip, mixPose, selectClip, type ClipName } from "@/game/animation";
 import { gaitPoseAt, locomotionWeight } from "@/game/gait-kinematics";
 import { airborneFactor, clampPoseAnatomy, solveGroundContact } from "@/game/ground-contact";
@@ -374,6 +375,7 @@ export function LowPlayers({
         hasAction: Boolean(action),
         defending: sim.possession !== player.side,
       });
+      refineAthleticMechanics(authored, motion, gaitWeight, sim.possession !== player.side);
       const pose = clampPoseAnatomy(
         poseBlenders[index]!.sample(clampPoseAnatomy(authored), dt, {
           clip,
@@ -399,6 +401,7 @@ export function LowPlayers({
         previousRootY: rootY.current[index] ?? 0,
         dt: previewAt !== undefined ? 1 : dt,
         plantedFoot: actionSupport.plantedFoot,
+        gaitSupport: locomotionSupport(motion.phase, speed, gaitWeight),
         bodyContact: actionSupport.bodyContact,
       });
       rootY.current[index] = ground.rootY;

@@ -1,13 +1,21 @@
 export const MATCH_EXECUTION_REVISION = 2 as const;
 export type MatchRulesRevision = 1 | 2;
-export type ContactPhysicsRevision = 2 | 3 | 4 | 5 | 6 | 7;
+export type ContactPhysicsRevision = 2 | 3 | 4 | 5 | 6 | 7 | 8;
 
 export function validMatchRulesRevision(value: unknown): value is MatchRulesRevision {
   return value === 1 || value === 2;
 }
 
 export function validContactPhysicsRevision(value: unknown): value is ContactPhysicsRevision {
-  return value === 2 || value === 3 || value === 4 || value === 5 || value === 6 || value === 7;
+  return (
+    value === 2 ||
+    value === 3 ||
+    value === 4 ||
+    value === 5 ||
+    value === 6 ||
+    value === 7 ||
+    value === 8
+  );
 }
 
 export interface MatchExecutionContract {

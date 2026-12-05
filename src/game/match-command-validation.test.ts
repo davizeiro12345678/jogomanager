@@ -14,13 +14,20 @@ describe("untrusted match command boundary", () => {
   });
   it("pins legacy and versioned contact revisions at the worker message boundary", () => {
     for (const type of ["startLive", "simulate"] as const) {
-      for (const revision of [2, 3, 4, 5, 6, 7]) {
+      for (const revision of [2, 3, 4, 5, 6, 7, 8]) {
         expect(validMatchCommand({ ...start, type, contactPhysicsRevision: revision })).toBe(true);
       }
-      for (const invalid of [null, 1, 8, "7", NaN, Infinity]) {
+      for (const invalid of [null, 1, 9, "7", NaN, Infinity]) {
         expect(validMatchCommand({ ...start, type, contactPhysicsRevision: invalid })).toBe(false);
       }
     }
+  });
+  it("accepts the new Quick Match opponent revision without upgrading legacy lineups", () => {
+    const modern = buildTeamSetup("pal", "4-4-2", 2, 1, { tacticalAiRevision: 3 });
+    expect(away).not.toHaveProperty("tacticalAiRevision");
+    expect(modern.tacticalAiRevision).toBe(3);
+    expect(validMatchCommand({ ...start, away: modern, contactPhysicsRevision: 8 })).toBe(true);
+    expect(validMatchCommand({ ...start, away: { ...modern, tacticalAiRevision: 4 } })).toBe(false);
   });
   it("rejects an ineligible startLive lineup at the worker command boundary", () => {
     const noGoalkeeper = {

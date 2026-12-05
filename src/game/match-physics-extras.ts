@@ -99,6 +99,95 @@ export function firstTouchSpill(base: number, incomingSpeed: number, weather: We
   return base * pace * (weather === "rain" ? 1.18 : 1);
 }
 
+interface BallContactInput {
+  vx: number;
+  vz: number;
+  vy: number;
+  playerVx: number;
+  playerVz: number;
+  offsetX: number;
+  offsetZ: number;
+  height: number;
+}
+
+function contactFrame(input: BallContactInput) {
+  const playerVx = clamp(input.playerVx, -12, 12);
+  const playerVz = clamp(input.playerVz, -12, 12);
+  const vx = clamp(input.vx, -60, 60) - playerVx;
+  const vz = clamp(input.vz, -60, 60) - playerVz;
+  const x = clamp(input.offsetX, -4, 4);
+  const z = clamp(input.offsetZ, -4, 4);
+  const distance = Math.hypot(x, z);
+  const speed = Math.hypot(vx, vz);
+  // At the exact centre the normal is undefined. Oppose the incident
+  // relative velocity instead of choosing a team-dependent direction.
+  const nx = distance > 1e-4 ? x / distance : speed > 1e-4 ? -vx / speed : 0;
+  const nz = distance > 1e-4 ? z / distance : speed > 1e-4 ? -vz / speed : 0;
+  return {
+    playerVx,
+    playerVz,
+    nx,
+    nz,
+    normal: vx * nx + vz * nz,
+    tangent: -vx * nz + vz * nx,
+  };
+}
+
+/**
+ * Oblique impacts preserve some tangential momentum. Restitution acts only on
+ * the normal in the moving player's frame, so a glancing shot can continue
+ * downstream rather than always bouncing back to the shooter.
+ */
+export function glancingBlockResponse(
+  input: BallContactInput,
+  slide: boolean,
+  weightKg: number | undefined,
+) {
+  const { playerVx, playerVz, nx, nz, normal, tangent } = contactFrame(input);
+  const impact = Math.max(0, -normal);
+  const vy = clamp(input.vy, -30, 30);
+  const grounded = input.height < 0.3;
+  const bounce = Math.max(0, normal) * 0.55 + impact * 0.33 * blockRestitution(slide, weightKg);
+  const scrape = tangent * (slide ? 0.58 : 0.73);
+  return {
+    vx: playerVx + nx * bounce - nz * scrape,
+    vz: playerVz + nz * bounce + nx * scrape,
+    vy: grounded
+      ? Math.min(2.2, Math.max(0, vy * 0.38) + impact * (slide ? 0.1 : 0.065))
+      : clamp(vy * 0.52 + impact * 0.035, -6, 3.2),
+    // Sim's spin value is lateral acceleration, not angular velocity.
+    spin: clamp((tangent - scrape) * -0.16, -2.4, 2.4),
+  };
+}
+
+/**
+ * A missed cushion sheds pace at the actual touch, with a weaker grip on wet
+ * grass. Keeps the ball's contact height and the direction of its approach.
+ */
+export function missedCushionResponse(
+  input: BallContactInput,
+  weather: WeatherKind,
+  skill: number,
+) {
+  const { playerVx, playerVz, nx, nz, normal, tangent } = contactFrame(input);
+  const wet = weather === "rain";
+  const control = clamp(skill, 0, 1);
+  const impact = Math.max(0, -normal);
+  const bounce = Math.max(0, normal) * 0.42 + impact * (wet ? 0.3 : 0.24) * (1 - 0.3 * control);
+  const scrape = tangent * ((wet ? 0.58 : 0.47) - 0.13 * control);
+  const vy = clamp(input.vy, -30, 30);
+  return {
+    vx: playerVx * 0.72 + nx * bounce - nz * scrape,
+    vz: playerVz * 0.72 + nz * bounce + nx * scrape,
+    vy:
+      input.height > 0.3
+        ? clamp(vy * 0.42 - 0.25, -5, 1.7)
+        : clamp(Math.max(0, vy) * 0.2 + impact * 0.055, 0, 1.4),
+    spin: clamp((tangent - scrape) * -0.12, -1.8, 1.8),
+    beforeTrap: input.height > 0.9 ? 0.16 : 0.1,
+  };
+}
+
 /** Clean tackles start an independent ball rollout from the existing point. */
 export function tackleDeflection(
   contactX: number,

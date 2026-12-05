@@ -8,6 +8,7 @@ import {
 import { FIELD_X, FIELD_Z } from "@/game/sim-rules";
 import { stadiumRoofStructure } from "@/game/stadium-structure";
 import { StaticBatch } from "./StaticBatch";
+import { createRoofSoffit } from "./textures/roof-soffit";
 
 export function StadiumRoof({ rings }: { rings: number }) {
   const outer = 9 + rings * 1.5;
@@ -27,6 +28,25 @@ export function StadiumRoof({ rings }: { rings: number }) {
       cameraSideSteel.dispose();
     },
     [structure, cameraSideSteel],
+  );
+  const soffit = useMemo(() => {
+    const long = createRoofSoffit();
+    const end = long?.clone() ?? null;
+    long?.repeat.set(Math.round((FIELD_X * 2 + 34) / 2.5), 3);
+    end?.repeat.set(4, Math.round((FIELD_Z * 2 + 38) / 5));
+    if (end) {
+      end.center.set(0.5, 0.5);
+      end.rotation = Math.PI / 2;
+      end.needsUpdate = true;
+    }
+    return { long, end };
+  }, []);
+  useEffect(
+    () => () => {
+      soffit.long?.dispose();
+      soffit.end?.dispose();
+    },
+    [soffit],
   );
   const cameraSide = useRef<THREE.Group>(null);
   const direction = useMemo(() => new THREE.Vector3(), []);
@@ -56,10 +76,12 @@ export function StadiumRoof({ rings }: { rings: number }) {
             >
               <planeGeometry args={[FIELD_X * 2 + 34, depth - 1]} />
               <meshStandardMaterial
-                color="#20272e"
+                map={soffit.long}
+                color={soffit.long ? "#e2e7ed" : "#20272e"}
                 emissive="#8fb6d8"
-                emissiveIntensity={0.18}
-                roughness={0.9}
+                emissiveIntensity={0.09}
+                roughness={0.79}
+                metalness={0.19}
               />
             </mesh>
           </group>
@@ -76,10 +98,12 @@ export function StadiumRoof({ rings }: { rings: number }) {
             >
               <planeGeometry args={[depth - 1, FIELD_Z * 2 + 38]} />
               <meshStandardMaterial
-                color="#20272e"
+                map={soffit.end}
+                color={soffit.end ? "#e2e7ed" : "#20272e"}
                 emissive="#8fb6d8"
-                emissiveIntensity={0.18}
-                roughness={0.9}
+                emissiveIntensity={0.09}
+                roughness={0.79}
+                metalness={0.19}
               />
             </mesh>
           </group>
@@ -117,10 +141,12 @@ export function StadiumRoof({ rings }: { rings: number }) {
         >
           <planeGeometry args={[FIELD_X * 2 + 34, depth - 1]} />
           <meshStandardMaterial
-            color="#20272e"
+            map={soffit.long}
+            color={soffit.long ? "#e2e7ed" : "#20272e"}
             emissive="#8fb6d8"
-            emissiveIntensity={0.18}
-            roughness={0.9}
+            emissiveIntensity={0.09}
+            roughness={0.79}
+            metalness={0.19}
           />
         </mesh>
       </group>

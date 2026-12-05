@@ -44,6 +44,7 @@ import { type SimPlayer, type SimView } from "@/game/sim";
 import { type Quality } from "./player-rig-contract";
 import { applyRigFacialPresentation } from "./player-rig-face";
 import { resolvePlayerRigAnimationFrame } from "./player-rig-animation";
+import { locomotionSupport, refineAthleticMechanics } from "./player-athletic-mechanics";
 
 export type PlayerRigBoneRefs = Pick<
   Record<RigJoint, React.RefObject<THREE.Bone | null>>,
@@ -475,6 +476,8 @@ export function usePlayerRigFrame({ scene, resources }: PlayerRigFrameInput) {
       defending: sim.possession !== player.side,
     });
 
+    refineAthleticMechanics(p, motion, gaitWeight, sim.possession !== player.side);
+
     // ---- limites anatômicos
     // Clipe + transição cruzada + IK + olhar + cansaço + inclinação são camadas
     // aditivas: somadas, produziam joelho invertido, tornozelo dobrado ao
@@ -509,6 +512,7 @@ export function usePlayerRigFrame({ scene, resources }: PlayerRigFrameInput) {
       previewAt !== undefined
         ? shift
         : previousShift + (shift - previousShift) * Math.min(1, adt * 14);
+    const gaitContact = locomotionSupport(motion.phase, speed, gaitWeight);
     const ground = solveGroundContact({
       P,
       pose: c,
@@ -520,6 +524,7 @@ export function usePlayerRigFrame({ scene, resources }: PlayerRigFrameInput) {
       previousRootY: rootY.current,
       dt: previewAt !== undefined ? 1 : adt,
       plantedFoot: actionSupport.plantedFoot,
+      gaitSupport: gaitContact,
       bodyContact: actionSupport.bodyContact,
     });
     rootY.current = ground.rootY;

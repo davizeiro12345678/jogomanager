@@ -9,7 +9,9 @@ import {
   blockRestitution,
   fatigueStrikeFactor,
   firstTouchSpill,
+  glancingBlockResponse,
   goalkeeperCanReach,
+  missedCushionResponse,
   parryReboundSpeed,
   shotProfile,
   sweptBallPlayerContact,
@@ -87,6 +89,7 @@ export function controlBall(sim: MatchSim, p: SimPlayer, ballSpeed: number, h: n
   sim.trigger(p, h > 0.9 ? "header" : "trap", 0.5);
   sim.lastTouch = p.side;
   sim.pass = null;
+  const incomingVy = sim.ballVy;
   sim.ballVy = 0;
   sim.ballSpin = 0;
 
@@ -103,17 +106,40 @@ export function controlBall(sim: MatchSim, p: SimPlayer, ballSpeed: number, h: n
     return;
   }
 
-  // toque mal dado: a bola sobra à frente, ainda em disputa
+  // A failed touch leaves the ball in play for another player to recover.
   sim.noteOffsideDeflection(p);
-  const dirx = sim.attackDir(p.side);
-  const spill = firstTouchSpill(2.6 + sim.rnd() * 3.4, ballSpeed, sim.weather);
-  const ang = (sim.rnd() - 0.5) * 1.4;
-  sim.ball.holder = null;
-  sim.ball.vx = Math.cos(ang) * spill * dirx;
-  sim.ball.vz = Math.sin(ang) * spill;
-  sim.ball.height = h > 0.9 ? 0.9 : 0.12;
-  sim.ballVy = h > 0.9 ? 1.4 : 0;
-  sim.looseTime = 0.4;
+  if ((sim.contactPhysicsRevision ?? 0) >= 8) {
+    const rebound = missedCushionResponse(
+      {
+        vx: sim.ball.vx,
+        vz: sim.ball.vz,
+        vy: incomingVy,
+        playerVx: p.vx,
+        playerVz: p.vz,
+        offsetX: sim.ball.x - p.x,
+        offsetZ: sim.ball.z - p.z,
+        height: h,
+      },
+      sim.weather,
+      skill,
+    );
+    sim.ball.holder = null;
+    sim.ball.vx = rebound.vx;
+    sim.ball.vz = rebound.vz;
+    sim.ballVy = rebound.vy;
+    sim.ballSpin = rebound.spin;
+    sim.looseTime = -rebound.beforeTrap;
+  } else {
+    const dirx = sim.attackDir(p.side);
+    const spill = firstTouchSpill(2.6 + sim.rnd() * 3.4, ballSpeed, sim.weather);
+    const ang = (sim.rnd() - 0.5) * 1.4;
+    sim.ball.holder = null;
+    sim.ball.vx = Math.cos(ang) * spill * dirx;
+    sim.ball.vz = Math.sin(ang) * spill;
+    sim.ball.height = h > 0.9 ? 0.9 : 0.12;
+    sim.ballVy = h > 0.9 ? 1.4 : 0;
+    sim.looseTime = 0.4;
+  }
   const pressingSide: Side = p.side === "home" ? "away" : "home";
   sim.pressSurge[pressingSide] = Math.max(sim.pressSurge[pressingSide], 2.5);
   sim.synchronizeBallPhysics();
@@ -142,6 +168,15 @@ export function tryBlock(
       const boundary = Math.sign(sim.ball.z) * THROW_IN_BOUNDARY_Z;
       exitFraction = (boundary - previous.z) / (sim.ball.z - previous.z);
     }
+    if (revision >= 8) {
+      const direction = sim.pendingShot ? sim.attackDir(attacking) : Math.sign(sim.ball.x);
+      const plane = direction * (FIELD_X - (sim.pendingShot ? 1.6 : 0.5));
+      if (direction && sim.ball.x * direction >= plane * direction) {
+        if (previous.x * direction >= plane * direction) return false;
+        const endLineFraction = (plane - previous.x) / (sim.ball.x - previous.x);
+        exitFraction = Math.min(exitFraction ?? 1, endLineFraction);
+      }
+    }
     let contacts: { player: SimPlayer; fraction: number }[] | undefined;
     for (const player of sim.players) {
       if (player.side === attacking || player.pos === "GK" || player.sentOff) continue;
@@ -163,7 +198,7 @@ export function tryBlock(
     contacts.sort((left, right) => left.fraction - right.fraction);
     for (const { player, fraction } of contacts) {
       if (sim.rnd() <= blockChance(player, dt))
-        return applyBlock(sim, player, attacking, speed, previous, fraction);
+        return applyBlock(sim, player, attacking, speed, previous, fraction, dt);
     }
     return false;
   }
@@ -195,7 +230,7 @@ export function tryBlock(
     } else if (Math.hypot(p.x - sim.ball.x, p.z - sim.ball.z) > 1.25 || sim.ball.height > 1.9)
       continue;
     if (sim.rnd() > blockChance(p, dt)) continue;
-    return applyBlock(sim, p, attacking, speed, previous, swept?.fraction);
+    return applyBlock(sim, p, attacking, speed, previous, swept?.fraction, dt);
   }
   return false;
 }
@@ -211,6 +246,7 @@ function applyBlock(
   speed: number,
   previous: { x: number; z: number; height: number } | undefined,
   fraction: number | undefined,
+  dt: number,
 ): true {
   // Rebound from the swept point rather than the end of the entire tick.
   if (previous && fraction !== undefined) {
@@ -226,13 +262,36 @@ function applyBlock(
   const wasShot = !!sim.pendingShot;
   sim.pendingShot = null;
   sim.pass = null;
-  // rebote: a bola volta desviada e perde muita força
-  const ang = Math.atan2(sim.ball.vz, sim.ball.vx) + Math.PI + (sim.rnd() - 0.5) * 1.6;
-  const back = speed * (0.2 + sim.rnd() * 0.25) * blockRestitution(slide, p.weightKg);
-  sim.ball.vx = Math.cos(ang) * back;
-  sim.ball.vz = Math.sin(ang) * back;
-  sim.ballVy = 1.6 + sim.rnd() * 2.4;
-  sim.ballSpin = 0;
+  // Impart the rebound at contact before handing it back to ball authority.
+  if ((sim.contactPhysicsRevision ?? 0) >= 8) {
+    const remaining = (1 - (fraction ?? 1)) * dt;
+    const response = glancingBlockResponse(
+      {
+        vx: sim.ball.vx,
+        vz: sim.ball.vz,
+        vy: sim.ballVy,
+        playerVx: p.vx,
+        playerVz: p.vz,
+        offsetX: sim.ball.x - (p.x - p.vx * remaining),
+        offsetZ: sim.ball.z - (p.z - p.vz * remaining),
+        height: sim.ball.height,
+      },
+      slide,
+      p.weightKg,
+    );
+    sim.ball.vx = response.vx;
+    sim.ball.vz = response.vz;
+    sim.ballVy = response.vy;
+    sim.ballSpin = response.spin;
+    sim.looseTime = -0.1;
+  } else {
+    const ang = Math.atan2(sim.ball.vz, sim.ball.vx) + Math.PI + (sim.rnd() - 0.5) * 1.6;
+    const back = speed * (0.2 + sim.rnd() * 0.25) * blockRestitution(slide, p.weightKg);
+    sim.ball.vx = Math.cos(ang) * back;
+    sim.ball.vz = Math.sin(ang) * back;
+    sim.ballVy = 1.6 + sim.rnd() * 2.4;
+    sim.ballSpin = 0;
+  }
   sim.synchronizeBallPhysics();
   if (wasShot) {
     sim.pushEvent({
@@ -525,7 +584,7 @@ export function pressure(sim: MatchSim, holder: SimPlayer, dt: number) {
     if (defender.side !== opp.side || defender.id === opp.id) continue;
     // V2 counts only teammates still playing; omitted revisions keep historical
     // duel outcomes and their exact random draw order for saved replays.
-    if (defender.sentOff && sim.setup(opp.side).tacticalAiRevision === 2) continue;
+    if (defender.sentOff && (sim.setup(opp.side).tacticalAiRevision ?? 0) >= 2) continue;
     if (Math.hypot(defender.x - holder.x, defender.z - holder.z) < 3.2) support += 1;
   }
   const overload = 1 + Math.min(2, support) * 0.28;

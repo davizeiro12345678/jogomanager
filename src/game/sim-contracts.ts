@@ -129,7 +129,7 @@ export interface TeamSetup {
   /** lado controlado pela IA (substitui e ajusta a tática sozinha) */
   cpu?: boolean;
   /** Opt-in v2 intelligence; omitted for legacy simulations and saved replays. */
-  tacticalAiRevision?: 2;
+  tacticalAiRevision?: 2 | 3;
 }
 
 export interface MatchStats {

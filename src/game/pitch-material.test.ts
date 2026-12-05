@@ -139,9 +139,11 @@ it("uses one fine fibre sample for high-tier diffuse and roughness without tinti
     {} as THREE.WebGLRenderer,
   );
   expect(shader.fragmentShader.match(/texture2D\(pitchDetailRoughness,/g)).toHaveLength(1);
-  expect(shader.fragmentShader).toContain("diffuseColor.rgb *= mix(0.94, 1.06, pitchFibre)");
-  expect(shader.fragmentShader).toContain("roughnessFactor *= mix(0.88, 1.0, pitchFibre)");
-  expect(shader.fragmentShader.indexOf("diffuseColor.rgb *= mix(0.94")).toBeLessThan(
+  expect(shader.fragmentShader).toContain(
+    "diffuseColor.rgb *= mix(vec3(0.88, 0.91, 0.89), vec3(1.12, 1.09, 1.11), contrastFibre)",
+  );
+  expect(shader.fragmentShader).toContain("roughnessFactor *= mix(0.82, 1.0, contrastFibre)");
+  expect(shader.fragmentShader.indexOf("diffuseColor.rgb *= mix(vec3(0.88")).toBeLessThan(
     shader.fragmentShader.indexOf("vec4 paint"),
   );
   material.dispose();
@@ -268,6 +270,8 @@ it("merges the broadcast grass response and soft architectural shade only in Web
   );
   expect(shader.fragmentShader).toContain("cameraPosition.xz - groundXZ");
   expect(shader.fragmentShader).toContain("outgoingLight *= mix");
+  expect(shader.fragmentShader).toContain("dot(viewXZ, pitchKeyDirection.xz)");
+  expect(shader.fragmentShader).toContain("leafSheen * mix(0.87, 0.20, pitchWet)");
   expect(material.transparent).toBe(false);
   expect(material.depthWrite).toBe(true);
   [material, plain, native].forEach((entry) => entry.dispose());

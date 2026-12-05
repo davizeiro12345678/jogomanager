@@ -358,25 +358,38 @@ function buildRigBodyUnprepared(ctx: RigBodyContext): RigBody {
               anatomicalSection(
                 [
                   { y: -P.hipH * 0.12, width: P.hipW * 0.59, depth: P.chestD * 0.85 },
-                  { y: P.spineLen * 0.4, width: P.chestW * 0.73, depth: P.chestD * 0.9 },
-                  { y: P.spineLen * 1.06, width: P.chestW * 0.98, depth: P.chestD * 1.025 },
+                  {
+                    y: P.spineLen * 0.4,
+                    width: P.chestW * 0.72,
+                    depth: P.chestD * 0.84,
+                    centerDepth: P.chestD * 0.07,
+                  },
+                  {
+                    y: P.spineLen * 1.06,
+                    width: P.chestW * 0.925,
+                    depth: P.chestD * 0.97,
+                    centerDepth: -P.chestD * 0.035,
+                  },
                   {
                     y: P.spineLen + P.chestLen * 0.4,
-                    width: P.chestW * 1.015,
-                    depth: P.chestD * 1.025,
+                    width: P.chestW * (look.bodyType === "strong" ? 1.055 : 1.021),
+                    depth: P.chestD * 1.035,
+                    centerDepth: -P.chestD * 0.025,
                   },
                   {
                     y: P.spineLen + P.chestLen * 0.73,
-                    width: P.shoulderW * 0.54,
-                    depth: P.chestD * 0.885,
+                    width: P.shoulderW * 0.565,
+                    depth: P.chestD * 0.865,
+                    centerDepth: -P.chestD * 0.046,
                   },
                   {
                     y: P.spineLen + P.chestLen * 0.87,
                     // Carry the clavicle towards the sleeve before turning
                     // into the neck. The former early taper left a visible
                     // hollow beside a separate rounded deltoid cap.
-                    width: P.shoulderW * 0.475,
-                    depth: P.chestD * 0.76,
+                    width: P.shoulderW * 0.47,
+                    depth: P.chestD * 0.73,
+                    centerDepth: -P.chestD * 0.024,
                   },
                   {
                     y: P.spineLen + P.chestLen * 0.96,
@@ -412,37 +425,72 @@ function buildRigBodyUnprepared(ctx: RigBodyContext): RigBody {
   // on every club kit.
   spine.push(
     rigPart(
-      ellipticalGarmentRing(
-        P.hipW * 0.605,
-        P.chestD * 0.865,
-        Math.max(P.hipH * 0.021, 0.0019),
-        Math.max(12, segs.radial),
-        hi ? 5 : 4,
+      shirtUv(
+        ellipticalGarmentRing(
+          P.hipW * 0.605,
+          P.chestD * 0.865,
+          Math.max(P.hipH * 0.021, 0.0019),
+          Math.max(12, segs.radial),
+          hi ? 5 : 4,
+        ).translate(0, torsoBottom + P.hipH * 0.012, 0),
       ),
       jersey,
-      { position: [0, torsoBottom + P.hipH * 0.012, 0] },
+      undefined,
       cast,
     ),
   );
   if (hi) {
+    // Follow the sewn shirt surface, not fixed coordinates that float when
+    // an athlete's chest or shoulder outline changes. Use the shirt atlas
+    // again so the thin stitch cannot pick up an unrelated crest or number.
+    const shirt = spine[0]!.geometry;
+    const position = shirt.getAttribute("position");
+    const rows = shirt.userData["surfaceSeams"] as readonly (readonly [number, number])[];
     for (const side of SIDES) {
+      const points: THREE.Vector3[] = [];
+      for (const v of [0.035, 0.22, 0.46, 0.62, 0.75, 0.85]) {
+        const y = torsoBottom + torsoHeight * v;
+        let r = 0;
+        while (r < rows.length - 2 && position.getY(rows[r + 1]![0]) < y) r++;
+        const [low, end] = rows[r]!;
+        const [high] = rows[r + 1]!;
+        const a = ((side === 1 ? 0.19 : 0.81) + side * v * 0.016) * (end - low);
+        const col = Math.floor(a);
+        const u = a - col;
+        const t = THREE.MathUtils.clamp(
+          (y - position.getY(low)) / (position.getY(high) - position.getY(low)),
+          0,
+          1,
+        );
+        const point = new THREE.Vector3();
+        for (const axis of [0, 2] as const)
+          point.setComponent(
+            axis,
+            THREE.MathUtils.lerp(
+              THREE.MathUtils.lerp(
+                position.getComponent(low + col, axis),
+                position.getComponent(low + col + 1, axis),
+                u,
+              ),
+              THREE.MathUtils.lerp(
+                position.getComponent(high + col, axis),
+                position.getComponent(high + col + 1, axis),
+                u,
+              ),
+              t,
+            ),
+          );
+        point.multiplyScalar(1.002).setY(y);
+        points.push(point);
+      }
       const seam = new THREE.TubeGeometry(
-        new THREE.CatmullRomCurve3([
-          new THREE.Vector3(side * P.hipW * 0.6, torsoBottom + P.hipH * 0.018, P.chestD * 0.33),
-          new THREE.Vector3(side * P.chestW * 0.76, P.spineLen * 0.4, P.chestD * 0.36),
-          new THREE.Vector3(side * P.chestW * 1.0, P.spineLen + P.chestLen * 0.3, P.chestD * 0.4),
-          new THREE.Vector3(
-            side * P.shoulderW * 0.58,
-            P.spineLen + P.chestLen * 0.72,
-            P.chestD * 0.31,
-          ),
-        ]),
+        new THREE.CatmullRomCurve3(points),
         8,
-        Math.max(P.hipH * 0.012, 0.0012),
+        Math.max(P.hipH * 0.009, 0.0011),
         3,
         false,
       );
-      spine.push(rigPart(garmentTopstitch(seam, 0.87), jersey, undefined, cast));
+      spine.push(rigPart(shirtUv(garmentTopstitch(seam, 0.87)), jersey, undefined, cast));
     }
   }
 
@@ -543,8 +591,18 @@ function buildRigBodyUnprepared(ctx: RigBodyContext): RigBody {
         anatomicalSection(
           [
             { y: -P.neckLen * 0.12, width: P.neckR * 1.3, depth: P.neckR * 1.12 },
-            { y: P.neckLen * 0.16, width: P.neckR * 1.11, depth: P.neckR * 0.98 },
-            { y: P.neckLen * 0.65, width: P.neckR * 0.87, depth: P.neckR * 0.82 },
+            {
+              y: P.neckLen * 0.16,
+              width: P.neckR * 1.16,
+              depth: P.neckR * 1.015,
+              centerDepth: -P.neckR * 0.05,
+            },
+            {
+              y: P.neckLen * 0.65,
+              width: P.neckR * 0.89,
+              depth: P.neckR * 0.78,
+              centerDepth: -P.neckR * 0.035,
+            },
             { y: P.neckLen * 1.25, width: P.neckR * 0.93, depth: P.neckR * 0.86 },
           ],
           segs.radial,

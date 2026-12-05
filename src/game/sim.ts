@@ -67,6 +67,7 @@ import { emptyStats } from "./sim-contracts";
 
 import * as setPieces from "./sim-set-pieces";
 import * as discipline from "./sim-discipline";
+import { buildPassPriorities, scorePassChoice } from "./tactical-ai-v3";
 import * as teamAi from "./sim-team-ai";
 import * as ballDuels from "./sim-ball-duels";
 import { bodyContactShare, quadraticDragDeceleration, settlesOnTurf } from "./match-physics-extras";
@@ -1742,7 +1743,8 @@ export class MatchSim {
     const goalX = dir * FIELD_X;
     const distGoal = Math.hypot(goalX - holder.x, holder.z);
     const { dist: pressDist } = this.nearestOpponent(holder);
-    const mentality = this.setup(holder.side).tactics.mentality;
+    const setup = this.setup(holder.side);
+    const mentality = setup.tactics.mentality;
 
     // Take an open chance before dribbling into the keeper and a crowded goalmouth.
     const chance = xgForShot({
@@ -1806,6 +1808,18 @@ export class MatchSim {
       revisedPassing && !this.holdsExemptRestart(holder)
         ? new Set(captureOffsidePhase(this.players, holder, this.time, this.ball.x).offsideIds)
         : null;
+    const foe: Side = holder.side === "home" ? "away" : "home";
+    const priorities =
+      setup.tacticalAiRevision === 3 && setup.cpu !== false
+        ? buildPassPriorities({
+            pressingDistance: pressDist,
+            ownDepth: holder.x * dir,
+            mentality,
+            minute: this.minute(),
+            goalDifference: this.stats[holder.side].goals - this.stats[foe].goals,
+            holderZ: holder.z,
+          })
+        : undefined;
     for (const [index, m] of mates.entries()) {
       if (illegalReceivers?.has(m.id)) continue;
       const dist = lanes[index * 3]!;
@@ -1813,17 +1827,27 @@ export class MatchSim {
       const forward = (m.x - holder.x) * dir;
       const cover = lanes[index * 3 + 1]!;
       const laneRisk = lanes[index * 3 + 2]!;
-      const score = revisedPassing
-        ? forward * (0.32 + mentality * 0.06) +
-          Math.min(cover, 10) * 1.5 -
-          dist * 0.65 -
-          laneRisk * 2.5 +
-          this.rnd() * 3
-        : forward * (0.7 + mentality * 0.12) +
-          cover * 1.7 -
-          dist * 0.32 -
-          laneRisk +
-          this.rnd() * 8;
+      const score = priorities
+        ? scorePassChoice(priorities, {
+            forward,
+            receiverZ: m.z,
+            forwardVelocity: m.vx * dir,
+            cover,
+            risk: laneRisk,
+            distance: dist,
+          }) +
+          this.rnd() * 2
+        : revisedPassing
+          ? forward * (0.32 + mentality * 0.06) +
+            Math.min(cover, 10) * 1.5 -
+            dist * 0.65 -
+            laneRisk * 2.5 +
+            this.rnd() * 3
+          : forward * (0.7 + mentality * 0.12) +
+            cover * 1.7 -
+            dist * 0.32 -
+            laneRisk +
+            this.rnd() * 8;
       if (score > bestScore) {
         bestScore = score;
         best = m;

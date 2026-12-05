@@ -18,6 +18,7 @@ export type PitchSurfaceOptions = {
   mergeLayers?: boolean;
   broadcastSurface?: {
     fieldHalf: readonly [number, number];
+    light?: readonly [number, number, number];
     shade: ReturnType<typeof roofPitchShade>;
   };
 };
@@ -60,6 +61,7 @@ export function createPitchSurfaceMaterial(options: PitchSurfaceOptions) {
     pitchDetailRoughness: { value: options.microRoughness ?? null },
     pitchWet: { value: wet },
     pitchHalf: { value: new THREE.Vector2(...(broadcast?.fieldHalf ?? [1, 1])) },
+    pitchKeyDirection: { value: new THREE.Vector3(...(broadcast?.light ?? [0, 1, 0])).normalize() },
     pitchShade: {
       value: broadcast
         ? new THREE.Vector4(
@@ -73,7 +75,7 @@ export function createPitchSurfaceMaterial(options: PitchSurfaceOptions) {
     pitchShadeStrength: { value: broadcast?.shade.strength ?? 0 },
   };
   material.customProgramCacheKey = () =>
-    `match-pitch-layers-v9:${options.mergeLayers !== false}:${Boolean(wear)}:${Boolean(markings)}:${Boolean(options.microRoughness)}:${Boolean(broadcast)}`;
+    `match-pitch-layers-v10:${options.mergeLayers !== false}:${Boolean(wear)}:${Boolean(markings)}:${Boolean(options.microRoughness)}:${Boolean(broadcast)}`;
   if (options.mergeLayers !== false && (wear || markings || options.microRoughness || broadcast))
     material.onBeforeCompile = (shader) => {
       Object.assign(shader.uniforms, uniforms);
@@ -88,7 +90,7 @@ export function createPitchSurfaceMaterial(options: PitchSurfaceOptions) {
         uniform float pitchWearOpacity; uniform sampler2D pitchMarkings;
         uniform vec3 pitchPaintColor; uniform sampler2D pitchDetailRoughness;
         uniform float pitchWet;
-        ${broadcast ? "uniform vec2 pitchHalf; uniform vec4 pitchShade; uniform float pitchShadeStrength;" : ""}`,
+        ${broadcast ? "uniform vec2 pitchHalf; uniform vec3 pitchKeyDirection; uniform vec4 pitchShade; uniform float pitchShadeStrength;" : ""}`,
         )
         .replace(
           "#include <map_fragment>",
@@ -96,19 +98,28 @@ export function createPitchSurfaceMaterial(options: PitchSurfaceOptions) {
         ${
           broadcast
             ? `
-        // Wide, low-frequency variations survive downsampling and do not replace club mowing.
+        // Two coarse scales read as irrigation and sward variation, not a second mowing pattern.
         vec2 groundXZ = vec2(vPitchUv.x * 2.0 - 1.0, 1.0 - vPitchUv.y * 2.0) * pitchHalf;
-        float grassVariation = sin(groundXZ.x * 0.083 + groundXZ.y * 0.061)
-                             * sin(groundXZ.y * 0.18 - groundXZ.x * 0.052);
+        float grassVariation = sin(dot(groundXZ, vec2(0.092, 0.062)))
+                             * sin(dot(groundXZ, vec2(-0.071, 0.195)));
+        float grassMixture = sin(dot(groundXZ, vec2(0.247, 0.102)) + grassVariation * 1.25);
+        vec2 viewXZ = cameraPosition.xz - groundXZ;
         float eyeHeight = max(abs(cameraPosition.y), 0.2);
-        float grazing = 1.0 - eyeHeight / (eyeHeight + length(cameraPosition.xz - groundXZ));
-        diffuseColor.rgb *= vec3(0.84, 0.98, 0.86) * (0.97 + grassVariation * 0.075);
-        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.16, 1.12, 0.88),
-          grazing * grazing * mix(0.32, 0.12, pitchWet));
+        float horizontal = length(viewXZ);
+        float grazing = 1.0 - eyeHeight / (eyeHeight + horizontal);
+        float forwardScatter = clamp(-dot(viewXZ, pitchKeyDirection.xz) / max(horizontal, 0.2),
+          0.0, 1.0);
+        float leafSheen = grazing * grazing * (0.30 + 0.70 * forwardScatter);
+        // Warm tips glow towards low sunlight; diffuse greens stay cool on overcast/wet days.
+        diffuseColor.rgb *= vec3(0.88, 0.98, 0.9) *
+          (0.98 + grassVariation * 0.065 + grassMixture * 0.027);
+        diffuseColor.rgb *= mix(vec3(1.0), vec3(1.32, 1.12, 0.79),
+          leafSheen * mix(0.87, 0.20, pitchWet));
+        diffuseColor.rgb *= mix(vec3(1.0), vec3(0.79, 0.87, 0.87), pitchWet);
         `
             : ""
         }
-        ${options.microRoughness ? "vec2 pitchFibreUv = vPitchUv * vec2(48.0, 32.0); vec2 pitchFibreFootprint = fwidth(pitchFibreUv); float pitchFibreVisibility = 1.0 - smoothstep(0.025, 0.12, max(pitchFibreFootprint.x, pitchFibreFootprint.y)); float pitchFibreSample = texture2D(pitchDetailRoughness, pitchFibreUv).g; float pitchFibre = mix(0.5, pitchFibreSample, pitchFibreVisibility); diffuseColor.rgb *= mix(0.94, 1.06, pitchFibre);" : ""}
+        ${options.microRoughness ? "vec2 pitchFibreUv = vPitchUv * vec2(48.0, 32.0); vec2 pitchFibreFootprint = fwidth(pitchFibreUv); float pitchFibreVisibility = 1.0 - smoothstep(0.025, 0.12, max(pitchFibreFootprint.x, pitchFibreFootprint.y)); float pitchFibreSample = texture2D(pitchDetailRoughness, pitchFibreUv).g; float pitchFibre = mix(0.5, pitchFibreSample, pitchFibreVisibility); float contrastFibre = smoothstep(0.23, 0.77, pitchFibre); diffuseColor.rgb *= mix(vec3(0.88, 0.91, 0.89), vec3(1.12, 1.09, 1.11), contrastFibre);" : ""}
         ${
           wear
             ? `vec4 soil = texture2D(pitchWear, vPitchUv);
@@ -129,8 +140,11 @@ export function createPitchSurfaceMaterial(options: PitchSurfaceOptions) {
           `#include <roughnessmap_fragment>
           // A dry sports pitch has a broad fibre response, never a varnished
           // green floor. Retain the mower map; soil only affects worn patches.
-          roughnessFactor = clamp(roughnessFactor + (1.0 - pitchWet) * 0.16, 0.48, 1.0);
-          ${options.microRoughness ? "roughnessFactor *= mix(0.88, 1.0, pitchFibre);" : ""}
+          // Grayscale patch/chunk variation must not read as glossy camouflage.
+          // Leave stronger variation to real wet wear and microfibres below.
+          roughnessFactor = clamp(mix(roughness, roughnessFactor, mix(0.34, 0.57, pitchWet))
+            + (1.0 - pitchWet) * 0.095, 0.55, 1.0);
+          ${options.microRoughness ? "roughnessFactor *= mix(0.82, 1.0, contrastFibre);" : ""}
           ${wear ? "roughnessFactor = mix(roughnessFactor, 0.98 - pitchWet * 0.28, soil.a * pitchWearOpacity);" : ""}
           ${markings ? "roughnessFactor = mix(roughnessFactor, 0.94 - pitchWet * 0.08, pitchPaintCoverage);" : ""}`,
         )
