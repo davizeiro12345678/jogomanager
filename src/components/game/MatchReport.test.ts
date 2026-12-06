@@ -92,3 +92,15 @@ it("localizes the Spanish career report and its advancing state", () => {
   expect(report).toContain("Volver al centro del club");
   expect(renderReport({ advancing: true }, "es")).toContain("Procesando…");
 });
+
+it("gives all postmatch tabs a labelled list and linked panels", () => {
+  const report = renderReport({ mode: "quick" });
+  expect(report).toContain('role="tablist"');
+  const triggers = [...report.matchAll(/role="tab"[^>]+aria-controls="([^"]+)"/g)];
+  expect(triggers).toHaveLength(4);
+  for (const [, panelId] of triggers) {
+    expect(report).toContain(`id="${panelId}"`);
+  }
+  expect(report).toContain('role="tabpanel"');
+  expect(report).toContain('aria-selected="true"');
+});

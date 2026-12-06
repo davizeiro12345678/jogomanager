@@ -7,7 +7,7 @@ function smooth(a: number, b: number, x: number) {
 }
 
 function lattice(x: number, y: number, period: number, seed: number) {
-  x = ((x % period) + period) % period;
+  if (x < 0 || x >= period) x = ((x % period) + period) % period;
   let h = Math.imul(x + seed, 0x9e3779b1) ^ Math.imul(y, 0x85ebca77);
   h = Math.imul(h ^ (h >>> 15), 0xc2b2ae3d);
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
@@ -52,28 +52,43 @@ export function shadeClouds(
 ) {
   const field = new Float32Array(width * height);
   const rgba = new Uint8ClampedArray(width * height * 4);
-  for (let y = 0; y < height; y++)
-    for (let x = 0; x < width; x++)
-      field[y * width + x] = cloudDensity(x / width, y / (height - 1), overcast);
+  for (let y = 0; y < height; y++) {
+    const v = y / (height - 1);
+    // Outside both vertical envelopes density is exactly zero, including at
+    // the horizon seam. Leave those rows zero-initialized.
+    if (v <= 0.03 || v >= 0.99) continue;
+    for (let x = 0; x < width; x++) field[y * width + x] = cloudDensity(x / width, v, overcast);
+  }
+  // Sun alignment depends only on longitude. Reuse the same weighted samples
+  // for every row instead of evaluating trigonometry per pixel.
+  const sunLeft = new Int32Array(width);
+  const sunRight = new Int32Array(width);
+  const sunFraction = new Float64Array(width);
+  const sunCosine = new Float64Array(width);
+  for (let x = 0; x < width; x++) {
+    const angle = 2 * Math.PI * (bearing - x / width);
+    const sampleX = x + 2 * Math.sin(angle);
+    const x0 = Math.floor(sampleX);
+    sunLeft[x] = (x0 + width) % width;
+    sunRight[x] = (x0 + width + 1) % width;
+    sunFraction[x] = sampleX - x0;
+    sunCosine[x] = Math.cos(angle);
+  }
+  const opacity = overcast ? 4.6 : 3.25;
   for (let y = 1; y < height - 1; y++) {
     for (let x = 0; x < width; x++) {
       const i = y * width + x;
       const d = field[i]!;
-      const angle = 2 * Math.PI * (bearing - x / width);
-      // Fractional horizontal shift avoids an abrupt change of illumination
-      // at the azimuth of the light itself or its opposite meridian.
-      const sampleX = x + 2 * Math.sin(angle);
-      const x0 = Math.floor(sampleX);
-      const fraction = sampleX - x0;
+      // Fractional interpolation keeps illumination continuous at the meridian.
+      const fraction = sunFraction[x]!;
       const sunRow = Math.max(0, y - 3) * width;
       const towardSun =
-        field[sunRow + ((x0 + width) % width)]! * (1 - fraction) +
-        field[sunRow + ((x0 + width + 1) % width)]! * fraction;
-      const silver = clamp(0.48 + 2.7 * (d - towardSun) + 0.18 * Math.cos(angle));
+        field[sunRow + sunLeft[x]!]! * (1 - fraction) + field[sunRow + sunRight[x]!]! * fraction;
+      const silver = clamp(0.48 + 2.7 * (d - towardSun) + 0.18 * sunCosine[x]!);
       const luminance = clamp(0.28 + silver * 0.61 - 0.27 * d);
       for (let k = 0; k < 3; k++)
         rgba[i * 4 + k] = shadow[k]! + (light[k]! - shadow[k]!) * luminance;
-      rgba[i * 4 + 3] = (1 - Math.exp(-d * (overcast ? 4.6 : 3.25))) * 250;
+      rgba[i * 4 + 3] = (1 - Math.exp(-d * opacity)) * 250;
     }
   }
   return rgba;

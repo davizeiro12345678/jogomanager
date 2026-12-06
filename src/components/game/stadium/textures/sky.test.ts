@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { matchLighting } from "@/game/match-lighting";
@@ -93,6 +94,37 @@ describe("deterministic seamless sky atlas", () => {
           data.slice(start + (width - 1) * 4, start + width * 4),
         );
       }
+    },
+  );
+
+  it.each([
+    [
+      false,
+      0.25,
+      [252, 249, 239],
+      [143, 164, 186],
+      "156f8485a392909b38d09706cdae7dee6718c9197b1d6f5ae8a032e42194ed58",
+    ],
+    [
+      true,
+      0.25,
+      [252, 249, 239],
+      [143, 164, 186],
+      "a0402d09a771d6bd12d8cf0c5b38b4c93cd304de9f676d8a82d5e929e17a7a4a",
+    ],
+    [
+      true,
+      -0.37,
+      [105, 122, 143],
+      [17, 26, 42],
+      "5cf54bce78c779b7144d3b1de616193ad463c958a9b7ab9aea34bc84720e249d",
+    ],
+  ] as const)(
+    "keeps the 384×100 cloud overlay byte-identical",
+    (overcast, bearing, light, shadow, sha) => {
+      // Baseline digests protect appearance, wrap, shadows and alpha together.
+      const layer = shadeClouds(384, 100, overcast, bearing, light, shadow);
+      expect(createHash("sha256").update(layer).digest("hex")).toBe(sha);
     },
   );
 

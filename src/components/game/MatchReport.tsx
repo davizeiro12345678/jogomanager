@@ -1,5 +1,6 @@
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useRef } from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
+import * as Tabs from "@radix-ui/react-tabs";
 
 import { Crest } from "@/components/game/Crest";
 import { GuestCloudPrompt } from "@/components/GuestCloudPrompt";
@@ -9,8 +10,6 @@ import { Button } from "@/components/ui/button";
 import { NativeSponsoredCard } from "@/features/ads/AdZones";
 import { useT } from "@/i18n/context";
 import { matchReportMessages } from "@/i18n/match-report-messages";
-
-type Tab = "resumo" | "notas" | "chutes" | "sumula";
 
 /** Relatório completo de fim de jogo: notas, melhor em campo, mapa de chutes e súmula. */
 export function MatchReport({
@@ -30,10 +29,9 @@ export function MatchReport({
   advancing?: boolean;
   mode?: "career" | "quick";
 }) {
-  const { lang, t } = useT();
+  const { dir, lang, t } = useT();
   const messages = matchReportMessages(lang);
   const finishLabel = mode === "quick" ? t("match.back") : messages.backToClub;
-  const [tab, setTab] = useState<Tab>("resumo");
   const titleRef = useRef<HTMLParagraphElement>(null);
   const ratings = useMemo(() => sim.playerRatings(), [sim]);
   const motm = useMemo(() => sim.manOfTheMatch(), [sim]);
@@ -93,35 +91,32 @@ export function MatchReport({
               </div>
             ) : null}
 
-            <div className="mt-4 flex gap-1 rounded-xl bg-secondary p-1 text-xs">
-              {(
-                [
-                  ["resumo", messages.summary],
-                  ["notas", messages.ratings],
-                  ["chutes", messages.shots],
-                  ["sumula", messages.matchLog],
-                ] as [Tab, string][]
-              ).map(([k, label]) => (
-                <Button
-                  key={k}
-                  type="button"
-                  variant="ghost"
-                  onClick={() => setTab(k)}
-                  role="tab"
-                  aria-selected={tab === k}
-                  className={`flex-1 rounded-lg py-1.5 font-display uppercase tracking-wide transition ${
-                    tab === k
-                      ? "bg-primary text-primary-foreground hover:bg-primary hover:text-primary-foreground"
-                      : "text-muted-foreground"
-                  }`}
-                >
-                  {label}
-                </Button>
-              ))}
-            </div>
+            <Tabs.Root defaultValue="resumo" dir={dir}>
+              <Tabs.List
+                aria-label={messages.title}
+                className="mt-4 flex max-w-full gap-1 overflow-x-auto rounded-xl bg-secondary p-1 text-xs"
+              >
+                {(
+                  [
+                    ["resumo", messages.summary],
+                    ["notas", messages.ratings],
+                    ["chutes", messages.shots],
+                    ["sumula", messages.matchLog],
+                  ] as const
+                ).map(([value, label]) => (
+                  <Tabs.Trigger asChild key={value} value={value}>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      className="min-h-11 flex-1 rounded-lg px-2 py-1.5 font-display uppercase tracking-wide text-muted-foreground transition data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:hover:bg-primary data-[state=active]:hover:text-primary-foreground"
+                    >
+                      {label}
+                    </Button>
+                  </Tabs.Trigger>
+                ))}
+              </Tabs.List>
 
-            <div className="mt-4">
-              {tab === "resumo" ? (
+              <Tabs.Content value="resumo" className="mt-4">
                 <div className="space-y-2">
                   <Bar label={messages.possession} h={ph} a={pa} suffix="%" />
                   <Bar label={messages.shots} h={sim.stats.home.shots} a={sim.stats.away.shots} />
@@ -140,9 +135,9 @@ export function MatchReport({
                     {sim.scorers.length === 0 ? <li>{messages.noGoals}</li> : null}
                   </ul>
                 </div>
-              ) : null}
+              </Tabs.Content>
 
-              {tab === "notas" ? (
+              <Tabs.Content value="notas" className="mt-4">
                 <ul className="divide-y divide-border/50">
                   {mine.map((r) => (
                     <li key={r.pid} className="flex items-center gap-3 py-2 text-sm">
@@ -171,9 +166,9 @@ export function MatchReport({
                     </li>
                   ))}
                 </ul>
-              ) : null}
+              </Tabs.Content>
 
-              {tab === "chutes" ? (
+              <Tabs.Content value="chutes" className="mt-4">
                 <div>
                   <div className="relative mx-auto aspect-[3/2] w-full overflow-hidden rounded-xl border border-border/60 bg-[linear-gradient(180deg,#14472c,#0d3521)]">
                     <div className="absolute inset-x-3 inset-y-3 rounded border border-white/20" />
@@ -195,16 +190,16 @@ export function MatchReport({
                   </div>
                   <p className="mt-2 text-xs text-muted-foreground">{messages.shotLegend}</p>
                 </div>
-              ) : null}
+              </Tabs.Content>
 
-              {tab === "sumula" ? (
+              <Tabs.Content value="sumula" className="mt-4">
                 <ul className="space-y-1 text-sm text-muted-foreground">
                   {sim.events.map((e, i) => (
                     <li key={i}>{e.text}</li>
                   ))}
                 </ul>
-              ) : null}
-            </div>
+              </Tabs.Content>
+            </Tabs.Root>
 
             {mode === "career" && (
               <div className="mt-5">
