@@ -43,3 +43,32 @@ Fontes:
 - https://developers.cloudflare.com/d1/sql-api/sql-statements/
 - https://developers.cloudflare.com/d1/best-practices/query-d1/
 - https://developers.cloudflare.com/d1/best-practices/use-indexes/
+
+## Ponte de leitura com rollout controlado (06/12/2026)
+
+O arquivo round-query.mjs implementa readImportRoundBatch(db,limit,offset,env) para preparar a substituição do SQL pesado de importRounds(), **sem alterar o Worker publicado**.
+
+A leitura indexada requer simultaneamente: (1) variável STADIUM_ROUND_INDEX_READS com valor exato enabled, (2) tabela sportsdb_round_index_state criada por installRoundIndex(), (3) linha singleton=1 com phase='validated', marcada **somente depois** de comparar a consulta materializada com a consulta original em staging.
+
+Sem a flag, com tabela ausente, ou com phase='building', a consulta antiga é preservada. Erros inesperados no D1, como SQLITE_NOMEM, são propagados para observabilidade em vez de escondidos por outra leitura pesada. A resposta do adaptador inclui strategy (legacy/indexed) para instrumentação e testes.
+
+installRoundIndex() cria a tabela de estado e inicializa phase='building' por INSERT OR IGNORE. Reexecutar a instalação não redefine phase='validated'. O método **não ativa a flag** nem marca o índice automaticamente como validado. O passo final de validação deve ser explícito no orquestrador de homologação, após checagem de todos os grupos e verificação de cursor persistido.
+
+### Proveniência confirmada do Worker implantado
+
+A API Cloudflare da versão 87 (25/11/2026, publicação por API) devolve 260 partes multipart. importRounds() aparece em dois módulos:
+
+- _chunks/sportsdb-cloudflare.server.mjs, aproximadamente 28 KB, com marcador de compilação src/lib/sportsdb-cloudflare.server.ts.
+- _ssr/sportsdb-cloudflare.server--PM2CbPl.mjs, aproximadamente 33 KB.
+
+Esses módulos são **artefatos compilados**, não a implementação TypeScript original editável. O arquivo de origem não foi encontrado no HEAD atual, na main ou nos snapshots históricos do Lovable examinados. Não publicar os módulos recuperados isoladamente como um Worker completo; a versão 87 também inclui autenticação, SSR, Stripe, assets e outras dependências.
+
+### Evidências do rollout somente local
+
+- 8 testes do adaptador passaram: modo desligado, schema ausente, backfill incompleto, ativação após validação, rollback imediato, flags inválidas, propagação de falhas inesperadas do D1 e validação de paginação.
+- 6 testes anteriores do índice e 39 do importador permanecem no projeto.
+- Wrangler 4.169.1 e D1 local: cinco respostas HTTP 200 para /before, /install, /backfill, /validate e /rollback, com resultados equivalentes à consulta antiga.
+- A aplicação local da flag só mudou a estratégia para indexed depois de phase='validated'; retirar a flag retornou para legacy sem mudança de schema.
+- Nenhuma versão remota do Worker, D1 de produção ou DNS foi modificada.
+
+**Próximo gate:** recuperar integralmente o projeto-fonte que gera stadium-stewards, integrar esse adaptador a importRounds(), preparar banco de staging separado com backup testado, executar backfill com cursor durável e só então validar as rotas e o desempenho real. Uma economia de 2.345 vezes no benchmark de SQLite em memória não constitui uma medição de produção.

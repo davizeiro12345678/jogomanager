@@ -9,6 +9,10 @@ const TABLES = [
   "CREATE TABLE IF NOT EXISTS sportsdb_round_groups (" +
     "parent_id TEXT NOT NULL, season TEXT NOT NULL, round_key TEXT NOT NULL," +
     "PRIMARY KEY(parent_id, season, round_key)) WITHOUT ROWID",
+  "CREATE TABLE IF NOT EXISTS sportsdb_round_index_state (" +
+    "singleton INTEGER PRIMARY KEY CHECK(singleton=1), " +
+    "phase TEXT NOT NULL CHECK(phase IN ('building','validated')))",
+  "INSERT OR IGNORE INTO sportsdb_round_index_state(singleton,phase) " + "VALUES(1,'building')",
   "CREATE INDEX IF NOT EXISTS sportsdb_round_groups_numeric_order " +
     "ON sportsdb_round_groups(parent_id, season, CAST(round_key AS INTEGER), round_key)",
 ];
