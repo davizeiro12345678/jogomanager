@@ -19,6 +19,25 @@ export function createCspNonce() {
 const CLOUDFLARE_CHALLENGE_SOURCES =
   "https://challenges.cloudflare.com https://*.cloudflareaccess.com";
 const STRICT_SCRIPT_SOURCES = `'self' https://js.stripe.com https://*.posthog.com https://*.i.posthog.com https://www.googletagmanager.com https://www.google-analytics.com https://static.cloudflareinsights.com ${CLOUDFLARE_CHALLENGE_SOURCES}`;
+// Candidate connection policy. Observe browser violations before enforcing it:
+// authentication, checkout and multiplayer must all pass in isolated staging.
+const AUDITED_CONNECT_SOURCES = [
+  "connect-src 'self'",
+  "https://*.jogomanager.com",
+  "wss://*.jogomanager.com",
+  "https://football-manager.app",
+  "https://*.supabase.co",
+  "wss://*.supabase.co",
+  "https://api.stripe.com",
+  "https://*.stripe.com",
+  "https://*.posthog.com",
+  "https://*.i.posthog.com",
+  "https://www.google-analytics.com",
+  "https://*.google-analytics.com",
+  "https://www.googletagmanager.com",
+  "https://challenges.cloudflare.com",
+  "https://*.cloudflareaccess.com",
+].join(" ");
 const COMMON_CSP = [
   "default-src 'self'",
   "base-uri 'self'",
@@ -66,6 +85,11 @@ export function secureResponse(
   if (url.protocol === "https:")
     headers.set("strict-transport-security", "max-age=63072000; includeSubDomains; preload");
   if (contentType.includes("text/html")) {
+    // Keep broad connections in enforcement until staging confirms the candidate.
+    const enforceConnectAllowlist = process.env["CSP_ENFORCE_CONNECT_ALLOWLIST"] === "1";
+    const auditedDirectives = COMMON_CSP.map((directive) =>
+      directive.startsWith("connect-src ") ? AUDITED_CONNECT_SOURCES : directive,
+    );
     // Keep older clients aligned with the enforced CSP, not a separate edge policy.
     headers.set("x-frame-options", "SAMEORIGIN");
     // Validate the header token before reflecting it into any policy. A missing
@@ -80,12 +104,15 @@ export function secureResponse(
     headers.set(
       "content-security-policy",
       [
-        ...COMMON_CSP,
+        ...(enforceConnectAllowlist ? auditedDirectives : COMMON_CSP),
         scripts,
         ...(url.protocol === "https:" ? ["upgrade-insecure-requests"] : []),
       ].join("; "),
     );
-    headers.set("content-security-policy-report-only", [...COMMON_CSP, strictScript].join("; "));
+    headers.set(
+      "content-security-policy-report-only",
+      [...auditedDirectives, strictScript].join("; "),
+    );
     // HTML contains a request-unique CSP nonce. Do not let Cloudflare's
     // response cache serve it before this Worker can rotate the nonce.
     // A separate, opt-in internal Cache API stores a private sanitized copy.

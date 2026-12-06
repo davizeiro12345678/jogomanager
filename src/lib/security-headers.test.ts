@@ -82,6 +82,45 @@ describe("outer response protection", () => {
     expect(script).not.toContain("'nonce-");
   });
 
+  it("limits report-only connect-src to explicit external service origins", () => {
+    const response = secureResponse(
+      new Response("<html></html>", { headers: { "content-type": "text/html" } }),
+      new Request("https://jogomanager.com/auth"),
+      createCspNonce(),
+    );
+    const report = response.headers.get("content-security-policy-report-only")!;
+    const enforced = response.headers.get("content-security-policy")!;
+    const reportConnect = report.split("; ").find((part) => part.startsWith("connect-src "))!;
+    const enforcedConnect = enforced.split("; ").find((part) => part.startsWith("connect-src "))!;
+    expect(reportConnect).toContain("https://*.supabase.co");
+    expect(reportConnect).toContain("wss://*.supabase.co");
+    expect(reportConnect).toContain("https://api.stripe.com");
+    expect(reportConnect).toContain("https://*.jogomanager.com");
+    for (const insecureWildcard of ["https:", "wss:", "blob:", "data:"]) {
+      expect(reportConnect.split(/\s+/)).not.toContain(insecureWildcard);
+    }
+    // Keep the existing policy in force until a staging browser validates the allowlist.
+    expect(enforcedConnect).toBe("connect-src 'self' blob: data: https: wss:");
+  });
+
+  it("can enforce the report-only connection allowlist with an isolated rollout flag", () => {
+    vi.stubEnv("CSP_ENFORCE_CONNECT_ALLOWLIST", "1");
+    try {
+      const response = secureResponse(
+        new Response("<html></html>", { headers: { "content-type": "text/html" } }),
+        new Request("https://jogomanager.com/auth"),
+        createCspNonce(),
+      );
+      const enforced = response.headers.get("content-security-policy")!;
+      const report = response.headers.get("content-security-policy-report-only")!;
+      const connectionRule = (policy: string) =>
+        policy.split("; ").find((part) => part.startsWith("connect-src "));
+      expect(connectionRule(enforced)).toBe(connectionRule(report));
+      expect(connectionRule(enforced)).not.toContain("https: wss:");
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
   it("sets same-site resource policy and preserves popup-based OAuth/Stripe without COEP", () => {
     for (const path of ["/", "/auth", "/checkout/return", "/api/health", "/sitemap.xml"]) {
       const response = secureResponse(
