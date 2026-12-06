@@ -445,7 +445,8 @@ CREATE TABLE IF NOT EXISTS sportsdb_api_request_log(id INTEGER PRIMARY KEY AUTOI
 CREATE INDEX IF NOT EXISTS idx_api_request_log_time ON sportsdb_api_request_log(requested_at_ms);
 CREATE TABLE IF NOT EXISTS sportsdb_api_budget_state(singleton INTEGER PRIMARY KEY CHECK(singleton=1),legacy_log_cutoff INTEGER NOT NULL);
 INSERT OR IGNORE INTO sportsdb_api_budget_state(singleton,legacy_log_cutoff) SELECT 1,COALESCE(MAX(id),0) FROM sportsdb_import_log;
-INSERT OR IGNORE INTO sportsdb_api_request_log(requested_at_ms,response_status,source_log_id,attempt_no) SELECT CAST(strftime('%s',l.imported_at) AS INTEGER)*1000,CASE WHEN l.status='ok' THEN 200 WHEN l.message LIKE '%429%' THEN 429 WHEN l.message LIKE '%503%' THEN 503 ELSE 0 END,l.id,attempts.attempt_no FROM sportsdb_import_log l CROSS JOIN (SELECT 1 AS attempt_no UNION ALL SELECT 2 UNION ALL SELECT 3) attempts JOIN sportsdb_api_budget_state b ON b.singleton=1 WHERE l.id<=b.legacy_log_cutoff AND l.imported_at>=datetime('now','-24 hours');`;
+INSERT OR IGNORE INTO sportsdb_api_request_log(requested_at_ms,response_status,source_log_id,attempt_no) SELECT CAST(strftime('%s',l.imported_at) AS INTEGER)*1000,CASE WHEN l.status='ok' THEN 200 WHEN l.message LIKE '%429%' THEN 429 WHEN l.message LIKE '%503%' THEN 503 ELSE 0 END,l.id,attempts.attempt_no FROM sportsdb_import_log l CROSS JOIN (SELECT 1 AS attempt_no UNION ALL SELECT 2 UNION ALL SELECT 3) attempts JOIN sportsdb_api_budget_state b ON b.singleton=1 WHERE l.id<=b.legacy_log_cutoff AND l.imported_at>=datetime('now','-24 hours');
+UPDATE sportsdb_api_budget_state SET legacy_log_cutoff = -1 WHERE singleton = 1 AND legacy_log_cutoff >= 0;`;
 function n(v) {
   return v === undefined ? null : v;
 }

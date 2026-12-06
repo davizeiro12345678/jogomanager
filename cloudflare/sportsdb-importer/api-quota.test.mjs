@@ -76,6 +76,63 @@ class SqliteD1 {
   }
 }
 
+test("runs the legacy API ledger backfill only once and preserves the quota history", async () => {
+  const db = new SqliteD1();
+  db.db.exec(
+    "CREATE TABLE sportsdb_import_log (" +
+      "id INTEGER PRIMARY KEY AUTOINCREMENT, endpoint TEXT," +
+      "status TEXT, records INTEGER, message TEXT," +
+      "imported_at TEXT DEFAULT (datetime('now')));" +
+      "INSERT INTO sportsdb_import_log(endpoint,status,records,message)" +
+      "VALUES ('legacy','ok',1,'legacy import');",
+  );
+  const env = {
+    SPORTS_DB: db,
+    THESPORTSDB_API_KEY: "test-provider-key",
+    THESPORTSDB_IMPORT_SECRET: "import-token",
+  };
+  const init = () =>
+    Worker.fetch(
+      new Request("https://worker.test/init", {
+        headers: { Authorization: "Bearer import-token" },
+      }),
+      env,
+      {},
+    );
+  try {
+    assert.equal((await init()).status, 200);
+    const marker = db.db
+      .prepare("SELECT legacy_log_cutoff FROM sportsdb_api_budget_state WHERE singleton=1")
+      .get();
+    assert.equal(marker.legacy_log_cutoff, -1);
+    assert.equal(
+      db.db
+        .prepare("SELECT COUNT(*) AS n FROM sportsdb_api_request_log WHERE source_log_id=1")
+        .get().n,
+      3,
+    );
+
+    db.db.exec(
+      "INSERT INTO sportsdb_import_log(endpoint,status,records,message)" +
+        "VALUES ('new','ok',1,'new import');",
+    );
+    assert.equal((await init()).status, 200);
+    assert.equal(
+      db.db
+        .prepare("SELECT COUNT(*) AS n FROM sportsdb_api_request_log WHERE source_log_id=1")
+        .get().n,
+      3,
+    );
+    assert.equal(
+      db.db
+        .prepare("SELECT COUNT(*) AS n FROM sportsdb_api_request_log WHERE source_log_id=2")
+        .get().n,
+      0,
+    );
+  } finally {
+    db.close();
+  }
+});
 test("reserves exactly 450 requests in a rolling minute", async () => {
   const db = new SqliteD1();
   const now = Date.now();
