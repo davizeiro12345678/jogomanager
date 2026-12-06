@@ -1,0 +1,71 @@
+name: PR 179 read-only visual and D1 gates
+
+on:
+  pull_request:
+    paths:
+      - "cloudflare/stadium-stewards/**"
+      - "docs/qa/pr179-2026-12-06-**"
+      - "docs/qa/pr179-visual-dashboard.*"
+      - "scripts/qa/pr179-visual-dashboard.e2e.cjs"
+      - ".github/workflows/pr179-readonly-qa.yml"
+  push:
+    branches:
+      - fix/audit-vps-ui-20261126
+    paths:
+      - "cloudflare/stadium-stewards/**"
+      - "docs/qa/pr179-2026-12-06-**"
+      - "docs/qa/pr179-visual-dashboard.*"
+      - "scripts/qa/pr179-visual-dashboard.e2e.cjs"
+      - ".github/workflows/pr179-readonly-qa.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr179-readonly-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  index-contracts:
+    name: D1 round index, importer and type safety
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Validate D1 import contracts without remote credentials
+        run: node --test cloudflare/stadium-stewards/*.test.mjs cloudflare/sportsdb-importer/*.test.mjs
+      - name: Verify types and scoped lint
+        run: |
+          npm exec -- tsc --noEmit --pretty false
+          npm exec -- eslint cloudflare/stadium-stewards/*.mjs scripts/qa/pr179-visual-dashboard.e2e.cjs --max-warnings=0
+      - name: Verify scoped formatting
+        run: npm exec -- prettier --check cloudflare/stadium-stewards/*.mjs cloudflare/stadium-stewards/README.md docs/qa/pr179-visual-dashboard.css docs/qa/pr179-visual-dashboard.js scripts/qa/pr179-visual-dashboard.e2e.cjs
+
+  browser-audit:
+    name: Interactive audit desktop/mobile
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version-file: .nvmrc
+      - name: Install local browser test dependencies
+        run: |
+          npm install --prefix "$RUNNER_TEMP/pr179-tools" --no-save --no-package-lock --no-audit playwright-core@1.58.2
+          command -v google-chrome
+      - name: Check browser audit source
+        run: |
+          node --check docs/qa/pr179-visual-dashboard.js
+          node --check scripts/qa/pr179-visual-dashboard.e2e.cjs
+      - name: Exercise local dashboard without remote login or payment
+        env:
+          PLAYWRIGHT_MODULE: ${{ runner.temp }}/pr179-tools/node_modules/playwright-core
+          CHROME_PATH: /usr/bin/google-chrome
+        run: node --test scripts/qa/pr179-visual-dashboard.e2e.cjs
