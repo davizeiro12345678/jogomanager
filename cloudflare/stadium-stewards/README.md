@@ -72,3 +72,28 @@ Esses módulos são **artefatos compilados**, não a implementação TypeScript 
 - Nenhuma versão remota do Worker, D1 de produção ou DNS foi modificada.
 
 **Próximo gate:** recuperar integralmente o projeto-fonte que gera stadium-stewards, integrar esse adaptador a importRounds(), preparar banco de staging separado com backup testado, executar backfill com cursor durável e só então validar as rotas e o desempenho real. Uma economia de 2.345 vezes no benchmark de SQLite em memória não constitui uma medição de produção.
+
+## Orquestração durável de homologação (continuidade de 06/12/2026)
+
+O módulo **round-rollout.mjs** adiciona um fluxo explícito e _somente de staging_ ao índice experimental. Não é importado por nenhum Worker em produção e não registra cron, rota ou binding.
+
+- installRoundRollout(db): instala o sidecar e a tabela sportsdb_round_rollout_progress com um checkpoint singleton {cursor, complete}.
+- advanceRoundRollout(db, limit): retoma lotes por rowid e persiste o cursor após o INSERT idempotente. Se houver interrupção antes do checkpoint, o lote pode ser repetido sem duplicar record_key.
+- validateRoundRollout(db,{pageSize,maxPages}): somente com complete=1, compara linha por linha todas as páginas ordenadas da consulta original com o índice novo, incluindo round_key textual e zeros à esquerda. Divergência ou limite excedido impedem a ativação.
+- rollbackRoundRollout(db): altera phase para building, desativando a leitura indexada pelo adaptador sem DROP.
+- O campo phase=validated continua **insuficiente sozinho** para ativar: também exige a flag STADIUM_ROUND_INDEX_READS=enabled. Nenhuma flag é ativada automaticamente.
+
+**Riscos e condições:** pare temporariamente os imports no staging isolado durante a validação de paridade. Leituras paginadas não constituem snapshot transacional sob escritas concorrentes. Há custo adicional de tabelas e triggers, e o fluxo não foi medido com volume representativo no D1 remoto. Não use o orquestrador em produção sem recuperar o projeto-fonte original, preparar banco isolado, testar restaurabilidade e aprovar gates explícitos.
+
+### Testes locais adicionais
+
+Cinco novos testes de TDD em round-rollout.test.mjs: retomada de checkpoint em SQLite persistente após restart, rejeição de divergência com contagem igual, recuperação após falha entre backfill e checkpoint, rollback reversível e bloqueio por limite de paginação. Resultado: **58/58 testes** da suíte D1/importador aprovados localmente em Node.js 26.14.0. A validação por CI desta atualização dependerá de novo commit; não afirmar homologação na Cloudflare antecipadamente.
+
+### Evidências externas read-only adicionais
+
+- API Cloudflare: Worker stadium-stewards versão 87, ID b76ea45c-c669-4062-a8f1-ee9a5dc42c75, publicado em 25/11/2026; conteúdo multipart com 260 módulos e sem referências detectadas a source maps. O código compilado contém importRounds() e a consulta legada agrupada por round_key. Isso não recupera o projeto TypeScript original.
+- O arquivo src/lib/sportsdb-cloudflare.server.ts não está no HEAD nem no histórico Git acessível; buscas pelos símbolos nos dois projetos Lovable conectados também não encontraram o original.
+- Git merge-tree identifica conflito em bun.lock; as mudanças vão além do lock: 65 dependências de aplicação, 21 de desenvolvimento e uma override divergem entre main e o PR. Não substituir um lock por outro.
+- VPS: jm-backup-offsite-drive.service tem ConditionResult=no. Faltam tanto /root/.config/rclone/rclone.conf quanto /etc/jm-backup-offsite/crypt-remote-verified. Timer habilitado não certifica backup externo; não criar marcador falso.
+
+**Status:** código local do orquestrador e testes concluídos; ainda não integrado nem implantado no Worker; staging com D1 representativo, restaurabilidade e E2E permanecem pendentes.
