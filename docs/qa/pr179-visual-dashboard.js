@@ -183,5 +183,23 @@
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1500);
   });
+  const domainRoute = $("domain-route");
+  if (domainRoute) {
+    const renderDomain = () => {
+      const relative = domainRoute.value;
+      // Snapshots measured via unauthenticated HTTP checks on 2026-12-06.
+      // This tool simulates only the three observed URLs; it never fetches.
+      const observed = new URL(relative, "https://football-manager.app");
+      const source = new URL(relative, "https://www.jogomanager.com");
+      const canonical = new URL(relative, "https://jogomanager.com");
+      $("domain-source").textContent = source.href;
+      $("domain-current").textContent = observed.href;
+      $("domain-expected").textContent = canonical.href;
+      $("domain-verdict").textContent =
+        "Divergência P2 confirmada: HTTP 301 para outro domínio registrável; alterar somente após validar sessão, OAuth, passkeys, Stripe e rollback.";
+    };
+    domainRoute.addEventListener("change", renderDomain);
+    renderDomain();
+  }
   render();
 })();

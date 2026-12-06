@@ -58,7 +58,29 @@ test(
       await page.getByRole("button", { name: /exportar json/i }).click();
       const dl = await p;
       assert.match(dl.suggestedFilename(), /pr179.*\.json$/);
+      await page.getByRole("tab", { name: /domínios/i }).click();
+      await page.getByLabel("Rota observada").selectOption("/auth?from=pr179");
+      assert.match(await page.locator("#domain-source").innerText(), /www\.jogomanager\.com\/auth/);
+      assert.match(
+        await page.locator("#domain-current").innerText(),
+        /football-manager\.app\/auth/,
+      );
+      assert.match(await page.locator("#domain-expected").innerText(), /jogomanager\.com\/auth/);
+      assert.match(await page.locator("#domain-verdict").innerText(), /divergência/i);
       await page.getByRole("tab", { name: /evidências/i }).click();
+      assert.equal(
+        await page.locator('img[src*="canonical-"]').count(),
+        2,
+        "desktop/mobile domain screenshots",
+      );
+      await page.waitForFunction(
+        () =>
+          [...document.querySelectorAll('img[src*="canonical-"]')].every(
+            (img) => img.complete && img.naturalWidth > 0,
+          ),
+        null,
+        { timeout: 7000 },
+      );
       assert.ok((await page.locator("img[alt]").count()) >= 2, "real public screenshots");
       await page.locator("img").first().scrollIntoViewIfNeeded();
       await page.waitForFunction(

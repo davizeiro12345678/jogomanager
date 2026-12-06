@@ -49,6 +49,11 @@ export async function verifyPublicDeployment({
     ) {
       throw new Error(`${url}: unexpected public origin: ${destination.origin}`);
     }
+    if (followCanonical && destination.href !== "https://jogomanager.com/") {
+      throw new Error(
+        `${url}: expected canonical homepage redirect to https://jogomanager.com/; received ${destination.origin}${destination.pathname}`,
+      );
+    }
     const body = await response.text();
     if (/Cloudflare Access|\/cdn-cgi\/access\/login|Log in to .*Cloudflare Workers/i.test(body)) {
       throw new Error(`${url}: Cloudflare Access login page served instead of the public app`);

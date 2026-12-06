@@ -7,6 +7,10 @@ on:
       - "docs/qa/pr179-2026-12-06-**"
       - "docs/qa/pr179-visual-dashboard.*"
       - "scripts/qa/pr179-visual-dashboard.e2e.cjs"
+      - "scripts/qa/pr179-local-d1.e2e.mjs"
+      - "scripts/verify-public-deployment.mjs"
+      - "scripts/verify-public-deployment.test.mjs"
+      - "wrangler.round-rollout.local.jsonc"
       - ".github/workflows/pr179-readonly-qa.yml"
   push:
     branches:
@@ -16,6 +20,10 @@ on:
       - "docs/qa/pr179-2026-12-06-**"
       - "docs/qa/pr179-visual-dashboard.*"
       - "scripts/qa/pr179-visual-dashboard.e2e.cjs"
+      - "scripts/qa/pr179-local-d1.e2e.mjs"
+      - "scripts/verify-public-deployment.mjs"
+      - "scripts/verify-public-deployment.test.mjs"
+      - "wrangler.round-rollout.local.jsonc"
       - ".github/workflows/pr179-readonly-qa.yml"
   workflow_dispatch:
 
@@ -40,12 +48,16 @@ jobs:
       - run: npm ci
       - name: Validate D1 import contracts without remote credentials
         run: node --test cloudflare/stadium-stewards/*.test.mjs cloudflare/sportsdb-importer/*.test.mjs
+      - name: Exercise isolated Wrangler D1 end-to-end and reversible rollout
+        run: node --test scripts/qa/pr179-local-d1.e2e.mjs
+      - name: Verify canonical public domain checks using mocked HTTP only
+        run: node --test scripts/verify-public-deployment.test.mjs
       - name: Verify types and scoped lint
         run: |
           npm exec -- tsc --noEmit --pretty false
-          npm exec -- eslint cloudflare/stadium-stewards/*.mjs scripts/qa/pr179-visual-dashboard.e2e.cjs --max-warnings=0
+          npm exec -- eslint cloudflare/stadium-stewards/*.mjs scripts/qa/pr179-visual-dashboard.e2e.cjs scripts/qa/pr179-local-d1.e2e.mjs scripts/verify-public-deployment.mjs scripts/verify-public-deployment.test.mjs --max-warnings=0
       - name: Verify scoped formatting
-        run: npm exec -- prettier --check cloudflare/stadium-stewards/*.mjs cloudflare/stadium-stewards/README.md docs/qa/pr179-visual-dashboard.css docs/qa/pr179-visual-dashboard.js scripts/qa/pr179-visual-dashboard.e2e.cjs
+        run: npm exec -- prettier --check cloudflare/stadium-stewards/*.mjs cloudflare/stadium-stewards/README.md docs/qa/pr179-visual-dashboard.css docs/qa/pr179-visual-dashboard.js scripts/qa/pr179-visual-dashboard.e2e.cjs scripts/qa/pr179-local-d1.e2e.mjs scripts/verify-public-deployment.mjs scripts/verify-public-deployment.test.mjs
 
   browser-audit:
     name: Interactive audit desktop/mobile

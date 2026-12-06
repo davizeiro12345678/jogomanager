@@ -1,0 +1,13 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "pr179-round-index-local-only",
+  "main": "cloudflare/stadium-stewards/round-rollout.local-worker.mjs",
+  "compatibility_date": "2026-12-01",
+  "d1_databases": [
+    {
+      "binding": "SPORTS_DB",
+      "database_name": "pr179-local-fixture",
+      "database_id": "00000000-0000-0000-0000-000000000179",
+    },
+  ],
+}

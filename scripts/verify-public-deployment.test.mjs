@@ -49,6 +49,21 @@ test("checks public health, apex, and the canonical www redirect without credent
   assert.equal(reports.length, 3);
 });
 
+for (const destination of ["https://www.jogomanager.com/", "https://jogomanager.com/unrelated"]) {
+  test(`rejects www serving a noncanonical successful destination: ${destination}`, async () => {
+    await assert.rejects(
+      verifyExpectedDeployment({
+        fetchImpl: async (url) =>
+          url.startsWith("https://www.")
+            ? response("<title>Pro Football Manager 3D</title>", { url: destination })
+            : successfulResponse(url),
+        report() {},
+      }),
+      /expected canonical homepage redirect/,
+    );
+  });
+}
+
 test("rejects a healthy server running an older commit", async () => {
   await assert.rejects(
     verifyExpectedDeployment({
