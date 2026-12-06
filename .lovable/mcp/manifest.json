@@ -35,7 +35,7 @@
       {
         "name": "save_career",
         "title": "Save manager career",
-        "description": "Create or update the signed-in user's Manager 3D career state, preserving newer saved season progress.",
+        "description": "Update an existing signed-in Manager 3D career at its observed generation, preserving newer progress and rejecting deleted or replaced careers.",
         "annotations": {
           "readOnlyHint": false,
           "destructiveHint": true
@@ -51,10 +51,17 @@
               },
               "additionalProperties": {},
               "description": "Full career state object as used by the game."
+            },
+            "expectedGeneration": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991,
+              "description": "Generation returned by get_career."
             }
           },
           "required": [
-            "state"
+            "state",
+            "expectedGeneration"
           ],
           "additionalProperties": false
         },
@@ -63,7 +70,7 @@
       {
         "name": "delete_career",
         "title": "Delete manager career",
-        "description": "Permanently delete the signed-in user's saved Manager 3D career.",
+        "description": "Logically delete the signed-in user's saved Manager 3D career with a durable stale-save barrier.",
         "annotations": {
           "readOnlyHint": false,
           "destructiveHint": true
