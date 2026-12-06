@@ -33,12 +33,13 @@ test("Bun delays newly released npm dependencies for at least 7 days", () => {
   assert.match(source, /^minimumReleaseAge\s*=\s*604800$/m);
 });
 
-test("PR #132 workflows do not persist Git credentials after checkout", () => {
+test("PR #132 and #179 read-only workflows do not persist Git credentials after checkout", () => {
   for (const name of [
     "cinematic-recovery-qa.yml",
     "pr132-43-acceptance.yml",
     "pr132-independent-diff-review.yml",
     "pr132-nine-axis-qa.yml",
+    "pr179-readonly-qa.yml",
   ]) {
     const source = readFileSync(new URL(".github/workflows/" + name, root), "utf8");
     const checkouts = [...source.matchAll(/^\s*(?:-\s*)?uses:\s*actions\/checkout@[^\n]+/gm)];
