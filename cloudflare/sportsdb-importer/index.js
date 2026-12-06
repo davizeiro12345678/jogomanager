@@ -1,6 +1,7 @@
 import {
   pauseSportsDbImporter,
   pruneSportsDbApiRequests,
+  readSportsDbCredentialCooldown,
   readSportsDbPause,
   recordSportsDbApiResponse,
   reserveSportsDbApiRequest,
@@ -466,6 +467,13 @@ async function fa(p, env) {
     const error = new Error(paused.reason || "TheSportsDB requests are paused");
     error.code = "SPORTSDB_UPSTREAM_PAUSED";
     error.retryAt = paused.retryAt;
+    throw error;
+  }
+  const credentialCooldown = await readSportsDbCredentialCooldown(db);
+  if (credentialCooldown) {
+    const error = new Error("TheSportsDB rejected the configured credentials recently");
+    error.code = "SPORTSDB_CONFIG";
+    error.retryAt = credentialCooldown.retryAt;
     throw error;
   }
   let lastErr;

@@ -237,6 +237,95 @@ test("imports with the configured key and records actual provider responses", as
   }
 });
 
+test("does not retry an upstream 403 when its pause record was overwritten", async () => {
+  const db = new SqliteD1();
+  const originalFetch = globalThis.fetch;
+  let upstreamRequests = 0;
+  globalThis.fetch = async () => {
+    upstreamRequests++;
+    return Response.json({ leagues: [] });
+  };
+  const env = {
+    SPORTS_DB: db,
+    THESPORTSDB_API_KEY: "configured-provider-key",
+    THESPORTSDB_IMPORT_SECRET: "import-token",
+  };
+  const request = () =>
+    Worker.fetch(
+      new Request("https://worker.test/import/leagues", {
+        headers: { Authorization: "Bearer import-token" },
+      }),
+      env,
+      {},
+    );
+  try {
+    // A real provider response must be respected even if a later DB failure
+    // replaces/clears the separate __paused__ status row.
+    const now = Date.now();
+    await db
+      .prepare(
+        "INSERT INTO sportsdb_api_request_log(requested_at_ms,response_status) VALUES (?,403)",
+      )
+      .bind(now - 5 * 60_000)
+      .run();
+    await db
+      .prepare(
+        "INSERT INTO sportsdb_import_state(phase,last_error,updated_at) VALUES('__paused__',?,?)",
+      )
+      .bind(
+        "D1_ERROR: out of memory; retry_after_ms=" + (now - 1_000),
+        new Date(now - 3600_000).toISOString(),
+      )
+      .run();
+
+    const blocked = await request();
+    assert.equal(blocked.status, 503);
+    assert.equal(upstreamRequests, 0);
+    const body = await blocked.json();
+    assert.equal(typeof body.retry_at, "string");
+    assert.ok(Date.parse(body.retry_at) > now);
+    assert.ok(!JSON.stringify(body).includes("configured-provider-key"));
+  } finally {
+    globalThis.fetch = originalFetch;
+    db.close();
+  }
+});
+
+test("allows an upstream request after the recorded 403 cooldown expires", async () => {
+  const db = new SqliteD1();
+  const originalFetch = globalThis.fetch;
+  let upstreamRequests = 0;
+  globalThis.fetch = async () => {
+    upstreamRequests++;
+    return Response.json({ leagues: [] });
+  };
+  const env = {
+    SPORTS_DB: db,
+    THESPORTSDB_API_KEY: "configured-provider-key",
+    THESPORTSDB_IMPORT_SECRET: "import-token",
+  };
+  try {
+    await db
+      .prepare(
+        "INSERT INTO sportsdb_api_request_log(requested_at_ms,response_status) VALUES (?,403)",
+      )
+      .bind(Date.now() - 61 * 60_000)
+      .run();
+
+    const response = await Worker.fetch(
+      new Request("https://worker.test/import/leagues", {
+        headers: { Authorization: "Bearer import-token" },
+      }),
+      env,
+      {},
+    );
+    assert.equal(response.status, 200);
+    assert.equal(upstreamRequests, 1);
+  } finally {
+    globalThis.fetch = originalFetch;
+    db.close();
+  }
+});
 test("stops on an upstream 429 and does not make another request while paused", async () => {
   const db = new SqliteD1();
   const originalFetch = globalThis.fetch;
