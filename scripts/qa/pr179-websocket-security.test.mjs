@@ -22,7 +22,9 @@ const atLeastFixed = (version) => {
 
 test("transitive websocket-driver is protected from the December 2026 DoS advisories", () => {
   const packageEntries = Object.entries(lock.packages || {});
-  const drivers = packageEntries.filter(([name]) => /(?:^|\/)node_modules\/websocket-driver$/.test(name));
+  const drivers = packageEntries.filter(([name]) =>
+    /(?:^|\/)node_modules\/websocket-driver$/.test(name),
+  );
   assert.ok(drivers.length > 0, "websocket-driver must be present and audited");
   for (const [name, dependency] of drivers) {
     assert.ok(
@@ -31,4 +33,3 @@ test("transitive websocket-driver is protected from the December 2026 DoS adviso
     );
   }
 });
-

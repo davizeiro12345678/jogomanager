@@ -35,10 +35,13 @@ test("rejects an arbitrary viewport, altered seed, altered quality, or altered c
 
 test("rejects different baseline viewport and incomplete scene metadata", () => {
   assert.equal(
-    sameEvidenceSceneScenario({ ...original, viewport: corrected.viewport }, corrected, "match-mobile-basic"),
+    sameEvidenceSceneScenario(
+      { ...original, viewport: corrected.viewport },
+      corrected,
+      "match-mobile-basic",
+    ),
     true,
   );
   assert.equal(sameEvidenceSceneScenario({}, corrected, "match-mobile-basic"), false);
   assert.equal(sameEvidenceSceneScenario(original, null, "match-mobile-basic"), false);
 });
-
