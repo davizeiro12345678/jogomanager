@@ -10,6 +10,9 @@ on:
       - "package-lock.json"
       - ".nvmrc"
       - "docs/qa/pr179-2026-12-06-**"
+      - "docs/qa/pr179-2026-12-07-operations*"
+      - "scripts/qa/pr179-operations.e2e.cjs"
+      - "scripts/qa/pr179-operations-capture.cjs"
       - "docs/qa/pr179-visual-dashboard.*"
       - "scripts/qa/pr179-visual-dashboard.e2e.cjs"
       - "scripts/qa/pr179-local-d1.e2e.mjs"
@@ -28,6 +31,9 @@ on:
       - "package-lock.json"
       - ".nvmrc"
       - "docs/qa/pr179-2026-12-06-**"
+      - "docs/qa/pr179-2026-12-07-operations*"
+      - "scripts/qa/pr179-operations.e2e.cjs"
+      - "scripts/qa/pr179-operations-capture.cjs"
       - "docs/qa/pr179-visual-dashboard.*"
       - "scripts/qa/pr179-visual-dashboard.e2e.cjs"
       - "scripts/qa/pr179-local-d1.e2e.mjs"
@@ -69,9 +75,9 @@ jobs:
       - name: Verify types and scoped lint
         run: |
           npm exec -- tsc --noEmit --pretty false
-          npm exec -- eslint cloudflare/stadium-stewards/*.mjs scripts/qa/pr179-visual-dashboard.e2e.cjs scripts/qa/pr179-local-d1.e2e.mjs scripts/verify-public-deployment.mjs scripts/verify-public-deployment.test.mjs --max-warnings=0
+          npm exec -- eslint cloudflare/stadium-stewards/*.mjs scripts/qa/pr179-visual-dashboard.e2e.cjs scripts/qa/pr179-local-d1.e2e.mjs scripts/qa/pr179-operations.e2e.cjs scripts/qa/pr179-operations-capture.cjs scripts/verify-public-deployment.mjs scripts/verify-public-deployment.test.mjs --max-warnings=0
       - name: Verify scoped formatting
-        run: npm exec -- prettier --check cloudflare/stadium-stewards/*.mjs cloudflare/stadium-stewards/README.md docs/qa/pr179-visual-dashboard.css docs/qa/pr179-visual-dashboard.js scripts/qa/pr179-visual-dashboard.e2e.cjs scripts/qa/pr179-local-d1.e2e.mjs scripts/verify-public-deployment.mjs scripts/verify-public-deployment.test.mjs
+        run: npm exec -- prettier --check cloudflare/stadium-stewards/*.mjs cloudflare/stadium-stewards/README.md docs/qa/pr179-visual-dashboard.css docs/qa/pr179-visual-dashboard.js scripts/qa/pr179-visual-dashboard.e2e.cjs scripts/qa/pr179-local-d1.e2e.mjs scripts/qa/pr179-operations.e2e.cjs scripts/qa/pr179-operations-capture.cjs scripts/verify-public-deployment.mjs scripts/verify-public-deployment.test.mjs
 
   browser-audit:
     name: Interactive audit desktop/mobile
@@ -92,8 +98,10 @@ jobs:
         run: |
           node --check docs/qa/pr179-visual-dashboard.js
           node --check scripts/qa/pr179-visual-dashboard.e2e.cjs
+          node --check scripts/qa/pr179-operations.e2e.cjs
+          node --check scripts/qa/pr179-operations-capture.cjs
       - name: Exercise local dashboard without remote login or payment
         env:
           PLAYWRIGHT_MODULE: ${{ runner.temp }}/pr179-tools/node_modules/playwright-core
           CHROME_PATH: /usr/bin/google-chrome
-        run: node --test scripts/qa/pr179-visual-dashboard.e2e.cjs
+        run: node --test scripts/qa/pr179-visual-dashboard.e2e.cjs scripts/qa/pr179-operations.e2e.cjs
