@@ -19,6 +19,23 @@ import { type GoalFocusRef } from "@/game/goal-choreography";
 import type { SimView } from "@/game/sim-contracts";
 import { FIELD_X } from "@/game/sim-rules";
 
+function shotFov(fov: number, aspect: number) {
+  return aspect < 1.4
+    ? THREE.MathUtils.radToDeg(
+        2 * Math.atan((Math.tan(THREE.MathUtils.degToRad(fov / 2)) * 1.4) / Math.max(0.6, aspect)),
+      )
+    : fov;
+}
+
+function resetDirectorShot(
+  s: { shot: ShotId; prev: ShotId; since: number; cut: number },
+  hold: React.MutableRefObject<ShotHold<ShotId>>,
+) {
+  hold.current = new ShotHold("wide");
+  s.shot = s.prev = "wide";
+  s.since = s.cut = 0;
+}
+
 export function Rig({
   sim,
   mode,
@@ -33,6 +50,8 @@ export function Rig({
   const pos = useMemo(() => new THREE.Vector3(), []);
   const look = useMemo(() => new THREE.Vector3(), []);
   const smoothLook = useMemo(() => new THREE.Vector3(0, 0.8, 0), []);
+  const cameraSpace = useMemo(() => new THREE.Vector3(), []);
+  const inverseOrientation = useMemo(() => new THREE.Quaternion(), []);
   const anchor = useMemo(() => new THREE.Vector2(), []); // bola com zona morta
   const hold = useRef(new ShotHold<ShotId>("wide"));
   const state = useRef({
@@ -55,14 +74,12 @@ export function Rig({
     const pulse = goalPulse.current;
     const hardRestartCut = advanceRestartCameraCut(s, sim.restartCameraCut ?? 0, mode, pulse, dt);
     const directorEntry = advanceDirectorEntryCut(s, mode, pulse);
-    const hardCut = hardRestartCut || directorEntry;
-    if (directorEntry) {
-      // Do not wait out a manually selected shot's hold or fly through its
-      // close-up while the position, aim and zoom catch up independently.
-      hold.current = new ShotHold("wide");
-      s.shot = s.prev = "wide";
-      s.since = s.cut = 0;
-    }
+    const directorLiveCut =
+      directorEntry || (mode === "director" && s.shot === "celebration" && pulse <= 0.05);
+    const hardCut = hardRestartCut || directorLiveCut;
+    // Don't inherit a close-up once the player or the goal sequence hands
+    // control back to the automatic camera.
+    if (directorLiveCut) resetDirectorShot(s, hold);
     const focus = pulse > 0.05 ? goalFocus.current : null;
     const goalHero = focus
       ? (sim.players.find((player) => player.id === focus.scorerId) ?? null)
@@ -114,7 +131,7 @@ export function Rig({
     // tem uma composição própria; o ShotHold impede cortes frenéticos quando a
     // bola cruza o meio-campo ou o simulador oscila entre dois limiares.
     let want: ShotId;
-    if (directorEntry || s.restartHold > 0) {
+    if (directorLiveCut || s.restartHold > 0) {
       want = "wide";
     } else if (manual) {
       want = manual;
@@ -205,20 +222,33 @@ export function Rig({
 
     const cam = camera as THREE.PerspectiveCamera;
     if (cam.isPerspectiveCamera) {
-      const horizontalFov = f.fov - pulse * 2;
-      const wantFov =
-        cam.aspect < 1.4
-          ? THREE.MathUtils.radToDeg(
-              2 *
-                Math.atan(
-                  (Math.tan(THREE.MathUtils.degToRad(horizontalFov / 2)) * 1.4) /
-                    Math.max(0.6, cam.aspect),
-                ),
-            )
-          : horizontalFov;
+      const wantFov = shotFov(f.fov - pulse * 2, cam.aspect);
       if (Math.abs(cam.fov - wantFov) > 0.01) {
         cam.fov = hardCut ? wantFov : cam.fov + (wantFov - cam.fov) * (1 - Math.exp(-dt * 3.2));
         cam.updateProjectionMatrix();
+      }
+      if (mode === "director" && pulse <= 0.05) {
+        // At 8×, a clearance or authoritative ball update can outrun the
+        // editorial spring. Keep manual views and active goal coverage intact.
+        cameraSpace
+          .set(visualBall.x, Math.max(0.12, visualBall.height), visualBall.z)
+          .sub(cam.position)
+          .applyQuaternion(inverseOrientation.copy(cam.quaternion).invert());
+        const depth = -cameraSpace.z;
+        cameraSpace.applyMatrix4(cam.projectionMatrix);
+        if (depth <= cam.near || Math.abs(cameraSpace.x) > 1 || Math.abs(cameraSpace.y) > 1) {
+          resetDirectorShot(s, hold);
+          anchor.set(visualBall.x, visualBall.z);
+          const safe = avoidBroadcastRoofOcclusion(
+            "wide",
+            framingFor("wide", { ...ctx, bx: visualBall.x, bz: visualBall.z }, clock.elapsedTime),
+            cam.aspect,
+          );
+          cam.position.set(safe.px, safe.py, safe.pz);
+          cam.lookAt(smoothLook.set(visualBall.x, Math.max(0.12, visualBall.height), visualBall.z));
+          cam.fov = shotFov(safe.fov, cam.aspect);
+          cam.updateProjectionMatrix();
+        }
       }
     }
   });

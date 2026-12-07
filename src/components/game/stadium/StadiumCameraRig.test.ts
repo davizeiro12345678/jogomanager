@@ -71,4 +71,26 @@ describe("Director camera handoff", () => {
     // Portrait wide shots must remain pitch-side of the near roof.
     if (aspect < 0.6) expect(camera.position.z).toBeLessThan(48);
   });
+
+  it.each([false, true])("reacquires live play after a jump (goal coverage=%s)", (goal) => {
+    const ball = { x: -46, z: -30, vx: 0, vz: 0, height: 0.12, holder: null };
+    const sim = { ball, possession: "home", players: [] } as unknown as SimView;
+    const camera = new PerspectiveCamera(40, 390 / 760, 0.1, 250);
+    camera.position.set(0, 30, 55);
+    const goalPulse = { current: goal ? 1 : 0 };
+    Rig({ sim, mode: "director", goalPulse, goalFocus: { current: null } });
+    for (let frame = 1; frame <= 180; frame++)
+      hooks.frame?.({ camera, clock: { elapsedTime: frame / 60 } }, 1 / 60);
+    if (goal) expect(camera.position.y).toBeLessThan(6);
+
+    Object.assign(ball, { x: 48, z: 30, vx: 18, vz: 10, height: 2.8 });
+    goalPulse.current = 0;
+    hooks.frame?.({ camera, clock: { elapsedTime: 181 / 60 } }, 1 / 60);
+    camera.updateMatrixWorld(true);
+    const projected = new Vector3(ball.x, ball.height, ball.z).project(camera);
+    expect(Math.abs(projected.x)).toBeLessThan(0.9);
+    expect(Math.abs(projected.y)).toBeLessThan(0.9);
+    expect(Math.abs(projected.z)).toBeLessThan(1);
+    expect(camera.position.y).toBeGreaterThan(23);
+  });
 });
