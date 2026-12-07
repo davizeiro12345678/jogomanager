@@ -65,6 +65,8 @@ jobs:
           export PLAYWRIGHT_CHROMIUM_EXECUTABLE="$(cat "$RUNNER_TEMP/match3d-chrome-path")"
           npm run graphics:build
           node --import tsx scripts/capture-match3d-evidence.mjs "$GITHUB_WORKSPACE" "$RUNNER_TEMP/match3d-evidence/candidate" 4193 "$CANDIDATE_SHA"
+      - name: Validate evidence comparison invariants
+        run: node --test scripts/compare-match3d-evidence-metadata.test.mjs
       - name: Compare fixtures, authority and mobile scene ceilings
         run: node scripts/compare-match3d-evidence.mjs "$RUNNER_TEMP/match3d-evidence/baseline/evidence.json" "$RUNNER_TEMP/match3d-evidence/candidate/evidence.json" "$RUNNER_TEMP/match3d-evidence/comparison.json"
       - name: Pair the six sampled-pose videos
