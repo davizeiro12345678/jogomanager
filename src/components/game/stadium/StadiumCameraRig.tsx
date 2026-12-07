@@ -12,7 +12,7 @@ import {
   type ShotContext,
   type ShotId,
 } from "./StadiumCameraFraming";
-import { advanceRestartCameraCut } from "./restart-camera-cut";
+import { advanceDirectorEntryCut, advanceRestartCameraCut } from "./restart-camera-cut";
 import { presentationBall } from "./stadium-ball";
 import { type CameraMode } from "@/game/camera-modes";
 import { type GoalFocusRef } from "@/game/goal-choreography";
@@ -42,6 +42,7 @@ export function Rig({
     cut: 0,
     restartSignal: sim.restartCameraCut ?? 0,
     restartHold: 0,
+    previousMode: mode,
   });
 
   useFrame(({ camera, clock }, dtRaw) => {
@@ -53,6 +54,15 @@ export function Rig({
     const visualBall = presentationBall(sim);
     const pulse = goalPulse.current;
     const hardRestartCut = advanceRestartCameraCut(s, sim.restartCameraCut ?? 0, mode, pulse, dt);
+    const directorEntry = advanceDirectorEntryCut(s, mode, pulse);
+    const hardCut = hardRestartCut || directorEntry;
+    if (directorEntry) {
+      // Do not wait out a manually selected shot's hold or fly through its
+      // close-up while the position, aim and zoom catch up independently.
+      hold.current = new ShotHold("wide");
+      s.shot = s.prev = "wide";
+      s.since = s.cut = 0;
+    }
     const focus = pulse > 0.05 ? goalFocus.current : null;
     const goalHero = focus
       ? (sim.players.find((player) => player.id === focus.scorerId) ?? null)
@@ -67,7 +77,7 @@ export function Rig({
     const dx = rawX - anchor.x;
     const dz = rawZ - anchor.y;
     const dist = Math.hypot(dx, dz);
-    if (hardRestartCut) anchor.set(visualBall.x, visualBall.z);
+    if (hardCut) anchor.set(visualBall.x, visualBall.z);
     else if (dist > dead) {
       const k = (dist - dead) / dist;
       anchor.x += dx * k;
@@ -104,7 +114,7 @@ export function Rig({
     // tem uma composição própria; o ShotHold impede cortes frenéticos quando a
     // bola cruza o meio-campo ou o simulador oscila entre dois limiares.
     let want: ShotId;
-    if (s.restartHold > 0) {
+    if (directorEntry || s.restartHold > 0) {
       want = "wide";
     } else if (manual) {
       want = manual;
@@ -184,7 +194,7 @@ export function Rig({
     const closeShot = s.shot === "duel" || s.shot === "playercam" || s.shot === "celebration";
     const base = s.cut > 0 ? 0.18 : closeShot ? 0.3 : s.shot === "skycam" ? 0.7 : 0.55;
     // A true broadcast edit never flies through the obsolete player layout.
-    if (hardRestartCut) {
+    if (hardCut) {
       camera.position.copy(pos);
       smoothLook.copy(look);
     } else {
@@ -207,9 +217,7 @@ export function Rig({
             )
           : horizontalFov;
       if (Math.abs(cam.fov - wantFov) > 0.01) {
-        cam.fov = hardRestartCut
-          ? wantFov
-          : cam.fov + (wantFov - cam.fov) * (1 - Math.exp(-dt * 3.2));
+        cam.fov = hardCut ? wantFov : cam.fov + (wantFov - cam.fov) * (1 - Math.exp(-dt * 3.2));
         cam.updateProjectionMatrix();
       }
     }

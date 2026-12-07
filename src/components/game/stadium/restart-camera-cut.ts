@@ -2,6 +2,17 @@ import type { CameraMode } from "@/game/camera-modes";
 
 type RestartCutState = { restartSignal: number; restartHold: number };
 
+/** An editorial handoff must not inherit a manually composed close-up. */
+export function advanceDirectorEntryCut(
+  state: { previousMode: CameraMode },
+  mode: CameraMode,
+  goalPulse: number,
+) {
+  const cut = state.previousMode !== "director" && mode === "director" && goalPulse <= 0.05;
+  state.previousMode = mode;
+  return cut;
+}
+
 /** A single editorial cut, then a brief composed shot. Manual control and
  * ongoing goal coverage take priority and consume the stale signal. */
 export function advanceRestartCameraCut(
