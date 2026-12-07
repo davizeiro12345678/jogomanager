@@ -47,6 +47,23 @@
 
 - O serviço de backup offsite `jm-backup-offsite-drive.service` continua com `ConditionResult=no`; não foram encontrados `/root/.config/rclone/rclone.conf` nem `/etc/jm-backup-offsite/crypt-remote-verified`. Não criar marcador fictício.
 - O Gateway registrou disco raiz em **71%**, aproximadamente **192 GB** livres, e alerta de saúde do serviço.
-- A CI do PR #179 reprovou o CodSpeed nos benchmarks `new MatchSim` (**+7,58%**) e `snapshotMatch` (**+4,06%**). Não há correção de performance certificada nesta investigação.
+- O CodSpeed reprovou no SHA anterior `4944a4ef` em `new MatchSim` (+7,58%) e `snapshotMatch` (+4,06%). **Este resultado é histórico, não o status atual:** no SHA `c69c546`, a comparação pareada de **16/16 benchmarks foi aprovada** em [GitHub Actions](https://github.com/davizeiro12345678/jogomanager/actions/runs/47881335667). A CI desse SHA segue bloqueada pelo Lighthouse mobile, não pelo CodSpeed.
 
 **Resultado:** investigação read-only concluída para a causa imediata; reparação **pendente**, sem reinício de contêiner, alteração de política, merge ou deploy.
+
+
+## 6. Reavaliação privilegiada de somente leitura (07/12/2026, 18h UTC)
+
+- Via Gateway com privilégio autorizado **somente para leitura**, `docker inspect` confirmou `RestartPolicy=no`, `RestartCount=0`, `State.ExitCode=255`, `State.OOMKilled=false` e `State.FinishedAt=2026-12-06T23:03:06.180920178Z` no contêiner Fleet.
+- `journalctl --list-boots` confirmou mudanças de boot: 06/12 23:02:15 UTC, 07/12 00:25:26 UTC e 07/12 00:44:11 UTC. Há três boots após o encerramento da sessão iniciada em 02/12; as razões dessas reinicializações **ainda precisam ser identificadas**.
+- O Docker iniciou às 23:02:57 UTC do dia 06/12. Durante o restabelecimento dos contêineres houve mensagens de erro de desmontagem e restauração. O Fleet encerrou às 23:03:06 UTC, durante essa sequência, e **não dispunha de política de reinício automático**. **Hipótese forte:** o incidente de reinicialização da máquina contribuiu para o Fleet não voltar automaticamente. A causalidade completa do código 255 ainda não foi estabelecida.
+- Elasticsearch, Kibana e Wazuh Manager estavam ativos no momento da observação. Isso não significa que a ingestão ou as conexões Fleet estejam homologadas.
+- O Gateway verificou por presença de arquivo, sem ler credenciais, que **ambos** os pré-requisitos declarados do backup externo não existem: `/root/.config/rclone/rclone.conf` e `/etc/jm-backup-offsite/crypt-remote-verified`. O serviço é ignorado por `ConditionPathExists`. Não se deve criar marcador fictício nem desativar a condição para produzir falso verde.
+- Não houve reinício do Fleet, mudança de `restart policy`, configuração de backup, acesso a segredos, mudança do firewall nem alteração de produção.
+
+### Próximas ações que dependem de evidências
+
+1. Investigar eventos de reboot, comportamento do Docker na restauração e configuração declarativa do contêiner, inclusive se a ausência de política de reinício foi intencional; corrigir sem divergir da orquestração/Compose.
+2. Identificar estado de certificados e componentes Fleet e conferir plano de rollback antes de iniciar o serviço. Após intervenção aprovada, testar TLS correto, healthcheck e políticas de agentes.
+3. Para backup offsite, configurar destino criptografado legitimamente, validar credenciais de modo secreto e **testar uma restauração** antes de declarar recuperação concluída. Usar canal seguro de autorização, sem materializar credenciais em logs ou commits.
+4. Manter esse incidente **P1 aberto** até provas de estabilidade e de restauração. O histórico de múltiplos reboots merece investigação independente.
