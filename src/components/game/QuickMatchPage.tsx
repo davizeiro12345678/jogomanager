@@ -6,6 +6,7 @@ import {
   Suspense,
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
   useSyncExternalStore,
@@ -50,6 +51,14 @@ export function QuickMatchPage() {
   const [oppClub, setOppClub] = useState(DEFAULT_QUICK_MATCH_LEAGUE.clubs[1]!.id);
   const [difficulty, setDifficulty] = useState<Difficulty>("normal");
   const [started, setStarted] = useState(false);
+  const startButton = useRef<HTMLButtonElement>(null);
+  const restoreStartFocus = useRef(false);
+  useLayoutEffect(() => {
+    if (!started && restoreStartFocus.current && startButton.current) {
+      restoreStartFocus.current = false;
+      startButton.current.focus();
+    }
+  }, [started]);
   const [seed, setSeed] = useState(() => `quick-${Date.now()}`);
   const [catalogLoading, setCatalogLoading] = useState(false);
   const [catalogError, setCatalogError] = useState(false);
@@ -134,6 +143,7 @@ export function QuickMatchPage() {
               whistle.current?.dispose();
               whistle.current = null;
               setSeed(`quick-${Date.now()}`);
+              restoreStartFocus.current = true;
               setStarted(false);
             }}
           />
@@ -259,6 +269,7 @@ export function QuickMatchPage() {
             {refereeWhistleMessages(lang).label}
           </label>
           <button
+            ref={startButton}
             onClick={() => {
               whistle.current?.dispose();
               whistle.current = whistleEnabled ? RefereeWhistle.create() : null;
