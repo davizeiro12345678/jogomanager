@@ -508,18 +508,18 @@
 
           <div class="metrics">
             <div class="metric">
-              <strong class="good">71,3 fps</strong
+              <strong class="good">131,4 fps</strong
               ><small
-                >Cinema Noite+Chuva em regime estável (p95 15,7 ms; era 22,1 fps / 201,4 ms)</small
+                >Cinema Noite+Chuva frio (warmup 5s; p95 10,1 ms vs 22,1 fps / 201,4 ms antes)</small
               >
             </div>
             <div class="metric">
-              <strong class="good">120,8 fps</strong
-              ><small>Entardecer Transmissão (+56,4% sobre 77,2 fps; p95 11,5 ms)</small>
+              <strong class="good">139,7 fps</strong
+              ><small>Entardecer Transmissão (+80,9% sobre 77,2 fps; p95 8,9 ms)</small>
             </div>
             <div class="metric">
-              <strong class="good">-14,5 draws</strong
-              ><small>Baseline Tática caiu de 154,2 para 139,7 draw calls (142,6 fps)</small>
+              <strong class="good">140,4 fps</strong
+              ><small>Alta Dia 1,0× PostFX (p99 9,5 ms; 1º quadro caiu de 372 para 226 ms)</small>
             </div>
             <div class="metric">
               <strong class="good">21,7×</strong
@@ -569,16 +569,18 @@
           </article>
 
           <div class="box" style="margin-top: 14px">
-            <h3>Nota metodológica sobre Noite + Chuva (KTX2 remoto vs regime estável)</h3>
+            <h3>Nota técnica sobre KTX2 em streaming, 1º quadro e Onda 2 (RTX 4060 Vulkan)</h3>
             <p class="small quiet" style="margin: 0">
-              No harness padronizado (<span class="mono">warmup=5s</span>) via proxy para
-              <span class="mono">jogomanager.com</span>, os 55 downloads/decodificações KTX2
-              terminam em <span class="mono">t=10–12,5s</span> (afetando o P95 inicial tanto no
-              ANTES — 22,12 fps / p95 201,4 ms / maxDraws 729 — quanto no DEPOIS — 26,24 fps / p95
-              192,5 ms). Após o warmup das texturas (<span class="mono">warmup=12s</span>,
-              <span class="mono">t=18–20s</span>), o modo Cinema Noite+Chuva estabiliza em
-              <strong>71,3 fps (p50 10,7 ms · p95 15,7 ms · maxDraws 280)</strong>; com fallback
-              procedural local atinge <strong>91,8 fps (p95 13,4 ms)</strong>.
+              No comparativo antes (<span class="mono">88ccc9b7</span>) usou-se o mesmo harness
+              padronizado (<span class="mono">warmup=5s</span>). Após remover o
+              <span class="mono">useKtx2Revision()</span> global de
+              <span class="mono">StaticBatch</span> e atualizar materiais de concreto/rede/gramado/bola
+              em-loco via <span class="mono">onKtx2Ready</span>, a cena
+              <strong>Cinema Noite+Chuva (fria, warmup=5s)</strong> saltou de
+              <strong>22,1 fps / p95 201,4 ms / maxDraws 729 / 1º quadro 2.805 ms</strong> para
+              <strong>131,4 fps / p95 10,1 ms / p99 12,8 ms / maxDraws 281 / 1º quadro 184 ms</strong>.
+              Os perfis mobile permaneceram abaixo dos tetos de CI (<span class="mono">mobile-media</span>
+              maxDraws 108 &le; 110; <span class="mono">mobile-baixa</span> maxDraws 74 &le; 75).
             </p>
           </div>
         </section>
@@ -715,7 +717,7 @@
           {
             "id": "rules2-day-broadcast",
             "label": "Alta · Transmissão · Dia (rules2)",
-            "note": "Sombra arquitetônica da cobertura restaurada no perfil Alta + AO de borda do gramado + Bloom elevado (1.04) removendo véu branco em linhas e camisas. Promoveu 34 submalhas Hero vs 25 antes (mais detalhe de atletas mantido a 119 fps / 10,2 ms p95).",
+            "note": "PostFX em escala 1.0x nativa + brilho anisotrópico do corte no gramado + placas LED atrás dos gols + faixa LED intermediária + bancos sem colisão + 1º quadro 372 -> 226 ms e p99 14,2 -> 9,5 ms.",
             "before": {
               "fps": 134.06,
               "p95": 9.2,
@@ -725,18 +727,18 @@
               "programs": 106
             },
             "after": {
-              "fps": 118.99,
-              "p95": 10.2,
-              "draws": 165.9,
-              "tris": 494125,
-              "textures": 124,
-              "programs": 109
+              "fps": 140.42,
+              "p95": 8.5,
+              "draws": 166.9,
+              "tris": 488092,
+              "textures": 158,
+              "programs": 115
             }
           },
           {
             "id": "baseline-tactical",
             "label": "Alta · Tática · Dia (baseline)",
-            "note": "Eliminada a 4a luz frontal que achatava o contraste, instanciadas as 4 bandeirinhas de escanteio (8->2 draws), ocultada fumaça zerada de gol e somada a sombra da cobertura ao gramado.",
+            "note": "Sombra de cobertura + faixa LED intermediária + placar estilizado por cor do clube + StaticBatch sem teardown em chegadas KTX2; draws caíram de 154,2 -> 142,7 com 144,0 fps.",
             "before": {
               "fps": 120.0,
               "p95": 11.6,
@@ -746,18 +748,18 @@
               "programs": 92
             },
             "after": {
-              "fps": 142.56,
-              "p95": 9.4,
-              "draws": 139.7,
-              "tris": 133537,
-              "textures": 64,
-              "programs": 94
+              "fps": 144.03,
+              "p95": 8.6,
+              "draws": 142.7,
+              "tris": 133430,
+              "textures": 74,
+              "programs": 98
             }
           },
           {
             "id": "director-night-rain",
             "label": "Cinema · Diretor · Noite + Chuva",
-            "note": "Removidos 4 pointLights dist=230 e halos redundantes; IBL com 4 refletores de canto + bounce verde; lift preto reduzido e floodlight-beam suavizado para eliminar a névoa leitosa. Regime estável (warmup 12s): 71,3 fps / p95 15,7 ms.",
+            "note": "Eliminado storm de StaticBatch/useKtx2Revision + pointLight do túnel removido + especular analítico dos 4 refletores na grama + poças com ondulação normal + chuva cônica: 22,1 -> 131,4 fps e p95 201,4 -> 10,1 ms.",
             "before": {
               "fps": 22.12,
               "p95": 201.4,
@@ -767,18 +769,18 @@
               "programs": 132
             },
             "after": {
-              "fps": 26.24,
-              "p95": 192.5,
-              "draws": 229.4,
-              "tris": 663190,
-              "textures": 183,
-              "programs": 135
+              "fps": 131.36,
+              "p95": 10.1,
+              "draws": 231.0,
+              "tris": 766867,
+              "textures": 189,
+              "programs": 141
             }
           },
           {
             "id": "player-rain-closeup",
             "label": "Alta · Jogador · Dia + Chuva",
-            "note": "Feixes com fade por proximidade da câmera, sombras de contato em lote único (18->36 submalhas Hero próximas com nitidez 0.88x) e queda no total de draws (193,3 -> 188,8).",
+            "note": "DataTexture para cabelo/barba (sem 21k strokes síncronos), poolKey estável em rebind de materiais, Fresnel rim em LowPlayers e bola com claro/úmido: 93,7 -> 137,5 fps e p99 76,3 -> 11,0 ms.",
             "before": {
               "fps": 93.67,
               "p95": 15.0,
@@ -788,18 +790,18 @@
               "programs": 125
             },
             "after": {
-              "fps": 85.27,
-              "p95": 15.5,
-              "draws": 188.8,
-              "tris": 243478,
-              "textures": 157,
-              "programs": 130
+              "fps": 137.51,
+              "p95": 9.3,
+              "draws": 199.5,
+              "tris": 265025,
+              "textures": 174,
+              "programs": 134
             }
           },
           {
             "id": "sunset-broadcast",
             "label": "Alta · Transmissão · Entardecer",
-            "note": "Chave solar baixa (64,21,58) âmbar #ffbe85 contra céu crepuscular #a8bce0/#3c3a4c, faixa de sombra ampliada e +56,4% de FPS com p95 caindo de 18,9 ms para 11,5 ms.",
+            "note": "Chave solar baixa âmbar + brilho anisotrópico nas faixas de corte + faixa LED e sombra de cobertura com PostFX 1.0x: 77,2 -> 139,7 fps (+80,9%), p95 18,9 -> 8,9 ms e 1º quadro 537 -> 109 ms.",
             "before": {
               "fps": 77.24,
               "p95": 18.9,
@@ -809,18 +811,18 @@
               "programs": 112
             },
             "after": {
-              "fps": 120.83,
-              "p95": 11.5,
-              "draws": 164.0,
-              "tris": 474098,
-              "textures": 145,
-              "programs": 114
+              "fps": 139.69,
+              "p95": 8.9,
+              "draws": 168.9,
+              "tris": 467715,
+              "textures": 158,
+              "programs": 118
             }
           },
           {
             "id": "mobile-media",
             "label": "Média · Mobile 1280×720",
-            "note": "GradeLut 3D em passe único substitui HueSaturation + BrightnessContrast; StaticBatch dinâmico removido; MSAA nativo duplicado eliminado quando PostFX SMAA está ativo.",
+            "note": "GradeLut 3D em passe único + StaticBatch sem rebuild + materiais KTX2 in-loco: 110,2 -> 143,7 fps, p95 12,4 -> 8,5 ms, maxDraws 108 (<=110) e 1º quadro em 4 ms.",
             "before": {
               "fps": 110.2,
               "p95": 12.4,
@@ -830,18 +832,18 @@
               "programs": 50
             },
             "after": {
-              "fps": 143.58,
-              "p95": 9.1,
-              "draws": 97.6,
-              "tris": 169973,
-              "textures": 43,
-              "programs": 51
+              "fps": 143.69,
+              "p95": 8.5,
+              "draws": 101.0,
+              "tris": 153215,
+              "textures": 46,
+              "programs": 54
             }
           },
           {
             "id": "mobile-baixa",
             "label": "Baixa · Mobile 960×540",
-            "note": "Sombras de contato mais firmes, AmbientLife restringido, bandeirinhas e fumaça otimizadas; 67,4 draws (<75) com 0 long tasks e 143,7 fps na RTX 4060.",
+            "note": "Placas LED atrás dos gols restritas a alta/cinema preservando o orçamento mobile (maxDraws 74 <= 75, 51.016 tris, 1º quadro 3 ms, 144,1 fps na RTX 4060).",
             "before": {
               "fps": 141.57,
               "p95": 9.1,
@@ -851,12 +853,12 @@
               "programs": 38
             },
             "after": {
-              "fps": 143.71,
-              "p95": 9.4,
-              "draws": 67.4,
-              "tris": 53271,
-              "textures": 30,
-              "programs": 39
+              "fps": 144.06,
+              "p95": 8.4,
+              "draws": 70.3,
+              "tris": 51016,
+              "textures": 29,
+              "programs": 38
             }
           }
         ],
@@ -992,6 +994,50 @@
             "files": "scripts/verify-public-deployment.mjs, scripts/verify-security-scan-ci-pins.test.mjs, .github/workflows/*",
             "verify": "63 testes Node",
             "url": "https://github.com/davizeiro12345678/jogomanager/actions"
+          },
+          {
+            "id": "SEC-13",
+            "sev": "P1",
+            "title": "Dependabot minimatch 11.0.10 + sincronização integral do bun.lock",
+            "area": "Supply Chain / CI",
+            "status": "Corrigido + Testado",
+            "desc": "Atualiza minimatch para 11.0.10 (>7d, GHSA-cf2h-pxjq-68xw / GHSA-c859-jr93-m5j4) e sincroniza bun.lock com websocket-driver 0.8.3 validado via bun@1.4.4 --frozen-lockfile.",
+            "files": "package.json, package-lock.json, bun.lock, scripts/qa/pr179-minimatch-security.test.mjs",
+            "verify": "pr179-minimatch-security + bun 1.4.4",
+            "url": "https://github.com/davizeiro12345678/jogomanager/pull/179"
+          },
+          {
+            "id": "SEC-14",
+            "sev": "P2",
+            "title": "Stack Workers: compatibility_date 2026-11-11, traces, waitUntil e secureResponse único",
+            "area": "Cloudflare Edge",
+            "status": "Corrigido + Testado",
+            "desc": "Habilita traces (5%) e logs em jogomanager-web, elimina dupla execução de secureResponse e envia cache.put de /api/public/football-assets via ctx.waitUntil.",
+            "files": "vite.config.ts, scripts/cloudflare-deploy.mjs, src/server.ts, src/start.ts, src/lib/official-assets-response.server.ts",
+            "verify": "75 Vitest + 27 Node + Workers Builds",
+            "url": "https://dash.cloudflare.com"
+          },
+          {
+            "id": "SEC-15",
+            "sev": "P2",
+            "title": "CodeQL 0 alertas: URL literal nos painéis HTML e erro genérico em sync-football",
+            "area": "CodeQL",
+            "status": "Corrigido + Testado",
+            "desc": "Allowlist estática de URLs literais quebra DOM taint em QA HTML e sync-football retorna erro genérico sem expor stack/mensagem interna no HTTP 500.",
+            "files": "docs/qa/pr179-*.html, src/routes/api/public/sync-football.ts, scripts/rapier-wasm-asset.ts",
+            "verify": "CodeQL CheckRun + Chrome E2E",
+            "url": "https://github.com/davizeiro12345678/jogomanager/pull/179"
+          },
+          {
+            "id": "SEC-16",
+            "sev": "P2",
+            "title": "UI Home responsiva: nav em linha única e ConsentBanner ancorado sem sobreposição",
+            "area": "UX / A11y",
+            "status": "Corrigido + Testado",
+            "desc": "Previne quebra em 2 linhas no header desktop (<=960px hamburger), ancora ConsentBanner à direita e eleva .public-reading-controls via --pfm-consent-height.",
+            "files": "src/components/home/home-first-paint.css, src/components/accessibility/accessibility.css, src/components/privacy/ConsentBanner.tsx",
+            "verify": "ConsentBanner.test.ts (18 testes) + Chrome audit",
+            "url": "https://github.com/davizeiro12345678/jogomanager/pull/179"
           }
         ],
         "benchmarks": [
@@ -1065,25 +1111,25 @@
             "title": "Windows 11 Local (RTX 4060)",
             "badge": "ATIVO",
             "sev": "P3",
-            "body": "Chrome Driving local via ANGLE/Vulkan 1.4.357 confirmou GPU hardware dedicada nos 7 cenários Match 3D, além da suíte Playwright E2E e build Nitro/Vite completo."
+            "body": "Chrome Driving local via ANGLE/Vulkan 1.4.357 confirmou GPU hardware dedicada nos 7 cenários Match 3D (Onda 2 até 144 fps) além de auditoria interativa em / , /partida-rapida, /guias e /regras."
           },
           {
             "title": "Cloudflare Workers Builds",
-            "badge": "DESBLOQUEADO NO CÓDIGO",
+            "badge": "VERDE EM 799287B0",
             "sev": "P1",
-            "body": "Builds anteriores de jogomanager-web e stadium-stewards falharam em bun install por websocket-driver 0.8.3 (<7 dias). Exceção cirúrgica adicionada ao bunfig.toml sem enfraquecer a quarentena."
+            "body": "Após exceção do websocket-driver 0.8.3 e sincronização do bun.lock, jogomanager-web (ce3c99c8) e stadium-stewards (6cb3e94d) concluíram com SUCCESS."
           },
           {
-            "title": "Ubuntu VPS (jm-fra-01) & Gateway",
-            "badge": "ACESSO RESTRITO",
-            "sev": "P2",
-            "body": "Sonda SSH única falhou verificação de host key (Host key verification failed) e trygateway.sh respondeu HTTP 401. Mantido modo estritamente read-only sem contornar credenciais."
+            "title": "Cloudflare Observability (Somente Leitura)",
+            "badge": "DIAGNOSTICADO",
+            "sev": "P1",
+            "body": "Telemetria apontou D1_ERROR: SQLITE_NOMEM e API 503 em stadium-stewards (mitigável pelo rollout round-index já existente), 503 intermitente em /api/health (wallTime 5-6,4s) e bloqueio ORB em /cdn-cgi/zaraz/s.js sob Access."
           },
           {
             "title": "GitHub PR #179 (Draft)",
             "badge": "PR DRAFT PRESERVADO",
             "sev": "P3",
-            "body": "Commits limpos em fast-forward sobre 88ccc9b7 em fix/audit-vps-ui-20261126, mantendo o PR em Draft sem merge nem deploy de produção."
+            "body": "Commits limpos em fast-forward sobre 88ccc9b7 em fix/audit-vps-ui-20261126, com external CodeQL SUCCESS e PR preservado em Draft sem merge nem deploy de produção."
           }
         ]
       }
