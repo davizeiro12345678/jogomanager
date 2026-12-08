@@ -183,6 +183,7 @@ self.addEventListener("activate", (event) => {
 });
 
 self.addEventListener("message", (event) => {
+  if (event.origin && event.origin !== self.location.origin) return;
   if (event.data?.type !== "CACHE_RESOURCES" || !Array.isArray(event.data.urls)) return;
   event.waitUntil(cacheProgressively(event.data.urls));
 });

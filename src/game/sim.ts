@@ -1864,8 +1864,9 @@ export class MatchSim {
       this.pressSurge[pressingSide] = Math.max(this.pressSurge[pressingSide], 1.6);
     }
     const legacyPower = Math.min(31, 10 + rawDist * 0.8);
+    const usesInternalBallIntegrator = this.ballPhysics === null;
     const groundPlan =
-      revisedPassing && !this.hasBallPhysicsAuthority()
+      revisedPassing && usesInternalBallIntegrator
         ? planGroundPass(rawDist, pitchCondition(this.weather).rollDrag, 6)
         : null;
     const power = groundPlan?.reachable && rawDist <= 22 ? groundPlan.power : legacyPower;

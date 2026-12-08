@@ -68,3 +68,54 @@ it("signals fallback when a worker cannot get a 2D context", async () => {
   (scope.onmessage as (message: { data: typeof input }) => void)({ data: input });
   expect(scope.postMessage).toHaveBeenCalledExactlyOnceWith(null);
 });
+
+it("rejects untrusted and foreign-origin messages while accepting same-origin and empty-origin messages", async () => {
+  const bitmap = { close: vi.fn() };
+  const make = vi.fn();
+  const worker = canvasRecorder();
+  vi.stubGlobal(
+    "OffscreenCanvas",
+    class {
+      constructor(w: number, h: number) {
+        make(w, h);
+      }
+      getContext() {
+        return worker.context;
+      }
+      transferToImageBitmap() {
+        return bitmap;
+      }
+    },
+  );
+  const scope: {
+    location?: { origin?: string };
+    onmessage: (event: Partial<MessageEvent<unknown>>) => void;
+    postMessage: ReturnType<typeof vi.fn>;
+  } = {
+    location: { origin: "https://jogomanager.com" },
+    onmessage: () => {},
+    postMessage: vi.fn(),
+  };
+  vi.stubGlobal("self", scope);
+  await import("./crowd-atlas.worker");
+
+  scope.onmessage({ data: input, origin: "https://evil.example", isTrusted: true });
+  scope.onmessage({ data: input, origin: "https://jogomanager.com", isTrusted: false });
+  scope.onmessage({ data: input, origin: "", isTrusted: false });
+  delete scope.location;
+  scope.onmessage({ data: input, origin: "https://jogomanager.com", isTrusted: true });
+  expect(make).not.toHaveBeenCalled();
+  expect(scope.postMessage).not.toHaveBeenCalled();
+
+  scope.location = { origin: "https://jogomanager.com" };
+  scope.onmessage({ data: null, origin: "https://jogomanager.com", isTrusted: true });
+  expect(scope.postMessage).toHaveBeenCalledExactlyOnceWith(null);
+  scope.postMessage.mockClear();
+
+  scope.onmessage({ data: input, origin: "", isTrusted: true });
+  scope.onmessage({ data: input, origin: "https://jogomanager.com", isTrusted: true });
+  expect(make).toHaveBeenCalledTimes(2);
+  expect(scope.postMessage).toHaveBeenCalledTimes(2);
+  expect(scope.postMessage).toHaveBeenNthCalledWith(1, bitmap, [bitmap]);
+  expect(scope.postMessage).toHaveBeenNthCalledWith(2, bitmap, [bitmap]);
+});

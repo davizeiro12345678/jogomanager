@@ -53,6 +53,29 @@
   "use strict";
   const data = JSON.parse(document.getElementById("ops-data").textContent);
   const $ = id => document.getElementById(id);
+  const ALLOWED_REFERENCE_HOSTS = new Set([
+    "github.com",
+    "jogomanager.com",
+    "www.jogomanager.com",
+    "trygateway.sh",
+    "dash.cloudflare.com",
+  ]);
+  function safeReferenceUrl(raw) {
+    try {
+      const parsed = new URL(String(raw));
+      if (
+        parsed.protocol !== "https:" ||
+        parsed.username ||
+        parsed.password ||
+        !ALLOWED_REFERENCE_HOSTS.has(parsed.hostname)
+      ) {
+        return "#";
+      }
+      return "https://" + parsed.host + parsed.pathname + parsed.search + parsed.hash;
+    } catch {
+      return "#";
+    }
+  }
   const tabs = [...document.querySelectorAll("[role=tab]")];
   const detail = $("ops-detail");
   $("pr-head").textContent = "HEAD " + data.sha.slice(0, 8);
@@ -103,7 +126,8 @@
       $("detail-evidence").textContent=f.detail;
       $("detail-impact").textContent=f.impact;
       $("detail-action").textContent=f.action;
-      $("detail-link").href=f.source;
+      $("detail-link").setAttribute("href", safeReferenceUrl(f.source));
+      $("detail-link").setAttribute("rel", "noopener noreferrer");
       detail.showModal();
     });actionCell.append(button);tr.append(actionCell);$("ops-rows").append(tr);rows.push({tr,f});
   }

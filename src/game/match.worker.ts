@@ -504,14 +504,16 @@ function admitMessage(message: unknown) {
  * Worker `message` events expose the sender origin. Only the document that
  * owns this worker may enqueue simulation commands: an event relayed from a
  * foreign origin is dropped before it can mutate match state. Environments
- * without a window origin (tests, workers without location) keep the previous
- * behaviour and are covered by the protocol validation below.
+ * with an empty sender origin (tests, dedicated workers) continue to be
+ * covered by the protocol validation below; non-empty sender origins require a
+ * matching non-empty worker location origin.
  */
 function isTrustedWorkerSender(event: MessageEvent<unknown>): boolean {
+  if (event.isTrusted === false) return false;
   const sender = (event as { origin?: unknown }).origin;
   if (typeof sender !== "string" || sender === "") return true;
   const scope = (self as unknown as { location?: { origin?: unknown } }).location?.origin;
-  return typeof scope !== "string" || scope === "" || sender === scope;
+  return typeof scope === "string" && scope !== "" && sender === scope;
 }
 
 self.onmessage = (event: MessageEvent<unknown>) => {

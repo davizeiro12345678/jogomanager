@@ -60,12 +60,24 @@ test(
       assert.match(dl.suggestedFilename(), /pr179.*\.json$/);
       await page.getByRole("tab", { name: /domínios/i }).click();
       await page.getByLabel("Rota observada").selectOption("/auth?from=pr179");
-      assert.match(await page.locator("#domain-source").innerText(), /www\.jogomanager\.com\/auth/);
-      assert.match(
-        await page.locator("#domain-current").innerText(),
-        /football-manager\.app\/auth/,
+      const assertDomainUrl = (raw, expectedOrigin) => {
+        const parsed = new URL(raw.trim());
+        assert.equal(parsed.origin, expectedOrigin);
+        assert.equal(parsed.pathname, "/auth");
+        assert.equal(parsed.searchParams.get("from"), "pr179");
+      };
+      assertDomainUrl(
+        await page.locator("#domain-source").innerText(),
+        "https://www.jogomanager.com",
       );
-      assert.match(await page.locator("#domain-expected").innerText(), /jogomanager\.com\/auth/);
+      assertDomainUrl(
+        await page.locator("#domain-current").innerText(),
+        "https://football-manager.app",
+      );
+      assertDomainUrl(
+        await page.locator("#domain-expected").innerText(),
+        "https://jogomanager.com",
+      );
       assert.match(await page.locator("#domain-verdict").innerText(), /divergência/i);
       await page.getByRole("tab", { name: /evidências/i }).click();
       assert.equal(
