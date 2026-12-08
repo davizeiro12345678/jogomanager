@@ -94,11 +94,16 @@ const projectConfig = defineConfig({
       ...{
         wrangler: {
           name: stagingBuild ? "jogomanager-web-staging" : "jogomanager-web",
-          compatibility_date: "2026-10-02",
+          compatibility_date: "2026-11-11",
           workers_dev: !stagingBuild,
           keep_vars: !stagingBuild,
           ...(stagingBuild ? { preview_urls: false, routes: [] } : {}),
-          observability: { enabled: true, redact_query_string: true },
+          observability: {
+            enabled: true,
+            redact_query_string: true,
+            logs: { enabled: true, head_sampling_rate: 1, invocation_logs: true },
+            traces: { enabled: true, head_sampling_rate: 0.05 },
+          },
           // Keep Worker Previews isolated from the production D1 database.
           ...(!stagingBuild
             ? {

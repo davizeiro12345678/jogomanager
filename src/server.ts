@@ -11,6 +11,21 @@ type ServerEntry = {
   fetch: (request: Request, env: unknown, ctx: unknown) => Promise<Response> | Response;
 };
 
+type SecuredResponseMeta = {
+  nonce: string | undefined;
+  viteDev: boolean;
+  env: unknown;
+};
+
+const SECURED_RESPONSES_KEY = Symbol.for("jogomanager.securedResponses");
+
+function getSecuredResponses(): WeakMap<Response, SecuredResponseMeta> {
+  const store = globalThis as typeof globalThis & {
+    [SECURED_RESPONSES_KEY]?: WeakMap<Response, SecuredResponseMeta>;
+  };
+  return (store[SECURED_RESPONSES_KEY] ??= new WeakMap());
+}
+
 let serverEntryPromise: Promise<ServerEntry> | undefined;
 
 async function getServerEntry(): Promise<ServerEntry> {
@@ -87,14 +102,27 @@ export default {
     const nonce = createCspNonce();
     const platform = resolveWorkerRuntimeContext(request, env, ctx);
     let verifiedRequest: Request | undefined;
-    const protect = (response: Response) =>
-      secureResponse(
+    const protect = (response: Response) => {
+      const store = getSecuredResponses();
+      const existing = store.get(response);
+      if (
+        existing &&
+        existing.nonce === nonce &&
+        existing.viteDev === false &&
+        existing.env === platform.env
+      ) {
+        return response;
+      }
+      const secured = secureResponse(
         response,
         verifiedRequest ?? new Request("https://jogomanager.invalid/", { method: "GET" }),
         nonce,
         false,
         platform.env,
       );
+      store.set(secured, { nonce, viteDev: false, env: platform.env });
+      return secured;
+    };
     try {
       // Rebuild from public fields: a cross-realm Request may not be cloneable.
       // Never trust a client-provided CSP nonce, or forwarded host/proto outside origin.
@@ -115,6 +143,15 @@ export default {
         init.duplex = "half";
       }
       verifiedRequest = new Request(request.url, init);
+      if (platform.env !== undefined || platform.ctx !== undefined) {
+        Object.defineProperty(verifiedRequest, "runtime", {
+          value: {
+            name: "cloudflare",
+            cloudflare: { env: platform.env, context: platform.ctx },
+          },
+          configurable: true,
+        });
+      }
       const edgeCache = createAnonymousEdgeHtmlCache(verifiedRequest, platform.env, platform.ctx);
       const redirect = publicPageRedirect(verifiedRequest);
       if (redirect) return measured(protect(redirect));
