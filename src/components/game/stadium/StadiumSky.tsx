@@ -10,8 +10,8 @@ export function SkyDome({ time, weather }: { time: TimeOfDay; weather: Weather }
   useEffect(() => retainSkyTexture(tex), [tex]);
   if (!tex) return null;
   return (
-    <mesh scale={[-1, 1, 1]} userData={{ census: "sky" }}>
-      <sphereGeometry args={[420, 48, 28]} />
+    <mesh scale={[-1, 1, 1]} renderOrder={1} userData={{ census: "sky" }}>
+      <sphereGeometry args={[420, 32, 16]} />
       <meshBasicMaterial map={tex} side={THREE.BackSide} depthWrite={false} fog={false} />
     </mesh>
   );

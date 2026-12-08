@@ -174,7 +174,18 @@ export function GrassChunks({
   }, [chunks, count, invalidate]);
   useEffect(() => () => geometry.dispose(), [geometry]);
   const elapsed = useRef(1);
+  const anyVisible = useRef(false);
   useFrame(({ camera }, dt) => {
+    const heightLimit = anyVisible.current ? 21 : 19;
+    if (density <= 0 || camera.position.y >= heightLimit) {
+      if (anyVisible.current) {
+        refs.current.forEach((mesh) => {
+          if (mesh) mesh.visible = false;
+        });
+        anyVisible.current = false;
+      }
+      return;
+    }
     elapsed.current += dt;
     if (elapsed.current < 0.2) return;
     elapsed.current = 0;
@@ -189,16 +200,17 @@ export function GrassChunks({
       closestDistances,
       distancesByChunk,
     );
+    let nextVisible = false;
     refs.current.forEach((mesh, index) => {
       if (!mesh) return;
       const distance = distancesByChunk[index]!;
       const previous = mesh.visible;
-      const lowCamera = camera.position.y < 19;
-      mesh.visible =
-        activeChunks[index] === 1 && density > 0 && lowCamera && distance < (previous ? 32 : 27);
+      mesh.visible = activeChunks[index] === 1 && distance < (previous ? 32 : 27);
+      nextVisible ||= mesh.visible;
       mesh.count =
         distance < 14 ? visibleCount : Math.round(visibleCount * (pressure >= 2 ? 0.18 : 0.34));
     });
+    anyVisible.current = nextVisible;
   });
   return (
     <group dispose={null} ref={censusRef("grass")}>

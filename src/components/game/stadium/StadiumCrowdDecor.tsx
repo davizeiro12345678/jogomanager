@@ -7,6 +7,7 @@ import { FIELD_X, FIELD_Z } from "@/game/sim-rules";
 import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
+import { StaticBatch } from "./StaticBatch";
 import { bannerTexture, mosaicTexture } from "./textures/tifo";
 
 /**
@@ -29,26 +30,28 @@ export function Banners({ color, alt, rings }: { color: string; alt: string; rin
   return (
     <group>
       {/* faixas presas na grade da primeira fila */}
-      {banners.map((t, i) =>
-        t ? (
-          <mesh key={`b${i}`} position={[(i - 1.5) * 26, 2.2, -(FIELD_Z + 6.4)]}>
-            <planeGeometry args={[18, 2.2]} />
-            <meshStandardMaterial map={t} roughness={0.92} side={THREE.DoubleSide} />
-          </mesh>
-        ) : null,
-      )}
-      {banners.map((t, i) =>
-        t ? (
-          <mesh
-            key={`bb${i}`}
-            position={[(i - 1.5) * 26, 2.2, FIELD_Z + 6.4]}
-            rotation={[0, Math.PI, 0]}
-          >
-            <planeGeometry args={[18, 2.2]} />
-            <meshStandardMaterial map={t} roughness={0.92} side={THREE.DoubleSide} />
-          </mesh>
-        ) : null,
-      )}
+      <StaticBatch immutable signature={`banners:${color}:${alt}`}>
+        {banners.map((t, i) =>
+          t ? (
+            <mesh key={`b${i}`} position={[(i - 1.5) * 26, 2.2, -(FIELD_Z + 6.4)]}>
+              <planeGeometry args={[18, 2.2]} />
+              <meshStandardMaterial map={t} roughness={0.92} side={THREE.DoubleSide} />
+            </mesh>
+          ) : null,
+        )}
+        {banners.map((t, i) =>
+          t ? (
+            <mesh
+              key={`bb${i}`}
+              position={[(i - 1.5) * 26, 2.2, FIELD_Z + 6.4]}
+              rotation={[0, Math.PI, 0]}
+            >
+              <planeGeometry args={[18, 2.2]} />
+              <meshStandardMaterial map={t} roughness={0.92} side={THREE.DoubleSide} />
+            </mesh>
+          ) : null,
+        )}
+      </StaticBatch>
       {/* mosaico atrás de cada gol, ocupando a altura do anel */}
       {mosaic
         ? [-1, 1].map((x) => (
@@ -203,7 +206,7 @@ export function CrowdBackdrop({
   return (
     <group renderOrder={1}>
       <mesh geometry={geometry}>
-        <meshBasicMaterial
+        <meshLambertMaterial
           map={texture}
           transparent
           opacity={1}
@@ -277,6 +280,7 @@ export function CrowdFlags({
       metalness: 0,
       vertexColors: true,
     });
+    value.customProgramCacheKey = () => `crowd-flags-v1:${webgl2 ? "wave" : "static"}`;
     if (webgl2)
       value.onBeforeCompile = (shader) => {
         shader.uniforms["uTime"] = uTime.current;
@@ -297,23 +301,25 @@ export function CrowdFlags({
       };
     return value;
   }, [webgl2]);
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    const mesh = ref.current;
+    return () => {
+      mesh?.dispose();
       geometry.dispose();
       material.dispose();
-    },
-    [geometry, material],
-  );
+    };
+  }, [geometry, material, count]);
   useEffect(() => {
     const mesh = ref.current;
     if (!mesh) return;
+    const tmpColor = new THREE.Color();
     flags.forEach((flag, index) => {
       dummy.position.set(...flag.pos);
       dummy.rotation.set(0, flag.rot, 0);
       dummy.scale.set(flag.s, flag.s, 1);
       dummy.updateMatrix();
       mesh.setMatrixAt(index, dummy.matrix);
-      mesh.setColorAt(index, new THREE.Color(flag.c));
+      mesh.setColorAt(index, tmpColor.set(flag.c));
     });
     mesh.count = flags.length;
     mesh.instanceMatrix.needsUpdate = true;

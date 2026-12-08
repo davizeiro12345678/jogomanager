@@ -1,10 +1,68 @@
+import { useLayoutEffect, useRef } from "react";
 import * as THREE from "three";
-import { FIELD_X, FIELD_Z } from "@/game/sim-rules";
 import type { TimeOfDay } from "@/game/matchday";
 import type { Quality } from "../Stadium3D";
+import { useDisposable } from "../useDisposable";
 import { FLOODLIGHT_RACK_HEIGHT, FLOODLIGHTS, floodlightsOn } from "./floodlight-layout";
 import { StaticBatch } from "./StaticBatch";
 import { lightGlowTexture } from "./textures/light-glow";
+
+function WetSpillInstances({
+  haloColor,
+  wet,
+  glowTexture,
+}: {
+  haloColor: string;
+  wet: number;
+  glowTexture: THREE.Texture | null;
+}) {
+  const meshRef = useRef<THREE.InstancedMesh>(null);
+  const { geometry, material } = useDisposable(
+    () => ({
+      geometry: new THREE.PlaneGeometry(26, 20),
+      material: new THREE.MeshBasicMaterial({
+        map: glowTexture,
+        color: haloColor,
+        transparent: true,
+        opacity: 0.035 * wet,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        toneMapped: false,
+      }),
+    }),
+    [glowTexture],
+  );
+
+  useLayoutEffect(() => {
+    material.color.set(haloColor);
+    material.opacity = 0.035 * wet;
+  }, [material, haloColor, wet]);
+
+  useLayoutEffect(() => {
+    const mesh = meshRef.current;
+    if (!mesh) return;
+    const dummy = new THREE.Object3D();
+    FLOODLIGHTS.forEach(({ target }, i) => {
+      dummy.position.set(target[0], 0.02, target[2]);
+      dummy.rotation.set(-Math.PI / 2, 0, 0);
+      dummy.updateMatrix();
+      mesh.setMatrixAt(i, dummy.matrix);
+    });
+    mesh.instanceMatrix.needsUpdate = true;
+    mesh.computeBoundingSphere();
+    return () => {
+      mesh.dispose();
+    };
+  }, []);
+
+  return (
+    <instancedMesh
+      ref={meshRef}
+      name="floodlight-wet-spill"
+      args={[geometry, material, FLOODLIGHTS.length]}
+    />
+  );
+}
 
 export function Floodlights({
   time,
@@ -19,105 +77,89 @@ export function Floodlights({
   const lampColor = time === "entardecer" ? "#ffe2c7" : "#e8f2ff";
   const haloColor = time === "entardecer" ? "#ffd1aa" : "#cfe3ff";
   const lamps = [-2.6, -0.9, 0.9, 2.6];
+  const wetStep = wet >= 0.5 ? Math.round(wet * 20) : 0;
+  const glowTexture = lightGlowTexture();
+
+  const shared = useDisposable(
+    () => ({
+      mastGeo: new THREE.CylinderGeometry(0.5, 0.9, 28, 8),
+      mastMat: new THREE.MeshStandardMaterial({
+        color: "#252c33",
+        roughness: 0.85,
+        metalness: 0.35,
+      }),
+      ringGeo: new THREE.TorusGeometry(0.85, 0.07, 4, 10),
+      ringMat: new THREE.MeshStandardMaterial({
+        color: "#39424b",
+        roughness: 0.8,
+        metalness: 0.4,
+      }),
+      rackGeo: new THREE.BoxGeometry(8.6, 3.6, 0.6),
+      lampGeo: new THREE.BoxGeometry(1.5, 1.3, 0.3),
+      lampMat: new THREE.MeshStandardMaterial({
+        color: "#f5f8ff",
+        emissive: on ? lampColor : "#2b3138",
+        emissiveIntensity: on ? (time === "entardecer" ? 2.8 : 3.6) : 0,
+        toneMapped: false,
+      }),
+      spriteMat: new THREE.SpriteMaterial({
+        map: glowTexture,
+        color: haloColor,
+        opacity: time === "entardecer" ? 0.14 : 0.18,
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        toneMapped: false,
+      }),
+    }),
+    [on, lampColor, haloColor, time, glowTexture],
+  );
+
   return (
-    <StaticBatch immutable signature={`floodlights:${time}:${quality}:${wet}`}>
+    <StaticBatch immutable signature={`floodlights:${time}:${quality}:${wetStep}`}>
       {FLOODLIGHTS.map(({ x, z, yaw }, i) => {
         return (
           <group key={i} position={[x, 0, z]} rotation={[0, yaw, 0]}>
             {/* mastro treliçado */}
-            <mesh position={[0, 14, 0]} castShadow>
-              <cylinderGeometry args={[0.5, 0.9, 28, 8]} />
-              <meshStandardMaterial color="#252c33" roughness={0.85} metalness={0.35} />
-            </mesh>
+            <mesh position={[0, 14, 0]} geometry={shared.mastGeo} material={shared.mastMat} />
             {[0, 1, 2, 3].map((k) => (
-              <mesh key={k} position={[0, 6 + k * 6, 0]}>
-                <torusGeometry args={[0.85, 0.07, 4, 10]} />
-                <meshStandardMaterial color="#39424b" roughness={0.8} metalness={0.4} />
-              </mesh>
+              <mesh
+                key={k}
+                position={[0, 6 + k * 6, 0]}
+                geometry={shared.ringGeo}
+                material={shared.ringMat}
+              />
             ))}
             {/* rack com lâmpadas individuais */}
-            <mesh position={[0, FLOODLIGHT_RACK_HEIGHT, 0]}>
-              <boxGeometry args={[8.6, 3.6, 0.6]} />
-              <meshStandardMaterial color="#39424b" roughness={0.8} metalness={0.4} />
-            </mesh>
+            <mesh
+              position={[0, FLOODLIGHT_RACK_HEIGHT, 0]}
+              geometry={shared.rackGeo}
+              material={shared.ringMat}
+            />
             {lamps.map((lx) =>
               [0.85, -0.85].map((ly) => (
-                <mesh key={`${lx}${ly}`} position={[lx, FLOODLIGHT_RACK_HEIGHT + ly, 0.45]}>
-                  <boxGeometry args={[1.5, 1.3, 0.3]} />
-                  <meshStandardMaterial
-                    color="#f5f8ff"
-                    emissive={on ? lampColor : "#2b3138"}
-                    emissiveIntensity={on ? (time === "entardecer" ? 2.8 : 3.6) : 0}
-                    toneMapped={false}
-                  />
-                </mesh>
+                <mesh
+                  key={`${lx}${ly}`}
+                  position={[lx, FLOODLIGHT_RACK_HEIGHT + ly, 0.45]}
+                  geometry={shared.lampGeo}
+                  material={shared.lampMat}
+                />
               )),
             )}
             {on && (
-              <>
-                {/* halo volumétrico curto, apenas em volta do rack */}
-                {quality === "alta" && (
-                  <mesh position={[0, 26, 0]} rotation={[Math.PI, 0, 0]}>
-                    <coneGeometry args={[5.5, 9, 14, 1, true]} />
-                    <meshBasicMaterial
-                      color={haloColor}
-                      transparent
-                      opacity={0.05}
-                      depthWrite={false}
-                      side={THREE.DoubleSide}
-                      blending={THREE.AdditiveBlending}
-                      toneMapped={false}
-                    />
-                  </mesh>
-                )}
-
-                <sprite position={[0, FLOODLIGHT_RACK_HEIGHT, 0]} scale={[30, 30, 1]}>
-                  <spriteMaterial
-                    map={lightGlowTexture()}
-                    color={haloColor}
-                    opacity={time === "entardecer" ? 0.14 : 0.18}
-                    transparent
-                    depthWrite={false}
-                    blending={THREE.AdditiveBlending}
-                    toneMapped={false}
-                  />
-                </sprite>
-                {quality === "alta" && (
-                  <pointLight
-                    position={[0, 28, 0]}
-                    intensity={time === "entardecer" ? 1250 : 1700}
-                    distance={230}
-                    color={lampColor}
-                  />
-                )}
-              </>
+              <sprite
+                position={[0, FLOODLIGHT_RACK_HEIGHT, 0]}
+                scale={[30, 30, 1]}
+                material={shared.spriteMat}
+              />
             )}
           </group>
         );
       })}
       {/* The spill fades at the edges and follows the illuminated patch of wet turf. */}
-      {on &&
-        quality === "alta" &&
-        wet >= 0.5 &&
-        FLOODLIGHTS.map(({ target }, i) => (
-          <mesh
-            key={`r${i}`}
-            name="floodlight-wet-spill"
-            rotation={[-Math.PI / 2, 0, 0]}
-            position={[target[0], 0.02, target[2]]}
-          >
-            <planeGeometry args={[26, 20]} />
-            <meshBasicMaterial
-              map={lightGlowTexture()}
-              color={haloColor}
-              transparent
-              opacity={0.035 * wet}
-              depthWrite={false}
-              blending={THREE.AdditiveBlending}
-              toneMapped={false}
-            />
-          </mesh>
-        ))}
+      {on && quality === "alta" && wet >= 0.5 && (
+        <WetSpillInstances haloColor={haloColor} wet={wet} glowTexture={glowTexture} />
+      )}
     </StaticBatch>
   );
 }

@@ -9,7 +9,7 @@
 // ============================================================================
 
 import { useFrame } from "@react-three/fiber";
-import { memo, useMemo, useRef } from "react";
+import { memo, useEffect, useMemo, useRef } from "react";
 import type React from "react";
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
@@ -293,11 +293,17 @@ export const BenchLife = memo(function BenchLife({
 }) {
   const homeColor = sim.home.primary;
   const awayColor = sim.away.primary;
-  const homeDugout = useMemo(() => dugoutGeometries("#2a313a", "#9fb6c9"), []);
-  const awayDugout = useMemo(() => dugoutGeometries("#2a313a", "#9fb6c9"), []);
+  const dugout = useMemo(() => dugoutGeometries("#2a313a", "#9fb6c9"), []);
   const cloth = useMemo(
     () => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }),
     [],
+  );
+  useEffect(
+    () => () => {
+      dugout.dispose();
+      cloth.dispose();
+    },
+    [dugout, cloth],
   );
   const count = quality === "alta" ? 7 : quality === "media" ? 4 : 0;
   const reserves = useMemo(() => {
@@ -316,10 +322,10 @@ export const BenchLife = memo(function BenchLife({
     <group ref={censusRef("props")} name="bench-life">
       <RigidActorBatch signature={`bench:${quality}:${homeColor}:${awayColor}`}>
         <group position={[0, 0, BENCH_Z]}>
-          <mesh geometry={homeDugout} material={cloth} />
+          <mesh geometry={dugout} material={cloth} />
         </group>
         <group position={[0, 0, -BENCH_Z]} rotation={[0, Math.PI, 0]}>
-          <mesh geometry={awayDugout} material={cloth} />
+          <mesh geometry={dugout} material={cloth} />
         </group>
         {reserves.slice(0, count).map((r, k) => (
           <group key={k}>

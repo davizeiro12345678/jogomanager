@@ -116,7 +116,7 @@ export const PlayerRig = memo(function PlayerRig({
   // shadow-map silhouettes stay in the isolated portrait studio; in broadcast
   // views they read as broad cool blotches across the pitch.
   const shadows = quality === "alta" && portrait && !isCoarsePointer();
-  const contactShadow = useMemo(softShadowTexture, []);
+  const contactShadow = useMemo(() => (portrait ? softShadowTexture() : null), [portrait]);
   const invalidate = useThree((state) => state.invalidate);
   // Demand-rendered studio previews still display newly loaded maps while
   // paused. Match playback needs no React updates for texture streaming.
@@ -283,22 +283,24 @@ export const PlayerRig = memo(function PlayerRig({
       }}
       position={[player.x, 0, player.z]}
     >
-      {/* sombra de contato */}
-      <mesh
-        ref={shadowRef}
-        visible={!portrait}
-        rotation={[-Math.PI / 2, 0, 0]}
-        position={[0, 0.015, 0]}
-      >
-        <circleGeometry args={[0.36, 16]} />
-        <meshBasicMaterial
-          map={contactShadow}
-          color="#000000"
-          transparent
-          opacity={0.3}
-          depthWrite={false}
-        />
-      </mesh>
+      {/* sombra de contato (em partida é desenhada em lote único por LowPlayers) */}
+      {portrait ? (
+        <mesh
+          ref={shadowRef}
+          visible={false}
+          rotation={[-Math.PI / 2, 0, 0]}
+          position={[0, 0.015, 0]}
+        >
+          <circleGeometry args={[0.36, 16]} />
+          <meshBasicMaterial
+            map={contactShadow}
+            color="#000000"
+            transparent
+            opacity={0.3}
+            depthWrite={false}
+          />
+        </mesh>
+      ) : null}
 
       {/*
         Esqueleto: um osso por junta, com o mesmo pivô e a mesma hierarquia dos

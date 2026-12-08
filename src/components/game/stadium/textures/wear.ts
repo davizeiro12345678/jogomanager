@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { OwnedTextureCache } from "@/game/owned-texture-cache";
 import { PITCH_WEAR_ZONES, pitchWearPixels } from "@/game/pitch-wear-layout";
 import { LINES_H, LINES_W } from "./lines";
 
@@ -76,10 +77,14 @@ function make() {
   return tex;
 }
 
-let cached: THREE.Texture | null | undefined;
+const cache = new OwnedTextureCache<string>(0);
 
 /** Session-shared atlas; no texture streaming or simulation dependencies beyond pitch dimensions. */
 export function pitchWearTexture() {
-  if (cached === undefined) cached = make();
-  return cached;
+  if (typeof document === "undefined") return null;
+  return cache.get("wear", make);
+}
+
+export function retainPitchWearTexture(texture: THREE.Texture | null) {
+  return cache.retain(texture);
 }

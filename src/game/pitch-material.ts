@@ -74,6 +74,7 @@ export function createPitchSurfaceMaterial(options: PitchSurfaceOptions) {
     },
     pitchShadeStrength: { value: broadcast?.shade.strength ?? 0 },
   };
+  material.userData["pitchUniforms"] = uniforms;
   material.customProgramCacheKey = () =>
     `match-pitch-layers-v10:${options.mergeLayers !== false}:${Boolean(wear)}:${Boolean(markings)}:${Boolean(options.microRoughness)}:${Boolean(broadcast)}`;
   if (options.mergeLayers !== false && (wear || markings || options.microRoughness || broadcast))
@@ -170,6 +171,10 @@ export function createPitchSurfaceMaterial(options: PitchSurfaceOptions) {
           float roofZ = smoothstep(-2.0, 2.0, groundXZ.y * pitchShade.w - pitchShade.y);
           outgoingLight *= mix(vec3(1.0), vec3(0.37, 0.54, 0.73),
             max(roofX, roofZ) * pitchShadeStrength);
+          // Subtle stadium-bowl perimeter AO near the touchlines and goal lines.
+          float bowlAx = smoothstep(pitchHalf.x - 6.0, pitchHalf.x, abs(groundXZ.x));
+          float bowlAz = smoothstep(pitchHalf.y - 6.0, pitchHalf.y, abs(groundXZ.y));
+          outgoingLight *= 1.0 - max(bowlAx, bowlAz) * 0.14;
           `
               : ""
           }

@@ -49,26 +49,56 @@ describe("stadium environment capture", () => {
   });
 
   it.each([
-    ["dia", "seco", "alta", 1, 384, "#8fbfe8", "#fff6e0", 1.62, 1.2, "#d5e3ef"],
-    ["dia", "molhado", "media", 1, 192, "#8fbfe8", "#fff6e0", 1.48, 1.2, "#d5e3ef"],
-    ["dia", "chuva", "alta", 0.75, 288, "#708895", "#e4edf3", 1.55, 1.2, "#d5e3ef"],
-    ["dia", "neve", "media", 0.5, 96, "#9aa8b4", "#e4edf3", 1.55, 1.2, "#d5e3ef"],
-    ["entardecer", "seco", "alta", 1, 384, "#4a3630", "#ffc79a", 1.45, 1.2, "#ff9b5c"],
-    ["entardecer", "molhado", "media", 1, 192, "#4a3630", "#ffc79a", 1.45, 1.2, "#ff9b5c"],
-    ["entardecer", "chuva", "alta", 1, 384, "#56616c", "#e4edf3", 1.55, 1.2, "#d5e3ef"],
-    ["entardecer", "neve", "media", 1, 192, "#56616c", "#e4edf3", 1.55, 1.2, "#d5e3ef"],
-    ["noite", "seco", "alta", 1, 384, "#060a10", "#e4ecff", 1.45, 2.4, "#d5e3ef"],
-    ["noite", "molhado", "media", 1, 192, "#060a10", "#e4ecff", 1.45, 2.4, "#d5e3ef"],
-    ["noite", "chuva", "alta", 1, 384, "#080f16", "#e4ecff", 1.58, 2.4, "#d5e3ef"],
-    ["noite", "neve", "media", 1, 192, "#080f16", "#e4ecff", 1.58, 2.4, "#d5e3ef"],
+    ["dia", "seco", "alta", 1, 256, "#8fbfe8", "#fff6e0", 1.44, "#243d2b", "#d5e3ef"],
+    ["dia", "molhado", "media", 1, 128, "#8fbfe8", "#fff6e0", 1.38, "#243d2b", "#d5e3ef"],
+    ["dia", "chuva", "alta", 0.75, 192, "#708895", "#e4edf3", 1.55, "#203027", "#d5e3ef"],
+    ["dia", "neve", "media", 0.5, 64, "#9aa8b4", "#e4edf3", 1.55, "#50636e", "#d5e3ef"],
+    ["entardecer", "seco", "alta", 1, 256, "#3c3a4c", "#ffbe85", 1.45, "#243d2b", "#ff9b5c"],
+    ["entardecer", "molhado", "media", 1, 128, "#3c3a4c", "#ffbe85", 1.45, "#243d2b", "#ff9b5c"],
+    ["entardecer", "chuva", "alta", 1, 256, "#56616c", "#e4edf3", 1.55, "#203027", "#d5e3ef"],
+    ["entardecer", "neve", "media", 1, 128, "#56616c", "#e4edf3", 1.55, "#50636e", "#d5e3ef"],
+    ["noite", "seco", "alta", 1, 256, "#050a14", "#eaf2ff", 1.05, "#08131a", "#d5e3ef"],
+    ["noite", "molhado", "media", 1, 128, "#050a14", "#eaf2ff", 1.05, "#08131a", "#d5e3ef"],
+    ["noite", "chuva", "alta", 1, 256, "#07101a", "#eaf2ff", 1.18, "#08131a", "#d5e3ef"],
+    ["noite", "neve", "media", 1, 128, "#07101a", "#eaf2ff", 1.18, "#182d3e", "#d5e3ef"],
   ] as const)(
     "preserves the %s/%s/%s lighting contract at texture scale %s",
-    (time, weather, quality, textureScale, resolution, sky, key, intensity, fill, rim) => {
+    (time, weather, quality, textureScale, resolution, sky, key, intensity, ground, rim) => {
       renderToStaticMarkup(
         createElement(StadiumEnvironment, { time, weather, quality, textureScale }),
       );
       expect(observed.environments).toEqual([{ resolution, frames: 1 }]);
       expect(observed.backgrounds).toEqual([{ attach: "background", args: [sky] }]);
+      const sideOrCorner =
+        time === "dia"
+          ? [
+              {
+                intensity: 1.2,
+                color: "#dceaff",
+                position: [-30, 14, 0],
+                "rotation-y": Math.PI / 2,
+                scale: [60, 8, 1],
+              },
+              {
+                intensity: 1.2,
+                color: "#dceaff",
+                position: [30, 14, 0],
+                "rotation-y": -Math.PI / 2,
+                scale: [60, 8, 1],
+              },
+            ]
+          : [
+              [-32, 18, -24],
+              [32, 18, -24],
+              [-32, 18, 24],
+              [32, 18, 24],
+            ].map((position) => ({
+              intensity: time === "noite" ? 6.0 : 3.2,
+              color: key,
+              position,
+              target: [0, 0, 0],
+              scale: [8, 4, 1],
+            }));
       expect(observed.lights).toEqual([
         {
           intensity,
@@ -77,21 +107,20 @@ describe("stadium environment capture", () => {
           rotation: [Math.PI / 2, 0, 0],
           scale: [60, 60, 1],
         },
+        ...sideOrCorner,
         {
-          intensity: fill,
-          color: "#dceaff",
-          position: [-30, 14, 0],
-          "rotation-y": Math.PI / 2,
+          intensity: time === "noite" ? 0.4 : 0.8,
+          color: rim,
+          position: [0, 6, -40],
           scale: [60, 8, 1],
         },
         {
-          intensity: fill,
-          color: "#dceaff",
-          position: [30, 14, 0],
-          "rotation-y": -Math.PI / 2,
-          scale: [60, 8, 1],
+          intensity: weather === "neve" ? 0.85 : 0.45,
+          color: ground,
+          position: [0, -18, 0],
+          rotation: [-Math.PI / 2, 0, 0],
+          scale: [120, 120, 1],
         },
-        { intensity: 0.8, color: rim, position: [0, 6, -40], scale: [60, 8, 1] },
       ]);
     },
   );

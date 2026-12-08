@@ -489,15 +489,7 @@ export function playerMaterials(
           sheenColor: new THREE.Color(shade(kit.socks, 0.45)),
         })
       : new THREE.MeshStandardMaterial({ color: kit.socks, roughness: 0.9 }),
-    trim: hi
-      ? new THREE.MeshPhysicalMaterial({
-          color: kit.detail,
-          roughness: 0.86,
-          sheen: 0.2,
-          sheenRoughness: 0.72,
-          sheenColor: new THREE.Color(shade(kit.detail, 0.35)),
-        })
-      : new THREE.MeshStandardMaterial({ color: kit.detail, roughness: 0.8 }),
+    trim: new THREE.MeshStandardMaterial({ color: kit.detail, roughness: hi ? 0.86 : 0.8 }),
     hair: hi
       ? new THREE.MeshPhysicalMaterial({
           color: look.hairColor,
@@ -520,8 +512,6 @@ export function playerMaterials(
           sheen: 0.08,
           sheenRoughness: 0.82,
           sheenColor: new THREE.Color(shade(look.hairColor, 0.55)),
-          anisotropy: 0.08,
-          anisotropyRotation: Math.PI / 2,
           specularIntensity: 0.08,
           envMapIntensity: 0.18,
         })
@@ -567,22 +557,18 @@ export function playerMaterials(
       normalMap: grain,
     }),
     // caneleira: casca rígida com trama de fibra, sempre mais lisa que o meião
-    shin: hi
-      ? new THREE.MeshPhysicalMaterial({
-          color: shade(kit.socks, 0.18),
-          roughness: 0.35,
-          normalMap: shinNormal,
-          roughnessMap: shinRough,
-          normalScale: new THREE.Vector2(0.7, 0.7),
-          clearcoat: 0.6,
-          clearcoatRoughness: 0.25,
-          metalness: 0.06,
-        })
-      : new THREE.MeshStandardMaterial({
-          color: shade(kit.socks, 0.18),
-          roughness: 0.5,
-          normalMap: shinNormal,
-        }),
+    shin: new THREE.MeshStandardMaterial({
+      color: shade(kit.socks, 0.18),
+      roughness: hi ? 0.35 : 0.5,
+      normalMap: shinNormal,
+      ...(hi
+        ? {
+            roughnessMap: shinRough,
+            normalScale: new THREE.Vector2(0.7, 0.7),
+            metalness: 0.06,
+          }
+        : {}),
+    }),
     glove: hi
       ? new THREE.MeshPhysicalMaterial({
           color: look.gloveColor,

@@ -40,11 +40,14 @@ const FRAGMENT = /* glsl */ `
     float h = clamp(0.5 - vLocal.y, 0.0, 1.0);
     float facing = abs(dot(normalize(vNormal), normalize(vView)));
     float softness = smoothstep(0.03, 0.86, facing);
+    float camFade = smoothstep(8.0, 26.0, length(vView));
     float start = smoothstep(0.012, 0.14, h);
-    float end = 1.0 - smoothstep(0.53, 1.0, h);
+    float end = 1.0 - smoothstep(0.28, 0.78, h);
     float shaft = 0.7 + 0.3 * sin(h * 3.14159265);
     float drift = 0.94 + 0.06 * sin(vPhase + h * 11.0 + uTime * 0.65 + vLocal.x * 3.0);
-    float opacity = 0.27 * softness * start * end * shaft * drift * uIntensity * uHaze;
+    float rackHalo = smoothstep(0.0, 0.035, h) * (1.0 - smoothstep(0.05, 0.22, h)) * 0.22;
+    float opacity = (0.13 * softness * start * end * shaft * drift + 0.045 * rackHalo * softness) *
+      camFade * uIntensity * uHaze;
     if (opacity < 0.001) discard;
     // AdditiveBlending already multiplies RGB by the output alpha.
     gl_FragColor = vec4(uColor, opacity);
@@ -84,7 +87,7 @@ export function createFloodlightBeams(color: string, haze: number) {
     turf.fromArray(target);
     axis.subVectors(lamp, turf);
     const height = axis.length();
-    const radius = 16 + i * 0.5;
+    const radius = 11.5 + i * 0.35;
     transform.position.addVectors(lamp, turf).multiplyScalar(0.5);
     transform.quaternion.setFromUnitVectors(up, axis.multiplyScalar(1 / height));
     transform.scale.set(radius, height, radius);

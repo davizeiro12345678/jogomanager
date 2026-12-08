@@ -1,10 +1,17 @@
 import { useFrame } from "@react-three/fiber";
-import { createElement, useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import type { MutableRefObject } from "react";
 import * as THREE from "three";
 import { softShadowTexture } from "./soft-shadow";
 import { locomotionSupport, refineAthleticMechanics } from "./player-athletic-mechanics";
-import { emptyPose, getClip, mixPose, selectClip, type ClipName } from "@/game/animation";
+import {
+  emptyPose,
+  getClip,
+  mixPose,
+  selectClip,
+  type ClipName,
+  type Pose,
+} from "@/game/animation";
 import { gaitPoseAt, locomotionWeight } from "@/game/gait-kinematics";
 import { airborneFactor, clampPoseAnatomy, solveGroundContact } from "@/game/ground-contact";
 import type { Kit } from "@/game/kits";
@@ -28,7 +35,7 @@ import {
 } from "@/game/player-instance-batch";
 import { censusRef } from "@/game/scene-census";
 import { placeRotatedInstanceJoint, placeScaledInstancePart } from "@/game/instance-transform";
-import type { SimView } from "@/game/sim";
+import type { SimPlayer, SimView } from "@/game/sim";
 import { visualMotionFor } from "@/game/visual-motion";
 import { footballSupportFor, refineFootballAction } from "@/game/football-action";
 import { refineAthletePosture, shoulderPose } from "@/game/athlete-posture";
@@ -56,11 +63,12 @@ type LowPlayersProps = {
   previewAt?: number | undefined;
   lookOverrides?: ReadonlyMap<string, PlayerLook> | undefined;
   previewClip?: ClipName | undefined;
+  lightPosition?: readonly [number, number, number] | undefined;
+  webgl2?: boolean;
 };
 const MAX_PLAYERS = 22;
 const SIDES = [1, -1] as const;
 const SOCK_BATCHES = ["socksLow", "socksMid", "socksHigh"] as const;
-const SOCK_TOP = { socksLow: 0.62, socksMid: 0.38, socksHigh: 0.15 } as const;
 const BODY_BATCHES = ["torso", "hips", "head", ...LOW_HAIR_FAMILIES, "neck", "shadow"] as const;
 const LIMB_BATCHES = [
   "arms",
@@ -74,6 +82,29 @@ const LIMB_BATCHES = [
 ] as const;
 const ALL_BATCHES = [...BODY_BATCHES, ...LIMB_BATCHES] as const;
 type Batch = (typeof BODY_BATCHES)[number] | (typeof LIMB_BATCHES)[number];
+const BODY_BATCH_SET = new Set<Batch>(BODY_BATCHES);
+const SKIN_BATCH_SET = new Set<Batch>([
+  "head",
+  "neck",
+  "arms",
+  "forearms",
+  "hands",
+  "thighs",
+  "shins",
+]);
+
+type CachedDistantPose = {
+  valid: boolean;
+  time: number;
+  pose: Pose;
+  rootY: number;
+  stanceSpread: number;
+  facingYaw: number;
+  leanX: number;
+  leanZ: number;
+  shift: number;
+  action: SimPlayer["action"];
+};
 
 /** Shared anatomy and movement, drawn as a small set of instanced surfaces. */
 export function LowPlayers({
@@ -90,14 +121,44 @@ export function LowPlayers({
   lookOverrides,
   previewClip,
   simplified = false,
+  lightPosition,
+  webgl2 = true,
 }: LowPlayersProps) {
   const refs = useRef<Partial<Record<Batch, THREE.InstancedMesh>>>({});
   const palettes = useRef<Partial<Record<Batch, PlayerInstancePalette>>>({});
   const painted = useRef(false);
   const sampled = useRef<number | undefined>(undefined);
-  useLayoutEffect(() => {
-    painted.current = false;
-  }, [sim.players, lookOverrides]);
+  const meshRefs = useMemo(
+    () =>
+      Object.fromEntries(
+        ALL_BATCHES.map((name) => [
+          name,
+          (mesh: THREE.InstancedMesh | null) => {
+            const previous = refs.current[name];
+            if (previous && previous !== mesh) previous.dispose();
+            if (mesh) refs.current[name] = mesh;
+            else delete refs.current[name];
+          },
+        ]),
+      ) as Record<Batch, (mesh: THREE.InstancedMesh | null) => void>,
+    [],
+  );
+  const poseCacheRef = useRef<CachedDistantPose[]>(
+    Array.from({ length: MAX_PLAYERS }, () => ({
+      valid: false,
+      time: -Infinity,
+      pose: emptyPose(),
+      rootY: 0,
+      stanceSpread: 0,
+      facingYaw: 0,
+      leanX: 0,
+      leanZ: 0,
+      shift: 0,
+      action: null,
+    })),
+  );
+  const shortsSlotOwner = useRef(new Int8Array(MAX_PLAYERS).fill(-1));
+  const torsoSlotOwner = useRef(new Int8Array(MAX_PLAYERS).fill(-1));
   const looks = useMemo(
     () =>
       sim.players.map(
@@ -121,6 +182,38 @@ export function LowPlayers({
     [sim.players],
   );
   const geometries = useMemo(() => createLowPlayerGeometries(simplified), [simplified]);
+  const shadowTexture = useMemo(softShadowTexture, []);
+  const materials = useMemo(() => {
+    const shadow = new THREE.MeshBasicMaterial({
+      map: shadowTexture,
+      color: "#050806",
+      transparent: true,
+      opacity: 0.42,
+      depthWrite: false,
+    });
+    const torso = new THREE.MeshStandardMaterial({
+      color: "white",
+      roughness: 0.85,
+      envMapIntensity: 0.7,
+    });
+    if (webgl2) applyLowKitShader(torso);
+    const boots = new THREE.MeshStandardMaterial({
+      color: "white",
+      roughness: 0.35,
+      envMapIntensity: 0.7,
+    });
+    const skin = new THREE.MeshStandardMaterial({
+      color: "white",
+      roughness: 0.82,
+      envMapIntensity: 0.7,
+    });
+    const cloth = new THREE.MeshStandardMaterial({
+      color: "white",
+      roughness: 0.85,
+      envMapIntensity: 0.7,
+    });
+    return { shadow, torso, boots, skin, cloth };
+  }, [shadowTexture, webgl2]);
   const kitSource = useMemo(() => new Float32Array(MAX_PLAYERS * 4), []);
   const kitAttribute = useMemo(() => {
     const attribute = new THREE.InstancedBufferAttribute(new Float32Array(MAX_PLAYERS * 4), 4);
@@ -162,13 +255,20 @@ export function LowPlayers({
     }),
     [],
   );
+  useLayoutEffect(() => {
+    painted.current = false;
+    for (const entry of poseCacheRef.current) entry.valid = false;
+    shortsSlotOwner.current.fill(-1);
+    torsoSlotOwner.current.fill(-1);
+  }, [sim.players, lookOverrides, geometries, materials]);
   useEffect(
     () => () => {
       shortsAnimator.dispose();
       torsoAnimator.dispose();
       Object.values(geometries).forEach((geometry) => geometry.dispose());
+      Object.values(materials).forEach((material) => material.dispose());
     },
-    [geometries, shortsAnimator, torsoAnimator],
+    [geometries, materials, shortsAnimator, torsoAnimator],
   );
   useEffect(() => {
     const color = new THREE.Color();
@@ -212,7 +312,17 @@ export function LowPlayers({
       mesh.frustumCulled = false;
     }
     painted.current = false;
-  }, [sim.players, looks, homeKit, awayKit, homeGkKit, awayGkKit, kitSource, geometries]);
+  }, [
+    sim.players,
+    looks,
+    homeKit,
+    awayKit,
+    homeGkKit,
+    awayGkKit,
+    kitSource,
+    geometries,
+    materials,
+  ]);
   useFrame(({ clock, camera }, rawDt) => {
     // A model mounted while paused still needs its first set of matrices.
     if (paused && painted.current && sampled.current === previewAt) return;
@@ -280,149 +390,206 @@ export function LowPlayers({
       placeScaledInstancePart(part, parent, x, y, z, sx, sy, sz);
       commit(batch, i);
     };
+    const keyX = lightPosition?.[0] ?? 52;
+    const keyZ = lightPosition?.[2] ?? 68;
+    const keyLen = Math.hypot(keyX, keyZ) || 1;
+    const shadowOffsetX = (-keyX / keyLen) * 0.14;
+    const shadowOffsetZ = (-keyZ / keyLen) * 0.14;
+
     for (let index = 0; index < Math.min(sim.players.length, MAX_PLAYERS); index++) {
       const player = sim.players[index]!;
-      if (excluded?.has(player.id) || player.sentOff) continue;
-      const p = proportions[index]!;
-      const shape = shapes[index]!;
-      const look = looks[index]!;
+      if (player.sentOff) continue;
       const goalPresentation = goalPresentationFor(
         player,
         goalFocus?.current ?? null,
         goalPulse?.current ?? 0,
       );
+      const rootX = goalPresentation?.rootX ?? player.x;
+      const rootZ = goalPresentation?.rootZ ?? player.z;
       // Cull before clip evaluation, contact IK, morphs and matrix uploads.
       // The padded whole-body sphere includes jumps and goal choreography.
-      visibility.bounds.center.set(
-        goalPresentation?.rootX ?? player.x,
-        1,
-        goalPresentation?.rootZ ?? player.z,
-      );
+      visibility.bounds.center.set(rootX, 1, rootZ);
       if (simplified && !visibility.frustum.intersectsSphere(visibility.bounds)) continue;
-      const action = goalPresentation?.action ?? player.action;
-      const ballDistance = Math.hypot(sim.ball.x - player.x, sim.ball.z - player.z);
-      const motion = visualMotionFor(
-        sim,
-        player,
-        sim.ball,
-        look.seed,
-        p.thigh + p.shin,
-        clock.elapsedTime,
-        sim.possession !== player.side && ballDistance < 12,
-      );
-      const speed = motion.speed;
-      const clip =
-        previewClip ??
-        selectClip({
-          isGK: player.pos === "GK",
-          action,
-          actionT: goalPresentation ? 1 - goalPresentation.progress : player.actionT,
-          actionDur: goalPresentation ? 1 : player.actionDur,
-          ...(goalPresentation ? { actionSeed: goalPresentation.actionSeed } : {}),
-          speed,
-          hasBall: sim.ball.holder === player.id,
-          ballDist: ballDistance,
-          stamina: player.stamina,
-          defending: sim.possession !== player.side,
-          stopped: speed < 0.35,
-          seed: look.seed % 97,
-          time: sim.time,
-        });
-      const u =
-        previewAt ??
-        goalPresentation?.progress ??
-        (action && player.actionDur > 0
-          ? Math.max(0, Math.min(1, 1 - player.actionT / player.actionDur))
-          : (clock.elapsedTime % 1.4) / 1.4);
-      const authored = getClip(clip)({
-        t:
-          previewAt !== undefined
-            ? previewAt * (player.actionDur || 1.4)
-            : goalPresentation
-              ? goalPresentation.progress * GOAL_PRESENTATION_SECONDS
-              : clock.elapsedTime,
-        u,
-        speed,
-        stride: Math.min(1, speed / 7),
-        seed: look.seed % 97,
-      });
-      const gaitWeight = locomotionWeight(speed, action, clip);
-      if (gaitWeight > 0)
-        mixPose(
-          authored,
-          gaitPoseAt(motion.phase, speed, p, gaitBuffer.current, {
-            forward: motion.forward,
-            lateral: motion.lateral,
-            turnRate: motion.turnRate,
-            stamina: player.stamina,
-            hasBall: sim.ball.holder === player.id,
-            style: look.seed,
-          }).pose,
-          gaitWeight,
-          authored,
-        );
-      const actionContext = visual?.actionContexts[index];
-      const usedFoot = actionContext?.action ? actionContext.usedFoot : dominantFeet[index]!;
-      refineFootballAction(authored, action, u, p, usedFoot);
-      refineAthletePosture(authored, {
-        time: clock.elapsedTime,
-        phase: motion.phase,
-        speed,
-        seed: look.seed % 97,
-        stamina: player.stamina,
-        accelerationLean: motion.accelerationLean,
-        turnRate: motion.turnRate,
-        hasAction: Boolean(action),
-        defending: sim.possession !== player.side,
-      });
-      refineAthleticMechanics(authored, motion, gaitWeight, sim.possession !== player.side);
-      const pose = clampPoseAnatomy(
-        poseBlenders[index]!.sample(clampPoseAnatomy(authored), dt, {
-          clip,
-          action,
-          progress: u,
-          instant: paused || previewAt !== undefined,
-        }),
-      );
-      const actionSupport = footballSupportFor(action, u, p.hipW, usedFoot);
-      const shift =
-        Math.max(-1, Math.min(1, pose.legRPitch - pose.legLPitch)) *
-          0.045 *
-          Math.min(1, speed / 4) +
-        actionSupport.shiftX;
-      const ground = solveGroundContact({
-        P: p,
-        pose,
-        hipShiftX: shift,
-        hipRollOffset: shift * 1.2,
-        leanX: motion.leanX,
-        leanZ: motion.leanZ,
-        airborne: airborneFactor(clip, pose.hipY),
-        previousRootY: rootY.current[index] ?? 0,
-        dt: previewAt !== undefined ? 1 : dt,
-        plantedFoot: actionSupport.plantedFoot,
-        gaitSupport: locomotionSupport(motion.phase, speed, gaitWeight),
-        bodyContact: actionSupport.bodyContact,
-      });
-      rootY.current[index] = ground.rootY;
-      pose.ankleL += ground.ankleLFix;
-      pose.ankleR += ground.ankleRFix;
-      clampPoseAnatomy(pose);
-      position.set(
-        goalPresentation?.rootX ?? player.x,
-        ground.rootY,
-        goalPresentation?.rootZ ?? player.z,
-      );
-      scale.set(1, 1, 1);
-      let facingYaw = motion.yaw;
-      if (goalPresentation?.facingYaw !== undefined) {
-        const delta = Math.atan2(
-          Math.sin(goalPresentation.facingYaw - motion.yaw),
-          Math.cos(goalPresentation.facingYaw - motion.yaw),
-        );
-        facingYaw += delta * goalPresentation.facingWeight;
+      if (excluded?.has(player.id)) {
+        const yaw = Math.hypot(player.vx, player.vz) > 0.2 ? Math.atan2(player.vx, player.vz) : 0;
+        position.set(rootX + shadowOffsetX, 0.012, rootZ + shadowOffsetZ);
+        quaternion.setFromEuler(euler.set(-Math.PI / 2, 0, -yaw));
+        scale.set(0.34, 0.44, 1);
+        part.compose(position, quaternion, scale);
+        commit("shadow", index);
+        continue;
       }
-      quaternion.setFromEuler(euler.set(motion.leanX, facingYaw, motion.leanZ, "YXZ"));
+
+      const p = proportions[index]!;
+      const shape = shapes[index]!;
+      const look = looks[index]!;
+      const poseCache = poseCacheRef.current[index]!;
+      const dxCam = rootX - camera.position.x;
+      const dyCam = 1 - camera.position.y;
+      const dzCam = rootZ - camera.position.z;
+      const isFar = dxCam * dxCam + dyCam * dyCam + dzCam * dzCam > 1600;
+      const due =
+        !isFar ||
+        previewAt !== undefined ||
+        paused ||
+        !poseCache.valid ||
+        clock.elapsedTime - poseCache.time >= 1 / 30;
+
+      let pose: Pose;
+      let resolvedRootY: number;
+      let stanceSpread: number;
+      let facingYaw: number;
+      let leanX: number;
+      let leanZ: number;
+      let shift: number;
+      let action: SimPlayer["action"];
+
+      if (due) {
+        action = goalPresentation?.action ?? player.action;
+        const ballDistance = Math.hypot(sim.ball.x - player.x, sim.ball.z - player.z);
+        const motion = visualMotionFor(
+          sim,
+          player,
+          sim.ball,
+          look.seed,
+          p.thigh + p.shin,
+          clock.elapsedTime,
+          sim.possession !== player.side && ballDistance < 12,
+        );
+        const speed = motion.speed;
+        const clip =
+          previewClip ??
+          selectClip({
+            isGK: player.pos === "GK",
+            action,
+            actionT: goalPresentation ? 1 - goalPresentation.progress : player.actionT,
+            actionDur: goalPresentation ? 1 : player.actionDur,
+            ...(goalPresentation ? { actionSeed: goalPresentation.actionSeed } : {}),
+            speed,
+            hasBall: sim.ball.holder === player.id,
+            ballDist: ballDistance,
+            stamina: player.stamina,
+            defending: sim.possession !== player.side,
+            stopped: speed < 0.35,
+            seed: look.seed % 97,
+            time: sim.time,
+          });
+        const u =
+          previewAt ??
+          goalPresentation?.progress ??
+          (action && player.actionDur > 0
+            ? Math.max(0, Math.min(1, 1 - player.actionT / player.actionDur))
+            : (clock.elapsedTime % 1.4) / 1.4);
+        const authored = getClip(clip)({
+          t:
+            previewAt !== undefined
+              ? previewAt * (player.actionDur || 1.4)
+              : goalPresentation
+                ? goalPresentation.progress * GOAL_PRESENTATION_SECONDS
+                : clock.elapsedTime,
+          u,
+          speed,
+          stride: Math.min(1, speed / 7),
+          seed: look.seed % 97,
+        });
+        const gaitWeight = locomotionWeight(speed, action, clip);
+        if (gaitWeight > 0)
+          mixPose(
+            authored,
+            gaitPoseAt(motion.phase, speed, p, gaitBuffer.current, {
+              forward: motion.forward,
+              lateral: motion.lateral,
+              turnRate: motion.turnRate,
+              stamina: player.stamina,
+              hasBall: sim.ball.holder === player.id,
+              style: look.seed,
+            }).pose,
+            gaitWeight,
+            authored,
+          );
+        const actionContext = visual?.actionContexts[index];
+        const usedFoot = actionContext?.action ? actionContext.usedFoot : dominantFeet[index]!;
+        refineFootballAction(authored, action, u, p, usedFoot);
+        refineAthletePosture(authored, {
+          time: clock.elapsedTime,
+          phase: motion.phase,
+          speed,
+          seed: look.seed % 97,
+          stamina: player.stamina,
+          accelerationLean: motion.accelerationLean,
+          turnRate: motion.turnRate,
+          hasAction: Boolean(action),
+          defending: sim.possession !== player.side,
+        });
+        refineAthleticMechanics(authored, motion, gaitWeight, sim.possession !== player.side);
+        pose = clampPoseAnatomy(
+          poseBlenders[index]!.sample(clampPoseAnatomy(authored), dt, {
+            clip,
+            action,
+            progress: u,
+            instant: paused || previewAt !== undefined,
+          }),
+        );
+        const actionSupport = footballSupportFor(action, u, p.hipW, usedFoot);
+        shift =
+          Math.max(-1, Math.min(1, pose.legRPitch - pose.legLPitch)) *
+            0.045 *
+            Math.min(1, speed / 4) +
+          actionSupport.shiftX;
+        const ground = solveGroundContact({
+          P: p,
+          pose,
+          hipShiftX: shift,
+          hipRollOffset: shift * 1.2,
+          leanX: motion.leanX,
+          leanZ: motion.leanZ,
+          airborne: airborneFactor(clip, pose.hipY),
+          previousRootY: rootY.current[index] ?? 0,
+          dt: previewAt !== undefined ? 1 : dt,
+          plantedFoot: actionSupport.plantedFoot,
+          gaitSupport: locomotionSupport(motion.phase, speed, gaitWeight),
+          bodyContact: actionSupport.bodyContact,
+        });
+        rootY.current[index] = ground.rootY;
+        pose.ankleL += ground.ankleLFix;
+        pose.ankleR += ground.ankleRFix;
+        clampPoseAnatomy(pose);
+        facingYaw = motion.yaw;
+        if (goalPresentation?.facingYaw !== undefined) {
+          const delta = Math.atan2(
+            Math.sin(goalPresentation.facingYaw - motion.yaw),
+            Math.cos(goalPresentation.facingYaw - motion.yaw),
+          );
+          facingYaw += delta * goalPresentation.facingWeight;
+        }
+        resolvedRootY = ground.rootY;
+        stanceSpread = ground.stanceSpread;
+        leanX = motion.leanX;
+        leanZ = motion.leanZ;
+        Object.assign(poseCache.pose, pose);
+        poseCache.rootY = resolvedRootY;
+        poseCache.stanceSpread = stanceSpread;
+        poseCache.facingYaw = facingYaw;
+        poseCache.leanX = leanX;
+        poseCache.leanZ = leanZ;
+        poseCache.shift = shift;
+        poseCache.action = action;
+        poseCache.time = clock.elapsedTime;
+        poseCache.valid = true;
+      } else {
+        pose = poseCache.pose;
+        resolvedRootY = poseCache.rootY;
+        stanceSpread = poseCache.stanceSpread;
+        facingYaw = poseCache.facingYaw;
+        leanX = poseCache.leanX;
+        leanZ = poseCache.leanZ;
+        shift = poseCache.shift;
+        action = poseCache.action;
+      }
+
+      position.set(rootX, resolvedRootY, rootZ);
+      scale.set(1, 1, 1);
+      quaternion.setFromEuler(euler.set(leanX, facingYaw, leanZ, "YXZ"));
       root.compose(position, quaternion, scale);
       joint(
         hips,
@@ -436,15 +603,13 @@ export function LowPlayers({
       );
       draw("hips", index, hips, 0, 0, 0, p.hipW, p.hipH, p.chestD / 0.47);
       const shortsMesh = meshes.hips;
-      if (shortsMesh && shortsMesh.count > 0)
-        shortsAnimator.update(
-          shortsMesh,
-          shortsMesh.count - 1,
-          pose,
-          p.hipW,
-          p.hipH,
-          p.chestD / 0.47,
-        );
+      if (shortsMesh && shortsMesh.count > 0) {
+        const shortsSlot = shortsMesh.count - 1;
+        if (due || shortsSlotOwner.current[shortsSlot] !== index || !shortsMesh.morphTexture) {
+          shortsAnimator.update(shortsMesh, shortsSlot, pose, p.hipW, p.hipH, p.chestD / 0.47);
+          shortsSlotOwner.current[shortsSlot] = index;
+        }
+      }
       joint(
         spine,
         hips,
@@ -467,17 +632,22 @@ export function LowPlayers({
         shape.torsoDepth,
       );
       const torsoMesh = meshes.torso;
-      if (torsoMesh && torsoMesh.count > 0)
-        torsoAnimator.update(
-          torsoMesh,
-          torsoMesh.count - 1,
-          pose.chest + p.posture,
-          -pose.hipYaw * 0.6,
-          p.spineLen - (shape.torsoCenterY - p.hipY - p.hipH * 0.5),
-          shape.torsoWidth,
-          shape.torsoHeight,
-          shape.torsoDepth,
-        );
+      if (torsoMesh && torsoMesh.count > 0) {
+        const torsoSlot = torsoMesh.count - 1;
+        if (due || torsoSlotOwner.current[torsoSlot] !== index || !torsoMesh.morphTexture) {
+          torsoAnimator.update(
+            torsoMesh,
+            torsoSlot,
+            pose.chest + p.posture,
+            -pose.hipYaw * 0.6,
+            p.spineLen - (shape.torsoCenterY - p.hipY - p.hipH * 0.5),
+            shape.torsoWidth,
+            shape.torsoHeight,
+            shape.torsoDepth,
+          );
+          torsoSlotOwner.current[torsoSlot] = index;
+        }
+      }
       joint(chest, spine, 0, p.spineLen, 0, pose.chest + p.posture, -pose.hipYaw * 0.6);
       joint(neck, chest, 0, p.chestLen, 0, pose.headPitch, pose.headYaw);
       draw("neck", index, neck, 0, p.neckLen * 0.5, 0, p.neckR * 2, p.neckLen * 1.15, p.neckR * 2);
@@ -573,9 +743,9 @@ export function LowPlayers({
         joint(ankle, shin, 0, -p.shin, 0, left ? pose.ankleL : pose.ankleR);
         draw("boots", i, ankle, 0, 0, 0, p.footH * 2, p.footH * 2, p.footLen);
       }
-      position.set(goalPresentation?.rootX ?? player.x, 0.012, goalPresentation?.rootZ ?? player.z);
+      position.set(rootX + shadowOffsetX, 0.012, rootZ + shadowOffsetZ);
       quaternion.setFromEuler(euler.set(-Math.PI / 2, 0, -facingYaw));
-      scale.set(0.29 + ground.stanceSpread * 0.09, 0.39 + ground.stanceSpread * 0.16, 1);
+      scale.set(0.29 + stanceSpread * 0.09, 0.39 + stanceSpread * 0.16, 1);
       part.compose(position, quaternion, scale);
       commit("shadow", index);
     }
@@ -583,6 +753,7 @@ export function LowPlayers({
       const mesh = meshes[batch];
       if (!mesh) continue;
       if (mesh.count > 0) {
+        mesh.instanceMatrix.clearUpdateRanges();
         mesh.instanceMatrix.addUpdateRange(0, mesh.count * 16);
         mesh.instanceMatrix.needsUpdate = true;
       }
@@ -591,50 +762,30 @@ export function LowPlayers({
   });
   return (
     <group ref={censusRef("playerLow")}>
-      {ALL_BATCHES.map((name) => (
-        <instancedMesh
-          key={name}
-          visible={false}
-          count={0}
-          ref={(mesh) => {
-            if (mesh) refs.current[name] = mesh;
-            else delete refs.current[name];
-          }}
-          args={[
-            undefined,
-            undefined,
-            BODY_BATCHES.includes(name as (typeof BODY_BATCHES)[number])
-              ? MAX_PLAYERS
-              : MAX_PLAYERS * 2,
-          ]}
-          frustumCulled={false}
-          renderOrder={name === "shadow" ? 1 : 0}
-        >
-          {name === "shadow" ? (
-            <meshBasicMaterial
-              map={softShadowTexture()}
-              color="#050806"
-              transparent
-              opacity={0.32}
-              depthWrite={false}
-            />
-          ) : (
-            <meshStandardMaterial
-              color="white"
-              roughness={
-                name === "boots"
-                  ? 0.35
-                  : ["head", "neck", "arms", "forearms", "hands", "thighs", "shins"].includes(name)
-                    ? 0.82
-                    : 0.85
-              }
-              envMapIntensity={0.7}
-              {...(name === "torso" ? { onUpdate: applyLowKitShader } : {})}
-            />
-          )}
-          {createElement("primitive", { object: geometries[name], attach: "geometry" })}
-        </instancedMesh>
-      ))}
+      {ALL_BATCHES.map((name) => {
+        const material =
+          name === "shadow"
+            ? materials.shadow
+            : name === "torso"
+              ? materials.torso
+              : name === "boots"
+                ? materials.boots
+                : SKIN_BATCH_SET.has(name)
+                  ? materials.skin
+                  : materials.cloth;
+        const maxCount = BODY_BATCH_SET.has(name) ? MAX_PLAYERS : MAX_PLAYERS * 2;
+        return (
+          <instancedMesh
+            key={name}
+            visible={false}
+            count={0}
+            ref={meshRefs[name]}
+            args={[geometries[name], material, maxCount]}
+            frustumCulled={false}
+            renderOrder={name === "shadow" ? 1 : 0}
+          />
+        );
+      })}
     </group>
   );
 }

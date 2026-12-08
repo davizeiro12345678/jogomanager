@@ -1,4 +1,4 @@
-import { useMemo, useRef } from "react";
+import { useMemo, useRef, type RefObject } from "react";
 import { useFrame } from "@react-three/fiber";
 import {
   EffectComposer,
@@ -21,6 +21,19 @@ import type { GradeMoment, GradeTime, GradeWeather } from "@/game/graphics/grade
 import { HdrSanitize } from "@/components/game/postfx/HdrSanitize";
 
 export type { PostMoment, PostQuality, PostTime };
+
+function FocusTargetSync({
+  depthRef,
+  focusTarget,
+}: {
+  depthRef: RefObject<DepthOfFieldEffect | null>;
+  focusTarget: THREE.Vector3;
+}) {
+  useFrame(() => {
+    if (depthRef.current?.target) depthRef.current.target.copy(focusTarget);
+  });
+  return null;
+}
 
 /**
  * Pós-processamento estilo transmissão de TV.
@@ -64,9 +77,6 @@ export function PostFX({
   const p = useMemo(() => postPreset(quality, m, time, intensity), [quality, m, time, intensity]);
   const ab = useMemo(() => new THREE.Vector2(p.aberration, p.aberration * 1.4), [p.aberration]);
   const depth = useRef<DepthOfFieldEffect>(null);
-  useFrame(() => {
-    if (focusTarget && depth.current?.target) depth.current.target.copy(focusTarget);
-  });
 
   if (quality === "baixa") return null;
 
@@ -77,12 +87,21 @@ export function PostFX({
         <Bloom
           levels={5}
           intensity={Math.max(0.04, p.bloom * 0.55)}
-          luminanceThreshold={0.92}
-          luminanceSmoothing={0.18}
+          luminanceThreshold={p.bloomThreshold}
+          luminanceSmoothing={0.16}
           mipmapBlur
         />
-        <HueSaturation saturation={p.saturation * 1.25} hue={p.hue} />
-        <BrightnessContrast brightness={p.brightness + 0.012} contrast={p.contrast * 1.2} />
+        {grading ? <></> : <HueSaturation saturation={p.saturation * 1.25} hue={p.hue} />}
+        {grading ? (
+          <></>
+        ) : (
+          <BrightnessContrast brightness={p.brightness + 0.012} contrast={p.contrast * 1.2} />
+        )}
+        {grading ? (
+          <GradeLut time={grading.time} weather={grading.weather} moment={grading.moment} />
+        ) : (
+          <></>
+        )}
         <Vignette offset={0.3} darkness={p.vignette * 0.7} />
         {antialias ? <SMAA /> : <></>}
       </EffectComposer>
@@ -92,67 +111,74 @@ export function PostFX({
   const cinema = cinematic || m !== "match";
 
   return (
-    <EffectComposer
-      // Sem trocar a key por momento: remontar o compositor piscava a tela.
-      key="alta"
-      // N8AO reconstructs its normals from depth; the remaining lens effects
-      // also use depth/color. An unused NormalPass redrew the complete scene.
-      enableNormalPass={false}
-      multisampling={0}
-      resolutionScale={cinema ? 0.9 : 0.8}
-    >
-      {cinema ? (
-        <N8AO
-          color="#0b1016"
-          aoRadius={0.6}
-          distanceFalloff={0.85}
-          intensity={1.55 * (time === "noite" ? 1.1 : 1)}
-          halfRes
-          screenSpaceRadius={false}
+    <>
+      {p.dof > 0 && focusTarget ? (
+        <FocusTargetSync depthRef={depth} focusTarget={focusTarget} />
+      ) : null}
+      <EffectComposer
+        // Sem trocar a key por momento: remontar o compositor piscava a tela.
+        key="alta"
+        // N8AO reconstructs its normals from depth; the remaining lens effects
+        // also use depth/color. An unused NormalPass redrew the complete scene.
+        enableNormalPass={false}
+        multisampling={0}
+        resolutionScale={cinema ? 0.9 : 0.88}
+      >
+        {cinema ? (
+          <N8AO
+            color="#0b1016"
+            aoRadius={0.6}
+            distanceFalloff={0.85}
+            intensity={1.55 * (time === "noite" ? 1.1 : 1)}
+            aoSamples={8}
+            denoiseSamples={4}
+            halfRes
+            screenSpaceRadius={false}
+          />
+        ) : (
+          <></>
+        )}
+        {p.dof > 0 ? (
+          <DepthOfField
+            ref={depth}
+            {...(focusTarget
+              ? { target: focusTarget, worldFocusRange: 2.4 }
+              : {
+                  focusDistance: m === "drama" ? 0.012 : 0.02,
+                  focalLength: m === "drama" ? 0.05 : 0.08,
+                })}
+            bokehScale={focusTarget ? Math.min(1.2, p.dof) : p.dof}
+          />
+        ) : (
+          <></>
+        )}
+        <HdrSanitize />
+        <Bloom
+          levels={cinema ? 6 : 5}
+          intensity={Math.max(0.05, p.bloom)}
+          luminanceThreshold={Math.max(0.82, p.bloomThreshold)}
+          luminanceSmoothing={0.16}
+          radius={0.72}
+          mipmapBlur
         />
-      ) : (
-        <></>
-      )}
-      {p.dof > 0 ? (
-        <DepthOfField
-          ref={depth}
-          {...(focusTarget
-            ? { target: focusTarget, worldFocusRange: 2.4 }
-            : {
-                focusDistance: m === "drama" ? 0.012 : 0.02,
-                focalLength: m === "drama" ? 0.05 : 0.08,
-              })}
-          bokehScale={focusTarget ? Math.min(1.2, p.dof) : p.dof}
-        />
-      ) : (
-        <></>
-      )}
-      <HdrSanitize />
-      <Bloom
-        levels={cinema ? 8 : 5}
-        intensity={Math.max(0.05, p.bloom)}
-        luminanceThreshold={Math.max(0.82, p.bloomThreshold)}
-        luminanceSmoothing={0.22}
-        radius={0.72}
-        mipmapBlur
-      />
-      {cinema ? (
-        <ChromaticAberration offset={ab} radialModulation modulationOffset={0.35} />
-      ) : (
-        <></>
-      )}
-      {grading ? <></> : <HueSaturation saturation={p.saturation} hue={p.hue} />}
-      {grading ? <></> : <BrightnessContrast brightness={p.brightness} contrast={p.contrast} />}
-      {cinema ? <Noise opacity={p.grain} blendFunction={BlendFunction.OVERLAY} /> : <></>}
-      {/* Uma LUT 3D substitui brilho/contraste/saturação/temperatura de uma vez */}
-      {grading ? (
-        <GradeLut time={grading.time} weather={grading.weather} moment={grading.moment} />
-      ) : (
-        <></>
-      )}
-      <Vignette offset={cinema ? 0.15 : 0.26} darkness={p.vignette} />
-      {/* O renderer já aplica ACES; uma segunda curva aqui esmagava médios e realces. */}
-      {antialias ? <SMAA /> : <></>}
-    </EffectComposer>
+        {cinema ? (
+          <ChromaticAberration offset={ab} radialModulation modulationOffset={0.35} />
+        ) : (
+          <></>
+        )}
+        {grading ? <></> : <HueSaturation saturation={p.saturation} hue={p.hue} />}
+        {grading ? <></> : <BrightnessContrast brightness={p.brightness} contrast={p.contrast} />}
+        {cinema ? <Noise opacity={p.grain} blendFunction={BlendFunction.OVERLAY} /> : <></>}
+        {/* Uma LUT 3D substitui brilho/contraste/saturação/temperatura de uma vez */}
+        {grading ? (
+          <GradeLut time={grading.time} weather={grading.weather} moment={grading.moment} />
+        ) : (
+          <></>
+        )}
+        <Vignette offset={cinema ? 0.15 : 0.26} darkness={p.vignette} />
+        {/* O renderer já aplica ACES; uma segunda curva aqui esmagava médios e realces. */}
+        {antialias ? <SMAA /> : <></>}
+      </EffectComposer>
+    </>
   );
 }

@@ -1,19 +1,18 @@
 import { AdaptiveEvents } from "@react-three/drei";
-import { useFrame } from "@react-three/fiber";
-import { useMemo, useRef, useState } from "react";
+import { useFrame, useThree } from "@react-three/fiber";
+import { useEffect, useMemo, useRef, useState } from "react";
+import * as THREE from "three";
 import { FrameProbe } from "../LazyFrameProbe";
 import { useQualityPressure, useRuntimeSceneBudget } from "../runtime-budget-context";
 import { MatchPlayers } from "../players/MatchPlayers";
 import { PostFX } from "../post/LazyPostFX";
 import type { GpuBackend } from "../renderer";
 import { StadiumProps } from "./Props";
-import { StaticBatch } from "./StaticBatch";
 import { StadiumEnvironment } from "./StadiumEnvironment";
 import { Ball } from "./StadiumBall";
 import { Stands } from "./StadiumStructure";
 import { Pitch } from "./StadiumTurf";
 import { Weather as WeatherParticles } from "./StadiumWeather";
-import { presentationBall } from "./stadium-ball";
 import { AdBoards } from "./StadiumAds";
 import { Floodlights } from "./StadiumFloodlights";
 import { Scoreboard } from "./StadiumScoreboard";
@@ -66,17 +65,30 @@ export function StadiumScene({
   measurementKey?: string;
   suspended?: boolean;
 }) {
-  useFrame(() => {
-    const interpolated = sim as SimView & { renderTick?: (now?: number) => void };
-    interpolated.renderTick?.();
-  });
   const time = look.time;
   const fixtureKey = stadiumFixtureKey(sim.home.clubId, sim.away.clubId);
   const pressure = useQualityPressure();
   const budget = useRuntimeSceneBudget();
+  const gl = useThree((state) => state.gl);
   // O pós-processamento atual roda em WebGL2; no caminho WebGPU a imagem sai
   // direto do renderizador (tone mapping e exposição continuam ativos).
   const postOn = useVisual().postFx && backend === "webgl2";
+
+  useEffect(() => {
+    const renderer = gl as unknown as {
+      toneMappingExposure?: number;
+      capabilities?: { getMaxAnisotropy?: () => number };
+    };
+    renderer.toneMappingExposure = time === "dia" ? 0.9 : time === "entardecer" ? 1.0 : 1.1;
+    const maxAniso = renderer.capabilities?.getMaxAnisotropy?.() ?? 16;
+    THREE.Texture.DEFAULT_ANISOTROPY = Math.min(
+      Math.max(
+        1,
+        Math.round((quality === "alta" ? 16 : quality === "media" ? 8 : 4) * budget.textureScale),
+      ),
+      maxAniso,
+    );
+  }, [gl, time, quality, budget.textureScale]);
 
   const goalPulse = useRef(0);
   const lastGoals = useRef(sim.stats.home.goals + sim.stats.away.goals);
@@ -86,6 +98,8 @@ export function StadiumScene({
   const momentRef = useRef<"match" | "replay" | "drama">("match");
 
   useFrame((_, dt) => {
+    const interpolated = sim as SimView & { renderTick?: (now?: number) => void };
+    interpolated.renderTick?.();
     const total = sim.stats.home.goals + sim.stats.away.goals;
     if (total !== lastGoals.current) {
       lastGoals.current = total;
@@ -119,7 +133,6 @@ export function StadiumScene({
   const lighting = matchLighting(time, look.weather, quality === "baixa");
   const sunColor = lighting.keyColor;
   const shadowResolution = shadowMapSizeFor(quality, pressure);
-  const visualBall = presentationBall(sim);
 
   return (
     <>
@@ -188,11 +201,6 @@ export function StadiumScene({
             : "#d5e3ef"
         }
       />
-      <directionalLight
-        position={[0, 14, 52]}
-        intensity={time === "noite" ? 0.24 : 0.2}
-        color={time === "entardecer" ? "#ffd2a8" : "#cfe6ff"}
-      />
 
       <SkyDome time={time} weather={look.weather} />
       <Pitch
@@ -203,14 +211,11 @@ export function StadiumScene({
         lightVector={lighting.keyPosition}
         standRings={budget.propRings}
         shadeStrength={
-          (shadows && budget.shadows) ||
-          time === "noite" ||
-          look.weather === "chuva" ||
-          look.weather === "neve"
+          time === "noite" || look.weather === "chuva" || look.weather === "neve"
             ? 0
             : time === "entardecer"
-              ? 0.48
-              : 0.36
+              ? 0.44
+              : 0.32
         }
         webgl2={backend === "webgl2"}
       />
@@ -239,36 +244,29 @@ export function StadiumScene({
         webgl2={backend === "webgl2"}
         fixtureKey={fixtureKey}
       />
-      {/* Batch only fixed scenery. Players, ball, officials, weather and
-          reactions retain their existing independent animation ownership. */}
-      <StaticBatch
-        enabled={quality !== "alta"}
-        bucket="static"
-        shadows={budget.shadows}
-        signature={`fixed:${quality}:${time}:${budget.stage}:${sim.home.primary}:${sim.away.primary}:${supporters?.occupancy}`}
-      >
-        <Floodlights time={time} quality={quality} wet={look.wet} />
-        <Stands
-          sim={sim}
-          homeColor={sim.home.primary}
-          awayColor={sim.away.primary}
-          quality={quality}
-          goalPulse={goalPulse}
-          night={time !== "dia"}
-          supporters={supporters}
-          webgl2={backend === "webgl2"}
-        />
-        {/* O que a arquibancada faz em cada lance: gol, chance, falta, protesto */}
-        <StadiumProps
-          rings={budget.propRings}
-          quality={quality}
-          homeColor={sim.home.primary}
-          awayColor={sim.away.primary}
-          sim={sim}
-        />
-        <Scoreboard sim={sim} replay={replay} goalPulse={goalPulse} />
-        <SidelineLife goalPulse={goalPulse} fixtureKey={fixtureKey} />
-      </StaticBatch>
+      {/* Static subtrees use their own immutable StaticBatch boundaries so
+          dynamic crowds, flags, scoreboard and sideline flashes are never scanned. */}
+      <Floodlights time={time} quality={quality} wet={look.wet} />
+      <Stands
+        sim={sim}
+        homeColor={sim.home.primary}
+        awayColor={sim.away.primary}
+        quality={quality}
+        goalPulse={goalPulse}
+        night={time !== "dia"}
+        supporters={supporters}
+        webgl2={backend === "webgl2"}
+      />
+      {/* O que a arquibancada faz em cada lance: gol, chance, falta, protesto */}
+      <StadiumProps
+        rings={budget.propRings}
+        quality={quality}
+        homeColor={sim.home.primary}
+        awayColor={sim.away.primary}
+        sim={sim}
+      />
+      <Scoreboard sim={sim} replay={replay} goalPulse={goalPulse} />
+      <SidelineLife goalPulse={goalPulse} fixtureKey={fixtureKey} />
       <CrowdReaction
         sim={sim}
         quality={quality}
@@ -277,7 +275,7 @@ export function StadiumScene({
         supporters={supporters}
         fixtureKey={fixtureKey}
       />
-      <AmbientLife time={time} />
+      {quality !== "baixa" ? <AmbientLife time={time} /> : null}
       <Ball sim={sim} quality={quality} hiVis={look.hiVisBall} wet={look.wet} />
       <MatchSurfaceProvider
         sim={sim}
@@ -295,6 +293,8 @@ export function StadiumScene({
           mode={mode}
           replay={replay}
           budget={budget}
+          lightPosition={lighting.keyPosition}
+          webgl2={backend === "webgl2"}
         />
       </MatchSurfaceProvider>
       <GoalFx

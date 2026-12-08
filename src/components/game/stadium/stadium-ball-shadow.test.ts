@@ -3,7 +3,7 @@ import { ballHorizontalBlend, ballShadowAppearance } from "./stadium-ball";
 
 describe("visual ball contact shadow", () => {
   it("keeps the shadow compact and legible at ground contact", () => {
-    expect(ballShadowAppearance(0.12)).toEqual({ scale: 1, opacity: 0.34 });
+    expect(ballShadowAppearance(0.12)).toEqual({ scale: 1, opacity: 0.42 });
     expect(ballShadowAppearance(0)).toEqual(ballShadowAppearance(0.12));
   });
 
@@ -28,7 +28,7 @@ describe("visual ball contact shadow", () => {
       expect(visual.scale).toBeGreaterThanOrEqual(1);
       expect(visual.scale).toBeLessThanOrEqual(3.1);
       expect(visual.opacity).toBeGreaterThanOrEqual(0);
-      expect(visual.opacity).toBeLessThanOrEqual(0.34);
+      expect(visual.opacity).toBeLessThanOrEqual(0.42);
     }
   });
 });

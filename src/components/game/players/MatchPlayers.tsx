@@ -33,6 +33,8 @@ export function MatchPlayers({
   mode,
   replay,
   budget,
+  lightPosition,
+  webgl2 = true,
 }: {
   sim: SimView;
   homeKit: Kit;
@@ -43,6 +45,8 @@ export function MatchPlayers({
   mode: CameraMode;
   replay: boolean;
   budget: Pick<RuntimeSceneBudget, "heroPlayers" | "replayHeroPlayers" | "tier" | "maxDrawCalls">;
+  lightPosition?: readonly [number, number, number] | undefined;
+  webgl2?: boolean;
 }) {
   const [near, setNear] = useState<ReadonlySet<string>>(new Set());
   const [dense, setDense] = useState<ReadonlySet<string>>(new Set());
@@ -109,7 +113,7 @@ export function MatchPlayers({
   // histerese para subir heróis: só aumenta depois de 3 amostras seguidas
   const headroom = useRef(0);
 
-  useFrame(({ camera, scene }, dt) => {
+  useFrame(({ camera, scene, gl }, dt) => {
     // Let the instanced team complete one draw before mounting detailed rigs.
     if (!firstDraw.current) {
       firstDraw.current = true;
@@ -124,7 +128,10 @@ export function MatchPlayers({
         const maxDraws = budget.maxDrawCalls;
         // Renderer counters can be reset by post-processing or FrameProbe.
         // Measure actual non-player surfaces instead of treating zero as headroom.
-        const otherDraws = countNonHeroDraws(scene);
+        const shadowsActive =
+          (gl as { shadowMap?: { enabled?: boolean } } | undefined)?.shadowMap?.enabled ??
+          quality === "alta";
+        const otherDraws = countNonHeroDraws(scene, shadowsActive);
         // A detailed rig is optional; its athlete remains in LowPlayers when
         // there is no room. A forced minimum defeated the measured ceiling.
         const wanted = allocateHeroes(maxDraws, otherDraws, base).count;
@@ -248,6 +255,8 @@ export function MatchPlayers({
         goalFocus={goalFocus}
         excluded={DetailedRig ? near : NO_DETAILED_RIGS}
         simplified
+        lightPosition={lightPosition}
+        webgl2={webgl2}
       />
       {DetailedRig &&
         sim.players

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { FIELD_X, FIELD_Z } from "@/game/sim-rules";
@@ -171,10 +171,30 @@ export function Goal({ side, quality, sim }: { side: number; quality: Quality; s
   );
 }
 
+const CORNER_POSITIONS: ReadonlyArray<readonly [number, number]> = [
+  [FIELD_X, FIELD_Z],
+  [FIELD_X, -FIELD_Z],
+  [-FIELD_X, FIELD_Z],
+  [-FIELD_X, -FIELD_Z],
+];
+
 export function CornerFlags({ sim, webgl2 }: { sim: SimView; webgl2: boolean }) {
-  const ref = useRef<THREE.Group>(null);
+  const polesRef = useRef<THREE.InstancedMesh>(null);
+  const clothsRef = useRef<THREE.InstancedMesh>(null);
   const uTime = useRef({ value: 0 });
   const uAmp = useRef({ value: 0.16 });
+  const dummy = useMemo(() => new THREE.Object3D(), []);
+  const poleGeometry = useMemo(() => {
+    const g = new THREE.CylinderGeometry(0.05, 0.05, 1.5, 6);
+    g.translate(0, 0.75, 0);
+    return g;
+  }, []);
+  const clothGeometry = useMemo(() => {
+    const g = new THREE.PlaneGeometry(0.55, 0.35, 8, 3);
+    g.translate(0.28, 1.32, 0);
+    return g;
+  }, []);
+  const poleMaterial = useMemo(() => new THREE.MeshStandardMaterial({ color: "#f5f5f5" }), []);
   // tecido compartilhado: ondula no vértice, com fase pela posição no mundo
   // (cada escanteio tremula diferente) e amplitude crescendo para a ponta
   const cloth = useMemo(() => {
@@ -183,6 +203,7 @@ export function CornerFlags({ sim, webgl2 }: { sim: SimView; webgl2: boolean }) 
       side: THREE.DoubleSide,
       roughness: 0.8,
     });
+    m.customProgramCacheKey = () => `corner-flags-instanced-v1:${webgl2 ? "wave" : "static"}`;
     if (webgl2)
       m.onBeforeCompile = (shader) => {
         shader.uniforms["uTime"] = uTime.current;
@@ -195,44 +216,77 @@ export function CornerFlags({ sim, webgl2 }: { sim: SimView; webgl2: boolean }) 
           .replace(
             "#include <begin_vertex>",
             `#include <begin_vertex>
-           float cphase = modelMatrix[3].x * 0.5 + modelMatrix[3].z * 0.5;
-           transformed.z += sin(uTime * 6.0 + cphase + position.x * 8.0) * uAmp * (position.x + 0.275);`,
+           float cphase = instanceMatrix[3].x * 0.5 + instanceMatrix[3].z * 0.5;
+           transformed.z += sin(uTime * 6.0 + cphase + (position.x - 0.005) * 8.0) * uAmp * (position.x - 0.005);`,
           );
       };
     return m;
   }, [webgl2]);
-  useEffect(() => () => cloth.dispose(), [cloth]);
+  useLayoutEffect(() => {
+    const poles = polesRef.current;
+    const cloths = clothsRef.current;
+    if (!poles || !cloths) return;
+    poles.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    cloths.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    CORNER_POSITIONS.forEach(([x, z], i) => {
+      dummy.position.set(x, 0, z);
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.set(1, 1, 1);
+      dummy.updateMatrix();
+      poles.setMatrixAt(i, dummy.matrix);
+      cloths.setMatrixAt(i, dummy.matrix);
+    });
+    poles.instanceMatrix.needsUpdate = true;
+    cloths.instanceMatrix.needsUpdate = true;
+    poles.computeBoundingSphere();
+    cloths.computeBoundingSphere();
+    return () => {
+      poles.dispose();
+      cloths.dispose();
+    };
+  }, [dummy, webgl2]);
+  useEffect(
+    () => () => {
+      poleGeometry.dispose();
+      clothGeometry.dispose();
+      poleMaterial.dispose();
+      cloth.dispose();
+    },
+    [poleGeometry, clothGeometry, poleMaterial, cloth],
+  );
   useFrame(({ clock }) => {
     uTime.current.value = clock.elapsedTime;
     const gust =
       0.75 + 0.25 * Math.sin(clock.elapsedTime * 0.9) + 0.12 * Math.sin(clock.elapsedTime * 2.7);
     const wind = sim.wind?.strength01 ?? 0.25;
     uAmp.current.value = (0.015 + wind * 0.2) * gust;
-    const g = ref.current;
-    if (!g) return;
-    g.children.forEach((c, i) => {
-      c.rotation.y = Math.atan2(-(sim.wind?.z ?? 0.55), sim.wind?.x ?? 0.83);
-      c.rotation.z = Math.sin(clock.elapsedTime * 2.4 + i) * wind * 0.035;
-    });
+    const poles = polesRef.current;
+    const cloths = clothsRef.current;
+    if (!poles || !cloths) return;
+    const yaw = Math.atan2(-(sim.wind?.z ?? 0.55), sim.wind?.x ?? 0.83);
+    for (let i = 0; i < CORNER_POSITIONS.length; i++) {
+      const [x, z] = CORNER_POSITIONS[i]!;
+      dummy.position.set(x, 0, z);
+      dummy.rotation.set(0, yaw, Math.sin(clock.elapsedTime * 2.4 + i) * wind * 0.035);
+      dummy.updateMatrix();
+      poles.setMatrixAt(i, dummy.matrix);
+      cloths.setMatrixAt(i, dummy.matrix);
+    }
+    poles.instanceMatrix.needsUpdate = true;
+    cloths.instanceMatrix.needsUpdate = true;
   });
   return (
-    <group ref={ref}>
-      {[
-        [1, 1],
-        [1, -1],
-        [-1, 1],
-        [-1, -1],
-      ].map(([sx, sz], i) => (
-        <group key={i} position={[sx! * FIELD_X, 0, sz! * FIELD_Z]}>
-          <mesh position={[0, 0.75, 0]}>
-            <cylinderGeometry args={[0.05, 0.05, 1.5, 6]} />
-            <meshStandardMaterial color="#f5f5f5" />
-          </mesh>
-          <mesh position={[0.28, 1.32, 0]} material={cloth}>
-            <planeGeometry args={[0.55, 0.35, 8, 3]} />
-          </mesh>
-        </group>
-      ))}
+    <group>
+      <instancedMesh
+        ref={polesRef}
+        args={[poleGeometry, poleMaterial, CORNER_POSITIONS.length]}
+        frustumCulled={false}
+      />
+      <instancedMesh
+        ref={clothsRef}
+        args={[clothGeometry, cloth, CORNER_POSITIONS.length]}
+        frustumCulled={false}
+      />
     </group>
   );
 }

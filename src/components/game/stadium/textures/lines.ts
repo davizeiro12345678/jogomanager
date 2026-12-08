@@ -1,6 +1,7 @@
 import * as THREE from "three";
 
 import { pitchCornerArc } from "@/game/pitch-markings-layout";
+import { OwnedTextureCache } from "@/game/owned-texture-cache";
 import { FIELD_X, FIELD_Z } from "@/game/sim-rules";
 
 /**
@@ -152,9 +153,13 @@ function build() {
   return tex;
 }
 
-let _lines: THREE.Texture | null | undefined;
+const cache = new OwnedTextureCache<string>(0);
 
 export function pitchLinesTexture() {
-  if (_lines === undefined) _lines = build();
-  return _lines;
+  if (typeof document === "undefined") return null;
+  return cache.get("lines", build);
+}
+
+export function retainPitchLinesTexture(texture: THREE.Texture | null) {
+  return cache.retain(texture);
 }

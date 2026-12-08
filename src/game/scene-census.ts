@@ -97,8 +97,12 @@ function isCensusBucket(value: unknown): value is CensusBucket {
 /** Hot LOD budgeting needs draw counts, not a texture/geometry inventory.
  * Create once per scene consumer; its traversal reads no material or buffers.
  * Count empty instances exactly as censusScene does to preserve the budget. */
-export function createNonHeroDrawCounter(): (scene: THREE.Object3D) => number {
+export function createNonHeroDrawCounter(): (
+  scene: THREE.Object3D,
+  shadowsActive?: boolean,
+) => number {
   let draws = 0;
+  let countShadows = true;
   const visit = (object: THREE.Object3D, inherited: CensusBucket): void => {
     if (!object.visible) return;
     const own = object.userData["census"];
@@ -113,12 +117,13 @@ export function createNonHeroDrawCounter(): (scene: THREE.Object3D) => number {
       bucket !== "player" &&
       (renderable.isMesh || renderable.isPoints || renderable.isLine || renderable.isSprite)
     ) {
-      draws += object.castShadow ? 2 : 1;
+      draws += countShadows && object.castShadow ? 2 : 1;
     }
     for (const child of object.children) visit(child, bucket);
   };
-  return (scene) => {
+  return (scene, shadowsActive = true) => {
     draws = 0;
+    countShadows = shadowsActive;
     visit(scene, "other");
     return draws;
   };

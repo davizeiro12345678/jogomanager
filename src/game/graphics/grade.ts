@@ -47,49 +47,49 @@ const NEUTRAL: [number, number, number] = [1, 1, 1];
 const BY_TIME: Record<GradeTime, GradeRecipe> = {
   dia: {
     exposure: 1.0,
-    contrast: 1.06,
+    contrast: 1.09,
     saturation: 1.05,
     shadowTint: [0.96, 0.98, 1.06],
     highlightTint: [1.02, 1.01, 0.98],
     temperature: -0.04,
     tint: 0,
-    lift: 0.012,
+    lift: 0.004,
   },
   entardecer: {
     exposure: 1.02,
-    contrast: 1.12,
+    contrast: 1.14,
     saturation: 1.12,
     shadowTint: [0.94, 0.97, 1.12],
     highlightTint: [1.1, 1.0, 0.86],
     temperature: 0.22,
     tint: 0.01,
-    lift: 0.018,
+    lift: 0.006,
   },
   noite: {
     exposure: 1.04,
-    contrast: 1.14,
-    saturation: 1.08,
+    contrast: 1.18,
+    saturation: 1.1,
     shadowTint: [0.92, 0.96, 1.14],
     highlightTint: [1.06, 1.02, 0.94],
     temperature: 0.08,
     tint: 0,
-    lift: 0.022,
+    lift: 0.005,
   },
 };
 
 /** Ajuste por clima, somado em cima do horário. */
 const BY_WEATHER: Record<GradeWeather, Partial<GradeRecipe>> = {
   limpo: {},
-  nublado: { saturation: 0.94, contrast: 0.96, temperature: -0.04, lift: 0.014 },
-  chuva: { saturation: 0.9, contrast: 1.04, temperature: -0.1, lift: 0.02, exposure: 1.02 },
-  neve: { saturation: 0.86, contrast: 0.94, temperature: -0.06, lift: 0.028, exposure: 1.03 },
+  nublado: { saturation: 0.94, contrast: 0.96, temperature: -0.04, lift: 0.004 },
+  chuva: { saturation: 0.9, contrast: 1.06, temperature: -0.1, lift: 0.004, exposure: 1.02 },
+  neve: { saturation: 0.86, contrast: 0.94, temperature: -0.06, lift: 0.01, exposure: 1.03 },
 };
 
 /** Ajuste por momento: gol/replay ganha contraste e calor de "lembrança". */
 const BY_MOMENT: Record<GradeMoment, Partial<GradeRecipe>> = {
   match: {},
   replay: { contrast: 1.06, saturation: 1.04, temperature: 0.05 },
-  drama: { contrast: 1.14, saturation: 1.1, exposure: 1.04, temperature: 0.1, lift: 0.01 },
+  drama: { contrast: 1.14, saturation: 1.1, exposure: 1.04, temperature: 0.1, lift: 0.004 },
 };
 
 export function gradeFor(

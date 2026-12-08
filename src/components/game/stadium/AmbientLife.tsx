@@ -101,6 +101,14 @@ export const AmbientLife = memo(function AmbientLife({ time }: { time: TimeOfDay
     },
     [gull, mothGeo],
   );
+  useEffect(() => {
+    const birdMesh = birds.current;
+    const paperMesh = papers.current;
+    return () => {
+      birdMesh?.dispose();
+      paperMesh?.dispose();
+    };
+  }, [night]);
 
   useFrame(({ clock }) => {
     const t = clock.elapsedTime;

@@ -97,87 +97,194 @@ export const PitchResponse = memo(function PitchResponse({
   const qualityCapacity =
     quality === "baixa" ? 0 : quality === "media" ? Math.round(MAX_MARKS * 0.5) : MAX_MARKS;
   const capacity = Math.round(qualityCapacity * (budget.stage >= 6 ? 0.5 : 1));
+  const sprintCapacity = capacity;
+  const totalCapacity = capacity + sprintCapacity;
+
+  const sprintSlots = useRef(
+    Array.from({ length: MAX_MARKS }, () => ({ x: 0, z: 0, life: 0, s: 1, r: 0 })),
+  );
+  const sprintNext = useRef(0);
+  const sprintTimer = useRef(0);
+  const sprintInitialized = useRef(false);
 
   useLayoutEffect(() => {
     cursor.current = 0;
     live.current = 0;
+    sprintNext.current = 0;
+    sprintTimer.current = 0;
+    sprintInitialized.current = false;
+    for (const slot of sprintSlots.current) slot.life = 0;
     sampler.current = createPitchContactSampler();
     const mesh = meshRef.current;
-    if (mesh) mesh.count = 0;
-  }, [capacity, enabled, sim]);
-
-  const write = (mark: Mark) => {
-    const mesh = meshRef.current;
-    if (!mesh || capacity <= 0) return;
-    const index = cursor.current % capacity;
-    cursor.current = (cursor.current + 1) % capacity;
-    live.current = Math.min(capacity, live.current + 1);
-
-    dummy.position.set(mark.x, 0.015 + index * 0.00002, mark.z);
-    dummy.rotation.set(-Math.PI / 2, 0, mark.angle);
-    dummy.scale.set(mark.length, mark.width, 1);
-    dummy.updateMatrix();
-    mesh.setMatrixAt(index, dummy.matrix);
-    color.setRGB(mark.dark, mark.dark * 0.96, mark.dark * 0.9);
-    mesh.setColorAt(index, color);
-    mesh.count = live.current;
-    mesh.instanceMatrix.needsUpdate = true;
-    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-  };
-
-  useFrame(() => {
-    if (!enabled || capacity <= 0 || !meshRef.current) return;
-    const contact = sampler.current?.(sim);
-    if (!contact) return;
-    const { x, z, vx, vz } = sim.ball;
-    const rand = createStadiumCosmeticRng(
-      fixtureKey,
-      "pitch-scuff",
-      contact.kind,
-      contact.sequence,
+    if (!mesh || totalCapacity <= 0) return;
+    mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    mesh.instanceColor ??= new THREE.InstancedBufferAttribute(
+      new Float32Array(totalCapacity * 3),
+      3,
     );
+    mesh.instanceColor.setUsage(THREE.DynamicDrawUsage);
+    dummy.position.set(0, -1, 0);
+    dummy.rotation.set(0, 0, 0);
+    dummy.scale.setScalar(0);
+    dummy.updateMatrix();
+    color.setRGB(1, 1, 1);
+    for (let i = 0; i < totalCapacity; i++) {
+      mesh.setMatrixAt(i, dummy.matrix);
+      mesh.setColorAt(i, color);
+    }
+    mesh.instanceMatrix.clearUpdateRanges();
+    mesh.instanceMatrix.addUpdateRange(0, totalCapacity * 16);
+    mesh.instanceMatrix.needsUpdate = true;
+    mesh.instanceColor.clearUpdateRanges();
+    mesh.instanceColor.addUpdateRange(0, totalCapacity * 3);
+    mesh.instanceColor.needsUpdate = true;
+    mesh.count = 0;
+    mesh.visible = false;
+    return () => {
+      mesh.dispose();
+    };
+  }, [totalCapacity, enabled, sim, dummy, color]);
 
-    // finalização: leque de arranhões apontando para onde a bola foi
-    if (contact.kind === "shot") {
-      if (!Number.isFinite(vx) || !Number.isFinite(vz)) return;
-      const angle = Math.atan2(vz, vx);
-      for (let i = 0; i < 2; i++) {
-        const spread = (i - 0.5) * 0.16;
-        write({
-          x: x + Math.cos(angle + spread) * (0.3 + i * 0.12),
-          z: z + Math.sin(angle + spread) * (0.3 + i * 0.12),
-          angle: -(angle + spread),
-          length: 0.3 + rand() * 0.35,
-          width: 0.1 + rand() * 0.12,
-          dark: 0.32 + rand() * 0.16,
-        });
+  useFrame((_, rawDt) => {
+    const mesh = meshRef.current;
+    if (!enabled || capacity <= 0 || !mesh) return;
+    const dt = Math.min(rawDt, 0.05);
+    let minDirty = totalCapacity;
+    let maxDirty = -1;
+    let matrixDirty = false;
+    let colorDirty = false;
+
+    const recordDirty = (index: number, hasColor: boolean) => {
+      if (index < minDirty) minDirty = index;
+      if (index > maxDirty) maxDirty = index;
+      matrixDirty = true;
+      if (hasColor) colorDirty = true;
+    };
+
+    const write = (mark: Mark) => {
+      const index = cursor.current % capacity;
+      cursor.current = (cursor.current + 1) % capacity;
+      live.current = Math.min(capacity, live.current + 1);
+
+      dummy.position.set(mark.x, 0.015 + index * 0.00002, mark.z);
+      dummy.rotation.set(-Math.PI / 2, 0, mark.angle);
+      dummy.scale.set(mark.length, mark.width, 1);
+      dummy.updateMatrix();
+      mesh.setMatrixAt(index, dummy.matrix);
+      color.setRGB(mark.dark, mark.dark * 0.96, mark.dark * 0.9);
+      mesh.setColorAt(index, color);
+      recordDirty(index, true);
+    };
+
+    const contact = sampler.current?.(sim);
+    if (contact) {
+      const { x, z, vx, vz } = sim.ball;
+      const rand = createStadiumCosmeticRng(
+        fixtureKey,
+        "pitch-scuff",
+        contact.kind,
+        contact.sequence,
+      );
+
+      // finalização: leque de arranhões apontando para onde a bola foi
+      if (contact.kind === "shot") {
+        if (Number.isFinite(vx) && Number.isFinite(vz)) {
+          const angle = Math.atan2(vz, vx);
+          for (let i = 0; i < 2; i++) {
+            const spread = (i - 0.5) * 0.16;
+            write({
+              x: x + Math.cos(angle + spread) * (0.3 + i * 0.12),
+              z: z + Math.sin(angle + spread) * (0.3 + i * 0.12),
+              angle: -(angle + spread),
+              length: 0.3 + rand() * 0.35,
+              width: 0.1 + rand() * 0.12,
+              dark: 0.32 + rand() * 0.16,
+            });
+          }
+        }
+      } else {
+        for (let i = 0; i < 3; i++) {
+          write({
+            x: x - 0.26 + rand() * 0.52,
+            z: z - 0.26 + rand() * 0.52,
+            angle: rand() * Math.PI,
+            length: 0.52 + rand() * 0.34,
+            width: 0.16 + rand() * 0.1,
+            dark: 0.24 + rand() * 0.12,
+          });
+        }
       }
-    } else {
-      for (let i = 0; i < 3; i++) {
-        write({
-          x: x - 0.26 + rand() * 0.52,
-          z: z - 0.26 + rand() * 0.52,
-          angle: rand() * Math.PI,
-          length: 0.52 + rand() * 0.34,
-          width: 0.16 + rand() * 0.1,
-          dark: 0.24 + rand() * 0.12,
-        });
+    }
+
+    // Consolidated player sprint marks share the same InstancedMesh batch.
+    sprintTimer.current += dt;
+    if (sprintTimer.current > 0.16) {
+      sprintTimer.current = 0;
+      for (const p of sim.players) {
+        const sp = Math.hypot(p.vx, p.vz);
+        if (sp < 4.4) continue;
+        const slot = sprintSlots.current[sprintNext.current % sprintCapacity]!;
+        sprintNext.current = (sprintNext.current + 1) % sprintCapacity;
+        slot.x = p.x;
+        slot.z = p.z;
+        slot.life = 1;
+        slot.s = 0.22 + Math.min(0.36, (sp - 4.4) * 0.13);
+        slot.r = Math.atan2(p.vx, p.vz);
+      }
+    }
+
+    let sprintActive = false;
+    for (let i = 0; i < sprintCapacity; i++) {
+      const s = sprintSlots.current[i]!;
+      if (sprintInitialized.current && s.life <= 0) continue;
+      const wasDead = s.life <= 0;
+      if (s.life > 0) s.life = Math.max(0, s.life - dt * 0.28);
+      sprintActive ||= s.life > 0;
+      const index = capacity + i;
+      dummy.position.set(s.x, 0.012, s.z);
+      dummy.rotation.set(-Math.PI / 2, 0, -s.r);
+      const k = s.life > 0 ? s.s * Math.sqrt(s.life) : 0;
+      dummy.scale.set(k * 0.5, k, 1);
+      dummy.updateMatrix();
+      mesh.setMatrixAt(index, dummy.matrix);
+      if (!wasDead || !sprintInitialized.current) {
+        color.setRGB(0.18, 0.34, 0.2);
+        mesh.setColorAt(index, color);
+        recordDirty(index, true);
+      } else {
+        recordDirty(index, false);
+      }
+    }
+    sprintInitialized.current = true;
+
+    mesh.count = sprintActive ? totalCapacity : live.current;
+    mesh.visible = mesh.count > 0;
+    if (matrixDirty && maxDirty >= minDirty) {
+      const span = maxDirty - minDirty + 1;
+      mesh.instanceMatrix.clearUpdateRanges();
+      mesh.instanceMatrix.addUpdateRange(minDirty * 16, span * 16);
+      mesh.instanceMatrix.needsUpdate = true;
+      if (colorDirty && mesh.instanceColor) {
+        mesh.instanceColor.clearUpdateRanges();
+        mesh.instanceColor.addUpdateRange(minDirty * 3, span * 3);
+        mesh.instanceColor.needsUpdate = true;
       }
     }
   });
 
-  if (!enabled || capacity <= 0 || !texture) return null;
+  if (!enabled || totalCapacity <= 0 || !texture) return null;
 
   return (
     <group ref={censusRef("grass")} name="pitch-response">
       <instancedMesh
         ref={meshRef}
-        args={[undefined, undefined, capacity]}
+        args={[undefined, undefined, totalCapacity]}
         frustumCulled={false}
         renderOrder={1}
+        visible={false}
       >
         <planeGeometry args={[1, 1]} />
-        <meshBasicMaterial
+        <meshLambertMaterial
           map={texture}
           transparent
           opacity={0.42}
@@ -185,7 +292,7 @@ export const PitchResponse = memo(function PitchResponse({
           polygonOffset
           polygonOffsetFactor={-2}
           polygonOffsetUnits={-2}
-          toneMapped={false}
+          toneMapped
         />
       </instancedMesh>
     </group>

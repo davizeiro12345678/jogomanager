@@ -62,12 +62,14 @@ export function ballHorizontalBlend(
  * Clamped, finite values also prevent invalid replay frames from polluting
  * the Three.js instance matrix or material opacity.
  */
-export function ballShadowAppearance(height: number): { scale: number; opacity: number } {
+export function ballShadowAppearance(
+  height: number,
+  out: { scale: number; opacity: number } = { scale: 1, opacity: 0.42 },
+): { scale: number; opacity: number } {
   const elevation = Number.isFinite(height) ? Math.max(0, height - BALL_RADIUS) : 0;
-  return {
-    scale: 1 + Math.min(2.1, elevation * 0.3),
-    opacity: 0.34 / (1 + elevation * 0.65),
-  };
+  out.scale = 1 + Math.min(2.1, elevation * 0.3);
+  out.opacity = 0.42 / (1 + elevation * 0.65);
+  return out;
 }
 
 /** Ground contact follows the vertical reversal, even when several frames

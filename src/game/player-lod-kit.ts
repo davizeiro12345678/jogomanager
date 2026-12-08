@@ -23,7 +23,7 @@ export function lowKitPattern(pattern: KitPattern): number {
 /** Club patterns survive the distant instance path without 22 texture atlases
  * or extra meshes. Derivative filtering suppresses shimmer in wide cameras. */
 export function applyLowKitShader(material: THREE.MeshStandardMaterial) {
-  material.customProgramCacheKey = () => "instanced-club-kit-v1";
+  material.customProgramCacheKey = () => "instanced-club-kit-v2";
   material.onBeforeCompile = (shader) => {
     shader.vertexShader = shader.vertexShader
       .replace(
@@ -52,6 +52,10 @@ export function applyLowKitShader(material: THREE.MeshStandardMaterial) {
         if (pattern > 5.5 && pattern < 6.5) stripe = smoothstep(-filterWidth, filterWidth, sin(vLowKitUv.x * 12.56637) * sin(vLowKitUv.y * 12.56637));
         if (pattern > 6.5) stripe = 1.0 - smoothstep(0.045, 0.075, abs(vLowKitUv.y - (0.48 + abs(vLowKitUv.x - 0.5) * 0.6)));
         diffuseColor.rgb = mix(diffuseColor.rgb, vLowKit.rgb, stripe * 0.88);
+        float collar = smoothstep(0.87, 0.93, vLowKitUv.y);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vLowKit.rgb, collar * 0.72);
+        float torsoAo = mix(0.76, 1.04, smoothstep(0.06, 0.86, vLowKitUv.y));
+        diffuseColor.rgb *= torsoAo;
       `,
       );
   };

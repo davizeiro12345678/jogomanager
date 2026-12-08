@@ -48,7 +48,7 @@ export function createGrassBladeMaterial(
         .replace(
           "#include <begin_vertex>",
           `#include <begin_vertex>
-        vec3 wp = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+        vec3 wp = instanceMatrix[3].xyz;
         float h = clamp(position.y / 0.035, 0.0, 1.0);
         vGrassHeight = h;
         float fade = 1.0 - smoothstep(16.0, 29.0, distance(cameraPosition, wp));
@@ -68,7 +68,7 @@ export function createGrassBladeMaterial(
         bend += vec3(ballDirection.x, 0.0, ballDirection.y) * near * 0.028 * h;
         float trample = 0.0;
         for (int i = 0; i < 22; i++) {
-          if (i >= uPlayerCount || fade <= 0.001) break;
+          if (i >= uPlayerCount) break;
           vec2 offset = wp.xz - uPlayers[i].xz;
           // Beyond 0.56 m the original contact contribution is exactly zero.
           // A conservative squared-distance bound avoids length/normalize for
@@ -94,7 +94,7 @@ export function createGrassBladeMaterial(
         .replace(
           "#include <emissivemap_fragment>",
           `#include <emissivemap_fragment>
-        totalEmissiveRadiance += diffuseColor.rgb * vGrassHeight * (gl_FrontFacing ? 0.025 : 0.14);`,
+        totalEmissiveRadiance += diffuseColor.rgb * vGrassHeight * (gl_FrontFacing ? 0.008 : 0.045);`,
         );
     };
   return { material, uniforms };

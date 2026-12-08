@@ -3,10 +3,7 @@ import { stadiumCrowdSeatPosition } from "@/game/crowd-seat-position";
 /** Stadium architecture, grandstands, crowds and signage.
  * Geometry and resource lifecycles are isolated from match broadcast logic.
  */
-import {
-  useQualityPressure,
-  useRuntimeSceneBudget,
-} from "@/components/game/runtime-budget-context";
+import { useRuntimeSceneBudget } from "@/components/game/runtime-budget-context";
 import type { SupporterMatchday } from "@/game/career-world-types";
 import { censusRef } from "@/game/scene-census";
 import type { SimView } from "@/game/sim-contracts";
@@ -23,6 +20,7 @@ import { ktx2, needsKtx2ProceduralFallback, useKtx2Revision } from "@/game/textu
 import { useVisual } from "@/game/visual-settings";
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { Quality } from "../Stadium3D";
 import { ArenaArchitecture } from "./ArenaArchitecture";
 import { CrowdLod } from "./CrowdLod";
@@ -37,19 +35,20 @@ import { STADIUM_SEATS_PER_TILE } from "@/game/stadium-seat-palette";
 import { Banners, CrowdBackdrop, CrowdFlags } from "./StadiumCrowdDecor";
 import { StadiumRoof } from "./StadiumRoof";
 
-function useConcrete(color = "#6d747b", repeat = 6, high = false) {
+function useConcrete(color = "#6d747b", repeat = 6, high = false, physical = high) {
   const textureRevision = useKtx2Revision();
   const material = useMemo(() => {
     void textureRevision;
     const compressedMap = high ? ktx2("concreteAlbedo") : null;
-    const compressedRough = high ? ktx2("concreteRough") : null;
-    const compressedNormal = high ? ktx2("concreteDetailNormal") : null;
+    const compressedRough = high && physical ? ktx2("concreteRough") : null;
+    const compressedNormal = high && physical ? ktx2("concreteDetailNormal") : null;
     const map =
       compressedMap ??
       (!high || needsKtx2ProceduralFallback("concreteAlbedo") ? concreteAlbedo() : null);
-    const rough =
-      compressedRough ??
-      (!high || needsKtx2ProceduralFallback("concreteRough") ? concreteRoughness() : null);
+    const rough = !physical
+      ? null
+      : (compressedRough ??
+        (!high || needsKtx2ProceduralFallback("concreteRough") ? concreteRoughness() : null));
     const m = new THREE.MeshStandardMaterial({
       // Albedo already contains concrete pigmentation. Multiplying it by a
       // second dark grey crushed all panel detail, especially on the stairs.
@@ -77,7 +76,7 @@ function useConcrete(color = "#6d747b", repeat = 6, high = false) {
       m.normalScale.set(0.24, 0.24);
     }
     return m;
-  }, [color, repeat, high, textureRevision]);
+  }, [color, repeat, high, physical, textureRevision]);
   useEffect(
     () => () => {
       material.map?.dispose();
@@ -195,7 +194,7 @@ function Tiers({
         : "instanced";
   const lenX = FIELD_X * 2 + 30;
   const lenZ = FIELD_Z * 2 + 34;
-  const physicalConcrete = useConcrete("#5f666d", 10, high);
+  const physicalConcrete = useConcrete("#5f666d", 10, high, physical);
   const concrete = useMemo(
     () => (physical ? physicalConcrete : stadiumBackgroundMaterial(physicalConcrete)),
     [physical, physicalConcrete],
@@ -286,7 +285,10 @@ function Tiers({
     </>
   );
   return batching === "legacy" ? (
-    <StaticBatch signature={`tiers:${rings}:${concrete.uuid}:${seatMat.uuid}:${seatMatSide.uuid}`}>
+    <StaticBatch
+      immutable
+      signature={`tiers:${rings}:${concrete.uuid}:${seatMat.uuid}:${seatMatSide.uuid}`}
+    >
       {buckets}
     </StaticBatch>
   ) : (
@@ -314,7 +316,6 @@ export function Stands({
   webgl2: boolean;
 }) {
   const vis = useVisual();
-  const pressure = useQualityPressure();
   const budget = useRuntimeSceneBudget();
   const occupancy = supporters?.occupancy ?? 1;
   const crowdBudget = useMemo(
@@ -332,7 +333,30 @@ export function Stands({
   const density = Math.round(
     Math.min(maximumDensity, sourceDensity) * Math.max(0.1, vis.crowdDensity),
   );
-  const wallMat = useConcrete("#39424b", 14, quality === "alta");
+  const physicalWall =
+    budget.tier === "cinema" ||
+    (typeof location !== "undefined" &&
+      location.pathname.endsWith("/graphics-benchmark.html") &&
+      new URLSearchParams(location.search).get("backgroundLighting") === "legacy");
+  const wallMat = useConcrete("#39424b", 14, quality === "alta", physicalWall);
+
+  const outerWalls = useMemo(() => {
+    const geos: THREE.BufferGeometry[] = [];
+    for (const z of [-1, 1]) {
+      const g = new THREE.BoxGeometry(FIELD_X * 2 + 34, 12, 2);
+      g.translate(0, 6, z * (FIELD_Z + 9 + rings * 1.5));
+      geos.push(g);
+    }
+    for (const x of [-1, 1]) {
+      const g = new THREE.BoxGeometry(2, 12, FIELD_Z * 2 + 36);
+      g.translate(x * (FIELD_X + 12 + rings * 1.5), 6, 0);
+      geos.push(g);
+    }
+    const merged = mergeGeometries(geos, false)!;
+    geos.forEach((g) => g.dispose());
+    return merged;
+  }, [rings]);
+  useEffect(() => () => outerWalls.dispose(), [outerWalls]);
 
   const crowd = useMemo(() => {
     const positions: THREE.Vector3[] = [];
@@ -341,12 +365,15 @@ export function Stands({
     const home = new THREE.Color(homeColor);
     const homeAlt = new THREE.Color(homeColor).offsetHSL(0, -0.1, 0.14);
     const away = new THREE.Color(awayColor);
+    const whiteHighlight = new THREE.Color("#f2f2f2");
     const neutral = ["#d8d8d8", "#8fa3b8", "#42506b", "#e0c07a", "#b8c4cf", "#6c7a8c"].map(
       (c) => new THREE.Color(c),
     );
-    const skinTones = ["#e8b98f", "#d19b6d", "#a9713f", "#7a4b26", "#f2cfa8", "#5c3418"];
-    const pick = (variation: ReturnType<typeof crowdSeatVariation>) =>
-      new THREE.Color(skinTones[variation.skin]!);
+    const skinColors = ["#e8b98f", "#d19b6d", "#a9713f", "#7a4b26", "#f2cfa8", "#5c3418"].map(
+      (c) => new THREE.Color(c),
+    );
+    const xAisles = stadiumAisleCenters(FIELD_X);
+    const zAisles = [-24, 24] as const;
 
     /** Setores: a torcida se agrupa em blocos, como num estádio de verdade.
      *  Cada bloco tem uma cor dominante e uma minoria de camisas neutras. */
@@ -369,11 +396,7 @@ export function Stands({
       for (let i = 0; i < density; i++) {
         const t = i / density;
         const px = -FIELD_X - 10 + t * (FIELD_X * 2 + 20);
-        if (
-          stadiumAisleCenters(FIELD_X).some(
-            (aisle) => Math.abs(px - aisle) < STADIUM_AISLE_WIDTH / 2 + 0.45,
-          )
-        )
+        if (xAisles.some((aisle) => Math.abs(px - aisle) < STADIUM_AISLE_WIDTH / 2 + 0.45))
           continue;
         const sector = Math.floor(t * SECTORS);
         for (const zSide of [-1, 1]) {
@@ -388,7 +411,7 @@ export function Stands({
             ),
           );
           colors.push(shirtFor(sector, zSide, variation));
-          skins.push(pick(variation));
+          skins.push(skinColors[variation.skin]!);
         }
       }
     }
@@ -397,7 +420,7 @@ export function Stands({
       for (let i = 0; i < n; i++) {
         const t = i / n;
         const pz = -FIELD_Z - 8 + t * (FIELD_Z * 2 + 16);
-        if ([-24, 24].some((aisle) => Math.abs(pz - aisle) < 0.88)) continue;
+        if (zAisles.some((aisle) => Math.abs(pz - aisle) < 0.88)) continue;
         const sector = Math.floor(t * SECTORS);
         for (const xSide of [-1, 1]) {
           const variation = crowdSeatVariation(i, ring, xSide, 1);
@@ -415,11 +438,11 @@ export function Stands({
           const mosaic =
             xSide === 1
               ? variation.shirt < 0.27
-                ? new THREE.Color("#f2f2f2")
+                ? whiteHighlight
                 : home
               : shirtFor(sector, xSide, variation);
           colors.push(mosaic);
-          skins.push(pick(variation));
+          skins.push(skinColors[variation.skin]!);
         }
       }
     }
@@ -429,16 +452,7 @@ export function Stands({
   return (
     <group>
       {/* muro externo (atrás das arquibancadas) */}
-      {[-1, 1].map((z) => (
-        <mesh key={z} position={[0, 6, z * (FIELD_Z + 9 + rings * 1.5)]} material={wallMat}>
-          <boxGeometry args={[FIELD_X * 2 + 34, 12, 2]} />
-        </mesh>
-      ))}
-      {[-1, 1].map((x) => (
-        <mesh key={x} position={[x * (FIELD_X + 12 + rings * 1.5), 6, 0]} material={wallMat}>
-          <boxGeometry args={[2, 12, FIELD_Z * 2 + 36]} />
-        </mesh>
-      ))}
+      <mesh geometry={outerWalls} material={wallMat} />
 
       <Tiers rings={rings} homeColor={homeColor} awayColor={awayColor} high={quality === "alta"} />
       <StadiumRoof rings={rings} />

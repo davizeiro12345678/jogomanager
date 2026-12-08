@@ -67,6 +67,11 @@ export function Ball({
   const squashAxis = useMemo(() => new THREE.Vector3(0, 1, 0), []);
   const orientation = useMemo(() => new THREE.Quaternion(), []);
   const worldScale = useMemo(() => new THREE.Vector3(), []);
+  const blendOpts = useMemo(
+    () => ({ hasVisualBall: false, isHeld: false, discontinuity: false }),
+    [],
+  );
+  const shadowOut = useMemo(() => ({ scale: 1, opacity: 0.42 }), []);
   useFrame((_, dt) => {
     const m = ref.current;
     if (!m) return;
@@ -74,11 +79,10 @@ export function Ball({
     const delta = Math.min(Math.max(0, dt), 0.05);
     const snap =
       !previous.current || Math.hypot(visualBall.x - m.position.x, visualBall.z - m.position.z) > 4;
-    const blend = ballHorizontalBlend(delta, {
-      hasVisualBall: sim.visualBall != null,
-      isHeld: sim.ball.holder != null,
-      discontinuity: snap,
-    });
+    blendOpts.hasVisualBall = sim.visualBall != null;
+    blendOpts.isHeld = sim.ball.holder != null;
+    blendOpts.discontinuity = snap;
+    const blend = ballHorizontalBlend(delta, blendOpts);
     const dx = (visualBall.x - m.position.x) * blend;
     const dz = (visualBall.z - m.position.z) * blend;
     m.position.x += dx;
@@ -120,11 +124,18 @@ export function Ball({
         vz: visualBall.vz,
         vy: verticalVelocity,
       };
-    else Object.assign(previous.current, visualBall, { vy: verticalVelocity });
+    else {
+      previous.current.x = visualBall.x;
+      previous.current.z = visualBall.z;
+      previous.current.height = visualBall.height;
+      previous.current.vx = visualBall.vx;
+      previous.current.vz = visualBall.vz;
+      previous.current.vy = verticalVelocity;
+    }
     const s = shadow.current;
     if (s) {
-      s.position.set(m.position.x, 0.015, m.position.z);
-      const appearance = ballShadowAppearance(visualBall.height);
+      s.position.set(m.position.x, 0.018, m.position.z);
+      const appearance = ballShadowAppearance(visualBall.height, shadowOut);
       s.scale.setScalar(appearance.scale);
       (s.material as THREE.MeshBasicMaterial).opacity = appearance.opacity;
     }
@@ -145,18 +156,33 @@ export function Ball({
   });
   const ball = (
     <mesh ref={ref} castShadow={quality === "alta"} position={[0, 0.13, 0]}>
-      <sphereGeometry args={[0.12, quality === "alta" ? 40 : 24, quality === "alta" ? 32 : 16]} />
-      <meshStandardMaterial
-        map={textures?.map ?? null}
-        bumpMap={quality === "baixa" ? null : (textures?.bumpMap ?? null)}
-        bumpScale={0.0012}
-        roughnessMap={textures?.roughnessMap ?? null}
-        // bola de alta visibilidade na neve; molhada reflete mais a luz
-        color={hiVis ? "#f2ff45" : "#ffffff"}
-        roughness={0.65 - wet * 0.27}
-        metalness={0}
-        envMapIntensity={0.8 + wet * 0.8}
-      />
+      <sphereGeometry args={[0.12, high ? 28 : 18, high ? 20 : 12]} />
+      {high ? (
+        <meshPhysicalMaterial
+          map={textures?.map ?? null}
+          bumpMap={textures?.bumpMap ?? null}
+          bumpScale={0.0012}
+          roughnessMap={textures?.roughnessMap ?? null}
+          color={hiVis ? "#f2ff45" : "#ffffff"}
+          roughness={0.65 - wet * 0.27}
+          metalness={0}
+          clearcoat={0.22 + wet * 0.38}
+          clearcoatRoughness={0.38 - wet * 0.2}
+          envMapIntensity={0.8 + wet * 0.8}
+        />
+      ) : (
+        <meshStandardMaterial
+          map={textures?.map ?? null}
+          bumpMap={quality === "baixa" ? null : (textures?.bumpMap ?? null)}
+          bumpScale={0.0012}
+          roughnessMap={textures?.roughnessMap ?? null}
+          // bola de alta visibilidade na neve; molhada reflete mais a luz
+          color={hiVis ? "#f2ff45" : "#ffffff"}
+          roughness={0.65 - wet * 0.27}
+          metalness={0}
+          envMapIntensity={0.8 + wet * 0.8}
+        />
+      )}
     </mesh>
   );
   return (
@@ -168,8 +194,11 @@ export function Ball({
           map={shadowTexture}
           color="#000000"
           transparent
-          opacity={0.34}
+          opacity={0.42}
           depthWrite={false}
+          polygonOffset
+          polygonOffsetFactor={-1}
+          polygonOffsetUnits={-1}
         />
       </mesh>
       <mesh ref={puff} rotation={[-Math.PI / 2, 0, 0]} visible={false}>

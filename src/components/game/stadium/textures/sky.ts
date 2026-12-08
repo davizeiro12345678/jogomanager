@@ -137,17 +137,34 @@ function build(time: SkyTime, overcast: boolean, w = 1024, h = 512) {
     ctx.drawImage(clouds, -(w / cw), 0, w + (2 * w) / cw, h * 0.56);
   }
 
+  // Subtle stadium floodlight skyglow band on night skies
+  if (time === "noite") {
+    const uplight = ctx.createLinearGradient(0, h * 0.36, 0, h * 0.56);
+    uplight.addColorStop(0, "rgba(0,0,0,0)");
+    uplight.addColorStop(0.55, overcast ? "rgba(42,74,104,0.26)" : "rgba(46,84,132,0.22)");
+    uplight.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = uplight;
+    ctx.fillRect(0, h * 0.36, w, h * 0.2);
+  }
+
   // névoa no horizonte
   const haze = ctx.createLinearGradient(0, h * 0.39, 0, h);
   haze.addColorStop(0, "rgba(0,0,0,0)");
-  haze.addColorStop(
-    1,
-    time === "noite"
-      ? "rgba(12,18,30,0.85)"
-      : overcast
-        ? "rgba(180,191,194,0.5)"
-        : "rgba(213,229,243,0.38)",
-  );
+  if (time === "entardecer" && !overcast) {
+    haze.addColorStop(0.28, "rgba(244,162,108,0.22)");
+    haze.addColorStop(1, "rgba(60,58,76,0.78)");
+  } else {
+    haze.addColorStop(
+      1,
+      time === "noite"
+        ? overcast
+          ? "rgba(7,16,26,0.92)"
+          : "rgba(5,10,20,0.92)"
+        : overcast
+          ? "rgba(180,191,194,0.5)"
+          : "rgba(213,229,243,0.38)",
+    );
+  }
   ctx.fillStyle = haze;
   ctx.fillRect(0, h * 0.39, w, h * 0.61);
 

@@ -19,7 +19,7 @@
 import { capPointSize } from "@/game/point-size-guard";
 import { useFrame } from "@react-three/fiber";
 
-import { memo, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useEffect, useMemo, useRef } from "react";
 
 import type React from "react";
 
@@ -312,6 +312,7 @@ function FlashBursts({
       return geometry;
     });
   }, [fixtureKey, phases, seed]);
+  useEffect(() => () => clouds.forEach((geometry) => geometry.dispose()), [clouds]);
 
   useFrame((state) => {
     if (!enabled) return;
@@ -395,19 +396,6 @@ export const CrowdReaction = memo(function CrowdReaction({
 }) {
   const budget = useRuntimeSceneBudget();
   const reaction = useReactionTracker(sim, supporters);
-  const [, force] = useState(0);
-
-  // Só o mandante comemora de verdade; o protesto é do lado prejudicado. O
-  // `useState` existe para que o React re-renderize quando a reação muda de
-  // humor (os visuais leem o ref a cada quadro, mas o HUD precisa do estado).
-  useFrame(() => {
-    if (
-      reaction.current.mood !== (reaction.current as unknown as { rendered?: CrowdMood }).rendered
-    ) {
-      (reaction.current as unknown as { rendered?: CrowdMood }).rendered = reaction.current.mood;
-      force((n) => (n + 1) % 1024);
-    }
-  });
 
   const flashes =
     quality === "baixa" || budget.stage >= 7

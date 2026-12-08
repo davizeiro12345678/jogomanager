@@ -4,6 +4,7 @@ import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { FIELD_Z } from "@/game/sim-rules";
 import type { SimView } from "@/game/sim-contracts";
+import { StaticBatch } from "./StaticBatch";
 
 export function Scoreboard({
   sim,
@@ -86,28 +87,30 @@ export function Scoreboard({
   });
   useEffect(() => () => board?.texture.dispose(), [board]);
   return (
-    <group position={[0, 22, -(FIELD_Z + 26)]} userData={{ cinematicDynamic: true }}>
-      <mesh>
-        <boxGeometry args={[30, 11, 1]} />
-        <meshStandardMaterial color="#0b0e12" roughness={0.55} metalness={0.25} />
-      </mesh>
-      <mesh position={[0, 0, 0.55]}>
-        <planeGeometry args={[28.6, 9.6]} />
-        <meshStandardMaterial color="#04070b" emissive="#0a1a12" emissiveIntensity={0.5} />
-      </mesh>
-      {/* moldura luminosa do painel */}
-      <mesh position={[0, 4.9, 0.56]}>
-        <boxGeometry args={[29.2, 0.22, 0.05]} />
-        <meshBasicMaterial color="#1de07a" toneMapped={false} />
-      </mesh>
-      <mesh position={[0, -4.9, 0.56]}>
-        <boxGeometry args={[29.2, 0.22, 0.05]} />
-        <meshBasicMaterial color="#1de07a" toneMapped={false} />
-      </mesh>
+    <group position={[0, 22, -(FIELD_Z + 26)]}>
+      <StaticBatch immutable signature="scoreboard-frame">
+        <mesh>
+          <boxGeometry args={[30, 11, 1]} />
+          <meshStandardMaterial color="#0b0e12" roughness={0.55} metalness={0.25} />
+        </mesh>
+        <mesh position={[0, 0, 0.55]}>
+          <planeGeometry args={[28.6, 9.6]} />
+          <meshStandardMaterial color="#04070b" emissive="#0a1a12" emissiveIntensity={0.5} />
+        </mesh>
+        {/* moldura luminosa do painel */}
+        <mesh position={[0, 4.9, 0.56]}>
+          <boxGeometry args={[29.2, 0.22, 0.05]} />
+          <meshBasicMaterial color="#1de07a" toneMapped={false} />
+        </mesh>
+        <mesh position={[0, -4.9, 0.56]}>
+          <boxGeometry args={[29.2, 0.22, 0.05]} />
+          <meshBasicMaterial color="#1de07a" toneMapped={false} />
+        </mesh>
+      </StaticBatch>
       {/* O placar DOM concentra os dados. O painel físico continua emissivo,
           sem gerar atlas de fonte/worker dentro do caminho crítico da partida. */}
       {board ? (
-        <mesh position={[0, 0, 0.62]}>
+        <mesh position={[0, 0, 0.62]} userData={{ cinematicDynamic: true }}>
           <planeGeometry args={[28.2, 8.9]} />
           <meshBasicMaterial map={board.texture} toneMapped={false} />
         </mesh>

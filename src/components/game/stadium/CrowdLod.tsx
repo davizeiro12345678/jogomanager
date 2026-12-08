@@ -283,7 +283,8 @@ export function CrowdLod({
         location.pathname.endsWith("/graphics-benchmark.html") &&
         new URLSearchParams(location.search).get("crowdLighting") === "legacy";
       const material = crowdLodMaterial(tier, card, legacy);
-      if (webgl2)
+      if (webgl2) {
+        material.customProgramCacheKey = () => `crowd-lod-v2:${tier}:${legacy ? "phys" : "lam"}`;
         material.onBeforeCompile = (shader) => {
           shader.uniforms["crowdTime"] = uniforms.time;
           shader.uniforms["crowdPulse"] = uniforms.pulse;
@@ -327,7 +328,9 @@ export function CrowdLod({
              vec3 knit = vColor.rgb * mix(0.68, 1.12, crowdStyle.x);
              float bands = step(0.54, fract(position.x * 21.0 + crowdStyle.y * 2.0));
              vColor.rgb = mix(knit, mix(knit, vec3(0.76, 0.72, 0.65), 0.56), bands);
-           }`,
+           }
+           float seatAo = mix(0.68, 1.0, smoothstep(-0.75, 0.35, position.y));
+           vColor.rgb *= seatAo;`,
             );
           else
             shader.vertexShader = shader.vertexShader.replace(
@@ -337,9 +340,12 @@ export function CrowdLod({
              vec3 hair = mix(vec3(0.024, 0.014, 0.009), vec3(0.19, 0.095, 0.042), crowdStyle.y);
              vColor.rgb = mix(crowdSkin, hair, step(mix(0.86, 0.93, crowdStyle.x), uv.y));
            }
-           else if (uv.y < 0.37) vColor.rgb = vec3(0.028, 0.043, 0.06);`,
+           else if (uv.y < 0.37) vColor.rgb = vec3(0.028, 0.043, 0.06);
+           float seatAo = mix(0.68, 1.0, smoothstep(-0.75, 0.35, position.y));
+           vColor.rgb *= seatAo;`,
             );
         };
+      }
       return material;
     });
     const geometries = [
@@ -482,22 +488,22 @@ export function CrowdLod({
       if (changed[tier]) {
         const first = data.firstChanged[tier]!;
         const count = data.lastChanged[tier]! - first;
+        const skinAttr = mesh.geometry.getAttribute("crowdSkin") as THREE.InstancedBufferAttribute;
+        const styleAttr = mesh.geometry.getAttribute(
+          "crowdStyle",
+        ) as THREE.InstancedBufferAttribute;
+        mesh.instanceMatrix.clearUpdateRanges();
         mesh.instanceMatrix.addUpdateRange(first * 16, count * 16);
+        mesh.instanceColor?.clearUpdateRanges();
         mesh.instanceColor?.addUpdateRange(first * 3, count * 3);
-        (mesh.geometry.getAttribute("crowdSkin") as THREE.InstancedBufferAttribute).addUpdateRange(
-          first * 3,
-          count * 3,
-        );
-        (mesh.geometry.getAttribute("crowdStyle") as THREE.InstancedBufferAttribute).addUpdateRange(
-          first * 2,
-          count * 2,
-        );
+        skinAttr.clearUpdateRanges();
+        skinAttr.addUpdateRange(first * 3, count * 3);
+        styleAttr.clearUpdateRanges();
+        styleAttr.addUpdateRange(first * 2, count * 2);
         mesh.instanceMatrix.needsUpdate = true;
         if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-        (mesh.geometry.getAttribute("crowdSkin") as THREE.InstancedBufferAttribute).needsUpdate =
-          true;
-        (mesh.geometry.getAttribute("crowdStyle") as THREE.InstancedBufferAttribute).needsUpdate =
-          true;
+        skinAttr.needsUpdate = true;
+        styleAttr.needsUpdate = true;
       }
       // Fixed pools intentionally skip computeBoundingSphere(), which was a
       // periodic CPU spike in the original global crowd pass.
