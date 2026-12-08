@@ -83,7 +83,7 @@ function GpuWeather({ rain, windX, windZ, count, fixtureKey }: WeatherLayerProps
       opacity: rain ? 0.35 : 0.8,
       depthWrite: false,
     });
-    material.customProgramCacheKey = () => (rain ? "stadium-rain-v1" : "stadium-snow-v1");
+    material.customProgramCacheKey = () => (rain ? "stadium-rain-v2" : "stadium-snow-v1");
     material.onBeforeCompile = (shader) => {
       shader.uniforms["precipitationTime"] = time;
       shader.uniforms["precipitationWind"] = airflow;
@@ -91,11 +91,13 @@ function GpuWeather({ rain, windX, windZ, count, fixtureKey }: WeatherLayerProps
         .replace(
           "#include <common>",
           "#include <common>\nattribute vec3 weatherStart; attribute vec2 weatherMotion;\n" +
-            "uniform float precipitationTime; uniform vec2 precipitationWind;",
+            "uniform float precipitationTime; uniform vec2 precipitationWind;\n" +
+            (rain ? "varying vec2 vRainUv; varying float vRainGlint;" : ""),
         )
         .replace(
           "#include <begin_vertex>",
           `#include <begin_vertex>
+        ${rain ? "vRainUv = vec2(position.x / 0.03 + 0.5, position.y / 0.85 + 0.5);" : ""}
         float travel = precipitationTime * weatherMotion.x * ${rain ? "34.0" : "2.4"};
         float height = mod(weatherStart.y - travel, 34.0);
         float age = (34.0 - height) / (weatherMotion.x * ${rain ? "34.0" : "2.4"});
@@ -113,8 +115,25 @@ function GpuWeather({ rain, windX, windZ, count, fixtureKey }: WeatherLayerProps
           precipitationWind.y * age * ${rain ? "5.0" : "1.6"} + ${rain ? "0.0" : "sin(phase + height * 0.38) * 0.85"}
         );
         vec2 center = mod(weatherStart.xz + drift + vec2(12.819, 18.423) * lap + bounds, bounds * 2.0) - bounds;
+        ${rain ? `vec2 corner = vec2(${(FIELD_X + 20).toFixed(1)}, ${(FIELD_Z + 22).toFixed(1)}); float dFlood = length(abs(center) - corner); vRainGlint = exp(-dFlood * 0.045) * smoothstep(2.0, 22.0, height) * (0.45 + 0.55 * fract(phase * 9.3));` : ""}
         transformed += vec3(center.x, height, center.y);`,
         );
+      if (rain) {
+        shader.fragmentShader = shader.fragmentShader
+          .replace(
+            "#include <common>",
+            "#include <common>\nvarying vec2 vRainUv; varying float vRainGlint;",
+          )
+          .replace(
+            "#include <map_fragment>",
+            `#include <map_fragment>
+            float streakY = sin(clamp(vRainUv.y, 0.0, 1.0) * 3.14159265);
+            float streakX = 1.0 - smoothstep(0.15, 0.5, abs(vRainUv.x - 0.5));
+            diffuseColor.a *= streakY * streakY * streakX;
+            diffuseColor.rgb *= 1.0 + vRainGlint * 0.55;
+            diffuseColor.a *= 0.85 + vRainGlint * 0.45;`,
+          );
+      }
     };
     return { geometry, material, time, airflow };
   }, [fixtureKey, rain]);

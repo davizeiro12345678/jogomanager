@@ -21,8 +21,8 @@ it("leaves real gaps between individual tifo cards instead of an opaque wall", (
   try {
     const tex = mosaicTexture("#f1a808", "#152a57");
     expect(tex).not.toBeNull();
-    expect(clears).toContainEqual([0, 0, 512, 256]);
-    expect(fills.some(([, , width, height]) => width === 512 && height === 256)).toBe(false);
+    expect(clears).toContainEqual([0, 0, 256, 128]);
+    expect(fills.some(([, , width, height]) => width === 256 && height === 128)).toBe(false);
     expect(fills.length).toBeGreaterThan(1000);
     expect(fills.every(([, , width, height]) => width! < 7 && height! < 14)).toBe(true);
     tex?.dispose();

@@ -49,7 +49,7 @@ export function mosaicTexture(a: string, b: string) {
   const key = `${a}|${b}`;
   const hit = _mosaic.get(key);
   if (hit !== undefined) return hit;
-  const made = cv(512, 256);
+  const made = cv(256, 128);
   if (!made) {
     _mosaic.set(key, null);
     return null;
@@ -58,25 +58,18 @@ export function mosaicTexture(a: string, b: string) {
   const rand = rng(0x70f0);
   // Individual 0.5 m-ish cards in a raked tier. The canvas is transparent,
   // so gaps expose real stadium geometry and close-range spectators.
-  const cardWidth = 6;
-  const cardHeight = 14;
-  ctx.clearRect(0, 0, 512, 256);
-  for (let y = 0; y < 256; y += cardHeight) {
-    for (let x = 0; x < 512; x += cardWidth) {
+  const cardWidth = 3;
+  const cardHeight = 7;
+  ctx.clearRect(0, 0, 256, 128);
+  for (let y = 0; y < 128; y += cardHeight) {
+    for (let x = 0; x < 256; x += cardWidth) {
       const r = rand();
       if (r < 0.14) continue; // an empty seat or a supporter not holding a card
-      const band = Math.floor((x + y * 0.85) / 46) % 2 === 0;
+      const band = Math.floor((x + y * 0.85) / 23) % 2 === 0;
       const col = r < 0.16 ? "#20252b" : r < 0.19 ? "#e8e8e8" : band ? a : b;
-      ctx.save();
-      ctx.translate(
-        x + cardWidth * 0.5 + (rand() - 0.5) * 0.5,
-        y + cardHeight * 0.5 + (rand() - 0.5) * 0.7,
-      );
-      ctx.rotate((rand() - 0.5) * 0.16);
       ctx.fillStyle = col;
       ctx.globalAlpha = 0.82 + rand() * 0.18;
-      ctx.fillRect(-2.35, -5.7, 4.7, 11.4);
-      ctx.restore();
+      ctx.fillRect(x + 0.3 + (rand() - 0.5) * 0.35, y + 0.65 + (rand() - 0.5) * 0.45, 2.4, 5.7);
     }
   }
   ctx.globalAlpha = 1;
@@ -94,27 +87,27 @@ export function bannerTexture(text: string, bg: string, fg: string) {
   const key = `${text}|${bg}|${fg}`;
   const hit = _banner.get(key);
   if (hit !== undefined) return hit;
-  const made = cv(1024, 128);
+  const made = cv(512, 64);
   if (!made) {
     _banner.set(key, null);
     return null;
   }
   const { c, ctx } = made;
   ctx.fillStyle = bg;
-  ctx.fillRect(0, 0, 1024, 128);
+  ctx.fillRect(0, 0, 512, 64);
   ctx.fillStyle = fg;
-  ctx.fillRect(0, 0, 1024, 8);
-  ctx.fillRect(0, 120, 1024, 8);
-  ctx.font = "bold 68px system-ui, sans-serif";
+  ctx.fillRect(0, 0, 512, 4);
+  ctx.fillRect(0, 60, 512, 4);
+  ctx.font = "bold 34px system-ui, sans-serif";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.fillStyle = fg;
-  ctx.fillText(text.toUpperCase().slice(0, 26), 512, 68);
+  ctx.fillText(text.toUpperCase().slice(0, 26), 256, 34);
   // sujeira e vinco do pano
   const rand = rng(0xba71);
-  for (let i = 0; i < 60; i++) {
+  for (let i = 0; i < 36; i++) {
     ctx.fillStyle = `rgba(0,0,0,${0.03 + rand() * 0.06})`;
-    ctx.fillRect(rand() * 1024, 0, 1 + rand() * 3, 128);
+    ctx.fillRect(rand() * 512, 0, 1 + rand() * 2, 64);
   }
   const tex = finish(c);
   _banner.set(key, tex);

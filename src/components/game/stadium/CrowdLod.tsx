@@ -330,7 +330,8 @@ export function CrowdLod({
              vColor.rgb = mix(knit, mix(knit, vec3(0.76, 0.72, 0.65), 0.56), bands);
            }
            float seatAo = mix(0.68, 1.0, smoothstep(-0.75, 0.35, position.y));
-           vColor.rgb *= seatAo;`,
+           float roofAo = mix(1.0, 0.78, smoothstep(10.0, 22.0, instanceMatrix[3].y));
+           vColor.rgb *= seatAo * roofAo;`,
             );
           else
             shader.vertexShader = shader.vertexShader.replace(
@@ -342,7 +343,8 @@ export function CrowdLod({
            }
            else if (uv.y < 0.37) vColor.rgb = vec3(0.028, 0.043, 0.06);
            float seatAo = mix(0.68, 1.0, smoothstep(-0.75, 0.35, position.y));
-           vColor.rgb *= seatAo;`,
+           float roofAo = mix(1.0, 0.78, smoothstep(10.0, 22.0, instanceMatrix[3].y));
+           vColor.rgb *= seatAo * roofAo;`,
             );
         };
       }

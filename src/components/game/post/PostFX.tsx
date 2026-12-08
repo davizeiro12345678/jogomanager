@@ -14,6 +14,8 @@ import {
 } from "@react-three/postprocessing";
 import { BlendFunction, type DepthOfFieldEffect } from "postprocessing";
 import * as THREE from "three";
+import { useQualityPressure } from "@/components/game/runtime-budget-context";
+import { isCoarsePointer } from "@/game/device";
 import { postPreset } from "./presets";
 import type { PostMoment, PostQuality, PostTime } from "./presets";
 import { GradeLut } from "./GradeLut";
@@ -52,6 +54,7 @@ export function PostFX({
   time = "dia",
   intensity = 1,
   cinematic = false,
+  liveDirector = false,
   grading,
   focusTarget,
   antialias = true,
@@ -63,6 +66,8 @@ export function PostFX({
   intensity?: number;
   /** Ativa o tratamento de lente do modo Cinema/Diretor mesmo fora de um gol. */
   cinematic?: boolean;
+  /** Live director match mode uses lighter N8AO sampling than replay/drama/cinema. */
+  liveDirector?: boolean;
   /**
    * Correção de cor por LUT 3D. Quando ausente, nenhum passe extra é montado —
    * é assim que o caminho WebGPU e a qualidade baixa ficam sem custo nenhum.
@@ -73,6 +78,8 @@ export function PostFX({
   /** A canvas with native MSAA does not need a second antialias pass or SMAA images. */
   antialias?: boolean;
 }) {
+  const pressure = useQualityPressure();
+  const desktopFullRes = !isCoarsePointer() && pressure === 0;
   const m: PostMoment = moment ?? (replay ? "replay" : "match");
   const p = useMemo(() => postPreset(quality, m, time, intensity), [quality, m, time, intensity]);
   const ab = useMemo(() => new THREE.Vector2(p.aberration, p.aberration * 1.4), [p.aberration]);
@@ -122,7 +129,7 @@ export function PostFX({
         // also use depth/color. An unused NormalPass redrew the complete scene.
         enableNormalPass={false}
         multisampling={0}
-        resolutionScale={cinema ? 0.9 : 0.88}
+        resolutionScale={desktopFullRes ? 1.0 : cinema ? 0.9 : 0.88}
       >
         {cinema ? (
           <N8AO
@@ -130,8 +137,8 @@ export function PostFX({
             aoRadius={0.6}
             distanceFalloff={0.85}
             intensity={1.55 * (time === "noite" ? 1.1 : 1)}
-            aoSamples={8}
-            denoiseSamples={4}
+            aoSamples={liveDirector ? 6 : 8}
+            denoiseSamples={liveDirector ? 2 : 4}
             halfRes
             screenSpaceRadius={false}
           />

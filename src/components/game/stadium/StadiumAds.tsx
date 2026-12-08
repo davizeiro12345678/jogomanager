@@ -6,7 +6,9 @@ import { useVisual } from "@/game/visual-settings";
 import { adTexture, retainAdTexture } from "./textures/ads";
 
 export function AdBoards({ homeColor, awayColor }: { homeColor: string; awayColor: string }) {
-  const sponsors = useVisual().sponsors;
+  const visual = useVisual();
+  const sponsors = visual.sponsors;
+  const showEndBoards = visual.quality === "alta" || visual.quality === "cinema";
   const key = sponsors.join(",");
   const tex = useMemo(
     () => adTexture(homeColor, awayColor, key ? key.split(",") : []),
@@ -15,7 +17,10 @@ export function AdBoards({ homeColor, awayColor }: { homeColor: string; awayColo
   const matA = useRef<THREE.MeshStandardMaterial>(null);
   useEffect(() => retainAdTexture(tex), [tex]);
   const matB = useRef<THREE.MeshStandardMaterial>(null);
+  const matEndA = useRef<THREE.MeshStandardMaterial>(null);
+  const matEndB = useRef<THREE.MeshStandardMaterial>(null);
   const len = (FIELD_X + 8) * 2;
+  const endLen = (FIELD_Z + 4.9) * 2;
 
   const texA = useMemo(() => {
     if (!tex) return null;
@@ -52,6 +57,8 @@ export function AdBoards({ homeColor, awayColor }: { homeColor: string; awayColo
     const flick = 0.53 + Math.sin(clock.elapsedTime * 2.4) * 0.012;
     if (matA.current) matA.current.emissiveIntensity = flick;
     if (matB.current) matB.current.emissiveIntensity = flick;
+    if (matEndA.current) matEndA.current.emissiveIntensity = flick;
+    if (matEndB.current) matEndB.current.emissiveIntensity = flick;
   });
 
   if (!texA || !texB) return null;
@@ -76,6 +83,25 @@ export function AdBoards({ homeColor, awayColor }: { homeColor: string; awayColo
           />
         </mesh>
       ))}
+      {showEndBoards &&
+        [
+          { x: -(FIELD_X + 5), rot: Math.PI / 2, m: matEndA, t: texA },
+          { x: FIELD_X + 5, rot: -Math.PI / 2, m: matEndB, t: texB },
+        ].map((s, i) => (
+          <mesh key={`end-${i}`} position={[s.x, 0.62, 0]} rotation={[0, s.rot, 0]}>
+            <boxGeometry args={[endLen, 1.24, 0.22]} />
+            <meshStandardMaterial
+              ref={s.m}
+              map={s.t}
+              emissiveMap={s.t}
+              color="#ffffff"
+              emissive="#ffffff"
+              emissiveIntensity={0.5}
+              roughness={0.35}
+              toneMapped={false}
+            />
+          </mesh>
+        ))}
     </group>
   );
 }

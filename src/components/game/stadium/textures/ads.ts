@@ -44,8 +44,8 @@ function paintLogos(
     img.onload = () => {
       const x = i * panel;
       ctx.fillStyle = "#ffffff";
-      ctx.fillRect(x + 6, 6, panel - 12, h - 12);
-      const ratio = Math.min((panel - 60) / img.width, (h - 60) / img.height);
+      ctx.fillRect(x + 3, 3, panel - 6, h - 6);
+      const ratio = Math.min((panel - 30) / img.width, (h - 30) / img.height);
       const w2 = img.width * ratio;
       const h2 = img.height * ratio;
       ctx.drawImage(img, x + (panel - w2) / 2, (h - h2) / 2, w2, h2);
@@ -57,8 +57,8 @@ function paintLogos(
 
 function build(primary: string, secondary: string, sponsors: string[]) {
   if (typeof document === "undefined") return null;
-  const w = 4096;
-  const h = 256;
+  const w = 2048;
+  const h = 128;
   const c = document.createElement("canvas");
   c.width = w;
   c.height = h;
@@ -88,12 +88,12 @@ function build(primary: string, secondary: string, sponsors: string[]) {
     // Matchday typography and small color cues separate the panels without
     // turning the whole perimeter into a saturated stripe in the TV frame.
     ctx.fillStyle = indexColor[i]!;
-    ctx.fillRect(x + panel * 0.14, h * 0.74, panel * 0.72, 7);
-    ctx.fillRect(x + panel * 0.07, h * 0.33, 6, h * 0.31);
+    ctx.fillRect(x + panel * 0.14, h * 0.74, panel * 0.72, 4);
+    ctx.fillRect(x + panel * 0.07, h * 0.33, 3, h * 0.31);
     ctx.fillStyle = "#e7edf1";
     // Fit the label to its panel instead of letting fillText squash it.
     const label = SPONSORS[i]!;
-    let size = Math.min(92, h * 0.62);
+    let size = Math.min(46, h * 0.62);
     ctx.font = `bold ${size}px system-ui, sans-serif`;
     const maxW = panel * 0.84;
     const measured = ctx.measureText(label).width;
@@ -105,15 +105,15 @@ function build(primary: string, secondary: string, sponsors: string[]) {
 
     // moldura do painel
     ctx.strokeStyle = "rgba(0,0,0,0.6)";
-    ctx.lineWidth = 6;
-    ctx.strokeRect(x + 3, 3, panel - 6, h - 6);
+    ctx.lineWidth = 3;
+    ctx.strokeRect(x + 1.5, 1.5, panel - 3, h - 3);
   }
 
   // grade de pixels do LED + varredura horizontal
   ctx.globalCompositeOperation = "multiply";
-  for (let y = 0; y < h; y += 4) {
+  for (let y = 0; y < h; y += 2) {
     ctx.fillStyle = "rgba(0,0,0,0.18)";
-    ctx.fillRect(0, y, w, 1.6);
+    ctx.fillRect(0, y, w, 0.9);
   }
   ctx.globalCompositeOperation = "source-over";
 

@@ -7,6 +7,7 @@ import * as THREE from "three";
 import { censusRef } from "@/game/scene-census";
 import { FIELD_X, FIELD_Z, type SimView } from "@/game/sim";
 import { metalAlbedo, metalRoughness, grilleTexture } from "./textures/metal";
+import { lightGlowTexture } from "./textures/light-glow";
 
 /**
  * Adereços do estádio: o que dá escala e "vida" à arena e que o jogador
@@ -55,20 +56,20 @@ function Dugout({ x, color }: { x: number; color: string }) {
     return out;
   }, []);
   return (
-    <group position={[x, 0, -(FIELD_Z + 7.2)]}>
+    <group position={[x, 0, -(FIELD_Z + 3.5)]}>
       {/* base */}
       <mesh position={[0, 0.25, 0]} receiveShadow>
-        <boxGeometry args={[11.4, 0.5, 3.4]} />
+        <boxGeometry args={[11.4, 0.5, 2.4]} />
         <meshStandardMaterial color="#20262c" roughness={0.95} />
       </mesh>
       {/* assentos individuais na cor do clube */}
       {seats.map((z, i) => (
-        <group key={i} position={[z, 0.75, -0.4]}>
+        <group key={i} position={[z, 0.75, -0.35]}>
           <mesh castShadow>
-            <boxGeometry args={[0.9, 0.14, 0.85]} />
+            <boxGeometry args={[0.9, 0.14, 0.75]} />
             <meshStandardMaterial color={color} roughness={0.7} />
           </mesh>
-          <mesh position={[0, 0.42, -0.4]}>
+          <mesh position={[0, 0.42, -0.35]}>
             <boxGeometry args={[0.9, 0.8, 0.12]} />
             <meshStandardMaterial color={color} roughness={0.7} />
           </mesh>
@@ -76,14 +77,14 @@ function Dugout({ x, color }: { x: number; color: string }) {
       ))}
       {/* estrutura + cobertura acrílica */}
       {[-5.6, 5.6].map((sx) => (
-        <mesh key={sx} position={[sx, 1.3, 1.5]} material={metal}>
+        <mesh key={sx} position={[sx, 1.3, 1.05]} material={metal}>
           <cylinderGeometry args={[0.09, 0.09, 2.6, 8]} />
         </mesh>
       ))}
-      <mesh position={[0, 2.55, 0.2]} rotation={[-0.1, 0, 0]} castShadow material={metal}>
-        <boxGeometry args={[11.6, 0.14, 4]} />
+      <mesh position={[0, 2.55, 0.1]} rotation={[-0.1, 0, 0]} castShadow material={metal}>
+        <boxGeometry args={[11.6, 0.14, 2.8]} />
       </mesh>
-      <mesh position={[0, 1.7, 1.75]}>
+      <mesh position={[0, 1.7, 1.18]}>
         <planeGeometry args={[11.4, 1.9]} />
         <meshStandardMaterial
           color="#8fb6cf"
@@ -95,7 +96,7 @@ function Dugout({ x, color }: { x: number; color: string }) {
           forceSinglePass
         />
       </mesh>
-      <mesh position={[0, 1.7, -1.75]}>
+      <mesh position={[0, 1.7, -1.18]}>
         <planeGeometry args={[11.4, 2.2]} />
         <meshStandardMaterial color="#151a1f" roughness={0.95} side={THREE.DoubleSide} />
       </mesh>
@@ -106,18 +107,29 @@ function Dugout({ x, color }: { x: number; color: string }) {
 /* ---------------------------------------------------------------- túnel */
 
 function Tunnel() {
+  const glow = useMemo(() => lightGlowTexture(), []);
   return (
     <group position={[0, 0, -(FIELD_Z + 9.5)]}>
       <group>
-        {/* Recess the opening so the frame catches light at grazing angles. */}
+        {/* Emissive recessed interior replaces the scene-wide dynamic pointLight. */}
         <mesh position={[0, 1.9, -2]} receiveShadow>
           <boxGeometry args={[7.4, 3.8, 3]} />
-          <meshStandardMaterial color="#182028" roughness={0.92} />
+          <meshStandardMaterial
+            color="#26211c"
+            emissive="#ffcf96"
+            emissiveIntensity={0.38}
+            roughness={0.86}
+          />
         </mesh>
         {[-3.08, 3.08].map((x) => (
           <mesh key={x} position={[x, 1.65, 1.5]} receiveShadow>
             <boxGeometry args={[1.24, 3.3, 4]} />
-            <meshStandardMaterial color="#182028" roughness={0.92} />
+            <meshStandardMaterial
+              color="#1c2228"
+              emissive="#8a5c30"
+              emissiveIntensity={0.14}
+              roughness={0.9}
+            />
           </mesh>
         ))}
         <mesh position={[0, 3.55, 1.5]} receiveShadow>
@@ -130,9 +142,21 @@ function Tunnel() {
         </mesh>
         <mesh position={[0, 3.25, 0.75]} rotation={[Math.PI / 2, 0, 0]}>
           <planeGeometry args={[2.8, 0.22]} />
-          <meshBasicMaterial color="#ffdda8" />
+          <meshBasicMaterial color="#ffdda8" toneMapped={false} />
         </mesh>
-        <pointLight position={[0, 2.9, 0.8]} intensity={24} distance={12} color="#ffd6a2" />
+        {/* Soft additive floor spill replacing dynamic tunnel pointLight */}
+        <mesh position={[0, 0.04, 2.2]} rotation={[-Math.PI / 2, 0, 0]}>
+          <planeGeometry args={[5.4, 4.4]} />
+          <meshBasicMaterial
+            map={glow}
+            color="#ffd6a2"
+            transparent
+            opacity={0.18}
+            blending={THREE.AdditiveBlending}
+            depthWrite={false}
+            toneMapped={false}
+          />
+        </mesh>
       </group>
     </group>
   );

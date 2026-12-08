@@ -6,17 +6,20 @@ import type { SimView } from "@/game/sim-contracts";
 import type { Quality } from "../Stadium3D";
 import { censusRef } from "@/game/scene-census";
 import { GoalNet } from "./GoalNet";
-import { ktx2, useKtx2Revision } from "@/game/textures/ktx2";
+import { ktx2, onKtx2Ready } from "@/game/textures/ktx2";
 import { presentationBall } from "./stadium-ball";
 import { StaticBatch } from "./StaticBatch";
 
+let cachedNetTexture: THREE.Texture | null | undefined;
+
 function netTexture() {
-  if (typeof document === "undefined") return null;
+  if (cachedNetTexture !== undefined) return cachedNetTexture;
+  if (typeof document === "undefined") return (cachedNetTexture = null);
   const s = 256;
   const c = document.createElement("canvas");
   c.width = c.height = s;
   const ctx = c.getContext("2d");
-  if (!ctx) return null;
+  if (!ctx) return (cachedNetTexture = null);
   ctx.fillStyle = "#000000";
   ctx.fillRect(0, 0, s, s);
   ctx.strokeStyle = "#ffffff";
@@ -44,14 +47,13 @@ function netTexture() {
   }
   const tex = new THREE.CanvasTexture(c);
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  return tex;
+  return (cachedNetTexture = tex);
 }
 
 function useNetMaterial(repeatX: number, repeatY: number, high = false) {
-  const textureRevision = useKtx2Revision();
   const material = useMemo(() => {
-    void textureRevision;
-    const alpha = (high ? ktx2("netMask")?.clone() : null) ?? netTexture();
+    const source = (high ? ktx2("netMask") : null) ?? netTexture();
+    const alpha = source ? source.clone() : null;
     const mat = new THREE.MeshStandardMaterial({
       color: "#f4f8ff",
       roughness: 0.65,
@@ -63,17 +65,41 @@ function useNetMaterial(repeatX: number, repeatY: number, high = false) {
       opacity: 0.95,
     });
     if (alpha) {
+      alpha.userData["sourceTexture"] = source;
       alpha.repeat.set(repeatX, repeatY);
+      alpha.needsUpdate = true;
       mat.alphaMap = alpha;
       mat.alphaTest = 0.32;
     } else {
       mat.opacity = 0.2;
     }
     return mat;
-  }, [repeatX, repeatY, high, textureRevision]);
+  }, [repeatX, repeatY, high]);
+  useEffect(() => {
+    if (!high) return undefined;
+    const refresh = () => {
+      const source = ktx2("netMask") ?? netTexture();
+      if (!source) return;
+      const previous = material.alphaMap;
+      if (previous?.userData["sourceTexture"] === source) return;
+      const next = source.clone();
+      next.userData["sourceTexture"] = source;
+      next.repeat.set(repeatX, repeatY);
+      next.needsUpdate = true;
+      material.alphaMap = next;
+      material.alphaTest = 0.32;
+      material.opacity = 0.95;
+      previous?.dispose();
+      if (Boolean(previous) !== Boolean(next) || previous?.channel !== next.channel) {
+        material.needsUpdate = true;
+      }
+    };
+    refresh();
+    return onKtx2Ready(refresh);
+  }, [material, repeatX, repeatY, high]);
   useEffect(
     () => () => {
-      // Each net owns its cloned mask; the KTX2 cache retains the source map.
+      // Each net owns its cloned mask; the KTX2/procedural cache retains the source map.
       material.alphaMap?.dispose();
       material.dispose();
     },

@@ -192,8 +192,11 @@ export function StadiumScene({
       <directionalLight
         position={[0, 18, -55]}
         intensity={
-          (time === "entardecer" ? 0.58 : time === "noite" ? 0.34 : 0.3) *
-          (quality === "alta" ? 1 : 0.82)
+          (time === "entardecer"
+            ? 0.58
+            : time === "noite" || look.weather === "chuva"
+              ? 0.48
+              : 0.3) * (quality === "alta" ? 1 : 0.82)
         }
         color={
           time === "entardecer" && look.weather !== "chuva" && look.weather !== "neve"
@@ -217,6 +220,7 @@ export function StadiumScene({
               ? 0.44
               : 0.32
         }
+        night={time === "noite"}
         webgl2={backend === "webgl2"}
       />
       {/* Marcas localizadas de chute e escorregão em uma única malha. */}
@@ -276,7 +280,13 @@ export function StadiumScene({
         fixtureKey={fixtureKey}
       />
       {quality !== "baixa" ? <AmbientLife time={time} /> : null}
-      <Ball sim={sim} quality={quality} hiVis={look.hiVisBall} wet={look.wet} />
+      <Ball
+        sim={sim}
+        quality={quality}
+        hiVis={look.hiVisBall}
+        wet={look.wet}
+        night={time === "noite"}
+      />
       <MatchSurfaceProvider
         sim={sim}
         weather={surfaceWeather(look.weather)}
@@ -324,6 +334,7 @@ export function StadiumScene({
         time={time}
         intensity={postIntensity}
         cinematic={cameraOption(mode).cinematicTreatment}
+        liveDirector={mode === "director" && moment === "match"}
       />
     </>
   );

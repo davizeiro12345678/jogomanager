@@ -8,7 +8,6 @@ import {
 } from "@/game/static-stadium-batch";
 import type { CensusBucket } from "@/game/scene-census";
 import { StaticBatchOwner } from "./static-batch-context";
-import { useKtx2Revision } from "@/game/textures/ktx2";
 
 /** Wait for descendant geometry and observable state to settle after R3F
  * commits. A changed source revision first restores the source meshes, then
@@ -26,12 +25,11 @@ export function StaticBatch({
   enabled?: boolean;
   bucket?: CensusBucket;
   shadows?: boolean;
-  /** All source mutations must be represented by signature or texture revision. */
+  /** All source mutations must be represented by signature. */
   immutable?: boolean;
 }) {
   const parentOwns = useContext(StaticBatchOwner);
   const active = enabled && !parentOwns;
-  const textureRevision = useKtx2Revision();
   const root = useRef<THREE.Group>(null);
   const pending = useRef(true);
   const settled = useRef({ revision: "", frames: 0 });
@@ -49,7 +47,7 @@ export function StaticBatch({
       observer.current?.dispose();
       observer.current = undefined;
     };
-  }, [signature, active, bucket, shadows, textureRevision, immutable]);
+  }, [signature, active, bucket, shadows, immutable]);
 
   useFrame(() => {
     const currentRoot = root.current;

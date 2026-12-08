@@ -22,8 +22,8 @@ function rng(seed: number) {
 function make() {
   if (typeof document === "undefined") return null;
   const c = document.createElement("canvas");
-  // Uniform texels per metre (not a square 2048 atlas stretched over a rectangle).
-  const ppm = 12;
+  // Uniform texels per metre (920x624 on standard 115x78m padded field).
+  const ppm = 8;
   const w = (c.width = Math.round(LINES_W * ppm));
   const h = (c.height = Math.round(LINES_H * ppm));
   const ctx = c.getContext("2d");
@@ -58,14 +58,24 @@ function make() {
         zone.strength * (0.1 + 0.18 * (1 - d)),
       );
     }
-    for (let i = 0; i < 48; i++) {
+    const highTraffic = zone.soil >= 0.5;
+    const flecks = highTraffic ? 64 : 44;
+    for (let i = 0; i < flecks; i++) {
       const a = rand() * Math.PI * 2;
       const d = Math.sqrt(rand()) * 0.81;
       const [x, y] = xy(zone.x + Math.cos(a) * d * zone.rx, zone.z + Math.sin(a) * d * zone.rz);
+      if (highTraffic && i % 5 === 0) {
+        // Richer damp-soil & cleat micro-contrast in goal mouths, penalty spots and touchlines.
+        ctx.fillStyle = `rgba(${i % 10 === 0 ? "44,36,22" : "36,52,27"},${zone.soil * (0.28 + rand() * 0.45) * (1 - d * 0.85)})`;
+        ctx.beginPath();
+        ctx.ellipse(x, y, 0.55 + rand() * 1.35, 0.35 + rand() * 0.75, a, 0, Math.PI * 2);
+        ctx.fill();
+        continue;
+      }
       const light = i % 4 !== 0;
       ctx.fillStyle = `rgba(${light ? "118,101,61" : "62,63,35"},${zone.soil * (0.18 + rand() * 0.5) * (1 - d)})`;
       ctx.beginPath();
-      ctx.ellipse(x, y, 0.65 + rand() * 2.15, 0.55 + rand() * 1.25, a, 0, Math.PI * 2);
+      ctx.ellipse(x, y, 0.45 + rand() * 1.45, 0.4 + rand() * 0.85, a, 0, Math.PI * 2);
       ctx.fill();
     }
   }

@@ -67,13 +67,13 @@ const BY_TIME: Record<GradeTime, GradeRecipe> = {
   },
   noite: {
     exposure: 1.04,
-    contrast: 1.18,
+    contrast: 1.12,
     saturation: 1.1,
     shadowTint: [0.92, 0.96, 1.14],
     highlightTint: [1.06, 1.02, 0.94],
     temperature: 0.08,
     tint: 0,
-    lift: 0.005,
+    lift: 0.009,
   },
 };
 

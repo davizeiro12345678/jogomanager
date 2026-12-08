@@ -110,10 +110,13 @@ export function createPitchSurfaceMaterial(options: PitchSurfaceOptions) {
         float grazing = 1.0 - eyeHeight / (eyeHeight + horizontal);
         float forwardScatter = clamp(-dot(viewXZ, pitchKeyDirection.xz) / max(horizontal, 0.2),
           0.0, 1.0);
+        float viewKeyAlign = dot(viewXZ, pitchKeyDirection.xz) / max(horizontal, 0.2);
+        float stripePolarity = clamp((diffuseColor.g - 0.085) * 14.0, -1.0, 1.0);
         float leafSheen = grazing * grazing * (0.30 + 0.70 * forwardScatter);
         // Warm tips glow towards low sunlight; diffuse greens stay cool on overcast/wet days.
         diffuseColor.rgb *= vec3(0.88, 0.98, 0.9) *
           (0.98 + grassVariation * 0.065 + grassMixture * 0.027);
+        diffuseColor.rgb *= 1.0 + stripePolarity * viewKeyAlign * grazing * mix(0.065, 0.025, pitchWet);
         diffuseColor.rgb *= mix(vec3(1.0), vec3(1.32, 1.12, 0.79),
           leafSheen * mix(0.87, 0.20, pitchWet));
         diffuseColor.rgb *= mix(vec3(1.0), vec3(0.79, 0.87, 0.87), pitchWet);
@@ -131,7 +134,8 @@ export function createPitchSurfaceMaterial(options: PitchSurfaceOptions) {
         ${
           markings
             ? `vec4 paint = texture2D(pitchMarkings, vPitchUv);
-        float pitchPaintCoverage = paint.a;
+        float paintTuft = ${options.microRoughness ? "mix(0.84, 1.04, contrastFibre)" : "0.94 + 0.06 * sin(vPitchUv.x * 620.0) * sin(vPitchUv.y * 410.0)"};
+        float pitchPaintCoverage = clamp(paint.a * paintTuft, 0.0, 1.0);
         diffuseColor.rgb = mix(diffuseColor.rgb, paint.rgb * pitchPaintColor, pitchPaintCoverage);`
             : ""
         }`,
@@ -175,6 +179,25 @@ export function createPitchSurfaceMaterial(options: PitchSurfaceOptions) {
           float bowlAx = smoothstep(pitchHalf.x - 6.0, pitchHalf.x, abs(groundXZ.x));
           float bowlAz = smoothstep(pitchHalf.y - 6.0, pitchHalf.y, abs(groundXZ.y));
           outgoingLight *= 1.0 - max(bowlAx, bowlAz) * 0.14;
+          if (pitchWet > 0.35) {
+            vec3 wetV = normalize(cameraPosition - vec3(groundXZ.x, 0.0, groundXZ.y));
+            float wetAlpha = mix(0.28, 0.09, pitchWet);
+            float wetA2 = wetAlpha * wetAlpha;
+            float wetNdv = max(wetV.y, 0.02);
+            float wetFresnel = 0.04 + 0.96 * pow(1.0 - wetNdv, 5.0);
+            float floodSpec = 0.0;
+            vec2 towerXZ = pitchHalf + vec2(15.0, 17.0);
+            for (int fi = 0; fi < 4; fi++) {
+              vec2 signXZ = vec2(fi < 2 ? -1.0 : 1.0, (fi == 0 || fi == 2) ? -1.0 : 1.0);
+              vec3 towerPos = vec3(signXZ.x * towerXZ.x, 28.5, signXZ.y * towerXZ.y);
+              vec3 wetL = normalize(towerPos - vec3(groundXZ.x, 0.0, groundXZ.y));
+              vec3 wetH = normalize(wetL + wetV);
+              float ndh = max(wetH.y, 0.0);
+              float denom = ndh * ndh * (wetA2 - 1.0) + 1.0;
+              floodSpec += wetA2 / (3.14159265 * denom * denom);
+            }
+            outgoingLight += vec3(0.84, 0.91, 1.0) * floodSpec * smoothstep(0.35, 0.85, pitchWet) * wetFresnel * 0.045;
+          }
           `
               : ""
           }

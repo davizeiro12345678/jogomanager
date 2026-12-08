@@ -16,7 +16,7 @@ import {
 } from "@/game/stadium-structure";
 import { bakeStadiumTierGeometry } from "@/game/stadium-tier-baked";
 import { stadiumTierInstances, type StadiumTierInstance } from "@/game/stadium-tier-instances";
-import { ktx2, needsKtx2ProceduralFallback, useKtx2Revision } from "@/game/textures/ktx2";
+import { ktx2, needsKtx2ProceduralFallback, onKtx2Ready } from "@/game/textures/ktx2";
 import { useVisual } from "@/game/visual-settings";
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
@@ -35,20 +35,90 @@ import { STADIUM_SEATS_PER_TILE } from "@/game/stadium-seat-palette";
 import { Banners, CrowdBackdrop, CrowdFlags } from "./StadiumCrowdDecor";
 import { StadiumRoof } from "./StadiumRoof";
 
+function constantMap(
+  bytes: [number, number, number, number],
+  name: string,
+  colorSpace: THREE.ColorSpace = THREE.NoColorSpace,
+) {
+  const texture = new THREE.DataTexture(new Uint8Array(bytes), 1, 1);
+  texture.name = name;
+  texture.colorSpace = colorSpace;
+  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+const NEUTRAL_CONCRETE_ALBEDO = constantMap(
+  [106, 113, 120, 255],
+  "concrete-neutral-albedo",
+  THREE.SRGBColorSpace,
+);
+const FLAT_CONCRETE_NORMAL = constantMap([128, 128, 255, 255], "concrete-neutral-normal");
+const WHITE_CONCRETE_ROUGHNESS = constantMap([255, 255, 255, 255], "concrete-neutral-roughness");
+
+function resolveConcreteMaps(high: boolean, physical: boolean) {
+  const compressedMap = high ? ktx2("concreteAlbedo") : null;
+  const compressedRough = high && physical ? ktx2("concreteRough") : null;
+  const compressedNormal = high && physical ? ktx2("concreteDetailNormal") : null;
+  const map =
+    compressedMap ??
+    (!high || needsKtx2ProceduralFallback("concreteAlbedo")
+      ? concreteAlbedo()
+      : NEUTRAL_CONCRETE_ALBEDO);
+  const rough = !physical
+    ? null
+    : (compressedRough ??
+      (!high || needsKtx2ProceduralFallback("concreteRough")
+        ? concreteRoughness()
+        : WHITE_CONCRETE_ROUGHNESS));
+  const normal = !high || !physical ? null : (compressedNormal ?? FLAT_CONCRETE_NORMAL);
+  return { map, rough, normal };
+}
+
+function assignClonedTexture(
+  material: THREE.MeshStandardMaterial,
+  slot: "map" | "roughnessMap" | "normalMap",
+  source: THREE.Texture | null,
+  repeat: number,
+  owned: Set<THREE.Texture>,
+) {
+  const previous = material[slot];
+  if (
+    previous &&
+    previous.userData["sourceTexture"] === source &&
+    previous.repeat.x === repeat &&
+    previous.repeat.y === repeat * 0.4
+  ) {
+    return;
+  }
+  let next: THREE.Texture | null = null;
+  if (source) {
+    if (
+      source === NEUTRAL_CONCRETE_ALBEDO ||
+      source === FLAT_CONCRETE_NORMAL ||
+      source === WHITE_CONCRETE_ROUGHNESS
+    ) {
+      next = source;
+    } else {
+      next = source.clone();
+      next.userData["sourceTexture"] = source;
+      next.repeat.set(repeat, repeat * 0.4);
+      next.needsUpdate = true;
+      owned.add(next);
+    }
+  }
+  material[slot] = next;
+  if (previous && owned.delete(previous)) previous.dispose();
+  if (Boolean(previous) !== Boolean(next) || previous?.channel !== next?.channel) {
+    material.needsUpdate = true;
+  }
+}
+
 function useConcrete(color = "#6d747b", repeat = 6, high = false, physical = high) {
-  const textureRevision = useKtx2Revision();
+  const ownedRef = useRef(new Set<THREE.Texture>());
   const material = useMemo(() => {
-    void textureRevision;
-    const compressedMap = high ? ktx2("concreteAlbedo") : null;
-    const compressedRough = high && physical ? ktx2("concreteRough") : null;
-    const compressedNormal = high && physical ? ktx2("concreteDetailNormal") : null;
-    const map =
-      compressedMap ??
-      (!high || needsKtx2ProceduralFallback("concreteAlbedo") ? concreteAlbedo() : null);
-    const rough = !physical
-      ? null
-      : (compressedRough ??
-        (!high || needsKtx2ProceduralFallback("concreteRough") ? concreteRoughness() : null));
+    const owned = new Set<THREE.Texture>();
+    const { map, rough, normal } = resolveConcreteMaps(high, physical);
     const m = new THREE.MeshStandardMaterial({
       // Albedo already contains concrete pigmentation. Multiplying it by a
       // second dark grey crushed all panel detail, especially on the stairs.
@@ -56,32 +126,33 @@ function useConcrete(color = "#6d747b", repeat = 6, high = false, physical = hig
       roughness: 0.96,
       metalness: 0.02,
     });
-    if (map) {
-      const t = map.clone();
-      t.needsUpdate = true;
-      t.repeat.set(repeat, repeat * 0.4);
-      m.map = t;
-    }
-    if (rough) {
-      const t = rough.clone();
-      t.needsUpdate = true;
-      t.repeat.set(repeat, repeat * 0.4);
-      m.roughnessMap = t;
-    }
-    if (compressedNormal) {
-      const t = compressedNormal.clone();
-      t.repeat.set(repeat, repeat * 0.4);
-      t.needsUpdate = true;
-      m.normalMap = t;
-      m.normalScale.set(0.24, 0.24);
-    }
+    assignClonedTexture(m, "map", map, repeat, owned);
+    assignClonedTexture(m, "roughnessMap", rough, repeat, owned);
+    assignClonedTexture(m, "normalMap", normal, repeat, owned);
+    if (normal) m.normalScale.set(0.24, 0.24);
+    m.userData["ownedTextures"] = owned;
     return m;
-  }, [color, repeat, high, physical, textureRevision]);
+  }, [color, repeat, high, physical]);
+  useEffect(() => {
+    const owned =
+      (material.userData["ownedTextures"] as Set<THREE.Texture> | undefined) ?? ownedRef.current;
+    const refresh = () => {
+      const { map, rough, normal } = resolveConcreteMaps(high, physical);
+      assignClonedTexture(material, "map", map, repeat, owned);
+      assignClonedTexture(material, "roughnessMap", rough, repeat, owned);
+      assignClonedTexture(material, "normalMap", normal, repeat, owned);
+      if (normal) material.normalScale.set(0.24, 0.24);
+    };
+    refresh();
+    return onKtx2Ready(refresh);
+  }, [material, repeat, high, physical]);
   useEffect(
     () => () => {
-      material.map?.dispose();
-      material.roughnessMap?.dispose();
-      material.normalMap?.dispose();
+      const owned = material.userData["ownedTextures"] as Set<THREE.Texture> | undefined;
+      if (owned) {
+        for (const t of owned) t.dispose();
+        owned.clear();
+      }
       material.dispose();
     },
     [material],
@@ -199,6 +270,21 @@ function Tiers({
     () => (physical ? physicalConcrete : stadiumBackgroundMaterial(physicalConcrete)),
     [physical, physicalConcrete],
   );
+  useEffect(() => {
+    if (concrete === physicalConcrete) return undefined;
+    const sync = () => {
+      if (concrete.map !== physicalConcrete.map) {
+        const prev = concrete.map;
+        concrete.map = physicalConcrete.map;
+        if (Boolean(prev) !== Boolean(concrete.map) || prev?.channel !== concrete.map?.channel) {
+          concrete.needsUpdate = true;
+        }
+      }
+    };
+    const unsubscribe = onKtx2Ready(() => queueMicrotask(sync));
+    sync();
+    return unsubscribe;
+  }, [concrete, physicalConcrete]);
   useEffect(
     () => () => {
       if (concrete !== physicalConcrete) concrete.dispose();

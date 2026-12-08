@@ -71,7 +71,7 @@ const TIME_TINT: Record<PostTime, Partial<PostPreset>> = {
     brightness: -0.012,
     contrast: 0.045,
     bloom: 0.1,
-    bloomThreshold: 0.96,
+    bloomThreshold: 1.08,
   },
 };
 
@@ -89,7 +89,9 @@ export function postPreset(
     bloom: base.bloom + (tint.bloom ?? 0),
     bloomThreshold:
       tint.bloomThreshold !== undefined
-        ? Math.min(base.bloomThreshold, tint.bloomThreshold)
+        ? moment === "match"
+          ? tint.bloomThreshold
+          : Math.min(base.bloomThreshold, tint.bloomThreshold)
         : base.bloomThreshold,
     saturation: base.saturation + (tint.saturation ?? 0),
     hue: base.hue + (tint.hue ?? 0),

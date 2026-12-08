@@ -14,6 +14,7 @@ import {
 } from "@/game/animation";
 import { gaitPoseAt, locomotionWeight } from "@/game/gait-kinematics";
 import { airborneFactor, clampPoseAnatomy, solveGroundContact } from "@/game/ground-contact";
+import { useMatchSurface } from "@/game/graphics/surface-context-state";
 import type { Kit } from "@/game/kits";
 import {
   lowDetailBodyFor,
@@ -181,6 +182,8 @@ export function LowPlayers({
     () => sim.players.map(() => new AthletePoseBlender()),
     [sim.players],
   );
+  const surface = useMatchSurface();
+  const wetAmount = surface.wet > 0 ? 1 : 0;
   const geometries = useMemo(() => createLowPlayerGeometries(simplified), [simplified]);
   const shadowTexture = useMemo(softShadowTexture, []);
   const materials = useMemo(() => {
@@ -255,6 +258,15 @@ export function LowPlayers({
     }),
     [],
   );
+  useLayoutEffect(() => {
+    const uniforms = materials.torso.userData["lowKitUniforms"] as
+      { uLowWet?: { value: number } } | undefined;
+    if (uniforms?.uLowWet) uniforms.uLowWet.value = wetAmount;
+    materials.torso.roughness = 0.85 - wetAmount * 0.25;
+    materials.cloth.roughness = 0.85 - wetAmount * 0.25;
+    materials.skin.roughness = 0.82 - wetAmount * 0.28;
+    materials.boots.roughness = 0.35 - wetAmount * 0.14;
+  }, [materials, wetAmount]);
   useLayoutEffect(() => {
     painted.current = false;
     for (const entry of poseCacheRef.current) entry.valid = false;

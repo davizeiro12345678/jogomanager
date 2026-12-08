@@ -22,9 +22,12 @@ export function lowKitPattern(pattern: KitPattern): number {
 
 /** Club patterns survive the distant instance path without 22 texture atlases
  * or extra meshes. Derivative filtering suppresses shimmer in wide cameras. */
-export function applyLowKitShader(material: THREE.MeshStandardMaterial) {
-  material.customProgramCacheKey = () => "instanced-club-kit-v2";
+export function applyLowKitShader(material: THREE.MeshStandardMaterial, wet = 0) {
+  const uniforms = { uLowWet: { value: THREE.MathUtils.clamp(wet, 0, 1) } };
+  material.userData["lowKitUniforms"] = uniforms;
+  material.customProgramCacheKey = () => "instanced-club-kit-v3";
   material.onBeforeCompile = (shader) => {
+    shader.uniforms["uLowWet"] = uniforms.uLowWet;
     shader.vertexShader = shader.vertexShader
       .replace(
         "#include <common>",
@@ -34,7 +37,7 @@ export function applyLowKitShader(material: THREE.MeshStandardMaterial) {
     shader.fragmentShader = shader.fragmentShader
       .replace(
         "#include <common>",
-        "#include <common>\nvarying vec4 vLowKit; varying vec2 vLowKitUv;",
+        "#include <common>\nuniform float uLowWet; varying vec4 vLowKit; varying vec2 vLowKitUv;",
       )
       .replace(
         "#include <color_fragment>",
@@ -55,8 +58,19 @@ export function applyLowKitShader(material: THREE.MeshStandardMaterial) {
         float collar = smoothstep(0.87, 0.93, vLowKitUv.y);
         diffuseColor.rgb = mix(diffuseColor.rgb, vLowKit.rgb, collar * 0.72);
         float torsoAo = mix(0.76, 1.04, smoothstep(0.06, 0.86, vLowKitUv.y));
-        diffuseColor.rgb *= torsoAo;
+        diffuseColor.rgb *= torsoAo * mix(1.0, 0.88, uLowWet);
       `,
+      )
+      .replace(
+        "#include <roughnessmap_fragment>",
+        `#include <roughnessmap_fragment>
+        roughnessFactor = clamp(roughnessFactor * mix(1.0, 0.56, uLowWet), 0.28, 1.0);`,
+      )
+      .replace(
+        "#include <opaque_fragment>",
+        `float lowRim = pow(1.0 - clamp(dot(normalize(vViewPosition), normal), 0.0, 1.0), 3.0);
+        outgoingLight += diffuseColor.rgb * lowRim * mix(0.22, 0.36, uLowWet);
+        #include <opaque_fragment>`,
       );
   };
 }

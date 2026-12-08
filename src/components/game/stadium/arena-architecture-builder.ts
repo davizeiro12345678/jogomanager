@@ -109,8 +109,12 @@ export function buildArenaArchitecture(rings: number, color: string, night: bool
     }
     // Inner guardrails, fascia and circulation portals give the concrete
     // bowl a readable scale while keeping every stair tread unobstructed.
-    const concourseY = 2 + Math.floor(rings * 0.52) * 1.45;
-    const concourseZ = side * (FIELD_Z + 7 + Math.floor(rings * 0.52) * 1.5);
+    const midRow = Math.floor(rings * 0.52);
+    const concourseY = 2 + midRow * 1.45;
+    const concourseZ = side * (FIELD_Z + 7 + midRow * 1.5);
+    const concourseX = side * (FIELD_X + 10 + midRow * 1.5);
+    box([FIELD_X * 2 + 28, 0.22, 0.14], [0, concourseY + 0.08, concourseZ - side * 0.78], accent);
+    box([0.14, 0.22, FIELD_Z * 2 + 30], [concourseX - side * 0.78, concourseY + 0.08, 0], accent);
     for (const lane of [-36, 0, 36]) {
       for (const edge of [-1, 1])
         box([0.13, 2.3, 0.22], [lane + edge * 0.92, concourseY + 1.15, concourseZ], metal);

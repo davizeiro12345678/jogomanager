@@ -29,7 +29,15 @@ function waterMask() {
 
 /** One instanced optical layer: the feathered mask leaves the grass visible
  * through the edge of each puddle instead of a hard floating black ellipse. */
-export function Puddles({ wet, webgl2 = true }: { wet: number; webgl2?: boolean }) {
+export function Puddles({
+  wet,
+  webgl2 = true,
+  night = false,
+}: {
+  wet: number;
+  webgl2?: boolean;
+  night?: boolean;
+}) {
   const ref = useRef<THREE.InstancedMesh>(null);
   const matrices = useMemo(() => buildPuddleInstanceMatrices(FIELD_X, FIELD_Z), []);
   const geometry = useMemo(() => new THREE.CircleGeometry(1, 20), []);
@@ -43,7 +51,8 @@ export function Puddles({ wet, webgl2 = true }: { wet: number; webgl2?: boolean 
   });
   useLayoutEffect(() => {
     material.opacity = 0.09 + wet * 0.16;
-  }, [material, wet]);
+    material.envMapIntensity = night ? 2.1 : 1.35;
+  }, [material, wet, night]);
   useLayoutEffect(() => {
     const mesh = ref.current;
     if (!mesh) return;

@@ -1,10 +1,10 @@
 /** Match ball mesh, bounce deformation and contact shadow. */
-import { useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, type RefObject } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { censusRef } from "@/game/scene-census";
 import { footballTextures } from "./textures/ball";
-import { ktx2, needsKtx2ProceduralFallback, useKtx2Revision } from "@/game/textures/ktx2";
+import { ktx2, needsKtx2ProceduralFallback, onKtx2Ready } from "@/game/textures/ktx2";
 import { BallResponse } from "@/game/ball-response";
 import type { SimView } from "@/game/sim-contracts";
 import type { Quality } from "../Stadium3D";
@@ -18,41 +18,134 @@ import {
 } from "./stadium-ball";
 import { softShadowTexture } from "../players/soft-shadow";
 
+function constantBallMap(
+  bytes: [number, number, number, number],
+  name: string,
+  colorSpace: THREE.ColorSpace = THREE.NoColorSpace,
+) {
+  const texture = new THREE.DataTexture(new Uint8Array(bytes), 1, 1);
+  texture.name = name;
+  texture.colorSpace = colorSpace;
+  texture.wrapS = THREE.RepeatWrapping;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+const NEUTRAL_BALL_ALBEDO = constantBallMap(
+  [220, 224, 228, 255],
+  "ball-neutral-albedo",
+  THREE.SRGBColorSpace,
+);
+const NEUTRAL_BALL_RELIEF = constantBallMap([180, 180, 180, 255], "ball-neutral-relief");
+const NEUTRAL_BALL_ROUGH = constantBallMap([185, 185, 185, 255], "ball-neutral-rough");
+
+let cachedSprayTexture: THREE.DataTexture | null = null;
+function ballSprayTexture(): THREE.DataTexture {
+  if (cachedSprayTexture) return cachedSprayTexture;
+  const size = 64;
+  const data = new Uint8Array(size * size * 4);
+  for (let y = 0; y < size; y++) {
+    const dy = ((y + 0.5) / size) * 2 - 1;
+    for (let x = 0; x < size; x++) {
+      const dx = ((x + 0.5) / size) * 2 - 1;
+      const r = Math.hypot(dx, dy);
+      const ring = Math.exp(-((r - 0.62) ** 2) / 0.045);
+      const mist = Math.max(0, 1 - r) * 0.35;
+      const ang = Math.atan2(dy, dx);
+      const droplets = 0.72 + 0.28 * Math.sin(ang * 14 + r * 9);
+      const alpha = Math.round(
+        Math.min(1, (ring * droplets + mist) * (1 - THREE.MathUtils.smoothstep(r, 0.82, 1))) * 255,
+      );
+      const i = (y * size + x) * 4;
+      data[i] = 215;
+      data[i + 1] = 236;
+      data[i + 2] = 255;
+      data[i + 3] = alpha;
+    }
+  }
+  const tex = new THREE.DataTexture(data, size, size);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.magFilter = THREE.LinearFilter;
+  tex.minFilter = THREE.LinearFilter;
+  tex.needsUpdate = true;
+  return (cachedSprayTexture = tex);
+}
+
+function resolveBallTextures(high: boolean) {
+  if (!high) return footballTextures();
+  const map = ktx2("ballAlbedo");
+  const bumpMap = ktx2("ballRelief");
+  const roughnessMap = ktx2("ballRough");
+  const fallback =
+    (!map && needsKtx2ProceduralFallback("ballAlbedo")) ||
+    (!bumpMap && needsKtx2ProceduralFallback("ballRelief")) ||
+    (!roughnessMap && needsKtx2ProceduralFallback("ballRough"))
+      ? footballTextures()
+      : null;
+  return {
+    map:
+      map ??
+      (needsKtx2ProceduralFallback("ballAlbedo") ? (fallback?.map ?? null) : NEUTRAL_BALL_ALBEDO),
+    bumpMap:
+      bumpMap ??
+      (needsKtx2ProceduralFallback("ballRelief")
+        ? (fallback?.bumpMap ?? null)
+        : NEUTRAL_BALL_RELIEF),
+    roughnessMap:
+      roughnessMap ??
+      (needsKtx2ProceduralFallback("ballRough")
+        ? (fallback?.roughnessMap ?? null)
+        : NEUTRAL_BALL_ROUGH),
+  };
+}
+
 export function Ball({
   sim,
   quality,
   hiVis = false,
   wet = 0,
+  night = false,
 }: {
   sim: SimView;
   quality: Quality;
   hiVis?: boolean;
   wet?: number;
+  night?: boolean;
 }) {
   const ref = useRef<THREE.Mesh>(null);
   const shadow = useRef<THREE.Mesh>(null);
   const puff = useRef<THREE.Mesh>(null);
+  const matRef = useRef<THREE.MeshPhysicalMaterial | THREE.MeshStandardMaterial>(null);
   const spray = useRef(0);
   const high = quality === "alta";
-  const textureRevision = useKtx2Revision();
-  const textures = useMemo(() => {
-    void textureRevision;
-    if (!high) return footballTextures();
-    const map = ktx2("ballAlbedo");
-    const bumpMap = ktx2("ballRelief");
-    const roughnessMap = ktx2("ballRough");
-    const fallback =
-      (!map && needsKtx2ProceduralFallback("ballAlbedo")) ||
-      (!bumpMap && needsKtx2ProceduralFallback("ballRelief")) ||
-      (!roughnessMap && needsKtx2ProceduralFallback("ballRough"))
-        ? footballTextures()
-        : null;
-    return {
-      map: map ?? fallback?.map ?? null,
-      bumpMap: bumpMap ?? fallback?.bumpMap ?? null,
-      roughnessMap: roughnessMap ?? fallback?.roughnessMap ?? null,
+  const textures = useMemo(() => resolveBallTextures(high), [high]);
+  useEffect(() => {
+    if (!high) return undefined;
+    const refresh = () => {
+      const mat = matRef.current;
+      if (!mat) return;
+      const next = resolveBallTextures(true);
+      if (!next) return;
+      const swap = (
+        slot: "map" | "bumpMap" | "roughnessMap" | "emissiveMap",
+        tex: THREE.Texture | null,
+      ) => {
+        const prev = mat[slot];
+        if (prev === tex) return;
+        mat[slot] = tex;
+        if (Boolean(prev) !== Boolean(tex) || prev?.channel !== tex?.channel) {
+          mat.needsUpdate = true;
+        }
+      };
+      swap("map", next.map);
+      swap("emissiveMap", night ? next.map : null);
+      swap("bumpMap", next.bumpMap);
+      swap("roughnessMap", next.roughnessMap);
     };
-  }, [high, textureRevision]);
+    refresh();
+    return onKtx2Ready(refresh);
+  }, [high, night]);
+  const sprayTexture = useMemo(ballSprayTexture, []);
   const shadowTexture = useMemo(softShadowTexture, []);
   const response = useMemo(() => new BallResponse(), []);
   const previous = useRef<{
@@ -159,7 +252,11 @@ export function Ball({
       <sphereGeometry args={[0.12, high ? 28 : 18, high ? 20 : 12]} />
       {high ? (
         <meshPhysicalMaterial
+          ref={matRef as RefObject<THREE.MeshPhysicalMaterial>}
           map={textures?.map ?? null}
+          emissive={night ? (hiVis ? "#d6e635" : "#e2ebf5") : "#000000"}
+          emissiveMap={night ? (textures?.map ?? null) : null}
+          emissiveIntensity={night ? 0.14 : 0}
           bumpMap={textures?.bumpMap ?? null}
           bumpScale={0.0012}
           roughnessMap={textures?.roughnessMap ?? null}
@@ -167,12 +264,16 @@ export function Ball({
           roughness={0.65 - wet * 0.27}
           metalness={0}
           clearcoat={0.22 + wet * 0.38}
-          clearcoatRoughness={0.38 - wet * 0.2}
+          clearcoatRoughness={0.38 - wet * 0.22}
           envMapIntensity={0.8 + wet * 0.8}
         />
       ) : (
         <meshStandardMaterial
+          ref={matRef as RefObject<THREE.MeshStandardMaterial>}
           map={textures?.map ?? null}
+          emissive={night ? (hiVis ? "#d6e635" : "#e2ebf5") : "#000000"}
+          emissiveMap={night ? (textures?.map ?? null) : null}
+          emissiveIntensity={night ? 0.14 : 0}
           bumpMap={quality === "baixa" ? null : (textures?.bumpMap ?? null)}
           bumpScale={0.0012}
           roughnessMap={textures?.roughnessMap ?? null}
@@ -202,8 +303,14 @@ export function Ball({
         />
       </mesh>
       <mesh ref={puff} rotation={[-Math.PI / 2, 0, 0]} visible={false}>
-        <ringGeometry args={[0.12, 0.3, 20]} />
-        <meshBasicMaterial color="#cfe6ff" transparent opacity={0} depthWrite={false} />
+        <circleGeometry args={[0.34, 20]} />
+        <meshBasicMaterial
+          map={sprayTexture}
+          color="#cfe6ff"
+          transparent
+          opacity={0}
+          depthWrite={false}
+        />
       </mesh>
     </group>
   );

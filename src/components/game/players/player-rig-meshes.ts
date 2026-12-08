@@ -131,7 +131,6 @@ export function usePlayerRigMeshes({
     look,
     P,
     kit,
-    tex?.uuid,
   ]);
   const [pooled, setPooled] = useState<{
     pool: MatchRigPool;

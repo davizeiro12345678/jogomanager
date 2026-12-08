@@ -110,8 +110,8 @@ function build(time: SkyTime, overcast: boolean, w = 1024, h = 512) {
   // One baked sky draw across both backends. Bake at a modest resolution
   // and duplicate edge texels before filtering the cylindrical seam.
   const clouds = document.createElement("canvas");
-  const cw = 384;
-  const ch = 100;
+  const cw = 256;
+  const ch = 64;
   clouds.width = cw + 2;
   clouds.height = ch;
   const cloudCtx = clouds.getContext("2d");
