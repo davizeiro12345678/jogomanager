@@ -55,6 +55,8 @@
   align-items: center;
   min-height: 44px;
   color: #c6d0c7;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 .home-desktop-nav > a:hover {
   color: var(--home-lime);
@@ -62,6 +64,9 @@
 /* Keep the Discord button readable despite the generic navigation link color. */
 .home-desktop-nav > a[href^="https://discord.gg/"] {
   color: #fff;
+  padding-inline: 14px;
+  padding-block: 8px;
+  gap: 6px;
 }
 .home-button {
   display: inline-flex;
@@ -96,6 +101,8 @@
   min-height: 44px;
   padding: 9px 17px;
   font-size: 13px;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 .home-menu-button {
   display: none;
@@ -300,14 +307,20 @@
   color: var(--home-lime);
   text-decoration: underline;
 }
-@media (max-width: 1000px) {
+@media (max-width: 1260px) {
   .home-nav {
     padding-inline: 24px;
     gap: 18px;
   }
   .home-desktop-nav {
-    gap: 14px;
+    gap: 16px;
+    font-size: 13px;
   }
+  .home-nav-cta {
+    padding: 9px 14px;
+  }
+}
+@media (max-width: 1000px) {
   .home-hero-content,
   .home-body {
     padding-inline: 24px;
@@ -319,29 +332,32 @@
     gap: 25px;
   }
 }
-@media (max-width: 760px) {
+@media (max-height: 820px) and (min-width: 961px) {
+  .home-hero {
+    min-height: clamp(500px, 54vw, 610px);
+  }
+  .home-hero-content {
+    padding-top: 44px;
+    padding-bottom: 76px;
+  }
+  .home-hero-foot {
+    bottom: 14px;
+  }
+}
+@media (max-width: 960px) {
   .home-nav {
     height: 72px;
-    padding-inline: 12px;
-    gap: 9px;
+    padding-inline: 16px;
+    gap: 12px;
   }
   .home-desktop-nav {
     display: none;
   }
   .home-nav-cta {
     margin-left: auto;
-    font-size: 11px;
-    padding-inline: 9px;
-    text-align: center;
-  }
-  .home-nav-cta svg {
-    display: none;
-  }
-  .home-brand {
-    font-size: 11px;
   }
   .home-brand-logo {
-    height: 42px;
+    height: 44px;
   }
   .home-menu-button {
     display: grid;
@@ -367,6 +383,26 @@
     display: flex;
     align-items: center;
     font-size: 15px;
+  }
+}
+@media (max-width: 760px) {
+  .home-nav {
+    padding-inline: 12px;
+    gap: 9px;
+  }
+  .home-nav-cta {
+    font-size: 11px;
+    padding-inline: 9px;
+    text-align: center;
+  }
+  .home-nav-cta svg {
+    display: none;
+  }
+  .home-brand {
+    font-size: 11px;
+  }
+  .home-brand-logo {
+    height: 42px;
   }
   .home-hero {
     min-height: 620px;

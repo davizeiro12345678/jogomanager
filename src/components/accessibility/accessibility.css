@@ -285,6 +285,17 @@ html[data-motion="reduced"] *::after {
   bottom: max(1rem, env(safe-area-inset-bottom));
   z-index: 35;
 }
+@media (min-width: 640px) {
+  .public-reading-controls {
+    bottom: calc(max(1rem, env(safe-area-inset-bottom)) + var(--pfm-consent-height, 0px));
+    transition: bottom 150ms ease;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .public-reading-controls {
+    transition: none;
+  }
+}
 .preferences-tabs {
   display: flex;
   width: 100%;

@@ -64,10 +64,12 @@ export function ConsentBanner() {
   // the actual height of the floating prompt, including text zoom and reflow.
   useEffect(() => {
     if (typeof document === "undefined") return;
+    const root = document.documentElement;
     if (!open) {
       // React has now removed the prompt. The bootstrap is only for the first
       // paint and must not hide a future prompt after a reset or remount.
       document.getElementById("pfm-consent-bootstrap")?.remove();
+      root.style.setProperty("--pfm-consent-height", "0px");
       return;
     }
     const banner = bannerRef.current;
@@ -76,16 +78,26 @@ export function ConsentBanner() {
     const previous = body.style.paddingBottom;
     let baseline: string | null = null;
     let applied = false;
+    const clearReservation = () => {
+      if (applied) {
+        body.style.paddingBottom = previous;
+        applied = false;
+      }
+      root.style.setProperty("--pfm-consent-height", "0px");
+    };
     const reserve = () => {
       if (getComputedStyle(banner).position !== "fixed") {
-        if (applied) {
-          body.style.paddingBottom = previous;
-          applied = false;
-        }
+        clearReservation();
+        return;
+      }
+      const height = banner.getBoundingClientRect().height;
+      if (height <= 0) {
+        clearReservation();
         return;
       }
       if (baseline === null) baseline = getComputedStyle(body).paddingBottom;
-      body.style.paddingBottom = `calc(${baseline} + ${Math.ceil(banner.getBoundingClientRect().height) + 24}px)`;
+      body.style.paddingBottom = `calc(${baseline} + ${Math.ceil(height) + 24}px)`;
+      root.style.setProperty("--pfm-consent-height", `${Math.ceil(height + 16)}px`);
       applied = true;
     };
     reserve();
@@ -95,7 +107,7 @@ export function ConsentBanner() {
     return () => {
       observer?.disconnect();
       window.removeEventListener("resize", reserve);
-      if (applied) body.style.paddingBottom = previous;
+      clearReservation();
     };
   }, [open]);
   if (!open) return null;
@@ -114,7 +126,7 @@ export function ConsentBanner() {
       role="dialog"
       aria-label={copy.label}
       aria-busy={!ready}
-      className="relative z-40 mx-3 my-3 sm:pointer-events-none sm:fixed sm:inset-x-3 sm:bottom-3 sm:mx-auto sm:my-0 sm:max-w-lg"
+      className="relative z-40 mx-3 my-3 sm:pointer-events-none sm:fixed sm:inset-x-auto sm:end-4 sm:bottom-4 sm:mx-0 sm:my-0 sm:max-w-sm xl:max-w-md"
     >
       <div className="pointer-events-auto rounded-xl border border-border bg-card p-4 shadow-lg">
         <p className="text-sm text-muted-foreground">

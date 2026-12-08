@@ -113,3 +113,31 @@ it("keeps the first-visit banner above the nested live-match canvas", () => {
   );
   expect(css).toMatch(/body:has\(#conteudo \.quick-match\)/);
 });
+
+it("docks the desktop banner bottom-right and reserves --pfm-consent-height for corner controls", () => {
+  const html = renderToStaticMarkup(createElement(ConsentBanner));
+  expect(html).toContain("sm:inset-x-auto");
+  expect(html).toContain("sm:end-4");
+  expect(html).toContain("sm:bottom-4");
+  expect(html).toContain("sm:mx-0");
+  expect(html).toContain("sm:my-0");
+  expect(html).not.toContain("sm:inset-x-3");
+  expect(html).not.toContain("sm:mx-auto");
+
+  const source = readFileSync(new URL("./ConsentBanner.tsx", import.meta.url), "utf8");
+  expect(source).toMatch(
+    /setProperty\("--pfm-consent-height",\s*`\$\{Math\.ceil\(height \+ 16\)\}px`\)/,
+  );
+  expect(source).toMatch(/setProperty\("--pfm-consent-height",\s*"0px"\)/);
+
+  const accessibilityCss = readFileSync(
+    new URL("../accessibility/accessibility.css", import.meta.url),
+    "utf8",
+  );
+  expect(accessibilityCss).toMatch(
+    /@media \(min-width: 640px\)\s*\{[^}]*\.public-reading-controls\s*\{[^}]*var\(--pfm-consent-height,\s*0px\)/s,
+  );
+  expect(accessibilityCss).toMatch(
+    /@media \(prefers-reduced-motion: reduce\)\s*\{[^}]*\.public-reading-controls\s*\{[^}]*transition:\s*none;/s,
+  );
+});
