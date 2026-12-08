@@ -59,6 +59,8 @@ export async function verifyPublicDeployment({
       throw new Error(`${url}: Cloudflare Access login page served instead of the public app`);
     }
     const contentType = response.headers.get("content-type") || "";
+    const nosniff = (response.headers.get("x-content-type-options") || "").trim().toLowerCase();
+    const hsts = response.headers.get("strict-transport-security") || "";
     if (type === "json") {
       if (!contentType.includes("application/json")) {
         throw new Error(`${url}: expected JSON health, received ${contentType}`);
@@ -76,8 +78,28 @@ export async function verifyPublicDeployment({
           `${url}: deployed commit does not match ${expectedSha}; got ${deployedSha}`,
         );
       }
-    } else if (!contentType.includes("text/html") || !/Pro Football Manager 3D/i.test(body)) {
-      throw new Error(`${url}: expected public game HTML, got unexpected content`);
+      const cacheControl = response.headers.get("cache-control") || "";
+      if (!/\bno-store\b/i.test(cacheControl)) {
+        throw new Error(`${url}: expected no-store Cache-Control on health endpoint`);
+      }
+    } else {
+      if (!contentType.includes("text/html") || !/Pro Football Manager 3D/i.test(body)) {
+        throw new Error(`${url}: expected public game HTML, got unexpected content`);
+      }
+      const frameOptions = (response.headers.get("x-frame-options") || "").trim().toUpperCase();
+      if (frameOptions !== "SAMEORIGIN") {
+        throw new Error(`${url}: expected X-Frame-Options: SAMEORIGIN on HTML response`);
+      }
+      const csp = response.headers.get("content-security-policy") || "";
+      if (!/\bobject-src\s+'none'/i.test(csp) || !/\bscript-src-attr\s+'none'/i.test(csp)) {
+        throw new Error(`${url}: missing required Content-Security-Policy hardening directives`);
+      }
+    }
+    if (nosniff !== "nosniff") {
+      throw new Error(`${url}: expected X-Content-Type-Options: nosniff`);
+    }
+    if (!/\bmax-age=[1-9]\d*/i.test(hsts)) {
+      throw new Error(`${url}: missing valid Strict-Transport-Security header`);
     }
     report(`PASS anonymous public access: ${url}`);
   }

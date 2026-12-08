@@ -92,7 +92,7 @@ jobs:
           node-version-file: .nvmrc
       - name: Install local browser test dependencies
         run: |
-          npm install --prefix "$RUNNER_TEMP/pr179-tools" --no-save --no-package-lock --no-audit playwright-core@1.58.2
+          npm install --prefix "$RUNNER_TEMP/pr179-tools" --no-save --no-package-lock --no-audit --ignore-scripts playwright-core@1.58.2
           command -v google-chrome
       - name: Check browser audit source
         run: |

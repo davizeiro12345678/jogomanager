@@ -10,8 +10,26 @@ function verifyExpectedDeployment(options) {
   return verifyPublicDeployment({ expectedSha: EXPECTED_SHA, ...options });
 }
 
-function response(body, { type = "text/html", status = 200, url = "" } = {}) {
-  const result = new Response(body, { status, headers: { "content-type": type } });
+function response(body, { type = "text/html", status = 200, url = "", headers = {} } = {}) {
+  const defaults = {
+    "content-type": type,
+    "x-content-type-options": "nosniff",
+    "strict-transport-security": "max-age=63072000; includeSubDomains; preload",
+    ...(type.includes("application/json") ? { "cache-control": "no-store" } : {}),
+    ...(type.includes("text/html")
+      ? {
+          "x-frame-options": "SAMEORIGIN",
+          "content-security-policy":
+            "default-src 'self'; object-src 'none'; script-src-attr 'none'",
+        }
+      : {}),
+  };
+  const resolvedHeaders = new Headers(defaults);
+  for (const [key, value] of Object.entries(headers)) {
+    if (value === null || value === undefined) resolvedHeaders.delete(key);
+    else resolvedHeaders.set(key, value);
+  }
+  const result = new Response(body, { status, headers: resolvedHeaders });
   Object.defineProperty(result, "url", { value: url });
   return result;
 }
@@ -387,3 +405,69 @@ test("redacts untrusted 403 headers instead of logging arbitrary response data",
     },
   );
 });
+
+for (const [label, target, headers, pattern] of [
+  [
+    "missing nosniff on health",
+    "/api/health",
+    { "x-content-type-options": null },
+    /X-Content-Type-Options: nosniff/,
+  ],
+  [
+    "missing HSTS on health",
+    "/api/health",
+    { "strict-transport-security": null },
+    /Strict-Transport-Security/,
+  ],
+  [
+    "zero max-age HSTS on apex",
+    "/",
+    { "strict-transport-security": "max-age=0" },
+    /Strict-Transport-Security/,
+  ],
+  [
+    "cacheable health response",
+    "/api/health",
+    { "cache-control": "public, max-age=60" },
+    /no-store Cache-Control/,
+  ],
+  [
+    "missing X-Frame-Options on HTML",
+    "/",
+    { "x-frame-options": null },
+    /X-Frame-Options: SAMEORIGIN/,
+  ],
+  [
+    "missing CSP object-src 'none' on HTML",
+    "/",
+    { "content-security-policy": "default-src 'self'; script-src-attr 'none'" },
+    /Content-Security-Policy/,
+  ],
+  [
+    "missing CSP script-src-attr 'none' on HTML",
+    "/",
+    { "content-security-policy": "default-src 'self'; object-src 'none'" },
+    /Content-Security-Policy/,
+  ],
+]) {
+  test(`rejects deployment when security header is stripped or weakened (${label})`, async () => {
+    await assert.rejects(
+      verifyExpectedDeployment({
+        fetchImpl: async (url) => {
+          const parsed = new URL(url);
+          if (parsed.hostname === "jogomanager.com" && parsed.pathname === target) {
+            return target === "/api/health"
+              ? response(JSON.stringify({ status: "ready", release: { commit: EXPECTED_SHA } }), {
+                  type: "application/json",
+                  headers,
+                })
+              : response("<title>Pro Football Manager 3D</title>", { url, headers });
+          }
+          return successfulResponse(url);
+        },
+        report() {},
+      }),
+      pattern,
+    );
+  });
+}

@@ -58,3 +58,14 @@ test("PR #132 and #179 read-only workflows do not persist Git credentials after 
     }
   }
 });
+
+test("PR #179 workflow pins setup actions and disables npm lifecycle scripts on playwright-core", () => {
+  const source = readFileSync(new URL(".github/workflows/pr179-readonly-qa.yml", root), "utf8");
+  assert.doesNotMatch(source, /uses:\s+actions\/(?:checkout|setup-node)@v[0-9]+/);
+  assert.match(source, /npm install[^\n]*--ignore-scripts[^\n]*playwright-core@/);
+});
+
+test("Cloudflare production workflow bounds Cloudflare API curl calls with an explicit timeout", () => {
+  const source = readFileSync(new URL(".github/workflows/cloudflare-production.yml", root), "utf8");
+  assert.match(source, /curl\b[^\n]*--max-time\s+30\b/);
+});

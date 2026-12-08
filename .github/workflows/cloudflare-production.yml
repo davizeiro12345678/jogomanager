@@ -69,7 +69,7 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: 31b4ec9dfe5281c893ccfaaaefcfc88d
         run: |
           set -euo pipefail
-          public_key="$(curl --fail --silent --show-error \
+          public_key="$(curl --fail --silent --show-error --max-time 30 \
             --header "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" \
             "https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/workers/scripts/jogomanager-web/settings" \
             | jq -r '[.result.bindings[] | select(.name == "VITE_PAYMENTS_CLIENT_TOKEN" and .type == "plain_text") | .text] | if length == 1 then .[0] else "" end')"

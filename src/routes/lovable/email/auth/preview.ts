@@ -1,5 +1,6 @@
 import * as React from "react";
 import { createFileRoute } from "@tanstack/react-router";
+import { constantTimeSecretMatch, extractBearerToken } from "@/lib/constant-time-secret";
 
 type EmailTemplatePreview = (props: Record<string, string>) => React.ReactElement;
 
@@ -81,8 +82,8 @@ export const Route = createFileRoute("/lovable/email/auth/preview")({
         }
 
         // Verify the caller is authorized with LOVABLE_API_KEY
-        const authHeader = request.headers.get("Authorization");
-        if (!authHeader || authHeader !== `Bearer ${apiKey}`) {
+        const token = extractBearerToken(request.headers.get("Authorization"));
+        if (!(await constantTimeSecretMatch(token, apiKey))) {
           return Response.json({ error: "Unauthorized" }, { status: 401 });
         }
 

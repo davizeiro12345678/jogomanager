@@ -1,11 +1,18 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createCspNonce, secureResponse } from "./security-headers";
+import { renderToStaticMarkup } from "react-dom/server";
+import { createElement } from "react";
+import { createCspNonce, readRuntimeFlag, secureResponse } from "./security-headers";
 import { publicPageRedirect } from "./public-page-redirects";
 import { renderErrorPage } from "./error-page";
+import { constantTimeSecretMatch, extractBearerToken } from "./constant-time-secret";
 const deps = vi.hoisted(() => ({ fetch: vi.fn() }));
 vi.mock("@tanstack/react-start/server-entry", () => ({ default: { fetch: deps.fetch } }));
 import server, { resolveWorkerRuntimeContext } from "../server";
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+});
 
 describe("outer response protection", () => {
   it("blocks inline HTML event handlers and external manifests in enforcement and report-only CSP", () => {
@@ -482,5 +489,436 @@ describe("outer response protection", () => {
     ).toBeUndefined();
     expect(publicPageRedirect(new Request("https://jogomanager.com/constructor"))).toBeUndefined();
     expect(renderErrorPage()).not.toContain("onclick=");
+  });
+
+  it("reads runtime flags from Worker env before falling back to process.env", () => {
+    vi.stubEnv("CSP_ENFORCE_CONNECT_ALLOWLIST", "1");
+    expect(readRuntimeFlag(undefined, "CSP_ENFORCE_CONNECT_ALLOWLIST")).toBe("1");
+    expect(
+      readRuntimeFlag({ CSP_ENFORCE_CONNECT_ALLOWLIST: "0" }, "CSP_ENFORCE_CONNECT_ALLOWLIST"),
+    ).toBe("0");
+    expect(readRuntimeFlag({}, "CSP_ENFORCE_CONNECT_ALLOWLIST")).toBe("1");
+    expect(readRuntimeFlag({ CSP_REPORT_URI: "/api/csp-report" }, "CSP_REPORT_URI")).toBe(
+      "/api/csp-report",
+    );
+  });
+
+  it("includes active analytics, push, and Stripe origins in AUDITED_CONNECT_SOURCES and tightens media/child/permissions", () => {
+    const response = secureResponse(
+      new Response("<html></html>", { headers: { "content-type": "text/html" } }),
+      new Request("https://jogomanager.com/"),
+      createCspNonce(),
+      false,
+      { CSP_ENFORCE_CONNECT_ALLOWLIST: "1" },
+    );
+    const enforced = response.headers.get("content-security-policy")!;
+    const reportOnly = response.headers.get("content-security-policy-report-only")!;
+    expect(reportOnly).toContain("connect-src ");
+    const connect = enforced.split("; ").find((part) => part.startsWith("connect-src "))!;
+    for (const origin of [
+      "https://cloudflareinsights.com",
+      "https://analytics.google.com",
+      "https://firebaseinstallations.googleapis.com",
+      "https://fcmregistrations.googleapis.com",
+      "https://m.stripe.network",
+    ]) {
+      expect(connect).toContain(origin);
+    }
+    for (const wildcard of ["https:", "wss:", "blob:", "data:"]) {
+      expect(connect.split(/\s+/)).not.toContain(wildcard);
+    }
+    const media = enforced.split("; ").find((part) => part.startsWith("media-src "))!;
+    expect(media).toBe("media-src 'self' data: blob:");
+    const child = enforced.split("; ").find((part) => part.startsWith("child-src "))!;
+    expect(child).toContain("blob:");
+    expect(child).toContain("https://checkout.stripe.com");
+    expect(child).toContain("https://challenges.cloudflare.com");
+    expect(response.headers.get("x-permitted-cross-domain-policies")).toBe("none");
+    const permissions = response.headers.get("permissions-policy")!;
+    expect(permissions).toContain("bluetooth=()");
+    expect(permissions).toContain("browsing-topics=()");
+    expect(permissions).toContain("display-capture=()");
+    expect(permissions).toContain("hid=()");
+    expect(permissions).toContain("midi=()");
+    expect(permissions).toContain("serial=()");
+    expect(permissions).toContain(
+      'payment=(self "https://js.stripe.com" "https://checkout.stripe.com")',
+    );
+    expect(permissions).not.toContain("publickey-credentials");
+    expect(permissions).not.toContain("clipboard-write");
+    expect(permissions).not.toContain("fullscreen");
+    expect(permissions).not.toContain("autoplay");
+  });
+
+  it("supports validated CSP_REPORT_URI and rejects unsafe report URIs", () => {
+    for (const validUri of ["/api/csp-report", "https://reports.jogomanager.com/csp"]) {
+      const response = secureResponse(
+        new Response("<html></html>", { headers: { "content-type": "text/html" } }),
+        new Request("https://jogomanager.com/"),
+        createCspNonce(),
+        false,
+        { CSP_REPORT_URI: validUri },
+      );
+      expect(response.headers.get("reporting-endpoints")).toBe(`csp-endpoint="${validUri}"`);
+      for (const header of ["content-security-policy", "content-security-policy-report-only"]) {
+        const policy = response.headers.get(header)!;
+        expect(policy).toContain(`report-uri ${validUri}`);
+        expect(policy).toContain("report-to csp-endpoint");
+      }
+    }
+    for (const badUri of [
+      "http://insecure.example/api/csp",
+      "//evil.example/api/csp",
+      "/other/csp",
+      "/api/../auth",
+      "https://user:pass@evil.example/csp",
+      "/api/csp; script-src 'unsafe-inline'",
+      '/api/csp"evil',
+      "/api/csp\nevil",
+    ]) {
+      const response = secureResponse(
+        new Response("<html></html>", { headers: { "content-type": "text/html" } }),
+        new Request("https://jogomanager.com/"),
+        createCspNonce(),
+        false,
+        { CSP_REPORT_URI: badUri },
+      );
+      expect(response.headers.get("reporting-endpoints"), badUri).toBeNull();
+      expect(response.headers.get("content-security-policy"), badUri).not.toContain("report-uri");
+      expect(response.headers.get("content-security-policy"), badUri).not.toContain("report-to");
+    }
+  });
+
+  it("treats application/xhtml+xml as HTML, locks down SVG/non-HTML, and never locks down JS/WASM/CSS", () => {
+    const nonce = createCspNonce();
+    const xhtml = secureResponse(
+      new Response("<html/>", {
+        status: 200,
+        headers: {
+          "content-type": "application/xhtml+xml; charset=utf-8",
+          "x-robots-tag": "noindex, follow",
+        },
+      }),
+      new Request("https://jogomanager.com/guia-de-scouting"),
+      nonce,
+    );
+    expect(xhtml.headers.get("x-frame-options")).toBe("SAMEORIGIN");
+    expect(xhtml.headers.get("content-security-policy")).toContain(`'nonce-${nonce}'`);
+    expect(xhtml.headers.get("x-robots-tag")).toBeNull();
+    expect(xhtml.headers.get("cdn-cache-control")).toBe("no-store");
+
+    const svg = secureResponse(
+      new Response("<svg/>", { headers: { "content-type": "image/svg+xml" } }),
+      new Request("https://jogomanager.com/crest.svg"),
+    );
+    expect(svg.headers.get("content-security-policy")).toBe(
+      "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'",
+    );
+    expect(svg.headers.get("x-frame-options")).toBe("DENY");
+
+    for (const [res, url] of [
+      [Response.json({ ok: true }), "https://jogomanager.com/api/health"],
+      [
+        new Response("<urlset/>", { headers: { "content-type": "application/xml" } }),
+        "https://jogomanager.com/sitemap.xml",
+      ],
+      [
+        new Response("ok", { headers: { "content-type": "text/plain" } }),
+        "https://jogomanager.com/llms.txt",
+      ],
+      [
+        new Response(null, { status: 301, headers: { location: "/guias" } }),
+        "https://jogomanager.com/old",
+      ],
+      [
+        new Response("Not found", { status: 404, headers: { "content-type": "text/plain" } }),
+        "https://jogomanager.com/assets/missing.js",
+      ],
+      [
+        new Response("err", { headers: { "content-type": "text/plain" } }),
+        "https://jogomanager.com/api/internal.js",
+      ],
+    ] as const) {
+      const protectedRes = secureResponse(res, new Request(url));
+      expect(protectedRes.headers.get("content-security-policy"), url).toBe(
+        "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+      );
+      expect(protectedRes.headers.get("x-frame-options"), url).toBe("DENY");
+    }
+
+    for (const [res, url] of [
+      [
+        new Response("self.addEventListener('fetch',()=>{})", {
+          headers: { "content-type": "application/javascript" },
+        }),
+        "https://jogomanager.com/sw.js",
+      ],
+      [
+        new Response("export default 1", { headers: { "content-type": "text/javascript" } }),
+        "https://jogomanager.com/assets/chunk.mjs",
+      ],
+      [
+        new Response("wasm", { headers: { "content-type": "application/wasm" } }),
+        "https://jogomanager.com/basis/csp-v1/basis_transcoder.wasm",
+      ],
+      [
+        new Response("body{}", { headers: { "content-type": "text/css" } }),
+        "https://jogomanager.com/assets/app.css",
+      ],
+      [new Response(null, { status: 304 }), "https://jogomanager.com/sw.js"],
+      [new Response("asset"), "https://jogomanager.com/assets/main-abc12345.js"],
+    ] as const) {
+      const protectedRes = secureResponse(res, new Request(url));
+      expect(protectedRes.headers.get("content-security-policy"), url).toBeNull();
+    }
+  });
+
+  it("marks all expanded PRIVATE_PATH surfaces as no-store while keeping _serverFn/assets public", () => {
+    for (const path of [
+      "/api",
+      "/api/health",
+      "/_serverFn/action",
+      "/.lovable/oauth/consent",
+      "/lovable/email/auth/preview",
+      "/checkout",
+      "/checkout/return",
+      "/auth",
+      "/auth/callback",
+      "/cadastro",
+      "/cadastro/etapa-2",
+      "/mcp",
+      "/mcp/tools",
+    ]) {
+      const response = secureResponse(
+        new Response("private", {
+          headers: { "content-type": "text/plain", "cache-control": "public, max-age=3600" },
+        }),
+        new Request(`https://jogomanager.com${path}`),
+      );
+      expect(response.headers.get("cache-control"), path).toBe("no-store");
+      expect(response.headers.get("cdn-cache-control"), path).toBe("no-store");
+    }
+    const serverAsset = secureResponse(
+      new Response("export{}", { headers: { "content-type": "application/javascript" } }),
+      new Request("https://jogomanager.com/_serverFn/assets/chunk-12345678.js"),
+    );
+    expect(serverAsset.headers.get("cache-control")).toBe("public, max-age=31536000, immutable");
+  });
+
+  it("pins x-forwarded-host/proto on Cloudflare runtime, forwards Worker env, nonces error pages, and handles malformed URLs", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    deps.fetch.mockResolvedValue(
+      new Response("<html></html>", { headers: { "content-type": "text/html" } }),
+    );
+    const cfRequest = new Request("https://jogomanager.com/sobre", {
+      headers: {
+        "cf-ray": "abc123-GRU",
+        "x-forwarded-host": "evil.attacker.example",
+        "x-forwarded-proto": "http",
+      },
+    });
+    const ok = await server.fetch(
+      cfRequest,
+      { CSP_ENFORCE_CONNECT_ALLOWLIST: "1", CSP_REPORT_URI: "/api/csp-report" },
+      {},
+    );
+    const forwarded = deps.fetch.mock.calls.at(-1)![0] as Request;
+    expect(forwarded.headers.get("x-forwarded-host")).toBe("jogomanager.com");
+    expect(forwarded.headers.get("x-forwarded-proto")).toBe("https");
+    expect(ok.headers.get("content-security-policy")).toContain("report-uri /api/csp-report");
+    expect(ok.headers.get("reporting-endpoints")).toBe('csp-endpoint="/api/csp-report"');
+    expect(ok.headers.get("content-security-policy")).not.toContain(
+      "connect-src 'self' blob: data: https: wss:",
+    );
+
+    deps.fetch.mockResolvedValueOnce(
+      Response.json({ unhandled: true, message: "HTTPError" }, { status: 500 }),
+    );
+    const swallowed = await server.fetch(new Request("https://jogomanager.com/dashboard"), {}, {});
+    const swallowedHtml = await swallowed.text();
+    const swallowedNonce = swallowed.headers
+      .get("content-security-policy")!
+      .match(/'nonce-([^']+)'/)?.[1];
+    expect(swallowedHtml).toContain(`<style nonce="${swallowedNonce}">`);
+
+    const malformed = {
+      url: "http://[malformed",
+      method: "GET",
+      headers: new Headers(),
+    } as unknown as Request;
+    const errorRes = await server.fetch(malformed, {}, {});
+    expect(errorRes.status).toBe(500);
+    expect(errorRes.headers.get("cache-control")).toBe("no-store");
+    expect(errorRes.headers.get("x-robots-tag")).toBe("noindex, nofollow");
+    expect(errorRes.headers.get("x-content-type-options")).toBe("nosniff");
+    expect(errorRes.headers.get("content-security-policy")).toContain("object-src 'none'");
+
+    const validNonce = createCspNonce();
+    expect(renderErrorPage(validNonce)).toContain(`<style nonce="${validNonce}">`);
+    expect(renderErrorPage('bad" onclick="alert(1)')).toContain("<style>");
+  });
+
+  it("compares shared secrets in constant time and enforces strict Bearer header format", async () => {
+    expect(await constantTimeSecretMatch("super-secret-value", "super-secret-value")).toBe(true);
+    expect(await constantTimeSecretMatch("super-secret-value", "super-secret-other")).toBe(false);
+    expect(await constantTimeSecretMatch("short", "much-longer-secret")).toBe(false);
+    expect(await constantTimeSecretMatch("", "secret")).toBe(false);
+    expect(await constantTimeSecretMatch(null, "secret")).toBe(false);
+
+    expect(extractBearerToken("Bearer token-123")).toBe("token-123");
+    expect(extractBearerToken("token-123")).toBeNull();
+    expect(extractBearerToken("bearer token-123")).toBeNull();
+    expect(extractBearerToken("Bearer  token-123")).toBeNull();
+    expect(extractBearerToken("Bearer a,b")).toBeNull();
+  });
+
+  it("enforces constant-time Bearer and secret authentication on preview and sync routes", async () => {
+    vi.stubEnv("LOVABLE_API_KEY", "fixture-lovable-key");
+    vi.stubEnv("FOOTBALL_SYNC_SECRET", "fixture-sync-secret");
+
+    const { Route: AuthPreviewRoute } = await import("../routes/lovable/email/auth/preview");
+    const { Route: TxPreviewRoute } = await import("../routes/lovable/email/transactional/preview");
+    const { Route: SyncRoute } = await import("../routes/api/public/sync-football");
+
+    const authPost = (
+      AuthPreviewRoute.options.server?.handlers as {
+        POST: (args: { request: Request }) => Promise<Response>;
+      }
+    ).POST;
+    const txPost = (
+      TxPreviewRoute.options.server?.handlers as {
+        POST: (args: { request: Request }) => Promise<Response>;
+      }
+    ).POST;
+    const syncPost = (
+      SyncRoute.options.server?.handlers as {
+        POST: (args: { request: Request }) => Promise<Response>;
+      }
+    ).POST;
+
+    expect(
+      (
+        await txPost({
+          request: new Request("https://jogomanager.com/lovable/email/transactional/preview", {
+            method: "POST",
+            headers: { Authorization: "fixture-lovable-key" },
+          }),
+        })
+      ).status,
+    ).toBe(401);
+    expect(
+      (
+        await authPost({
+          request: new Request("https://jogomanager.com/lovable/email/auth/preview", {
+            method: "POST",
+            headers: { Authorization: "Bearer wrong" },
+          }),
+        })
+      ).status,
+    ).toBe(401);
+    expect(
+      (
+        await syncPost({
+          request: new Request("https://jogomanager.com/api/public/sync-football", {
+            method: "POST",
+            headers: { "x-sync-secret": "wrong" },
+          }),
+        })
+      ).status,
+    ).toBe(401);
+    expect(
+      (
+        await authPost({
+          request: new Request("https://jogomanager.com/lovable/email/auth/preview", {
+            method: "POST",
+            headers: { Authorization: "Bearer fixture-lovable-key" },
+            body: "{",
+          }),
+        })
+      ).status,
+    ).toBe(400);
+  });
+
+  it("renders a generic OAuth error without reflecting raw error messages, rejects unsafe OAuth redirects, and validates GA4 IDs", async () => {
+    const { Route: ConsentRoute } = await import("../routes/[.]lovable.oauth.consent");
+    const ErrorView = ConsentRoute.options.errorComponent as (props: {
+      error: Error;
+    }) => React.ReactElement;
+    const markup = renderToStaticMarkup(
+      createElement(ErrorView, { error: new Error("INTERNAL_SECRET_TOKEN_LEAK") }),
+    );
+    expect(markup).not.toContain("INTERNAL_SECRET_TOKEN_LEAK");
+    expect(markup).toContain("Não foi possível concluir a autorização");
+
+    const getAuthorizationDetails = vi.fn();
+    vi.doMock("@/integrations/supabase/client", () => ({
+      supabase: { auth: { oauth: { getAuthorizationDetails } } },
+    }));
+    vi.resetModules();
+    const { Route: MockedConsentRoute } = await import("../routes/[.]lovable.oauth.consent");
+    const loader = MockedConsentRoute.options.loader as unknown as (ctx: {
+      location: { search: string };
+    }) => Promise<unknown>;
+
+    for (const unsafeUrl of [
+      "javascript:alert(1)",
+      "data:text/html,<script>alert(1)</script>",
+      "http://evil.example/cb",
+      "https://user:pass@jogomanager.com/cb",
+    ]) {
+      getAuthorizationDetails.mockResolvedValueOnce({
+        data: { redirect_url: unsafeUrl },
+        error: null,
+      });
+      await expect(loader({ location: { search: "?authorization_id=auth-1" } })).rejects.toThrow(
+        "Invalid OAuth redirect URI",
+      );
+    }
+
+    for (const safeUrl of [
+      "https://jogomanager.com/cb",
+      "http://localhost:3000/cb",
+      "http://127.0.0.1:8080/cb",
+      "http://[::1]:8080/cb",
+    ]) {
+      getAuthorizationDetails.mockResolvedValueOnce({
+        data: { redirect_url: safeUrl },
+        error: null,
+      });
+      await expect(loader({ location: { search: "?authorization_id=auth-1" } })).rejects.toEqual(
+        expect.objectContaining({ options: expect.objectContaining({ href: safeUrl }) }),
+      );
+    }
+    vi.doUnmock("@/integrations/supabase/client");
+
+    const appended: Array<{ src?: string }> = [];
+    vi.stubGlobal("window", {
+      location: { origin: "https://jogomanager.com" },
+      localStorage: {
+        getItem: () =>
+          JSON.stringify({
+            analytics: true,
+            telemetry: false,
+            decidedAt: "2026-11-27T00:00:00.000Z",
+          }),
+      },
+      dataLayer: [],
+    });
+    vi.stubGlobal("document", {
+      createElement: () => ({}),
+      head: { appendChild: (el: { src?: string }) => appended.push(el) },
+    });
+    vi.stubEnv("VITE_LOVABLE_CONNECTOR_GOOGLE_ANALYTICS_API_KEY", "G-BAD&onload=alert(1)");
+    vi.resetModules();
+    const { initAnalytics: initInvalidAnalytics } = await import("./analytics");
+    await initInvalidAnalytics();
+    expect(appended).toHaveLength(0);
+
+    vi.stubEnv("VITE_LOVABLE_CONNECTOR_GOOGLE_ANALYTICS_API_KEY", "G-TEST12345");
+    vi.resetModules();
+    const { initAnalytics: initValidAnalytics } = await import("./analytics");
+    await initValidAnalytics();
+    expect(appended).toHaveLength(1);
+    expect(appended[0]?.src).toBe("https://www.googletagmanager.com/gtag/js?id=G-TEST12345");
   });
 });

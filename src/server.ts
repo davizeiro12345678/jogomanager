@@ -24,7 +24,10 @@ async function getServerEntry(): Promise<ServerEntry> {
 
 // h3 swallows in-handler throws into a normal 500 Response with body
 // {"unhandled":true,"message":"HTTPError"} — try/catch alone never fires for those.
-async function normalizeCatastrophicSsrResponse(response: Response): Promise<Response> {
+async function normalizeCatastrophicSsrResponse(
+  response: Response,
+  nonce?: string,
+): Promise<Response> {
   if (response.status < 500) return response;
   const contentType = response.headers.get("content-type") ?? "";
   if (!contentType.includes("application/json")) return response;
@@ -33,7 +36,7 @@ async function normalizeCatastrophicSsrResponse(response: Response): Promise<Res
   if (!isH3SwallowedErrorBody(body)) return response;
 
   console.error(consumeLastCapturedError() ?? new Error(`h3 swallowed SSR error: ${body}`));
-  return new Response(renderErrorPage(), {
+  return new Response(renderErrorPage(nonce), {
     status: 500,
     headers: { "content-type": "text/html; charset=utf-8" },
   });
@@ -81,23 +84,40 @@ export default {
       );
       return response;
     };
-    // Rebuild from public fields: a cross-realm Request may not be cloneable.
-    // Never trust a client-provided CSP nonce.
-    const headers = new Headers(request.headers);
     const nonce = createCspNonce();
-    headers.set(CSP_NONCE_HEADER, nonce);
-    const init: RequestInit & { duplex?: "half" } = { method: request.method, headers };
-    if (request.method !== "GET" && request.method !== "HEAD" && request.body) {
-      init.body = request.body;
-      init.duplex = "half";
-    }
-    const verifiedRequest = new Request(request.url, init);
     const platform = resolveWorkerRuntimeContext(request, env, ctx);
-    const protect = (response: Response) => secureResponse(response, verifiedRequest, nonce);
-    const edgeCache = createAnonymousEdgeHtmlCache(verifiedRequest, platform.env, platform.ctx);
-    const redirect = publicPageRedirect(verifiedRequest);
-    if (redirect) return measured(protect(redirect));
+    let verifiedRequest: Request | undefined;
+    const protect = (response: Response) =>
+      secureResponse(
+        response,
+        verifiedRequest ?? new Request("https://jogomanager.invalid/", { method: "GET" }),
+        nonce,
+        false,
+        platform.env,
+      );
     try {
+      // Rebuild from public fields: a cross-realm Request may not be cloneable.
+      // Never trust a client-provided CSP nonce, or forwarded host/proto outside origin.
+      const headers = new Headers(request.headers);
+      headers.set(CSP_NONCE_HEADER, nonce);
+      const requestUrl = new URL(request.url);
+      const isCloudflareRuntime =
+        (request as { runtime?: { name?: string } }).runtime?.name === "cloudflare" ||
+        request.headers.has("cf-ray") ||
+        "cf" in request;
+      if (isCloudflareRuntime) {
+        headers.set("x-forwarded-host", requestUrl.host);
+        headers.set("x-forwarded-proto", requestUrl.protocol.slice(0, -1));
+      }
+      const init: RequestInit & { duplex?: "half" } = { method: request.method, headers };
+      if (request.method !== "GET" && request.method !== "HEAD" && request.body) {
+        init.body = request.body;
+        init.duplex = "half";
+      }
+      verifiedRequest = new Request(request.url, init);
+      const edgeCache = createAnonymousEdgeHtmlCache(verifiedRequest, platform.env, platform.ctx);
+      const redirect = publicPageRedirect(verifiedRequest);
+      if (redirect) return measured(protect(redirect));
       // The cache is consulted inside the Worker, after checking all request
       // cookies, so authenticated and personalized requests always execute SSR.
       if (edgeCache) {
@@ -114,7 +134,9 @@ export default {
       const handlerStart = performance.now();
       const response = await handler.fetch(verifiedRequest, platform.env, platform.ctx);
       handlerMs = performance.now() - handlerStart;
-      const protectedResponse = measured(protect(await normalizeCatastrophicSsrResponse(response)));
+      const protectedResponse = measured(
+        protect(await normalizeCatastrophicSsrResponse(response, nonce)),
+      );
       if (edgeCache) {
         edgeCache.store(protectedResponse);
         protectedResponse.headers.set("x-jgm-edge-html-cache", "MISS");
@@ -122,7 +144,7 @@ export default {
       return compressPublicHtml(protectedResponse, verifiedRequest);
     } catch (error) {
       console.error(error);
-      const errorResponse = new Response(renderErrorPage(), {
+      const errorResponse = new Response(renderErrorPage(nonce), {
         status: 500,
         headers: { "content-type": "text/html; charset=utf-8" },
       });

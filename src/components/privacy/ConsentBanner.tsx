@@ -74,12 +74,19 @@ export function ConsentBanner() {
     if (!banner) return;
     const body = document.body;
     const previous = body.style.paddingBottom;
-    const baseline = getComputedStyle(body).paddingBottom;
+    let baseline: string | null = null;
+    let applied = false;
     const reserve = () => {
-      body.style.paddingBottom =
-        getComputedStyle(banner).position === "fixed"
-          ? `calc(${baseline} + ${Math.ceil(banner.getBoundingClientRect().height) + 24}px)`
-          : previous;
+      if (getComputedStyle(banner).position !== "fixed") {
+        if (applied) {
+          body.style.paddingBottom = previous;
+          applied = false;
+        }
+        return;
+      }
+      if (baseline === null) baseline = getComputedStyle(body).paddingBottom;
+      body.style.paddingBottom = `calc(${baseline} + ${Math.ceil(banner.getBoundingClientRect().height) + 24}px)`;
+      applied = true;
     };
     reserve();
     const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(reserve);
@@ -88,7 +95,7 @@ export function ConsentBanner() {
     return () => {
       observer?.disconnect();
       window.removeEventListener("resize", reserve);
-      body.style.paddingBottom = previous;
+      if (applied) body.style.paddingBottom = previous;
     };
   }, [open]);
   if (!open) return null;

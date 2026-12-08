@@ -195,8 +195,32 @@ describe("anonymous SSR edge cache safety", () => {
     expect(internal.headers.get("cache-control")).toContain("max-age=180");
     expect(internal.headers.has("cdn-cache-control")).toBe(false);
     expect(internal.headers.has("cloudflare-cdn-cache-control")).toBe(false);
+    expect(internal.headers.has("content-security-policy")).toBe(false);
+    expect(internal.headers.has("content-security-policy-report-only")).toBe(false);
     expect(cache.match).toHaveBeenCalledTimes(2);
     expect(cache.put).toHaveBeenCalledTimes(1);
+
+    // Malformed nonces fail closed without consulting Cache API.
+    for (const badNonce of ["", "old", "A".repeat(31), "A".repeat(31) + "!"]) {
+      expect(await edge.read(badNonce)).toBeNull();
+    }
+    expect(cache.match).toHaveBeenCalledTimes(2);
+
+    // Even if an older cache entry still carries a CSP header, read() strips it.
+    const thirdNonce = "C".repeat(32);
+    const keyUrl = [...values.keys()][0]!;
+    values.set(
+      keyUrl,
+      new Response(html, {
+        headers: {
+          "content-type": "text/html",
+          "cache-control": "public, max-age=180",
+          "content-security-policy": "script-src 'nonce-stale'",
+        },
+      }),
+    );
+    const sanitizedHit = (await edge.read(thirdNonce))!;
+    expect(sanitizedHit.headers.has("content-security-policy")).toBe(false);
 
     // Authored editorial content changes only when the git-pinned release
     // changes, unlike the home page's live league pulse.
