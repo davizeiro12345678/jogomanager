@@ -104,11 +104,13 @@ export function encodeReplay(replay: Replay): StoredReplayV3 {
 }
 
 function decodeV3(raw: StoredReplayV3): Replay {
-  const frames: ReplayFrame[] = [];
   const playerCount = raw.meta.length;
   const { timesMs, ball, positions, actions, score, possession, visual } = raw.frames;
+  const frameCount = timesMs.length;
+  const frames = new Array<ReplayFrame>(frameCount);
+  const hasVisual = visual !== undefined;
   let timeMs = 0;
-  for (let frameIndex = 0; frameIndex < timesMs.length; frameIndex += 1) {
+  for (let frameIndex = 0; frameIndex < frameCount; frameIndex += 1) {
     timeMs += timesMs[frameIndex]!;
     // V3 buffers are length-validated before decoding. Preallocate the exact
     // player arrays and read typed buffers directly: avoid repeated push growth,
@@ -124,7 +126,8 @@ function decodeV3(raw: StoredReplayV3): Replay {
       p[target + 1] = positions[source + 1]! / QUANTIZE;
       p[target + 2] = positions[source + 2]! / QUANTIZE;
       p[target + 3] = positions[source + 3]! / QUANTIZE;
-      a[playerIndex] = actionFromByte(actions[actionBase + playerIndex]!);
+      const byte = actions[actionBase + playerIndex]!;
+      a[playerIndex] = byte === 0 ? null : actionFromByte(byte);
     }
     const ballBase = frameIndex * 3;
     const scoreBase = frameIndex * 2;
@@ -137,10 +140,10 @@ function decodeV3(raw: StoredReplayV3): Replay {
     const hg = score[scoreBase]!;
     const ag = score[scoreBase + 1]!;
     const poss = possession[frameIndex] === 1 ? "away" : "home";
-    const frameVisual = visual?.[frameIndex];
-    frames.push(
-      frameVisual ? { t, b, p, a, hg, ag, poss, v: frameVisual } : { t, b, p, a, hg, ag, poss },
-    );
+    const frameVisual = hasVisual ? visual[frameIndex] : null;
+    frames[frameIndex] = frameVisual
+      ? { t, b, p, a, hg, ag, poss, v: frameVisual }
+      : { t, b, p, a, hg, ag, poss };
   }
   return {
     ...(raw.execution ? { execution: { ...raw.execution } } : {}),

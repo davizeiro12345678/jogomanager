@@ -15,6 +15,7 @@ export const validCareerEvaluationTime = (value: unknown): value is number =>
 /** Validate commands once at the worker boundary, never in the simulation tick. */
 const FORMS = ["4-3-3", "4-4-2", "3-5-2", "4-2-3-1"];
 const WEATHER = ["clear", "rain", "heat"];
+const VALID_POSITIONS = new Set(["GK", "DF", "MF", "FW"]);
 const RESERVED = new Set(["__proto__", "constructor", "prototype"]);
 const object = (v: unknown): v is Record<string, unknown> =>
   !!v && typeof v === "object" && !Array.isArray(v);
@@ -49,10 +50,16 @@ export function validMatchPlayer(v: unknown): boolean {
     id(v["id"]) &&
     id(v["clubId"]) &&
     text(v["name"], 240) &&
-    ["GK", "DF", "MF", "FW"].includes(v["pos"] as string) &&
-    ["ovr", "pace", "shooting", "passing", "defending", "physical", "condition", "morale"].every(
-      (key) => finite(v[key], 0, 100),
-    ) &&
+    typeof v["pos"] === "string" &&
+    VALID_POSITIONS.has(v["pos"]) &&
+    finite(v["ovr"], 0, 100) &&
+    finite(v["pace"], 0, 100) &&
+    finite(v["shooting"], 0, 100) &&
+    finite(v["passing"], 0, 100) &&
+    finite(v["defending"], 0, 100) &&
+    finite(v["physical"], 0, 100) &&
+    finite(v["condition"], 0, 100) &&
+    finite(v["morale"], 0, 100) &&
     typeof v["suspended"] === "boolean" &&
     integer(v["injuryWeeks"], 0, 104)
   );
@@ -61,6 +68,7 @@ export function validMatchPlayer(v: unknown): boolean {
 export function validMatchTeam(v: unknown): boolean {
   if (
     !object(v) ||
+    !id(v["clubId"]) ||
     !text(v["name"], 240) ||
     !validMatchTactics(v["tactics"]) ||
     !Array.isArray(v["players"]) ||
@@ -74,23 +82,34 @@ export function validMatchTeam(v: unknown): boolean {
       v["tacticalAiRevision"] !== 3)
   )
     return false;
-  const roster = [...v["players"], ...((v["bench"] ?? []) as unknown[])];
+  const clubId = v["clubId"];
+  const players = v["players"] as unknown[];
   const ids = new Set<string>();
   let goalkeeper = false;
-  return (
-    roster.every((player, index) => {
+  for (let index = 0; index < players.length; index += 1) {
+    const player = players[index];
+    if (!validMatchPlayer(player)) return false;
+    const p = player as Record<string, unknown>;
+    const playerId = p["id"] as string;
+    if (ids.has(playerId) || p["clubId"] !== clubId) return false;
+    // validMatchPlayer already constrains both fields to their valid types and ranges.
+    if (p["suspended"] || p["injuryWeeks"]) return false;
+    if (p["pos"] === "GK") goalkeeper = true;
+    ids.add(playerId);
+  }
+  if (!goalkeeper) return false;
+  const bench = v["bench"] as unknown[] | undefined;
+  if (bench !== undefined) {
+    for (let index = 0; index < bench.length; index += 1) {
+      const player = bench[index];
       if (!validMatchPlayer(player)) return false;
       const p = player as Record<string, unknown>;
-      if (ids.has(p["id"] as string)) return false;
-      ids.add(p["id"] as string);
-      if (index < 11) {
-        // validMatchPlayer already constrains both fields to their valid types and ranges.
-        if (p["suspended"] || p["injuryWeeks"]) return false;
-        goalkeeper ||= p["pos"] === "GK";
-      }
-      return p["clubId"] === v["clubId"];
-    }) && goalkeeper
-  );
+      const playerId = p["id"] as string;
+      if (ids.has(playerId) || p["clubId"] !== clubId) return false;
+      ids.add(playerId);
+    }
+  }
+  return true;
 }
 
 type CareerEnvelope = {
