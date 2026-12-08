@@ -53,28 +53,27 @@
   "use strict";
   const data = JSON.parse(document.getElementById("ops-data").textContent);
   const $ = id => document.getElementById(id);
-  const ALLOWED_REFERENCE_HOSTS = new Set([
-    "github.com",
-    "jogomanager.com",
-    "www.jogomanager.com",
-    "trygateway.sh",
-    "dash.cloudflare.com",
-  ]);
+  const VERIFIED_REFERENCE_URLS = [
+    "https://developers.cloudflare.com/api-shield/",
+    "https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/",
+    "https://developers.cloudflare.com/dns/dnssec/",
+    "https://developers.cloudflare.com/load-balancing/",
+    "https://developers.cloudflare.com/logs/logpush/",
+    "https://developers.cloudflare.com/r2/buckets/object-lock/",
+    "https://developers.cloudflare.com/ssl/client-certificates/",
+    "https://developers.cloudflare.com/workers/observability/",
+    "https://docs.stripe.com/webhooks",
+    "https://github.com/davizeiro12345678/jogomanager/actions/runs/47872860766",
+    "https://github.com/davizeiro12345678/jogomanager/blob/4944a4ef99c475b2674712a2cca36087645f4cac/docs/qa/pr179-2026-12-07-lighthouse-evidence.md",
+    "https://github.com/davizeiro12345678/jogomanager/blob/4944a4ef99c475b2674712a2cca36087645f4cac/scripts/verify-public-deployment.mjs",
+    "https://github.com/davizeiro12345678/jogomanager/blob/4944a4ef99c475b2674712a2cca36087645f4cac/src/lib/security-headers.ts",
+    "https://github.com/davizeiro12345678/jogomanager/pull/179",
+  ];
   function safeReferenceUrl(raw) {
-    try {
-      const parsed = new URL(String(raw));
-      if (
-        parsed.protocol !== "https:" ||
-        parsed.username ||
-        parsed.password ||
-        !ALLOWED_REFERENCE_HOSTS.has(parsed.hostname)
-      ) {
-        return "#";
-      }
-      return "https://" + parsed.host + parsed.pathname + parsed.search + parsed.hash;
-    } catch {
-      return "#";
+    for (const allowed of VERIFIED_REFERENCE_URLS) {
+      if (raw === allowed) return allowed;
     }
+    return "#";
   }
   const tabs = [...document.querySelectorAll("[role=tab]")];
   const detail = $("ops-detail");

@@ -1095,32 +1095,18 @@
         const payload = JSON.parse(document.getElementById("audit-payload").textContent);
         const $ = (id) => document.getElementById(id);
 
-        const ALLOWED_HOSTS = new Set([
-          "github.com",
-          "jogomanager.com",
-          "www.jogomanager.com",
-          "trygateway.sh",
-          "dash.cloudflare.com",
-          "developers.cloudflare.com",
-          "docs.stripe.com",
-        ]);
+        const VERIFIED_REFERENCE_URLS = [
+          "https://dash.cloudflare.com",
+          "https://github.com/davizeiro12345678/jogomanager/actions",
+          "https://github.com/davizeiro12345678/jogomanager/pull/179",
+        ];
         const SAFE_IMG_RE = /^pr179-match3d-leap\/[a-z0-9-]+-(?:before|after)\.jpg$/;
 
         function safeReferenceUrl(raw) {
-          try {
-            const parsed = new URL(String(raw));
-            if (
-              parsed.protocol !== "https:" ||
-              parsed.username ||
-              parsed.password ||
-              !ALLOWED_HOSTS.has(parsed.hostname)
-            ) {
-              return "#";
-            }
-            return "https://" + parsed.host + parsed.pathname + parsed.search + parsed.hash;
-          } catch {
-            return "#";
+          for (const allowed of VERIFIED_REFERENCE_URLS) {
+            if (raw === allowed) return allowed;
           }
+          return "#";
         }
 
         function safeImagePath(pathStr) {
