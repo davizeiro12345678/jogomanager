@@ -1,21 +1,12 @@
 // Public league membership snapshots. Sequential, bounded and resumable;
 // API keys, private responses and artwork are never written to the catalog.
 import { readFile, writeFile, mkdir } from "node:fs/promises";
-import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { decodeHTML } from "entities";
 import { BASE_SOURCES } from "./catalog-sources.mjs";
 const dir = "verification/catalog-2026-10-02/sources";
 await mkdir(dir, { recursive: true });
-const clean = (s) => {
-  let prev = String(s);
-  let next = prev.replace(/<[^>]*>/g, "");
-  while (next !== prev) {
-    prev = next;
-    next = prev.replace(/<[^>]*>/g, "");
-  }
-  return decodeHTML(next.replace(/[<>]/g, "").trim());
-};
+const clean = (s) => decodeHTML(s.replace(/<[^>]*>/g, "").trim());
 const indexPath = `${dir}/index.json`;
 let index;
 try {
@@ -45,20 +36,13 @@ const limit = Number(process.argv[2] ?? queue.length);
 let fetched = 0,
   failures = 0;
 for (const x of queue) {
-  if (!/^\d+$/.test(String(x.id)) || !/^\/league\/\d+-[A-Za-z0-9._%-]+$/.test(String(x.path))) {
-    continue;
-  }
-  const safeId = String(x.id);
-  const targetFile = path.resolve(dir, `${safeId}.json`);
   try {
-    const cached = JSON.parse(await readFile(targetFile, "utf8"));
+    const cached = JSON.parse(await readFile(`${dir}/${x.id}.json`, "utf8"));
     if (!cached.teams.length || cached.teams[0].slug) continue;
   } catch {}
   if (fetched >= limit) break;
   try {
-    const upstreamUrl = new URL(x.path, "https://www.thesportsdb.com");
-    if (upstreamUrl.origin !== "https://www.thesportsdb.com") continue;
-    const response = await fetch(upstreamUrl, {
+    const response = await fetch(`https://www.thesportsdb.com${x.path}`, {
       signal: AbortSignal.timeout(20000),
     });
     if (!response.ok) throw Error(`HTTP ${response.status}`);
@@ -80,7 +64,7 @@ for (const x of queue) {
       country: field("Country"),
       teams: [...new Map(teams.map((t) => [t.id, t])).values()],
     };
-    await writeFile(targetFile, JSON.stringify(record, null, 2) + "\n");
+    await writeFile(`${dir}/${x.id}.json`, JSON.stringify(record, null, 2) + "\n");
     fetched++;
     console.log(`${x.id} ${x.name}: ${record.teams.length} (${record.season}; ${record.gender})`);
   } catch (e) {
