@@ -451,7 +451,6 @@ export default function QuickLive({
           className="match-quick-more"
           onClick={() => {
             setShowTools((open) => !open);
-            setShowEvents(false);
           }}
         >
           <MoreHorizontal size={21} aria-hidden="true" />

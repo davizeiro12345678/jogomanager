@@ -284,6 +284,14 @@
   width: 18px;
   color: var(--home-lime);
 }
+@media (min-width: 640px) and (max-width: 1200px) {
+  .home-promises {
+    justify-content: flex-start;
+    flex-wrap: wrap;
+    gap: 16px 32px;
+    padding-inline-end: 15.5rem;
+  }
+}
 @media (min-width: 640px) {
   :root:has([data-pfm-consent-banner]):not(:has(#pfm-consent-bootstrap)) .home-promises {
     justify-content: flex-start;
