@@ -147,8 +147,9 @@ const processGeometryBatch = createGeometryBatchProcessor(() =>
 );
 
 if (typeof self !== "undefined" && typeof document === "undefined")
-  self.onmessage = async ({ data }: MessageEvent<unknown>) => {
-    const response = await processGeometryBatch(data);
+  self.onmessage = async (event: MessageEvent<unknown>) => {
+    if (!event.isTrusted || (event.origin && event.origin !== self.location.origin)) return;
+    const response = await processGeometryBatch(event.data);
     if ("error" in response) {
       self.postMessage(response);
       return;

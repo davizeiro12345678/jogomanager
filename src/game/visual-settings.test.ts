@@ -49,4 +49,29 @@ describe("broadcast visual preferences", () => {
       }),
     ).toEqual(DEFAULT_BROADCAST);
   });
+
+  it("ignores prototype keys when migrating legacy mowByClub or v3 byClub", () => {
+    const legacyPayload = JSON.parse(
+      '{"mowByClub":{"club-1":"checkered","__proto__":"striped","constructor":"solid","prototype":"rings"}}',
+    ) as Record<string, unknown>;
+    const migrated = migrateVisualSettings(legacyPayload);
+
+    expect(migrated.byClub?.["club-1"]).toEqual({ mow: "checkered" });
+    expect(Object.prototype.hasOwnProperty.call(migrated.byClub ?? {}, "__proto__")).toBe(false);
+    expect(Object.prototype.hasOwnProperty.call(migrated.byClub ?? {}, "constructor")).toBe(false);
+    expect(Object.prototype.hasOwnProperty.call(migrated.byClub ?? {}, "prototype")).toBe(false);
+    expect(Object.getPrototypeOf(migrated.byClub)).toBeNull();
+
+    const v3Payload = JSON.parse(
+      '{"version":3,"byClub":{"club-2":{"mow":"rings"},"__proto__":{"mow":"solid"},"constructor":{"mow":"solid"}}}',
+    ) as Record<string, unknown>;
+    const migratedV3 = migrateVisualSettings(v3Payload);
+
+    expect(migratedV3.byClub?.["club-2"]).toEqual({ mow: "rings" });
+    expect(Object.prototype.hasOwnProperty.call(migratedV3.byClub ?? {}, "__proto__")).toBe(false);
+    expect(Object.prototype.hasOwnProperty.call(migratedV3.byClub ?? {}, "constructor")).toBe(
+      false,
+    );
+    expect(Object.getPrototypeOf(migratedV3.byClub)).toBeNull();
+  });
 });
