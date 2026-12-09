@@ -508,18 +508,16 @@
 
           <div class="metrics">
             <div class="metric">
-              <strong class="good">131,4 fps</strong
-              ><small
-                >Cinema Noite+Chuva frio (warmup 5s; p95 10,1 ms vs 22,1 fps / 201,4 ms antes)</small
-              >
+              <strong class="good">119,8 fps</strong
+              ><small>Cinema Noite+Chuva Onda 5 (p95 10,2 ms vs 22,1 fps / 201,4 ms antes)</small>
             </div>
             <div class="metric">
-              <strong class="good">139,7 fps</strong
-              ><small>Entardecer Transmissão (+80,9% sobre 77,2 fps; p95 8,9 ms)</small>
+              <strong class="good">139,4 fps</strong
+              ><small>Entardecer Transmissão (+80,5% sobre 77,2 fps; p95 8,5 ms)</small>
             </div>
             <div class="metric">
-              <strong class="good">140,4 fps</strong
-              ><small>Alta Dia 1,0× PostFX (p99 9,5 ms; 1º quadro caiu de 372 para 226 ms)</small>
+              <strong class="good">143,0 fps</strong
+              ><small>Alta Dia 1,0× PostFX (p95 8,5 ms; p99 9,5 ms; cantos 45° fechados)</small>
             </div>
             <div class="metric">
               <strong class="good">21,7×</strong
@@ -569,18 +567,23 @@
           </article>
 
           <div class="box" style="margin-top: 14px">
-            <h3>Nota técnica sobre KTX2 em streaming, 1º quadro e Onda 2 (RTX 4060 Vulkan)</h3>
+            <h3>
+              Nota técnica sobre Onda 5, KTX2 em streaming e calibração física (RTX 4060 Vulkan)
+            </h3>
             <p class="small quiet" style="margin: 0">
               No comparativo antes (<span class="mono">88ccc9b7</span>) usou-se o mesmo harness
-              padronizado (<span class="mono">warmup=5s</span>). Após remover o
-              <span class="mono">useKtx2Revision()</span> global de
-              <span class="mono">StaticBatch</span> e atualizar materiais de concreto/rede/gramado/bola
-              em-loco via <span class="mono">onKtx2Ready</span>, a cena
-              <strong>Cinema Noite+Chuva (fria, warmup=5s)</strong> saltou de
-              <strong>22,1 fps / p95 201,4 ms / maxDraws 729 / 1º quadro 2.805 ms</strong> para
-              <strong>131,4 fps / p95 10,1 ms / p99 12,8 ms / maxDraws 281 / 1º quadro 184 ms</strong>.
-              Os perfis mobile permaneceram abaixo dos tetos de CI (<span class="mono">mobile-media</span>
-              maxDraws 108 &le; 110; <span class="mono">mobile-baixa</span> maxDraws 74 &le; 75).
+              padronizado (<span class="mono">warmup=5s</span>). Após eliminar o
+              <span class="mono">useKtx2Revision()</span> global, travar o especular de refletores
+              molhados ao período noturno com micro-normais de lâminas, fechar os 4 cantos com
+              degraus a 45°, escurecer as poças e calibrar sombras de contato, peles/tecidos, LEDs,
+              céu e profundidade da torcida (Onda 5), <strong>Cinema Noite+Chuva</strong> atingiu
+              <strong>119,8 fps / p95 10,2 ms / p99 13,9 ms / maxDraws 267</strong> (contra
+              <strong>22,1 fps / p95 201,4 ms / maxDraws 729</strong> no antes) e zero artefatos de
+              glare branco. Os perfis mobile permanecem dentro dos tetos de CI (<span class="mono"
+                >mobile-media</span
+              >
+              maxDraws 108 &le; 110 a 144,0 fps; <span class="mono">mobile-baixa</span> maxDraws 75
+              &le; 75 a 144,1 fps).
             </p>
           </div>
         </section>
@@ -717,7 +720,7 @@
           {
             "id": "rules2-day-broadcast",
             "label": "Alta · Transmissão · Dia (rules2)",
-            "note": "PostFX em escala 1.0x nativa + brilho anisotrópico do corte no gramado + placas LED atrás dos gols + faixa LED intermediária + bancos sem colisão + 1º quadro 372 -> 226 ms e p99 14,2 -> 9,5 ms.",
+            "note": "Onda 5: PostFX 1.0x + cantos escalonados a 45° + tufos micro-gramado + placas LED vibrantes + profundidade na torcida + sombras de contato mais firmes: 143,0 fps, p95 8,5 ms e p99 9,5 ms.",
             "before": {
               "fps": 134.06,
               "p95": 9.2,
@@ -727,18 +730,18 @@
               "programs": 106
             },
             "after": {
-              "fps": 140.42,
+              "fps": 143.04,
               "p95": 8.5,
-              "draws": 166.9,
-              "tris": 488092,
-              "textures": 158,
-              "programs": 115
+              "draws": 171.0,
+              "tris": 484976,
+              "textures": 117,
+              "programs": 114
             }
           },
           {
             "id": "baseline-tactical",
             "label": "Alta · Tática · Dia (baseline)",
-            "note": "Sombra de cobertura + faixa LED intermediária + placar estilizado por cor do clube + StaticBatch sem teardown em chegadas KTX2; draws caíram de 154,2 -> 142,7 com 144,0 fps.",
+            "note": "Onda 5: Cantos fechados a 45° + redes nítidas em plano aberto + sombreamento da marquise na arquibancada e LEDs contrastados a 144,0 fps (p95 8,5 ms; 142,7 draws).",
             "before": {
               "fps": 120.0,
               "p95": 11.6,
@@ -748,18 +751,18 @@
               "programs": 92
             },
             "after": {
-              "fps": 144.03,
-              "p95": 8.6,
+              "fps": 144.04,
+              "p95": 8.5,
               "draws": 142.7,
-              "tris": 133430,
+              "tris": 134095,
               "textures": 74,
-              "programs": 98
+              "programs": 99
             }
           },
           {
             "id": "director-night-rain",
             "label": "Cinema · Diretor · Noite + Chuva",
-            "note": "Eliminado storm de StaticBatch/useKtx2Revision + pointLight do túnel removido + especular analítico dos 4 refletores na grama + poças com ondulação normal + chuva cônica: 22,1 -> 131,4 fps e p95 201,4 -> 10,1 ms.",
+            "note": "Onda 5: Fim dos halos brancos/poça leitosa, especular de refletores com micro-grão, spill sutil dos LEDs na lateral, torcida noturna contrastada e feixes atmosféricos: 22,1 -> 119,8 fps e p95 201,4 -> 10,2 ms.",
             "before": {
               "fps": 22.12,
               "p95": 201.4,
@@ -769,18 +772,18 @@
               "programs": 132
             },
             "after": {
-              "fps": 131.36,
-              "p95": 10.1,
-              "draws": 231.0,
-              "tris": 766867,
-              "textures": 189,
-              "programs": 141
+              "fps": 119.81,
+              "p95": 10.2,
+              "draws": 238.2,
+              "tris": 787412,
+              "textures": 175,
+              "programs": 140
             }
           },
           {
             "id": "player-rain-closeup",
             "label": "Alta · Jogador · Dia + Chuva",
-            "note": "DataTexture para cabelo/barba (sem 21k strokes síncronos), poolKey estável em rebind de materiais, Fresnel rim em LowPlayers e bola com claro/úmido: 93,7 -> 137,5 fps e p99 76,3 -> 11,0 ms.",
+            "note": "Onda 5: Zero reflexo branco vertical na grama molhada de dia, grama 3D ampliada ao redor das chuteiras, pele orgânica menos plástica, tecido com sheen e sombra de contato nítida: 93,7 -> 138,8 fps e p95 15,0 -> 9,0 ms.",
             "before": {
               "fps": 93.67,
               "p95": 15.0,
@@ -790,18 +793,18 @@
               "programs": 125
             },
             "after": {
-              "fps": 137.51,
-              "p95": 9.3,
-              "draws": 199.5,
-              "tris": 265025,
-              "textures": 174,
+              "fps": 138.77,
+              "p95": 9.0,
+              "draws": 200.0,
+              "tris": 267058,
+              "textures": 160,
               "programs": 134
             }
           },
           {
             "id": "sunset-broadcast",
             "label": "Alta · Transmissão · Entardecer",
-            "note": "Chave solar baixa âmbar + brilho anisotrópico nas faixas de corte + faixa LED e sombra de cobertura com PostFX 1.0x: 77,2 -> 139,7 fps (+80,9%), p95 18,9 -> 8,9 ms e 1º quadro 537 -> 109 ms.",
+            "note": "Onda 5: Céu crepuscular índigo/violeta/âmbar multi-stop, LUT quente com sombras frias, cantos fechados e gramado anisotrópico: 77,2 -> 139,4 fps (+80,5%) e p95 18,9 -> 8,5 ms.",
             "before": {
               "fps": 77.24,
               "p95": 18.9,
@@ -811,18 +814,18 @@
               "programs": 112
             },
             "after": {
-              "fps": 139.69,
-              "p95": 8.9,
+              "fps": 139.38,
+              "p95": 8.5,
               "draws": 168.9,
-              "tris": 467715,
-              "textures": 158,
-              "programs": 118
+              "tris": 471641,
+              "textures": 144,
+              "programs": 119
             }
           },
           {
             "id": "mobile-media",
             "label": "Média · Mobile 1280×720",
-            "note": "GradeLut 3D em passe único + StaticBatch sem rebuild + materiais KTX2 in-loco: 110,2 -> 143,7 fps, p95 12,4 -> 8,5 ms, maxDraws 108 (<=110) e 1º quadro em 4 ms.",
+            "note": "Onda 5: GradeLut 3D em passe único + cantos a 45° + sombreado das arquibancadas e gramado limpo dentro do teto mobile (maxDraws 108 <= 110, 1º quadro 36,6 ms, 144,0 fps na RTX 4060).",
             "before": {
               "fps": 110.2,
               "p95": 12.4,
@@ -832,18 +835,18 @@
               "programs": 50
             },
             "after": {
-              "fps": 143.69,
-              "p95": 8.5,
-              "draws": 101.0,
-              "tris": 153215,
-              "textures": 46,
-              "programs": 54
+              "fps": 144.01,
+              "p95": 8.4,
+              "draws": 99.3,
+              "tris": 170153,
+              "textures": 43,
+              "programs": 51
             }
           },
           {
             "id": "mobile-baixa",
             "label": "Baixa · Mobile 960×540",
-            "note": "Placas LED atrás dos gols restritas a alta/cinema preservando o orçamento mobile (maxDraws 74 <= 75, 51.016 tris, 1º quadro 3 ms, 144,1 fps na RTX 4060).",
+            "note": "Onda 5: Iluminação ambiente calibrada para maior legibilidade em aparelhos simples mantendo o teto estrito (maxDraws 75 <= 75, 52.438 tris, 1º quadro 4,8 ms, 144,1 fps na RTX 4060).",
             "before": {
               "fps": 141.57,
               "p95": 9.1,
@@ -854,9 +857,9 @@
             },
             "after": {
               "fps": 144.06,
-              "p95": 8.4,
-              "draws": 70.3,
-              "tris": 51016,
+              "p95": 8.3,
+              "draws": 68.9,
+              "tris": 52438,
               "textures": 29,
               "programs": 38
             }
@@ -1111,7 +1114,7 @@
             "title": "Windows 11 Local (RTX 4060)",
             "badge": "ATIVO",
             "sev": "P3",
-            "body": "Chrome Driving local via ANGLE/Vulkan 1.4.357 confirmou GPU hardware dedicada nos 7 cenários Match 3D (Onda 2 até 144 fps) além de auditoria interativa em / , /partida-rapida, /guias e /regras."
+            "body": "Chrome Driving local via ANGLE/Vulkan 1.4.357 confirmou GPU hardware dedicada nos 7 cenários Match 3D (Onda 5 até 144 fps, Cinema Noite+Chuva 119,8 fps sem glare espúrio) além de auditoria interativa em /, /partida-rapida, /guias e /regras."
           },
           {
             "title": "Cloudflare Workers Builds",
@@ -1183,7 +1186,8 @@
         const splitSlider = $("split-slider");
 
         function updateSplit(pct) {
-          const clamped = Math.max(0, Math.min(100, Number(pct) || 50));
+          const parsed = Number(pct);
+          const clamped = Math.max(0, Math.min(100, Number.isFinite(parsed) ? parsed : 50));
           $("split-value").textContent = clamped + "%";
           $("after-wrap").style.clipPath = "inset(0 0 0 " + clamped + "%)";
           $("split-handle").style.left = clamped + "%";
