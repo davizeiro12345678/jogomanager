@@ -182,4 +182,17 @@ describe("payment return URLs", () => {
       expect(result.clientSecret).toBe("checkout_fixture");
     },
   );
+
+  it.each([
+    "http://localhost:3000/checkout/return",
+    "https://evil.lovable.app/checkout/return",
+    "https://evil.lovableproject.com/checkout/return",
+  ])("rejects sandbox/preview return URL in live mode: %s", async (returnUrl) => {
+    mocks.environment.mockReturnValue("live");
+    const result = await checkout({
+      data: { productKey: "coins_small", returnUrl, clientEnvironment: "live" },
+    });
+    expect(result.error).toBe("Invalid returnUrl");
+    expect(mocks.stripe.checkout.sessions.create).not.toHaveBeenCalled();
+  });
 });

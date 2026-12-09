@@ -37,7 +37,8 @@ export const spendScoutReportFn = createServerFn({ method: "POST" })
 export const exchangeCoinsForItem = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((input: { item: ExchangeItem }) => {
-    if (!(input?.item in COIN_EXCHANGE)) throw new Error("Item inválido.");
+    if (!input || typeof input.item !== "string" || !Object.hasOwn(COIN_EXCHANGE, input.item))
+      throw new Error("Item inválido.");
     return input;
   })
   .handler(async ({ data, context }): Promise<ExchangeResult> => {

@@ -321,7 +321,7 @@ export class CooperativeRoomDO extends DurableObject<Env> {
       clearTimeout(timeout);
       release();
       lobby.detach(server);
-      void this.serialize(async () => this.publish());
+      void this.serialize(async () => this.publish()).catch(() => undefined);
     };
     const reject = (code: number, reason: string) => {
       try {
@@ -444,11 +444,14 @@ export class MatchRoomDO extends DurableObject<Env> {
       }
       return;
     }
-    if (!this.loading) this.loading = this.load(roomId);
+    if (!this.loading) {
+      this.loading = this.load(roomId).finally(() => {
+        this.loading = null;
+      });
+    }
     try {
       await this.loading;
     } catch {
-      this.failed = true;
       throw new Error("match object initialization failed");
     }
   }
@@ -528,8 +531,17 @@ export class MatchRoomDO extends DurableObject<Env> {
     });
     // On a restart, persist the new reconnect revision before any fresh
     // client receives a snapshot. On initial boot, persist the private seed.
-    await this.persist();
-    await this.scheduleNext();
+    try {
+      await this.persist();
+      await this.scheduleNext();
+    } catch (error) {
+      this.room = null;
+      this.engine = null;
+      this.session = null;
+      this.idempotencyKey = null;
+      this.bridge = null;
+      throw error;
+    }
   }
 
   private async persist(): Promise<void> {
@@ -606,10 +618,17 @@ export class MatchRoomDO extends DurableObject<Env> {
         if (detached) return;
         const releaseFrame = reserveTextFrame(queuedFrames, event.data);
         const releaseRoomFrame = releaseFrame ? this.queuedRoomFrames.tryReserve() : null;
+        const closeSocket = (code: number, reason: string) => {
+          try {
+            server.close(code, reason);
+          } catch {
+            // The runtime may already have closed the socket.
+          }
+        };
         if (!releaseFrame || !releaseRoomFrame) {
           releaseFrame?.();
           finish();
-          server.close(1008, "frame_limit_exceeded");
+          closeSocket(1008, "frame_limit_exceeded");
           return;
         }
         void this.serialize(async () => {
@@ -618,24 +637,24 @@ export class MatchRoomDO extends DurableObject<Env> {
             await admission.onMessage(event.data);
             await this.scheduleNext();
           } catch {
-            server.close(1011, "match_processing_failed");
+            closeSocket(1011, "match_processing_failed");
           } finally {
             releaseFrame();
             releaseRoomFrame();
           }
-        });
+        }).catch(() => undefined);
       });
       server.addEventListener("close", () => {
         void this.serialize(async () => {
           finish();
           if (!this.failed) await this.persist();
-        });
+        }).catch(() => undefined);
       });
       server.addEventListener("error", () => {
         void this.serialize(async () => {
           finish();
           if (!this.failed) await this.persist();
-        });
+        }).catch(() => undefined);
       });
       const response = new Response(null, { status: 101, webSocket: client });
       handedOff = true;

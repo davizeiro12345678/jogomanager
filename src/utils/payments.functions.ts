@@ -57,12 +57,14 @@ const APP_HOSTS = new Set([
 ]);
 function isApprovedAppOrigin(url: URL, environment: StripeEnv) {
   if (url.username || url.password) return false;
-  if (url.hostname === "localhost") return url.protocol === "http:" || url.protocol === "https:";
+  if (url.hostname === "localhost")
+    return environment === "sandbox" && (url.protocol === "http:" || url.protocol === "https:");
   if (url.protocol !== "https:" || url.port) return false;
   if (url.hostname === "app-staging.jogomanager.com") return environment === "sandbox";
   const host = url.hostname.replace(/^www\./, "");
+  if (APP_HOSTS.has(host)) return true;
+  if (environment !== "sandbox") return false;
   return (
-    APP_HOSTS.has(host) ||
     /^[a-z0-9-]+\.lovable\.app$/.test(url.hostname) ||
     /^[a-z0-9-]+\.lovableproject\.com$/.test(url.hostname)
   );

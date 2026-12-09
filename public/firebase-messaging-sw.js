@@ -1,18 +1,26 @@
 /* Dedicated messaging scope: never replaces the existing offline worker. */
-self.addEventListener("notificationclick", (event) => {
-  event.stopImmediatePropagation();
-  event.notification.close();
-  let destination = "/";
+function safeNotificationUrl(raw) {
   try {
-    const data = event.notification.data;
-    const candidate = new URL(
-      data?.target ?? data?.FCM_MSG?.data?.path ?? "/",
-      self.location.origin,
-    );
-    if (candidate.origin === self.location.origin) destination = candidate.pathname;
+    const candidate = new URL(typeof raw === "string" ? raw : "/", self.location.origin);
+    if (
+      candidate.origin === self.location.origin &&
+      candidate.pathname.startsWith("/") &&
+      !candidate.pathname.startsWith("//") &&
+      !candidate.pathname.includes("\\")
+    ) {
+      return new URL(candidate.pathname, self.location.origin).href;
+    }
   } catch {
     // Malformed and external links return to the game's home.
   }
+  return new URL("/", self.location.origin).href;
+}
+
+self.addEventListener("notificationclick", (event) => {
+  event.stopImmediatePropagation();
+  event.notification.close();
+  const data = event.notification.data;
+  const destination = safeNotificationUrl(data?.target ?? data?.FCM_MSG?.data?.path);
   event.waitUntil(self.clients.openWindow(destination));
 });
 

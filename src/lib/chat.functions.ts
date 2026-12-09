@@ -140,14 +140,29 @@ export type SendRoomMessageResult =
       until?: string | null;
     };
 
+async function resolveRoomBroadcastConfig() {
+  const { selectSupabaseRuntimeEnvironment } =
+    await import("@/integrations/supabase/runtime-environment.server");
+  let bindings: Record<string, unknown> | undefined;
+  try {
+    bindings = (await import("cloudflare:workers")).env as Record<string, unknown> | undefined;
+  } catch {
+    // cloudflare:workers is unavailable outside the Worker runtime.
+  }
+  const selected = selectSupabaseRuntimeEnvironment(process.env, bindings);
+  return {
+    baseUrl: selected["SUPABASE_URL"],
+    serviceKey: selected["SUPABASE_SERVICE_ROLE_KEY"],
+  };
+}
+
 /** Sala chat: identidade, moderação, rate-limit e publicação permanecem server-side. */
 export const sendRoomChatMessage = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((input: unknown) => SendRoomMessageInput.parse(input))
   .handler(async ({ data, context }): Promise<SendRoomMessageResult> => {
     if (!context.userId) return { ok: false, reason: "room_unavailable" };
-    const baseUrl = process.env["SUPABASE_URL"];
-    const serviceKey = process.env["SUPABASE_SERVICE_ROLE_KEY"];
+    const { baseUrl, serviceKey } = await resolveRoomBroadcastConfig();
     if (!baseUrl || !serviceKey) return { ok: false, reason: "error" };
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { roomChatFingerprints } = await import("./room-chat-fingerprint");
@@ -200,13 +215,14 @@ export const sendRoomChatMessage = createServerFn({ method: "POST" })
     const leaseToken = receipt["leaseToken"];
     if (receipt["status"] !== "leased" || !z.string().uuid().safeParse(leaseToken).success)
       return { ok: false, reason: "error" };
+    const headers: Record<string, string> = {
+      "Content-Type": "application/json",
+      apikey: serviceKey,
+    };
+    if (!serviceKey.startsWith("sb_secret_")) headers["Authorization"] = `Bearer ${serviceKey}`;
     const response = await fetch(`${baseUrl.replace(/\/$/, "")}/realtime/v1/api/broadcast`, {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        apikey: serviceKey,
-        Authorization: `Bearer ${serviceKey}`,
-      },
+      headers,
       body: JSON.stringify({
         messages: [
           { topic: `room-chat-${data.roomId}`, event: "msg", payload: message, private: true },

@@ -272,6 +272,23 @@ self.addEventListener("fetch", (event) => {
  * navigate to a URL outside this origin, even when push data is malformed.
  * The server must authenticate who may send notifications to a device token.
  */
+function safeNotificationUrl(raw) {
+  try {
+    const candidate = new URL(typeof raw === "string" ? raw : "/", self.location.origin);
+    if (
+      candidate.origin === self.location.origin &&
+      candidate.pathname.startsWith("/") &&
+      !candidate.pathname.startsWith("//") &&
+      !candidate.pathname.includes("\\")
+    ) {
+      return new URL(candidate.pathname, self.location.origin).href;
+    }
+  } catch {
+    // Invalid or external notification links always return to the home page.
+  }
+  return new URL("/", self.location.origin).href;
+}
+
 self.addEventListener("push", (event) => {
   let payload = {};
   try {
@@ -282,13 +299,7 @@ self.addEventListener("push", (event) => {
   const details = payload.notification ?? payload.data ?? {};
   const title = String(details.title ?? "Pro Football Manager 3D").slice(0, 90);
   const body = String(details.body ?? "Você tem uma nova atualização no jogo.").slice(0, 220);
-  let target = "/";
-  try {
-    const candidate = new URL(details.url ?? "/", self.location.origin);
-    if (candidate.origin === self.location.origin) target = candidate.pathname;
-  } catch {
-    // Invalid or external notification links always return to the home page.
-  }
+  const target = safeNotificationUrl(details.url);
   event.waitUntil(
     self.registration.showNotification(title, {
       body,
@@ -302,6 +313,6 @@ self.addEventListener("push", (event) => {
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  const destination = event.notification.data?.target ?? "/";
+  const destination = safeNotificationUrl(event.notification.data?.target);
   event.waitUntil(self.clients.openWindow(destination));
 });

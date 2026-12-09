@@ -14,12 +14,23 @@ const hasVisibleText = (value: string) => /[\p{L}\p{N}]/u.test(value);
 
 // Career JSON is untrusted even for authenticated users: bound its size and
 // depth and reject dangerous object keys before the Zod schema passes it on.
+const MAX_CAREER_CHARS = 2_000_000;
+
 function assertUntrustedJson(value: unknown): void {
   let count = 0;
+  let characters = 0;
   const seen = new WeakSet<object>();
+  const addChars = (text: string): void => {
+    characters += text.length;
+    if (characters > MAX_CAREER_CHARS) throw new Error("Carreira excede os limites permitidos.");
+  };
   const visit = (node: unknown, depth: number): void => {
     if (++count > 100_000 || depth > 48) throw new Error("Carreira excede os limites permitidos.");
-    if (node === null || typeof node === "string" || typeof node === "boolean") return;
+    if (node === null || typeof node === "boolean") return;
+    if (typeof node === "string") {
+      addChars(node);
+      return;
+    }
     if (typeof node === "number" && Number.isFinite(node)) return;
     if (typeof node !== "object" || seen.has(node)) throw new Error("JSON de carreira inválido.");
     seen.add(node);
@@ -32,6 +43,7 @@ function assertUntrustedJson(value: unknown): void {
       for (const key of keys) {
         if (key === "__proto__" || key === "prototype" || key === "constructor")
           throw new Error("JSON de carreira inválido.");
+        addChars(key);
         visit((node as Record<string, unknown>)[key], depth + 1);
       }
     }

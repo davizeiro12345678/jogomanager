@@ -46,7 +46,7 @@ export async function sendTemplateEmail(
     throw new Error("LOVABLE_API_KEY is not configured");
   }
 
-  const template = TEMPLATES[templateName];
+  const template = Object.hasOwn(TEMPLATES, templateName) ? TEMPLATES[templateName] : undefined;
   if (!template) {
     throw new Error(
       `Template '${templateName}' not found. Available: ${Object.keys(TEMPLATES).join(", ")}`,

@@ -34,7 +34,7 @@ export async function deliverClaimedGuestPurchase(
   intentId: string,
   sessionId: string,
   environment: StripeEnv,
-): Promise<void> {
+): Promise<"delivered" | "pending"> {
   const db = getStoreServiceSupabase();
   const { data, error } = await db
     .from("guest_checkout_intents")
@@ -50,7 +50,7 @@ export async function deliverClaimedGuestPurchase(
   }
   // Sem conta vinculada ainda não há carteira para creditar; o webhook tenta
   // de novo quando o vínculo acontecer.
-  if (intent.state !== "claimed" || !intent.claimed_by_user_id) return;
+  if (intent.state !== "claimed" || !intent.claimed_by_user_id) return "pending";
   const userId = intent.claimed_by_user_id;
 
   const stripe = createStripeClient(environment);
@@ -66,7 +66,7 @@ export async function deliverClaimedGuestPurchase(
     throw new Error("A sessão não corresponde à compra visitante.");
   }
   if (session.payment_status !== "paid" && session.payment_status !== "no_payment_required") {
-    return;
+    return "pending";
   }
 
   const lineItems = session.line_items;
@@ -100,12 +100,12 @@ export async function deliverClaimedGuestPurchase(
       { priceCents: intent.amount_cents, contents: snapshotContents },
       paidAmount,
     );
-    return;
+    return "delivered";
   }
 
   const subscriptionId =
     typeof session.subscription === "string" ? session.subscription : session.subscription?.id;
-  if (!subscriptionId) return;
+  if (!subscriptionId) return "pending";
   const subscription = await stripe.subscriptions.retrieve(subscriptionId);
   await stripe.subscriptions.update(subscription.id, {
     metadata: {
@@ -115,4 +115,5 @@ export async function deliverClaimedGuestPurchase(
     },
   });
   await syncSubscriptionForUser(subscription, userId, environment);
+  return "delivered";
 }

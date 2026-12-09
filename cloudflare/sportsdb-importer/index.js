@@ -776,8 +776,9 @@ async function iL(e) {
   return { imported: c };
 }
 async function iT(e, li) {
+  const safeId = encodeURIComponent(String(li));
   try {
-    const d = await fa("lookup_all_teams.php?id=" + li, e);
+    const d = await fa("lookup_all_teams.php?id=" + safeId, e);
     if (!d) {
       await logI(e.SPORTS_DB, "teams", "empty", 0, "league " + li);
       return { imported: 0 };
@@ -803,7 +804,8 @@ async function iT(e, li) {
   }
 }
 async function iP(e, ti) {
-  const d = await fa("lookup_all_players.php?id=" + ti, e);
+  const safeId = encodeURIComponent(String(ti));
+  const d = await fa("lookup_all_players.php?id=" + safeId, e);
   if (!d) return { imported: 0 };
   const ps = d.player || [];
   for (const p of ps) {
@@ -814,7 +816,8 @@ async function iP(e, ti) {
   return { imported: ps.length };
 }
 async function iEN(e, li) {
-  const d = await fa("eventsnextleague.php?id=" + li, e);
+  const safeId = encodeURIComponent(String(li));
+  const d = await fa("eventsnextleague.php?id=" + safeId, e);
   if (!d) return { imported: 0 };
   const ev = d.events || [];
   for (const v of ev) await uE(e.SPORTS_DB, v);
@@ -822,7 +825,8 @@ async function iEN(e, li) {
   return { imported: ev.length };
 }
 async function iEP(e, li) {
-  const d = await fa("eventspastleague.php?id=" + li, e);
+  const safeId = encodeURIComponent(String(li));
+  const d = await fa("eventspastleague.php?id=" + safeId, e);
   if (!d) return { imported: 0 };
   const ev = d.events || [];
   for (const v of ev) await uE(e.SPORTS_DB, v);
@@ -831,7 +835,12 @@ async function iEP(e, li) {
 }
 /** Standings may only be requested for an already-imported soccer league and a plausible season. */
 async function approvedStandingsTarget(e, li, se) {
-  const league = typeof li === "string" ? li.trim() : "";
+  const league =
+    typeof li === "number" && Number.isSafeInteger(li) && li > 0
+      ? String(li)
+      : typeof li === "string"
+        ? li.trim()
+        : "";
   const season = typeof se === "string" ? se.trim() : "";
   if (!/^\d{1,7}$/.test(league)) return null;
   const m = /^(\d{4})(?:-(\d{4}))?$/.exec(season);
@@ -1090,17 +1099,25 @@ export default {
       if (ph.startsWith("/import")) await initSchema(e);
       if (ph === "/import/leagues") return j(await iL(e), 200, { privateResponse: true });
       if (ph === "/import/teams")
-        return j(await iT(e, p.get("leagueId")), 200, { privateResponse: true });
+        return j(await iT(e, numericId(p, "leagueId")), 200, { privateResponse: true });
       if (ph === "/import/players")
-        return j(await iP(e, p.get("teamId")), 200, { privateResponse: true });
+        return j(await iP(e, numericId(p, "teamId")), 200, { privateResponse: true });
       if (ph === "/import/events/next")
-        return j(await iEN(e, p.get("leagueId")), 200, { privateResponse: true });
+        return j(await iEN(e, numericId(p, "leagueId")), 200, { privateResponse: true });
       if (ph === "/import/events/past")
-        return j(await iEP(e, p.get("leagueId")), 200, { privateResponse: true });
+        return j(await iEP(e, numericId(p, "leagueId")), 200, { privateResponse: true });
       if (ph === "/import/standings")
         return j(await iS(e, p.get("leagueId"), p.get("season")), 200, { privateResponse: true });
-      if (ph === "/import/all")
-        return j(await iAll(e, parseInt(p.get("stage") || "1")), 200, { privateResponse: true });
+      if (ph === "/import/all") {
+        const rawStage = p.get("stage");
+        let st = 1;
+        if (rawStage !== null && rawStage !== "") {
+          if (!/^[1-5]$/.test(rawStage.trim()))
+            throw badRequest("stage must be an integer between 1 and 5");
+          st = Number(rawStage.trim());
+        }
+        return j(await iAll(e, st), 200, { privateResponse: true });
+      }
       if (ph === "/api/status") {
         if (!isImporterAuthorized(req, e)) return j({ error: "Unauthorized" }, 401);
         await initSchema(e);

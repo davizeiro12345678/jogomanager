@@ -541,13 +541,18 @@ export const claimGuestCheckout = createServerFn({ method: "POST" })
       if (intent.claimed_by_user_id && intent.claimed_by_user_id !== context.userId) {
         return { status: "error", message: "Esta compra já está vinculada a outra conta." };
       }
-      if (intent.state === "claimed")
+      if (intent.state === "claimed") {
+        const delivery = await deliverClaimedGuestPurchase(intent.id, data.sessionId, environment);
+        if (delivery !== "delivered") {
+          return { status: "pending", message: "O pagamento ainda está sendo confirmado." };
+        }
         return {
           status: "delivered",
           productKey: intent.product_key,
           amountCents: intent.amount_cents,
           currency: intent.currency,
         };
+      }
       // Only an intent already confirmed paid by the signed Stripe webhook can
       // be delivered; a client request alone never triggers fulfillment.
       if (intent.state !== "paid" && intent.state !== "claiming") {
@@ -616,7 +621,10 @@ export const claimGuestCheckout = createServerFn({ method: "POST" })
       // A entrega segue o mesmo fluxo verificado do webhook de pagamento:
       // esta função apenas vincula a conta; o crédito acontece em
       // deliverClaimedGuestPurchase, compartilhado com o webhook assinado.
-      await deliverClaimedGuestPurchase(intent.id, data.sessionId, environment);
+      const delivery = await deliverClaimedGuestPurchase(intent.id, data.sessionId, environment);
+      if (delivery !== "delivered") {
+        return { status: "pending", message: "O pagamento ainda está sendo confirmado." };
+      }
       return {
         status: "delivered",
         productKey: intent.product_key,
