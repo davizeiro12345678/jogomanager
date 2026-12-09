@@ -531,10 +531,16 @@ function LiveMatch({
     controllerRef.current?.skip();
   }, []);
 
+  const halfHeldRef = useRef(halfHeld);
+  useEffect(() => {
+    halfHeldRef.current = halfHeld;
+  }, [halfHeld]);
+
   // Atalhos de teclado
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
-      if (introActive || ceremonyActive || halfHeld || e.defaultPrevented) return;
+      if (introActive || ceremonyActive || e.defaultPrevented) return;
+      if (halfHeldRef.current) return;
       if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
       if (
         e.target instanceof HTMLElement &&
@@ -557,7 +563,7 @@ function LiveMatch({
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [camera, chooseCamera, skip, introActive, ceremonyActive, halfHeld]);
+  }, [camera, chooseCamera, skip, introActive, ceremonyActive]);
 
   function finish() {
     const perf = sim
