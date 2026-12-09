@@ -44,8 +44,8 @@ function paintLogos(
     img.onload = () => {
       const x = i * panel;
       ctx.fillStyle = "#ffffff";
-      ctx.fillRect(x + 6, 6, panel - 12, h - 12);
-      const ratio = Math.min((panel - 60) / img.width, (h - 60) / img.height);
+      ctx.fillRect(x + 3, 3, panel - 6, h - 6);
+      const ratio = Math.min((panel - 30) / img.width, (h - 30) / img.height);
       const w2 = img.width * ratio;
       const h2 = img.height * ratio;
       ctx.drawImage(img, x + (panel - w2) / 2, (h - h2) / 2, w2, h2);
@@ -57,8 +57,8 @@ function paintLogos(
 
 function build(primary: string, secondary: string, sponsors: string[]) {
   if (typeof document === "undefined") return null;
-  const w = 4096;
-  const h = 256;
+  const w = 2048;
+  const h = 128;
   const c = document.createElement("canvas");
   c.width = w;
   c.height = h;
@@ -67,39 +67,68 @@ function build(primary: string, secondary: string, sponsors: string[]) {
 
   const n = SPONSORS.length;
   const panel = w / n;
+  const indexColor = [
+    primary,
+    "#0f5298",
+    "#c99732",
+    secondary,
+    "#18795a",
+    "#b83244",
+    primary,
+    "#5b4899",
+  ];
+  const bgPair: ReadonlyArray<readonly [string, string]> = [
+    ["#182736", "#0b1118"],
+    ["#0d3266", "#071834"],
+    ["#1b2530", "#0c1118"],
+    ["#231b2c", "#0f0c16"],
+    ["#0c4b34", "#062319"],
+    ["#471620", "#1e090f"],
+    ["#132a42", "#09131e"],
+    ["#271f47", "#120d22"],
+  ];
   for (let i = 0; i < n; i++) {
     const x = i * panel;
-    const even = i % 2 === 0;
+    const [topBg, bottomBg] = bgPair[i % bgPair.length]!;
     const g = ctx.createLinearGradient(x, 0, x + panel, h);
-    g.addColorStop(0, even ? primary : "#0d1117");
-    g.addColorStop(1, even ? secondary : primary);
+    g.addColorStop(0, topBg);
+    g.addColorStop(1, bottomBg);
     ctx.fillStyle = g;
     ctx.fillRect(x, 0, panel, h);
 
-    ctx.fillStyle = even ? "rgba(255,255,255,0.96)" : "rgba(255,255,255,0.9)";
+    // Broadcast LED ribbon bars and vibrant team/league accents.
+    const accent = indexColor[i]!;
+    ctx.fillStyle = accent;
+    ctx.fillRect(x + panel * 0.08, 6, panel * 0.84, 5);
+    ctx.fillRect(x + panel * 0.12, h - 13, panel * 0.76, 5);
+    ctx.fillRect(x + panel * 0.05, h * 0.28, 4, h * 0.44);
+    ctx.fillStyle = "#f4f8ff";
     // Fit the label to its panel instead of letting fillText squash it.
     const label = SPONSORS[i]!;
-    let size = Math.min(92, h * 0.62);
+    let size = Math.min(48, h * 0.62);
     ctx.font = `bold ${size}px system-ui, sans-serif`;
-    const maxW = panel * 0.84;
+    const maxW = panel * 0.82;
     const measured = ctx.measureText(label).width;
     if (measured > maxW) size = Math.floor((size * maxW) / measured);
     ctx.font = `bold ${size}px system-ui, sans-serif`;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
+    ctx.shadowColor = accent;
+    ctx.shadowBlur = 10;
     ctx.fillText(label, x + panel / 2, h / 2);
+    ctx.shadowBlur = 0;
 
     // moldura do painel
-    ctx.strokeStyle = "rgba(0,0,0,0.6)";
-    ctx.lineWidth = 6;
-    ctx.strokeRect(x + 3, 3, panel - 6, h - 6);
+    ctx.strokeStyle = "rgba(0,0,0,0.7)";
+    ctx.lineWidth = 3;
+    ctx.strokeRect(x + 1.5, 1.5, panel - 3, h - 3);
   }
 
   // grade de pixels do LED + varredura horizontal
   ctx.globalCompositeOperation = "multiply";
-  for (let y = 0; y < h; y += 4) {
+  for (let y = 0; y < h; y += 2) {
     ctx.fillStyle = "rgba(0,0,0,0.18)";
-    ctx.fillRect(0, y, w, 1.6);
+    ctx.fillRect(0, y, w, 0.9);
   }
   ctx.globalCompositeOperation = "source-over";
 

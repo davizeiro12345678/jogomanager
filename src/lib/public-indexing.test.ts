@@ -53,18 +53,53 @@ describe("central public indexing policy", () => {
       expect(responseIndexingPolicy(`${source}/`, HTML)).toMatch(/^noindex,/);
     }
     for (const path of [
+      "/api",
       "/api/health",
       "/_serverFn/private",
       "/lovable/email/auth/preview",
+      "/.lovable/oauth/consent",
       "/auth",
+      "/auth/callback",
       "/cadastro",
+      "/cadastro/etapa-2",
+      "/checkout",
       "/checkout/return",
+      "/mcp",
+      "/mcp/tools",
       "/compras",
       "/editor",
       "/carreira",
     ]) {
       expect(responseIndexingPolicy(path, HTML), `${path} must stay private`).toMatch(/^noindex,/);
     }
+    for (const path of [
+      "/api",
+      "/api/health",
+      "/_serverFn/private",
+      "/lovable/email/auth/preview",
+      "/.lovable/oauth/consent",
+      "/auth",
+      "/auth/callback",
+      "/cadastro",
+      "/cadastro/etapa-2",
+      "/checkout",
+      "/checkout/return",
+      "/mcp",
+      "/mcp/tools",
+    ]) {
+      expect(responseIndexingPolicy(path, HTML), `${path} must be nofollow`).toBe(
+        "noindex, nofollow",
+      );
+    }
+  });
+
+  it("treats application/xhtml+xml identically to text/html", () => {
+    const XHTML = "application/xhtml+xml; charset=utf-8";
+    expect(responseIndexingPolicy("/guias", XHTML)).toBeNull();
+    expect(responseIndexingPolicy("/carreira", XHTML)).toBe("noindex, follow");
+    expect(responseIndexingPolicy("/auth/callback", XHTML)).toBe("noindex, nofollow");
+    expect(responseIndexingPolicy("/checkout", XHTML)).toBe("noindex, nofollow");
+    expect(responseIndexingPolicy("/mcp/tools", XHTML)).toBe("noindex, nofollow");
   });
 
   it("sets noindex for personal career, creation, purchase, match, social and editor screens", () => {

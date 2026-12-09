@@ -17,6 +17,7 @@ import * as THREE from "three";
 import { useSyncExternalStore } from "react";
 import { KTX2Loader } from "three/examples/jsm/loaders/KTX2Loader.js";
 import { deviceTextureDecodeWorkers } from "@/game/device-workload";
+import type { MowPattern } from "@/components/game/stadium/textures/grass";
 import { BoundedWorkQueue } from "@/game/bounded-work-queue";
 import { gpuTexturePolicy, prepareGpuTexture } from "./gpu-texture-policy";
 import { TextureRendererOwners } from "./texture-owners";
@@ -43,7 +44,6 @@ import sweatMaskAsset from "@/assets/textures/sweat_mask.ktx2.asset.json";
 import sweatNormalAsset from "@/assets/textures/sweat_normal.ktx2.asset.json";
 import grassNormalAsset from "@/assets/textures/grass_normal.ktx2.asset.json";
 import grassRoughAsset from "@/assets/textures/grass_rough.ktx2.asset.json";
-import concreteAlbedoAsset from "@/assets/textures/concrete_albedo.ktx2.asset.json";
 import netMaskAsset from "@/assets/textures/net_mask.ktx2.asset.json";
 
 import asset2 from "@/assets/textures/jersey_stripes_normal.ktx2.asset.json";
@@ -70,9 +70,6 @@ import asset22 from "@/assets/textures/boot_knit_normal.ktx2.asset.json";
 import asset23 from "@/assets/textures/skin_light_normal.ktx2.asset.json";
 import asset24 from "@/assets/textures/skin_medium_normal.ktx2.asset.json";
 import asset25 from "@/assets/textures/skin_dark_normal.ktx2.asset.json";
-import asset26 from "@/assets/textures/grass_stripes_albedo.ktx2.asset.json";
-import asset27 from "@/assets/textures/grass_diagonal_albedo.ktx2.asset.json";
-import asset28 from "@/assets/textures/grass_wide_albedo.ktx2.asset.json";
 
 export type Ktx2Name =
   | "fiberNormal"
@@ -90,7 +87,6 @@ export type Ktx2Name =
   | "shinRough"
   | "sockNormal";
 export type StadiumKtx2Name =
-  | "grassAlbedo"
   | "grassNormal"
   | "grassRough"
   | "grassDetailNormal"
@@ -98,7 +94,10 @@ export type StadiumKtx2Name =
   | "concreteAlbedo"
   | "concreteDetailNormal"
   | "concreteRough"
-  | "netMask";
+  | "netMask"
+  | "ballAlbedo"
+  | "ballRough"
+  | "ballRelief";
 export type DetailKtx2Name =
   | "jersey_solid_normal"
   | "jersey_solid_rough"
@@ -125,11 +124,11 @@ export type DetailKtx2Name =
   | "boot_knit_normal"
   | "skin_light_normal"
   | "skin_medium_normal"
-  | "skin_dark_normal"
-  | "grass_stripes_albedo"
-  | "grass_diagonal_albedo"
-  | "grass_wide_albedo";
-export type TextureName = Ktx2Name | StadiumKtx2Name | DetailKtx2Name;
+  | "skin_dark_normal";
+export type PitchTextureName = `pitch-${MowPattern}`;
+export type TextureName = Ktx2Name | StadiumKtx2Name | DetailKtx2Name | PitchTextureName;
+
+const MATCH_MATERIALS = "/textures/match-v2/";
 
 /** repetição de cada mapa sobre a malha do jogador */
 const SOURCES: Record<
@@ -140,43 +139,54 @@ const SOURCES: Record<
   fiberRough: { url: fiberRoughAsset.url, repeat: 6 },
   skinNormal: { url: skinNormalAsset.url, repeat: 4 },
   skinDetailNormal: {
-    url: "/textures/surface-v1/skin-pore-normal.ktx2",
+    url: MATCH_MATERIALS + "skin-normal.ktx2",
     repeat: 3,
     fineDetail: true,
   },
   sweatNormal: { url: sweatNormalAsset.url, repeat: 3 },
   sweatMask: { url: sweatMaskAsset.url, repeat: 3 },
   hairNormal: { url: hairNormalAsset.url, repeat: 3 },
-  hairDetailNormal: { url: "/textures/detail-v1/hair-normal.ktx2", repeat: 2, fineDetail: true },
+  hairDetailNormal: { url: MATCH_MATERIALS + "hair-normal.ktx2", repeat: 2, fineDetail: true },
   hairRough: { url: hairRoughAsset.url, repeat: 3 },
   bootNormal: { url: bootNormalAsset.url, repeat: 3 },
   bootRough: { url: bootRoughAsset.url, repeat: 3 },
   shinNormal: { url: shinNormalAsset.url, repeat: 2 },
   shinRough: { url: shinRoughAsset.url, repeat: 2 },
   sockNormal: { url: sockNormalAsset.url, repeat: 4 },
-  grassAlbedo: { url: "/textures/surface-v1/grass-checker-albedo.ktx2", repeat: 1, color: true },
   grassNormal: { url: grassNormalAsset.url, repeat: 6 },
   grassDetailNormal: {
-    url: "/textures/detail-v1/turf-normal.ktx2",
+    url: MATCH_MATERIALS + "turf-normal.ktx2",
     repeat: [48, 32],
     fineDetail: true,
   },
   grassDetailRough: {
-    url: "/textures/detail-v1/turf-rough.ktx2",
+    url: MATCH_MATERIALS + "turf-rough.ktx2",
     repeat: [48, 32],
     fineDetail: true,
   },
   grassRough: { url: grassRoughAsset.url, repeat: 6 },
-  concreteAlbedo: { url: concreteAlbedoAsset.url, repeat: 1, color: true },
-  concreteRough: { url: "/textures/surface-v1/concrete-rough.ktx2", repeat: 1 },
-  concreteDetailNormal: { url: "/textures/surface-v1/concrete-normal.ktx2", repeat: 1 },
+  concreteAlbedo: { url: MATCH_MATERIALS + "concrete-albedo.ktx2", repeat: 1, color: true },
+  concreteRough: { url: MATCH_MATERIALS + "concrete-rough.ktx2", repeat: 1 },
+  concreteDetailNormal: { url: MATCH_MATERIALS + "concrete-normal.ktx2", repeat: 1 },
   netMask: { url: netMaskAsset.url, repeat: 1 },
+  ballAlbedo: { url: MATCH_MATERIALS + "ball-albedo.ktx2", repeat: 1, color: true },
+  ballRough: { url: MATCH_MATERIALS + "ball-rough.ktx2", repeat: 1 },
+  ballRelief: { url: MATCH_MATERIALS + "ball-relief.ktx2", repeat: 1 },
+  "pitch-checker": { url: MATCH_MATERIALS + "pitch-checker.ktx2", repeat: 1, color: true },
+  "pitch-stripes": { url: MATCH_MATERIALS + "pitch-stripes.ktx2", repeat: 1, color: true },
+  "pitch-rings": { url: MATCH_MATERIALS + "pitch-rings.ktx2", repeat: 1, color: true },
+  "pitch-diagonal": { url: MATCH_MATERIALS + "pitch-diagonal.ktx2", repeat: 1, color: true },
+  "pitch-wide": { url: MATCH_MATERIALS + "pitch-wide.ktx2", repeat: 1, color: true },
+  "pitch-diamond": { url: MATCH_MATERIALS + "pitch-diamond.ktx2", repeat: 1, color: true },
+  "pitch-fine": { url: MATCH_MATERIALS + "pitch-fine.ktx2", repeat: 1, color: true },
+  "pitch-spiral": { url: MATCH_MATERIALS + "pitch-spiral.ktx2", repeat: 1, color: true },
+  "pitch-bands": { url: MATCH_MATERIALS + "pitch-bands.ktx2", repeat: 1, color: true },
   jersey_solid_normal: {
-    url: "/textures/detail-v1/fabric-normal.ktx2",
+    url: MATCH_MATERIALS + "fabric-normal.ktx2",
     repeat: 6,
     fineDetail: true,
   },
-  jersey_solid_rough: { url: "/textures/detail-v1/fabric-rough.ktx2", repeat: 6, fineDetail: true },
+  jersey_solid_rough: { url: MATCH_MATERIALS + "fabric-rough.ktx2", repeat: 6, fineDetail: true },
   jersey_stripes_normal: { url: asset2.url, repeat: 6 },
   jersey_stripes_rough: { url: asset3.url, repeat: 6 },
   jersey_pin_normal: { url: asset4.url, repeat: 6 },
@@ -201,9 +211,6 @@ const SOURCES: Record<
   skin_light_normal: { url: asset23.url, repeat: 3 },
   skin_medium_normal: { url: asset24.url, repeat: 3 },
   skin_dark_normal: { url: asset25.url, repeat: 3 },
-  grass_stripes_albedo: { url: asset26.url, repeat: 1, color: true },
-  grass_diagonal_albedo: { url: asset27.url, repeat: 1, color: true },
-  grass_wide_albedo: { url: asset28.url, repeat: 1, color: true },
 };
 
 const loaded = new Map<TextureName, THREE.Texture>();
@@ -294,64 +301,70 @@ export function requestKtx2(names: readonly TextureName[]): void {
             resolve();
             return;
           }
-          activeLoader.load(
-            src.url,
-            (tex) => {
-              resolve();
-              if (activeGeneration !== generation || loader !== activeLoader) {
-                tex.dispose();
-                return;
-              }
-              retryTimers.get(name)?.();
+          const onError = (error: unknown) => {
+            resolve();
+            if (activeGeneration !== generation || loader !== activeLoader) return;
+            const failure = textureFailureAfter(
+              failures.get(name),
+              Date.now(),
+              textureHttpStatus(error),
+            );
+            failures.set(name, failure);
+            notifyKtx2Change();
+            requested.delete(name);
+            const cancel = scheduleTextureRetry(failure, Date.now(), () => {
               retryTimers.delete(name);
-              const prepared = prepareGpuTexture(tex, Boolean(src.color), policy, src.fineDetail);
-              if (
-                !prepared.compressed ||
-                gpuTextureStats.residentBytes + prepared.bytes > policy.residentBudget
-              ) {
-                if (!prepared.compressed) gpuTextureStats.rejectedUncompressed += 1;
-                else gpuTextureStats.rejectedOverBudget += 1;
-                tex.dispose();
-                requested.delete(name);
-                failures.set(name, {
-                  attempts: 3,
-                  retryAt: Number.POSITIVE_INFINITY,
-                  permanent: true,
-                });
-                notifyKtx2Change();
-                return;
-              }
-              tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-              if (typeof src.repeat === "number") tex.repeat.set(src.repeat, src.repeat);
-              else tex.repeat.set(...src.repeat);
-              tex.colorSpace = src.color ? THREE.SRGBColorSpace : THREE.NoColorSpace;
-              tex.needsUpdate = true;
-              loaded.set(name, tex);
-              gpuTextureStats.residentBytes += prepared.bytes;
-              gpuTextureStats.residentTextures = loaded.size;
-              gpuTextureStats.droppedMips += prepared.droppedMips;
-              failures.delete(name);
-              notifyKtx2Change();
-            },
-            undefined,
-            (error) => {
-              resolve();
-              if (activeGeneration !== generation || loader !== activeLoader) return;
-              const failure = textureFailureAfter(
-                failures.get(name),
-                Date.now(),
-                textureHttpStatus(error),
-              );
-              failures.set(name, failure);
-              notifyKtx2Change();
-              requested.delete(name);
-              const cancel = scheduleTextureRetry(failure, Date.now(), () => {
+              if (!loaded.has(name)) requestKtx2([name]);
+            });
+            if (cancel) retryTimers.set(name, cancel);
+          };
+          try {
+            activeLoader.load(
+              src.url,
+              (tex) => {
+                resolve();
+                if (activeGeneration !== generation || loader !== activeLoader) {
+                  tex.dispose();
+                  return;
+                }
+                retryTimers.get(name)?.();
                 retryTimers.delete(name);
-                if (!loaded.has(name)) requestKtx2([name]);
-              });
-              if (cancel) retryTimers.set(name, cancel);
-            },
-          );
+                const prepared = prepareGpuTexture(tex, Boolean(src.color), policy, src.fineDetail);
+                if (
+                  !prepared.compressed ||
+                  gpuTextureStats.residentBytes + prepared.bytes > policy.residentBudget
+                ) {
+                  if (!prepared.compressed) gpuTextureStats.rejectedUncompressed += 1;
+                  else gpuTextureStats.rejectedOverBudget += 1;
+                  tex.dispose();
+                  requested.delete(name);
+                  failures.set(name, {
+                    attempts: 3,
+                    retryAt: Number.POSITIVE_INFINITY,
+                    permanent: true,
+                  });
+                  notifyKtx2Change();
+                  return;
+                }
+                tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+                if (typeof src.repeat === "number") tex.repeat.set(src.repeat, src.repeat);
+                else tex.repeat.set(...src.repeat);
+                tex.colorSpace = src.color ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+                tex.needsUpdate = true;
+                loaded.set(name, tex);
+                gpuTextureStats.residentBytes += prepared.bytes;
+                gpuTextureStats.residentTextures = loaded.size;
+                gpuTextureStats.droppedMips += prepared.droppedMips;
+                failures.delete(name);
+                notifyKtx2Change();
+              },
+              undefined,
+              onError,
+            );
+          } catch (error) {
+            // A synchronous loader exception must use the same bounded recovery path.
+            onError(error);
+          }
         }),
     );
   }
@@ -377,7 +390,7 @@ export function initKtx2(
   loadQueue = new BoundedWorkQueue(decodeWorkers);
 
   loader = new KTX2Loader()
-    .setTranscoderPath("/basis/")
+    .setTranscoderPath("/basis/csp-v1/")
     .setWorkerLimit(decodeWorkers)
     .detectSupport(renderer);
   policy = gpuTexturePolicy(

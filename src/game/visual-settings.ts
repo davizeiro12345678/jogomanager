@@ -181,6 +181,21 @@ export function normalizeBroadcastPreferences(value: unknown): BroadcastPreferen
 }
 
 /** Migra v1/v2 sem perder escolhas de cenário e acrescenta transmissão segura. */
+function isUnsafeObjectKey(key: string): boolean {
+  return key === "__proto__" || key === "constructor" || key === "prototype";
+}
+
+function sanitizeByClub(raw: unknown): Record<string, ClubVisual> {
+  const byClub: Record<string, ClubVisual> = Object.create(null);
+  if (!isRecord(raw)) return byClub;
+  for (const [id, entry] of Object.entries(raw)) {
+    if (!isUnsafeObjectKey(id) && Object.hasOwn(raw, id) && isRecord(entry)) {
+      byClub[id] = entry as ClubVisual;
+    }
+  }
+  return byClub;
+}
+
 export function migrateVisualSettings(raw: unknown): Partial<VisualSettings> {
   if (!isRecord(raw)) return {};
   const o = raw;
@@ -195,14 +210,16 @@ export function migrateVisualSettings(raw: unknown): Partial<VisualSettings> {
   const broadcast = normalizeBroadcastPreferences(legacyBroadcast);
 
   if (o["version"] === 3 || o["version"] === 2) {
-    return { ...o, broadcast } as Partial<VisualSettings>;
+    return { ...o, byClub: sanitizeByClub(o["byClub"]), broadcast } as Partial<VisualSettings>;
   }
 
-  const byClub: Record<string, ClubVisual> = {};
+  const byClub: Record<string, ClubVisual> = Object.create(null);
   const legacyMow = o["mowByClub"];
-  if (legacyMow && typeof legacyMow === "object") {
+  if (isRecord(legacyMow)) {
     for (const [id, mow] of Object.entries(legacyMow as Record<string, MowPattern>)) {
-      if (mow) byClub[id] = { mow };
+      if (mow && !isUnsafeObjectKey(id) && Object.hasOwn(legacyMow, id)) {
+        byClub[id] = { mow };
+      }
     }
   }
   return {
@@ -234,7 +251,7 @@ function sanitize(v: VisualSettings): VisualSettings {
     grassWear: clamp(v.grassWear, 0, 1, 0.5),
     wind: v.wind === "auto" ? "auto" : clamp(v.wind, 0, 1, 0.5),
     broadcast: normalizeBroadcastPreferences(v.broadcast),
-    byClub: v.byClub ?? {},
+    byClub: sanitizeByClub(v.byClub),
     sponsors: Array.isArray(v.sponsors) ? v.sponsors.slice(0, 8) : [],
   };
 }
@@ -311,7 +328,8 @@ export function resetSection(section: VisualSection) {
 
 /** Ajustes de um clube específico (jogos em casa). */
 export function setClubVisual(clubId: string, patch: ClubVisual | null) {
-  const byClub = { ...getVisual().byClub };
+  if (isUnsafeObjectKey(clubId)) return getVisual();
+  const byClub: Record<string, ClubVisual> = sanitizeByClub(getVisual().byClub);
   if (!patch || Object.keys(patch).length === 0) delete byClub[clubId];
   else byClub[clubId] = { ...byClub[clubId], ...patch };
   return setVisual({ byClub });

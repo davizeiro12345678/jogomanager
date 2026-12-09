@@ -389,30 +389,30 @@ export function playerMaterials(
       ? new THREE.MeshPhysicalMaterial({
           color: skinAlbedo(look.skin),
           vertexColors: true,
-          roughness: 0.82 - sweat * 0.12,
+          roughness: 0.86 - sweat * 0.1,
           normalMap: pores,
           roughnessMap: skinRough,
           normalScale: new THREE.Vector2(0.15, 0.15),
-          clearcoat: 0.025 + sweat * 0.09,
-          clearcoatRoughness: 0.62 - sweat * 0.17,
+          clearcoat: 0.015 + sweat * 0.06,
+          clearcoatRoughness: 0.7 - sweat * 0.14,
           // gotas de suor: só o verniz recebe o relevo, a pele continua macia
           clearcoatNormalMap: sweatNormal,
           clearcoatNormalScale: new THREE.Vector2(0.25 + sweat * 0.75, 0.25 + sweat * 0.75),
-          envMapIntensity: 0.7,
+          envMapIntensity: 0.46,
 
-          sheen: 0.055,
-          sheenRoughness: 0.78,
+          sheen: 0.12,
+          sheenRoughness: 0.72,
           // tom avermelhado do sangue sob a pele: imita o espalhamento sub-superficial
           // sem o custo de transmissão — a borda do rosto/braço fica "viva".
-          sheenColor: new THREE.Color(skinAlbedo(look.skin)).lerp(new THREE.Color("#e8c6c4"), 0.4),
-          specularIntensity: 0.32 + sweat * 0.16,
+          sheenColor: new THREE.Color(skinAlbedo(look.skin)).lerp(new THREE.Color("#f0b8a8"), 0.45),
+          specularIntensity: 0.22 + sweat * 0.1,
           specularColor: new THREE.Color("#fff1e4"),
         })
       : new THREE.MeshStandardMaterial({
           color: skinAlbedo(look.skin),
           vertexColors: true,
-          roughness: 0.85,
-          envMapIntensity: 0.85,
+          roughness: 0.87,
+          envMapIntensity: 0.55,
         }),
     skinDark: new THREE.MeshStandardMaterial({
       color: skinShadow(look.skin),
@@ -426,14 +426,14 @@ export function playerMaterials(
           normalMap: weave,
           roughnessMap: jerseyRough,
           normalScale: new THREE.Vector2(0.31, 0.31),
-          roughness: 0.94 - sweat * 0.14,
-          envMapIntensity: 0.55,
-          clearcoat: sweat * 0.16,
-          clearcoatRoughness: 0.6,
+          roughness: 0.94 - sweat * 0.12,
+          envMapIntensity: 0.48,
+          clearcoat: sweat * 0.12,
+          clearcoatRoughness: 0.64,
           clearcoatNormalMap: sweatNormal,
           clearcoatNormalScale: new THREE.Vector2(0.2 + sweat * 0.55, 0.2 + sweat * 0.55),
-          sheen: 0.28,
-          sheenRoughness: 0.82,
+          sheen: 0.31,
+          sheenRoughness: 0.76,
           sheenColor: new THREE.Color(shade(kit.base, 0.4)),
         })
       : new THREE.MeshStandardMaterial({
@@ -445,19 +445,19 @@ export function playerMaterials(
     jerseyPlain: new (hi ? THREE.MeshPhysicalMaterial : THREE.MeshStandardMaterial)({
       color: kit.pattern === "sleeves" ? kit.detail : kit.base,
       vertexColors: true,
-      roughness: 0.98 - sweat * 0.1,
+      roughness: 0.96 - sweat * 0.1,
       normalMap: weave,
       roughnessMap: jerseyRough,
       normalScale: new THREE.Vector2(hi ? 0.31 : 0.22, hi ? 0.31 : 0.22),
-      envMapIntensity: 0.55,
+      envMapIntensity: 0.48,
       ...(hi
         ? {
-            clearcoat: sweat * 0.16,
-            clearcoatRoughness: 0.6,
+            clearcoat: sweat * 0.12,
+            clearcoatRoughness: 0.64,
             clearcoatNormalMap: sweatNormal,
             clearcoatNormalScale: new THREE.Vector2(0.2 + sweat * 0.55, 0.2 + sweat * 0.55),
-            sheen: 0.28,
-            sheenRoughness: 0.82,
+            sheen: 0.31,
+            sheenRoughness: 0.76,
             sheenColor: new THREE.Color(
               shade(kit.pattern === "sleeves" ? kit.detail : kit.base, 0.4),
             ),
@@ -489,15 +489,7 @@ export function playerMaterials(
           sheenColor: new THREE.Color(shade(kit.socks, 0.45)),
         })
       : new THREE.MeshStandardMaterial({ color: kit.socks, roughness: 0.9 }),
-    trim: hi
-      ? new THREE.MeshPhysicalMaterial({
-          color: kit.detail,
-          roughness: 0.86,
-          sheen: 0.2,
-          sheenRoughness: 0.72,
-          sheenColor: new THREE.Color(shade(kit.detail, 0.35)),
-        })
-      : new THREE.MeshStandardMaterial({ color: kit.detail, roughness: 0.8 }),
+    trim: new THREE.MeshStandardMaterial({ color: kit.detail, roughness: hi ? 0.86 : 0.8 }),
     hair: hi
       ? new THREE.MeshPhysicalMaterial({
           color: look.hairColor,
@@ -520,8 +512,6 @@ export function playerMaterials(
           sheen: 0.08,
           sheenRoughness: 0.82,
           sheenColor: new THREE.Color(shade(look.hairColor, 0.55)),
-          anisotropy: 0.08,
-          anisotropyRotation: Math.PI / 2,
           specularIntensity: 0.08,
           envMapIntensity: 0.18,
         })
@@ -567,22 +557,18 @@ export function playerMaterials(
       normalMap: grain,
     }),
     // caneleira: casca rígida com trama de fibra, sempre mais lisa que o meião
-    shin: hi
-      ? new THREE.MeshPhysicalMaterial({
-          color: shade(kit.socks, 0.18),
-          roughness: 0.35,
-          normalMap: shinNormal,
-          roughnessMap: shinRough,
-          normalScale: new THREE.Vector2(0.7, 0.7),
-          clearcoat: 0.6,
-          clearcoatRoughness: 0.25,
-          metalness: 0.06,
-        })
-      : new THREE.MeshStandardMaterial({
-          color: shade(kit.socks, 0.18),
-          roughness: 0.5,
-          normalMap: shinNormal,
-        }),
+    shin: new THREE.MeshStandardMaterial({
+      color: shade(kit.socks, 0.18),
+      roughness: hi ? 0.35 : 0.5,
+      normalMap: shinNormal,
+      ...(hi
+        ? {
+            roughnessMap: shinRough,
+            normalScale: new THREE.Vector2(0.7, 0.7),
+            metalness: 0.06,
+          }
+        : {}),
+    }),
     glove: hi
       ? new THREE.MeshPhysicalMaterial({
           color: look.gloveColor,

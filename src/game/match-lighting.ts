@@ -9,8 +9,8 @@ export function matchLighting(time: TimeOfDay, weather: Weather, low: boolean) {
     sunset = time === "entardecer";
   const sky = night
     ? cloud
-      ? "#080f16"
-      : "#060a10"
+      ? "#07101a"
+      : "#050a14"
     : cloud
       ? sunset
         ? "#56616c"
@@ -18,20 +18,20 @@ export function matchLighting(time: TimeOfDay, weather: Weather, low: boolean) {
           ? "#9aa8b4"
           : "#708895"
       : sunset
-        ? "#4a3630"
+        ? "#3c3a4c"
         : "#8fbfe8";
-  const keyColor = night ? "#e4ecff" : cloud ? "#e4edf3" : sunset ? "#ffc79a" : "#fff6e0";
-  const key = night ? 1.18 : sunset ? 1.5 : 1.72;
+  const keyColor = night ? "#eaf2ff" : cloud ? "#e4edf3" : sunset ? "#ffbe85" : "#fff6e0";
+  const key = night ? 1.55 : sunset ? 1.78 : 2.0;
   return {
     sky,
     keyColor,
     keyIntensity: key * 1.08 * (cloud && !night ? 0.64 : 1),
-    keyPosition: (night ? [45, 42, 32] : sunset ? [65, 32, 28] : [50, 80, 40]) as [
+    keyPosition: (night ? [45, 42, 32] : sunset ? [64, 21, 58] : [52, 47, 68]) as [
       number,
       number,
       number,
     ],
-    fillIntensity: night ? (cloud ? 0.84 : 0.72) : cloud ? 0.62 : 0.36,
+    fillIntensity: night ? (cloud ? 0.44 : 0.36) : cloud ? 0.62 : 0.43,
     hemiIntensity: low
       ? night
         ? cloud
@@ -44,14 +44,14 @@ export function matchLighting(time: TimeOfDay, weather: Weather, low: boolean) {
             : 0.64
       : night
         ? cloud
-          ? 0.32
-          : 0.22
+          ? 0.22
+          : 0.16
         : cloud
           ? 0.5
           : sunset
-            ? 0.3
-            : 0.34,
-    hemiColor: night ? "#a9c9ef" : cloud ? "#c5d5e0" : sunset ? "#ffe0c6" : "#dde9f0",
+            ? 0.32
+            : 0.3,
+    hemiColor: night ? "#a9c9ef" : cloud ? "#c5d5e0" : sunset ? "#a8bce0" : "#dde9f0",
     // Snow bounces more neutral blue light under the athletes than wet grass.
     // Retain the existing hemisphere light and floodlight count.
     groundColor: snow
@@ -62,16 +62,26 @@ export function matchLighting(time: TimeOfDay, weather: Weather, low: boolean) {
         ? "#08131a"
         : cloud
           ? "#203027"
-          : "#102c1d",
-    environmentKey: night ? (cloud ? 1.58 : 1.45) : cloud ? 1.55 : sunset ? 1.45 : low ? 1.75 : 2.1,
-    fogNear: snow ? (night ? 55 : 72) : night ? (cloud ? 65 : 80) : cloud ? 82 : sunset ? 95 : 120,
+          : "#243d2b",
+    environmentKey: night
+      ? cloud
+        ? 1.18
+        : 1.05
+      : cloud
+        ? 1.55
+        : sunset
+          ? 1.45
+          : low
+            ? 1.38
+            : 1.44,
+    fogNear: snow ? (night ? 55 : 72) : night ? (cloud ? 78 : 80) : cloud ? 82 : sunset ? 95 : 120,
     fogFar: snow
       ? night
         ? 165
         : 220
       : night
         ? cloud
-          ? 185
+          ? 225
           : 230
         : cloud
           ? 245

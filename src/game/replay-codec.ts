@@ -104,11 +104,13 @@ export function encodeReplay(replay: Replay): StoredReplayV3 {
 }
 
 function decodeV3(raw: StoredReplayV3): Replay {
-  const frames: ReplayFrame[] = [];
   const playerCount = raw.meta.length;
   const { timesMs, ball, positions, actions, score, possession, visual } = raw.frames;
+  const frameCount = timesMs.length;
+  const frames = new Array<ReplayFrame>(frameCount);
+  const hasVisual = visual !== undefined;
   let timeMs = 0;
-  for (let frameIndex = 0; frameIndex < timesMs.length; frameIndex += 1) {
+  for (let frameIndex = 0; frameIndex < frameCount; frameIndex += 1) {
     timeMs += timesMs[frameIndex]!;
     // V3 buffers are length-validated before decoding. Preallocate the exact
     // player arrays and read typed buffers directly: avoid repeated push growth,
@@ -124,7 +126,8 @@ function decodeV3(raw: StoredReplayV3): Replay {
       p[target + 1] = positions[source + 1]! / QUANTIZE;
       p[target + 2] = positions[source + 2]! / QUANTIZE;
       p[target + 3] = positions[source + 3]! / QUANTIZE;
-      a[playerIndex] = actionFromByte(actions[actionBase + playerIndex]!);
+      const byte = actions[actionBase + playerIndex]!;
+      a[playerIndex] = byte === 0 ? null : actionFromByte(byte);
     }
     const ballBase = frameIndex * 3;
     const scoreBase = frameIndex * 2;
@@ -137,10 +140,10 @@ function decodeV3(raw: StoredReplayV3): Replay {
     const hg = score[scoreBase]!;
     const ag = score[scoreBase + 1]!;
     const poss = possession[frameIndex] === 1 ? "away" : "home";
-    const frameVisual = visual?.[frameIndex];
-    frames.push(
-      frameVisual ? { t, b, p, a, hg, ag, poss, v: frameVisual } : { t, b, p, a, hg, ag, poss },
-    );
+    const frameVisual = hasVisual ? visual[frameIndex] : null;
+    frames[frameIndex] = frameVisual
+      ? { t, b, p, a, hg, ag, poss, v: frameVisual }
+      : { t, b, p, a, hg, ag, poss };
   }
   return {
     ...(raw.execution ? { execution: { ...raw.execution } } : {}),
@@ -265,7 +268,16 @@ function validateReplayInput(raw: object): void {
 
 export function estimateReplayBytes(replay: Replay, stored: StoredReplayV3) {
   const text = new TextEncoder();
-  const v2Bytes = text.encode(JSON.stringify(replay)).byteLength;
+  // Replay histories are plain data and may contain tens of thousands of frames.
+  // Count their UTF-8 JSON bytes one element at a time rather than allocating a
+  // second full-history string and Uint8Array (hundreds of MiB for a long match).
+  const jsonBytes = (value: unknown) => text.encode(JSON.stringify(value) ?? "null").byteLength;
+  const arrayPayloadBytes = (items: readonly unknown[]) => {
+    let bytes = Math.max(0, items.length - 1); // commas; brackets are in the envelope
+    for (let i = 0; i < items.length; i++) bytes += jsonBytes(items[i]);
+    return bytes;
+  };
+  const v2Bytes = jsonBytes({ ...replay, frames: [] }) + arrayPayloadBytes(replay.frames);
   const arrays = [
     stored.frames.timesMs,
     stored.frames.ball,
@@ -283,11 +295,12 @@ export function estimateReplayBytes(replay: Replay, stored: StoredReplayV3) {
     away: stored.away,
     meta: stored.meta,
     score: stored.score,
-    visual: stored.frames.visual,
+    visual: stored.frames.visual === undefined ? undefined : [],
   };
   const v3Bytes =
     arrays.reduce((sum, value) => sum + value.byteLength, 0) +
-    text.encode(JSON.stringify(envelope)).byteLength;
+    jsonBytes(envelope) +
+    (stored.frames.visual === undefined ? 0 : arrayPayloadBytes(stored.frames.visual));
   return {
     frameCount: replay.frames.length,
     v2Bytes,

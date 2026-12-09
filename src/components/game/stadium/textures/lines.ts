@@ -1,6 +1,8 @@
 import * as THREE from "three";
 
-import { FIELD_X, FIELD_Z } from "@/game/sim";
+import { pitchCornerArc } from "@/game/pitch-markings-layout";
+import { OwnedTextureCache } from "@/game/owned-texture-cache";
+import { FIELD_X, FIELD_Z } from "@/game/sim-rules";
 
 /**
  * Marcação do campo pintada como textura (em vez de linhas de 1 pixel).
@@ -15,7 +17,7 @@ export const LINES_PAD = 5;
 export const LINES_W = FIELD_X * 2 + LINES_PAD * 2;
 export const LINES_H = FIELD_Z * 2 + LINES_PAD * 2;
 
-const PX_PER_M = 18;
+const PX_PER_M = 12;
 
 function rng(seed: number) {
   let s = seed >>> 0 || 1;
@@ -49,15 +51,16 @@ function build() {
   ctx.lineJoin = "miter";
 
   const paint = (draw: () => void, width = 0.12) => {
-    // três passadas: sangramento largo e fraco, corpo da tinta e miolo claro
+    // Passadas suaves em alfa substituem ctx.filter("blur(2px)") sem custo de filtro em CPU.
     ctx.save();
-    ctx.strokeStyle = "rgba(236,244,238,0.16)";
-    ctx.lineWidth = width * PX_PER_M * 2.6;
-    ctx.filter = "blur(2px)";
+    ctx.strokeStyle = "rgba(236,244,238,0.08)";
+    ctx.lineWidth = width * PX_PER_M * 2.5;
     draw();
-    ctx.filter = "none";
+    ctx.strokeStyle = "rgba(236,244,238,0.14)";
+    ctx.lineWidth = width * PX_PER_M * 1.65;
+    draw();
     ctx.strokeStyle = "rgba(240,248,242,0.86)";
-    ctx.lineWidth = width * PX_PER_M * 1.45;
+    ctx.lineWidth = width * PX_PER_M * 1.15;
     draw();
     ctx.strokeStyle = "rgba(255,255,255,0.97)";
     ctx.lineWidth = width * PX_PER_M;
@@ -87,7 +90,7 @@ function build() {
   paint(seg(0, -FIELD_Z, 0, FIELD_Z));
   paint(arc(0, 0, 9.15, 0, Math.PI * 2));
 
-  for (const s of [1, -1]) {
+  for (const s of [1, -1] as const) {
     // grande área e pequena área
     paint(rect(s * FIELD_X, -20.16, s * (FIELD_X - 16.5), 20.16));
     paint(rect(s * FIELD_X, -9.16, s * (FIELD_X - 5.5), 9.16));
@@ -109,8 +112,9 @@ function build() {
     ctx.arc(X(px), Y(0), 0.16 * PX_PER_M, 0, 7);
     ctx.fill();
     // cantos
-    for (const z of [1, -1]) {
-      paint(arc(s * FIELD_X, z * FIELD_Z, 1, 0, Math.PI * 2), 0.1);
+    for (const z of [1, -1] as const) {
+      // Only the inward quadrant is painted; the prior ring was 3/4 outside.
+      paint(arc(s * FIELD_X, z * FIELD_Z, 1, ...pitchCornerArc(s, z)), 0.1);
     }
   }
   // ponto central
@@ -121,24 +125,26 @@ function build() {
 
   // desgaste: a cal descasca em manchas pequenas
   ctx.globalCompositeOperation = "destination-out";
-  for (let i = 0; i < 5200; i++) {
+  for (let i = 0; i < 800; i++) {
     const x = rand() * w;
     const y = rand() * h;
     ctx.fillStyle = `rgba(0,0,0,${0.25 + rand() * 0.6})`;
     ctx.beginPath();
-    ctx.ellipse(x, y, 1 + rand() * 5, 1 + rand() * 3, rand() * 3, 0, 7);
+    ctx.ellipse(x, y, 0.8 + rand() * 3.4, 0.7 + rand() * 2.1, rand() * 3, 0, 7);
     ctx.fill();
   }
   ctx.globalCompositeOperation = "source-over";
 
-  // respingos de cal fora da linha
-  for (let i = 0; i < 900; i++) {
+  // Microporos no corpo da tinta; não espalhar respingos aleatórios pelo campo.
+  ctx.globalCompositeOperation = "source-atop";
+  for (let i = 0; i < 320; i++) {
     ctx.fillStyle = `rgba(240,246,240,${0.05 + rand() * 0.16})`;
     ctx.beginPath();
-    ctx.arc(rand() * w, rand() * h, 0.6 + rand() * 1.8, 0, 7);
+    ctx.arc(rand() * w, rand() * h, 0.5 + rand() * 1.3, 0, 7);
     ctx.fill();
   }
 
+  ctx.globalCompositeOperation = "source-over";
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 16;
@@ -148,9 +154,13 @@ function build() {
   return tex;
 }
 
-let _lines: THREE.Texture | null | undefined;
+const cache = new OwnedTextureCache<string>(0);
 
 export function pitchLinesTexture() {
-  if (_lines === undefined) _lines = build();
-  return _lines;
+  if (typeof document === "undefined") return null;
+  return cache.get("lines", build);
+}
+
+export function retainPitchLinesTexture(texture: THREE.Texture | null) {
+  return cache.retain(texture);
 }

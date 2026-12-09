@@ -1,6 +1,7 @@
 import {
   pauseSportsDbImporter,
   pruneSportsDbApiRequests,
+  readSportsDbCredentialCooldown,
   readSportsDbPause,
   recordSportsDbApiResponse,
   reserveSportsDbApiRequest,
@@ -445,7 +446,8 @@ CREATE TABLE IF NOT EXISTS sportsdb_api_request_log(id INTEGER PRIMARY KEY AUTOI
 CREATE INDEX IF NOT EXISTS idx_api_request_log_time ON sportsdb_api_request_log(requested_at_ms);
 CREATE TABLE IF NOT EXISTS sportsdb_api_budget_state(singleton INTEGER PRIMARY KEY CHECK(singleton=1),legacy_log_cutoff INTEGER NOT NULL);
 INSERT OR IGNORE INTO sportsdb_api_budget_state(singleton,legacy_log_cutoff) SELECT 1,COALESCE(MAX(id),0) FROM sportsdb_import_log;
-INSERT OR IGNORE INTO sportsdb_api_request_log(requested_at_ms,response_status,source_log_id,attempt_no) SELECT CAST(strftime('%s',l.imported_at) AS INTEGER)*1000,CASE WHEN l.status='ok' THEN 200 WHEN l.message LIKE '%429%' THEN 429 WHEN l.message LIKE '%503%' THEN 503 ELSE 0 END,l.id,attempts.attempt_no FROM sportsdb_import_log l CROSS JOIN (SELECT 1 AS attempt_no UNION ALL SELECT 2 UNION ALL SELECT 3) attempts JOIN sportsdb_api_budget_state b ON b.singleton=1 WHERE l.id<=b.legacy_log_cutoff AND l.imported_at>=datetime('now','-24 hours');`;
+INSERT OR IGNORE INTO sportsdb_api_request_log(requested_at_ms,response_status,source_log_id,attempt_no) SELECT CAST(strftime('%s',l.imported_at) AS INTEGER)*1000,CASE WHEN l.status='ok' THEN 200 WHEN l.message LIKE '%429%' THEN 429 WHEN l.message LIKE '%503%' THEN 503 ELSE 0 END,l.id,attempts.attempt_no FROM sportsdb_import_log l CROSS JOIN (SELECT 1 AS attempt_no UNION ALL SELECT 2 UNION ALL SELECT 3) attempts JOIN sportsdb_api_budget_state b ON b.singleton=1 WHERE l.id<=b.legacy_log_cutoff AND l.imported_at>=datetime('now','-24 hours');
+UPDATE sportsdb_api_budget_state SET legacy_log_cutoff = -1 WHERE singleton = 1 AND legacy_log_cutoff >= 0;`;
 function n(v) {
   return v === undefined ? null : v;
 }
@@ -465,6 +467,13 @@ async function fa(p, env) {
     const error = new Error(paused.reason || "TheSportsDB requests are paused");
     error.code = "SPORTSDB_UPSTREAM_PAUSED";
     error.retryAt = paused.retryAt;
+    throw error;
+  }
+  const credentialCooldown = await readSportsDbCredentialCooldown(db);
+  if (credentialCooldown) {
+    const error = new Error("TheSportsDB rejected the configured credentials recently");
+    error.code = "SPORTSDB_CONFIG";
+    error.retryAt = credentialCooldown.retryAt;
     throw error;
   }
   let lastErr;
@@ -767,8 +776,9 @@ async function iL(e) {
   return { imported: c };
 }
 async function iT(e, li) {
+  const safeId = encodeURIComponent(String(li));
   try {
-    const d = await fa("lookup_all_teams.php?id=" + li, e);
+    const d = await fa("lookup_all_teams.php?id=" + safeId, e);
     if (!d) {
       await logI(e.SPORTS_DB, "teams", "empty", 0, "league " + li);
       return { imported: 0 };
@@ -794,7 +804,8 @@ async function iT(e, li) {
   }
 }
 async function iP(e, ti) {
-  const d = await fa("lookup_all_players.php?id=" + ti, e);
+  const safeId = encodeURIComponent(String(ti));
+  const d = await fa("lookup_all_players.php?id=" + safeId, e);
   if (!d) return { imported: 0 };
   const ps = d.player || [];
   for (const p of ps) {
@@ -805,7 +816,8 @@ async function iP(e, ti) {
   return { imported: ps.length };
 }
 async function iEN(e, li) {
-  const d = await fa("eventsnextleague.php?id=" + li, e);
+  const safeId = encodeURIComponent(String(li));
+  const d = await fa("eventsnextleague.php?id=" + safeId, e);
   if (!d) return { imported: 0 };
   const ev = d.events || [];
   for (const v of ev) await uE(e.SPORTS_DB, v);
@@ -813,7 +825,8 @@ async function iEN(e, li) {
   return { imported: ev.length };
 }
 async function iEP(e, li) {
-  const d = await fa("eventspastleague.php?id=" + li, e);
+  const safeId = encodeURIComponent(String(li));
+  const d = await fa("eventspastleague.php?id=" + safeId, e);
   if (!d) return { imported: 0 };
   const ev = d.events || [];
   for (const v of ev) await uE(e.SPORTS_DB, v);
@@ -822,7 +835,12 @@ async function iEP(e, li) {
 }
 /** Standings may only be requested for an already-imported soccer league and a plausible season. */
 async function approvedStandingsTarget(e, li, se) {
-  const league = typeof li === "string" ? li.trim() : "";
+  const league =
+    typeof li === "number" && Number.isSafeInteger(li) && li > 0
+      ? String(li)
+      : typeof li === "string"
+        ? li.trim()
+        : "";
   const season = typeof se === "string" ? se.trim() : "";
   if (!/^\d{1,7}$/.test(league)) return null;
   const m = /^(\d{4})(?:-(\d{4}))?$/.exec(season);
@@ -1081,17 +1099,25 @@ export default {
       if (ph.startsWith("/import")) await initSchema(e);
       if (ph === "/import/leagues") return j(await iL(e), 200, { privateResponse: true });
       if (ph === "/import/teams")
-        return j(await iT(e, p.get("leagueId")), 200, { privateResponse: true });
+        return j(await iT(e, numericId(p, "leagueId")), 200, { privateResponse: true });
       if (ph === "/import/players")
-        return j(await iP(e, p.get("teamId")), 200, { privateResponse: true });
+        return j(await iP(e, numericId(p, "teamId")), 200, { privateResponse: true });
       if (ph === "/import/events/next")
-        return j(await iEN(e, p.get("leagueId")), 200, { privateResponse: true });
+        return j(await iEN(e, numericId(p, "leagueId")), 200, { privateResponse: true });
       if (ph === "/import/events/past")
-        return j(await iEP(e, p.get("leagueId")), 200, { privateResponse: true });
+        return j(await iEP(e, numericId(p, "leagueId")), 200, { privateResponse: true });
       if (ph === "/import/standings")
         return j(await iS(e, p.get("leagueId"), p.get("season")), 200, { privateResponse: true });
-      if (ph === "/import/all")
-        return j(await iAll(e, parseInt(p.get("stage") || "1")), 200, { privateResponse: true });
+      if (ph === "/import/all") {
+        const rawStage = p.get("stage");
+        let st = 1;
+        if (rawStage !== null && rawStage !== "") {
+          if (!/^[1-5]$/.test(rawStage.trim()))
+            throw badRequest("stage must be an integer between 1 and 5");
+          st = Number(rawStage.trim());
+        }
+        return j(await iAll(e, st), 200, { privateResponse: true });
+      }
       if (ph === "/api/status") {
         if (!isImporterAuthorized(req, e)) return j({ error: "Unauthorized" }, 401);
         await initSchema(e);

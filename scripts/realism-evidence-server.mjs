@@ -1,5 +1,5 @@
 import http from "node:http";
-import { readFile, stat } from "node:fs/promises";
+import { open } from "node:fs/promises";
 import path from "node:path";
 
 const evidence = path.resolve("verification/realism-data-20261022");
@@ -33,14 +33,19 @@ for (const [port, folder] of [
           res.writeHead(403).end();
           return;
         }
-        if (!(await stat(file)).isFile()) throw new Error("missing");
-        const data = await readFile(file);
-        res
-          .writeHead(200, {
-            "content-type": types[path.extname(file)] ?? "application/octet-stream",
-            "cache-control": "no-cache",
-          })
-          .end(data);
+        const handle = await open(file, "r");
+        try {
+          if (!(await handle.stat()).isFile()) throw new Error("missing");
+          const data = await handle.readFile();
+          res
+            .writeHead(200, {
+              "content-type": types[path.extname(file)] ?? "application/octet-stream",
+              "cache-control": "no-cache",
+            })
+            .end(data);
+        } finally {
+          await handle.close();
+        }
       } catch {
         res.writeHead(404).end("Not found");
       }

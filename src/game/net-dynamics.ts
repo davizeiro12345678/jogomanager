@@ -1,18 +1,38 @@
+const WIND_PHASE_STEP = 1.7 / 120;
+const WIND_PHASE_SIN_STEP = Math.sin(WIND_PHASE_STEP);
+const WIND_PHASE_COS_STEP = Math.cos(WIND_PHASE_STEP);
+
 /** Bounded presentation-only cloth. Fixed edges and double buffering keep the
  * wave isotropic and stable at any render rate; no values enter the match save. */
 export class NetDynamics {
   readonly displacement: Float32Array;
   private velocity: Float32Array;
   private next: Float32Array;
+  // Stable spatial phase for the breeze. Two trigonometric calls per simulation
+  // substep replace hundreds of per-vertex Math.sin calls per cloth panel.
+  private readonly windSin: Float64Array;
+  private readonly windCos: Float64Array;
   private accumulator = 0;
   constructor(
     readonly cols: number,
     readonly rows: number,
+    private readonly fixedWindPhase = false,
   ) {
     const size = (cols + 1) * (rows + 1);
     this.displacement = new Float32Array(size);
     this.velocity = new Float32Array(size);
     this.next = new Float32Array(size);
+    this.windSin = new Float64Array(size);
+    this.windCos = new Float64Array(size);
+    const stride = cols + 1;
+    for (let y = 1; y < rows; y++) {
+      for (let x = 1; x < cols; x++) {
+        const i = y * stride + x;
+        const phase = x * 0.3 + y * 0.25;
+        this.windSin[i] = Math.sin(phase);
+        this.windCos[i] = Math.cos(phase);
+      }
+    }
   }
   impact(u: number, v: number, speed: number) {
     const stride = this.cols + 1;
@@ -32,6 +52,14 @@ export class NetDynamics {
     this.accumulator += Math.max(0, Math.min(0.1, dt));
     const step = 1 / 120;
     const stride = this.cols + 1;
+    const decay = Math.exp(-4.2 * step);
+    const windScale = wind * 0.45;
+    // High-detail cloth may sample wind at each fixed 120 Hz substep;
+    // default/legacy timing remains byte-identical for recorded replays.
+    // Advance by recurrence: only two trigonometric calls per render update.
+    const phase = (this.fixedWindPhase ? time - this.accumulator + step : time) * 1.7;
+    let sinTime = Math.sin(phase);
+    let cosTime = Math.cos(phase);
     while (this.accumulator + 1e-9 >= step) {
       this.accumulator -= step;
       for (let y = 1; y < this.rows; y++) {
@@ -44,15 +72,18 @@ export class NetDynamics {
             this.displacement[i - stride]! +
             this.displacement[i + stride]! -
             4 * current;
-          const breeze = Math.sin(time * 1.7 + x * 0.3 + y * 0.25) * wind * 0.45;
-          const velocity =
-            (this.velocity[i]! + (lap * 380 - current * 24 + breeze) * step) *
-            Math.exp(-4.2 * step);
+          const breeze = (sinTime * this.windCos[i]! + cosTime * this.windSin[i]!) * windScale;
+          const velocity = (this.velocity[i]! + (lap * 380 - current * 24 + breeze) * step) * decay;
           this.velocity[i] = velocity;
           this.next[i] = Math.max(-0.18, Math.min(0.85, current + velocity * step));
         }
       }
       this.displacement.set(this.next);
+      if (this.fixedWindPhase) {
+        const nextSin = sinTime * WIND_PHASE_COS_STEP + cosTime * WIND_PHASE_SIN_STEP;
+        cosTime = cosTime * WIND_PHASE_COS_STEP - sinTime * WIND_PHASE_SIN_STEP;
+        sinTime = nextSin;
+      }
     }
   }
 }

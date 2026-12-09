@@ -8,7 +8,6 @@ import {
 } from "@/game/static-stadium-batch";
 import type { CensusBucket } from "@/game/scene-census";
 import { StaticBatchOwner } from "./static-batch-context";
-import { useKtx2Revision } from "@/game/textures/ktx2";
 
 /** Wait for descendant geometry and observable state to settle after R3F
  * commits. A changed source revision first restores the source meshes, then
@@ -19,16 +18,18 @@ export function StaticBatch({
   enabled = true,
   bucket,
   shadows,
+  immutable = false,
 }: {
   children: ReactNode;
   signature?: string | number;
   enabled?: boolean;
   bucket?: CensusBucket;
   shadows?: boolean;
+  /** All source mutations must be represented by signature. */
+  immutable?: boolean;
 }) {
   const parentOwns = useContext(StaticBatchOwner);
   const active = enabled && !parentOwns;
-  const textureRevision = useKtx2Revision();
   const root = useRef<THREE.Group>(null);
   const pending = useRef(true);
   const settled = useRef({ revision: "", frames: 0 });
@@ -46,12 +47,12 @@ export function StaticBatch({
       observer.current?.dispose();
       observer.current = undefined;
     };
-  }, [signature, active, bucket, shadows, textureRevision]);
+  }, [signature, active, bucket, shadows, immutable]);
 
   useFrame(() => {
     const currentRoot = root.current;
     if (!currentRoot) return;
-    if (!active) return;
+    if (!active || (immutable && !pending.current)) return;
 
     const currentBatch = cleanup.current;
     const observation = (observer.current ??= createStaticStadiumObserver(currentRoot));
@@ -84,6 +85,10 @@ export function StaticBatch({
         });
         cleanup.current = next;
         pending.current = false;
+        if (immutable) {
+          observation.dispose();
+          observer.current = undefined;
+        }
       }
     }
     cleanup.current?.hideSources();

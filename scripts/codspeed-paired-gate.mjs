@@ -45,7 +45,7 @@ function measurement(row, key) {
 /** Gate real same-runner ABBA measurements, not cross-machine CodSpeed badges. */
 export function evaluatePairedReport(report) {
   assert.ok(report && typeof report === "object", "Missing paired report");
-  assert.match(report.protocol ?? "", /CodSpeed Walltime, ABBA, one runner/);
+  assert.match(report.protocol ?? "", /Standalone Walltime, ABBA, one runner/);
   assert.match(report.base ?? "", /^[0-9a-f]{40}$/);
   assert.match(report.head ?? "", /^[0-9a-f]{40}$/);
   assert.ok(report.base !== report.head, "Base and head must differ");

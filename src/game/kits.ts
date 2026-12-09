@@ -182,6 +182,59 @@ function fabricNoise(ctx: CanvasRenderingContext2D, size: number, seed: number) 
   ctx.restore();
 }
 
+/** Formed stretch panels and lockstitch on the existing atlas. Keep high
+ * frequency structure local to the hero kit so TV numbers stay legible. */
+function shirtConstruction(ctx: CanvasRenderingContext2D, size: number, hero: boolean) {
+  ctx.save();
+  ctx.scale(size, size);
+  for (const sign of [-1, 1]) {
+    const edge = sign < 0 ? 0 : 1;
+    const fold = ctx.createLinearGradient(edge, 0, edge - sign * 0.22, 0);
+    fold.addColorStop(0, "rgba(13,19,26,0.20)");
+    fold.addColorStop(0.45, "rgba(255,255,255,0.055)");
+    fold.addColorStop(1, "rgba(13,19,26,0)");
+    ctx.fillStyle = fold;
+    ctx.fillRect(sign < 0 ? 0 : 0.78, 0.14, 0.22, 0.82);
+    const seam = (offset: number) => {
+      const x = edge - sign * (0.1 + offset);
+      ctx.beginPath();
+      ctx.moveTo(x - sign * 0.055, 0.12);
+      ctx.bezierCurveTo(x + sign * 0.1, 0.34, x - sign * 0.055, 0.61, x, 0.925);
+      ctx.stroke();
+    };
+    ctx.lineWidth = 0.01;
+    ctx.strokeStyle = "rgba(5,9,14,0.22)";
+    seam(0);
+    if (hero) {
+      ctx.lineWidth = 0.003;
+      ctx.strokeStyle = "rgba(245,246,240,0.40)";
+      ctx.setLineDash([0.008, 0.005]);
+      seam(0.012);
+      ctx.setLineDash([]);
+    }
+  }
+  ctx.fillStyle = "rgba(5,10,15,0.26)";
+  ctx.fillRect(0, 0.916, 1, 0.013);
+  ctx.fillStyle = "rgba(247,247,239,0.20)";
+  ctx.fillRect(0, 0.907, 1, 0.005);
+  // Air mesh openings exist only under the arm panels, not over the badges.
+  if (hero) {
+    for (const sign of [-1, 1]) {
+      for (let y = 0; y < 34; y++) {
+        for (let x = 0; x < 8; x++) {
+          const u = 0.033 + x * 0.014 + (y % 2) * 0.006;
+          const v = 0.27 + y * 0.015;
+          ctx.fillStyle = "rgba(10,15,20,0.24)";
+          ctx.fillRect(sign < 0 ? u : 1 - u, v, 0.005, 0.006);
+          ctx.fillStyle = "rgba(248,245,228,0.12)";
+          ctx.fillRect(sign < 0 ? u : 1 - u, v + 0.0055, 0.005, 0.002);
+        }
+      }
+    }
+  }
+  ctx.restore();
+}
+
 /** Brasão simples do clube: escudo com faixa diagonal e estrela. */
 function drawCrest(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number, kit: Kit) {
   ctx.save();
@@ -391,6 +444,7 @@ export function kitTexture(
   ctx.fillRect(size - 8 * s, size * 0.5 - 2 * s, 8 * s, size * 0.5);
 
   fabricNoise(ctx, size, hash(kit.base + kit.pattern));
+  shirtConstruction(ctx, size, detail === "hero");
 
   // luz de cima e sombra de baixo (volume do torso)
   const topLight = ctx.createLinearGradient(0, 0, 0, size * 0.4);

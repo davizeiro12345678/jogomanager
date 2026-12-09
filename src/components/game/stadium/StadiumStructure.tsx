@@ -1,10 +1,9 @@
+import { crowdSeatVariation } from "@/game/stadium-visual-calibration";
+import { stadiumCrowdSeatPosition } from "@/game/crowd-seat-position";
 /** Stadium architecture, grandstands, crowds and signage.
  * Geometry and resource lifecycles are isolated from match broadcast logic.
  */
-import {
-  useQualityPressure,
-  useRuntimeSceneBudget,
-} from "@/components/game/runtime-budget-context";
+import { useRuntimeSceneBudget } from "@/components/game/runtime-budget-context";
 import type { SupporterMatchday } from "@/game/career-world-types";
 import { censusRef } from "@/game/scene-census";
 import type { SimView } from "@/game/sim-contracts";
@@ -17,31 +16,109 @@ import {
 } from "@/game/stadium-structure";
 import { bakeStadiumTierGeometry } from "@/game/stadium-tier-baked";
 import { stadiumTierInstances, type StadiumTierInstance } from "@/game/stadium-tier-instances";
-import { ktx2, needsKtx2ProceduralFallback, useKtx2Revision } from "@/game/textures/ktx2";
+import { ktx2, needsKtx2ProceduralFallback, onKtx2Ready } from "@/game/textures/ktx2";
 import { useVisual } from "@/game/visual-settings";
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { Quality } from "../Stadium3D";
 import { ArenaArchitecture } from "./ArenaArchitecture";
 import { CrowdLod } from "./CrowdLod";
 import { StaticBatch } from "./StaticBatch";
-import { concreteAlbedo, concreteRoughness, seatsTexture } from "./textures/concrete";
+import {
+  concreteAlbedo,
+  concreteRoughness,
+  retainSeatsTexture,
+  seatsTexture,
+} from "./textures/concrete";
+import { STADIUM_SEATS_PER_TILE } from "@/game/stadium-seat-palette";
 import { Banners, CrowdBackdrop, CrowdFlags } from "./StadiumCrowdDecor";
 import { StadiumRoof } from "./StadiumRoof";
 
-function useConcrete(color = "#6d747b", repeat = 6, high = false) {
-  const textureRevision = useKtx2Revision();
+function constantMap(
+  bytes: [number, number, number, number],
+  name: string,
+  colorSpace: THREE.ColorSpace = THREE.NoColorSpace,
+) {
+  const texture = new THREE.DataTexture(new Uint8Array(bytes), 1, 1);
+  texture.name = name;
+  texture.colorSpace = colorSpace;
+  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+const NEUTRAL_CONCRETE_ALBEDO = constantMap(
+  [106, 113, 120, 255],
+  "concrete-neutral-albedo",
+  THREE.SRGBColorSpace,
+);
+const FLAT_CONCRETE_NORMAL = constantMap([128, 128, 255, 255], "concrete-neutral-normal");
+const WHITE_CONCRETE_ROUGHNESS = constantMap([255, 255, 255, 255], "concrete-neutral-roughness");
+
+function resolveConcreteMaps(high: boolean, physical: boolean) {
+  const compressedMap = high ? ktx2("concreteAlbedo") : null;
+  const compressedRough = high && physical ? ktx2("concreteRough") : null;
+  const compressedNormal = high && physical ? ktx2("concreteDetailNormal") : null;
+  const map =
+    compressedMap ??
+    (!high || needsKtx2ProceduralFallback("concreteAlbedo")
+      ? concreteAlbedo()
+      : NEUTRAL_CONCRETE_ALBEDO);
+  const rough = !physical
+    ? null
+    : (compressedRough ??
+      (!high || needsKtx2ProceduralFallback("concreteRough")
+        ? concreteRoughness()
+        : WHITE_CONCRETE_ROUGHNESS));
+  const normal = !high || !physical ? null : (compressedNormal ?? FLAT_CONCRETE_NORMAL);
+  return { map, rough, normal };
+}
+
+function assignClonedTexture(
+  material: THREE.MeshStandardMaterial,
+  slot: "map" | "roughnessMap" | "normalMap",
+  source: THREE.Texture | null,
+  repeat: number,
+  owned: Set<THREE.Texture>,
+) {
+  const previous = material[slot];
+  if (
+    previous &&
+    previous.userData["sourceTexture"] === source &&
+    previous.repeat.x === repeat &&
+    previous.repeat.y === repeat * 0.4
+  ) {
+    return;
+  }
+  let next: THREE.Texture | null = null;
+  if (source) {
+    if (
+      source === NEUTRAL_CONCRETE_ALBEDO ||
+      source === FLAT_CONCRETE_NORMAL ||
+      source === WHITE_CONCRETE_ROUGHNESS
+    ) {
+      next = source;
+    } else {
+      next = source.clone();
+      next.userData["sourceTexture"] = source;
+      next.repeat.set(repeat, repeat * 0.4);
+      next.needsUpdate = true;
+      owned.add(next);
+    }
+  }
+  material[slot] = next;
+  if (previous && owned.delete(previous)) previous.dispose();
+  if (Boolean(previous) !== Boolean(next) || previous?.channel !== next?.channel) {
+    material.needsUpdate = true;
+  }
+}
+
+function useConcrete(color = "#6d747b", repeat = 6, high = false, physical = high) {
+  const ownedRef = useRef(new Set<THREE.Texture>());
   const material = useMemo(() => {
-    void textureRevision;
-    const compressedMap = high ? ktx2("concreteAlbedo") : null;
-    const compressedRough = high ? ktx2("concreteRough") : null;
-    const compressedNormal = high ? ktx2("concreteDetailNormal") : null;
-    const map =
-      compressedMap ??
-      (!high || needsKtx2ProceduralFallback("concreteAlbedo") ? concreteAlbedo() : null);
-    const rough =
-      compressedRough ??
-      (!high || needsKtx2ProceduralFallback("concreteRough") ? concreteRoughness() : null);
+    const owned = new Set<THREE.Texture>();
+    const { map, rough, normal } = resolveConcreteMaps(high, physical);
     const m = new THREE.MeshStandardMaterial({
       // Albedo already contains concrete pigmentation. Multiplying it by a
       // second dark grey crushed all panel detail, especially on the stairs.
@@ -49,32 +126,33 @@ function useConcrete(color = "#6d747b", repeat = 6, high = false) {
       roughness: 0.96,
       metalness: 0.02,
     });
-    if (map) {
-      const t = map.clone();
-      t.needsUpdate = true;
-      t.repeat.set(repeat, repeat * 0.4);
-      m.map = t;
-    }
-    if (rough) {
-      const t = rough.clone();
-      t.needsUpdate = true;
-      t.repeat.set(repeat, repeat * 0.4);
-      m.roughnessMap = t;
-    }
-    if (compressedNormal) {
-      const t = compressedNormal.clone();
-      t.repeat.set(repeat, repeat * 0.4);
-      t.needsUpdate = true;
-      m.normalMap = t;
-      m.normalScale.set(0.24, 0.24);
-    }
+    assignClonedTexture(m, "map", map, repeat, owned);
+    assignClonedTexture(m, "roughnessMap", rough, repeat, owned);
+    assignClonedTexture(m, "normalMap", normal, repeat, owned);
+    if (normal) m.normalScale.set(0.24, 0.24);
+    m.userData["ownedTextures"] = owned;
     return m;
-  }, [color, repeat, high, textureRevision]);
+  }, [color, repeat, high, physical]);
+  useEffect(() => {
+    const owned =
+      (material.userData["ownedTextures"] as Set<THREE.Texture> | undefined) ?? ownedRef.current;
+    const refresh = () => {
+      const { map, rough, normal } = resolveConcreteMaps(high, physical);
+      assignClonedTexture(material, "map", map, repeat, owned);
+      assignClonedTexture(material, "roughnessMap", rough, repeat, owned);
+      assignClonedTexture(material, "normalMap", normal, repeat, owned);
+      if (normal) material.normalScale.set(0.24, 0.24);
+    };
+    refresh();
+    return onKtx2Ready(refresh);
+  }, [material, repeat, high, physical]);
   useEffect(
     () => () => {
-      material.map?.dispose();
-      material.roughnessMap?.dispose();
-      material.normalMap?.dispose();
+      const owned = material.userData["ownedTextures"] as Set<THREE.Texture> | undefined;
+      if (owned) {
+        for (const t of owned) t.dispose();
+        owned.clear();
+      }
       material.dispose();
     },
     [material],
@@ -160,11 +238,13 @@ function Tiers({
   homeColor,
   awayColor,
   high,
+  night,
 }: {
   rings: number;
   homeColor: string;
   awayColor: string;
   high: boolean;
+  night: boolean;
 }) {
   const sceneTier = useRuntimeSceneBudget().tier;
   const physical =
@@ -187,11 +267,26 @@ function Tiers({
         : "instanced";
   const lenX = FIELD_X * 2 + 30;
   const lenZ = FIELD_Z * 2 + 34;
-  const physicalConcrete = useConcrete("#5f666d", 10, high);
+  const physicalConcrete = useConcrete(night ? "#3d4753" : "#5f666d", 10, high, physical);
   const concrete = useMemo(
     () => (physical ? physicalConcrete : stadiumBackgroundMaterial(physicalConcrete)),
     [physical, physicalConcrete],
   );
+  useEffect(() => {
+    if (concrete === physicalConcrete) return undefined;
+    const sync = () => {
+      if (concrete.map !== physicalConcrete.map) {
+        const prev = concrete.map;
+        concrete.map = physicalConcrete.map;
+        if (Boolean(prev) !== Boolean(concrete.map) || prev?.channel !== concrete.map?.channel) {
+          concrete.needsUpdate = true;
+        }
+      }
+    };
+    const unsubscribe = onKtx2Ready(() => queueMicrotask(sync));
+    sync();
+    return unsubscribe;
+  }, [concrete, physicalConcrete]);
   useEffect(
     () => () => {
       if (concrete !== physicalConcrete) concrete.dispose();
@@ -204,8 +299,10 @@ function Tiers({
   );
   useEffect(() => () => chairFront.dispose(), [chairFront]);
 
+  const seatTexture = useMemo(() => seatsTexture(homeColor, awayColor), [homeColor, awayColor]);
+  useEffect(() => retainSeatsTexture(seatTexture), [seatTexture]);
   const seatMat = useMemo(() => {
-    const t = seatsTexture(homeColor, awayColor);
+    const t = seatTexture;
     const m = physical
       ? new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 0.82 })
       : new THREE.MeshLambertMaterial({ color: "#ffffff" });
@@ -214,19 +311,19 @@ function Tiers({
       c.needsUpdate = true;
       // A dedicated single-row atlas gives ~55cm chairs on this 1.2m riser.
       // Its horizontal repeat is derived from metres, never from tier count.
-      c.repeat.set(lenX / (8 * 0.55), 1);
+      c.repeat.set(lenX / (STADIUM_SEATS_PER_TILE * 0.55), 1);
       m.map = c;
     } else {
       m.color = new THREE.Color(homeColor);
     }
     return m;
-  }, [homeColor, awayColor, lenX, physical]);
+  }, [homeColor, lenX, physical, seatTexture]);
   const seatMatSide = useMemo(() => {
     const c = seatMat.clone();
     if (c.map) {
       const t = c.map.clone();
       t.needsUpdate = true;
-      t.repeat.set(lenZ / (8 * 0.55), 1);
+      t.repeat.set(lenZ / (STADIUM_SEATS_PER_TILE * 0.55), 1);
       c.map = t;
     }
     return c;
@@ -276,7 +373,10 @@ function Tiers({
     </>
   );
   return batching === "legacy" ? (
-    <StaticBatch signature={`tiers:${rings}:${concrete.uuid}:${seatMat.uuid}:${seatMatSide.uuid}`}>
+    <StaticBatch
+      immutable
+      signature={`tiers:${rings}:${concrete.uuid}:${seatMat.uuid}:${seatMatSide.uuid}`}
+    >
       {buckets}
     </StaticBatch>
   ) : (
@@ -304,7 +404,6 @@ export function Stands({
   webgl2: boolean;
 }) {
   const vis = useVisual();
-  const pressure = useQualityPressure();
   const budget = useRuntimeSceneBudget();
   const occupancy = supporters?.occupancy ?? 1;
   const crowdBudget = useMemo(
@@ -322,7 +421,30 @@ export function Stands({
   const density = Math.round(
     Math.min(maximumDensity, sourceDensity) * Math.max(0.1, vis.crowdDensity),
   );
-  const wallMat = useConcrete("#39424b", 14, quality === "alta");
+  const physicalWall =
+    budget.tier === "cinema" ||
+    (typeof location !== "undefined" &&
+      location.pathname.endsWith("/graphics-benchmark.html") &&
+      new URLSearchParams(location.search).get("backgroundLighting") === "legacy");
+  const wallMat = useConcrete(night ? "#2c343e" : "#39424b", 14, quality === "alta", physicalWall);
+
+  const outerWalls = useMemo(() => {
+    const geos: THREE.BufferGeometry[] = [];
+    for (const z of [-1, 1]) {
+      const g = new THREE.BoxGeometry(FIELD_X * 2 + 34, 12, 2);
+      g.translate(0, 6, z * (FIELD_Z + 9 + rings * 1.5));
+      geos.push(g);
+    }
+    for (const x of [-1, 1]) {
+      const g = new THREE.BoxGeometry(2, 12, FIELD_Z * 2 + 36);
+      g.translate(x * (FIELD_X + 12 + rings * 1.5), 6, 0);
+      geos.push(g);
+    }
+    const merged = mergeGeometries(geos, false)!;
+    geos.forEach((g) => g.dispose());
+    return merged;
+  }, [rings]);
+  useEffect(() => () => outerWalls.dispose(), [outerWalls]);
 
   const crowd = useMemo(() => {
     const positions: THREE.Vector3[] = [];
@@ -331,12 +453,15 @@ export function Stands({
     const home = new THREE.Color(homeColor);
     const homeAlt = new THREE.Color(homeColor).offsetHSL(0, -0.1, 0.14);
     const away = new THREE.Color(awayColor);
+    const whiteHighlight = new THREE.Color("#f2f2f2");
     const neutral = ["#d8d8d8", "#8fa3b8", "#42506b", "#e0c07a", "#b8c4cf", "#6c7a8c"].map(
       (c) => new THREE.Color(c),
     );
-    const skinTones = ["#e8b98f", "#d19b6d", "#a9713f", "#7a4b26", "#f2cfa8", "#5c3418"];
-    const pick = (i: number, ring: number) =>
-      new THREE.Color(skinTones[(i * 5 + ring * 3) % skinTones.length]!);
+    const skinColors = ["#e8b98f", "#d19b6d", "#a9713f", "#7a4b26", "#f2cfa8", "#5c3418"].map(
+      (c) => new THREE.Color(c),
+    );
+    const xAisles = stadiumAisleCenters(FIELD_X);
+    const zAisles = [-24, 24] as const;
 
     /** Setores: a torcida se agrupa em blocos, como num estádio de verdade.
      *  Cada bloco tem uma cor dominante e uma minoria de camisas neutras. */
@@ -348,34 +473,33 @@ export function Stands({
       if (s >= 11) return away; // setor visitante
       return neutral[s % neutral.length]!;
     };
-    const shirtFor = (sector: number, side: number, i: number, ring: number) => {
+    const shirtFor = (sector: number, side: number, v: ReturnType<typeof crowdSeatVariation>) => {
       const dominant = sectorColor(sector, side);
-      // 22% de torcedores fora do padrão do setor, para o bloco não ficar chapado
-      if ((i * 13 + ring * 7) % 9 < 2) return neutral[(i + ring) % neutral.length]!;
-      return dominant;
+      // A deterministic minority breaks the block colour without re-hashing the seat.
+      const base = v.shirt < 0.28 ? neutral[Math.floor(v.offset * neutral.length)]! : dominant;
+      return base.clone().multiplyScalar(0.78 + v.shade * 0.34);
     };
 
     for (let ring = 0; ring < rings; ring++) {
       for (let i = 0; i < density; i++) {
         const t = i / density;
         const px = -FIELD_X - 10 + t * (FIELD_X * 2 + 20);
-        if (
-          stadiumAisleCenters(FIELD_X).some(
-            (aisle) => Math.abs(px - aisle) < STADIUM_AISLE_WIDTH / 2 + 0.45,
-          )
-        )
+        if (xAisles.some((aisle) => Math.abs(px - aisle) < STADIUM_AISLE_WIDTH / 2 + 0.45))
           continue;
         const sector = Math.floor(t * SECTORS);
         for (const zSide of [-1, 1]) {
+          const variation = crowdSeatVariation(i, ring, zSide, 0);
           positions.push(
-            new THREE.Vector3(
-              px + ((i * 7 + ring * 3) % 5) * 0.06,
+            stadiumCrowdSeatPosition(
+              px,
               2.8 + ring * 1.45,
               zSide * (FIELD_Z + 7 + ring * 1.5),
+              variation,
+              "x",
             ),
           );
-          colors.push(shirtFor(sector, zSide, i, ring));
-          skins.push(pick(i, ring));
+          colors.push(shirtFor(sector, zSide, variation));
+          skins.push(skinColors[variation.skin]!);
         }
       }
     }
@@ -384,21 +508,29 @@ export function Stands({
       for (let i = 0; i < n; i++) {
         const t = i / n;
         const pz = -FIELD_Z - 8 + t * (FIELD_Z * 2 + 16);
-        if ([-24, 24].some((aisle) => Math.abs(pz - aisle) < 0.88)) continue;
+        if (zAisles.some((aisle) => Math.abs(pz - aisle) < 0.88)) continue;
         const sector = Math.floor(t * SECTORS);
         for (const xSide of [-1, 1]) {
+          const variation = crowdSeatVariation(i, ring, xSide, 1);
           positions.push(
-            new THREE.Vector3(xSide * (FIELD_X + 10 + ring * 1.5), 2.8 + ring * 1.45, pz),
+            stadiumCrowdSeatPosition(
+              xSide * (FIELD_X + 10 + ring * 1.5),
+              2.8 + ring * 1.45,
+              pz,
+              variation,
+              "z",
+            ),
           );
-          // atrás do gol mandante: mosaico em faixas alternadas
+          // Alternate colours behind the home goal, but preserve the exact
+          // palette and seed as before; vary only each spectator's position.
           const mosaic =
             xSide === 1
-              ? (ring + Math.floor(t * 9)) % 3 === 0
-                ? new THREE.Color("#f2f2f2")
+              ? variation.shirt < 0.27
+                ? whiteHighlight
                 : home
-              : shirtFor(sector, xSide, i, ring);
+              : shirtFor(sector, xSide, variation);
           colors.push(mosaic);
-          skins.push(pick(i + 3, ring));
+          skins.push(skinColors[variation.skin]!);
         }
       }
     }
@@ -408,18 +540,15 @@ export function Stands({
   return (
     <group>
       {/* muro externo (atrás das arquibancadas) */}
-      {[-1, 1].map((z) => (
-        <mesh key={z} position={[0, 6, z * (FIELD_Z + 9 + rings * 1.5)]} material={wallMat}>
-          <boxGeometry args={[FIELD_X * 2 + 34, 12, 2]} />
-        </mesh>
-      ))}
-      {[-1, 1].map((x) => (
-        <mesh key={x} position={[x * (FIELD_X + 12 + rings * 1.5), 6, 0]} material={wallMat}>
-          <boxGeometry args={[2, 12, FIELD_Z * 2 + 36]} />
-        </mesh>
-      ))}
+      <mesh geometry={outerWalls} material={wallMat} />
 
-      <Tiers rings={rings} homeColor={homeColor} awayColor={awayColor} high={quality === "alta"} />
+      <Tiers
+        rings={rings}
+        homeColor={homeColor}
+        awayColor={awayColor}
+        high={quality === "alta"}
+        night={night}
+      />
       <StadiumRoof rings={rings} />
       {quality !== "baixa" ? (
         <ArenaArchitecture rings={rings} color={homeColor} night={night} />
@@ -429,6 +558,7 @@ export function Stands({
         awayColor={awayColor}
         rings={rings}
         occupancy={occupancy}
+        night={night}
       />
       <Banners color={homeColor} alt={awayColor} rings={rings} />
       <CrowdFlags

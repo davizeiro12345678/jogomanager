@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { FIELD_X, FIELD_Z } from "@/game/sim-rules";
@@ -6,21 +6,24 @@ import type { SimView } from "@/game/sim-contracts";
 import type { Quality } from "../Stadium3D";
 import { censusRef } from "@/game/scene-census";
 import { GoalNet } from "./GoalNet";
-import { ktx2, useKtx2Revision } from "@/game/textures/ktx2";
+import { ktx2, onKtx2Ready } from "@/game/textures/ktx2";
 import { presentationBall } from "./stadium-ball";
 import { StaticBatch } from "./StaticBatch";
 
+let cachedNetTexture: THREE.Texture | null | undefined;
+
 function netTexture() {
-  if (typeof document === "undefined") return null;
+  if (cachedNetTexture !== undefined) return cachedNetTexture;
+  if (typeof document === "undefined") return (cachedNetTexture = null);
   const s = 256;
   const c = document.createElement("canvas");
   c.width = c.height = s;
   const ctx = c.getContext("2d");
-  if (!ctx) return null;
+  if (!ctx) return (cachedNetTexture = null);
   ctx.fillStyle = "#000000";
   ctx.fillRect(0, 0, s, s);
   ctx.strokeStyle = "#ffffff";
-  ctx.lineWidth = 3.2;
+  ctx.lineWidth = 3.5;
   ctx.lineCap = "round";
   const step = s / 8;
   for (let i = -8; i <= 16; i++) {
@@ -38,42 +41,67 @@ function netTexture() {
   for (let a = 0; a <= 8; a++) {
     for (let b = 0; b <= 8; b++) {
       ctx.beginPath();
-      ctx.arc(a * step, b * step, 2.6, 0, 7);
+      ctx.arc(a * step, b * step, 2.8, 0, 7);
       ctx.fill();
     }
   }
   const tex = new THREE.CanvasTexture(c);
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  return tex;
+  return (cachedNetTexture = tex);
 }
 
 function useNetMaterial(repeatX: number, repeatY: number, high = false) {
-  const textureRevision = useKtx2Revision();
   const material = useMemo(() => {
-    void textureRevision;
-    const alpha = (high ? ktx2("netMask")?.clone() : null) ?? netTexture();
+    const source = (high ? ktx2("netMask") : null) ?? netTexture();
+    const alpha = source ? source.clone() : null;
     const mat = new THREE.MeshStandardMaterial({
       color: "#f4f8ff",
+      emissive: "#dce8f8",
+      emissiveIntensity: 0.02,
       roughness: 0.65,
       metalness: 0,
       transparent: true,
       forceSinglePass: true,
       side: THREE.DoubleSide,
       depthWrite: false,
-      opacity: 0.95,
+      opacity: 0.88,
     });
     if (alpha) {
+      alpha.userData["sourceTexture"] = source;
       alpha.repeat.set(repeatX, repeatY);
+      alpha.needsUpdate = true;
       mat.alphaMap = alpha;
-      mat.alphaTest = 0.32;
+      mat.alphaTest = 0.36;
     } else {
       mat.opacity = 0.2;
     }
     return mat;
-  }, [repeatX, repeatY, high, textureRevision]);
+  }, [repeatX, repeatY, high]);
+  useEffect(() => {
+    if (!high) return undefined;
+    const refresh = () => {
+      const source = ktx2("netMask") ?? netTexture();
+      if (!source) return;
+      const previous = material.alphaMap;
+      if (previous?.userData["sourceTexture"] === source) return;
+      const next = source.clone();
+      next.userData["sourceTexture"] = source;
+      next.repeat.set(repeatX, repeatY);
+      next.needsUpdate = true;
+      material.alphaMap = next;
+      material.alphaTest = 0.36;
+      material.opacity = 0.88;
+      previous?.dispose();
+      if (Boolean(previous) !== Boolean(next) || previous?.channel !== next.channel) {
+        material.needsUpdate = true;
+      }
+    };
+    refresh();
+    return onKtx2Ready(refresh);
+  }, [material, repeatX, repeatY, high]);
   useEffect(
     () => () => {
-      // Each net owns its cloned mask; the KTX2 cache retains the source map.
+      // Each net owns its cloned mask; the KTX2/procedural cache retains the source map.
       material.alphaMap?.dispose();
       material.dispose();
     },
@@ -136,7 +164,7 @@ export function Goal({ side, quality, sim }: { side: number; quality: Quality; s
         />
       </mesh>
       <group ref={frame}>
-        <StaticBatch signature={`goal-frame:${side}:${quality}`}>
+        <StaticBatch immutable signature={`goal-frame:${side}:${quality}`}>
           {[-3.66, 3.66].map((z) => (
             <group key={z}>
               <mesh position={[0, 1.22, z]} castShadow={quality === "alta"}>
@@ -171,10 +199,30 @@ export function Goal({ side, quality, sim }: { side: number; quality: Quality; s
   );
 }
 
+const CORNER_POSITIONS: ReadonlyArray<readonly [number, number]> = [
+  [FIELD_X, FIELD_Z],
+  [FIELD_X, -FIELD_Z],
+  [-FIELD_X, FIELD_Z],
+  [-FIELD_X, -FIELD_Z],
+];
+
 export function CornerFlags({ sim, webgl2 }: { sim: SimView; webgl2: boolean }) {
-  const ref = useRef<THREE.Group>(null);
+  const polesRef = useRef<THREE.InstancedMesh>(null);
+  const clothsRef = useRef<THREE.InstancedMesh>(null);
   const uTime = useRef({ value: 0 });
   const uAmp = useRef({ value: 0.16 });
+  const dummy = useMemo(() => new THREE.Object3D(), []);
+  const poleGeometry = useMemo(() => {
+    const g = new THREE.CylinderGeometry(0.05, 0.05, 1.5, 6);
+    g.translate(0, 0.75, 0);
+    return g;
+  }, []);
+  const clothGeometry = useMemo(() => {
+    const g = new THREE.PlaneGeometry(0.55, 0.35, 8, 3);
+    g.translate(0.28, 1.32, 0);
+    return g;
+  }, []);
+  const poleMaterial = useMemo(() => new THREE.MeshStandardMaterial({ color: "#f5f5f5" }), []);
   // tecido compartilhado: ondula no vértice, com fase pela posição no mundo
   // (cada escanteio tremula diferente) e amplitude crescendo para a ponta
   const cloth = useMemo(() => {
@@ -183,6 +231,7 @@ export function CornerFlags({ sim, webgl2 }: { sim: SimView; webgl2: boolean }) 
       side: THREE.DoubleSide,
       roughness: 0.8,
     });
+    m.customProgramCacheKey = () => `corner-flags-instanced-v1:${webgl2 ? "wave" : "static"}`;
     if (webgl2)
       m.onBeforeCompile = (shader) => {
         shader.uniforms["uTime"] = uTime.current;
@@ -195,44 +244,77 @@ export function CornerFlags({ sim, webgl2 }: { sim: SimView; webgl2: boolean }) 
           .replace(
             "#include <begin_vertex>",
             `#include <begin_vertex>
-           float cphase = modelMatrix[3].x * 0.5 + modelMatrix[3].z * 0.5;
-           transformed.z += sin(uTime * 6.0 + cphase + position.x * 8.0) * uAmp * (position.x + 0.275);`,
+           float cphase = instanceMatrix[3].x * 0.5 + instanceMatrix[3].z * 0.5;
+           transformed.z += sin(uTime * 6.0 + cphase + (position.x - 0.005) * 8.0) * uAmp * (position.x - 0.005);`,
           );
       };
     return m;
   }, [webgl2]);
-  useEffect(() => () => cloth.dispose(), [cloth]);
+  useLayoutEffect(() => {
+    const poles = polesRef.current;
+    const cloths = clothsRef.current;
+    if (!poles || !cloths) return;
+    poles.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    cloths.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    CORNER_POSITIONS.forEach(([x, z], i) => {
+      dummy.position.set(x, 0, z);
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.set(1, 1, 1);
+      dummy.updateMatrix();
+      poles.setMatrixAt(i, dummy.matrix);
+      cloths.setMatrixAt(i, dummy.matrix);
+    });
+    poles.instanceMatrix.needsUpdate = true;
+    cloths.instanceMatrix.needsUpdate = true;
+    poles.computeBoundingSphere();
+    cloths.computeBoundingSphere();
+    return () => {
+      poles.dispose();
+      cloths.dispose();
+    };
+  }, [dummy, webgl2]);
+  useEffect(
+    () => () => {
+      poleGeometry.dispose();
+      clothGeometry.dispose();
+      poleMaterial.dispose();
+      cloth.dispose();
+    },
+    [poleGeometry, clothGeometry, poleMaterial, cloth],
+  );
   useFrame(({ clock }) => {
     uTime.current.value = clock.elapsedTime;
     const gust =
       0.75 + 0.25 * Math.sin(clock.elapsedTime * 0.9) + 0.12 * Math.sin(clock.elapsedTime * 2.7);
     const wind = sim.wind?.strength01 ?? 0.25;
     uAmp.current.value = (0.015 + wind * 0.2) * gust;
-    const g = ref.current;
-    if (!g) return;
-    g.children.forEach((c, i) => {
-      c.rotation.y = Math.atan2(-(sim.wind?.z ?? 0.55), sim.wind?.x ?? 0.83);
-      c.rotation.z = Math.sin(clock.elapsedTime * 2.4 + i) * wind * 0.035;
-    });
+    const poles = polesRef.current;
+    const cloths = clothsRef.current;
+    if (!poles || !cloths) return;
+    const yaw = Math.atan2(-(sim.wind?.z ?? 0.55), sim.wind?.x ?? 0.83);
+    for (let i = 0; i < CORNER_POSITIONS.length; i++) {
+      const [x, z] = CORNER_POSITIONS[i]!;
+      dummy.position.set(x, 0, z);
+      dummy.rotation.set(0, yaw, Math.sin(clock.elapsedTime * 2.4 + i) * wind * 0.035);
+      dummy.updateMatrix();
+      poles.setMatrixAt(i, dummy.matrix);
+      cloths.setMatrixAt(i, dummy.matrix);
+    }
+    poles.instanceMatrix.needsUpdate = true;
+    cloths.instanceMatrix.needsUpdate = true;
   });
   return (
-    <group ref={ref}>
-      {[
-        [1, 1],
-        [1, -1],
-        [-1, 1],
-        [-1, -1],
-      ].map(([sx, sz], i) => (
-        <group key={i} position={[sx! * FIELD_X, 0, sz! * FIELD_Z]}>
-          <mesh position={[0, 0.75, 0]}>
-            <cylinderGeometry args={[0.05, 0.05, 1.5, 6]} />
-            <meshStandardMaterial color="#f5f5f5" />
-          </mesh>
-          <mesh position={[0.28, 1.32, 0]} material={cloth}>
-            <planeGeometry args={[0.55, 0.35, 8, 3]} />
-          </mesh>
-        </group>
-      ))}
+    <group>
+      <instancedMesh
+        ref={polesRef}
+        args={[poleGeometry, poleMaterial, CORNER_POSITIONS.length]}
+        frustumCulled={false}
+      />
+      <instancedMesh
+        ref={clothsRef}
+        args={[clothGeometry, cloth, CORNER_POSITIONS.length]}
+        frustumCulled={false}
+      />
     </group>
   );
 }

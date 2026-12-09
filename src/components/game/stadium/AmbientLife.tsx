@@ -14,7 +14,8 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 
 import { censusRef } from "@/game/scene-census";
 import type { TimeOfDay } from "@/game/matchday";
-import { FIELD_X, FIELD_Z } from "@/game/sim";
+import { FIELD_X, FIELD_Z } from "@/game/sim-rules";
+import { touchlineLitter } from "@/game/broadcast-surface";
 
 const POINT_CAP = capPointSize(10);
 
@@ -46,7 +47,7 @@ export const AmbientLife = memo(function AmbientLife({ time }: { time: TimeOfDay
     () =>
       Array.from({ length: BIRDS }, (_, i) => ({
         r: 38 + (i % 3) * 14 + ((i * 7) % 9),
-        h: 24 + ((i * 13) % 12),
+        h: 36 + ((i * 13) % 12),
         speed: (0.05 + (i % 4) * 0.012) * (i % 2 ? 1 : -1),
         phase: (i / BIRDS) * Math.PI * 2,
         flap: 2.2 + (i % 3) * 0.5,
@@ -58,7 +59,7 @@ export const AmbientLife = memo(function AmbientLife({ time }: { time: TimeOfDay
       Array.from({ length: PAPERS }, (_, i) => ({
         x: ((i * 37) % 120) - 60,
         y: 0.1 + ((i * 23) % 40) / 22,
-        z: ((i * 53) % 90) - 45,
+        z: touchlineLitter(i, FIELD_Z),
         tumble: (i % 5) * 1.3,
         spin: 1 + (i % 3),
       })),
@@ -100,6 +101,14 @@ export const AmbientLife = memo(function AmbientLife({ time }: { time: TimeOfDay
     },
     [gull, mothGeo],
   );
+  useEffect(() => {
+    const birdMesh = birds.current;
+    const paperMesh = papers.current;
+    return () => {
+      birdMesh?.dispose();
+      paperMesh?.dispose();
+    };
+  }, [night]);
 
   useFrame(({ clock }) => {
     const t = clock.elapsedTime;
@@ -129,7 +138,7 @@ export const AmbientLife = memo(function AmbientLife({ time }: { time: TimeOfDay
         dummy.position.set(
           x,
           p.y + Math.sin(t * 1.3 + i * 1.7) * 0.35,
-          p.z + Math.sin(t * 0.4 + i) * 2,
+          p.z + Math.sin(t * 0.4 + i) * 0.7,
         );
         dummy.rotation.set(t * p.spin + p.tumble, p.tumble * 2 + t * 0.7, 0);
         dummy.updateMatrix();

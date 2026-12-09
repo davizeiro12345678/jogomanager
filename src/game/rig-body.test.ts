@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import * as THREE from "three";
 
-import { buildRigBody, countRigBody, type RigBodyContext } from "./rig-body";
+import { buildRigBody, countRigBody, shirtPanelU, type RigBodyContext } from "./rig-body";
 import { lookFor, proportionsFor } from "./player-model";
 import { playerMaterials } from "./player-materials";
 import { resetSharedDetailMaterials } from "./rig-materials";
@@ -49,6 +49,25 @@ function hasFiniteGeometry(mesh: { geometry: THREE.BufferGeometry }): boolean {
 }
 
 describe("rig body", () => {
+  it("keeps the sewn hem and stitches inside the jersey panel atlas", () => {
+    const ctx = context();
+    const body = buildRigBody(ctx);
+    const bottom = -ctx.P.hipH * 0.12;
+    const height = ctx.P.spineLen + ctx.P.chestLen - bottom;
+    for (const { geometry } of body.spine.filter(({ material }) => material === ctx.mats.jersey)) {
+      const position = geometry.getAttribute("position");
+      const uv = geometry.getAttribute("uv");
+      for (let i = 0; i < position.count; i++) {
+        const u = shirtPanelU(position.getX(i), position.getZ(i));
+        const v = THREE.MathUtils.clamp((position.getY(i) - bottom) / height, 0, 1);
+        const d = Math.abs(uv.getX(i) - u);
+        expect(Math.min(d, 1 - d)).toBeLessThan(0.00002);
+        expect(uv.getY(i)).toBeCloseTo(v, 5);
+      }
+    }
+    body.all.forEach((mesh) => mesh.geometry.dispose());
+  });
+
   it("fits the shirt opening outside the neck base without interpenetrating skin", () => {
     const ctx = context();
     const body = buildRigBody(ctx);

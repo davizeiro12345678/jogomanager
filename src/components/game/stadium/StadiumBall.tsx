@@ -1,32 +1,152 @@
-/** Match ball mesh, bounce deformation, trails and contact shadow. */
-import { useMemo, useRef } from "react";
+/** Match ball mesh, bounce deformation and contact shadow. */
+import { useEffect, useMemo, useRef, type RefObject } from "react";
 import { useFrame } from "@react-three/fiber";
-import { Trail } from "@react-three/drei";
 import * as THREE from "three";
 import { censusRef } from "@/game/scene-census";
 import { footballTextures } from "./textures/ball";
+import { ktx2, needsKtx2ProceduralFallback, onKtx2Ready } from "@/game/textures/ktx2";
 import { BallResponse } from "@/game/ball-response";
 import type { SimView } from "@/game/sim-contracts";
 import type { Quality } from "../Stadium3D";
-import { presentationBall } from "./stadium-ball";
+import {
+  ballGroundImpact,
+  ballHorizontalBlend,
+  ballShadowAppearance,
+  ballWaterSpray,
+  presentationBall,
+  rotatePresentationBall,
+} from "./stadium-ball";
+import { softShadowTexture } from "../players/soft-shadow";
+
+function constantBallMap(
+  bytes: [number, number, number, number],
+  name: string,
+  colorSpace: THREE.ColorSpace = THREE.NoColorSpace,
+) {
+  const texture = new THREE.DataTexture(new Uint8Array(bytes), 1, 1);
+  texture.name = name;
+  texture.colorSpace = colorSpace;
+  texture.wrapS = THREE.RepeatWrapping;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+const NEUTRAL_BALL_ALBEDO = constantBallMap(
+  [220, 224, 228, 255],
+  "ball-neutral-albedo",
+  THREE.SRGBColorSpace,
+);
+const NEUTRAL_BALL_RELIEF = constantBallMap([180, 180, 180, 255], "ball-neutral-relief");
+const NEUTRAL_BALL_ROUGH = constantBallMap([185, 185, 185, 255], "ball-neutral-rough");
+
+let cachedSprayTexture: THREE.DataTexture | null = null;
+function ballSprayTexture(): THREE.DataTexture {
+  if (cachedSprayTexture) return cachedSprayTexture;
+  const size = 64;
+  const data = new Uint8Array(size * size * 4);
+  for (let y = 0; y < size; y++) {
+    const dy = ((y + 0.5) / size) * 2 - 1;
+    for (let x = 0; x < size; x++) {
+      const dx = ((x + 0.5) / size) * 2 - 1;
+      const r = Math.hypot(dx, dy);
+      const ring = Math.exp(-((r - 0.62) ** 2) / 0.045);
+      const mist = Math.max(0, 1 - r) * 0.35;
+      const ang = Math.atan2(dy, dx);
+      const droplets = 0.72 + 0.28 * Math.sin(ang * 14 + r * 9);
+      const alpha = Math.round(
+        Math.min(1, (ring * droplets + mist) * (1 - THREE.MathUtils.smoothstep(r, 0.82, 1))) * 255,
+      );
+      const i = (y * size + x) * 4;
+      data[i] = 215;
+      data[i + 1] = 236;
+      data[i + 2] = 255;
+      data[i + 3] = alpha;
+    }
+  }
+  const tex = new THREE.DataTexture(data, size, size);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.magFilter = THREE.LinearFilter;
+  tex.minFilter = THREE.LinearFilter;
+  tex.needsUpdate = true;
+  return (cachedSprayTexture = tex);
+}
+
+function resolveBallTextures(high: boolean) {
+  if (!high) return footballTextures();
+  const map = ktx2("ballAlbedo");
+  const bumpMap = ktx2("ballRelief");
+  const roughnessMap = ktx2("ballRough");
+  const fallback =
+    (!map && needsKtx2ProceduralFallback("ballAlbedo")) ||
+    (!bumpMap && needsKtx2ProceduralFallback("ballRelief")) ||
+    (!roughnessMap && needsKtx2ProceduralFallback("ballRough"))
+      ? footballTextures()
+      : null;
+  return {
+    map:
+      map ??
+      (needsKtx2ProceduralFallback("ballAlbedo") ? (fallback?.map ?? null) : NEUTRAL_BALL_ALBEDO),
+    bumpMap:
+      bumpMap ??
+      (needsKtx2ProceduralFallback("ballRelief")
+        ? (fallback?.bumpMap ?? null)
+        : NEUTRAL_BALL_RELIEF),
+    roughnessMap:
+      roughnessMap ??
+      (needsKtx2ProceduralFallback("ballRough")
+        ? (fallback?.roughnessMap ?? null)
+        : NEUTRAL_BALL_ROUGH),
+  };
+}
 
 export function Ball({
   sim,
   quality,
   hiVis = false,
   wet = 0,
+  night = false,
 }: {
   sim: SimView;
   quality: Quality;
   hiVis?: boolean;
   wet?: number;
+  night?: boolean;
 }) {
   const ref = useRef<THREE.Mesh>(null);
   const shadow = useRef<THREE.Mesh>(null);
   const puff = useRef<THREE.Mesh>(null);
-  const prevH = useRef(0.12);
+  const matRef = useRef<THREE.MeshPhysicalMaterial | THREE.MeshStandardMaterial>(null);
   const spray = useRef(0);
-  const textures = useMemo(footballTextures, []);
+  const high = quality === "alta";
+  const textures = useMemo(() => resolveBallTextures(high), [high]);
+  useEffect(() => {
+    if (!high) return undefined;
+    const refresh = () => {
+      const mat = matRef.current;
+      if (!mat) return;
+      const next = resolveBallTextures(true);
+      if (!next) return;
+      const swap = (
+        slot: "map" | "bumpMap" | "roughnessMap" | "emissiveMap",
+        tex: THREE.Texture | null,
+      ) => {
+        const prev = mat[slot];
+        if (prev === tex) return;
+        mat[slot] = tex;
+        if (Boolean(prev) !== Boolean(tex) || prev?.channel !== tex?.channel) {
+          mat.needsUpdate = true;
+        }
+      };
+      swap("map", next.map);
+      swap("emissiveMap", night ? next.map : null);
+      swap("bumpMap", next.bumpMap);
+      swap("roughnessMap", next.roughnessMap);
+    };
+    refresh();
+    return onKtx2Ready(refresh);
+  }, [high, night]);
+  const sprayTexture = useMemo(ballSprayTexture, []);
+  const shadowTexture = useMemo(softShadowTexture, []);
   const response = useMemo(() => new BallResponse(), []);
   const previous = useRef<{
     x: number;
@@ -40,6 +160,11 @@ export function Ball({
   const squashAxis = useMemo(() => new THREE.Vector3(0, 1, 0), []);
   const orientation = useMemo(() => new THREE.Quaternion(), []);
   const worldScale = useMemo(() => new THREE.Vector3(), []);
+  const blendOpts = useMemo(
+    () => ({ hasVisualBall: false, isHeld: false, discontinuity: false }),
+    [],
+  );
+  const shadowOut = useMemo(() => ({ scale: 1, opacity: 0.42 }), []);
   useFrame((_, dt) => {
     const m = ref.current;
     if (!m) return;
@@ -47,32 +172,32 @@ export function Ball({
     const delta = Math.min(Math.max(0, dt), 0.05);
     const snap =
       !previous.current || Math.hypot(visualBall.x - m.position.x, visualBall.z - m.position.z) > 4;
-    const blend = snap ? 1 : 1 - Math.exp(-42 * delta);
-    m.position.x += (visualBall.x - m.position.x) * blend;
-    m.position.z += (visualBall.z - m.position.z) * blend;
+    blendOpts.hasVisualBall = sim.visualBall != null;
+    blendOpts.isHeld = sim.ball.holder != null;
+    blendOpts.discontinuity = snap;
+    const blend = ballHorizontalBlend(delta, blendOpts);
+    const dx = (visualBall.x - m.position.x) * blend;
+    const dz = (visualBall.z - m.position.z) * blend;
+    m.position.x += dx;
+    m.position.z += dz;
     // The simulation exposes height of the centre, including the ball radius.
     m.position.y = Math.max(0.12, visualBall.height);
     const prior = previous.current;
     const verticalVelocity =
       sim.visualBall?.vy ?? (prior && delta > 0 ? (visualBall.height - prior.height) / delta : 0);
+    const impact =
+      prior && !snap ? ballGroundImpact(prior.vy, verticalVelocity, visualBall.height) : 0;
     if (prior && !snap) {
       const kick = Math.hypot(visualBall.vx - prior.vx, visualBall.vz - prior.vz);
-      const bounce = prior.vy < -0.6 && verticalVelocity >= 0 && visualBall.height < 0.35;
-      if (bounce) {
-        response.impact(Math.abs(prior.vy));
+      if (impact > 0) {
+        response.impact(impact);
         squashAxis.set(0, 1, 0);
       } else if (kick > 3.5) {
         response.impact(kick);
         squashAxis.set(visualBall.vx - prior.vx, 0, visualBall.vz - prior.vz).normalize();
       }
     }
-    const sp = Math.hypot(visualBall.vx, visualBall.vz);
-    if (sp > 0.03 && !snap) {
-      axis.set(visualBall.vz, 0, -visualBall.vx).normalize();
-      const rolling = visualBall.height <= 0.2;
-      m.rotateOnWorldAxis(axis, Math.min(90, sp / 0.12) * delta * (rolling ? 1 : 0.35));
-      if (!rolling) m.rotateOnWorldAxis(axis.set(0, 1, 0), (sim.visualBall?.spin ?? 0) * delta);
-    }
+    rotatePresentationBall(m, axis, visualBall, sim.visualBall?.spin ?? 0, delta, snap, dx, dz);
     const scale = response.step(delta);
     // Convert the collision normal to mesh-local coordinates so spin does not
     // rotate the flattening plane away from the foot or the ground.
@@ -92,21 +217,27 @@ export function Ball({
         vz: visualBall.vz,
         vy: verticalVelocity,
       };
-    else Object.assign(previous.current, visualBall, { vy: verticalVelocity });
+    else {
+      previous.current.x = visualBall.x;
+      previous.current.z = visualBall.z;
+      previous.current.height = visualBall.height;
+      previous.current.vx = visualBall.vx;
+      previous.current.vz = visualBall.vz;
+      previous.current.vy = verticalVelocity;
+    }
     const s = shadow.current;
     if (s) {
-      s.position.set(m.position.x, 0.015, m.position.z);
-      const k = Math.max(0.35, 1 - visualBall.height * 0.25);
-      s.scale.setScalar(k);
-      (s.material as THREE.MeshBasicMaterial).opacity = 0.36 * k;
+      s.position.set(m.position.x, 0.018, m.position.z);
+      const appearance = ballShadowAppearance(visualBall.height, shadowOut);
+      s.scale.setScalar(appearance.scale);
+      (s.material as THREE.MeshBasicMaterial).opacity = appearance.opacity;
     }
     // respingo: quicada no gramado molhado levanta água
     const p = puff.current;
     if (p) {
-      if (wet > 0.5 && prevH.current > 0.35 && visualBall.height <= 0.16) spray.current = 1;
-      prevH.current = visualBall.height;
+      spray.current = Math.max(spray.current, ballWaterSpray(impact, wet));
       if (spray.current > 0) {
-        spray.current = Math.max(0, spray.current - dt * 3);
+        spray.current = Math.max(0, spray.current - delta * 3);
         p.visible = true;
         p.position.set(m.position.x, 0.06, m.position.z);
         p.scale.setScalar(0.3 + (1 - spray.current) * 1.4);
@@ -118,37 +249,68 @@ export function Ball({
   });
   const ball = (
     <mesh ref={ref} castShadow={quality === "alta"} position={[0, 0.13, 0]}>
-      <sphereGeometry args={[0.12, quality === "alta" ? 40 : 24, quality === "alta" ? 32 : 16]} />
-      <meshStandardMaterial
-        map={textures?.map ?? null}
-        bumpMap={quality === "baixa" ? null : (textures?.bumpMap ?? null)}
-        bumpScale={0.0012}
-        roughnessMap={textures?.roughnessMap ?? null}
-        // bola de alta visibilidade na neve; molhada reflete mais a luz
-        color={hiVis ? "#f2ff45" : "#ffffff"}
-        roughness={0.65 - wet * 0.27}
-        metalness={0}
-        envMapIntensity={0.8 + wet * 0.8}
-      />
+      <sphereGeometry args={[0.12, high ? 28 : 18, high ? 20 : 12]} />
+      {high ? (
+        <meshPhysicalMaterial
+          ref={matRef as RefObject<THREE.MeshPhysicalMaterial>}
+          map={textures?.map ?? null}
+          emissive={night ? (hiVis ? "#d6e635" : "#e2ebf5") : "#000000"}
+          emissiveMap={night ? (textures?.map ?? null) : null}
+          emissiveIntensity={night ? 0.14 : 0}
+          bumpMap={textures?.bumpMap ?? null}
+          bumpScale={0.0012}
+          roughnessMap={textures?.roughnessMap ?? null}
+          color={hiVis ? "#f2ff45" : "#ffffff"}
+          roughness={0.65 - wet * 0.27}
+          metalness={0}
+          clearcoat={0.22 + wet * 0.38}
+          clearcoatRoughness={0.38 - wet * 0.22}
+          envMapIntensity={0.8 + wet * 0.8}
+        />
+      ) : (
+        <meshStandardMaterial
+          ref={matRef as RefObject<THREE.MeshStandardMaterial>}
+          map={textures?.map ?? null}
+          emissive={night ? (hiVis ? "#d6e635" : "#e2ebf5") : "#000000"}
+          emissiveMap={night ? (textures?.map ?? null) : null}
+          emissiveIntensity={night ? 0.14 : 0}
+          bumpMap={quality === "baixa" ? null : (textures?.bumpMap ?? null)}
+          bumpScale={0.0012}
+          roughnessMap={textures?.roughnessMap ?? null}
+          // bola de alta visibilidade na neve; molhada reflete mais a luz
+          color={hiVis ? "#f2ff45" : "#ffffff"}
+          roughness={0.65 - wet * 0.27}
+          metalness={0}
+          envMapIntensity={0.8 + wet * 0.8}
+        />
+      )}
     </mesh>
   );
   return (
     <group ref={censusRef("ball")}>
-      {/* rastro de velocidade (meshline) em chutes fortes — só média/alta */}
-      {quality === "baixa" ? (
-        ball
-      ) : (
-        <Trail width={1.1} length={5.5} color="#dff2ff" attenuation={(t) => t * t}>
-          {ball}
-        </Trail>
-      )}
-      <mesh ref={shadow} rotation={[-Math.PI / 2, 0, 0]}>
-        <circleGeometry args={[0.18, 16]} />
-        <meshBasicMaterial color="#000000" transparent opacity={0.36} />
+      {ball}
+      <mesh ref={shadow} rotation={[-Math.PI / 2, 0, 0]} renderOrder={2}>
+        <circleGeometry args={[0.21, 16]} />
+        <meshBasicMaterial
+          map={shadowTexture}
+          color="#000000"
+          transparent
+          opacity={0.42}
+          depthWrite={false}
+          polygonOffset
+          polygonOffsetFactor={-1}
+          polygonOffsetUnits={-1}
+        />
       </mesh>
       <mesh ref={puff} rotation={[-Math.PI / 2, 0, 0]} visible={false}>
-        <ringGeometry args={[0.12, 0.3, 20]} />
-        <meshBasicMaterial color="#cfe6ff" transparent opacity={0} depthWrite={false} />
+        <circleGeometry args={[0.34, 20]} />
+        <meshBasicMaterial
+          map={sprayTexture}
+          color="#cfe6ff"
+          transparent
+          opacity={0}
+          depthWrite={false}
+        />
       </mesh>
     </group>
   );

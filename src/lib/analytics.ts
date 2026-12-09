@@ -114,15 +114,17 @@ declare global {
 }
 
 let gaId: string | null = null;
+const GA_MEASUREMENT_ID_PATTERN = /^(?:G|AW|GT|DC)-[A-Z0-9]{4,32}$/i;
 
 function initGoogleAnalytics() {
   if (typeof window === "undefined" || gaId) return;
-  const id = import.meta.env["VITE_LOVABLE_CONNECTOR_GOOGLE_ANALYTICS_API_KEY"];
-  if (!id) return;
+  const rawId = import.meta.env["VITE_LOVABLE_CONNECTOR_GOOGLE_ANALYTICS_API_KEY"];
+  const id = typeof rawId === "string" ? rawId.trim() : "";
+  if (!GA_MEASUREMENT_ID_PATTERN.test(id)) return;
   gaId = id;
   const script = document.createElement("script");
   script.async = true;
-  script.src = `https://www.googletagmanager.com/gtag/js?id=${id}`;
+  script.src = `https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(id)}`;
   document.head.appendChild(script);
   window.dataLayer = window.dataLayer || [];
   const gtag: GtagFn = (...args) => {

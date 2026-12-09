@@ -86,8 +86,14 @@ async function prepare() {
   if (settings["CLOUDFLARE_ACCOUNT_ID"]) config.account_id = settings["CLOUDFLARE_ACCOUNT_ID"];
   config.keep_vars = true;
   config.workers_dev = true;
-  config.compatibility_date = "2026-10-02";
-  config.observability = { ...config.observability, enabled: true, redact_query_string: true };
+  config.compatibility_date = "2026-11-11";
+  config.observability = {
+    ...config.observability,
+    enabled: true,
+    redact_query_string: true,
+    logs: { enabled: true, head_sampling_rate: 1, invocation_logs: true },
+    traces: { enabled: true, head_sampling_rate: 0.05 },
+  };
   const siteZone = settings["CLOUDFLARE_SITE_ZONE"];
   if (siteZone) {
     if (!/^[a-z0-9.-]+$/.test(siteZone) || siteZone.includes(".."))

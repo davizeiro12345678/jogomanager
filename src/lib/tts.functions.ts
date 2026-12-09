@@ -264,7 +264,7 @@ export const narrateScene = createServerFn({ method: "POST" })
   .validator((input: unknown) => SceneNarrateInput.parse(input))
   .handler(async ({ data }): Promise<NarrateResult> => {
     const apiKey = process.env["ELEVENLABS_API_KEY"];
-    const scene = CUTSCENES[data.scene];
+    const scene = Object.hasOwn(CUTSCENES, data.scene) ? CUTSCENES[data.scene] : undefined;
     const current = scene?.lines[data.line];
     const text = current?.text;
     if (!apiKey || !scene || !text) return { ok: false, reason: "unavailable" };
@@ -335,8 +335,8 @@ export const narratePrematch = createServerFn({ method: "POST" })
   .handler(async ({ data }): Promise<NarrateResult> => {
     const apiKey = process.env["ELEVENLABS_API_KEY"];
     const { CLUBS } = await import("@/game/data/leagues");
-    const home = CLUBS[data.home];
-    const away = CLUBS[data.away];
+    const home = Object.hasOwn(CLUBS, data.home) ? CLUBS[data.home] : undefined;
+    const away = Object.hasOwn(CLUBS, data.away) ? CLUBS[data.away] : undefined;
     if (!apiKey || !home || !away) return { ok: false, reason: "unavailable" };
     const { reserveAiBudget } = await import("@/lib/ai-budget.server");
     if (!(await reserveAiBudget("voice"))) return { ok: false, reason: "unavailable" };

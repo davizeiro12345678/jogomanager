@@ -135,6 +135,11 @@ export const MatchMinimap = memo(function MatchMinimap({ view }: { view: SimView
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
+      const target = e.target as HTMLElement | null;
+      if (target?.closest('input, textarea, select, [contenteditable="true"], [role="dialog"]')) {
+        return;
+      }
       if (e.key === "m" || e.key === "M") setOn((v) => !v);
     };
     window.addEventListener("keydown", onKey);

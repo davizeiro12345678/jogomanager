@@ -320,6 +320,7 @@ export function athleticTorsoSurface(
   geometry: THREE.BufferGeometry,
   width: number,
   height: number,
+  blendFlanks = false,
 ) {
   const positions = geometry.getAttribute("position");
   for (let i = 0; i < positions.count; i++) {
@@ -350,21 +351,23 @@ export function athleticTorsoSurface(
       positions.getX(i) +
         Math.sign(x) * width * envelope * (deltoid * 0.034 + lat * 0.02 + serratus * 0.008),
     );
-    positions.setZ(
-      i,
-      z +
-        width *
-          envelope *
-          (z > 0
-            ? pectoral * 0.057 +
-              lowerPec * 0.018 +
-              clavicle * 0.024 -
-              sternum * 0.016 -
-              oblique * 0.016 +
-              abdomen * 0.013 +
-              drape
-            : -scapula * 0.042 - lat * 0.016 + lumbar * 0.015 - drape),
-    );
+    const front =
+      pectoral * 0.057 +
+      lowerPec * 0.018 +
+      clavicle * 0.024 -
+      sternum * 0.016 -
+      oblique * 0.016 +
+      abdomen * 0.013 +
+      drape;
+    const back = -scapula * 0.042 - lat * 0.016 + lumbar * 0.015 - drape;
+    // Let the chest flow into the back across the flank instead of changing
+    // depth abruptly at the seam in the high-resolution portrait.
+    const relief = blendFlanks
+      ? THREE.MathUtils.lerp(back, front, THREE.MathUtils.smoothstep(z / width, -0.18, 0.18))
+      : z > 0
+        ? front
+        : back;
+    positions.setZ(i, z + width * envelope * relief);
   }
   refreshSurfaceNormals(geometry);
   return geometry;

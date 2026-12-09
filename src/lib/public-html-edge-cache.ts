@@ -154,6 +154,7 @@ export function createAnonymousEdgeHtmlCache(
 
   return {
     async read(nonce) {
+      if (!/^[A-Za-z0-9+/]{32}$/.test(nonce)) return null;
       try {
         const found = await cache.match(key);
         if (!found || !isStorablePublicHtml(found)) return null;
@@ -161,6 +162,7 @@ export function createAnonymousEdgeHtmlCache(
         headers.delete("content-length");
         headers.delete("etag");
         headers.delete("server-timing");
+        headers.delete("content-security-policy");
         headers.delete("content-security-policy-report-only");
         headers.set("cache-control", "no-cache, must-revalidate, max-age=0");
         // Never serve the cached HTML's previous visitor nonce. Every nonce
@@ -187,6 +189,7 @@ export function createAnonymousEdgeHtmlCache(
       try {
         const headers = new Headers(response.headers);
         headers.delete("server-timing");
+        headers.delete("content-security-policy");
         headers.delete("content-security-policy-report-only");
         headers.delete("content-length");
         headers.delete("etag");

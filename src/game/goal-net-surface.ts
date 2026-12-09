@@ -31,6 +31,49 @@ function panelSpec(side: number, face: Face) {
     normalMatrix: new THREE.Matrix3().getNormalMatrix(matrix),
   };
 }
+
+// PlaneGeometry owns contiguous Float32 positions/normals and distinct indices
+// per triangle. Keep Three.js's face order, area weighting, and Float32 stores.
+function updatePanelNormals(
+  indices: Uint16Array | Uint32Array,
+  positions: Float32Array,
+  normals: Float32Array,
+) {
+  normals.fill(0);
+  for (let triangle = 0; triangle < indices.length; triangle += 3) {
+    const a = indices[triangle]! * 3;
+    const b = indices[triangle + 1]! * 3;
+    const c = indices[triangle + 2]! * 3;
+    const bx = positions[b]!;
+    const by = positions[b + 1]!;
+    const bz = positions[b + 2]!;
+    const cbX = positions[c]! - bx;
+    const cbY = positions[c + 1]! - by;
+    const cbZ = positions[c + 2]! - bz;
+    const abX = positions[a]! - bx;
+    const abY = positions[a + 1]! - by;
+    const abZ = positions[a + 2]! - bz;
+    const x = cbY * abZ - cbZ * abY;
+    const y = cbZ * abX - cbX * abZ;
+    const z = cbX * abY - cbY * abX;
+    for (let vertex = triangle; vertex < triangle + 3; vertex++) {
+      const offset = indices[vertex]! * 3;
+      normals[offset] = normals[offset]! + x;
+      normals[offset + 1] = normals[offset + 1]! + y;
+      normals[offset + 2] = normals[offset + 2]! + z;
+    }
+  }
+  for (let offset = 0; offset < normals.length; offset += 3) {
+    const x = normals[offset]!;
+    const y = normals[offset + 1]!;
+    const z = normals[offset + 2]!;
+    const inverseLength = 1 / (Math.sqrt(x * x + y * y + z * z) || 1);
+    normals[offset] = x * inverseLength;
+    normals[offset + 1] = y * inverseLength;
+    normals[offset + 2] = z * inverseLength;
+  }
+}
+
 /** Four independent original cloth fields share one GPU surface. Texture
  * repetition is baked into each panel's UVs; contacts and wave cadence stay
  * independent. The caller owns all generated buffers. */
@@ -39,8 +82,7 @@ export function createGoalNetSurface(
   quality: "alta" | "media" | "baixa",
   sim: SimView,
 ) {
-  const point = new THREE.Vector3(),
-    localBefore = new THREE.Vector3(),
+  const localBefore = new THREE.Vector3(),
     localBall = new THREE.Vector3();
   let previous: NetBall | null = null,
     lastFlight: NetBall | null = null,
@@ -65,7 +107,7 @@ export function createGoalNetSurface(
       spec,
       geometry,
       offset,
-      wave: new NetDynamics(cols, rows),
+      wave: new NetDynamics(cols, rows, quality === "alta"),
     };
     offset += geometry.getAttribute("position").count;
     return panel;
@@ -79,6 +121,12 @@ export function createGoalNetSurface(
   });
   const geometry = mergeGeometries(parts)!;
   parts.forEach((part) => part.dispose());
+  // Bound the whole cloth once. Simulated displacement stays within
+  // [-0.18, 0.85] m; sagging adds at most 0.12 m. A 1.1 m envelope allows
+  // Three.js frustum culling without invalidating dynamic goal reactions.
+  // No per-frame sphere traversal or allocations are needed.
+  geometry.computeBoundingSphere();
+  if (geometry.boundingSphere) geometry.boundingSphere.radius += 1.1;
   (geometry.getAttribute("position") as THREE.BufferAttribute).setUsage(THREE.DynamicDrawUsage);
   (geometry.getAttribute("normal") as THREE.BufferAttribute).setUsage(THREE.DynamicDrawUsage);
   function update(sim: SimView, dt: number, time: number) {
@@ -148,24 +196,47 @@ export function createGoalNetSurface(
       wave.step(dt, time, Math.min(1, normalWind));
       if (!updateMesh) continue;
       const positions = geometry.getAttribute("position") as THREE.BufferAttribute;
-      for (let index = 0; index < positions.count; index++)
-        positions.setZ(index, sag[index]! + wave.displacement[index]!);
-      positions.needsUpdate = true;
-      if (normalChanged) geometry.computeVertexNormals();
-      const localNormals = geometry.getAttribute("normal");
+      const local = positions.array as Float32Array;
+      const merged = output.array as Float32Array;
+      const m = spec.matrix.elements;
+      // Each panel is an affine plane. Transform its Float32 positions directly
+      // instead of decoding every vertex through Vector3.fromBufferAttribute.
       for (let index = 0; index < positions.count; index++) {
-        point.fromBufferAttribute(positions, index).applyMatrix4(spec.matrix);
-        output.setXYZ(panel.offset + index, point.x, point.y, point.z);
-        if (normalChanged) {
-          point
-            .fromBufferAttribute(localNormals, index)
-            .applyMatrix3(spec.normalMatrix)
-            .normalize();
-          normals.setXYZ(panel.offset + index, point.x, point.y, point.z);
-        }
+        const localIndex = index * 3;
+        const mergedIndex = (panel.offset + index) * 3;
+        const x = local[localIndex]!;
+        const y = local[localIndex + 1]!;
+        const z = Math.fround(sag[index]! + wave.displacement[index]!);
+        local[localIndex + 2] = z;
+        merged[mergedIndex] = m[0]! * x + m[4]! * y + m[8]! * z + m[12]!;
+        merged[mergedIndex + 1] = m[1]! * x + m[5]! * y + m[9]! * z + m[13]!;
+        merged[mergedIndex + 2] = m[2]! * x + m[6]! * y + m[10]! * z + m[14]!;
       }
+      positions.needsUpdate = true;
       output.needsUpdate = true;
-      if (normalChanged) normals.needsUpdate = true;
+      if (normalChanged) {
+        const panelNormals = geometry.getAttribute("normal") as THREE.BufferAttribute;
+        const localNormals = panelNormals.array as Float32Array;
+        updatePanelNormals(geometry.index!.array as Uint16Array | Uint32Array, local, localNormals);
+        panelNormals.needsUpdate = true;
+        const mergedNormals = normals.array as Float32Array;
+        const n = spec.normalMatrix.elements;
+        for (let index = 0; index < positions.count; index++) {
+          const localIndex = index * 3;
+          const mergedIndex = (panel.offset + index) * 3;
+          const x = localNormals[localIndex]!;
+          const y = localNormals[localIndex + 1]!;
+          const z = localNormals[localIndex + 2]!;
+          const nx = n[0]! * x + n[3]! * y + n[6]! * z;
+          const ny = n[1]! * x + n[4]! * y + n[7]! * z;
+          const nz = n[2]! * x + n[5]! * y + n[8]! * z;
+          const length = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1;
+          mergedNormals[mergedIndex] = nx / length;
+          mergedNormals[mergedIndex + 1] = ny / length;
+          mergedNormals[mergedIndex + 2] = nz / length;
+        }
+        normals.needsUpdate = true;
+      }
     }
     goalCount = goals;
     if (!previous) previous = { ...b };

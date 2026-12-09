@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { isApiFootballPhase } from "@/lib/apifootball-phases";
+import { constantTimeSecretMatch } from "@/lib/constant-time-secret";
 
 /**
  * Manual / scheduled importer trigger.
@@ -14,7 +15,7 @@ export const Route = createFileRoute("/api/public/sync-football")({
       POST: async ({ request }) => {
         const secret = process.env["FOOTBALL_SYNC_SECRET"] || process.env["LOVABLE_CRON_SECRET"];
         const provided = request.headers.get("x-sync-secret");
-        if (!secret || provided !== secret) {
+        if (!secret || !(await constantTimeSecretMatch(provided, secret))) {
           return new Response("Unauthorized", { status: 401 });
         }
         const url = new URL(request.url);
@@ -152,7 +153,11 @@ export const Route = createFileRoute("/api/public/sync-football")({
           ...(scope === "premium-chain" ? { phase: phases.find((item) => item === phase) } : {}),
         });
 
-        return new Response(JSON.stringify(result), {
+        const body = result.ok
+          ? { ok: true, scope: result.scope, items: result.items, detail: result.detail }
+          : { ok: false, scope: result.scope, error: "Football sync failed" };
+
+        return new Response(JSON.stringify(body), {
           status: result.ok ? 200 : 500,
           headers: { "content-type": "application/json", "cache-control": "no-store" },
         });

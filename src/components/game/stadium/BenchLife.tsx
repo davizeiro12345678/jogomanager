@@ -12,7 +12,6 @@ import { useFrame } from "@react-three/fiber";
 import { memo, useMemo, useRef } from "react";
 import type React from "react";
 import * as THREE from "three";
-import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
 import { censusRef } from "@/game/scene-census";
 import { RigidActorBatch } from "./RigidActorBatch";
@@ -20,36 +19,8 @@ import { FIELD_X, FIELD_Z, type SimView } from "@/game/sim";
 
 export type Quality = "alta" | "media" | "baixa";
 
-const BENCH_Z = FIELD_Z + 6.5;
+const BENCH_Z = FIELD_Z + 3.85;
 const TECH_Z = FIELD_Z + 3.1;
-
-/** Casamata: cobertura, fundo e bancos corridos, tudo mesclado por cor. */
-function dugoutGeometries(color: string, glass: string) {
-  const paint = (g: THREE.BufferGeometry, c: string) => {
-    const tmp = new THREE.Color(c);
-    const n = g.getAttribute("position").count;
-    const colors = new Float32Array(n * 3);
-    for (let i = 0; i < n; i++) tmp.toArray(colors, i * 3);
-    g.setAttribute("color", new THREE.BufferAttribute(colors, 3));
-    return g;
-  };
-  const geos: THREE.BufferGeometry[] = [];
-  const put = (g: THREE.BufferGeometry, x: number, y: number, z: number) => {
-    g.translate(x, y, z);
-    geos.push(paint(g, color));
-  };
-  // cobertura + laterais + fundo de vidro + banco corrido
-  put(new THREE.BoxGeometry(9.5, 0.18, 3.4), 0, 2.5, 0);
-  put(new THREE.BoxGeometry(0.18, 2.5, 3.4), -4.65, 1.25, 0);
-  put(new THREE.BoxGeometry(0.18, 2.5, 3.4), 4.65, 1.25, 0);
-  const back = new THREE.BoxGeometry(9.5, 2.5, 0.1);
-  back.translate(0, 1.25, 1.65);
-  geos.push(paint(back, glass));
-  put(new THREE.BoxGeometry(8.6, 0.12, 0.7), 0, 0.55, 0.6);
-  put(new THREE.BoxGeometry(8.6, 0.5, 0.12), 0, 0.85, 0.95);
-  for (const x of [-3.6, 0, 3.6]) put(new THREE.BoxGeometry(0.14, 0.55, 0.6), x, 0.27, 0.6);
-  return mergeGeometries(geos, false)!;
-}
 
 /** Reserva sentado: tronco, cabeça e pernas dobradas; pula no gol. */
 const Seated = memo(function Seated({
@@ -293,18 +264,12 @@ export const BenchLife = memo(function BenchLife({
 }) {
   const homeColor = sim.home.primary;
   const awayColor = sim.away.primary;
-  const homeDugout = useMemo(() => dugoutGeometries("#2a313a", "#9fb6c9"), []);
-  const awayDugout = useMemo(() => dugoutGeometries("#2a313a", "#9fb6c9"), []);
-  const cloth = useMemo(
-    () => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }),
-    [],
-  );
   const count = quality === "alta" ? 7 : quality === "media" ? 4 : 0;
   const reserves = useMemo(() => {
     const list: { dx: number; skin: string; phase: number }[] = [];
     for (let k = 0; k < 7; k++) {
       list.push({
-        dx: -3.6 + k * 1.2,
+        dx: -3.45 + k * 1.15,
         skin: SKINS[(k * 2 + 1) % SKINS.length]!,
         phase: k * 1.7,
       });
@@ -315,26 +280,20 @@ export const BenchLife = memo(function BenchLife({
   return (
     <group ref={censusRef("props")} name="bench-life">
       <RigidActorBatch signature={`bench:${quality}:${homeColor}:${awayColor}`}>
-        <group position={[0, 0, BENCH_Z]}>
-          <mesh geometry={homeDugout} material={cloth} />
-        </group>
-        <group position={[0, 0, -BENCH_Z]} rotation={[0, Math.PI, 0]}>
-          <mesh geometry={awayDugout} material={cloth} />
-        </group>
         {reserves.slice(0, count).map((r, k) => (
           <group key={k}>
             <Seated
-              x={r.dx}
-              z={BENCH_Z - 0.4}
-              face={Math.PI}
+              x={-14 + r.dx}
+              z={-BENCH_Z}
+              face={0}
               shirt={homeColor}
               skin={r.skin}
               phase={r.phase}
               bounce={goalPulse}
             />
             <Seated
-              x={-r.dx}
-              z={-(BENCH_Z - 0.4)}
+              x={14 - r.dx}
+              z={-BENCH_Z}
               face={0}
               shirt={awayColor}
               skin={SKINS[(k + 2) % SKINS.length]!}

@@ -28,11 +28,37 @@ import { RenderedFrameBridge } from "./stadium/RenderedFrameBridge";
 import type { RenderedFrameSample } from "./graphics-probe";
 import type { FpsMeasurementContext } from "@/game/fps-meter";
 import { StadiumScene } from "./stadium/StadiumScene";
+import { MatchLoading, MatchRendererStatus } from "./MatchLoading";
 
 export type { CameraMode } from "@/game/camera-modes";
 import type { Quality } from "./stadium/quality";
 export type { Quality };
 const SHADOW_SETTINGS = { type: THREE.PCFShadowMap };
+
+const FpsHud = memo(function FpsHud({
+  subscribe,
+  measurementKey,
+}: {
+  subscribe: (listener: (sample: FpsSample) => void) => () => void;
+  measurementKey: string;
+}) {
+  const [fps, setFps] = useState<FpsSample | null>(null);
+  useEffect(() => subscribe((sample) => setFps(sample)), [subscribe]);
+  if (!fps || fps.measurementKey !== measurementKey) return null;
+  return (
+    <div className="pointer-events-none absolute left-2 top-2 rounded-lg bg-black/55 px-2 py-1 font-mono text-[10px] leading-tight text-white/85">
+      <span className="text-white">{Math.round(fps.fps)} fps</span>
+      <span className="ml-2 text-white/60">med {Math.round(fps.avg)}</span>
+      <span className="ml-2 text-white/60">p95 {fps.p95FrameMs.toFixed(1)} ms</span>
+      <span className="ml-2 text-white/60">1% {Math.round(fps.onePercentLow)}</span>
+      <span className="ml-2 text-white/60">{fps.frameMs.toFixed(1)} ms</span>
+      <span className="ml-2 uppercase text-white/60">{fps.backend}</span>
+      <span className="ml-2 text-white/60">{fps.triangles.toLocaleString("pt-BR")} tri</span>
+      <span className="ml-2 text-white/60">{fps.drawCalls} draws</span>
+      {fps.memoryMb ? <span className="ml-2 text-white/60">{fps.memoryMb} MB</span> : null}
+    </div>
+  );
+});
 
 function Stadium3DImpl({
   sim,
@@ -41,6 +67,7 @@ function Stadium3DImpl({
   pixelRatio,
   supporters,
   paused = false,
+  showStartupOverlay = false,
   onFirstFrame,
   onRenderedFrame,
   measurementKey,
@@ -50,6 +77,7 @@ function Stadium3DImpl({
   quality: Quality;
   pixelRatio?: number;
   paused?: boolean;
+  showStartupOverlay?: boolean;
   supporters?: SupporterMatchday | undefined;
   onFirstFrame?: (() => void) | undefined;
   onRenderedFrame?:
@@ -97,7 +125,6 @@ function Stadium3DImpl({
    */
   const eff = quality;
   const [pressure, setPressure] = useState(0);
-  const [fps, setFps] = useState<FpsSample | null>(null);
   const sceneTier = vis.quality === "cinema" ? "cinema" : quality;
   const sceneBudget = useMemo(
     () => resolveRuntimeSceneBudget(sceneTier, pressure, isCoarsePointer()),
@@ -116,33 +143,85 @@ function Stadium3DImpl({
       : Math.min(cap, base * s);
   }, [eff, vis.resolutionScale, sceneBudget.resolutionScale, sceneTier]);
 
-  const requestedDpr =
-    pixelRatio === undefined
-      ? dpr
-      : Math.min(GRAPHICS_PROFILES[quality].maxPixelRatio, Math.max(0.6, pixelRatio));
-  const renderMeasurementKey = JSON.stringify({
-    match: measurementKey ?? `${sim.home.clubId}:${sim.away.clubId}`,
-    quality: sceneTier,
-    camera: mode,
-    look,
-    adaptive: vis.adaptive,
-    pressure,
-    resolutionScale: vis.resolutionScale,
-    shadows: shadowsOn,
-    postFx: vis.postFx,
-    postIntensity: vis.postIntensity,
-    textureDetail: vis.textureDetail,
-    playerDetail: vis.playerDetail,
-    particles: vis.particles,
-    grassDensity: vis.grassDensity,
-    crowdDensity: vis.crowdDensity,
-  });
+  // Explicit DPR is a fixed physical capture request (the isolated graphics benchmark);
+  // regular matches still obey the quality and device caps computed above.
+  const requestedDpr = pixelRatio === undefined ? dpr : Math.min(2, Math.max(0.6, pixelRatio));
+  const renderMeasurementKey = useMemo(
+    () =>
+      JSON.stringify({
+        match: measurementKey ?? `${sim.home.clubId}:${sim.away.clubId}`,
+        quality: sceneTier,
+        camera: mode,
+        look,
+        adaptive: vis.adaptive,
+        pressure,
+        resolutionScale: vis.resolutionScale,
+        shadows: shadowsOn,
+        postFx: vis.postFx,
+        postIntensity: vis.postIntensity,
+        textureDetail: vis.textureDetail,
+        playerDetail: vis.playerDetail,
+        particles: vis.particles,
+        grassDensity: vis.grassDensity,
+        crowdDensity: vis.crowdDensity,
+      }),
+    [
+      measurementKey,
+      sim.home.clubId,
+      sim.away.clubId,
+      sceneTier,
+      mode,
+      look,
+      vis.adaptive,
+      pressure,
+      vis.resolutionScale,
+      shadowsOn,
+      vis.postFx,
+      vis.postIntensity,
+      vis.textureDetail,
+      vis.playerDetail,
+      vis.particles,
+      vis.grassDensity,
+      vis.crowdDensity,
+    ],
+  );
+  const measurementContext = useMemo<FpsMeasurementContext>(
+    () => ({
+      key: renderMeasurementKey,
+      phase: "match",
+      quality: sceneTier,
+      camera: mode,
+    }),
+    [renderMeasurementKey, sceneTier, mode],
+  );
+  const fpsChannel = useMemo(() => {
+    const listeners = new Set<(sample: FpsSample) => void>();
+    return {
+      subscribe: (listener: (sample: FpsSample) => void) => {
+        listeners.add(listener);
+        return () => {
+          listeners.delete(listener);
+        };
+      },
+      publish: (sample: FpsSample) => {
+        for (const listener of listeners) listener(sample);
+      },
+    };
+  }, []);
+  const measurementKeyRef = useRef(renderMeasurementKey);
+  measurementKeyRef.current = renderMeasurementKey;
+  const onFpsSample = useMemo(
+    () => (sample: FpsSample) =>
+      fpsChannel.publish({ ...sample, measurementKey: measurementKeyRef.current }),
+    [fpsChannel],
+  );
 
   // Backend gráfico: WebGPU quando o aparelho suporta, senão WebGL2.
   // A detecção acontece uma vez, antes de montar o palco, para não recriar
   // o contexto (e perder todas as texturas) no meio da partida.
   const [backend, setBackend] = useState<GpuBackend | null>(null);
   const [rendererReady, setRendererReady] = useState(false);
+  const [drawnBackend, setDrawnBackend] = useState<GpuBackend | null>(null);
   useLayoutEffect(() => {
     let alive = true;
     // Fast path: WebGL2 is the stable default, so resolve it before paint.
@@ -164,7 +243,7 @@ function Stadium3DImpl({
 
   const glProp = useMemo(() => {
     const base = {
-      antialias: eff === "media",
+      antialias: eff === "media" && (!vis.postFx || backend === "webgpu" || isCoarsePointer()),
       powerPreference: "high-performance" as const,
       stencil: false,
     };
@@ -180,7 +259,7 @@ function Stadium3DImpl({
       const { WebGLRenderer } = THREE;
       return new WebGLRenderer({ ...(props as object), ...base }) as never;
     };
-  }, [backend, eff]);
+  }, [backend, eff, vis.postFx]);
 
   if (!backend)
     return (
@@ -192,7 +271,7 @@ function Stadium3DImpl({
           className="h-5 w-5 motion-safe:animate-spin rounded-full border-2 border-primary border-t-transparent"
           aria-hidden
         />
-        Preparando o estádio 3D…
+        <MatchRendererStatus phase="starting3D" />
       </div>
     );
 
@@ -219,8 +298,7 @@ function Stadium3DImpl({
               aria-hidden={rendererReady || undefined}
               className="flex h-full min-h-64 items-center justify-center px-6 text-center text-sm text-muted-foreground"
             >
-              Não foi possível iniciar os gráficos 3D. Os controles e o placar continuam
-              disponíveis.
+              <MatchRendererStatus phase="failed3D" />
             </div>
           }
           onCreated={({ gl }) => {
@@ -256,24 +334,21 @@ function Stadium3DImpl({
           <CanvasLifecycle onStatus={(status) => setRendererReady(status === "ready")} />
           <MobileFramebufferBudget tier={sceneTier} requested={requestedDpr} />
           {onRenderedFrame && !paused ? (
-            <RenderedFrameBridge
-              onFrame={onRenderedFrame}
-              context={{
-                key: renderMeasurementKey,
-                phase: "match",
-                quality: sceneTier,
-                camera: mode,
-              }}
-            />
+            <RenderedFrameBridge onFrame={onRenderedFrame} context={measurementContext} />
           ) : null}
           <FirstMatchFrame
             startedAt={startedAt.current}
             quality={quality}
             backend={backend}
-            onFirstFrame={onFirstFrame}
+            onFirstFrame={() => {
+              if (showStartupOverlay) setDrawnBackend(backend);
+              onFirstFrame?.();
+            }}
           />
           <PausedCameraFrames paused={paused} visible={visible} mode={mode} />
-          <CompressedTextures enabled={quality === "alta"} />
+          <CompressedTextures
+            enabled={quality === "alta" && (!showStartupOverlay || drawnBackend === backend)}
+          />
           <RuntimeBudget
             tier={sceneTier}
             enabled={vis.adaptive}
@@ -300,25 +375,16 @@ function Stadium3DImpl({
           {vis.showFps && !paused ? (
             <FpsMeter
               key={renderMeasurementKey}
-              onSample={(sample) => setFps({ ...sample, measurementKey: renderMeasurementKey })}
+              onSample={onFpsSample}
               backend={backend}
               quality={eff}
             />
           ) : null}
         </Canvas>
+        {showStartupOverlay && drawnBackend !== backend && <MatchLoading phase="renderer" />}
       </GraphicsBoundary>
-      {vis.showFps && !paused && fps?.measurementKey === renderMeasurementKey ? (
-        <div className="pointer-events-none absolute left-2 top-2 rounded-lg bg-black/55 px-2 py-1 font-mono text-[10px] leading-tight text-white/85">
-          <span className="text-white">{Math.round(fps.fps)} fps</span>
-          <span className="ml-2 text-white/60">med {Math.round(fps.avg)}</span>
-          <span className="ml-2 text-white/60">p95 {fps.p95FrameMs.toFixed(1)} ms</span>
-          <span className="ml-2 text-white/60">1% {Math.round(fps.onePercentLow)}</span>
-          <span className="ml-2 text-white/60">{fps.frameMs.toFixed(1)} ms</span>
-          <span className="ml-2 uppercase text-white/60">{fps.backend}</span>
-          <span className="ml-2 text-white/60">{fps.triangles.toLocaleString("pt-BR")} tri</span>
-          <span className="ml-2 text-white/60">{fps.drawCalls} draws</span>
-          {fps.memoryMb ? <span className="ml-2 text-white/60">{fps.memoryMb} MB</span> : null}
-        </div>
+      {vis.showFps && !paused ? (
+        <FpsHud subscribe={fpsChannel.subscribe} measurementKey={renderMeasurementKey} />
       ) : null}
       {quality === "baixa" ? (
         <div

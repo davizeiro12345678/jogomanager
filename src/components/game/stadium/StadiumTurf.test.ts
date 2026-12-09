@@ -30,11 +30,20 @@ it("keeps procedural turf detail through preset promotion and releases it at the
   });
   const root = createRoot(new EventTarget());
   const sim = { home: { clubId: "test-home" } } as SimView;
+  const presentation = { lightVector: [52, 47, 68] as const, standRings: 5, shadeStrength: 0.36 };
   const pitches = (quality: "baixa" | "media", second = false) =>
     createElement(
       Fragment,
       null,
-      createElement(Pitch, { key: "first", quality, sim, wet: 0, mow: "stripes", webgl2: true }),
+      createElement(Pitch, {
+        key: "first",
+        quality,
+        sim,
+        wet: 0,
+        mow: "stripes",
+        webgl2: true,
+        ...presentation,
+      }),
       second
         ? createElement(Pitch, {
             key: "second",
@@ -43,6 +52,7 @@ it("keeps procedural turf detail through preset promotion and releases it at the
             wet: 0,
             mow: "stripes",
             webgl2: true,
+            ...presentation,
           })
         : null,
     );

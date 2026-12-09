@@ -13,6 +13,12 @@ import {
   coordinatedPassingLaneCover,
   coordinatedSupportRun,
 } from "./tactical-ai-v2";
+import {
+  attackAsUnit,
+  defendAsUnit,
+  planAttackingShape,
+  planDefensiveShape,
+} from "./tactical-ai-v3";
 import { advanceAthlete } from "./athlete-dynamics";
 import { pitchTraction } from "./match-physics-extras";
 import { positionalOverall } from "./overall";
@@ -35,7 +41,7 @@ export function halfTimeRead(sim: MatchSim, side: Side) {
   const foe: Side = side === "home" ? "away" : "home";
   const [home, away] = sim.possessionPct();
   const own = side === "home" ? home : away;
-  const plan = (setup.tacticalAiRevision === 2 ? coordinatedHalfTimePlan : halfTimePlan)(
+  const plan = ((setup.tacticalAiRevision ?? 0) >= 2 ? coordinatedHalfTimePlan : halfTimePlan)(
     { goals: sim.stats[side].goals, shots: sim.stats[side].shots, possession: own },
     { goals: sim.stats[foe].goals, shots: sim.stats[foe].shots, possession: 100 - own },
     setup.tactics,
@@ -109,17 +115,27 @@ export function chasers(sim: MatchSim): Set<string> {
   const set = sim.chaseIds;
   set.clear();
   if (sim.ball.holder) return set;
+  const revisedPassing = (sim.contactPhysicsRevision ?? 0) >= 3;
   for (const side of ["home", "away"] as Side[]) {
+    const receiver =
+      revisedPassing && sim.pass?.side === side
+        ? sim.players.find((p) => p.id === sim.pass?.to && !p.sentOff)
+        : undefined;
     let first: SimPlayer | null = null;
     let second: SimPlayer | null = null;
     let firstDistance = Infinity;
     let secondDistance = Infinity;
     for (const player of sim.players) {
       if (player.side !== side || player.pos === "GK" || player.sentOff) continue;
+      if (
+        revisedPassing &&
+        (player.id === receiver?.id || (player.id === sim.pass?.from && sim.time < sim.pass.until))
+      )
+        continue;
       const dx = player.x - sim.ball.x;
       const dz = player.z - sim.ball.z;
       const distance =
-        sim.contactPhysicsRevision === 2
+        sim.contactPhysicsRevision !== null
           ? predictLooseBallInterception({
               playerX: player.x,
               playerZ: player.z,
@@ -143,8 +159,25 @@ export function chasers(sim: MatchSim): Set<string> {
         secondDistance = distance;
       }
     }
+    if (receiver) set.add(receiver.id);
     if (first) set.add(first.id);
-    if (second) set.add(second.id);
+    if (second && !receiver) {
+      const setup = sim.setup(side);
+      if (setup.tacticalAiRevision !== 3 || setup.cpu === false) {
+        set.add(second.id);
+      } else {
+        const foe = side === "home" ? "away" : "home";
+        const danger = sim.ball.x * sim.attackDir(side) < -FIELD_X * 0.6;
+        const lateChase = sim.minute() >= 75 && sim.stats[side].goals < sim.stats[foe].goals;
+        // Keep the second athlete available for the next pass or clearance.
+        // Commit two only to a close high-press duel or an urgent recovery.
+        if (
+          (danger || lateChase || setup.tactics.pressing === 2) &&
+          (second.x - sim.ball.x) ** 2 + (second.z - sim.ball.z) ** 2 <= 12 * 12
+        )
+          set.add(second.id);
+      }
+    }
   }
   return set;
 }
@@ -155,7 +188,13 @@ export function moveOffBall(sim: MatchSim, dt: number) {
   const chase = sim.chasers();
   // The holder is skipped below, so its position stays fixed throughout sim pass.
   const holder = sim.ball.holder ? sim.players.find((q) => q.id === sim.ball.holder) : undefined;
-  const passingTarget = sim.pass ? sim.players.find((q) => q.id === sim.pass?.to) : undefined;
+  const revisedPassing = (sim.contactPhysicsRevision ?? 0) >= 3;
+  const passingTarget = sim.pass
+    ? sim.players.find(
+        (q) =>
+          q.id === sim.pass?.to && (!revisedPassing || (!q.sentOff && q.side === sim.pass.side)),
+      )
+    : undefined;
 
   // Urgência pelo placar e pelo relógio: quem está perdendo no fim empurra a
   // equipe para a frente; quem está ganhando recua e segura o resultado.
@@ -163,7 +202,7 @@ export function moveOffBall(sim: MatchSim, dt: number) {
   const lateGame = remaining < 15;
   const goalDiff = sim.stats.home.goals - sim.stats.away.goals;
   const currentMinute = sim.minute();
-  const contactRevision2 = sim.contactPhysicsRevision === 2;
+  const contactRevision2 = sim.contactPhysicsRevision !== null;
   const motionPhase = sim.time * 0.4;
   const urgency = (side: Side) => {
     if (!lateGame) return 0;
@@ -192,6 +231,31 @@ export function moveOffBall(sim: MatchSim, dt: number) {
     const attacking = sim.possession === side;
     const defendingWide = !attacking && Math.abs(bz) > FIELD_Z * 0.7;
     const surge = !attacking && sim.pressSurge[side] > 0;
+    const scoreDifference = side === "home" ? goalDiff : -goalDiff;
+    const coordinated = setup.tacticalAiRevision === 3 && setup.cpu !== false;
+    const defense =
+      coordinated && !attacking && holder && holder.side !== side
+        ? planDefensiveShape(
+            sim.players,
+            side,
+            holder,
+            setup.tactics.pressing,
+            currentMinute,
+            scoreDifference,
+          )
+        : undefined;
+    const attack =
+      coordinated && attacking && holder?.side === side
+        ? planAttackingShape(
+            sim.players,
+            side,
+            holder,
+            bx,
+            currentMinute,
+            scoreDifference,
+            setup.tactics.width,
+          )
+        : undefined;
     return {
       setup,
       dir: sim.attackDir(side),
@@ -203,7 +267,9 @@ export function moveOffBall(sim: MatchSim, dt: number) {
         : -6 + setup.tactics.pressing * 7 + (surge ? 7 : 0),
       shift: sim.mentalityShift(side),
       urgency: urgency(side),
-      scoreDifference: side === "home" ? goalDiff : -goalDiff,
+      scoreDifference,
+      defense,
+      attack,
     };
   };
   const contexts = { home: sideContext("home"), away: sideContext("away") };
@@ -221,6 +287,8 @@ export function moveOffBall(sim: MatchSim, dt: number) {
       shift,
       urgency: push,
       scoreDifference,
+      defense,
+      attack,
     } = contexts[p.side];
 
     let tx = p.slotX * FIELD_X * 0.9 + shift + bx * 0.22 + pressLine * dir;
@@ -289,15 +357,17 @@ export function moveOffBall(sim: MatchSim, dt: number) {
         // Historical matches keep their exact legacy behavior (pressing is 0..2).
         // The v2 opponent opts into a deterministic, bounded coordinated trap.
         const trap =
-          setup.tacticalAiRevision === 2
-            ? coordinatedOffsideTrap({
-                pressing: setup.tactics.pressing,
-                ballX: bx,
-                defenderLineX: line,
-                attackDirection: dir > 0 ? 1 : -1,
-                minute: currentMinute,
-                scoreDifference,
-              })
+          (setup.tacticalAiRevision ?? 0) >= 2
+            ? defense && !defense.underPressure
+              ? 0
+              : coordinatedOffsideTrap({
+                  pressing: setup.tactics.pressing,
+                  ballX: bx,
+                  defenderLineX: line,
+                  attackDirection: dir > 0 ? 1 : -1,
+                  minute: currentMinute,
+                  scoreDifference,
+                })
             : sim.rulesRevision === 2 && setup.tactics.pressing === 2 && Math.abs(bx - line) > 14
               ? dir * 3.5
               : 0;
@@ -315,7 +385,7 @@ export function moveOffBall(sim: MatchSim, dt: number) {
         }
         if (markZ !== null) tz = tz * 0.55 + markZ * 0.45;
       }
-      if (Math.hypot(bx - p.x, bz - p.z) < 18) {
+      if (!defense && Math.hypot(bx - p.x, bz - p.z) < 18) {
         const pull = p.pos === "DF" ? 0.35 : 0.6;
         tx += (bx - tx) * pull;
         tz += (bz - tz) * pull;
@@ -323,7 +393,12 @@ export function moveOffBall(sim: MatchSim, dt: number) {
       }
       // perdendo no fim: a equipe inteira sobe para pressionar
       tx += push * 7 * dir;
-      if (setup.tacticalAiRevision === 2) {
+      if (defense) {
+        const target = defendAsUnit(p, defense, tx, tz);
+        tx = target.x;
+        tz = target.z;
+        sprint = target.sprint;
+      } else if ((setup.tacticalAiRevision ?? 0) >= 2) {
         const cover = coordinatedDefensiveCover({
           ballZ: bz,
           targetZ: tz,
@@ -368,7 +443,12 @@ export function moveOffBall(sim: MatchSim, dt: number) {
         } else if (ahead > 6) {
           tx -= dir * 3.5; // apoio de recuo atrás da linha da bola
         }
-      } else if (p.pos === "DF" && Math.abs(p.slotZ) > 0.5 && ahead > -4) {
+      } else if (
+        p.pos === "DF" &&
+        Math.abs(p.slotZ) > 0.5 &&
+        ahead > -4 &&
+        (!attack || (attack.canOverlap && attack.flank * p.slotZ > 0))
+      ) {
         // sobreposição do lateral pela linha de fundo
         tx += dir * 12;
         tz += Math.sign(p.slotZ) * 3.5;
@@ -376,7 +456,12 @@ export function moveOffBall(sim: MatchSim, dt: number) {
       }
       tz += Math.sin(motionPhase + p.number) * 0.9;
       tx += push * 5 * dir;
-      if (setup.tacticalAiRevision === 2 && holder && p.pos !== "GK") {
+      if (attack) {
+        const target = attackAsUnit(p, attack, tx, tz, sprint);
+        tx = target.x;
+        tz = target.z;
+        sprint = target.sprint;
+      } else if ((setup.tacticalAiRevision ?? 0) >= 2 && holder && p.pos !== "GK") {
         const run = coordinatedSupportRun({
           holderX: holder.x,
           holderZ: holder.z,

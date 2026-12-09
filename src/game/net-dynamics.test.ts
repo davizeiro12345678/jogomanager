@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { NetDynamics, rearNetImpact } from "./net-dynamics";
 import { BallResponse } from "./ball-response";
 
@@ -50,6 +50,45 @@ describe("tied goal cloth", () => {
       expect(rearNetImpact(ball, ball, side, 52.5)).toBeNull();
       expect(rearNetImpact(before, { ...ball, height: 5 }, side, 52.5)).toBeNull();
       expect(rearNetImpact(before, { ...ball, x: side * 70 }, side, 52.5)).toBeNull();
+    }
+  });
+});
+
+describe("net cloth wind invariance", () => {
+  it("produces equivalent wind motion at 30 and 120 render frames per second", () => {
+    const coarse = new NetDynamics(18, 10, true);
+    const fine = new NetDynamics(18, 10, true);
+    coarse.impact(0.37, 0.44, 22);
+    fine.impact(0.37, 0.44, 22);
+    for (let frame = 0; frame < 150; frame++) coarse.step(1 / 30, (frame + 1) / 30, 0.9);
+    for (let frame = 0; frame < 600; frame++) fine.step(1 / 120, (frame + 1) / 120, 0.9);
+    let maxDifference = 0;
+    for (let index = 0; index < coarse.displacement.length; index++)
+      maxDifference = Math.max(
+        maxDifference,
+        Math.abs(coarse.displacement[index]! - fine.displacement[index]!),
+      );
+    expect(maxDifference).toBeLessThan(0.00001);
+  });
+});
+
+describe("net wind performance safeguards", () => {
+  it("evaluates the time-dependent trigonometric phase once per update, not once per vertex", () => {
+    const net = new NetDynamics(28, 16);
+    const sin = vi.spyOn(Math, "sin");
+    const cos = vi.spyOn(Math, "cos");
+    try {
+      net.impact(0.5, 0.5, 25);
+      net.step(1 / 60, 1.8, 0.4);
+      expect(sin.mock.calls.length).toBeLessThanOrEqual(2);
+      expect(cos.mock.calls.length).toBeLessThanOrEqual(2);
+      // Cloth still moves in nonzero wind, with both fixed edge rows anchored.
+      expect(net.displacement.some((value) => value !== 0)).toBe(true);
+      expect(net.displacement[0]).toBe(0);
+      expect(net.displacement[net.cols]).toBe(0);
+    } finally {
+      sin.mockRestore();
+      cos.mockRestore();
     }
   });
 });

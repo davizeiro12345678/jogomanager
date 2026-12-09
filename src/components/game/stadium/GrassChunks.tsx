@@ -4,6 +4,9 @@ import * as THREE from "three";
 import { FIELD_X, FIELD_Z } from "@/game/sim";
 import { censusRef } from "@/game/scene-census";
 import { grassBladeGeometry } from "@/game/grass-blade";
+import { selectGrassChunkContacts } from "@/game/grass-chunk-contacts";
+import type { createGrassBladeMaterial } from "@/game/grass-material";
+import type { SimView } from "@/game/sim-contracts";
 import { markNearestGrassChunks } from "@/game/grass-chunk-visibility";
 import { buildGrassInstanceBuffers, type GrassInstanceBuffers } from "@/game/grass-instance-data";
 import { acquirePresentationLanes } from "@/game/presentation-lanes";
@@ -14,12 +17,18 @@ const WIDTH = (FIELD_X * 2 + 10) / COLS,
   DEPTH = (FIELD_Z * 2 + 10) / ROWS;
 /** Bounded 24 chunks with real bounds. Far grass stays in the PBR surface. */
 export function GrassChunks({
+  sim,
+  uniforms,
+  webgl2,
   material,
   density,
   capacityDensity = density,
   pressure = 0,
   maxVisibleChunks = COLS * ROWS,
 }: {
+  sim: SimView;
+  uniforms: ReturnType<typeof createGrassBladeMaterial>["uniforms"];
+  webgl2: boolean;
   material: THREE.Material;
   density: number;
   /** Tier capacity stays fixed while adaptive pressure changes visible count. */
@@ -51,6 +60,25 @@ export function GrassChunks({
         z: -FIELD_Z - 5 + (Math.floor(i / COLS) + 0.5) * DEPTH,
       })),
     [],
+  );
+  // Shader uniforms belong to the shared material. R3F calls onBeforeRender
+  // immediately before each visible chunk draw, so the array contains only
+  // players whose contact circles can reach a blade in that chunk.
+  // This replaces 22 shader tests per vertex with a bounded local broadphase
+  // without removing any physically possible 0.56 m trample interactions.
+  const uploadContacts = useMemo(
+    () =>
+      chunks.map(({ x, z }) => () => {
+        uniforms.uPlayerCount.value = selectGrassChunkContacts(
+          sim.players,
+          x,
+          z,
+          WIDTH / 2,
+          DEPTH / 2,
+          uniforms.uPlayers.value,
+        );
+      }),
+    [chunks, sim, uniforms],
   );
   const activeChunks = useMemo(() => new Uint8Array(chunks.length), [chunks]);
   const closestIndices = useMemo(() => new Int32Array(chunks.length), [chunks]);
@@ -146,7 +174,18 @@ export function GrassChunks({
   }, [chunks, count, invalidate]);
   useEffect(() => () => geometry.dispose(), [geometry]);
   const elapsed = useRef(1);
+  const anyVisible = useRef(false);
   useFrame(({ camera }, dt) => {
+    const heightLimit = anyVisible.current ? 21 : 19;
+    if (density <= 0 || camera.position.y >= heightLimit) {
+      if (anyVisible.current) {
+        refs.current.forEach((mesh) => {
+          if (mesh) mesh.visible = false;
+        });
+        anyVisible.current = false;
+      }
+      return;
+    }
     elapsed.current += dt;
     if (elapsed.current < 0.2) return;
     elapsed.current = 0;
@@ -161,16 +200,17 @@ export function GrassChunks({
       closestDistances,
       distancesByChunk,
     );
+    let nextVisible = false;
     refs.current.forEach((mesh, index) => {
       if (!mesh) return;
       const distance = distancesByChunk[index]!;
       const previous = mesh.visible;
-      const lowCamera = camera.position.y < 19;
-      mesh.visible =
-        activeChunks[index] === 1 && density > 0 && lowCamera && distance < (previous ? 32 : 27);
+      mesh.visible = activeChunks[index] === 1 && distance < (previous ? 32 : 27);
+      nextVisible ||= mesh.visible;
       mesh.count =
         distance < 14 ? visibleCount : Math.round(visibleCount * (pressure >= 2 ? 0.18 : 0.34));
     });
+    anyVisible.current = nextVisible;
   });
   return (
     <group dispose={null} ref={censusRef("grass")}>
@@ -179,6 +219,7 @@ export function GrassChunks({
           key={index}
           ref={meshRefs[index]!}
           args={[geometry, material, count]}
+          {...(webgl2 ? { onBeforeRender: uploadContacts[index]! } : {})}
           visible={false}
         />
       ))}

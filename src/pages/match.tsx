@@ -1,3 +1,4 @@
+import "@/components/game/match-interface.css";
 import { playGoalAnthem } from "@/game/goal-anthem";
 
 import { Link, useNavigate } from "@tanstack/react-router";
@@ -175,12 +176,12 @@ export function MatchPage() {
   const fixture = nextFixture(career);
   if (!fixture) {
     return (
-      <div className="flex min-h-dvh flex-col items-center justify-center gap-3">
+      <main className="flex min-h-dvh flex-col items-center justify-center gap-3">
         <p>Temporada concluída.</p>
         <Link to="/league" className="text-primary underline">
           Ver tabela
         </Link>
-      </div>
+      </main>
     );
   }
 
@@ -530,9 +531,16 @@ function LiveMatch({
     controllerRef.current?.skip();
   }, []);
 
+  const halfHeldRef = useRef(halfHeld);
+  useEffect(() => {
+    halfHeldRef.current = halfHeld;
+  }, [halfHeld]);
+
   // Atalhos de teclado
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
+      if (introActive || ceremonyActive || e.defaultPrevented) return;
+      if (halfHeldRef.current) return;
       if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
       if (
         e.target instanceof HTMLElement &&
@@ -555,7 +563,7 @@ function LiveMatch({
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [camera, chooseCamera, skip]);
+  }, [camera, chooseCamera, skip, introActive, ceremonyActive]);
 
   function finish() {
     const perf = sim
@@ -573,28 +581,37 @@ function LiveMatch({
         injuryWeeks: r.injuryWeeks,
       }));
     setAdvancing(true);
-    void advanceRoundAsync(career, { hg: snap.hg, ag: snap.ag }, perf).then((next) => {
-      const before = new Set(career.achievements ?? []);
-      const unlocked = (next.achievements ?? []).filter((id) => !before.has(id));
-      if (unlocked.length > 0) {
-        void import("@/game/achievements")
-          .then(({ achievementById }) => {
-            for (const id of unlocked) {
-              const achievement = achievementById(id);
-              if (achievement) toast.success(`Conquista desbloqueada: ${achievement.title}`);
-            }
-          })
-          .catch((error: unknown) =>
-            reportSilent("match.achievement-notice", error, {
-              classification: "degradation",
-              feature: "achievements",
-            }),
-          );
-      }
-      update(next);
-      setAdvancing(false);
-      navigate({ to: "/club" });
-    });
+    void advanceRoundAsync(career, { hg: snap.hg, ag: snap.ag }, perf)
+      .then((next) => {
+        const before = new Set(career.achievements ?? []);
+        const unlocked = (next.achievements ?? []).filter((id) => !before.has(id));
+        if (unlocked.length > 0) {
+          void import("@/game/achievements")
+            .then(({ achievementById }) => {
+              for (const id of unlocked) {
+                const achievement = achievementById(id);
+                if (achievement) toast.success(`Conquista desbloqueada: ${achievement.title}`);
+              }
+            })
+            .catch((error: unknown) =>
+              reportSilent("match.achievement-notice", error, {
+                classification: "degradation",
+                feature: "achievements",
+              }),
+            );
+        }
+        update(next);
+        navigate({ to: "/club" });
+      })
+      .catch((error: unknown) => {
+        toast.error("Não foi possível concluir a rodada. Tente novamente.");
+        reportSilent("match.advance", error, {
+          classification: "degradation",
+          feature: "match-report",
+          phase: "advance",
+        });
+      })
+      .finally(() => setAdvancing(false));
   }
 
   function setMentality(v: number) {
@@ -631,7 +648,7 @@ function LiveMatch({
 
   if (lineupError)
     return (
-      <div className="flex min-h-dvh flex-col items-center justify-center gap-4 p-6 text-center">
+      <main className="flex min-h-dvh flex-col items-center justify-center gap-4 p-6 text-center">
         <h1 className="font-display text-2xl">Partida bloqueada</h1>
         <p role="alert" className="max-w-lg text-muted-foreground">
           {lineupError}
@@ -639,11 +656,11 @@ function LiveMatch({
         <Link to="/squad" className="text-primary underline">
           Corrigir escalação
         </Link>
-      </div>
+      </main>
     );
 
   return (
-    <div className="match-interface relative h-[100dvh] w-full overflow-hidden bg-[#070b12]">
+    <main className="match-interface relative h-[100dvh] w-full overflow-hidden bg-[#070b12]">
       {introActive || ceremonyActive ? (
         <div className="absolute inset-0 bg-[#070b12]" aria-hidden="true" />
       ) : (
@@ -704,7 +721,7 @@ function LiveMatch({
             trophies={career.trophies.length}
             narrate
             cinematic
-            onDone={() => setIntroStep((s) => s + 1)}
+            onDone={() => setIntroStep((s) => (s === introStep ? s + 1 : s))}
             sequenceActions={
               <>
                 <button
@@ -921,7 +938,7 @@ function LiveMatch({
               onClick={() => setSpeed(s)}
               aria-label={`Velocidade ${s}x`}
               aria-pressed={speed === s}
-              className={`w-9 rounded-lg py-1.5 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+              className={`min-w-11 rounded-lg py-1.5 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
                 speed === s
                   ? "bg-white/25 text-white"
                   : "bg-white/10 text-white/70 hover:bg-white/20"
@@ -934,14 +951,15 @@ function LiveMatch({
           <button
             onClick={() => setNarrating((v) => !v)}
             aria-label={t(narrating ? "narration.off" : "narration.on")}
-            className={`grid w-9 place-items-center rounded-lg py-1.5 ${narrating ? "bg-primary/30 text-primary" : "bg-white/10 text-white/60"}`}
+            aria-pressed={narrating}
+            className={`grid min-w-11 place-items-center rounded-lg py-1.5 ${narrating ? "bg-primary/30 text-primary" : "bg-white/10 text-white/60"}`}
           >
             {narrating ? <Volume2 size={13} /> : <VolumeX size={13} />}
           </button>
           <button
             onClick={skip}
             aria-label="Pular partida"
-            className="grid w-9 place-items-center rounded-lg bg-white/10 py-1.5 text-white/80"
+            className="grid min-w-11 place-items-center rounded-lg bg-white/10 py-1.5 text-white/80"
           >
             <FastForward size={14} />
           </button>
@@ -1091,6 +1109,6 @@ function LiveMatch({
           />
         </Suspense>
       ) : null}
-    </div>
+    </main>
   );
 }

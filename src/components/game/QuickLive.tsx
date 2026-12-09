@@ -24,16 +24,20 @@ import { MatchScoreLine } from "@/features/match/MatchScoreLine";
 import { Stadium3D, type CameraMode, type Quality } from "@/components/game/Stadium3D";
 import { detectQuality } from "@/game/device";
 import type { NarrationEvent } from "@/game/narrator";
+import { type RefereeWhistle, refereeWhistlePattern } from "@/game/referee-whistle";
+import { unreadMatchEvents } from "@/game/match-event-cursor";
 import { useMatchNarration } from "@/hooks/useMatchNarration";
 import { NarrationSettings } from "@/components/accessibility/NarrationSettings";
 import { ShortcutsDialog } from "./ShortcutsDialog";
 import { aiTactics, buildTeamSetup, type Difficulty } from "@/game/quickMatch";
-import { WorkerMatchView, type MatchRuntime } from "@/game/live-match";
+import { WorkerMatchView } from "@/game/live-match";
 import { createLiveMatchController, type LiveMatchController } from "@/game/simWorkerClient";
 import { safeClub } from "@/game/squad";
 import { CAMERA_OPTIONS } from "@/game/camera-modes";
 import { useT } from "@/i18n/provider";
-import "./career-interface.css";
+import { quickMatchEventCopy } from "@/i18n/quick-match-events";
+import type { MatchEventLog } from "@/game/types";
+import "./match-interface.css";
 
 interface Snap {
   minute: number;
@@ -42,11 +46,12 @@ interface Snap {
   hShots: number;
   aShots: number;
   poss: [number, number];
-  events: { type: string; text: string; minute: number }[];
+  events: MatchEventLog[];
+  eventSeq: number;
   finished: boolean;
 }
 
-function snapshot(sim: MatchRuntime): Snap {
+function snapshot(sim: WorkerMatchView): Snap {
   const started = sim.stats.home.possessionTicks + sim.stats.away.possessionTicks > 30;
   const [ph, pa] = started ? sim.possessionPct() : ([50, 50] as [number, number]);
   return {
@@ -56,7 +61,8 @@ function snapshot(sim: MatchRuntime): Snap {
     hShots: sim.stats.home.shots,
     aShots: sim.stats.away.shots,
     poss: [ph, pa],
-    events: sim.events.slice(-12).map((e) => ({ type: e.type, text: e.text, minute: e.minute })),
+    events: sim.events.slice(-12),
+    eventSeq: sim.eventSeq,
     finished: sim.finished,
   };
 }
@@ -66,12 +72,14 @@ export default function QuickLive({
   oppId,
   difficulty,
   seed,
+  whistle,
   onExit,
 }: {
   myId: string;
   oppId: string;
   difficulty: Difficulty;
   seed: string;
+  whistle?: RefereeWhistle | null;
   onExit: () => void;
 }) {
   const setups = useMemo(() => {
@@ -80,14 +88,15 @@ export default function QuickLive({
       home: buildTeamSetup(myId),
       // Activate v2 only for newly started CPU quick-match opponents.
       // Old replay/career simulations remain on the historical ruleset.
-      away: buildTeamSetup(oppId, "4-4-2", ai.mentality, ai.pressing, { tacticalAiRevision: 2 }),
+      away: buildTeamSetup(oppId, "4-4-2", ai.mentality, ai.pressing, { tacticalAiRevision: 3 }),
       seed,
       rulesRevision: 2 as const,
+      contactPhysicsRevision: 8 as const,
     };
   }, [myId, oppId, difficulty, seed]);
   const sim = useMemo(() => new WorkerMatchView(setups.home, setups.away), [setups]);
 
-  const { t } = useT();
+  const { t, lang } = useT();
   const [quality] = useState<Quality>(() => {
     // `?q=baixa|media|alta` força o nível gráfico (testes, suporte e aparelhos fracos)
     if (typeof window !== "undefined") {
@@ -107,12 +116,23 @@ export default function QuickLive({
   const paused = pausedManually || overlayPausesMatch;
   const { narrating, setNarrating, caption, narratorRef } = useMatchNarration(sim, paused);
   const toolsTrigger = useRef<HTMLButtonElement>(null);
+  const eventFeedClose = useRef<HTMLButtonElement>(null);
+  // Opening the feed hides the Tools button that had focus. Move focus to
+  // the new panel so keyboard and screen-reader users do not fall back to body.
+  useLayoutEffect(() => {
+    if (showEvents) eventFeedClose.current?.focus({ preventScroll: true });
+  }, [showEvents]);
   const matchHeading = useRef<HTMLHeadingElement>(null);
   useLayoutEffect(() => {
     window.scrollTo({ top: 0, behavior: "instant" });
     matchHeading.current?.focus({ preventScroll: true });
   }, []);
   const [snap, setSnap] = useState<Snap>(() => snapshot(sim));
+  const [renderReadyView, setRenderReadyView] = useState<WorkerMatchView | null>(null);
+  const [runtimeWarning, setRuntimeWarning] = useState<{
+    view: WorkerMatchView;
+    message: string;
+  } | null>(null);
   const controllerRef = useRef<LiveMatchController | null>(null);
 
   const speedRef = useRef(speed);
@@ -120,16 +140,28 @@ export default function QuickLive({
   const pausedRef = useRef(paused);
   pausedRef.current = paused;
   const cursorRef = useRef(0);
+  const whistleCursor = useRef(0);
+  useEffect(() => {
+    whistleCursor.current = 0;
+  }, [sim]);
+  useEffect(() => {
+    const fresh = unreadMatchEvents(sim.events, sim.eventSeq, whistleCursor.current);
+    whistleCursor.current = Math.max(whistleCursor.current, sim.eventSeq);
+    if (!whistle || document.hidden) return;
+    // Avoid overlapping whistles if a batch contains several referee decisions.
+    const cue = [...fresh].reverse().find((e) => refereeWhistlePattern(e.type).length);
+    if (cue) whistle.play(cue.type);
+  }, [snap, sim, whistle]);
 
   useEffect(() => {
-    cursorRef.current = sim.events.length;
+    cursorRef.current = sim.eventSeq;
   }, [sim]);
 
   useEffect(() => {
     const n = narratorRef.current;
     if (!n) return;
-    const fresh = sim.events.slice(cursorRef.current);
-    cursorRef.current = sim.events.length;
+    const fresh = unreadMatchEvents(sim.events, sim.eventSeq, cursorRef.current);
+    cursorRef.current = Math.max(cursorRef.current, sim.eventSeq);
     for (const e of fresh) {
       const ev: NarrationEvent | null =
         e.type === "red"
@@ -176,11 +208,13 @@ export default function QuickLive({
     const controller = createLiveMatchController({
       ...setups,
       view: sim,
+      onFirstFrame: setRenderReadyView,
       onSnapshot: (view) => setSnap(snapshot(view)),
       onFinished: (view) => {
         setSnap(snapshot(view));
         setDone(true);
       },
+      onError: (message) => setRuntimeWarning({ view: sim, message }),
     });
     controllerRef.current = controller;
     const onVisibility = () => controller.pause(document.hidden || pausedRef.current);
@@ -230,6 +264,7 @@ export default function QuickLive({
   }, [overlayPausesMatch, setNarrating, showEvents, showTools]);
 
   const skip = useCallback(() => {
+    setShowTools(false);
     controllerRef.current?.skip();
   }, []);
 
@@ -239,15 +274,22 @@ export default function QuickLive({
   return (
     <div className="match-interface quick-match">
       <div className="match-quick-stage">
-        <Suspense fallback={<MatchLoading />}>
-          <Stadium3D
-            sim={sim}
-            mode={camera}
-            quality={quality}
-            paused={paused || done}
-            measurementKey={`quick:r${setups.rulesRevision ?? 1}:${setups.seed}:${setups.home.clubId}:${setups.away.clubId}`}
-          />
-        </Suspense>
+        {/* Give the simulation its first frame before starting the renderer's
+            WebGL, shader compilation and optional crowd/turf workers. */}
+        {renderReadyView !== sim ? (
+          <MatchLoading />
+        ) : (
+          <Suspense fallback={<MatchLoading />}>
+            <Stadium3D
+              sim={sim}
+              mode={camera}
+              quality={quality}
+              paused={paused || done}
+              showStartupOverlay
+              measurementKey={`quick:r${setups.rulesRevision ?? 1}:${setups.seed}:${setups.home.clubId}:${setups.away.clubId}`}
+            />
+          </Suspense>
+        )}
       </div>
       <button
         type="button"
@@ -261,7 +303,7 @@ export default function QuickLive({
         {paused ? t("match.paused") : ""}
       </p>
       <h1 ref={matchHeading} tabIndex={-1} className="sr-only">
-        Partida rápida: {home.name} x {away.name}
+        {t("quick.title")}: {home.name} x {away.name}
       </h1>
 
       <div className="match-quick-score-wrap">
@@ -294,6 +336,11 @@ export default function QuickLive({
               {t("match.possession")} {snap.poss[1]}%
             </span>
           </div>
+          {runtimeWarning?.view === sim ? (
+            <p role="alert" className="match-quick-runtime-warning">
+              {runtimeWarning.message}
+            </p>
+          ) : null}
         </div>
       </div>
 
@@ -302,6 +349,7 @@ export default function QuickLive({
           <div className="match-quick-tools-heading">
             <strong>{t("match.events")}</strong>
             <button
+              ref={eventFeedClose}
               type="button"
               aria-label={t("common.close")}
               onClick={() => {
@@ -315,15 +363,36 @@ export default function QuickLive({
           {snap.events.length === 0 ? (
             <p className="p-2 text-white/80">{t("match.eventsEmpty")}</p>
           ) : null}
-          {[...snap.events].reverse().map((e, i) => (
-            <p
-              key={`${e.minute}-${i}`}
-              className={`mb-1 flex gap-2 ${e.type === "goal" ? "font-display text-sm text-primary" : ""}`}
-            >
-              <span className="w-8 shrink-0 tabular-nums text-white/45">{e.minute}'</span>
-              <span>{e.text}</span>
-            </p>
-          ))}
+          {[...snap.events].reverse().map((event, index) => {
+            const team = event.side === "neutral" ? null : event.side === "home" ? home : away;
+            const copy = quickMatchEventCopy(lang, event.type);
+            return (
+              <div
+                key={snap.eventSeq - index}
+                className={`match-quick-event ${event.type === "goal" ? "font-display text-primary" : ""}`}
+              >
+                <span className="w-8 shrink-0 tabular-nums text-white/45">{event.minute}'</span>
+                {lang.startsWith("pt") ? (
+                  <span lang="pt-BR">{event.text}</span>
+                ) : (
+                  <details>
+                    <summary>
+                      <bdi lang={copy.lang}>{copy.label}</bdi>
+                      {team && (
+                        <>
+                          {" "}
+                          · <bdi>{team.short}</bdi>
+                        </>
+                      )}
+                    </summary>
+                    <p lang="pt-BR" dir="ltr">
+                      {event.text}
+                    </p>
+                  </details>
+                )}
+              </div>
+            );
+          })}
         </div>
       ) : null}
 
@@ -382,7 +451,6 @@ export default function QuickLive({
           className="match-quick-more"
           onClick={() => {
             setShowTools((open) => !open);
-            setShowEvents(false);
           }}
         >
           <MoreHorizontal size={21} aria-hidden="true" />
@@ -452,7 +520,14 @@ export default function QuickLive({
       </div>
 
       {done ? (
-        <MatchReport sim={sim} homeId={myId} awayId={oppId} mySide="home" onFinish={onExit} />
+        <MatchReport
+          sim={sim}
+          homeId={myId}
+          awayId={oppId}
+          mySide="home"
+          mode="quick"
+          onFinish={onExit}
+        />
       ) : null}
     </div>
   );

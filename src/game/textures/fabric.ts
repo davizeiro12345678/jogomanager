@@ -10,7 +10,7 @@
 
 import * as THREE from "three";
 
-const cache = new Map<string, THREE.CanvasTexture | null>();
+const cache = new Map<string, THREE.Texture | null>();
 let latexNormal: THREE.DataTexture | undefined;
 let shortsNormal: THREE.DataTexture | undefined;
 const garmentMaps = new Map<string, THREE.DataTexture>();
@@ -109,25 +109,57 @@ export function gloveLatexNormal(): THREE.DataTexture {
   return latexNormal;
 }
 
-export function hairFiberColor(color: string): THREE.CanvasTexture | null {
-  const texture = make(`hair-color:${color}`, 256, 1, (ctx, size) => {
-    ctx.fillStyle = color;
-    ctx.fillRect(0, 0, size, size);
-    for (let strand = 0; strand < size * 2; strand++) {
-      const x = strand * 0.5;
-      ctx.strokeStyle = strand % 5 === 0 ? "rgba(255,245,224,0.07)" : "rgba(0,0,0,0.12)";
-      ctx.lineWidth = 0.55;
-      ctx.beginPath();
-      for (let y = 0; y <= size; y += 4) {
-        const px = x + Math.sin((y / size) * Math.PI * 2 + strand * 0.37) * 1.4;
-        if (y === 0) ctx.moveTo(px, y);
-        else ctx.lineTo(px, y);
+function makeDataTexture(
+  key: string,
+  size: number,
+  repeat: number,
+  colorSpace: THREE.ColorSpace,
+  fill: (data: Uint8Array, size: number) => void,
+): THREE.DataTexture {
+  const hit = cache.get(key);
+  if (hit instanceof THREE.DataTexture) return hit;
+  const data = new Uint8Array(size * size * 4);
+  fill(data, size);
+  const texture = new THREE.DataTexture(data, size, size);
+  texture.name = key;
+  texture.colorSpace = colorSpace;
+  texture.wrapS = THREE.RepeatWrapping;
+  texture.wrapT = THREE.RepeatWrapping;
+  texture.repeat.set(repeat, repeat);
+  texture.magFilter = THREE.LinearFilter;
+  texture.minFilter = THREE.LinearMipmapLinearFilter;
+  texture.generateMipmaps = true;
+  texture.anisotropy = 4;
+  texture.needsUpdate = true;
+  cache.set(key, texture);
+  return texture;
+}
+
+export function hairFiberColor(color: string): THREE.DataTexture {
+  return makeDataTexture(`hair-color:${color}`, 128, 1, THREE.SRGBColorSpace, (data, size) => {
+    const rgb = { r: 1, g: 1, b: 1 };
+    new THREE.Color(color).getRGB(rgb, THREE.SRGBColorSpace);
+    const br = rgb.r * 255;
+    const bg = rgb.g * 255;
+    const bb = rgb.b * 255;
+    const tau = (Math.PI * 2) / size;
+    for (let y = 0; y < size; y++) {
+      const wave = Math.sin(y * tau * 2);
+      for (let x = 0; x < size; x++) {
+        const strand = Math.sin(x * tau * 38 + wave * 1.4);
+        const shimmer = Math.cos(x * tau * 17 - y * tau * 3);
+        const delta = strand * 0.085 + shimmer * 0.04;
+        const i = (y * size + x) * 4;
+        data[i] = Math.max(0, Math.min(255, Math.round(br * (1 + delta) + (delta > 0 ? 5 : 0))));
+        data[i + 1] = Math.max(
+          0,
+          Math.min(255, Math.round(bg * (1 + delta) + (delta > 0 ? 4 : 0))),
+        );
+        data[i + 2] = Math.max(0, Math.min(255, Math.round(bb * (1 + delta * 0.85))));
+        data[i + 3] = 255;
       }
-      ctx.stroke();
     }
   });
-  if (texture) texture.colorSpace = THREE.SRGBColorSpace;
-  return texture;
 }
 
 export function hairlineMask(): THREE.CanvasTexture | null {
@@ -148,65 +180,92 @@ export function hairlineMask(): THREE.CanvasTexture | null {
   return texture;
 }
 
-export function beardFiberMask(stubble = false): THREE.CanvasTexture | null {
-  return make(`beard-fiber-mask:${stubble}`, 256, 1, (ctx, size) => {
-    ctx.fillStyle = stubble ? "#303030" : "#b9b9b9";
-    ctx.fillRect(0, 0, size, size);
-    let state = 173;
-    const random = () => {
-      state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
-      return state / 4294967296;
-    };
-    // Short, irregular whiskers avoid the regular hatch of the old mask.
-    for (let strand = 0; strand < 12000; strand++) {
-      const x = random() * size,
-        y = random() * size;
-      const length = stubble ? 0.4 + random() * 0.9 : 0.8 + random() * 2.1;
-      const grey = Math.round(180 + random() * 75);
-      ctx.strokeStyle = `rgb(${grey},${grey},${grey})`;
-      ctx.lineWidth = 0.35 + random() * 0.3;
-      ctx.beginPath();
-      ctx.moveTo(x, y);
-      ctx.lineTo(x + (random() - 0.5) * 1.7, y + length);
-      ctx.stroke();
-    }
-    const data = ctx.getImageData(0, 0, size, size);
-    for (let y = 0; y < size; y++)
-      for (let x = 0; x < size; x++) {
-        const v = y / (size - 1);
-        const edge = 0.008 + 0.012 * (0.5 + 0.5 * Math.sin(x * 1.7));
-        const fade =
-          THREE.MathUtils.smoothstep(v, edge, 0.12) *
-          (1 - THREE.MathUtils.smoothstep(v, 0.89, 1 - edge));
-        const i = (y * size + x) * 4;
-        data.data[i] = data.data[i + 1] = data.data[i + 2] = data.data[i]! * fade;
+export function beardFiberMask(stubble = false): THREE.DataTexture {
+  return makeDataTexture(
+    `beard-fiber-mask:${stubble}`,
+    128,
+    1,
+    THREE.NoColorSpace,
+    (data, size) => {
+      const base = stubble ? 48 : 185;
+      for (let i = 0; i < data.length; i += 4) {
+        data[i] = data[i + 1] = data[i + 2] = base;
+        data[i + 3] = 255;
       }
-    ctx.putImageData(data, 0, 0);
-  });
+      let state = 173;
+      const random = () => {
+        state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+        return state / 4294967296;
+      };
+      const whiskerCount = stubble ? 1400 : 2000;
+      for (let w = 0; w < whiskerCount; w++) {
+        const x0 = Math.floor(random() * size);
+        const y0 = Math.floor(random() * size);
+        const len = stubble ? 1 : 2 + Math.floor(random() * 2);
+        const dx = random() < 0.35 ? (random() < 0.5 ? -1 : 1) : 0;
+        const grey = Math.round(180 + random() * 75);
+        for (let step = 0; step < len; step++) {
+          const px = (x0 + (step > 0 ? dx : 0) + size) % size;
+          const py = Math.min(size - 1, y0 + step);
+          const idx = (py * size + px) * 4;
+          data[idx] = data[idx + 1] = data[idx + 2] = grey;
+        }
+      }
+      for (let y = 0; y < size; y++) {
+        const v = y / (size - 1);
+        for (let x = 0; x < size; x++) {
+          const edge = 0.008 + 0.012 * (0.5 + 0.5 * Math.sin(x * 2 * 1.7));
+          const fade =
+            THREE.MathUtils.smoothstep(v, edge, 0.12) *
+            (1 - THREE.MathUtils.smoothstep(v, 0.89, 1 - edge));
+          const i = (y * size + x) * 4;
+          const shaded = Math.round(data[i]! * fade);
+          data[i] = data[i + 1] = data[i + 2] = shaded;
+        }
+      }
+    },
+  );
 }
 
-export function beardFiberColor(color: string): THREE.CanvasTexture | null {
-  const texture = make(`beard-color:${color}`, 256, 1, (ctx, size) => {
-    ctx.fillStyle = color;
-    ctx.fillRect(0, 0, size, size);
+export function beardFiberColor(color: string): THREE.DataTexture {
+  return makeDataTexture(`beard-color:${color}`, 128, 1, THREE.SRGBColorSpace, (data, size) => {
+    const rgb = { r: 1, g: 1, b: 1 };
+    new THREE.Color(color).getRGB(rgb, THREE.SRGBColorSpace);
+    const br = Math.round(rgb.r * 255);
+    const bg = Math.round(rgb.g * 255);
+    const bb = Math.round(rgb.b * 255);
+    for (let i = 0; i < data.length; i += 4) {
+      data[i] = br;
+      data[i + 1] = bg;
+      data[i + 2] = bb;
+      data[i + 3] = 255;
+    }
     let state = 0x91e10;
     const random = () => {
       state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
       return state / 4294967296;
     };
-    for (let i = 0; i < 9000; i++) {
-      const x = random() * size,
-        y = random() * size;
-      ctx.strokeStyle = i % 3 === 0 ? "rgba(240,218,191,0.13)" : "rgba(3,5,4,0.22)";
-      ctx.lineWidth = 0.6;
-      ctx.beginPath();
-      ctx.moveTo(x, y);
-      ctx.lineTo(x + (x / size - 0.5) * 2, y + 1.5 + random() * 2);
-      ctx.stroke();
+    for (let w = 0; w < 1600; w++) {
+      const x0 = Math.floor(random() * size);
+      const y0 = Math.floor(random() * size);
+      const len = 2 + Math.floor(random() * 2);
+      const highlight = w % 3 === 0;
+      for (let step = 0; step < len; step++) {
+        const px = x0;
+        const py = Math.min(size - 1, y0 + step);
+        const idx = (py * size + px) * 4;
+        if (highlight) {
+          data[idx] = Math.round(br * 0.87 + 240 * 0.13);
+          data[idx + 1] = Math.round(bg * 0.87 + 218 * 0.13);
+          data[idx + 2] = Math.round(bb * 0.87 + 191 * 0.13);
+        } else {
+          data[idx] = Math.round(br * 0.78 + 3 * 0.22);
+          data[idx + 1] = Math.round(bg * 0.78 + 5 * 0.22);
+          data[idx + 2] = Math.round(bb * 0.78 + 4 * 0.22);
+        }
+      }
     }
   });
-  if (texture) texture.colorSpace = THREE.SRGBColorSpace;
-  return texture;
 }
 
 /** A shared radial iris atlas, with a dark limbal edge and fine fibres. */
@@ -268,7 +327,7 @@ function make(
   draw: (ctx: CanvasRenderingContext2D, size: number) => void,
 ): THREE.CanvasTexture | null {
   const hit = cache.get(key);
-  if (hit !== undefined) return hit;
+  if (hit !== undefined) return hit as THREE.CanvasTexture | null;
   if (typeof document === "undefined") {
     cache.set(key, null);
     return null;

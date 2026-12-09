@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import * as THREE from "three";
 import { createWeatherDrops } from "../components/game/stadium/stadium-cosmetics";
 import {
+  createWeatherParticleGeometry,
   initializeWeatherInstanceMatrices,
   writeWeatherInstancePosition,
 } from "./weather-instance-data";
@@ -44,4 +45,24 @@ describe("weather shared-orientation transforms", () => {
     }
     expect(drop).toEqual(before);
   });
+});
+
+it.each([true, false])("packs deterministic static GPU weather attributes for rain=%s", (rain) => {
+  const drops = createWeatherDrops("gpu-weather", 12);
+  const geometry = createWeatherParticleGeometry(drops, rain);
+  const starts = geometry.getAttribute("weatherStart");
+  const motion = geometry.getAttribute("weatherMotion");
+  expect(starts).toBeInstanceOf(THREE.InstancedBufferAttribute);
+  expect(motion).toBeInstanceOf(THREE.InstancedBufferAttribute);
+  expect(geometry.instanceCount).toBe(0);
+  expect(geometry.index?.count).toBe(rain ? 6 : 15);
+  expect(starts.count).toBe(drops.length);
+  expect(motion.count).toBe(drops.length);
+  drops.forEach(({ x, y, z, s, p }, index) => {
+    expect([starts.getX(index), starts.getY(index), starts.getZ(index)]).toEqual(
+      [x, y, z].map(Math.fround),
+    );
+    expect([motion.getX(index), motion.getY(index)]).toEqual([s, p].map(Math.fround));
+  });
+  geometry.dispose();
 });

@@ -4,12 +4,16 @@ import { MOW_PATTERNS, type MowPattern } from "../src/components/game/stadium/te
 import type { QualityPref } from "../src/game/visual-settings";
 import type { MatchRulesRevision } from "../src/game/match-execution-contract";
 
-/** The benchmark always compares scene profiles at this physical render size. */
+/** The ordinary benchmark compares scene profiles at this fixed render size. */
 export const GRAPHICS_BENCHMARK_VIEWPORT = {
   width: 1280,
   height: 720,
   dpr: 1,
 } as const;
+
+// Isolated visual-evidence case only. This keeps the historical comparison
+// at 864×486 after the benchmark began explicitly requesting its DPR.
+const MOBILE_BASIC_EVIDENCE_VIEWPORT = { width: 960, height: 540, dpr: 0.9 } as const;
 
 export type BenchmarkQuality = Exclude<QualityPref, "auto">;
 
@@ -27,7 +31,7 @@ export interface GraphicsBenchmarkScenario {
 /**
  * Fixed scene presets make each class of benchmark repeatable. Query parameters
  * can override the seed, quality, camera and match look without changing the
- * physical render target, so results remain comparable.
+ * default target. The visual evidence workflow also uses a named mobile target.
  */
 export const GRAPHICS_BENCHMARK_SCENARIOS = {
   baseline: {
@@ -98,7 +102,7 @@ export interface GraphicsBenchmarkMetadata {
     awayClubId: "pal";
     label: "Flamengo x Palmeiras";
   };
-  viewport: typeof GRAPHICS_BENCHMARK_VIEWPORT;
+  viewport: typeof GRAPHICS_BENCHMARK_VIEWPORT | typeof MOBILE_BASIC_EVIDENCE_VIEWPORT;
   requested: {
     scenario: string | null;
     seed: string | null;
@@ -189,7 +193,10 @@ export function resolveGraphicsBenchmark(search: string): GraphicsBenchmarkMetad
       awayClubId: "pal",
       label: "Flamengo x Palmeiras",
     },
-    viewport: GRAPHICS_BENCHMARK_VIEWPORT,
+    viewport:
+      params.get("captureViewport") === "mobile-basic"
+        ? MOBILE_BASIC_EVIDENCE_VIEWPORT
+        : GRAPHICS_BENCHMARK_VIEWPORT,
     requested: {
       scenario: params.get("scenario"),
       seed: params.get("seed"),

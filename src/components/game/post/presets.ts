@@ -21,13 +21,12 @@ export type PostPreset = {
   grain: number;
   aberration: number;
   dof: number; // 0 = sem foco seletivo
-  tilt: number;
 };
 
 const BASE: Record<PostMoment, PostPreset> = {
   match: {
     bloom: 0.14,
-    bloomThreshold: 0.92,
+    bloomThreshold: 1.04,
     saturation: 0.045,
     hue: 0,
     brightness: 0.008,
@@ -36,11 +35,10 @@ const BASE: Record<PostMoment, PostPreset> = {
     grain: 0.008,
     aberration: 0.0002,
     dof: 0,
-    tilt: 0,
   },
   replay: {
     bloom: 0.26,
-    bloomThreshold: 0.87,
+    bloomThreshold: 0.99,
     saturation: 0.14,
     hue: 0.002,
     brightness: -0.012,
@@ -49,11 +47,10 @@ const BASE: Record<PostMoment, PostPreset> = {
     grain: 0.022,
     aberration: 0.00035,
     dof: 1.4,
-    tilt: 0,
   },
   drama: {
-    bloom: 0.36,
-    bloomThreshold: 0.82,
+    bloom: 0.34,
+    bloomThreshold: 0.96,
     saturation: 0.18,
     hue: 0.008,
     brightness: -0.018,
@@ -62,15 +59,20 @@ const BASE: Record<PostMoment, PostPreset> = {
     grain: 0.03,
     aberration: 0.00065,
     dof: 2.2,
-    tilt: 0,
   },
 };
 
 /** Correção de cor por horário: manhã fria, entardecer quente, noite contrastada. */
 const TIME_TINT: Record<PostTime, Partial<PostPreset>> = {
   dia: { saturation: 0.01, brightness: 0.008, contrast: 0.008 },
-  entardecer: { saturation: 0.055, hue: 0.01, contrast: 0.022 },
-  noite: { saturation: -0.012, brightness: -0.012, contrast: 0.045, bloom: 0.14 },
+  entardecer: { saturation: 0.055, hue: 0.01, contrast: 0.022, bloomThreshold: 1.0 },
+  noite: {
+    saturation: -0.01,
+    brightness: -0.014,
+    contrast: 0.055,
+    bloom: 0.06,
+    bloomThreshold: 1.02,
+  },
 };
 
 /** Preset final combinando momento, horário e nível de qualidade. */
@@ -85,6 +87,12 @@ export function postPreset(
   const p: PostPreset = {
     ...base,
     bloom: base.bloom + (tint.bloom ?? 0),
+    bloomThreshold:
+      tint.bloomThreshold !== undefined
+        ? moment === "match"
+          ? tint.bloomThreshold
+          : Math.min(base.bloomThreshold, tint.bloomThreshold)
+        : base.bloomThreshold,
     saturation: base.saturation + (tint.saturation ?? 0),
     hue: base.hue + (tint.hue ?? 0),
     brightness: base.brightness + (tint.brightness ?? 0),
@@ -96,7 +104,6 @@ export function postPreset(
     p.grain *= 0.4;
     p.aberration *= 0.4;
     p.dof = 0;
-    p.tilt = 0;
     p.vignette *= 0.85;
   }
   const amount = Math.max(0.2, Math.min(1.4, intensity));
@@ -108,6 +115,5 @@ export function postPreset(
   p.grain *= amount;
   p.aberration *= amount;
   p.dof *= amount;
-  p.tilt *= amount;
   return p;
 }

@@ -11,6 +11,7 @@ import {
   quadraticDragDeceleration,
   settlesOnTurf,
   shotProfile,
+  tackleDeflection,
   sweptBallPlayerContact,
 } from "./match-physics-extras";
 
@@ -20,6 +21,25 @@ describe("match physics extras", () => {
     expect(shotProfile("chip").loft).toBeGreaterThan(1);
     expect(shotProfile("shotPlaced").spin).toBeGreaterThan(shotProfile("shot").spin);
   });
+  it("keeps authored shot profiles immutable between deterministic match simulations", () => {
+    const profile = shotProfile("shotPower");
+    expect(Object.isFrozen(profile)).toBe(true);
+    expect(() => Object.assign(profile, { power: 999 })).toThrow();
+    expect(shotProfile("shotPower").power).toBeCloseTo(1.12);
+  });
+
+  it("sanitizes invalid tackle inputs before applying the release impulse", () => {
+    expect(tackleDeflection(0, 0, NaN, 1, false)).toEqual({
+      vx: 3.2,
+      vz: 0,
+      vy: 0.3,
+      beforeTrap: 0.12,
+    });
+    const nonFinite = tackleDeflection(NaN, Infinity, -Infinity, NaN, true);
+    expect(Object.values(nonFinite).every(Number.isFinite)).toBe(true);
+    expect(tackleDeflection(0, 0, -30, -1, true).vx).toBeCloseTo(-5.2);
+  });
+
   it("tired legs strike weaker", () => {
     expect(fatigueStrikeFactor(80)).toBe(1);
     expect(fatigueStrikeFactor(12)).toBeCloseTo(0.8796, 3);

@@ -1,7 +1,10 @@
 import * as THREE from "three";
+import { shadeClouds } from "./cloud-field";
+import { matchLighting } from "@/game/match-lighting";
+import { OwnedTextureCache } from "@/game/owned-texture-cache";
 
 /**
- * Céu do estádio: degradê por horário + nuvens desenhadas com blobs suaves,
+ * Céu do estádio: espalhamento por horário, bancos de nuvens em camadas,
  * estrelas à noite e um brilho de sol/lua. Cada horário é gerado uma vez e
  * fica em cache — nada é redesenhado por quadro.
  */
@@ -20,90 +23,57 @@ function rng(seed: number) {
 }
 
 const STOPS: Record<SkyTime, [string, string, string]> = {
-  dia: ["#2f78c8", "#8cc0ea", "#dcefff"],
-  entardecer: ["#1b2a49", "#7a5570", "#ffb277"],
-  noite: ["#01030a", "#070d1a", "#152238"],
+  dia: ["#255fa1", "#5d99cc", "#cfe3ee"],
+  entardecer: ["#192746", "#8d5872", "#f6b26f"],
+  noite: ["#01030b", "#060d1c", "#13223b"],
 };
 
-const CLOUD: Record<SkyTime, { light: string; dark: string; alpha: number; count: number }> = {
-  dia: { light: "rgba(255,255,255,0.95)", dark: "rgba(176,192,210,0.85)", alpha: 0.9, count: 26 },
-  entardecer: {
-    light: "rgba(255,214,186,0.92)",
-    dark: "rgba(112,86,104,0.8)",
-    alpha: 0.85,
-    count: 22,
-  },
-  noite: { light: "rgba(120,134,158,0.5)", dark: "rgba(20,28,44,0.7)", alpha: 0.5, count: 16 },
+const OVERCAST_STOPS: typeof STOPS = {
+  dia: ["#526473", "#8897a0", "#c4ced2"],
+  entardecer: ["#353e4e", "#686274", "#a8989c"],
+  noite: ["#060e18", "#0e1a27", "#243344"],
 };
 
-/** Um cúmulo: vários círculos sobrepostos com base achatada e topo iluminado. */
-function drawCloud(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  scale: number,
-  rand: () => number,
-  time: SkyTime,
-) {
-  const { light, dark, alpha } = CLOUD[time];
-  const puffs = 7 + Math.floor(rand() * 7);
-  ctx.save();
-  ctx.globalAlpha = alpha * (0.6 + rand() * 0.4);
-  // Soft edges: hard-edged circles read as giant lens bokeh instead of clouds.
+const CLOUD_LIGHT = {
+  dia: [252, 249, 239],
+  entardecer: [255, 202, 159],
+  noite: [105, 122, 143],
+} as const;
+const CLOUD_SHADOW = {
+  dia: [143, 164, 186],
+  entardecer: [93, 92, 121],
+  noite: [17, 26, 42],
+} as const;
 
-  // base sombreada
-  ctx.fillStyle = dark;
-  for (let i = 0; i < puffs; i++) {
-    const px = x + (i - puffs / 2) * scale * 0.5 + rand() * scale * 0.3;
-    const py = y + rand() * scale * 0.18;
-    const r = scale * (0.32 + rand() * 0.4);
-    puff(ctx, px, py, r, ctx.fillStyle as string);
-  }
-  // topo iluminado
-  ctx.fillStyle = light;
-  for (let i = 0; i < puffs; i++) {
-    const px = x + (i - puffs / 2) * scale * 0.48 + rand() * scale * 0.25;
-    const py = y - scale * (0.12 + rand() * 0.22);
-    const r = scale * (0.26 + rand() * 0.34);
-    puff(ctx, px, py, r, ctx.fillStyle as string);
-  }
-  ctx.restore();
-}
-
-/** Radial-gradient puff: soft edges on every browser (ctx.filter is missing on Safari). */
-function puff(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, color: string) {
-  const g = ctx.createRadialGradient(x, y, 0, x, y, r);
-  g.addColorStop(0, color);
-  g.addColorStop(0.55, color);
-  g.addColorStop(1, "rgba(0,0,0,0)");
-  ctx.save();
-  ctx.globalAlpha *= 0.85;
-  ctx.fillStyle = g;
-  ctx.fillRect(x - r, y - r, r * 2, r * 2);
-  ctx.restore();
-}
-
-function build(time: SkyTime, w = 1024, h = 512) {
+function build(time: SkyTime, overcast: boolean, w = 1024, h = 512) {
   if (typeof document === "undefined") return null;
   const c = document.createElement("canvas");
   c.width = w;
   c.height = h;
   const ctx = c.getContext("2d");
   if (!ctx) return null;
-  const rand = rng(time === "dia" ? 0x51a1 : time === "entardecer" ? 0x51a2 : 0x51a3);
+  const clearSeed = time === "dia" ? 0x51a1 : time === "entardecer" ? 0x51a2 : 0x51a3;
+  const rand = rng(overcast ? clearSeed ^ 0xe4bf92 : clearSeed);
 
-  const [top, mid, low] = STOPS[time];
+  const [top, mid, low] = (overcast ? OVERCAST_STOPS : STOPS)[time];
   const g = ctx.createLinearGradient(0, 0, 0, h);
   g.addColorStop(0, top);
-  g.addColorStop(0.55, mid);
+  g.addColorStop(0.24, mid);
+  if (time === "entardecer" && !overcast) {
+    g.addColorStop(0.4, "#c97468");
+    g.addColorStop(0.5, low);
+  } else {
+    g.addColorStop(0.38, mid);
+    g.addColorStop(0.5, low);
+  }
   g.addColorStop(1, low);
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, w, h);
 
   // estrelas (mais visíveis à noite, algumas no entardecer)
-  const stars = time === "noite" ? 900 : time === "entardecer" ? 160 : 0;
+  const stars = overcast ? 0 : time === "noite" ? 900 : time === "entardecer" ? 160 : 0;
   for (let i = 0; i < stars; i++) {
-    const y = rand() * h * 0.55;
+    const y = rand() * h * 0.46;
     const a = (0.25 + rand() * 0.75) * (1 - y / (h * 0.7));
     ctx.fillStyle = `rgba(255,255,255,${a.toFixed(3)})`;
     const r = (rand() > 0.96 ? 1.8 : 0.9) * (h / 1024);
@@ -113,41 +83,96 @@ function build(time: SkyTime, w = 1024, h = 512) {
   }
 
   // sol / lua com halo
-  const sx = w * 0.72;
-  const sy = time === "dia" ? h * 0.22 : time === "entardecer" ? h * 0.52 : h * 0.2;
-  const halo = ctx.createRadialGradient(sx, sy, 0, sx, sy, h * (time === "noite" ? 0.16 : 0.3));
-  if (time === "dia") {
-    halo.addColorStop(0, "rgba(255,252,235,0.95)");
-    halo.addColorStop(0.12, "rgba(255,248,214,0.5)");
-  } else if (time === "entardecer") {
-    halo.addColorStop(0, "rgba(255,197,128,0.98)");
-    halo.addColorStop(0.14, "rgba(255,150,90,0.5)");
-  } else {
-    halo.addColorStop(0, "rgba(226,232,244,0.85)");
-    halo.addColorStop(0.1, "rgba(160,180,214,0.28)");
+  if (!overcast) {
+    // Mirrored SphereGeometry: its inside-facing U increases from world +X
+    // toward +Z, and canvas Y=0 starts at +Y. Bake the glow where the actual
+    // directional light comes from so sky, highlights and shadows agree.
+    const [x, y, z] = matchLighting(time, "seco", false).keyPosition;
+    const azimuth = Math.atan2(z, x) / (2 * Math.PI);
+    const sx = ((azimuth + 1) % 1) * w;
+    const sy = (Math.atan2(Math.hypot(x, z), y) / Math.PI) * h;
+    const radius = h * (time === "noite" ? 0.135 : time === "dia" ? 0.21 : 0.265);
+    const paintHalo = (cx: number) => {
+      const halo = ctx.createRadialGradient(cx, sy, 0, cx, sy, radius);
+      if (time === "dia") {
+        halo.addColorStop(0, "rgba(255,252,235,0.95)");
+        halo.addColorStop(0.12, "rgba(255,248,214,0.5)");
+      } else if (time === "entardecer") {
+        halo.addColorStop(0, "rgba(255,197,128,0.98)");
+        halo.addColorStop(0.14, "rgba(255,150,90,0.5)");
+      } else {
+        halo.addColorStop(0, "rgba(226,232,244,0.85)");
+        halo.addColorStop(0.1, "rgba(160,180,214,0.28)");
+      }
+      halo.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = halo;
+      ctx.fillRect(cx - radius, sy - radius, 2 * radius, 2 * radius);
+    };
+    paintHalo(sx);
+    if (sx - radius < 0) paintHalo(sx + w);
+    if (sx + radius > w) paintHalo(sx - w);
   }
-  halo.addColorStop(1, "rgba(0,0,0,0)");
-  ctx.fillStyle = halo;
-  ctx.fillRect(0, 0, w, h);
 
-  // camadas de nuvens: altas e finas no topo, cúmulos perto do horizonte
-  const { count } = CLOUD[time];
-  for (let i = 0; i < count; i++) {
-    const x = rand() * w;
-    const y = h * (0.12 + rand() * 0.5);
-    const scale = h * (0.04 + rand() * 0.1) * (1 + (y / h) * 0.8);
-    drawCloud(ctx, x, y, scale, rand, time);
-    // repete perto da borda para a textura fechar sem emenda visível
-    if (x < scale * 3) drawCloud(ctx, x + w, y, scale, rand, time);
-    if (x > w - scale * 3) drawCloud(ctx, x - w, y, scale, rand, time);
+  // One baked sky draw across both backends. Bake at a modest resolution
+  // and duplicate edge texels before filtering the cylindrical seam.
+  const clouds = document.createElement("canvas");
+  const cw = 256;
+  const ch = 64;
+  clouds.width = cw + 2;
+  clouds.height = ch;
+  const cloudCtx = clouds.getContext("2d");
+  if (cloudCtx) {
+    const [lx, , lz] = matchLighting(time, "seco", false).keyPosition;
+    const rgb = shadeClouds(
+      cw,
+      ch,
+      overcast,
+      Math.atan2(lz, lx) / (2 * Math.PI),
+      CLOUD_LIGHT[time],
+      CLOUD_SHADOW[time],
+    );
+    const layer = cloudCtx.createImageData(cw + 2, ch);
+    for (let y = 0; y < ch; y++) {
+      const row = y * cw * 4;
+      const dst = y * (cw + 2) * 4;
+      layer.data.set(rgb.subarray(row, row + cw * 4), dst + 4);
+      layer.data.set(rgb.subarray(row + (cw - 1) * 4, row + cw * 4), dst);
+      layer.data.set(rgb.subarray(row, row + 4), dst + (cw + 1) * 4);
+    }
+    cloudCtx.putImageData(layer, 0, 0);
+    ctx.drawImage(clouds, -(w / cw), 0, w + (2 * w) / cw, h * 0.56);
+  }
+
+  // Subtle stadium floodlight skyglow band on night skies
+  if (time === "noite") {
+    const uplight = ctx.createLinearGradient(0, h * 0.36, 0, h * 0.56);
+    uplight.addColorStop(0, "rgba(0,0,0,0)");
+    uplight.addColorStop(0.55, overcast ? "rgba(42,74,104,0.26)" : "rgba(46,84,132,0.22)");
+    uplight.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = uplight;
+    ctx.fillRect(0, h * 0.36, w, h * 0.2);
   }
 
   // névoa no horizonte
-  const haze = ctx.createLinearGradient(0, h * 0.62, 0, h);
+  const haze = ctx.createLinearGradient(0, h * 0.39, 0, h);
   haze.addColorStop(0, "rgba(0,0,0,0)");
-  haze.addColorStop(1, time === "noite" ? "rgba(12,18,30,0.85)" : "rgba(226,236,246,0.55)");
+  if (time === "entardecer" && !overcast) {
+    haze.addColorStop(0.28, "rgba(244,162,108,0.22)");
+    haze.addColorStop(1, "rgba(60,58,76,0.78)");
+  } else {
+    haze.addColorStop(
+      1,
+      time === "noite"
+        ? overcast
+          ? "rgba(7,16,26,0.92)"
+          : "rgba(5,10,20,0.92)"
+        : overcast
+          ? "rgba(180,191,194,0.5)"
+          : "rgba(213,229,243,0.38)",
+    );
+  }
   ctx.fillStyle = haze;
-  ctx.fillRect(0, h * 0.62, w, h * 0.38);
+  ctx.fillRect(0, h * 0.39, w, h * 0.61);
 
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -157,9 +182,13 @@ function build(time: SkyTime, w = 1024, h = 512) {
   return tex;
 }
 
-const cache = new Map<SkyTime, THREE.Texture | null>();
+const cache = new OwnedTextureCache<string>(3);
 
-export function skyTexture(time: SkyTime) {
-  if (!cache.has(time)) cache.set(time, build(time));
-  return cache.get(time) ?? null;
+export function skyTexture(time: SkyTime, overcast = false) {
+  if (typeof document === "undefined") return null;
+  return cache.get(`${time}:${overcast}`, () => build(time, overcast));
+}
+
+export function retainSkyTexture(texture: THREE.Texture | null) {
+  return cache.retain(texture);
 }

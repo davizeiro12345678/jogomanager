@@ -1,9 +1,13 @@
 import { crowdBackdropRing } from "@/game/crowd-backdrop-geometry";
+import { acquirePresentationLanes } from "@/game/presentation-lanes";
+import { CROWD_ATLAS_WIDTH, CROWD_ATLAS_HEIGHT, paintCrowdAtlas } from "@/game/crowd-atlas";
+import { createStadiumTifoGeometry, stadiumTifoLayout } from "@/game/stadium-tifo-geometry";
 import type { SimView } from "@/game/sim-contracts";
 import { FIELD_X, FIELD_Z } from "@/game/sim-rules";
-import { useFrame } from "@react-three/fiber";
+import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
+import { StaticBatch } from "./StaticBatch";
 import { bannerTexture, mosaicTexture } from "./textures/tifo";
 
 /**
@@ -19,45 +23,51 @@ export function Banners({ color, alt, rings }: { color: string; alt: string; rin
     [color, alt],
   );
   const mosaic = useMemo(() => mosaicTexture(color, alt), [color, alt]);
-  const top = 2.0 + rings * 1.45;
+  const tifo = useMemo(() => stadiumTifoLayout(rings, FIELD_X, FIELD_Z), [rings]);
+  const tifoGeometry = useMemo(() => createStadiumTifoGeometry(tifo), [tifo]);
+  useEffect(() => () => tifoGeometry.dispose(), [tifoGeometry]);
 
   return (
     <group>
       {/* faixas presas na grade da primeira fila */}
-      {banners.map((t, i) =>
-        t ? (
-          <mesh key={`b${i}`} position={[(i - 1.5) * 26, 2.2, -(FIELD_Z + 6.4)]}>
-            <planeGeometry args={[18, 2.2]} />
-            <meshStandardMaterial map={t} roughness={0.92} side={THREE.DoubleSide} />
-          </mesh>
-        ) : null,
-      )}
-      {banners.map((t, i) =>
-        t ? (
-          <mesh
-            key={`bb${i}`}
-            position={[(i - 1.5) * 26, 2.2, FIELD_Z + 6.4]}
-            rotation={[0, Math.PI, 0]}
-          >
-            <planeGeometry args={[18, 2.2]} />
-            <meshStandardMaterial map={t} roughness={0.92} side={THREE.DoubleSide} />
-          </mesh>
-        ) : null,
-      )}
+      <StaticBatch immutable signature={`banners:${color}:${alt}`}>
+        {banners.map((t, i) =>
+          t ? (
+            <mesh key={`b${i}`} position={[(i - 1.5) * 26, 2.2, -(FIELD_Z + 6.4)]}>
+              <planeGeometry args={[18, 2.2]} />
+              <meshStandardMaterial map={t} roughness={0.92} side={THREE.DoubleSide} />
+            </mesh>
+          ) : null,
+        )}
+        {banners.map((t, i) =>
+          t ? (
+            <mesh
+              key={`bb${i}`}
+              position={[(i - 1.5) * 26, 2.2, FIELD_Z + 6.4]}
+              rotation={[0, Math.PI, 0]}
+            >
+              <planeGeometry args={[18, 2.2]} />
+              <meshStandardMaterial map={t} roughness={0.92} side={THREE.DoubleSide} />
+            </mesh>
+          ) : null,
+        )}
+      </StaticBatch>
       {/* mosaico atrás de cada gol, ocupando a altura do anel */}
       {mosaic
         ? [-1, 1].map((x) => (
             <mesh
               key={`m${x}`}
-              position={[x * (FIELD_X + 11), top * 0.55 + 2, 0]}
+              geometry={tifoGeometry}
+              position={[x * tifo.centerX, tifo.centerY, 0]}
               rotation={[0, x > 0 ? -Math.PI / 2 : Math.PI / 2, 0]}
             >
-              <planeGeometry args={[FIELD_Z * 1.6, Math.max(6, top * 0.7)]} />
               <meshStandardMaterial
                 map={mosaic}
                 roughness={0.95}
                 transparent
-                opacity={0.85}
+                alphaTest={0.28}
+                opacity={0.92}
+                depthWrite={false}
                 side={THREE.DoubleSide}
                 forceSinglePass
               />
@@ -73,86 +83,17 @@ export function Banners({ color, alt, rings }: { color: string; alt: string; rin
  * físicos e espectadores próximos 3D; esta camada resolve o detalhe que o
  * olho lê à distância em só quatro superfícies, sem milhares de meshes.
  */
-function crowdBackdropTexture(homeColor: string, awayColor: string, occupancy: number) {
+function crowdBackdropTexture() {
   if (typeof document === "undefined") return null;
   const canvas = document.createElement("canvas");
-  canvas.width = 1024;
-  canvas.height = 320;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return null;
-
-  const neutral = ["#d6dbe0", "#55708c", "#d1b36e", "#80909e", "#adbac4"];
-  let seed = 0x9e3779b9;
-  const random = () => {
-    seed = (Math.imul(seed, 1664525) + 1013904223) | 0;
-    return (seed >>> 0) / 4294967296;
-  };
-  const rows = 20;
-  const columns = 86;
-  for (let row = 0; row < rows; row++) {
-    const y = 5 + row * 16 + random() * 2;
-    for (let col = 0; col < columns; col++) {
-      if (random() > occupancy || col % 29 < 2) continue;
-      const x = 3 + col * 12 + random() * 2;
-      const sector = col / columns;
-      const shirt =
-        sector < 0.3
-          ? homeColor
-          : sector > 0.82
-            ? awayColor
-            : neutral[(row * 3 + col) % neutral.length]!;
-      const height = 7 + random() * 5;
-      const shoulder = 7 + random() * 2;
-      // Shoulder slope, neck, arms and occlusion replace the rectangular
-      // shirt grid while retaining the same atlas and four background draws.
-      ctx.fillStyle = shirt;
-      ctx.beginPath();
-      ctx.moveTo(x + 2, y + 6);
-      ctx.lineTo(x - 0.5, y + 8);
-      ctx.lineTo(x + 0.7, y + height + 5);
-      ctx.lineTo(x + shoulder, y + height + 5);
-      ctx.lineTo(x + shoulder + 1, y + 8);
-      ctx.lineTo(x + shoulder - 1, y + 6);
-      ctx.closePath();
-      ctx.fill();
-      ctx.fillStyle = "rgba(0,0,0,0.20)";
-      ctx.fillRect(x + 1, y + height + 2, shoulder - 1, 3);
-      ctx.fillStyle = "rgba(255,245,225,0.12)";
-      ctx.fillRect(x + 1.2, y + 7, shoulder - 1, 1);
-      ctx.fillStyle = ["#f0c9a5", "#d79d70", "#9b603a", "#70401f"][Math.floor(random() * 4)]!;
-      ctx.fillRect(x + 3.2, y + 4.8, 2.6, 2);
-      ctx.beginPath();
-      ctx.ellipse(x + 4.5, y + 3.5, 2.7 + random() * 0.5, 3.3, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = ["#29231f", "#44342c", "#1d2023", "#77716a"][Math.floor(random() * 4)]!;
-      ctx.beginPath();
-      ctx.ellipse(x + 4.5, y + 2, 3, 1.8, 0, Math.PI, Math.PI * 2);
-      ctx.fill();
-      if ((row + col) % 7 === 0) {
-        ctx.strokeStyle = shirt;
-        ctx.lineWidth = 1.6;
-        ctx.beginPath();
-        ctx.moveTo(x, y + 8);
-        ctx.lineTo(x - 2, y + 2);
-        ctx.lineTo(x - 1, y - 2);
-        ctx.stroke();
-      }
-      // cabeças, braços e bandeiras não ficam regulares como um grid de UI
-      if (random() > 0.91) {
-        ctx.fillStyle = shirt;
-        ctx.fillRect(x - 1, y - 6 - random() * 12, 1.5, 11 + random() * 8);
-        ctx.fillRect(x, y - 6 - random() * 12, 9, 5);
-      }
-    }
-  }
+  canvas.width = CROWD_ATLAS_WIDTH;
+  canvas.height = CROWD_ATLAS_HEIGHT;
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.minFilter = THREE.LinearMipmapLinearFilter;
   texture.magFilter = THREE.LinearFilter;
-  // Cada lateral usa uma proporção diferente. Os UVs dos painéis repetem a
-  // mesma textura sem duplicá-la, então a silhueta permanece humana em vez de
-  // virar uma faixa horizontal quando ocupa uma arquibancada longa.
-  texture.wrapS = THREE.RepeatWrapping;
+  // Open runs of seats and a few irregular aisles, with no repeated panels.
+  texture.wrapS = THREE.ClampToEdgeWrapping;
   texture.anisotropy = 8;
   return texture;
 }
@@ -162,29 +103,118 @@ export function CrowdBackdrop({
   awayColor,
   rings,
   occupancy = 1,
+  night = false,
 }: {
   homeColor: string;
   awayColor: string;
   rings: number;
   occupancy?: number;
+  night?: boolean;
 }) {
-  const texture = useMemo(
-    () => crowdBackdropTexture(homeColor, awayColor, occupancy),
-    [homeColor, awayColor, occupancy],
-  );
+  const texture = useMemo(() => crowdBackdropTexture(), []);
   const geometry = useMemo(() => crowdBackdropRing(rings), [rings]);
+  const invalidate = useThree((state) => state.invalidate);
   useEffect(() => () => texture?.dispose(), [texture]);
+  useEffect(() => {
+    if (!texture) return;
+    const canvas = texture.image as HTMLCanvasElement;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    const input = { homeColor, awayColor, occupancy };
+    const abort = new AbortController();
+    let worker: Worker | undefined;
+    let release: (() => void) | null = null;
+    let timeout: ReturnType<typeof setTimeout> | undefined;
+    let frame: number | undefined;
+    const stopWorker = () => {
+      clearTimeout(timeout);
+      if (worker) {
+        worker.onmessage = null;
+        worker.onerror = null;
+        worker.onmessageerror = null;
+        worker.terminate();
+        worker = undefined;
+      }
+      release?.();
+      release = null;
+    };
+    const ready = () => {
+      texture.needsUpdate = true;
+      invalidate();
+    };
+    const fallback = () => {
+      stopWorker();
+      if (abort.signal.aborted || frame !== undefined) return;
+      // On older browsers, let the first scene paint before the optional atlas.
+      frame = requestAnimationFrame(() => {
+        frame = requestAnimationFrame(() => {
+          frame = undefined;
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+          paintCrowdAtlas(ctx, input);
+          ready();
+        });
+      });
+    };
+    if (typeof Worker === "undefined" || typeof OffscreenCanvas === "undefined") {
+      fallback();
+    } else {
+      void acquirePresentationLanes(1, abort.signal).then((lane) => {
+        if (abort.signal.aborted) {
+          lane?.();
+          return;
+        }
+        release = lane;
+        if (!lane) {
+          fallback();
+          return;
+        }
+        try {
+          worker = new Worker(new URL("../../../game/crowd-atlas.worker.ts", import.meta.url), {
+            type: "module",
+          });
+          worker.onmessage = ({ data }: MessageEvent<ImageBitmap | null>) => {
+            if (!data) {
+              fallback();
+              return;
+            }
+            try {
+              ctx.clearRect(0, 0, canvas.width, canvas.height);
+              ctx.drawImage(data, 0, 0);
+              ready();
+            } catch {
+              fallback();
+            } finally {
+              data.close();
+              stopWorker();
+            }
+          };
+          worker.onerror = fallback;
+          worker.onmessageerror = fallback;
+          timeout = setTimeout(fallback, 5000);
+          worker.postMessage(input);
+        } catch {
+          fallback();
+        }
+      });
+    }
+    return () => {
+      abort.abort();
+      stopWorker();
+      if (frame !== undefined) cancelAnimationFrame(frame);
+    };
+  }, [awayColor, homeColor, invalidate, occupancy, texture]);
   useEffect(() => () => geometry.dispose(), [geometry]);
   if (!texture) return null;
   return (
     <group renderOrder={1}>
       <mesh geometry={geometry}>
-        <meshBasicMaterial
+        <meshLambertMaterial
           map={texture}
+          color={night ? "#b0c0d4" : "#ffffff"}
           transparent
           opacity={1}
           depthWrite={false}
-          toneMapped={false}
+          toneMapped
           side={THREE.DoubleSide}
           forceSinglePass
         />
@@ -253,6 +283,7 @@ export function CrowdFlags({
       metalness: 0,
       vertexColors: true,
     });
+    value.customProgramCacheKey = () => `crowd-flags-v1:${webgl2 ? "wave" : "static"}`;
     if (webgl2)
       value.onBeforeCompile = (shader) => {
         shader.uniforms["uTime"] = uTime.current;
@@ -273,23 +304,25 @@ export function CrowdFlags({
       };
     return value;
   }, [webgl2]);
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    const mesh = ref.current;
+    return () => {
+      mesh?.dispose();
       geometry.dispose();
       material.dispose();
-    },
-    [geometry, material],
-  );
+    };
+  }, [geometry, material, count]);
   useEffect(() => {
     const mesh = ref.current;
     if (!mesh) return;
+    const tmpColor = new THREE.Color();
     flags.forEach((flag, index) => {
       dummy.position.set(...flag.pos);
       dummy.rotation.set(0, flag.rot, 0);
       dummy.scale.set(flag.s, flag.s, 1);
       dummy.updateMatrix();
       mesh.setMatrixAt(index, dummy.matrix);
-      mesh.setColorAt(index, new THREE.Color(flag.c));
+      mesh.setColorAt(index, tmpColor.set(flag.c));
     });
     mesh.count = flags.length;
     mesh.instanceMatrix.needsUpdate = true;

@@ -26,7 +26,7 @@ export function buildTeamSetup(
   formation: FormationKey = "4-3-3",
   mentality = 2,
   pressing = 1,
-  opts?: { cpu?: boolean; morale?: number; tacticalAiRevision?: 2 },
+  opts?: { cpu?: boolean; morale?: number; tacticalAiRevision?: 2 | 3 },
 ): TeamSetup {
   const club = safeClub(clubId);
   const namedSquad = NAMED_SQUADS[clubId];
@@ -61,19 +61,26 @@ export function buildTeamSetup(
     readyTeams.set(clubId, team);
   }
   // Catalog players are flat records. Each match still owns its mutable copy.
-  return {
+  const playersLen = team.players.length;
+  const players = new Array<Player>(playersLen);
+  for (let i = 0; i < playersLen; i += 1) players[i] = { ...team.players[i]! };
+  const benchLen = team.bench.length;
+  const bench = new Array<Player>(benchLen);
+  for (let i = 0; i < benchLen; i += 1) bench[i] = { ...team.bench[i]! };
+  const setup: TeamSetup = {
     clubId,
     name: club.name,
     short: club.short,
     primary: club.primary,
     secondary: club.secondary,
-    players: team.players.map((player) => ({ ...player })),
+    players,
     tactics: { formation, mentality, pressing, width: 1, tempo: 1 },
-    bench: team.bench.map((player) => ({ ...player })),
+    bench,
     morale: opts?.morale ?? team.morale,
     cpu: opts?.cpu ?? true,
-    ...(opts?.tacticalAiRevision === 2 ? { tacticalAiRevision: 2 as const } : {}),
   };
+  if (opts?.tacticalAiRevision !== undefined) setup.tacticalAiRevision = opts.tacticalAiRevision;
+  return setup;
 }
 
 /** A dificuldade muda a postura do adversário controlado pelo computador. */

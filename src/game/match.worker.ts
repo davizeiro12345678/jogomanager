@@ -10,13 +10,14 @@ import type { MatchSim } from "./sim";
 
 import type { RapierVisualPhysics } from "./rapier-ball-visual";
 import { isLiveTelemetryWorker } from "./snapshot-telemetry-flag";
+import { MATCH_WORKER_STARTUP_NAME, markMatchWorkerStartup } from "./match-worker-startup";
 import { visualBallFromCanonical, type VisualBallState } from "./visual-ball";
 import { initializeMatchExecution } from "./match-execution";
 import { LiveSnapshotEncoder } from "./live-transport";
 import { reportSilent } from "../lib/report-silent";
 import { SequentialWorkerQueue } from "./sequential-worker-queue";
 
-const { validMatchCommand } = await import("./match-command-validation");
+import { validMatchCommand } from "./match-command-validation";
 
 let live: MatchSim | null = null;
 let timer: ReturnType<typeof setInterval> | null = null;
@@ -56,11 +57,26 @@ function recoveryState() {
   }
   return { checkpointSeq, ticks: recoveryTicks.map((tick) => [...tick] as [number, number]) };
 }
-const telemetryModule = isLiveTelemetryWorker((self as unknown as { name?: unknown }).name)
-  ? await import("./snapshot-telemetry")
+// Do not suspend module evaluation before onmessage is registered: a browser
+// can dispatch the initial startLive while a top-level await is pending.
+let telemetryModule: typeof import("./snapshot-telemetry") | null = null;
+let snapshotTelemetry: import("./snapshot-telemetry").SnapshotTelemetryTracker | undefined;
+const telemetryReady = isLiveTelemetryWorker((self as unknown as { name?: unknown }).name)
+  ? import("./snapshot-telemetry")
+      .then((module) => {
+        telemetryModule = module;
+        snapshotTelemetry = module.createSnapshotTelemetryTracker();
+      })
+      .catch((error: unknown) => {
+        reportSilent("match-worker", error, {
+          class: "degradation",
+          code: "telemetry-init-failed",
+          phase: "startup",
+        });
+      })
   : null;
-const snapshotTelemetry = telemetryModule?.createSnapshotTelemetryTracker();
 let telemetryMarkCount = 0;
+const startupTrace = (self as unknown as { name?: unknown }).name === MATCH_WORKER_STARTUP_NAME;
 
 function post(message: unknown) {
   if (telemetryModule && snapshotTelemetry && telemetryModule.isLiveSnapshotResponse(message)) {
@@ -233,13 +249,16 @@ async function startLive(message: Extract<LiveWorkerRequest, { type: "startLive"
   // Load the full deterministic simulator only when the worker receives a
   // start command. Lobby/worker bootstrap no longer pays for all football AI,
   // physics and rule modules before it actually needs them.
+  markMatchWorkerStartup(startupTrace, "sim-import-start");
   const { MatchSim } = await import("./sim");
+  markMatchWorkerStartup(startupTrace, "sim-imported");
   live = new MatchSim(message.home, message.away, message.seed, {
     rulesRevision: message.rulesRevision,
     contactPhysicsRevision: message.contactPhysicsRevision,
     knockout: message.knockout,
     weather: message.weather,
   });
+  markMatchWorkerStartup(startupTrace, "sim-constructed");
   paused = false;
   speed = 1;
   sequence = 0;
@@ -251,7 +270,9 @@ async function startLive(message: Extract<LiveWorkerRequest, { type: "startLive"
   checkpointAt = 0;
   recoveryDirty = true;
   recoveryTicks = [];
+  markMatchWorkerStartup(startupTrace, "execution-start");
   await initializeMatchExecution(target);
+  markMatchWorkerStartup(startupTrace, "execution-ready");
   if (target !== live || epoch !== liveEpoch) {
     target.dispose();
     return;
@@ -260,11 +281,15 @@ async function startLive(message: Extract<LiveWorkerRequest, { type: "startLive"
     latestVisualBall = visualBallFromCanonical(target.physicsBallState());
   } else void attachVisualFallback(target, epoch);
   publishSnapshot();
+  markMatchWorkerStartup(startupTrace, "first-snapshot-published");
   ensureTimer();
   post({ id: message.id, ok: true, type: "ready" });
+  markMatchWorkerStartup(startupTrace, "ready-posted");
 }
 
 async function handleMessage(message: LiveWorkerRequest) {
+  if (message.type === "startLive") markMatchWorkerStartup(startupTrace, "start-dequeued");
+  if (telemetryReady) await telemetryReady;
   // Admission can precede execution by optional WASM initialization. Expired
   // controls are refused before changing the match or its recovery journal.
   if ("expiresAt" in message && Date.now() >= message.expiresAt) {
@@ -449,6 +474,7 @@ function admitMessage(message: unknown) {
   }
   // `startLive` aguarda o WASM. A fila evita que pause, velocidade ou troca
   // de atleta ultrapassem essa inicialização e produzam snapshots fora de ordem.
+  if (message.type === "startLive") markMatchWorkerStartup(startupTrace, "start-admitted");
   const accepted = commandQueue.enqueue(
     () => handleMessage(message),
     (error) => {
@@ -478,14 +504,16 @@ function admitMessage(message: unknown) {
  * Worker `message` events expose the sender origin. Only the document that
  * owns this worker may enqueue simulation commands: an event relayed from a
  * foreign origin is dropped before it can mutate match state. Environments
- * without a window origin (tests, workers without location) keep the previous
- * behaviour and are covered by the protocol validation below.
+ * with an empty sender origin (tests, dedicated workers) continue to be
+ * covered by the protocol validation below; non-empty sender origins require a
+ * matching non-empty worker location origin.
  */
 function isTrustedWorkerSender(event: MessageEvent<unknown>): boolean {
+  if (event.isTrusted === false) return false;
   const sender = (event as { origin?: unknown }).origin;
   if (typeof sender !== "string" || sender === "") return true;
   const scope = (self as unknown as { location?: { origin?: unknown } }).location?.origin;
-  return typeof scope !== "string" || scope === "" || sender === scope;
+  return typeof scope === "string" && scope !== "" && sender === scope;
 }
 
 self.onmessage = (event: MessageEvent<unknown>) => {
@@ -495,3 +523,4 @@ self.onmessage = (event: MessageEvent<unknown>) => {
   if (!isTrustedWorkerSender(event)) return;
   admitMessage(event.data);
 };
+markMatchWorkerStartup(startupTrace, "receiver-ready");

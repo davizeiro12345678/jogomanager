@@ -129,7 +129,7 @@ export interface TeamSetup {
   /** lado controlado pela IA (substitui e ajusta a tática sozinha) */
   cpu?: boolean;
   /** Opt-in v2 intelligence; omitted for legacy simulations and saved replays. */
-  tacticalAiRevision?: 2;
+  tacticalAiRevision?: 2 | 3;
 }
 
 export interface MatchStats {
@@ -194,6 +194,8 @@ export interface SimView {
   ball: { x: number; z: number; vx: number; vz: number; holder: string | null; height: number };
   /** Pose opcional produzida pelo adaptador Rapier, usada apenas pelo render. */
   visualBall?: VisualBallState | undefined;
+  /** Presentation-only counter over staged dead-ball cuts in live views. */
+  restartCameraCut?: number;
   possession: Side;
   stats: Record<Side, MatchStats>;
   home: TeamSetup;

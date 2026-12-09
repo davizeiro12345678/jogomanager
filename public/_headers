@@ -1,18 +1,37 @@
 # Cloudflare Workers Static Assets: only responses served by the asset layer.
 # SSR and API responses are protected by src/lib/security-headers.ts.
 # Preserve COOP same-origin-allow-popups for Stripe/OAuth: do not force COEP globally.
+# Keep /og-cover.jpg and /icon-*.png free of same-site CORP so social previews work.
+
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  X-Permitted-Cross-Domain-Policies: none
+  Permissions-Policy: accelerometer=(), bluetooth=(), browsing-topics=(), camera=(), display-capture=(), geolocation=(), gyroscope=(), hid=(), magnetometer=(), microphone=(), midi=(), payment=(self "https://js.stripe.com" "https://checkout.stripe.com"), serial=(), usb=()
 
 /assets/*
   Cross-Origin-Resource-Policy: same-site
-  Permissions-Policy: accelerometer=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(self "https://js.stripe.com"), usb=()
+  Permissions-Policy: accelerometer=(), bluetooth=(), browsing-topics=(), camera=(), display-capture=(), geolocation=(), gyroscope=(), hid=(), magnetometer=(), microphone=(), midi=(), payment=(self "https://js.stripe.com" "https://checkout.stripe.com"), serial=(), usb=()
 
 /_serverFn/assets/*
   Cross-Origin-Resource-Policy: same-site
-  Permissions-Policy: accelerometer=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(self "https://js.stripe.com"), usb=()
+  Permissions-Policy: accelerometer=(), bluetooth=(), browsing-topics=(), camera=(), display-capture=(), geolocation=(), gyroscope=(), hid=(), magnetometer=(), microphone=(), midi=(), payment=(self "https://js.stripe.com" "https://checkout.stripe.com"), serial=(), usb=()
 
 /__l5e/*
   Cross-Origin-Resource-Policy: same-site
-  Permissions-Policy: accelerometer=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(self "https://js.stripe.com"), usb=()
+  Permissions-Policy: accelerometer=(), bluetooth=(), browsing-topics=(), camera=(), display-capture=(), geolocation=(), gyroscope=(), hid=(), magnetometer=(), microphone=(), midi=(), payment=(self "https://js.stripe.com" "https://checkout.stripe.com"), serial=(), usb=()
+
+/basis/*
+  Cache-Control: public, max-age=31536000, immutable
+  Cross-Origin-Resource-Policy: same-site
+
+/sw.js
+  Cache-Control: no-cache
+  Cross-Origin-Resource-Policy: same-origin
+
+/firebase-messaging-sw.js
+  Cache-Control: no-cache
+  Cross-Origin-Resource-Policy: same-origin
 
 /textures/detail-v1/*
   Content-Type: image/ktx2
@@ -20,6 +39,11 @@
   Cross-Origin-Resource-Policy: same-site
 
 /textures/surface-v1/*
+  Content-Type: image/ktx2
+  Cache-Control: public, max-age=31536000, immutable
+  Cross-Origin-Resource-Policy: same-site
+
+/textures/match-v2/*
   Content-Type: image/ktx2
   Cache-Control: public, max-age=31536000, immutable
   Cross-Origin-Resource-Policy: same-site
