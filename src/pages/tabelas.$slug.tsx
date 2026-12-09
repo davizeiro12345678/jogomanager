@@ -104,21 +104,48 @@ function Insights({ rows, name }: { rows: StandingRow[]; name: string }) {
 
 function Table({ rows }: { rows: StandingRow[] }) {
   return (
-    <div className="mt-6 overflow-x-auto rounded-xl border border-border/60">
+    <div
+      tabIndex={0}
+      role="region"
+      aria-label="Tabela de classificação"
+      className="mt-6 overflow-x-auto rounded-xl border border-border/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+    >
       <table className="w-full min-w-[640px] text-sm">
         <thead className="bg-secondary/60 text-left text-xs uppercase tracking-widest text-muted-foreground">
           <tr>
-            <th className="p-2">#</th>
-            <th className="p-2">Clube</th>
-            <th className="p-2 text-right">P</th>
-            <th className="p-2 text-right">J</th>
-            <th className="p-2 text-right">V</th>
-            <th className="p-2 text-right">E</th>
-            <th className="p-2 text-right">D</th>
-            <th className="p-2 text-right">GP</th>
-            <th className="p-2 text-right">GC</th>
-            <th className="p-2 text-right">SG</th>
-            <th className="p-2">Forma</th>
+            <th scope="col" className="p-2">
+              #
+            </th>
+            <th scope="col" className="p-2">
+              Clube
+            </th>
+            <th scope="col" className="p-2 text-right">
+              P
+            </th>
+            <th scope="col" className="p-2 text-right">
+              J
+            </th>
+            <th scope="col" className="p-2 text-right">
+              V
+            </th>
+            <th scope="col" className="p-2 text-right">
+              E
+            </th>
+            <th scope="col" className="p-2 text-right">
+              D
+            </th>
+            <th scope="col" className="p-2 text-right">
+              GP
+            </th>
+            <th scope="col" className="p-2 text-right">
+              GC
+            </th>
+            <th scope="col" className="p-2 text-right">
+              SG
+            </th>
+            <th scope="col" className="p-2">
+              Forma
+            </th>
           </tr>
         </thead>
         <tbody>
@@ -183,8 +210,11 @@ export function LeaguePage() {
         ) : (
           <>
             <p className="mt-4 text-sm text-muted-foreground">
-              Atualizado em {new Date(table.updatedAt).toLocaleDateString("pt-BR")}. V = vitória, E
-              = empate, D = derrota.
+              Atualizado em{" "}
+              {new Date(table.updatedAt).toLocaleDateString("pt-BR", {
+                timeZone: "America/Sao_Paulo",
+              })}
+              . V = vitória, E = empate, D = derrota.
             </p>
             <nav aria-label="Nesta página" className="mt-4 flex flex-wrap gap-3 text-sm">
               {[

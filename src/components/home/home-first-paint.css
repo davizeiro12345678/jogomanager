@@ -192,7 +192,10 @@
 }
 .home-hero-foot {
   position: absolute;
-  inset: auto 40px 22px;
+  inset: auto auto 22px 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100% - 48px);
   display: flex;
   justify-content: center;
   font-size: 12px;
@@ -281,6 +284,14 @@
   width: 18px;
   color: var(--home-lime);
 }
+@media (min-width: 640px) {
+  :root:has([data-pfm-consent-banner]):not(:has(#pfm-consent-bootstrap)) .home-promises {
+    justify-content: flex-start;
+    flex-wrap: wrap;
+    gap: 16px 32px;
+    padding-inline-end: min(30rem, 45vw);
+  }
+}
 .home-body {
   max-width: 1280px;
   margin: auto;
@@ -324,9 +335,6 @@
   .home-hero-content,
   .home-body {
     padding-inline: 24px;
-  }
-  .home-hero-foot {
-    inset-inline: 24px;
   }
   .home-promises {
     gap: 25px;

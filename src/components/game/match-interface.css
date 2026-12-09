@@ -191,7 +191,7 @@
   border: 1px solid var(--input);
   border-radius: 9px;
   font-size: 0.75rem;
-  background: var(--career-line);
+  background: var(--career-line, #203442);
 }
 .match-interface .match-stats-panel {
   background: var(--match-surface);
@@ -514,7 +514,7 @@ html[dir="rtl"] .match-quick-transport {
 }
 .match-tool-action:hover,
 .match-tool-action[aria-pressed="true"] {
-  background: var(--career-line);
+  background: var(--career-line, #203442);
 }
 @media (max-width: 640px) {
   .match-quick-score-wrap {
@@ -543,9 +543,19 @@ html[dir="rtl"] .match-quick-transport {
     gap: 4px;
   }
 }
+@keyframes match-panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
 .match-quick-tools,
 .match-quick-feed {
-  animation: career-panel-in 180ms var(--career-ease);
+  animation: match-panel-in 180ms var(--career-ease, cubic-bezier(0.2, 0.75, 0.25, 1));
 }
 .match-quick-transport {
   gap: 8px;

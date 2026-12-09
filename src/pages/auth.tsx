@@ -412,7 +412,7 @@ function ConfiguredAuthPage({ search }: { search: ReturnType<typeof Route.useSea
     magic: "Entrar sem senha",
   }[mode];
   const inputClass =
-    "min-h-11 w-full rounded-lg border border-input bg-background/60 px-3 py-2 text-sm outline-none focus:border-primary";
+    "min-h-11 w-full rounded-lg border border-input bg-background/60 px-3 py-2 text-sm focus:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary";
   if (mfaRequired)
     return (
       <main className="auth-stage grid min-h-dvh place-items-center px-4 py-10">
@@ -433,13 +433,26 @@ function ConfiguredAuthPage({ search }: { search: ReturnType<typeof Route.useSea
           <h1 className="font-display text-2xl font-bold">Você já está conectado</h1>
           <p className="mt-2 text-sm text-muted-foreground">{signedInAs}</p>
           <div className="mt-6 grid gap-3">
-            <Button size="lg" onClick={() => void continueSession()}>
+            <Button
+              size="lg"
+              onClick={async () => {
+                setError(null);
+                try {
+                  await continueSession();
+                } catch (err) {
+                  setError(
+                    err instanceof Error ? err.message : "Não foi possível continuar sua sessão.",
+                  );
+                }
+              }}
+            >
               Continuar para o jogo
             </Button>
             <Button
               size="lg"
               variant="outline"
               onClick={async () => {
+                setError(null);
                 const result = await (await import("@/lib/logout")).signOutAndCleanDevice();
                 if (result.error) {
                   setError(result.error.message);
@@ -451,6 +464,11 @@ function ConfiguredAuthPage({ search }: { search: ReturnType<typeof Route.useSea
               Sair e entrar com outra conta
             </Button>
           </div>
+          {error ? (
+            <p role="alert" className="mt-4 text-sm text-destructive">
+              {error}
+            </p>
+          ) : null}
         </div>
       </main>
     );
@@ -810,7 +828,7 @@ function ConfiguredAuthPage({ search }: { search: ReturnType<typeof Route.useSea
             )}
           {mode === "update" && notice ? (
             <Button asChild className="mt-4 w-full">
-              <Link to={destination}>Continuar minha carreira</Link>
+              <a href={destination}>Continuar minha carreira</a>
             </Button>
           ) : (
             (mode !== "in" || (methods?.email && methods.signup)) && (

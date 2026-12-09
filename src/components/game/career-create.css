@@ -21,7 +21,7 @@
 .career-create input[type="range"] {
   accent-color: var(--career-accent);
   width: 100%;
-  min-height: 35px;
+  min-height: 44px;
   cursor: pointer;
 }
 .career-create fieldset {
@@ -354,7 +354,7 @@
 }
 .career-search button {
   min-height: 44px;
-  min-width: 34px;
+  min-width: 44px;
   font-size: 22px;
 }
 .career-country-list {
@@ -372,7 +372,7 @@
   align-items: center;
   justify-content: center;
   gap: 7px;
-  min-height: 42px;
+  min-height: 44px;
   padding: 9px 13px;
   border: 1px solid #9fba9233;
   border-radius: 7px;

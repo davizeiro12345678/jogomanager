@@ -4,7 +4,7 @@ import * as Tabs from "@radix-ui/react-tabs";
 
 import { Crest } from "@/components/game/Crest";
 import { GuestCloudPrompt } from "@/components/GuestCloudPrompt";
-import { CLUBS } from "@/game/data/leagues";
+import { safeClub } from "@/game/squad";
 import type { MatchRuntime } from "@/game/live-match";
 import { Button } from "@/components/ui/button";
 import { NativeSponsoredCard } from "@/features/ads/AdZones";
@@ -35,8 +35,8 @@ export function MatchReport({
   const titleRef = useRef<HTMLParagraphElement>(null);
   const ratings = useMemo(() => sim.playerRatings(), [sim]);
   const motm = useMemo(() => sim.manOfTheMatch(), [sim]);
-  const home = CLUBS[homeId]!;
-  const away = CLUBS[awayId]!;
+  const home = safeClub(homeId);
+  const away = safeClub(awayId);
   const [ph, pa] = sim.possessionPct();
   const mine = ratings.filter((r) => r.side === mySide).sort((a, b) => b.rating - a.rating);
 

@@ -264,6 +264,7 @@ export default function QuickLive({
   }, [overlayPausesMatch, setNarrating, showEvents, showTools]);
 
   const skip = useCallback(() => {
+    setShowTools(false);
     controllerRef.current?.skip();
   }, []);
 

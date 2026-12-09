@@ -131,7 +131,7 @@ export function ProdutosPage() {
           disponibilidade antes do pagamento.
         </p>
         {signedIn === false ? (
-          <GuestSignInNotice className="mt-5" />
+          <GuestSignInNotice className="mt-5" next="/produtos" />
         ) : signedIn === null ? (
           <p role="status" className="mt-5 text-sm text-muted-foreground">
             Verificando sua conta para mostrar a ação de compra segura…
@@ -228,7 +228,7 @@ export function ProdutosPage() {
                           {opening === product.key ? "Abrindo…" : "Comprar agora"}
                         </Button>
                       ) : signedIn === false ? (
-                        <GuestSignInButton />
+                        <GuestSignInButton next="/produtos" />
                       ) : (
                         <Button disabled>Verificando conta…</Button>
                       )}
@@ -236,8 +236,11 @@ export function ProdutosPage() {
                     <Button
                       type="button"
                       variant="ghost"
+                      aria-pressed={previewKey === product.key}
                       className="mt-4 w-full text-xs"
-                      onClick={() => setPreviewKey(product.key)}
+                      onClick={() =>
+                        setPreviewKey((current) => (current === product.key ? null : product.key))
+                      }
                     >
                       Ver visual do pacote
                     </Button>
