@@ -19,15 +19,15 @@ function WetSpillInstances({
   const meshRef = useRef<THREE.InstancedMesh>(null);
   const { geometry, material } = useDisposable(
     () => ({
-      geometry: new THREE.PlaneGeometry(30, 22),
+      geometry: new THREE.PlaneGeometry(20, 15),
       material: new THREE.MeshBasicMaterial({
         map: glowTexture,
         color: haloColor,
         transparent: true,
-        opacity: 0.11 * wet,
+        opacity: 0.032 * wet,
         depthWrite: false,
         blending: THREE.AdditiveBlending,
-        toneMapped: false,
+        toneMapped: true,
       }),
     }),
     [glowTexture],
@@ -35,7 +35,7 @@ function WetSpillInstances({
 
   useLayoutEffect(() => {
     material.color.set(haloColor);
-    material.opacity = 0.11 * wet;
+    material.opacity = 0.032 * wet;
   }, [material, haloColor, wet]);
 
   useLayoutEffect(() => {

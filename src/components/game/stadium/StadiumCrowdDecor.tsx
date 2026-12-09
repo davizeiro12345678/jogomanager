@@ -103,11 +103,13 @@ export function CrowdBackdrop({
   awayColor,
   rings,
   occupancy = 1,
+  night = false,
 }: {
   homeColor: string;
   awayColor: string;
   rings: number;
   occupancy?: number;
+  night?: boolean;
 }) {
   const texture = useMemo(() => crowdBackdropTexture(), []);
   const geometry = useMemo(() => crowdBackdropRing(rings), [rings]);
@@ -208,6 +210,7 @@ export function CrowdBackdrop({
       <mesh geometry={geometry}>
         <meshLambertMaterial
           map={texture}
+          color={night ? "#b0c0d4" : "#ffffff"}
           transparent
           opacity={1}
           depthWrite={false}

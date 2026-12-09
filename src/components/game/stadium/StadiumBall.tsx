@@ -289,8 +289,8 @@ export function Ball({
   return (
     <group ref={censusRef("ball")}>
       {ball}
-      <mesh ref={shadow} rotation={[-Math.PI / 2, 0, 0]}>
-        <circleGeometry args={[0.18, 16]} />
+      <mesh ref={shadow} rotation={[-Math.PI / 2, 0, 0]} renderOrder={2}>
+        <circleGeometry args={[0.21, 16]} />
         <meshBasicMaterial
           map={shadowTexture}
           color="#000000"

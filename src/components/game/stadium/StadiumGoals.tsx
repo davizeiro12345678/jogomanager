@@ -23,7 +23,7 @@ function netTexture() {
   ctx.fillStyle = "#000000";
   ctx.fillRect(0, 0, s, s);
   ctx.strokeStyle = "#ffffff";
-  ctx.lineWidth = 3.2;
+  ctx.lineWidth = 3.5;
   ctx.lineCap = "round";
   const step = s / 8;
   for (let i = -8; i <= 16; i++) {
@@ -41,7 +41,7 @@ function netTexture() {
   for (let a = 0; a <= 8; a++) {
     for (let b = 0; b <= 8; b++) {
       ctx.beginPath();
-      ctx.arc(a * step, b * step, 2.6, 0, 7);
+      ctx.arc(a * step, b * step, 2.8, 0, 7);
       ctx.fill();
     }
   }
@@ -56,20 +56,22 @@ function useNetMaterial(repeatX: number, repeatY: number, high = false) {
     const alpha = source ? source.clone() : null;
     const mat = new THREE.MeshStandardMaterial({
       color: "#f4f8ff",
+      emissive: "#dce8f8",
+      emissiveIntensity: 0.02,
       roughness: 0.65,
       metalness: 0,
       transparent: true,
       forceSinglePass: true,
       side: THREE.DoubleSide,
       depthWrite: false,
-      opacity: 0.95,
+      opacity: 0.88,
     });
     if (alpha) {
       alpha.userData["sourceTexture"] = source;
       alpha.repeat.set(repeatX, repeatY);
       alpha.needsUpdate = true;
       mat.alphaMap = alpha;
-      mat.alphaTest = 0.32;
+      mat.alphaTest = 0.36;
     } else {
       mat.opacity = 0.2;
     }
@@ -87,8 +89,8 @@ function useNetMaterial(repeatX: number, repeatY: number, high = false) {
       next.repeat.set(repeatX, repeatY);
       next.needsUpdate = true;
       material.alphaMap = next;
-      material.alphaTest = 0.32;
-      material.opacity = 0.95;
+      material.alphaTest = 0.36;
+      material.opacity = 0.88;
       previous?.dispose();
       if (Boolean(previous) !== Boolean(next) || previous?.channel !== next.channel) {
         material.needsUpdate = true;

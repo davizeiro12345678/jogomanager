@@ -168,6 +168,31 @@ export function buildArenaArchitecture(rings: number, color: string, night: bool
       box([2.05, 0.11, 0.08], [lane, 4.26, z - side * 0.75], accent);
     }
   }
+  // Stepped 45-degree corner risers & club fascia ribbons close all four stadium
+  // corners along the natural bowl slope inside the three architectural draws.
+  for (const sx of [-1, 1]) {
+    for (const sz of [-1, 1]) {
+      const rotY = (sx * sz * Math.PI) / 4;
+      for (let row = 0; row < rings; row += 2) {
+        const y = 2 + row * 1.45;
+        const mx = sx * (FIELD_X + 12.2 + row * 1.45);
+        const mz = sz * (FIELD_Z + 10.2 + row * 1.45);
+        box([19, 2.9, 3.0], [mx, y, mz], concrete, [0, rotY, 0]);
+        if (row % 4 === 0 || row >= rings - 2) {
+          box([19, 0.2, 0.22], [mx - sx * 0.9, y + 1.25, mz - sz * 0.9], accent, [0, rotY, 0]);
+        }
+      }
+      const topY = 2 + rings * 1.45 + 1.4;
+      const topX = sx * (FIELD_X + 12.2 + rings * 1.45);
+      const topZ = sz * (FIELD_Z + 10.2 + rings * 1.45);
+      box([19.5, 2.8, 1.2], [topX, topY, topZ], concrete, [0, rotY, 0]);
+      for (const offset of [-6.5, 0, 6.5]) {
+        const dx = Math.cos(rotY) * offset;
+        const dz = -Math.sin(rotY) * offset;
+        box([0.24, 5.2, 0.36], [topX + dx, topY + 2.2, topZ + dz], metal, [0, rotY, 0]);
+      }
+    }
+  }
   const meshes = mergeRigParts(parts);
   // Separate the camera-facing +Z roof fascia and braces from permanently
   // visible seating/portals so they can follow the same camera occlusion

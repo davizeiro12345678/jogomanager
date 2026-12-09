@@ -238,11 +238,13 @@ function Tiers({
   homeColor,
   awayColor,
   high,
+  night,
 }: {
   rings: number;
   homeColor: string;
   awayColor: string;
   high: boolean;
+  night: boolean;
 }) {
   const sceneTier = useRuntimeSceneBudget().tier;
   const physical =
@@ -265,7 +267,7 @@ function Tiers({
         : "instanced";
   const lenX = FIELD_X * 2 + 30;
   const lenZ = FIELD_Z * 2 + 34;
-  const physicalConcrete = useConcrete("#5f666d", 10, high, physical);
+  const physicalConcrete = useConcrete(night ? "#3d4753" : "#5f666d", 10, high, physical);
   const concrete = useMemo(
     () => (physical ? physicalConcrete : stadiumBackgroundMaterial(physicalConcrete)),
     [physical, physicalConcrete],
@@ -424,7 +426,7 @@ export function Stands({
     (typeof location !== "undefined" &&
       location.pathname.endsWith("/graphics-benchmark.html") &&
       new URLSearchParams(location.search).get("backgroundLighting") === "legacy");
-  const wallMat = useConcrete("#39424b", 14, quality === "alta", physicalWall);
+  const wallMat = useConcrete(night ? "#2c343e" : "#39424b", 14, quality === "alta", physicalWall);
 
   const outerWalls = useMemo(() => {
     const geos: THREE.BufferGeometry[] = [];
@@ -540,7 +542,13 @@ export function Stands({
       {/* muro externo (atrás das arquibancadas) */}
       <mesh geometry={outerWalls} material={wallMat} />
 
-      <Tiers rings={rings} homeColor={homeColor} awayColor={awayColor} high={quality === "alta"} />
+      <Tiers
+        rings={rings}
+        homeColor={homeColor}
+        awayColor={awayColor}
+        high={quality === "alta"}
+        night={night}
+      />
       <StadiumRoof rings={rings} />
       {quality !== "baixa" ? (
         <ArenaArchitecture rings={rings} color={homeColor} night={night} />
@@ -550,6 +558,7 @@ export function Stands({
         awayColor={awayColor}
         rings={rings}
         occupancy={occupancy}
+        night={night}
       />
       <Banners color={homeColor} alt={awayColor} rings={rings} />
       <CrowdFlags

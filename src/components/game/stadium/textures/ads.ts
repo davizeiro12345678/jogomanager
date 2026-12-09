@@ -69,42 +69,57 @@ function build(primary: string, secondary: string, sponsors: string[]) {
   const panel = w / n;
   const indexColor = [
     primary,
-    "#366f76",
-    "#8a7855",
+    "#0f5298",
+    "#c99732",
     secondary,
-    "#516aa1",
-    "#6f875b",
+    "#18795a",
+    "#b83244",
     primary,
-    "#66578b",
+    "#5b4899",
+  ];
+  const bgPair: ReadonlyArray<readonly [string, string]> = [
+    ["#182736", "#0b1118"],
+    ["#0d3266", "#071834"],
+    ["#1b2530", "#0c1118"],
+    ["#231b2c", "#0f0c16"],
+    ["#0c4b34", "#062319"],
+    ["#471620", "#1e090f"],
+    ["#132a42", "#09131e"],
+    ["#271f47", "#120d22"],
   ];
   for (let i = 0; i < n; i++) {
     const x = i * panel;
+    const [topBg, bottomBg] = bgPair[i % bgPair.length]!;
     const g = ctx.createLinearGradient(x, 0, x + panel, h);
-    g.addColorStop(0, "#17222b");
-    g.addColorStop(1, "#0a0e14");
+    g.addColorStop(0, topBg);
+    g.addColorStop(1, bottomBg);
     ctx.fillStyle = g;
     ctx.fillRect(x, 0, panel, h);
 
-    // Matchday typography and small color cues separate the panels without
-    // turning the whole perimeter into a saturated stripe in the TV frame.
-    ctx.fillStyle = indexColor[i]!;
-    ctx.fillRect(x + panel * 0.14, h * 0.74, panel * 0.72, 4);
-    ctx.fillRect(x + panel * 0.07, h * 0.33, 3, h * 0.31);
-    ctx.fillStyle = "#e7edf1";
+    // Broadcast LED ribbon bars and vibrant team/league accents.
+    const accent = indexColor[i]!;
+    ctx.fillStyle = accent;
+    ctx.fillRect(x + panel * 0.08, 6, panel * 0.84, 5);
+    ctx.fillRect(x + panel * 0.12, h - 13, panel * 0.76, 5);
+    ctx.fillRect(x + panel * 0.05, h * 0.28, 4, h * 0.44);
+    ctx.fillStyle = "#f4f8ff";
     // Fit the label to its panel instead of letting fillText squash it.
     const label = SPONSORS[i]!;
-    let size = Math.min(46, h * 0.62);
+    let size = Math.min(48, h * 0.62);
     ctx.font = `bold ${size}px system-ui, sans-serif`;
-    const maxW = panel * 0.84;
+    const maxW = panel * 0.82;
     const measured = ctx.measureText(label).width;
     if (measured > maxW) size = Math.floor((size * maxW) / measured);
     ctx.font = `bold ${size}px system-ui, sans-serif`;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
+    ctx.shadowColor = accent;
+    ctx.shadowBlur = 10;
     ctx.fillText(label, x + panel / 2, h / 2);
+    ctx.shadowBlur = 0;
 
     // moldura do painel
-    ctx.strokeStyle = "rgba(0,0,0,0.6)";
+    ctx.strokeStyle = "rgba(0,0,0,0.7)";
     ctx.lineWidth = 3;
     ctx.strokeRect(x + 1.5, 1.5, panel - 3, h - 3);
   }

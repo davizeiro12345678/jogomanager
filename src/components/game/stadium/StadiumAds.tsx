@@ -5,7 +5,15 @@ import { FIELD_X, FIELD_Z } from "@/game/sim-rules";
 import { useVisual } from "@/game/visual-settings";
 import { adTexture, retainAdTexture } from "./textures/ads";
 
-export function AdBoards({ homeColor, awayColor }: { homeColor: string; awayColor: string }) {
+export function AdBoards({
+  homeColor,
+  awayColor,
+  night = false,
+}: {
+  homeColor: string;
+  awayColor: string;
+  night?: boolean;
+}) {
   const visual = useVisual();
   const sponsors = visual.sponsors;
   const showEndBoards = visual.quality === "alta" || visual.quality === "cinema";
@@ -54,7 +62,8 @@ export function AdBoards({ homeColor, awayColor }: { homeColor: string; awayColo
     flickerClock.current += delta;
     if (flickerClock.current < 0.1) return;
     flickerClock.current %= 0.1;
-    const flick = 0.53 + Math.sin(clock.elapsedTime * 2.4) * 0.012;
+    const baseGlow = night ? 0.88 : 0.66;
+    const flick = baseGlow + Math.sin(clock.elapsedTime * 2.4) * 0.015;
     if (matA.current) matA.current.emissiveIntensity = flick;
     if (matB.current) matB.current.emissiveIntensity = flick;
     if (matEndA.current) matEndA.current.emissiveIntensity = flick;
@@ -77,7 +86,7 @@ export function AdBoards({ homeColor, awayColor }: { homeColor: string; awayColo
             emissiveMap={s.t}
             color="#ffffff"
             emissive="#ffffff"
-            emissiveIntensity={0.5}
+            emissiveIntensity={night ? 0.88 : 0.66}
             roughness={0.35}
             toneMapped={false}
           />
@@ -96,7 +105,7 @@ export function AdBoards({ homeColor, awayColor }: { homeColor: string; awayColo
               emissiveMap={s.t}
               color="#ffffff"
               emissive="#ffffff"
-              emissiveIntensity={0.5}
+              emissiveIntensity={night ? 0.88 : 0.66}
               roughness={0.35}
               toneMapped={false}
             />

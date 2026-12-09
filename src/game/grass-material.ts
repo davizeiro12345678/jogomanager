@@ -51,7 +51,7 @@ export function createGrassBladeMaterial(
         vec3 wp = instanceMatrix[3].xyz;
         float h = clamp(position.y / 0.035, 0.0, 1.0);
         vGrassHeight = h;
-        float fade = 1.0 - smoothstep(16.0, 29.0, distance(cameraPosition, wp));
+        float fade = 1.0 - smoothstep(20.0, 36.0, distance(cameraPosition, wp));
         if (fade <= 0.001) {
           transformed = vec3(0.0);
         } else {

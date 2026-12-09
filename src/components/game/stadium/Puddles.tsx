@@ -43,15 +43,15 @@ export function Puddles({
   const geometry = useMemo(() => new THREE.CircleGeometry(1, 20), []);
   const mask = useMemo(waterMask, []);
   const { material, uniforms } = useMemo(
-    () => createPuddleRippleMaterial(mask, webgl2),
-    [mask, webgl2],
+    () => createPuddleRippleMaterial(mask, webgl2, night),
+    [mask, webgl2, night],
   );
   useFrame(({ clock }) => {
     uniforms.uPuddleTime.value = clock.elapsedTime;
   });
   useLayoutEffect(() => {
-    material.opacity = 0.09 + wet * 0.16;
-    material.envMapIntensity = night ? 2.1 : 1.35;
+    material.opacity = 0.06 + wet * 0.08;
+    material.envMapIntensity = night ? 0.55 : 0.75;
   }, [material, wet, night]);
   useLayoutEffect(() => {
     const mesh = ref.current;

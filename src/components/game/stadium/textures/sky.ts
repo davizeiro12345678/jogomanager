@@ -23,15 +23,15 @@ function rng(seed: number) {
 }
 
 const STOPS: Record<SkyTime, [string, string, string]> = {
-  dia: ["#3974b0", "#77a5cb", "#bbd2dd"],
-  entardecer: ["#263856", "#927483", "#eca976"],
-  noite: ["#01030a", "#070d1a", "#152238"],
+  dia: ["#255fa1", "#5d99cc", "#cfe3ee"],
+  entardecer: ["#192746", "#8d5872", "#f6b26f"],
+  noite: ["#01030b", "#060d1c", "#13223b"],
 };
 
 const OVERCAST_STOPS: typeof STOPS = {
-  dia: ["#596a77", "#8f9ca3", "#c4cdce"],
-  entardecer: ["#3d4654", "#666b77", "#a09c9f"],
-  noite: ["#07111b", "#101d2a", "#283646"],
+  dia: ["#526473", "#8897a0", "#c4ced2"],
+  entardecer: ["#353e4e", "#686274", "#a8989c"],
+  noite: ["#060e18", "#0e1a27", "#243344"],
 };
 
 const CLOUD_LIGHT = {
@@ -58,8 +58,14 @@ function build(time: SkyTime, overcast: boolean, w = 1024, h = 512) {
   const [top, mid, low] = (overcast ? OVERCAST_STOPS : STOPS)[time];
   const g = ctx.createLinearGradient(0, 0, 0, h);
   g.addColorStop(0, top);
-  g.addColorStop(0.32, mid);
-  g.addColorStop(0.5, low);
+  g.addColorStop(0.24, mid);
+  if (time === "entardecer" && !overcast) {
+    g.addColorStop(0.4, "#c97468");
+    g.addColorStop(0.5, low);
+  } else {
+    g.addColorStop(0.38, mid);
+    g.addColorStop(0.5, low);
+  }
   g.addColorStop(1, low);
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, w, h);

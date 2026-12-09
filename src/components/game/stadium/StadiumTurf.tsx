@@ -60,7 +60,7 @@ export function GrassField({
   useEffect(() => () => mat.dispose(), [mat]);
   useFrame(({ camera, clock }, dt) => {
     if (!webgl2) return;
-    const heightLimit = activeRef.current ? 21 : 19;
+    const heightLimit = activeRef.current ? 25 : 22;
     const active = density > 0 && camera.position.y < heightLimit;
     activeRef.current = active;
     if (!active) return;
@@ -163,6 +163,7 @@ export function Pitch({
   standRings,
   shadeStrength,
   night = false,
+  floodlightGlow = night ? 1 : 0,
 }: {
   quality: Quality;
   sim: SimView;
@@ -173,6 +174,7 @@ export function Pitch({
   standRings: number;
   shadeStrength: number;
   night?: boolean;
+  floodlightGlow?: number;
 }) {
   const compressed = quality === "alta";
   const { albedo: albedoName, roughness: roughnessName } = pitchTextureSelection(mow, compressed);
@@ -200,8 +202,16 @@ export function Pitch({
   const markings = useMemo(pitchLinesTexture, []);
   useEffect(() => retainPitchLinesTexture(markings), [markings]);
   const [lx, ly, lz] = lightVector;
-  const dynamicParams = useRef({ wearOpacity, shadeStrength, lx, ly, lz, standRings });
-  dynamicParams.current = { wearOpacity, shadeStrength, lx, ly, lz, standRings };
+  const dynamicParams = useRef({
+    wearOpacity,
+    shadeStrength,
+    lx,
+    ly,
+    lz,
+    standRings,
+    floodlightGlow,
+  });
+  dynamicParams.current = { wearOpacity, shadeStrength, lx, ly, lz, standRings, floodlightGlow };
   const surface = useMemo(() => {
     const p = dynamicParams.current;
     return createPitchSurfaceMaterial({
@@ -216,6 +226,7 @@ export function Pitch({
       tint,
       wet,
       high: quality === "alta",
+      floodlightGlow: p.floodlightGlow,
       mergeLayers: webgl2,
       ...(webgl2 && quality !== "baixa"
         ? {
@@ -279,6 +290,7 @@ export function Pitch({
           pitchShadeStrength?: { value: number };
           pitchShade?: { value: THREE.Vector4 };
           pitchKeyDirection?: { value: THREE.Vector3 };
+          pitchFloodlight?: { value: number };
         }
       | undefined;
     if (!uniforms) return;
@@ -292,7 +304,14 @@ export function Pitch({
     if (uniforms.pitchShadeStrength) uniforms.pitchShadeStrength.value = shade.strength;
     uniforms.pitchShade?.value.set(shade.edgeX, shade.edgeZ, shade.sideX, shade.sideZ);
     uniforms.pitchKeyDirection?.value.set(lx, ly, lz).normalize();
-  }, [surface, wearOpacity, shadeStrength, lx, ly, lz, standRings]);
+    if (uniforms.pitchFloodlight) {
+      uniforms.pitchFloodlight.value = THREE.MathUtils.clamp(
+        Number.isFinite(floodlightGlow) ? floodlightGlow : 0,
+        0,
+        1,
+      );
+    }
+  }, [surface, wearOpacity, shadeStrength, lx, ly, lz, standRings, floodlightGlow]);
   useEffect(() => () => surface.dispose(), [surface]);
 
   const apronGeo = useMemo(() => {
@@ -301,8 +320,8 @@ export function Pitch({
     const g = new THREE.PlaneGeometry(w, h, 8, 8);
     const pos = g.getAttribute("position");
     const colors = new Float32Array(pos.count * 3);
-    const inner = new THREE.Color("#163d28");
-    const outer = new THREE.Color("#0b1d14");
+    const inner = new THREE.Color("#18382a");
+    const outer = new THREE.Color("#0a151c");
     const mixed = new THREE.Color();
     for (let i = 0; i < pos.count; i++) {
       const rx = Math.abs(pos.getX(i)) / (w * 0.5);
@@ -324,7 +343,7 @@ export function Pitch({
         geometry={apronGeo}
         receiveShadow
       >
-        <meshStandardMaterial vertexColors roughness={0.96} />
+        <meshStandardMaterial vertexColors roughness={0.95} color={night ? "#5c7080" : "#ffffff"} />
       </mesh>
       <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
         <planeGeometry args={[FIELD_X * 2 + 10, FIELD_Z * 2 + 10]} />

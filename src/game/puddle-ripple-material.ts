@@ -6,16 +6,16 @@ import * as THREE from "three";
 export function createPuddleRippleMaterial(alphaMask: THREE.Texture, webgl2 = true, night = false) {
   const uniforms = { uPuddleTime: { value: 0 } };
   const material = new THREE.MeshPhysicalMaterial({
-    color: "#496a60",
+    color: "#0b1a14",
     alphaMap: alphaMask,
-    roughness: 0.18,
+    roughness: 0.38,
     metalness: 0,
-    clearcoat: 1,
-    clearcoatRoughness: 0.05,
+    clearcoat: 0.18,
+    clearcoatRoughness: 0.34,
     transparent: true,
-    opacity: 0.12,
+    opacity: 0.08,
     depthWrite: false,
-    envMapIntensity: night ? 2.1 : 1.35,
+    envMapIntensity: night ? 0.55 : 0.75,
   });
   material.customProgramCacheKey = () => (webgl2 ? "puddle-ripple-webgl-v2" : "puddle-native-v1");
   if (webgl2)

@@ -48,7 +48,9 @@ export function refineAthleticMechanics(
   pose.ankleL -= flex * 0.55;
   pose.ankleR -= flex * 0.55;
   pose.hipPitch -= 0.13 * braking;
-  pose.spine += 0.15 * pushing + (defending ? 0.095 : 0.045) * (side + reverse);
+  pose.spine +=
+    0.15 * pushing + (defending ? 0.095 : 0.045) * (side + reverse) + Math.abs(turn) * 0.025;
+  pose.hipRoll -= turn * 0.055 * smooth(motion.speed / 3.5);
   pose.chest -= 0.055 * pushing;
   pose.headPitch -= 0.045 * pushing;
 

@@ -14,6 +14,7 @@ export type PitchSurfaceOptions = {
   tint: THREE.Color;
   wet: number;
   high: boolean;
+  floodlightGlow?: number;
   /** Native WebGPU ignores GLSL onBeforeCompile; retain separate layers there. */
   mergeLayers?: boolean;
   broadcastSurface?: {
@@ -60,6 +61,13 @@ export function createPitchSurfaceMaterial(options: PitchSurfaceOptions) {
     pitchPaintColor: { value: new THREE.Color("#d7ddd2") },
     pitchDetailRoughness: { value: options.microRoughness ?? null },
     pitchWet: { value: wet },
+    pitchFloodlight: {
+      value: THREE.MathUtils.clamp(
+        Number.isFinite(options.floodlightGlow) ? (options.floodlightGlow ?? 0) : 0,
+        0,
+        1,
+      ),
+    },
     pitchHalf: { value: new THREE.Vector2(...(broadcast?.fieldHalf ?? [1, 1])) },
     pitchKeyDirection: { value: new THREE.Vector3(...(broadcast?.light ?? [0, 1, 0])).normalize() },
     pitchShade: {
@@ -90,7 +98,7 @@ export function createPitchSurfaceMaterial(options: PitchSurfaceOptions) {
         varying vec2 vPitchUv; uniform sampler2D pitchWear;
         uniform float pitchWearOpacity; uniform sampler2D pitchMarkings;
         uniform vec3 pitchPaintColor; uniform sampler2D pitchDetailRoughness;
-        uniform float pitchWet;
+        uniform float pitchWet; uniform float pitchFloodlight;
         ${broadcast ? "uniform vec2 pitchHalf; uniform vec3 pitchKeyDirection; uniform vec4 pitchShade; uniform float pitchShadeStrength;" : ""}`,
         )
         .replace(
@@ -124,6 +132,17 @@ export function createPitchSurfaceMaterial(options: PitchSurfaceOptions) {
             : ""
         }
         ${options.microRoughness ? "vec2 pitchFibreUv = vPitchUv * vec2(48.0, 32.0); vec2 pitchFibreFootprint = fwidth(pitchFibreUv); float pitchFibreVisibility = 1.0 - smoothstep(0.025, 0.12, max(pitchFibreFootprint.x, pitchFibreFootprint.y)); float pitchFibreSample = texture2D(pitchDetailRoughness, pitchFibreUv).g; float pitchFibre = mix(0.5, pitchFibreSample, pitchFibreVisibility); float contrastFibre = smoothstep(0.23, 0.77, pitchFibre); diffuseColor.rgb *= mix(vec3(0.88, 0.91, 0.89), vec3(1.12, 1.09, 1.11), contrastFibre);" : ""}
+        ${
+          broadcast
+            ? `
+        vec2 tuftUv = groundXZ * 1.85;
+        vec2 tuftFw = fwidth(tuftUv);
+        float tuftVis = 1.0 - smoothstep(0.18, 0.85, max(tuftFw.x, tuftFw.y));
+        float tuftNoise = sin(dot(tuftUv, vec2(2.3, 1.7))) * cos(dot(tuftUv, vec2(-1.9, 2.9)));
+        diffuseColor.rgb *= 1.0 + tuftNoise * 0.055 * tuftVis;
+        `
+            : ""
+        }
         ${
           wear
             ? `vec4 soil = texture2D(pitchWear, vPitchUv);
@@ -171,20 +190,36 @@ export function createPitchSurfaceMaterial(options: PitchSurfaceOptions) {
             broadcast
               ? `
           // Cheap soft roof shadow for the shadowless tier; no additional draw or map.
-          float roofX = smoothstep(-2.0, 2.0, groundXZ.x * pitchShade.z - pitchShade.x);
-          float roofZ = smoothstep(-2.0, 2.0, groundXZ.y * pitchShade.w - pitchShade.y);
-          outgoingLight *= mix(vec3(1.0), vec3(0.37, 0.54, 0.73),
+          float roofX = smoothstep(-3.0, 3.0, groundXZ.x * pitchShade.z - pitchShade.x);
+          float roofZ = smoothstep(-3.0, 3.0, groundXZ.y * pitchShade.w - pitchShade.y);
+          outgoingLight *= mix(vec3(1.0), vec3(0.41, 0.56, 0.74),
             max(roofX, roofZ) * pitchShadeStrength);
           // Subtle stadium-bowl perimeter AO near the touchlines and goal lines.
           float bowlAx = smoothstep(pitchHalf.x - 6.0, pitchHalf.x, abs(groundXZ.x));
           float bowlAz = smoothstep(pitchHalf.y - 6.0, pitchHalf.y, abs(groundXZ.y));
           outgoingLight *= 1.0 - max(bowlAx, bowlAz) * 0.14;
-          if (pitchWet > 0.35) {
+          if (pitchFloodlight > 0.15) {
+            float ledEdge = max(
+              smoothstep(pitchHalf.x - 4.0, pitchHalf.x, abs(groundXZ.x)),
+              smoothstep(pitchHalf.y - 4.0, pitchHalf.y, abs(groundXZ.y))
+            );
+            vec3 ledSpill = mix(vec3(0.06, 0.12, 0.16), vec3(0.14, 0.10, 0.06),
+              0.5 + 0.5 * sin(groundXZ.x * 0.25 + groundXZ.y * 0.25));
+            outgoingLight += ledSpill * ledEdge * pitchFloodlight * (0.24 + 0.32 * pitchWet);
+          }
+          if (pitchWet > 0.35 && pitchFloodlight > 0.05) {
             vec3 wetV = normalize(cameraPosition - vec3(groundXZ.x, 0.0, groundXZ.y));
-            float wetAlpha = mix(0.28, 0.09, pitchWet);
+            float wetAlpha = mix(0.32, 0.19, pitchWet);
             float wetA2 = wetAlpha * wetAlpha;
-            float wetNdv = max(wetV.y, 0.02);
+            float wetNdv = max(wetV.y, 0.04);
             float wetFresnel = 0.04 + 0.96 * pow(1.0 - wetNdv, 5.0);
+            vec2 wetGrainUv = groundXZ * 3.7;
+            float wetGrainVis = 1.0 - smoothstep(0.15, 0.75, max(fwidth(wetGrainUv.x), fwidth(wetGrainUv.y)));
+            vec3 wetN = normalize(vec3(
+              sin(wetGrainUv.x * 1.9 + groundXZ.y * 5.3) * 0.14 * wetGrainVis,
+              1.0,
+              cos(wetGrainUv.y * 2.1 - groundXZ.x * 4.7) * 0.14 * wetGrainVis
+            ));
             float floodSpec = 0.0;
             vec2 towerXZ = pitchHalf + vec2(15.0, 17.0);
             for (int fi = 0; fi < 4; fi++) {
@@ -192,11 +227,12 @@ export function createPitchSurfaceMaterial(options: PitchSurfaceOptions) {
               vec3 towerPos = vec3(signXZ.x * towerXZ.x, 28.5, signXZ.y * towerXZ.y);
               vec3 wetL = normalize(towerPos - vec3(groundXZ.x, 0.0, groundXZ.y));
               vec3 wetH = normalize(wetL + wetV);
-              float ndh = max(wetH.y, 0.0);
+              float ndh = max(dot(wetN, wetH), 0.0);
               float denom = ndh * ndh * (wetA2 - 1.0) + 1.0;
               floodSpec += wetA2 / (3.14159265 * denom * denom);
             }
-            outgoingLight += vec3(0.84, 0.91, 1.0) * floodSpec * smoothstep(0.35, 0.85, pitchWet) * wetFresnel * 0.045;
+            floodSpec = min(floodSpec, 6.0);
+            outgoingLight += vec3(0.88, 0.94, 1.0) * floodSpec * smoothstep(0.35, 0.85, pitchWet) * wetFresnel * pitchFloodlight * 0.015;
           }
           `
               : ""

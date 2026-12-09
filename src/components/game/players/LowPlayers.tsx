@@ -189,31 +189,31 @@ export function LowPlayers({
   const materials = useMemo(() => {
     const shadow = new THREE.MeshBasicMaterial({
       map: shadowTexture,
-      color: "#050806",
+      color: "#040805",
       transparent: true,
-      opacity: 0.42,
+      opacity: 0.56,
       depthWrite: false,
     });
     const torso = new THREE.MeshStandardMaterial({
       color: "white",
       roughness: 0.85,
-      envMapIntensity: 0.7,
+      envMapIntensity: 0.55,
     });
     if (webgl2) applyLowKitShader(torso);
     const boots = new THREE.MeshStandardMaterial({
       color: "white",
-      roughness: 0.35,
-      envMapIntensity: 0.7,
+      roughness: 0.38,
+      envMapIntensity: 0.65,
     });
     const skin = new THREE.MeshStandardMaterial({
       color: "white",
-      roughness: 0.82,
-      envMapIntensity: 0.7,
+      roughness: 0.86,
+      envMapIntensity: 0.46,
     });
     const cloth = new THREE.MeshStandardMaterial({
       color: "white",
-      roughness: 0.85,
-      envMapIntensity: 0.7,
+      roughness: 0.88,
+      envMapIntensity: 0.52,
     });
     return { shadow, torso, boots, skin, cloth };
   }, [shadowTexture, webgl2]);
@@ -262,10 +262,11 @@ export function LowPlayers({
     const uniforms = materials.torso.userData["lowKitUniforms"] as
       { uLowWet?: { value: number } } | undefined;
     if (uniforms?.uLowWet) uniforms.uLowWet.value = wetAmount;
-    materials.torso.roughness = 0.85 - wetAmount * 0.25;
-    materials.cloth.roughness = 0.85 - wetAmount * 0.25;
-    materials.skin.roughness = 0.82 - wetAmount * 0.28;
-    materials.boots.roughness = 0.35 - wetAmount * 0.14;
+    materials.torso.roughness = 0.85 - wetAmount * 0.16;
+    materials.cloth.roughness = 0.88 - wetAmount * 0.16;
+    materials.skin.roughness = 0.86 - wetAmount * 0.12;
+    materials.boots.roughness = 0.38 - wetAmount * 0.12;
+    materials.shadow.opacity = 0.56 - wetAmount * 0.08;
   }, [materials, wetAmount]);
   useLayoutEffect(() => {
     painted.current = false;
@@ -755,9 +756,9 @@ export function LowPlayers({
         joint(ankle, shin, 0, -p.shin, 0, left ? pose.ankleL : pose.ankleR);
         draw("boots", i, ankle, 0, 0, 0, p.footH * 2, p.footH * 2, p.footLen);
       }
-      position.set(rootX + shadowOffsetX, 0.012, rootZ + shadowOffsetZ);
+      position.set(rootX + shadowOffsetX, 0.015, rootZ + shadowOffsetZ);
       quaternion.setFromEuler(euler.set(-Math.PI / 2, 0, -facingYaw));
-      scale.set(0.29 + stanceSpread * 0.09, 0.39 + stanceSpread * 0.16, 1);
+      scale.set(0.36 + stanceSpread * 0.11, 0.48 + stanceSpread * 0.18, 1);
       part.compose(position, quaternion, scale);
       commit("shadow", index);
     }

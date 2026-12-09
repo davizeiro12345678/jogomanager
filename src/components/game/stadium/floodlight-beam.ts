@@ -45,8 +45,8 @@ const FRAGMENT = /* glsl */ `
     float end = 1.0 - smoothstep(0.28, 0.78, h);
     float shaft = 0.7 + 0.3 * sin(h * 3.14159265);
     float drift = 0.94 + 0.06 * sin(vPhase + h * 11.0 + uTime * 0.65 + vLocal.x * 3.0);
-    float rackHalo = smoothstep(0.0, 0.035, h) * (1.0 - smoothstep(0.05, 0.22, h)) * 0.22;
-    float opacity = (0.13 * softness * start * end * shaft * drift + 0.045 * rackHalo * softness) *
+    float rackHalo = smoothstep(0.0, 0.035, h) * (1.0 - smoothstep(0.05, 0.22, h)) * 0.24;
+    float opacity = (0.16 * softness * start * end * shaft * drift + 0.055 * rackHalo * softness) *
       camFade * uIntensity * uHaze;
     if (opacity < 0.001) discard;
     // AdditiveBlending already multiplies RGB by the output alpha.

@@ -80,7 +80,7 @@ function GpuWeather({ rain, windX, windZ, count, fixtureKey }: WeatherLayerProps
     const material = new THREE.MeshBasicMaterial({
       color: rain ? "#cfe6ff" : "#ffffff",
       transparent: true,
-      opacity: rain ? 0.35 : 0.8,
+      opacity: rain ? 0.3 : 0.8,
       depthWrite: false,
     });
     material.customProgramCacheKey = () => (rain ? "stadium-rain-v2" : "stadium-snow-v1");
@@ -130,8 +130,8 @@ function GpuWeather({ rain, windX, windZ, count, fixtureKey }: WeatherLayerProps
             float streakY = sin(clamp(vRainUv.y, 0.0, 1.0) * 3.14159265);
             float streakX = 1.0 - smoothstep(0.15, 0.5, abs(vRainUv.x - 0.5));
             diffuseColor.a *= streakY * streakY * streakX;
-            diffuseColor.rgb *= 1.0 + vRainGlint * 0.55;
-            diffuseColor.a *= 0.85 + vRainGlint * 0.45;`,
+            diffuseColor.rgb *= 1.0 + vRainGlint * 0.72;
+            diffuseColor.a *= 0.82 + vRainGlint * 0.65;`,
           );
       }
     };

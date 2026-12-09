@@ -159,7 +159,7 @@ export function StadiumScene({
           keeping kit/grass readable without allocating environment targets. */}
       <ambientLight
         intensity={
-          quality === "baixa" ? (time === "dia" ? 0.32 : 0.22) : time === "dia" ? 0.1 : 0.075
+          quality === "baixa" ? (time === "dia" ? 0.38 : 0.26) : time === "dia" ? 0.1 : 0.055
         }
       />
       <hemisphereLight
@@ -221,6 +221,7 @@ export function StadiumScene({
               : 0.32
         }
         night={time === "noite"}
+        floodlightGlow={time === "noite" ? 1 : time === "entardecer" ? 0.35 : 0}
         webgl2={backend === "webgl2"}
       />
       {/* Marcas localizadas de chute e escorregão em uma única malha. */}
@@ -239,7 +240,11 @@ export function StadiumScene({
       {quality !== "baixa" ? <Officials sim={sim} quality={quality} /> : null}
       <BenchLife sim={sim} quality={quality} goalPulse={goalPulse} />
 
-      <AdBoards homeColor={sim.home.primary} awayColor={sim.away.primary} />
+      <AdBoards
+        homeColor={sim.home.primary}
+        awayColor={sim.away.primary}
+        night={time === "noite"}
+      />
       {/* Feixes volumétricos, poeira e brilho das lâmpadas (custo fixo e baixo) */}
       <Atmosphere
         time={time}

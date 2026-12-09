@@ -126,4 +126,17 @@ export function paintCrowdAtlas(
     }
   }
   ctx.resetTransform();
+  // Horizontal riser shadow stripes and an upper-tier roof-overhang shadow
+  // add realistic stadium depth to distant grandstands without extra draws.
+  ctx.fillStyle = "rgba(5,9,14,0.22)";
+  for (let row = 0; row < rows; row++) {
+    ctx.fillRect(0, 14 + row * 16, CROWD_ATLAS_WIDTH, 3);
+  }
+  const bands = 10;
+  for (let band = 0; band < bands; band++) {
+    const t = band / bands;
+    const alpha = ((1 - t) * (1 - t) * 0.42).toFixed(3);
+    ctx.fillStyle = `rgba(4,9,16,${alpha})`;
+    ctx.fillRect(0, band * 18, CROWD_ATLAS_WIDTH, 18);
+  }
 }

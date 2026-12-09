@@ -67,11 +67,11 @@ const TIME_TINT: Record<PostTime, Partial<PostPreset>> = {
   dia: { saturation: 0.01, brightness: 0.008, contrast: 0.008 },
   entardecer: { saturation: 0.055, hue: 0.01, contrast: 0.022, bloomThreshold: 1.0 },
   noite: {
-    saturation: -0.012,
-    brightness: -0.012,
-    contrast: 0.045,
-    bloom: 0.1,
-    bloomThreshold: 1.08,
+    saturation: -0.01,
+    brightness: -0.014,
+    contrast: 0.055,
+    bloom: 0.06,
+    bloomThreshold: 1.02,
   },
 };
 
