@@ -138,6 +138,9 @@ it("docks the desktop banner bottom-right and reserves --pfm-consent-height for 
     /@media \(min-width: 640px\)\s*\{[^}]*\.public-reading-controls\s*\{[^}]*var\(--pfm-consent-height,\s*0px\)/s,
   );
   expect(accessibilityCss).toMatch(
+    /:root:has\(\[data-pfm-consent-banner\]\):not\(:has\(#pfm-consent-bootstrap\)\)\s*\{\s*--pfm-consent-height:\s*[^;]+;/s,
+  );
+  expect(accessibilityCss).toMatch(
     /@media \(prefers-reduced-motion: reduce\)\s*\{[^}]*\.public-reading-controls\s*\{[^}]*transition:\s*none;/s,
   );
 });

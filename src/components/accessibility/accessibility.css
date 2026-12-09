@@ -290,6 +290,9 @@ html[data-motion="reduced"] *::after {
     bottom: calc(max(1rem, env(safe-area-inset-bottom)) + var(--pfm-consent-height, 0px));
     transition: bottom 150ms ease;
   }
+  :root:has([data-pfm-consent-banner]):not(:has(#pfm-consent-bootstrap)) {
+    --pfm-consent-height: 9.25rem;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .public-reading-controls {
