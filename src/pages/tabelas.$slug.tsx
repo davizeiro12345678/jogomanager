@@ -102,12 +102,12 @@ function Insights({ rows, name }: { rows: StandingRow[]; name: string }) {
   );
 }
 
-function Table({ rows }: { rows: StandingRow[] }) {
+function Table({ rows, label }: { rows: StandingRow[]; label: string }) {
   return (
     <div
       tabIndex={0}
       role="region"
-      aria-label="Tabela de classificação"
+      aria-label={label}
       className="mt-6 overflow-x-auto rounded-xl border border-border/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
     >
       <table className="w-full min-w-[640px] text-sm">
@@ -236,7 +236,7 @@ export function LeaguePage() {
             </nav>
             {table.groups.map((g, i) => (
               <div key={i}>
-                <Table rows={g} />
+                <Table rows={g} label={table.groups.length > 1 ? `${heading} ${i + 1}` : heading} />
                 {i === 0 && <Insights rows={g} name={label.name} />}
               </div>
             ))}
