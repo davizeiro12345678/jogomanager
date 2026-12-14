@@ -29,8 +29,12 @@ export const Route = createFileRoute("/lovable/email/auth/webhook")({
   server: {
     handlers: {
       POST: ({ request }) => {
+        const apiKey = process.env["LOVABLE_API_KEY"];
+        if (!apiKey) {
+          return Response.json({ error: "Server configuration error" }, { status: 500 });
+        }
         const handler = createAuthEmailHandler({
-          apiKey: process.env["LOVABLE_API_KEY"]!,
+          apiKey,
           from: { name: SITE_NAME, address: FROM_ADDRESS },
           replyTo: { name: "Suporte Pro Football Manager 3D", address: REPLY_TO_ADDRESS },
           senderDomain: SENDER_DOMAIN,

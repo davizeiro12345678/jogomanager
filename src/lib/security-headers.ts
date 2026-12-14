@@ -63,6 +63,8 @@ const STRICT_SCRIPT_SOURCES = `'self' https://js.stripe.com https://*.posthog.co
 // authentication, checkout and multiplayer must all pass in isolated staging.
 const AUDITED_CONNECT_SOURCES = [
   "connect-src 'self'",
+  "blob:",
+  "data:",
   "https://*.jogomanager.com",
   "wss://*.jogomanager.com",
   "https://football-manager.app",

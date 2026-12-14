@@ -132,3 +132,49 @@ it("retries synchronous loader failures and eventually enables the procedural fa
     vi.useRealTimers();
   }
 });
+
+it("treats malformed KTX2 decode errors as permanent and coalesces same-turn notifications", async () => {
+  vi.useFakeTimers();
+  vi.stubGlobal("window", {});
+  vi.stubGlobal("navigator", {});
+  const onErrorHandlers: Array<(error: unknown) => void> = [];
+  load.mockImplementation(
+    (_url: string, _onLoad: unknown, _onProgress: unknown, onError: (e: unknown) => void) => {
+      onErrorHandlers.push(onError);
+    },
+  );
+  const release = retainKtx2({} as WebGLRenderer);
+  const refresh = vi.fn();
+  const unsubscribe = onKtx2Ready(refresh);
+  try {
+    ktx2("fiberNormal");
+    ktx2("fiberRough");
+    await vi.advanceTimersByTimeAsync(0);
+    expect(load).toHaveBeenCalledTimes(1);
+    expect(load.mock.calls[0]?.[0]).toBe("/textures/studio-v1/fiber_normal.ktx2");
+
+    // Fail first texture with a permanent Basis header error; second starts next.
+    onErrorHandlers[0]?.("THREE.KTX2Loader:\tInvalid or unsupported .ktx2 file");
+    await vi.advanceTimersByTimeAsync(0);
+    expect(needsKtx2ProceduralFallback("fiberNormal")).toBe(true);
+    expect(load).toHaveBeenCalledTimes(2);
+    expect(load.mock.calls[1]?.[0]).toBe("/textures/studio-v1/fiber_rough.ktx2");
+
+    // Failing again in same microtask turn only notifies listeners once per coalesced flush.
+    refresh.mockClear();
+    onErrorHandlers[1]?.(new Error("Missing KTX 2.0 identifier."));
+    await Promise.resolve();
+    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(needsKtx2ProceduralFallback("fiberRough")).toBe(true);
+
+    // Neither permanent decode error should schedule retries.
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect(load).toHaveBeenCalledTimes(2);
+  } finally {
+    unsubscribe();
+    release();
+    disposeKtx2();
+    load.mockReset();
+    vi.useRealTimers();
+  }
+});

@@ -143,7 +143,14 @@ function HomeNav({ hasCareer }: { hasCareer: boolean }) {
         {menu ? <X /> : <Menu />}
       </button>
       {menu ? (
-        <nav id="home-mobile-menu" className="home-mobile-menu" aria-label="Navegação no celular">
+        <nav
+          id="home-mobile-menu"
+          className="home-mobile-menu"
+          aria-label="Navegação no celular"
+          onClickCapture={(event) => {
+            if (event.target instanceof Element && event.target.closest("a")) setMenu(false);
+          }}
+        >
           <a href="#modos" onClick={() => setMenu(false)}>
             Modos de jogo
           </a>
@@ -154,7 +161,9 @@ function HomeNav({ hasCareer }: { hasCareer: boolean }) {
             Guias do treinador
           </Link>
           <DiscordLink>Comunidade</DiscordLink>
-          <Link to="/auth">Entrar na conta</Link>
+          <Link to="/auth" onClick={() => setMenu(false)}>
+            Entrar na conta
+          </Link>
         </nav>
       ) : null}
     </header>

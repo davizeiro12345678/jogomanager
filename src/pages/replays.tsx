@@ -11,7 +11,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { GameShell } from "@/components/game/GameShell";
 
-import { Stadium3D, type CameraMode, type Quality } from "@/components/game/Stadium3D";
+import { Stadium3D, type CameraMode, type Quality } from "@/components/game/LazyStadium";
 
 import { detectQuality } from "@/game/device";
 
@@ -39,6 +39,7 @@ export function ReplaysPage() {
   const [list, setList] = useState<Replay[] | null>(null);
   const [current, setCurrent] = useState<Replay | null>(null);
   const [loadError, setLoadError] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
   const [refresh, setRefresh] = useState(0);
 
   useEffect(() => {
@@ -58,9 +59,14 @@ export function ReplaysPage() {
   }, [refresh]);
 
   const remove = useCallback(async (id: string) => {
-    await deleteReplay(id);
-    setList(await listReplays());
-    setCurrent((c) => (c?.id === id ? null : c));
+    setActionError(null);
+    try {
+      await deleteReplay(id);
+      setList(await listReplays());
+      setCurrent((c) => (c?.id === id ? null : c));
+    } catch {
+      setActionError("Não foi possível apagar o replay neste aparelho.");
+    }
   }, []);
 
   const body = (
@@ -72,6 +78,12 @@ export function ReplaysPage() {
           exporte o vídeo.
         </p>
       </div>
+
+      {actionError ? (
+        <p role="alert" className="text-sm text-destructive">
+          {actionError}
+        </p>
+      ) : null}
 
       {current ? (
         <ReplayPlayer replay={current} onClose={() => setCurrent(null)} />
@@ -137,8 +149,17 @@ function ReplayPlayer({ replay, onClose }: { replay: Replay; onClose: () => void
   const [speed, setSpeed] = useState(1);
   const [t, setT] = useState(0);
   const [recording, setRecording] = useState(false);
+  const [exportError, setExportError] = useState<string | null>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
   const stopRef = useRef<null | (() => Promise<Blob>)>(null);
+
+  useEffect(() => {
+    return () => {
+      const stop = stopRef.current;
+      stopRef.current = null;
+      if (stop) void stop().catch(() => undefined);
+    };
+  }, []);
 
   sim.speed = speed;
 
@@ -159,23 +180,34 @@ function ReplayPlayer({ replay, onClose }: { replay: Replay; onClose: () => void
   }, [sim, playing]);
 
   const exportVideo = useCallback(async () => {
+    setExportError(null);
     const canvas = wrapRef.current?.querySelector("canvas");
-    if (!canvas) return;
-    if (recording && stopRef.current) {
-      const blob = await stopRef.current();
-      stopRef.current = null;
-      setRecording(false);
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `${replay.title.replace(/\s+/g, "-").toLowerCase()}.webm`;
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(url), 4000);
+    if (!canvas) {
+      setExportError("O campo ainda não está pronto para gravação de vídeo.");
       return;
     }
-    const rec = recordCanvas(canvas);
-    stopRef.current = rec.stop;
-    setRecording(true);
+    try {
+      if (recording && stopRef.current) {
+        const stop = stopRef.current;
+        stopRef.current = null;
+        const blob = await stop();
+        setRecording(false);
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `${replay.title.replace(/\s+/g, "-").toLowerCase()}.webm`;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 4000);
+        return;
+      }
+      const rec = recordCanvas(canvas);
+      stopRef.current = rec.stop;
+      setRecording(true);
+    } catch {
+      stopRef.current = null;
+      setRecording(false);
+      setExportError("Não foi possível exportar o vídeo neste navegador.");
+    }
   }, [recording, replay.title]);
 
   const dur = sim.duration || 1;
@@ -194,8 +226,14 @@ function ReplayPlayer({ replay, onClose }: { replay: Replay; onClose: () => void
       </div>
 
       <div ref={wrapRef} className="mt-3 h-[420px] overflow-hidden rounded-xl">
-        <Stadium3D sim={sim} mode={camera} quality={quality} />
+        <Stadium3D sim={sim} mode={camera} quality={quality} paused={!playing} frameTick={t} />
       </div>
+
+      {exportError ? (
+        <p role="alert" className="mt-2 text-sm text-destructive">
+          {exportError}
+        </p>
+      ) : null}
 
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <button

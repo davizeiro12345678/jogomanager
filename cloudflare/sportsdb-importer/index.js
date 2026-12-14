@@ -290,10 +290,14 @@ function textCursor(cursor, expectedLength) {
   return cursor;
 }
 
+function escapeLikePattern(value) {
+  return value.replace(/[\\%_]/g, "\\$&");
+}
+
 function searchTerm(params, name) {
   const value = params.get(name)?.trim() || "";
   if (!value || value.length > 80) throw badRequest(`${name} must contain 1 to 80 characters`);
-  return `%${value}%`;
+  return `%${escapeLikePattern(value)}%`;
 }
 
 async function allowPublicRequest(request, env) {
@@ -432,7 +436,14 @@ async function publicSearch(db, params, type) {
     cursorParams: (value) => [value[0], value[0], value[1]],
     cursorValues: (row) => [row[nameColumn] || "", row[idColumn]],
   };
-  return readPublicPage(db, searchSpec, params, [`${nameColumn} LIKE ?`], [term], cursor);
+  return readPublicPage(
+    db,
+    searchSpec,
+    params,
+    [`${nameColumn} LIKE ? ESCAPE '\\'`],
+    [term],
+    cursor,
+  );
 }
 const SCHEMA_SQL = `CREATE TABLE IF NOT EXISTS sportsdb_leagues(idLeague INTEGER PRIMARY KEY,strLeague TEXT,strSport TEXT,strLeagueAlternate TEXT,strCountry TEXT,strLogo TEXT,strCurrentSeason TEXT,intFormedYear INTEGER,strWebsite TEXT,strFacebook TEXT,strTwitter TEXT,strInstagram TEXT,strYoutube TEXT,strDescriptionEN TEXT,strBanner TEXT,strBadge TEXT,strPoster TEXT,strTrophy TEXT,strNamingS TEXT,strLocked TEXT,imported_at TEXT DEFAULT(datetime('now')));
 CREATE TABLE IF NOT EXISTS sportsdb_teams(idTeam INTEGER PRIMARY KEY,strTeam TEXT,strTeamShort TEXT,strAlternate TEXT,intFormedYear INTEGER,strSport TEXT,strLeague TEXT,idLeague INTEGER,strStadium TEXT,strKeywords TEXT,strStadiumThumb TEXT,strStadiumLocation TEXT,intStadiumCapacity INTEGER,strWebsite TEXT,strFacebook TEXT,strTwitter TEXT,strInstagram TEXT,strDescriptionEN TEXT,strCountry TEXT,strTeamBadge TEXT,strTeamJersey TEXT,strTeamLogo TEXT,strTeamBanner TEXT,strTeamPoster TEXT,strYoutube TEXT,strLocked TEXT,imported_at TEXT DEFAULT(datetime('now')));
@@ -1091,8 +1102,10 @@ export default {
         return new Response("<h1>TheSportsDB Importer</h1>", {
           headers: {
             "Cache-Control": "no-store",
+            "Content-Security-Policy": "default-src 'none'",
             "Content-Type": "text/html",
             "X-Content-Type-Options": "nosniff",
+            "X-Frame-Options": "DENY",
           },
         });
       if (ph === "/init") return j(await initSchema(e), 200, { privateResponse: true });

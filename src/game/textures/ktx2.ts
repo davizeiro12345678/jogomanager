@@ -23,53 +23,13 @@ import { gpuTexturePolicy, prepareGpuTexture } from "./gpu-texture-policy";
 import { TextureRendererOwners } from "./texture-owners";
 import {
   canRequestTexture,
+  isPermanentTextureDecodeError,
   needsProceduralTextureFallback,
   scheduleTextureRetry,
   textureFailureAfter,
   textureHttpStatus,
   type TextureFailure,
 } from "./texture-load-policy";
-
-import bootNormalAsset from "@/assets/textures/boot_normal.ktx2.asset.json";
-import bootRoughAsset from "@/assets/textures/boot_rough.ktx2.asset.json";
-import fiberNormalAsset from "@/assets/textures/fiber_normal.ktx2.asset.json";
-import fiberRoughAsset from "@/assets/textures/fiber_rough.ktx2.asset.json";
-import hairNormalAsset from "@/assets/textures/hair_normal.ktx2.asset.json";
-import hairRoughAsset from "@/assets/textures/hair_rough.ktx2.asset.json";
-import shinNormalAsset from "@/assets/textures/shin_normal.ktx2.asset.json";
-import shinRoughAsset from "@/assets/textures/shin_rough.ktx2.asset.json";
-import skinNormalAsset from "@/assets/textures/skin_normal.ktx2.asset.json";
-import sockNormalAsset from "@/assets/textures/sock_normal.ktx2.asset.json";
-import sweatMaskAsset from "@/assets/textures/sweat_mask.ktx2.asset.json";
-import sweatNormalAsset from "@/assets/textures/sweat_normal.ktx2.asset.json";
-import grassNormalAsset from "@/assets/textures/grass_normal.ktx2.asset.json";
-import grassRoughAsset from "@/assets/textures/grass_rough.ktx2.asset.json";
-import netMaskAsset from "@/assets/textures/net_mask.ktx2.asset.json";
-
-import asset2 from "@/assets/textures/jersey_stripes_normal.ktx2.asset.json";
-import asset3 from "@/assets/textures/jersey_stripes_rough.ktx2.asset.json";
-import asset4 from "@/assets/textures/jersey_pin_normal.ktx2.asset.json";
-import asset5 from "@/assets/textures/jersey_pin_rough.ktx2.asset.json";
-import asset6 from "@/assets/textures/jersey_hoops_normal.ktx2.asset.json";
-import asset7 from "@/assets/textures/jersey_hoops_rough.ktx2.asset.json";
-import asset8 from "@/assets/textures/jersey_sash_normal.ktx2.asset.json";
-import asset9 from "@/assets/textures/jersey_sash_rough.ktx2.asset.json";
-import asset10 from "@/assets/textures/jersey_halves_normal.ktx2.asset.json";
-import asset11 from "@/assets/textures/jersey_halves_rough.ktx2.asset.json";
-import asset12 from "@/assets/textures/jersey_checks_normal.ktx2.asset.json";
-import asset13 from "@/assets/textures/jersey_checks_rough.ktx2.asset.json";
-import asset14 from "@/assets/textures/shorts_plain_normal.ktx2.asset.json";
-import asset15 from "@/assets/textures/shorts_mesh_normal.ktx2.asset.json";
-import asset16 from "@/assets/textures/shorts_stitched_normal.ktx2.asset.json";
-import asset17 from "@/assets/textures/socks_rib_normal.ktx2.asset.json";
-import asset18 from "@/assets/textures/socks_fine_normal.ktx2.asset.json";
-import asset19 from "@/assets/textures/socks_heavy_normal.ktx2.asset.json";
-import asset20 from "@/assets/textures/boot_leather_normal.ktx2.asset.json";
-import asset21 from "@/assets/textures/boot_synthetic_normal.ktx2.asset.json";
-import asset22 from "@/assets/textures/boot_knit_normal.ktx2.asset.json";
-import asset23 from "@/assets/textures/skin_light_normal.ktx2.asset.json";
-import asset24 from "@/assets/textures/skin_medium_normal.ktx2.asset.json";
-import asset25 from "@/assets/textures/skin_dark_normal.ktx2.asset.json";
 
 export type Ktx2Name =
   | "fiberNormal"
@@ -129,31 +89,32 @@ export type PitchTextureName = `pitch-${MowPattern}`;
 export type TextureName = Ktx2Name | StadiumKtx2Name | DetailKtx2Name | PitchTextureName;
 
 const MATCH_MATERIALS = "/textures/match-v2/";
+const STUDIO_MATERIALS = "/textures/studio-v1/";
 
 /** repetição de cada mapa sobre a malha do jogador */
 const SOURCES: Record<
   TextureName,
   { url: string; repeat: number | readonly [number, number]; color?: boolean; fineDetail?: boolean }
 > = {
-  fiberNormal: { url: fiberNormalAsset.url, repeat: 6 },
-  fiberRough: { url: fiberRoughAsset.url, repeat: 6 },
-  skinNormal: { url: skinNormalAsset.url, repeat: 4 },
+  fiberNormal: { url: STUDIO_MATERIALS + "fiber_normal.ktx2", repeat: 6 },
+  fiberRough: { url: STUDIO_MATERIALS + "fiber_rough.ktx2", repeat: 6 },
+  skinNormal: { url: STUDIO_MATERIALS + "skin_normal.ktx2", repeat: 4 },
   skinDetailNormal: {
     url: MATCH_MATERIALS + "skin-normal.ktx2",
     repeat: 3,
     fineDetail: true,
   },
-  sweatNormal: { url: sweatNormalAsset.url, repeat: 3 },
-  sweatMask: { url: sweatMaskAsset.url, repeat: 3 },
-  hairNormal: { url: hairNormalAsset.url, repeat: 3 },
+  sweatNormal: { url: STUDIO_MATERIALS + "sweat_normal.ktx2", repeat: 3 },
+  sweatMask: { url: STUDIO_MATERIALS + "sweat_mask.ktx2", repeat: 3 },
+  hairNormal: { url: STUDIO_MATERIALS + "hair_normal.ktx2", repeat: 3 },
   hairDetailNormal: { url: MATCH_MATERIALS + "hair-normal.ktx2", repeat: 2, fineDetail: true },
-  hairRough: { url: hairRoughAsset.url, repeat: 3 },
-  bootNormal: { url: bootNormalAsset.url, repeat: 3 },
-  bootRough: { url: bootRoughAsset.url, repeat: 3 },
-  shinNormal: { url: shinNormalAsset.url, repeat: 2 },
-  shinRough: { url: shinRoughAsset.url, repeat: 2 },
-  sockNormal: { url: sockNormalAsset.url, repeat: 4 },
-  grassNormal: { url: grassNormalAsset.url, repeat: 6 },
+  hairRough: { url: STUDIO_MATERIALS + "hair_rough.ktx2", repeat: 3 },
+  bootNormal: { url: STUDIO_MATERIALS + "boot_normal.ktx2", repeat: 3 },
+  bootRough: { url: STUDIO_MATERIALS + "boot_rough.ktx2", repeat: 3 },
+  shinNormal: { url: STUDIO_MATERIALS + "shin_normal.ktx2", repeat: 2 },
+  shinRough: { url: STUDIO_MATERIALS + "shin_rough.ktx2", repeat: 2 },
+  sockNormal: { url: STUDIO_MATERIALS + "sock_normal.ktx2", repeat: 4 },
+  grassNormal: { url: STUDIO_MATERIALS + "grass_normal.ktx2", repeat: 6 },
   grassDetailNormal: {
     url: MATCH_MATERIALS + "turf-normal.ktx2",
     repeat: [48, 32],
@@ -164,11 +125,11 @@ const SOURCES: Record<
     repeat: [48, 32],
     fineDetail: true,
   },
-  grassRough: { url: grassRoughAsset.url, repeat: 6 },
+  grassRough: { url: STUDIO_MATERIALS + "grass_rough.ktx2", repeat: 6 },
   concreteAlbedo: { url: MATCH_MATERIALS + "concrete-albedo.ktx2", repeat: 1, color: true },
   concreteRough: { url: MATCH_MATERIALS + "concrete-rough.ktx2", repeat: 1 },
   concreteDetailNormal: { url: MATCH_MATERIALS + "concrete-normal.ktx2", repeat: 1 },
-  netMask: { url: netMaskAsset.url, repeat: 1 },
+  netMask: { url: STUDIO_MATERIALS + "net_mask.ktx2", repeat: 1 },
   ballAlbedo: { url: MATCH_MATERIALS + "ball-albedo.ktx2", repeat: 1, color: true },
   ballRough: { url: MATCH_MATERIALS + "ball-rough.ktx2", repeat: 1 },
   ballRelief: { url: MATCH_MATERIALS + "ball-relief.ktx2", repeat: 1 },
@@ -187,30 +148,30 @@ const SOURCES: Record<
     fineDetail: true,
   },
   jersey_solid_rough: { url: MATCH_MATERIALS + "fabric-rough.ktx2", repeat: 6, fineDetail: true },
-  jersey_stripes_normal: { url: asset2.url, repeat: 6 },
-  jersey_stripes_rough: { url: asset3.url, repeat: 6 },
-  jersey_pin_normal: { url: asset4.url, repeat: 6 },
-  jersey_pin_rough: { url: asset5.url, repeat: 6 },
-  jersey_hoops_normal: { url: asset6.url, repeat: 6 },
-  jersey_hoops_rough: { url: asset7.url, repeat: 6 },
-  jersey_sash_normal: { url: asset8.url, repeat: 6 },
-  jersey_sash_rough: { url: asset9.url, repeat: 6 },
-  jersey_halves_normal: { url: asset10.url, repeat: 6 },
-  jersey_halves_rough: { url: asset11.url, repeat: 6 },
-  jersey_checks_normal: { url: asset12.url, repeat: 6 },
-  jersey_checks_rough: { url: asset13.url, repeat: 6 },
-  shorts_plain_normal: { url: asset14.url, repeat: 6 },
-  shorts_mesh_normal: { url: asset15.url, repeat: 6 },
-  shorts_stitched_normal: { url: asset16.url, repeat: 6 },
-  socks_rib_normal: { url: asset17.url, repeat: 6 },
-  socks_fine_normal: { url: asset18.url, repeat: 6 },
-  socks_heavy_normal: { url: asset19.url, repeat: 6 },
-  boot_leather_normal: { url: asset20.url, repeat: 3 },
-  boot_synthetic_normal: { url: asset21.url, repeat: 3 },
-  boot_knit_normal: { url: asset22.url, repeat: 3 },
-  skin_light_normal: { url: asset23.url, repeat: 3 },
-  skin_medium_normal: { url: asset24.url, repeat: 3 },
-  skin_dark_normal: { url: asset25.url, repeat: 3 },
+  jersey_stripes_normal: { url: STUDIO_MATERIALS + "jersey_stripes_normal.ktx2", repeat: 6 },
+  jersey_stripes_rough: { url: STUDIO_MATERIALS + "jersey_stripes_rough.ktx2", repeat: 6 },
+  jersey_pin_normal: { url: STUDIO_MATERIALS + "jersey_pin_normal.ktx2", repeat: 6 },
+  jersey_pin_rough: { url: STUDIO_MATERIALS + "jersey_pin_rough.ktx2", repeat: 6 },
+  jersey_hoops_normal: { url: STUDIO_MATERIALS + "jersey_hoops_normal.ktx2", repeat: 6 },
+  jersey_hoops_rough: { url: STUDIO_MATERIALS + "jersey_hoops_rough.ktx2", repeat: 6 },
+  jersey_sash_normal: { url: STUDIO_MATERIALS + "jersey_sash_normal.ktx2", repeat: 6 },
+  jersey_sash_rough: { url: STUDIO_MATERIALS + "jersey_sash_rough.ktx2", repeat: 6 },
+  jersey_halves_normal: { url: STUDIO_MATERIALS + "jersey_halves_normal.ktx2", repeat: 6 },
+  jersey_halves_rough: { url: STUDIO_MATERIALS + "jersey_halves_rough.ktx2", repeat: 6 },
+  jersey_checks_normal: { url: STUDIO_MATERIALS + "jersey_checks_normal.ktx2", repeat: 6 },
+  jersey_checks_rough: { url: STUDIO_MATERIALS + "jersey_checks_rough.ktx2", repeat: 6 },
+  shorts_plain_normal: { url: STUDIO_MATERIALS + "shorts_plain_normal.ktx2", repeat: 6 },
+  shorts_mesh_normal: { url: STUDIO_MATERIALS + "shorts_mesh_normal.ktx2", repeat: 6 },
+  shorts_stitched_normal: { url: STUDIO_MATERIALS + "shorts_stitched_normal.ktx2", repeat: 6 },
+  socks_rib_normal: { url: STUDIO_MATERIALS + "socks_rib_normal.ktx2", repeat: 6 },
+  socks_fine_normal: { url: STUDIO_MATERIALS + "socks_fine_normal.ktx2", repeat: 6 },
+  socks_heavy_normal: { url: STUDIO_MATERIALS + "socks_heavy_normal.ktx2", repeat: 6 },
+  boot_leather_normal: { url: STUDIO_MATERIALS + "boot_leather_normal.ktx2", repeat: 3 },
+  boot_synthetic_normal: { url: STUDIO_MATERIALS + "boot_synthetic_normal.ktx2", repeat: 3 },
+  boot_knit_normal: { url: STUDIO_MATERIALS + "boot_knit_normal.ktx2", repeat: 3 },
+  skin_light_normal: { url: STUDIO_MATERIALS + "skin_light_normal.ktx2", repeat: 3 },
+  skin_medium_normal: { url: STUDIO_MATERIALS + "skin_medium_normal.ktx2", repeat: 3 },
+  skin_dark_normal: { url: STUDIO_MATERIALS + "skin_dark_normal.ktx2", repeat: 3 },
 };
 
 const loaded = new Map<TextureName, THREE.Texture>();
@@ -238,10 +199,23 @@ export const gpuTextureStats = {
 const listeners = new Set<(reset?: boolean) => void>();
 let revision = 0;
 let disposing = false;
+let notifyScheduled = false;
 
 function notifyKtx2Change(reset = false) {
+  notifyScheduled = false;
   revision += 1;
   for (const fn of listeners) fn(reset);
+}
+
+/** Coalesce bursts of asset arrivals/failures in the same turn into one listener pass. */
+function scheduleKtx2Change() {
+  if (notifyScheduled) return;
+  notifyScheduled = true;
+  const scheduledGeneration = generation;
+  queueMicrotask(() => {
+    if (!notifyScheduled || scheduledGeneration !== generation) return;
+    notifyKtx2Change(false);
+  });
 }
 /** Re-render only when a compressed asset arrives; no per-frame checks. */
 export function useKtx2Revision(): number {
@@ -308,9 +282,10 @@ export function requestKtx2(names: readonly TextureName[]): void {
               failures.get(name),
               Date.now(),
               textureHttpStatus(error),
+              isPermanentTextureDecodeError(error),
             );
             failures.set(name, failure);
-            notifyKtx2Change();
+            scheduleKtx2Change();
             requested.delete(name);
             const cancel = scheduleTextureRetry(failure, Date.now(), () => {
               retryTimers.delete(name);
@@ -343,7 +318,7 @@ export function requestKtx2(names: readonly TextureName[]): void {
                     retryAt: Number.POSITIVE_INFINITY,
                     permanent: true,
                   });
-                  notifyKtx2Change();
+                  scheduleKtx2Change();
                   return;
                 }
                 tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
@@ -356,7 +331,7 @@ export function requestKtx2(names: readonly TextureName[]): void {
                 gpuTextureStats.residentTextures = loaded.size;
                 gpuTextureStats.droppedMips += prepared.droppedMips;
                 failures.delete(name);
-                notifyKtx2Change();
+                scheduleKtx2Change();
               },
               undefined,
               onError,

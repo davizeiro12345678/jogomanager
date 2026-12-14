@@ -26,6 +26,9 @@
 @source "./pages/sobre.tsx";
 @source "./pages/criador.tsx";
 @source "./components/creator/CreatorStory.tsx";
+@source "./components/creator/CreatorDetails.tsx";
+@source "./components/support/SupportTicketForm.tsx";
+@source "./components/support/ModerationReviewCenter.tsx";
 
 /* Long guides retain searchable, accessible content while the browser skips
    layout/paint of sections outside the viewport. Unsupported browsers render

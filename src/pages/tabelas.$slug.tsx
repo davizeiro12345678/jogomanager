@@ -224,15 +224,21 @@ export function LeaguePage() {
                 ["casa-fora", "Casa x fora"],
                 ["desfalques", "Desfalques"],
                 ["faq", "Perguntas"],
-              ].map(([id, t]) => (
-                <a
-                  key={id}
-                  href={`#${id}`}
-                  className="text-primary underline-offset-4 hover:underline"
-                >
-                  {t}
-                </a>
-              ))}
+              ]
+                .filter(([id]) =>
+                  id === "desfalques"
+                    ? table.injuries.length > 0
+                    : id !== "analise" || rows.length >= 4,
+                )
+                .map(([id, t]) => (
+                  <a
+                    key={id}
+                    href={`#${id}`}
+                    className="text-primary underline-offset-4 hover:underline"
+                  >
+                    {t}
+                  </a>
+                ))}
             </nav>
             {table.groups.map((g, i) => (
               <div key={i}>
@@ -251,9 +257,9 @@ export function LeaguePage() {
                   Desfalques recentes
                 </h2>
                 <ul className="mt-4 grid gap-2 sm:grid-cols-2">
-                  {table.injuries.map((i) => (
+                  {table.injuries.map((i, idx) => (
                     <li
-                      key={i.player}
+                      key={`${i.team}-${i.player}-${idx}`}
                       className="rounded-lg border border-border/60 surface-card p-3 text-sm"
                     >
                       <strong>{i.player}</strong>{" "}

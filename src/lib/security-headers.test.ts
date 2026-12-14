@@ -103,7 +103,10 @@ describe("outer response protection", () => {
     expect(reportConnect).toContain("wss://*.supabase.co");
     expect(reportConnect).toContain("https://api.stripe.com");
     expect(reportConnect).toContain("https://*.jogomanager.com");
-    for (const insecureWildcard of ["https:", "wss:", "blob:", "data:"]) {
+    for (const localScheme of ["blob:", "data:"]) {
+      expect(reportConnect.split(/\s+/)).toContain(localScheme);
+    }
+    for (const insecureWildcard of ["https:", "wss:"]) {
       expect(reportConnect.split(/\s+/)).not.toContain(insecureWildcard);
     }
     // Keep the existing policy in force until a staging browser validates the allowlist.
@@ -524,7 +527,10 @@ describe("outer response protection", () => {
     ]) {
       expect(connect).toContain(origin);
     }
-    for (const wildcard of ["https:", "wss:", "blob:", "data:"]) {
+    for (const localScheme of ["blob:", "data:"]) {
+      expect(connect.split(/\s+/)).toContain(localScheme);
+    }
+    for (const wildcard of ["https:", "wss:"]) {
       expect(connect.split(/\s+/)).not.toContain(wildcard);
     }
     const media = enforced.split("; ").find((part) => part.startsWith("media-src "))!;

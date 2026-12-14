@@ -105,6 +105,7 @@ function ToolCard({
       {children}
       <div className="mt-3 flex gap-2">
         <button
+          type="button"
           onClick={onGenerate}
           disabled={loading || disabled}
           className="rounded-lg bg-primary px-4 py-2 font-display text-xs uppercase tracking-wider text-primary-foreground disabled:opacity-50"
@@ -113,6 +114,7 @@ function ToolCard({
         </button>
         {result ? (
           <button
+            type="button"
             onClick={onRegenerate}
             disabled={loading || disabled}
             className="rounded-lg border border-border/60 px-4 py-2 font-display text-xs uppercase tracking-wider disabled:opacity-50"
@@ -121,7 +123,11 @@ function ToolCard({
           </button>
         ) : null}
       </div>
-      {error ? <p className="mt-3 text-sm text-destructive">{error}</p> : null}
+      {error ? (
+        <p role="alert" className="mt-3 text-sm text-destructive">
+          {error}
+        </p>
+      ) : null}
       {result ? (
         <p className="mt-3 whitespace-pre-line rounded-xl border border-border/40 bg-background/40 p-3 text-sm">
           {result}
@@ -369,6 +375,7 @@ function AssistenteContent({ career }: { career: CareerState }) {
         </p>
         <div className="mt-3 flex gap-2">
           <input
+            aria-label="Pergunta para a coletiva de imprensa"
             value={pergunta}
             onChange={(e) => setPergunta(e.target.value)}
             placeholder="Ex.: Treinador, o senhor teme demissão?"
@@ -377,6 +384,7 @@ function AssistenteContent({ career }: { career: CareerState }) {
         </div>
         <div className="mt-3 flex gap-2">
           <button
+            type="button"
             onClick={() => coletivaTool.generate({ pergunta })}
             disabled={coletivaTool.loading || !pergunta.trim()}
             className="rounded-lg bg-primary px-4 py-2 font-display text-xs uppercase tracking-wider text-primary-foreground disabled:opacity-50"
@@ -385,6 +393,7 @@ function AssistenteContent({ career }: { career: CareerState }) {
           </button>
           {coletivaTool.result ? (
             <button
+              type="button"
               onClick={() => coletivaTool.generate({ pergunta })}
               disabled={coletivaTool.loading}
               className="rounded-lg border border-border/60 px-4 py-2 font-display text-xs uppercase tracking-wider disabled:opacity-50"
@@ -394,7 +403,9 @@ function AssistenteContent({ career }: { career: CareerState }) {
           ) : null}
         </div>
         {coletivaTool.error ? (
-          <p className="mt-3 text-sm text-destructive">{coletivaTool.error}</p>
+          <p role="alert" className="mt-3 text-sm text-destructive">
+            {coletivaTool.error}
+          </p>
         ) : null}
         {coletivaTool.result ? (
           <p className="mt-3 whitespace-pre-line rounded-xl border border-border/40 bg-background/40 p-3 text-sm">
@@ -410,7 +421,12 @@ function AssistenteContent({ career }: { career: CareerState }) {
         <p className="mt-1 text-xs text-muted-foreground">
           Converse livremente sobre a sua carreira.
         </p>
-        <div className="mt-3 max-h-72 space-y-2 overflow-y-auto rounded-xl border border-border/40 bg-background/40 p-3">
+        <div
+          role="log"
+          aria-live="polite"
+          aria-label="Histórico do chat"
+          className="mt-3 max-h-72 space-y-2 overflow-y-auto rounded-xl border border-border/40 bg-background/40 p-3"
+        >
           {messages.length === 0 ? (
             <p className="text-xs text-muted-foreground">Nenhuma mensagem ainda.</p>
           ) : (
@@ -428,11 +444,14 @@ function AssistenteContent({ career }: { career: CareerState }) {
             <p className="text-xs text-muted-foreground">Assistente está digitando…</p>
           ) : null}
           {chatMutation.isError ? (
-            <p className="text-sm text-destructive">{aiErrorMessage(chatMutation.error)}</p>
+            <p role="alert" className="text-sm text-destructive">
+              {aiErrorMessage(chatMutation.error)}
+            </p>
           ) : null}
         </div>
         <div className="mt-3 flex gap-2">
           <input
+            aria-label="Mensagem para o assistente"
             value={chatInput}
             onChange={(e) => setChatInput(e.target.value)}
             onKeyDown={(e) => {
@@ -442,6 +461,7 @@ function AssistenteContent({ career }: { career: CareerState }) {
             className="flex-1 rounded-lg border border-border/60 bg-background/40 px-3 py-2 text-sm"
           />
           <button
+            type="button"
             onClick={sendChat}
             disabled={chatMutation.isPending || !chatInput.trim()}
             className="rounded-lg bg-primary px-4 py-2 font-display text-xs uppercase tracking-wider text-primary-foreground disabled:opacity-50"

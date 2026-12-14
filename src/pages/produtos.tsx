@@ -41,6 +41,9 @@ import { useStripeCheckout } from "@/hooks/useStripeCheckout";
 import { formatPrice, PACK_BY_KEY, type PackKind } from "@/game/store-catalog";
 import { PRODUTOS_PATH as PATH } from "@/lib/public-route-paths";
 import { CareerValueBox } from "@/components/store/CareerValueBox";
+import { GraphicsBoundary } from "@/components/game/GraphicsBoundary";
+import { useT } from "@/i18n/provider";
+import { graphicsRecoveryMessages } from "@/i18n/graphics-recovery-messages";
 
 const PackScene = lazy(() =>
   import("@/components/store/PackScene").then((m) => ({ default: m.PackScene })),
@@ -83,6 +86,7 @@ function asPackKind(kind: string): PackKind | null {
 export function ProdutosPage() {
   // Read only the session here: the career hook module pulls the whole league
   // catalog into this public page's first load.
+  const { lang } = useT();
   const userId = useAuthUserId();
   const signedIn = userId === undefined ? null : userId !== null;
   const productsQuery = useStoreCatalog();
@@ -279,13 +283,32 @@ export function ProdutosPage() {
             </div>
             <div className="h-64 border-t border-border/60 md:h-auto md:border-l md:border-t-0">
               <ClientOnly fallback={<div className="h-full w-full" />}>
-                <Suspense fallback={<div className="h-full w-full" />}>
-                  <PackScene
-                    kind={previewKind}
-                    accent={previewPresentation?.accent ?? "#60a5fa"}
-                    accent2={previewPresentation?.accent2 ?? "#1d4ed8"}
-                  />
-                </Suspense>
+                <GraphicsBoundary
+                  fallback={
+                    <div
+                      role="status"
+                      className="flex h-full w-full flex-col items-center justify-center gap-3 p-6 text-center"
+                      style={{
+                        background: `radial-gradient(120% 100% at 50% 20%, ${previewPresentation?.accent ?? "#60a5fa"}22, transparent 70%)`,
+                      }}
+                    >
+                      <div className="grid h-16 w-16 place-items-center rounded-2xl border border-primary/30 bg-background/40 text-primary">
+                        {ICONS[previewKind]}
+                      </div>
+                      <p className="text-xs text-muted-foreground">
+                        {graphicsRecoveryMessages(lang).unavailable}
+                      </p>
+                    </div>
+                  }
+                >
+                  <Suspense fallback={<div className="h-full w-full" />}>
+                    <PackScene
+                      kind={previewKind}
+                      accent={previewPresentation?.accent ?? "#60a5fa"}
+                      accent2={previewPresentation?.accent2 ?? "#1d4ed8"}
+                    />
+                  </Suspense>
+                </GraphicsBoundary>
               </ClientOnly>
             </div>
           </section>

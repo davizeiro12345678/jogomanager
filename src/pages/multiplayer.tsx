@@ -4,7 +4,7 @@ import { Link } from "@tanstack/react-router";
 
 import { Copy, LogOut, Play, RefreshCw, Swords, Users, WifiOff } from "lucide-react";
 
-import { lazy, Suspense, useCallback, useEffect, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 
 import { Crest } from "@/components/game/Crest";
 
@@ -79,6 +79,34 @@ function MultiplayerAccount({ userId }: { userId: string }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const [copied, setCopied] = useState(false);
+  const copyTimeout = useRef<number | null>(null);
+  const copyAction = useRef<() => void>(() => undefined);
+  useEffect(() => {
+    let active = true;
+    const code = room?.code;
+    copyAction.current = () => {
+      if (!code) return;
+      void navigator.clipboard
+        ?.writeText(code)
+        .then(() => {
+          if (!active) return;
+          setCopied(true);
+          if (copyTimeout.current !== null) window.clearTimeout(copyTimeout.current);
+          copyTimeout.current = window.setTimeout(() => {
+            setCopied(false);
+            copyTimeout.current = null;
+          }, 2000);
+        })
+        .catch(() => undefined);
+    };
+    return () => {
+      active = false;
+      if (copyTimeout.current !== null) window.clearTimeout(copyTimeout.current);
+      copyTimeout.current = null;
+      copyAction.current = () => undefined;
+    };
+  }, [room?.code]);
   const refresh = useCallback(async () => {
     if (!userId || !online) return;
     try {
@@ -343,7 +371,11 @@ function MultiplayerAccount({ userId }: { userId: string }) {
 
   return (
     <Shell>
-      {error ? <p className="mb-3 text-sm text-destructive">{error}</p> : null}
+      {error ? (
+        <p role="alert" className="mb-3 text-sm text-destructive">
+          {error}
+        </p>
+      ) : null}
 
       {room ? (
         <section className="rounded-2xl border border-primary/40 bg-primary/5 p-5">
@@ -355,10 +387,12 @@ function MultiplayerAccount({ userId }: { userId: string }) {
               {room.code}
             </span>
             <button
-              onClick={() => void navigator.clipboard?.writeText(room.code)}
+              type="button"
+              onClick={() => copyAction.current()}
               className="flex items-center gap-1 rounded-lg border border-border px-2 py-1 text-xs text-muted-foreground hover:text-foreground"
             >
-              <Copy size={12} /> Copiar código
+              <Copy size={12} aria-hidden="true" />
+              <span aria-live="polite">{copied ? "Copiado!" : "Copiar código"}</span>
             </button>
             <button
               onClick={() => void leave()}
@@ -428,6 +462,8 @@ function MultiplayerAccount({ userId }: { userId: string }) {
               {LEAGUES.slice(0, 24).map((l) => (
                 <button
                   key={l.id}
+                  type="button"
+                  aria-pressed={l.id === leagueId}
                   onClick={() => {
                     setLeagueId(l.id);
                     setClub(getLeague(l.id).clubs[0]!.id);
@@ -446,6 +482,8 @@ function MultiplayerAccount({ userId }: { userId: string }) {
               {league.clubs.map((c) => (
                 <button
                   key={c.id}
+                  type="button"
+                  aria-pressed={c.id === club}
                   onClick={() => setClub(c.id)}
                   className={`flex items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm ${
                     c.id === club ? "bg-primary/15" : "text-muted-foreground hover:bg-muted/40"
@@ -465,6 +503,7 @@ function MultiplayerAccount({ userId }: { userId: string }) {
                 Criar sala
               </button>
               <input
+                aria-label="Código da sala"
                 value={joinCode}
                 onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
                 placeholder="Código"

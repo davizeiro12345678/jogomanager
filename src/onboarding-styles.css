@@ -9,6 +9,7 @@
 @source "./pages/carreiras.tsx";
 @source "./components/security/MfaChallenge.tsx";
 @source "./components/security/PhoneAuthPanel.tsx";
+@source "./components/security/AuthCaptcha.tsx";
 @source "./components/game/Crest.tsx";
 @source "./components/game/Flag.tsx";
 @source "./components/game/ManagerPortrait.tsx";

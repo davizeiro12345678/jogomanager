@@ -7,3 +7,4 @@
 @source "./components/LeagueExtras.tsx";
 @source "./pages/tabelas.index.tsx";
 @source "./pages/tabelas.$slug.tsx";
+@source "./routes/tabelas.$slug.tsx";

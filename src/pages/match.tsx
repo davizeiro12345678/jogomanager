@@ -177,7 +177,7 @@ export function MatchPage() {
   if (!fixture) {
     return (
       <main className="flex min-h-dvh flex-col items-center justify-center gap-3">
-        <p>Temporada concluída.</p>
+        <h1 className="font-display text-2xl">Temporada concluída.</h1>
         <Link to="/league" className="text-primary underline">
           Ver tabela
         </Link>
@@ -536,10 +536,13 @@ function LiveMatch({
     halfHeldRef.current = halfHeld;
   }, [halfHeld]);
 
+  const postMatchActiveRef = useRef(done || postMatchStep !== null);
+  postMatchActiveRef.current = done || postMatchStep !== null;
   // Atalhos de teclado
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
       if (introActive || ceremonyActive || e.defaultPrevented) return;
+      if (postMatchActiveRef.current) return;
       if (halfHeldRef.current) return;
       if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
       if (

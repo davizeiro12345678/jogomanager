@@ -2,9 +2,9 @@ import { Link } from "@tanstack/react-router";
 
 import { useServerFn } from "@tanstack/react-start";
 
-import { CheckCircle2, Loader2, XCircle } from "lucide-react";
+import { CheckCircle2, Loader2, RefreshCw, XCircle } from "lucide-react";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 
@@ -14,32 +14,53 @@ import { supabase } from "@/integrations/supabase/client";
 import { getRouteApi } from "@tanstack/react-router";
 const Route = getRouteApi("/checkout/claim");
 
+const MAX_PENDING_POLLS = 5;
+const PENDING_POLL_INTERVAL_MS = 3_000;
+const RETRY_CHECK_LABEL = "Verificar novamente";
+
 export function ClaimGuestCheckout() {
   const { intent, session_id: sessionId } = Route.useSearch();
   const claim = useServerFn(claimGuestCheckout);
   const [status, setStatus] = useState<"loading" | "delivered" | "pending" | "error">("loading");
   const [message, setMessage] = useState("");
+  const [rechecking, setRechecking] = useState(false);
+  const mountedRef = useRef(true);
+  const pollCountRef = useRef(0);
+  const pollTimerRef = useRef<number | null>(null);
+  const inFlightRef = useRef(false);
 
-  useEffect(() => {
-    if (!intent || !sessionId) {
-      setStatus("error");
-      setMessage("O link da compra está incompleto.");
-      return;
+  const clearPollTimer = useCallback(() => {
+    if (pollTimerRef.current !== null) {
+      window.clearTimeout(pollTimerRef.current);
+      pollTimerRef.current = null;
     }
-    let mounted = true;
+  }, []);
 
-    const deliver = async () => {
-      const { data } = await supabase.auth.getSession();
-      if (!data.session) {
-        if (mounted) {
-          setStatus("error");
-          setMessage("Abra o link de e-mail novamente para entrar e receber sua compra.");
-        }
+  const deliver = useCallback(
+    async (manual = false) => {
+      if (!intent || !sessionId) {
+        setStatus("error");
+        setMessage("O link da compra está incompleto.");
         return;
       }
+      if (inFlightRef.current) return;
+      clearPollTimer();
+      inFlightRef.current = true;
+      if (manual) {
+        pollCountRef.current = 0;
+        setRechecking(true);
+      }
+
       try {
+        const { data } = await supabase.auth.getSession();
+        if (!mountedRef.current) return;
+        if (!data.session) {
+          setStatus("error");
+          setMessage("Abra o link de e-mail novamente para entrar e receber sua compra.");
+          return;
+        }
         const result = await claim({ data: { intentId: intent, sessionId } });
-        if (!mounted) return;
+        if (!mountedRef.current) return;
         if (result.status === "delivered") {
           const seenKey = `jm.purchase-tracked.${sessionId}`;
           let seen = false;
@@ -49,45 +70,76 @@ export function ClaimGuestCheckout() {
           } catch {
             // Storage blocked: still record this confirmation.
           }
-          if (!seen)
-            window.__lovableEvents?.track?.("project.store_purchase_completed", {
-              product_key: result.productKey,
-              amount_cents: result.amountCents,
-              currency: result.currency.toUpperCase(),
-              purchase_mode: "guest_claim",
-            });
+          if (!seen) {
+            try {
+              window.__lovableEvents?.track?.("project.store_purchase_completed", {
+                product_key: result.productKey,
+                amount_cents: result.amountCents,
+                currency: result.currency.toUpperCase(),
+                purchase_mode: "guest_claim",
+              });
+            } catch {
+              // Telemetry failure must not prevent confirming delivery.
+            }
+          }
           setStatus("delivered");
         } else if (result.status === "pending") {
           setStatus("pending");
           setMessage(result.message);
+          if (pollCountRef.current < MAX_PENDING_POLLS) {
+            pollCountRef.current += 1;
+            pollTimerRef.current = window.setTimeout(() => {
+              pollTimerRef.current = null;
+              if (mountedRef.current) void deliver(false);
+            }, PENDING_POLL_INTERVAL_MS);
+          }
         } else {
           setStatus("error");
           setMessage(result.message);
         }
       } catch {
-        if (mounted) {
+        if (mountedRef.current) {
           setStatus("error");
           setMessage("Não foi possível vincular esta compra agora.");
         }
+      } finally {
+        inFlightRef.current = false;
+        if (mountedRef.current) setRechecking(false);
       }
-    };
+    },
+    [claim, clearPollTimer, intent, sessionId],
+  );
 
-    void deliver();
+  useEffect(() => {
+    mountedRef.current = true;
+    pollCountRef.current = 0;
+
+    if (!intent || !sessionId) {
+      setStatus("error");
+      setMessage("O link da compra está incompleto.");
+      return () => {
+        mountedRef.current = false;
+        clearPollTimer();
+      };
+    }
+
+    void deliver(false);
     const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (session) void deliver();
+      if (session) void deliver(false);
     });
     return () => {
-      mounted = false;
+      mountedRef.current = false;
+      clearPollTimer();
       listener.subscription.unsubscribe();
     };
-  }, [claim, intent, sessionId]);
+  }, [clearPollTimer, deliver, intent, sessionId]);
 
   return (
     <main className="pitch-bg grid min-h-dvh place-items-center px-4 py-10">
       <section className="w-full max-w-lg rounded-3xl border border-border/60 bg-card/95 p-8 text-center shadow-2xl backdrop-blur-xl">
         {status === "loading" ? (
           <>
-            <Loader2 className="mx-auto h-10 w-10 animate-spin text-primary" />
+            <Loader2 className="mx-auto h-10 w-10 motion-safe:animate-spin text-primary" />
             <h1 className="mt-4 font-display text-2xl uppercase">Vinculando sua compra</h1>
             <p className="mt-2 text-sm text-muted-foreground">
               Estamos conferindo o pagamento e sua conta.
@@ -105,9 +157,18 @@ export function ClaimGuestCheckout() {
         ) : null}
         {status === "pending" ? (
           <>
-            <Loader2 className="mx-auto h-10 w-10 animate-spin text-primary" />
+            <Loader2 className="mx-auto h-10 w-10 motion-safe:animate-spin text-primary" />
             <h1 className="mt-4 font-display text-2xl uppercase">Quase pronto</h1>
             <p className="mt-2 text-sm text-muted-foreground">{message}</p>
+            <Button
+              type="button"
+              className="mt-5"
+              variant="outline"
+              disabled={rechecking}
+              onClick={() => void deliver(true)}
+            >
+              <RefreshCw size={16} /> {RETRY_CHECK_LABEL}
+            </Button>
           </>
         ) : null}
         {status === "error" ? (
