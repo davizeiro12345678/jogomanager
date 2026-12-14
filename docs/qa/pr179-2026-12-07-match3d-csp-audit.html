@@ -508,16 +508,16 @@
 
           <div class="metrics">
             <div class="metric">
-              <strong class="good">119,8 fps</strong
-              ><small>Cinema Noite+Chuva Onda 5 (p95 10,2 ms vs 22,1 fps / 201,4 ms antes)</small>
+              <strong class="good">140,1 fps</strong
+              ><small>Cinema Noite+Chuva Onda 6.1 (p95 8,5 ms / 395k tris / 220,7 draws vs 22,1 fps / 201,4 ms antes)</small>
             </div>
             <div class="metric">
-              <strong class="good">139,4 fps</strong
-              ><small>Entardecer Transmissão (+80,5% sobre 77,2 fps; p95 8,5 ms)</small>
+              <strong class="good">140,9 fps</strong
+              ><small>Close-up Chuva + Entardecer (+81,4% vs 77,2 fps; p95 8,2–8,3 ms; 1º quadro 114–141 ms)</small>
             </div>
             <div class="metric">
-              <strong class="good">143,0 fps</strong
-              ><small>Alta Dia 1,0× PostFX (p95 8,5 ms; p99 9,5 ms; cantos 45° fechados)</small>
+              <strong class="good">144,1 fps</strong
+              ><small>Mobile Média/Baixa + Tática (1% low 83–106 fps; 1º quadro 52–82 ms; maxDraws 107/74)</small>
             </div>
             <div class="metric">
               <strong class="good">21,7×</strong
@@ -568,22 +568,24 @@
 
           <div class="box" style="margin-top: 14px">
             <h3>
-              Nota técnica sobre Onda 5, KTX2 em streaming e calibração física (RTX 4060 Vulkan)
+              Nota técnica sobre Onda 6.1, otimização GPU/LOD e salto visual físico (RTX 4060 Vulkan)
             </h3>
             <p class="small quiet" style="margin: 0">
               No comparativo antes (<span class="mono">88ccc9b7</span>) usou-se o mesmo harness
-              padronizado (<span class="mono">warmup=5s</span>). Após eliminar o
-              <span class="mono">useKtx2Revision()</span> global, travar o especular de refletores
-              molhados ao período noturno com micro-normais de lâminas, fechar os 4 cantos com
-              degraus a 45°, escurecer as poças e calibrar sombras de contato, peles/tecidos, LEDs,
-              céu e profundidade da torcida (Onda 5), <strong>Cinema Noite+Chuva</strong> atingiu
-              <strong>119,8 fps / p95 10,2 ms / p99 13,9 ms / maxDraws 267</strong> (contra
-              <strong>22,1 fps / p95 201,4 ms / maxDraws 729</strong> no antes) e zero artefatos de
-              glare branco. Os perfis mobile permanecem dentro dos tetos de CI (<span class="mono"
-                >mobile-media</span
-              >
-              maxDraws 108 &le; 110 a 144,0 fps; <span class="mono">mobile-baixa</span> maxDraws 75
-              &le; 75 a 144,1 fps).
+              padronizado (<span class="mono">warmup=5s, duration=30s</span>). Na <strong>Onda 6.1</strong>,
+              39 texturas KTX2 locais em <span class="mono">public/textures/studio-v1/</span> (zero 404s
+              <span class="mono">/__l5e/assets-v1/</span>), dieta de torcida (Tier-0 + Tier-1 Lambert + teto 384 +
+              slot-map sem cascata), shadow map estático assado (<span class="mono">autoUpdate=false</span>),
+              animação 100% GPU de bandeiras/faixas/pássaros/respingos/marcas de gramado, PMREM 128/64,
+              <span class="mono">compileAsync</span> no <span class="mono">PlayerRig</span>, sombra de contato
+              dupla diretamente sob as chuteiras, tela metálica arquitetônica nos 4 cantos, correção de shader
+              <span class="mono">vGrassStripe</span> e partículas circulares em <span class="mono">Atmosphere</span>
+              levaram <strong>todos os 7 cenários para 140,1–144,1 fps</strong> (<strong>p95 8,2–8,5 ms</strong>;
+              <strong>1º quadro 52–256 ms</strong>, corte de até <strong>-82%</strong> vs 1.459 ms na Onda 5).
+              <strong>Cinema Noite+Chuva</strong> atingiu <strong>140,1 fps / p95 8,5 ms / 395k tris / 220,7 draws</strong>
+              (contra <strong>22,1 fps / p95 201,4 ms</strong> no antes) e os perfis mobile permanecem abaixo dos tetos
+              de CI (<span class="mono">mobile-media</span>: maxDraws 107 &le; 110, 144,1 fps / 1% low 106,3 fps;
+              <span class="mono">mobile-baixa</span>: maxDraws 74 &le; 75, 143,5 fps / 1% low 82,6 fps).
             </p>
           </div>
         </section>
@@ -720,7 +722,7 @@
           {
             "id": "rules2-day-broadcast",
             "label": "Alta · Transmissão · Dia (rules2)",
-            "note": "Onda 5: PostFX 1.0x + cantos escalonados a 45° + tufos micro-gramado + placas LED vibrantes + profundidade na torcida + sombras de contato mais firmes: 143,0 fps, p95 8,5 ms e p99 9,5 ms.",
+            "note": "Onda 6.1: 141,6 fps (p95 8,4 ms; p99 8,9 ms; 1º quadro 256 ms vs 1.459 ms na Onda 5), -40,8% triângulos (456k -> 270k), 159,4 draws, shadow map estático assado, sombra de contato dupla sob as chuteiras e tela metálica arquitetônica nos cantos.",
             "before": {
               "fps": 134.06,
               "p95": 9.2,
@@ -730,18 +732,18 @@
               "programs": 106
             },
             "after": {
-              "fps": 143.04,
-              "p95": 8.5,
-              "draws": 171.0,
-              "tris": 484976,
-              "textures": 117,
-              "programs": 114
+              "fps": 141.61,
+              "p95": 8.4,
+              "draws": 159.4,
+              "tris": 270345,
+              "textures": 146,
+              "programs": 131
             }
           },
           {
             "id": "baseline-tactical",
             "label": "Alta · Tática · Dia (baseline)",
-            "note": "Onda 5: Cantos fechados a 45° + redes nítidas em plano aberto + sombreamento da marquise na arquibancada e LEDs contrastados a 144,0 fps (p95 8,5 ms; 142,7 draws).",
+            "note": "Onda 6.1: 144,0 fps constantes (1% low 106,0 fps; p95 8,3 ms; p99 9,0 ms; 1º quadro 245 ms; 2 longTasks) com apenas 133,7 draws (-20,5 vs antes) e 133,0k triângulos, cantos fechados a 45° e ambiente 100% GPU.",
             "before": {
               "fps": 120.0,
               "p95": 11.6,
@@ -751,18 +753,18 @@
               "programs": 92
             },
             "after": {
-              "fps": 144.04,
-              "p95": 8.5,
-              "draws": 142.7,
-              "tris": 134095,
+              "fps": 144.02,
+              "p95": 8.3,
+              "draws": 133.7,
+              "tris": 132996,
               "textures": 74,
-              "programs": 99
+              "programs": 95
             }
           },
           {
             "id": "director-night-rain",
             "label": "Cinema · Diretor · Noite + Chuva",
-            "note": "Onda 5: Fim dos halos brancos/poça leitosa, especular de refletores com micro-grão, spill sutil dos LEDs na lateral, torcida noturna contrastada e feixes atmosféricos: 22,1 -> 119,8 fps e p95 201,4 -> 10,2 ms.",
+            "note": "Onda 6.1: Arquibancadas instanciadas (3 draws no Cinema), 22,1 -> 140,1 fps (+534%) e p95 201,4 -> 8,5 ms (1º quadro 200,7 ms vs 923 ms; 1% low 35,1 fps vs 16,9 fps), 395k tris (-50% vs Onda 5), 220,7 draws (-52,7 vs antes), feixes volumétricos, partículas circulares de névoa, respingos GPU e zero glare branco.",
             "before": {
               "fps": 22.12,
               "p95": 201.4,
@@ -772,18 +774,18 @@
               "programs": 132
             },
             "after": {
-              "fps": 119.81,
-              "p95": 10.2,
-              "draws": 238.2,
-              "tris": 787412,
-              "textures": 175,
-              "programs": 140
+              "fps": 140.12,
+              "p95": 8.5,
+              "draws": 220.7,
+              "tris": 394978,
+              "textures": 197,
+              "programs": 161
             }
           },
           {
             "id": "player-rain-closeup",
             "label": "Alta · Jogador · Dia + Chuva",
-            "note": "Onda 5: Zero reflexo branco vertical na grama molhada de dia, grama 3D ampliada ao redor das chuteiras, pele orgânica menos plástica, tecido com sheen e sombra de contato nítida: 93,7 -> 138,8 fps e p95 15,0 -> 9,0 ms.",
+            "note": "Onda 6.1: Close-up a 140,9 fps (p95 8,2 ms; p99 9,2 ms; 1º quadro 141 ms; 1% low 40,0 fps), sombra de contato dupla firme sob as chuteiras, calções brancos sem estouro de luminância, tela metálica nos cantos, dobras dinâmicas no tecido, spray direcional na bola e 185,0 draws (-8,3 vs antes).",
             "before": {
               "fps": 93.67,
               "p95": 15.0,
@@ -793,18 +795,18 @@
               "programs": 125
             },
             "after": {
-              "fps": 138.77,
-              "p95": 9.0,
-              "draws": 200.0,
-              "tris": 267058,
-              "textures": 160,
-              "programs": 134
+              "fps": 140.92,
+              "p95": 8.2,
+              "draws": 185.0,
+              "tris": 223341,
+              "textures": 188,
+              "programs": 145
             }
           },
           {
             "id": "sunset-broadcast",
             "label": "Alta · Transmissão · Entardecer",
-            "note": "Onda 5: Céu crepuscular índigo/violeta/âmbar multi-stop, LUT quente com sombras frias, cantos fechados e gramado anisotrópico: 77,2 -> 139,4 fps (+80,5%) e p95 18,9 -> 8,5 ms.",
+            "note": "Onda 6.1: Céu crepuscular âmbar-violeta (#4c4252), contraluz dourada alinhada ao sol baixo, grama 3D com vGrassStripe corrigido e zero pontinhos escuros, -40,9% triângulos (458k -> 271k), 162,0 draws (-11,3): 77,2 -> 140,1 fps (+81,4%), p95 18,9 -> 8,3 ms e 1º quadro 114 ms.",
             "before": {
               "fps": 77.24,
               "p95": 18.9,
@@ -814,18 +816,18 @@
               "programs": 112
             },
             "after": {
-              "fps": 139.38,
-              "p95": 8.5,
-              "draws": 168.9,
-              "tris": 471641,
-              "textures": 144,
-              "programs": 119
+              "fps": 140.08,
+              "p95": 8.3,
+              "draws": 162.0,
+              "tris": 270831,
+              "textures": 164,
+              "programs": 132
             }
           },
           {
             "id": "mobile-media",
             "label": "Média · Mobile 1280×720",
-            "note": "Onda 5: GradeLut 3D em passe único + cantos a 45° + sombreado das arquibancadas e gramado limpo dentro do teto mobile (maxDraws 108 <= 110, 1º quadro 36,6 ms, 144,0 fps na RTX 4060).",
+            "note": "Onda 6.1: -40,1% triângulos (171k -> 102,4k), 1º quadro 52,1 ms, 1 longTask, 1% low 106,3 fps, p95 8,3 ms e teto mobile rigoroso (maxDraws 107 <= 110 a 144,1 fps na RTX 4060).",
             "before": {
               "fps": 110.2,
               "p95": 12.4,
@@ -835,18 +837,18 @@
               "programs": 50
             },
             "after": {
-              "fps": 144.01,
-              "p95": 8.4,
-              "draws": 99.3,
-              "tris": 170153,
-              "textures": 43,
-              "programs": 51
+              "fps": 144.06,
+              "p95": 8.3,
+              "draws": 100.3,
+              "tris": 102422,
+              "textures": 46,
+              "programs": 57
             }
           },
           {
             "id": "mobile-baixa",
             "label": "Baixa · Mobile 960×540",
-            "note": "Onda 5: Iluminação ambiente calibrada para maior legibilidade em aparelhos simples mantendo o teto estrito (maxDraws 75 <= 75, 52.438 tris, 1º quadro 4,8 ms, 144,1 fps na RTX 4060).",
+            "note": "Onda 6.1: 143,5 fps (1% low 82,6 fps; p95 8,2 ms; 1º quadro 81,7 ms; 1 longTask), 50.274 triângulos (-7,9% vs antes) e teto estrito mobile (maxDraws 74 <= 75 na RTX 4060).",
             "before": {
               "fps": 141.57,
               "p95": 9.1,
@@ -856,12 +858,12 @@
               "programs": 38
             },
             "after": {
-              "fps": 144.06,
-              "p95": 8.3,
-              "draws": 68.9,
-              "tris": 52438,
+              "fps": 143.51,
+              "p95": 8.2,
+              "draws": 69.6,
+              "tris": 50274,
               "textures": 29,
-              "programs": 38
+              "programs": 39
             }
           }
         ],
