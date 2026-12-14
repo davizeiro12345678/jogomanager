@@ -122,8 +122,9 @@ export function refineFootballAction(
         ? 0.025 + Math.sin((Math.PI * u) / contact) * 0.13 * power
         : 0.025 + Math.sin((Math.PI * (u - contact)) / (1 - contact)) * 0.24 * power);
     const drop = envelope * 0.07;
+    const plantedLoad = envelope * Math.exp(-(((u - contact) / 0.11) ** 2)) * 0.024 * power;
     const strike = solveLegTarget(z, length - drop - lift, p.thigh, p.shin);
-    const support = solveLegTarget(-0.055, length - drop, p.thigh, p.shin);
+    const support = solveLegTarget(-0.055, length - drop - plantedLoad, p.thigh, p.shin);
     const left = leftFoot;
     pose.legLPitch = left ? strike.pitch : support.pitch;
     pose.legRPitch = left ? support.pitch : strike.pitch;
@@ -134,12 +135,19 @@ export function refineFootballAction(
     pose.ankleR = left ? support.ankle : ankle;
     pose.legLRoll = left ? -envelope * (placed ? 0.16 : 0.045) : envelope * 0.035;
     pose.legRRoll = left ? -envelope * 0.035 : envelope * (placed ? 0.16 : 0.045);
-    pose.hipY = -drop;
+    // The trailing striking toe brushes the turf late in the wind-up, then
+    // releases before contact. Never alter the planted ankle or the solver.
+    const toeDrag = /^(shotPower|passLong|cross)$/.test(action)
+      ? envelope * Math.exp(-(((u - preparation) / 0.085) ** 2)) * 0.1
+      : 0;
+    if (left) pose.ankleL += toeDrag;
+    else pose.ankleR += toeDrag;
+    pose.hipY = -drop - plantedLoad;
     pose.hipYaw =
       (left ? -1 : 1) * envelope * Math.sin(Math.PI * (u - 0.2)) * (placed ? 0.34 : power * 0.24);
     pose.hipRoll = (left ? -1 : 1) * envelope * 0.07;
     pose.spine = 0.04 + envelope * 0.08;
-    pose.chest = -pose.hipYaw * 0.2;
+    pose.chest = -pose.hipYaw * 0.42;
     pose.headPitch = envelope * 0.1;
     // The support-side arm counterbalances the striking leg below shoulder
     // height. Mirror this too: the catalog's right-foot swing lifted one

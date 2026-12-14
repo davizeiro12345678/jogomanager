@@ -71,6 +71,126 @@ type WeatherLayerProps = {
   fixtureKey: string;
 };
 
+const SPLASH_RADIUS = 34;
+
+/** 1-draw GPU-driven pitch rain impact crowns, camera-wrapped within 34m (zero CPU loop). */
+function RainSplashes({ count, fixtureKey }: { count: number; fixtureKey: string }) {
+  const resources = useMemo(() => {
+    const base = new THREE.PlaneGeometry(0.15, 0.15);
+    base.rotateX(-Math.PI / 2);
+    const geometry = new THREE.InstancedBufferGeometry();
+    geometry.index = base.index;
+    for (const [key, attr] of Object.entries(base.attributes)) {
+      geometry.setAttribute(key, attr);
+    }
+    const maxCount = 320;
+    const offsets = new Float32Array(maxCount * 2);
+    const phases = new Float32Array(maxCount);
+    for (let i = 0; i < maxCount; i++) {
+      const rand = createStadiumCosmeticRng(fixtureKey, "rain-splash", i);
+      offsets[i * 2] = (rand() * 2 - 1) * SPLASH_RADIUS;
+      offsets[i * 2 + 1] = (rand() * 2 - 1) * SPLASH_RADIUS;
+      phases[i] = rand();
+    }
+    geometry.setAttribute("aSplashOffset", new THREE.InstancedBufferAttribute(offsets, 2));
+    geometry.setAttribute("aSplashPhase", new THREE.InstancedBufferAttribute(phases, 1));
+    geometry.instanceCount = maxCount;
+    const uTime = { value: 0 };
+    const fieldHalfX = (FIELD_X + 5.5).toFixed(1);
+    const fieldHalfZ = (FIELD_Z + 5.5).toFixed(1);
+    const wrapSpan = (SPLASH_RADIUS * 2).toFixed(1);
+    const material = new THREE.ShaderMaterial({
+      uniforms: {
+        uTime,
+        uColor: { value: new THREE.Color("#b8d4ec") },
+      },
+      vertexShader: /* glsl */ `
+        attribute vec2 aSplashOffset;
+        attribute float aSplashPhase;
+        uniform float uTime;
+        varying vec2 vSplashUv;
+        varying float vLife;
+        varying float vInside;
+
+        void main() {
+          vSplashUv = uv;
+          float speed = 2.2 + fract(aSplashPhase * 13.7) * 1.3;
+          float life = fract(uTime * speed + aSplashPhase);
+          vLife = life;
+          float cycle = floor(uTime * speed + aSplashPhase);
+          vec2 jitter = vec2(
+            fract(sin(cycle * 12.9898 + aSplashPhase * 78.233) * 43758.5453) - 0.5,
+            fract(sin(cycle * 93.9898 + aSplashPhase * 29.137) * 28461.2317) - 0.5
+          ) * 6.0;
+          vec2 rel = aSplashOffset + jitter;
+          vec2 worldXZ = floor((cameraPosition.xz - rel) / ${wrapSpan} + 0.5) * ${wrapSpan} + rel;
+          float inX = step(abs(worldXZ.x), ${fieldHalfX});
+          float inZ = step(abs(worldXZ.y), ${fieldHalfZ});
+          float camFade = 1.0 - smoothstep(12.0, 24.0, length(worldXZ - cameraPosition.xz));
+          vInside = inX * inZ * camFade;
+          float radiusScale = (0.32 + life * 0.85) * (0.72 + fract(aSplashPhase * 7.1) * 0.46);
+          vec3 pos = vec3(
+            position.x * radiusScale + worldXZ.x,
+            0.02 + sin(life * 3.14159265) * 0.02,
+            position.z * radiusScale + worldXZ.y
+          );
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(pos, 1.0);
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        uniform vec3 uColor;
+        varying vec2 vSplashUv;
+        varying float vLife;
+        varying float vInside;
+
+        void main() {
+          if (vInside < 0.01) discard;
+          vec2 p = vSplashUv * 2.0 - 1.0;
+          float r = length(p);
+          if (r > 1.0) discard;
+          float ringPos = 0.18 + vLife * 0.68;
+          float ring = smoothstep(0.16, 0.0, abs(r - ringPos));
+          float crown = smoothstep(0.26, 0.0, r) * (1.0 - smoothstep(0.0, 0.32, vLife));
+          float fade = sin(vLife * 3.14159265) * (1.0 - vLife * 0.55);
+          float alpha = (ring * 0.38 + crown * 0.52) * fade * vInside * 0.16;
+          if (alpha < 0.008) discard;
+          gl_FragColor = vec4(uColor, alpha);
+        }
+      `,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    });
+    base.dispose();
+    return { geometry, material, uTime };
+  }, [fixtureKey]);
+
+  useLayoutEffect(() => {
+    resources.geometry.instanceCount = Math.min(320, Math.max(0, count));
+  }, [resources, count]);
+
+  useLayoutEffect(() => {
+    return () => {
+      resources.geometry.dispose();
+      resources.material.dispose();
+    };
+  }, [resources]);
+
+  useFrame((_, rawDt) => {
+    resources.uTime.value += Math.min(rawDt, 0.05);
+  });
+
+  return (
+    <mesh
+      name="rain-splashes"
+      geometry={resources.geometry}
+      material={resources.material}
+      frustumCulled={false}
+      renderOrder={2}
+    />
+  );
+}
+
 function GpuWeather({ rain, windX, windZ, count, fixtureKey }: WeatherLayerProps) {
   const resources = useMemo(() => {
     const drops = createWeatherDrops(fixtureKey);
@@ -80,10 +200,10 @@ function GpuWeather({ rain, windX, windZ, count, fixtureKey }: WeatherLayerProps
     const material = new THREE.MeshBasicMaterial({
       color: rain ? "#cfe6ff" : "#ffffff",
       transparent: true,
-      opacity: rain ? 0.3 : 0.8,
+      opacity: rain ? 0.32 : 0.8,
       depthWrite: false,
     });
-    material.customProgramCacheKey = () => (rain ? "stadium-rain-v2" : "stadium-snow-v1");
+    material.customProgramCacheKey = () => (rain ? "stadium-rain-v3" : "stadium-snow-v1");
     material.onBeforeCompile = (shader) => {
       shader.uniforms["precipitationTime"] = time;
       shader.uniforms["precipitationWind"] = airflow;
@@ -104,18 +224,20 @@ function GpuWeather({ rain, windX, windZ, count, fixtureKey }: WeatherLayerProps
         float lap = floor((travel - weatherStart.y) / 34.0) + 1.0;
         float phase = weatherMotion.y;
         float shape = fract(phase * 4.7);
-        transformed.xy *= ${rain ? "vec2(0.78, 0.68) + shape * vec2(0.42, 0.55)" : "vec2(0.74, 0.32) + shape * vec2(0.52, 0.27)"};
-        float tilt = (shape - 0.5) * ${rain ? "0.12" : "0.16"};
+        float gust = ${rain ? "1.0 + 0.36 * sin(precipitationTime * 0.7 + weatherStart.x * 0.08 + weatherStart.z * 0.045)" : "1.0"};
+        vec2 gustWind = precipitationWind * gust;
+        transformed.xy *= ${rain ? "vec2(0.78, 0.72) + shape * vec2(0.42, 0.58)" : "vec2(0.74, 0.32) + shape * vec2(0.52, 0.27)"};
+        float tilt = (shape - 0.5) * ${rain ? "0.14" : "0.16"};
         mat2 rotation = mat2(cos(tilt), sin(tilt), -sin(tilt), cos(tilt));
         transformed.xy = rotation * transformed.xy;
-        transformed.xz -= precipitationWind * transformed.y * ${rain ? "0.28" : "0.0"};
+        transformed.xz -= gustWind * transformed.y * ${rain ? "0.31" : "0.0"};
         vec2 bounds = vec2(${(FIELD_X + 26).toFixed(1)}, ${(FIELD_Z + 24).toFixed(1)});
         vec2 drift = vec2(
-          precipitationWind.x * age * ${rain ? "5.0" : "1.6"},
-          precipitationWind.y * age * ${rain ? "5.0" : "1.6"} + ${rain ? "0.0" : "sin(phase + height * 0.38) * 0.85"}
+          gustWind.x * age * ${rain ? "5.2" : "1.6"},
+          gustWind.y * age * ${rain ? "5.2" : "1.6"} + ${rain ? "0.0" : "sin(phase + height * 0.38) * 0.85"}
         );
         vec2 center = mod(weatherStart.xz + drift + vec2(12.819, 18.423) * lap + bounds, bounds * 2.0) - bounds;
-        ${rain ? `vec2 corner = vec2(${(FIELD_X + 20).toFixed(1)}, ${(FIELD_Z + 22).toFixed(1)}); float dFlood = length(abs(center) - corner); vRainGlint = exp(-dFlood * 0.045) * smoothstep(2.0, 22.0, height) * (0.45 + 0.55 * fract(phase * 9.3));` : ""}
+        ${rain ? `vec2 corner = vec2(${(FIELD_X + 20).toFixed(1)}, ${(FIELD_Z + 22).toFixed(1)}); float dFlood = length(abs(center) - corner); vRainGlint = exp(-dFlood * 0.042) * smoothstep(1.5, 21.0, height) * (0.48 + 0.52 * fract(phase * 9.3));` : ""}
         transformed += vec3(center.x, height, center.y);`,
         );
       if (rain) {
@@ -130,8 +252,8 @@ function GpuWeather({ rain, windX, windZ, count, fixtureKey }: WeatherLayerProps
             float streakY = sin(clamp(vRainUv.y, 0.0, 1.0) * 3.14159265);
             float streakX = 1.0 - smoothstep(0.15, 0.5, abs(vRainUv.x - 0.5));
             diffuseColor.a *= streakY * streakY * streakX;
-            diffuseColor.rgb *= 1.0 + vRainGlint * 0.72;
-            diffuseColor.a *= 0.82 + vRainGlint * 0.65;`,
+            diffuseColor.rgb *= 1.0 + vRainGlint * 1.12;
+            diffuseColor.a *= 0.80 + vRainGlint * 0.92;`,
           );
       }
     };
@@ -150,7 +272,15 @@ function GpuWeather({ rain, windX, windZ, count, fixtureKey }: WeatherLayerProps
   useFrame((_, rawDt) => {
     resources.time.value += Math.min(rawDt, 0.05);
   });
-  return <mesh geometry={resources.geometry} material={resources.material} frustumCulled={false} />;
+  const splashCount = rain ? Math.min(320, Math.max(120, Math.round(count * 0.13))) : 0;
+  return (
+    <>
+      <mesh geometry={resources.geometry} material={resources.material} frustumCulled={false} />
+      {rain && splashCount > 0 ? (
+        <RainSplashes count={splashCount} fixtureKey={fixtureKey} />
+      ) : null}
+    </>
+  );
 }
 
 function CpuWeather({ rain, windX, windZ, count, fixtureKey }: WeatherLayerProps) {

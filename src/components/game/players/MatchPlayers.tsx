@@ -49,6 +49,24 @@ export function MatchPlayers({
   webgl2?: boolean;
 }) {
   const [near, setNear] = useState<ReadonlySet<string>>(new Set());
+  const [ready, setReady] = useState<ReadonlySet<string>>(new Set());
+  const readiness = useMemo(() => new Map<string, (value: boolean) => void>(), []);
+  const excluded = useMemo(() => new Set([...near].filter((id) => ready.has(id))), [near, ready]);
+  const onReadyFor = (id: string) => {
+    let callback = readiness.get(id);
+    if (!callback) {
+      callback = (value) =>
+        setReady((previous) => {
+          if (previous.has(id) === value) return previous;
+          const next = new Set(previous);
+          if (value) next.add(id);
+          else next.delete(id);
+          return next;
+        });
+      readiness.set(id, callback);
+    }
+    return callback;
+  };
   const [dense, setDense] = useState<ReadonlySet<string>>(new Set());
   const rigPool = useMemo(createMatchRigPool, []);
   const poolLifecycle = useMemo(() => ({ cycle: 0 }), []);
@@ -95,7 +113,8 @@ export function MatchPlayers({
   );
   const timer = useRef(0);
   const firstDraw = useRef(false);
-  const drawTimer = useRef(0);
+  // First headroom probe fires after 0.5s (fast mobile protection), then every 1.5s.
+  const drawTimer = useRef(1.0);
   const direction = useMemo(() => new THREE.Vector3(), []);
   const visibility = useMemo(
     () => ({
@@ -121,7 +140,7 @@ export function MatchPlayers({
     }
     // ---- orçamento medido: quantos heróis cabem no que sobrou
     drawTimer.current += dt;
-    if (drawTimer.current >= 0.5) {
+    if (drawTimer.current >= 1.5) {
       drawTimer.current = 0;
       const base = quality === "baixa" ? 0 : replay ? budget.replayHeroPlayers : budget.heroPlayers;
       if (base > 0) {
@@ -253,7 +272,7 @@ export function MatchPlayers({
         awayGkKit={awayGkKit}
         goalPulse={goalPulse}
         goalFocus={goalFocus}
-        excluded={DetailedRig ? near : NO_DETAILED_RIGS}
+        excluded={DetailedRig ? excluded : NO_DETAILED_RIGS}
         simplified
         lightPosition={lightPosition}
         webgl2={webgl2}
@@ -281,6 +300,7 @@ export function MatchPlayers({
               denseGeometry={legacyTopology || dense.has(player.id)}
               matchTopology={!legacyTopology}
               rigPool={rigPool}
+              onReady={onReadyFor(player.id)}
             />
           ))}
     </group>

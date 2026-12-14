@@ -49,18 +49,18 @@ describe("stadium environment capture", () => {
   });
 
   it.each([
-    ["dia", "seco", "alta", 1, 256, "#8fbfe8", "#fff6e0", 1.44, "#243d2b", "#d5e3ef"],
-    ["dia", "molhado", "media", 1, 128, "#8fbfe8", "#fff6e0", 1.38, "#243d2b", "#d5e3ef"],
-    ["dia", "chuva", "alta", 0.75, 192, "#708895", "#e4edf3", 1.55, "#203027", "#d5e3ef"],
-    ["dia", "neve", "media", 0.5, 64, "#9aa8b4", "#e4edf3", 1.55, "#50636e", "#d5e3ef"],
-    ["entardecer", "seco", "alta", 1, 256, "#3c3a4c", "#ffbe85", 1.45, "#243d2b", "#ff9b5c"],
-    ["entardecer", "molhado", "media", 1, 128, "#3c3a4c", "#ffbe85", 1.45, "#243d2b", "#ff9b5c"],
-    ["entardecer", "chuva", "alta", 1, 256, "#56616c", "#e4edf3", 1.55, "#203027", "#d5e3ef"],
-    ["entardecer", "neve", "media", 1, 128, "#56616c", "#e4edf3", 1.55, "#50636e", "#d5e3ef"],
-    ["noite", "seco", "alta", 1, 256, "#050a14", "#eaf2ff", 1.05, "#08131a", "#d5e3ef"],
-    ["noite", "molhado", "media", 1, 128, "#050a14", "#eaf2ff", 1.05, "#08131a", "#d5e3ef"],
-    ["noite", "chuva", "alta", 1, 256, "#07101a", "#eaf2ff", 1.18, "#08131a", "#d5e3ef"],
-    ["noite", "neve", "media", 1, 128, "#07101a", "#eaf2ff", 1.18, "#182d3e", "#d5e3ef"],
+    ["dia", "seco", "alta", 1, 128, "#8fbfe8", "#fff6e0", 1.44, "#243d2b", "#d5e3ef"],
+    ["dia", "molhado", "media", 1, 64, "#8fbfe8", "#fff6e0", 1.38, "#243d2b", "#d5e3ef"],
+    ["dia", "chuva", "alta", 0.75, 96, "#708895", "#e4edf3", 1.55, "#203027", "#d5e3ef"],
+    ["dia", "neve", "media", 0.5, 32, "#9aa8b4", "#e4edf3", 1.55, "#50636e", "#d5e3ef"],
+    ["entardecer", "seco", "alta", 1, 128, "#4c4252", "#ffbe85", 1.45, "#243d2b", "#ff9b5c"],
+    ["entardecer", "molhado", "media", 1, 64, "#4c4252", "#ffbe85", 1.45, "#243d2b", "#ff9b5c"],
+    ["entardecer", "chuva", "alta", 1, 128, "#56616c", "#e4edf3", 1.55, "#203027", "#d5e3ef"],
+    ["entardecer", "neve", "media", 1, 64, "#56616c", "#e4edf3", 1.55, "#50636e", "#d5e3ef"],
+    ["noite", "seco", "alta", 1, 128, "#050a14", "#eaf2ff", 1.05, "#08131a", "#d5e3ef"],
+    ["noite", "molhado", "media", 1, 64, "#050a14", "#eaf2ff", 1.05, "#08131a", "#d5e3ef"],
+    ["noite", "chuva", "alta", 1, 128, "#07101a", "#eaf2ff", 1.18, "#08131a", "#d5e3ef"],
+    ["noite", "neve", "media", 1, 64, "#07101a", "#eaf2ff", 1.18, "#182d3e", "#d5e3ef"],
   ] as const)(
     "preserves the %s/%s/%s lighting contract at texture scale %s",
     (time, weather, quality, textureScale, resolution, sky, key, intensity, ground, rim) => {

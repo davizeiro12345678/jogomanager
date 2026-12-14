@@ -333,8 +333,15 @@ export function sculptedHead(
     const nasalFold = gauss(Math.abs(x), y, 0.18, -0.28, 0.06, 0.09);
     const philtrum = gauss(x, y, 0, -0.37, 0.045, 0.075);
     const chinFossa = gauss(x, y, 0, -0.67, 0.26, 0.055);
+    const bridge = gauss(Math.abs(x), y, 0.105, 0.055, 0.05, 0.24);
+    const jawline = gauss(Math.abs(x), y, 0.61, -0.76, 0.2, 0.12);
     const shade =
-      (socket * 0.06 + nasalFold * 0.028 + philtrum * 0.035 + chinFossa * 0.027) *
+      (socket * 0.082 +
+        bridge * 0.022 +
+        jawline * 0.035 +
+        nasalFold * 0.028 +
+        philtrum * 0.035 +
+        chinFossa * 0.027) *
       Math.min(1, front);
     complexion.set([1 - shade, 1 - shade - warmth, 1 - shade - warmth * 1.3], i * 3);
   }

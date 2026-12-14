@@ -7,7 +7,25 @@ import {
   type StaticStadiumBatch,
 } from "@/game/static-stadium-batch";
 import type { CensusBucket } from "@/game/scene-census";
-import { StaticBatchOwner } from "./static-batch-context";
+import { notifyStaticBatchCommit, StaticBatchOwner } from "./static-batch-context";
+
+/** Stagger StaticBatch commits to at most 1 per animation frame so Floodlights,
+ * Roof, Banners, Props, Scoreboard and Goals never pile into one longTask. */
+const seenInFrame = new Set<object>();
+let lastRenderFrame = -1;
+let committedInFrame = false;
+
+function beginFrameCheck(token: object, renderFrame: number | undefined): void {
+  if (renderFrame !== undefined && renderFrame !== lastRenderFrame) {
+    lastRenderFrame = renderFrame;
+    seenInFrame.clear();
+    committedInFrame = false;
+  } else if (seenInFrame.has(token)) {
+    seenInFrame.clear();
+    committedInFrame = false;
+  }
+  seenInFrame.add(token);
+}
 
 /** Wait for descendant geometry and observable state to settle after R3F
  * commits. A changed source revision first restores the source meshes, then
@@ -31,6 +49,7 @@ export function StaticBatch({
   const parentOwns = useContext(StaticBatchOwner);
   const active = enabled && !parentOwns;
   const root = useRef<THREE.Group>(null);
+  const frameToken = useRef({});
   const pending = useRef(true);
   const settled = useRef({ revision: "", frames: 0 });
   const dynamicSources = useRef(new Set<THREE.Mesh>());
@@ -41,7 +60,10 @@ export function StaticBatch({
     pending.current = true;
     settled.current = { revision: "", frames: 0 };
     dynamicSources.current.clear();
+    const token = frameToken.current;
     return () => {
+      seenInFrame.delete(token);
+      if (seenInFrame.size === 0) committedInFrame = false;
       cleanup.current?.();
       cleanup.current = null;
       observer.current?.dispose();
@@ -49,7 +71,12 @@ export function StaticBatch({
     };
   }, [signature, active, bucket, shadows, immutable]);
 
-  useFrame(() => {
+  useFrame((frameState) => {
+    beginFrameCheck(
+      frameToken.current,
+      (frameState as { gl?: { info?: { render?: { frame?: number } } } } | undefined)?.gl?.info
+        ?.render?.frame,
+    );
     const currentRoot = root.current;
     if (!currentRoot) return;
     if (!active || (immutable && !pending.current)) return;
@@ -77,7 +104,10 @@ export function StaticBatch({
       const stable = settled.current;
       stable.frames = state.revision === stable.revision ? stable.frames + 1 : 0;
       stable.revision = state.revision;
-      if (stable.frames >= 2) {
+      if (stable.frames >= 2 && committedInFrame) {
+        (frameState as { invalidate?: () => void } | undefined)?.invalidate?.();
+      } else if (stable.frames >= 2 && !committedInFrame) {
+        committedInFrame = true;
         const next = batchStaticStadium(currentRoot, {
           ...(bucket ? { bucket } : {}),
           ...(shadows === undefined ? {} : { shadows }),
@@ -89,6 +119,7 @@ export function StaticBatch({
           observation.dispose();
           observer.current = undefined;
         }
+        notifyStaticBatchCommit();
       }
     }
     cleanup.current?.hideSources();

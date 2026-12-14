@@ -51,7 +51,9 @@ export function refineAthleticMechanics(
   pose.spine +=
     0.15 * pushing + (defending ? 0.095 : 0.045) * (side + reverse) + Math.abs(turn) * 0.025;
   pose.hipRoll -= turn * 0.055 * smooth(motion.speed / 3.5);
-  pose.chest -= 0.055 * pushing;
+  // Upper body resists the cut while the pelvis loads the outside edge.
+  // Preserve tracked ankles and cadence: ground contact remains authoritative.
+  pose.chest -= 0.055 * pushing + turn * braking * 0.025;
   pose.headPitch -= 0.045 * pushing;
 
   const lateralBalance = side * (defending ? 0.23 : 0.15);

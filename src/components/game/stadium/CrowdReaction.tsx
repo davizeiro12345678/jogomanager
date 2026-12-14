@@ -17,7 +17,7 @@
 // ============================================================================
 
 import { capPointSize } from "@/game/point-size-guard";
-import { useFrame } from "@react-three/fiber";
+import { useFrame, useThree } from "@react-three/fiber";
 
 import { memo, useEffect, useMemo, useRef } from "react";
 
@@ -88,7 +88,7 @@ function useReactionTracker(sim: SimView, supporters?: SupporterMatchday) {
     const home = sim.stats.home;
     const away = sim.stats.away;
     const goals = home.goals + away.goals;
-    const shots = home.onTarget + away.onTarget;
+    const shots = home.shots + away.shots;
     const cards = home.yellow + away.yellow + home.red * 2 + away.red * 2;
     const fouls = home.fouls + away.fouls;
     const minute = sim.minute();
@@ -106,7 +106,7 @@ function useReactionTracker(sim: SimView, supporters?: SupporterMatchday) {
       mood = "chance";
       boost = 0.62;
       // A reação pertence ao lado que acabou de finalizar.
-      side = home.onTarget > prev.homeShots ? "home" : "away";
+      side = home.shots > prev.homeShots ? "home" : "away";
     } else if (cards > prev.cards) {
       mood = "protest";
       boost = 0.46;
@@ -160,9 +160,9 @@ function useReactionTracker(sim: SimView, supporters?: SupporterMatchday) {
     prev.fouls = fouls;
     prev.minute = minute;
     prev.homeGoals = home.goals;
-    prev.homeShots = home.onTarget;
+    prev.homeShots = home.shots;
     prev.homeCards = home.yellow + home.red * 2;
-  });
+  }, -1);
 
   return ref;
 }
@@ -396,6 +396,15 @@ export const CrowdReaction = memo(function CrowdReaction({
 }) {
   const budget = useRuntimeSceneBudget();
   const reaction = useReactionTracker(sim, supporters);
+  const scene = useThree((state) => state.scene);
+  useEffect(() => {
+    const state = { reaction, night };
+    scene.userData["crowdReactionState"] = state;
+    return () => {
+      if (scene.userData["crowdReactionState"] === state)
+        delete scene.userData["crowdReactionState"];
+    };
+  }, [scene, reaction, night]);
 
   const flashes =
     quality === "baixa" || budget.stage >= 7

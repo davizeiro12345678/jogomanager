@@ -65,13 +65,19 @@ const BASE: Record<PostMoment, PostPreset> = {
 /** Correção de cor por horário: manhã fria, entardecer quente, noite contrastada. */
 const TIME_TINT: Record<PostTime, Partial<PostPreset>> = {
   dia: { saturation: 0.01, brightness: 0.008, contrast: 0.008 },
-  entardecer: { saturation: 0.055, hue: 0.01, contrast: 0.022, bloomThreshold: 1.0 },
+  entardecer: {
+    saturation: 0.065,
+    hue: 0.012,
+    contrast: 0.028,
+    bloom: 0.035,
+    bloomThreshold: 0.98,
+  },
   noite: {
-    saturation: -0.01,
-    brightness: -0.014,
-    contrast: 0.055,
-    bloom: 0.06,
-    bloomThreshold: 1.02,
+    saturation: -0.005,
+    brightness: -0.016,
+    contrast: 0.068,
+    bloom: 0.085,
+    bloomThreshold: 1.0,
   },
 };
 

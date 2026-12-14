@@ -144,39 +144,47 @@ export function hairFiberColor(color: string): THREE.DataTexture {
     const bb = rgb.b * 255;
     const tau = (Math.PI * 2) / size;
     for (let y = 0; y < size; y++) {
-      const wave = Math.sin(y * tau * 2);
+      const v = y / (size - 1);
+      // Deeper tone at the roots with subtle lift toward the tips/crown.
+      const rootToTip = 0.83 + 0.17 * THREE.MathUtils.smoothstep(v, 0.0, 0.72);
+      const crownEnv = Math.exp(-(((v - 0.7) / 0.14) ** 2));
+      const baseWave = Math.sin(y * tau * 2);
       for (let x = 0; x < size; x++) {
-        const strand = Math.sin(x * tau * 38 + wave * 1.4);
-        const shimmer = Math.cos(x * tau * 17 - y * tau * 3);
-        const delta = strand * 0.085 + shimmer * 0.04;
+        const wave = baseWave + Math.sin(x * tau * 3) * 0.35;
+        // Clumped strand locks + fine individual hair fibers.
+        const clump = Math.sin(x * tau * 11 + wave * 0.85) * 0.085;
+        const strand = Math.sin(x * tau * 38 + wave * 1.4) * 0.075;
+        const fine = Math.cos(x * tau * 73 - y * tau * 2) * 0.035;
+        // Subtle horizontal crown highlight modulation broken up by locks.
+        const crownSheen = crownEnv * (0.045 + 0.045 * (0.5 + 0.5 * Math.sin(x * tau * 19 + wave)));
+        const delta = clump + strand + fine;
+        const gain = rootToTip * (1 + delta) + crownSheen;
+        const lift = delta + crownSheen > 0 ? 4 : 0;
         const i = (y * size + x) * 4;
-        data[i] = Math.max(0, Math.min(255, Math.round(br * (1 + delta) + (delta > 0 ? 5 : 0))));
-        data[i + 1] = Math.max(
-          0,
-          Math.min(255, Math.round(bg * (1 + delta) + (delta > 0 ? 4 : 0))),
-        );
-        data[i + 2] = Math.max(0, Math.min(255, Math.round(bb * (1 + delta * 0.85))));
+        data[i] = Math.max(0, Math.min(255, Math.round(br * gain + lift)));
+        data[i + 1] = Math.max(0, Math.min(255, Math.round(bg * gain + lift * 0.8)));
+        data[i + 2] = Math.max(0, Math.min(255, Math.round(bb * (gain - crownSheen * 0.15))));
         data[i + 3] = 255;
       }
     }
   });
 }
 
-export function hairlineMask(): THREE.CanvasTexture | null {
-  const texture = make("hairline-mask", 128, 1, (ctx, size) => {
-    const data = ctx.createImageData(size, size);
-    for (let y = 0; y < size; y++)
+export function hairlineMask(): THREE.DataTexture {
+  const texture = makeDataTexture("hairline-mask", 128, 1, THREE.NoColorSpace, (data, size) => {
+    for (let y = 0; y < size; y++) {
+      // DataTexture has flipY=false: y=0 maps to UV v=0 (hairline edge).
+      const v = y / (size - 1);
       for (let x = 0; x < size; x++) {
-        const v = 1 - y / (size - 1),
-          edge = 0.012 + 0.006 * (0.5 + 0.5 * Math.sin(x * 1.1));
-        const a = THREE.MathUtils.smoothstep(v, edge, edge + 0.055) * 255;
+        const edge = 0.012 + 0.006 * (0.5 + 0.5 * Math.sin(x * 1.1));
+        const a = Math.round(THREE.MathUtils.smoothstep(v, edge, edge + 0.055) * 255);
         const i = (y * size + x) * 4;
-        data.data[i] = data.data[i + 1] = data.data[i + 2] = a;
-        data.data[i + 3] = 255;
+        data[i] = data[i + 1] = data[i + 2] = a;
+        data[i + 3] = 255;
       }
-    ctx.putImageData(data, 0, 0);
+    }
   });
-  if (texture) texture.wrapT = THREE.ClampToEdgeWrapping;
+  texture.wrapT = THREE.ClampToEdgeWrapping;
   return texture;
 }
 
@@ -301,22 +309,49 @@ export function irisColor(color: string): THREE.CanvasTexture | null {
   return texture;
 }
 
+/** Write tangent-space normals directly from a Float32 height field into RGBA bytes. */
+function heightFieldToNormal(
+  height: Float32Array,
+  data: Uint8Array,
+  size: number,
+  strength: number,
+) {
+  const mask = size - 1;
+  for (let y = 0; y < size; y++) {
+    const ym = (y - 1) & mask;
+    const yp = (y + 1) & mask;
+    const row = y * size;
+    const rowM = ym * size;
+    const rowP = yp * size;
+    for (let x = 0; x < size; x++) {
+      const xm = (x - 1) & mask;
+      const xp = (x + 1) & mask;
+      const dx = (height[row + xp]! - height[row + xm]!) * strength;
+      const dy = (height[rowP + x]! - height[rowM + x]!) * strength;
+      const inv = 1 / Math.hypot(dx, dy, 1);
+      const i = (row + x) * 4;
+      data[i] = Math.round((-dx * inv * 0.5 + 0.5) * 255);
+      data[i + 1] = Math.round((-dy * inv * 0.5 + 0.5) * 255);
+      data[i + 2] = Math.round((inv * 0.5 + 0.5) * 255);
+      data[i + 3] = 255;
+    }
+  }
+}
+
 /** Fine directional fibre grooves, available even before HD assets load. */
-export function hairStrandNormal(): THREE.CanvasTexture | null {
-  return make("hair-strands", 128, 2, (ctx, size) => {
-    const data = ctx.createImageData(size, size);
-    for (let y = 0; y < size; y++)
+export function hairStrandNormal(): THREE.DataTexture {
+  return makeDataTexture("hair-strands", 128, 2, THREE.NoColorSpace, (data, size) => {
+    const h = new Float32Array(size * size);
+    const tau = (Math.PI * 2) / size;
+    for (let y = 0; y < size; y++) {
+      const sw = Math.sin(y * tau) * 0.45;
+      const yPhase = y * tau;
       for (let x = 0; x < size; x++) {
-        const i = (y * size + x) * 4;
-        const groove =
-          Math.sin(x * Math.PI * 0.68 + Math.sin((y * Math.PI) / 64) * 0.45) * 0.42 +
-          Math.sin(x * Math.PI * 1.25 + (y * Math.PI) / 64) * 0.12;
-        const value = 128 + groove * 32;
-        data.data[i] = data.data[i + 1] = data.data[i + 2] = value;
-        data.data[i + 3] = 255;
+        const groove = Math.sin(x * tau * 43 + sw) * 0.42 + Math.sin(x * tau * 80 + yPhase) * 0.12;
+        h[y * size + x] = 0.5 + groove * 0.125;
       }
-    ctx.putImageData(data, 0, 0);
-    heightToNormal(ctx, size, 0.85);
+    }
+    heightFieldToNormal(h, data, size, 0.85);
   });
 }
 
@@ -351,75 +386,43 @@ function make(
   return tex;
 }
 
-/** converte um campo de altura em mapa de normal, no próprio contexto */
-function heightToNormal(ctx: CanvasRenderingContext2D, size: number, strength: number) {
-  const src = ctx.getImageData(0, 0, size, size);
-  const out = ctx.createImageData(size, size);
-  const at = (x: number, y: number) => {
-    const xi = (x + size) % size;
-    const yi = (y + size) % size;
-    return src.data[(yi * size + xi) * 4]! / 255;
-  };
-  for (let y = 0; y < size; y++) {
-    for (let x = 0; x < size; x++) {
-      const dx = (at(x + 1, y) - at(x - 1, y)) * strength;
-      const dy = (at(x, y + 1) - at(x, y - 1)) * strength;
-      // normaliza (-dx, -dy, 1)
-      const len = Math.hypot(dx, dy, 1);
-      const i = (y * size + x) * 4;
-      out.data[i] = ((-dx / len) * 0.5 + 0.5) * 255;
-      out.data[i + 1] = ((-dy / len) * 0.5 + 0.5) * 255;
-      out.data[i + 2] = (1 / len) * 0.5 * 255 + 127;
-      out.data[i + 3] = 255;
-    }
-  }
-  ctx.putImageData(out, 0, 0);
-}
-
 /** trama de malha esportiva: fios cruzados finos + furinhos de ventilação */
-export function jerseyWeaveNormal(): THREE.CanvasTexture | null {
-  return make("jersey-weave", 256, 16, (ctx, size) => {
-    ctx.fillStyle = "#808080";
-    ctx.fillRect(0, 0, size, size);
-    const cell = 8;
-    for (let y = 0; y < size; y += cell) {
-      for (let x = 0; x < size; x += cell) {
-        const up = (x / cell + y / cell) % 2 === 0;
-        ctx.fillStyle = up ? "#d8d8d8" : "#565656";
-        ctx.fillRect(x + 1, y + 1, cell - 2, cell - 2);
+export function jerseyWeaveNormal(): THREE.DataTexture {
+  return makeDataTexture("jersey-weave", 128, 16, THREE.NoColorSpace, (data, size) => {
+    const h = new Float32Array(size * size);
+    const cell = 4;
+    for (let y = 0; y < size; y++) {
+      const cy = Math.floor(y / cell);
+      const ly = y - cy * cell;
+      for (let x = 0; x < size; x++) {
+        const cx = Math.floor(x / cell);
+        const lx = x - cx * cell;
+        const isBorder = lx === 0 || ly === 0;
+        const isPore = cx % 2 === 0 && cy % 2 === 0 && lx === 2 && ly === 2;
+        h[y * size + x] = isPore ? 0.12 : isBorder ? 0.5 : (cx + cy) % 2 === 0 ? 0.85 : 0.34;
       }
     }
-    // furinhos de ventilação da malha
-    ctx.fillStyle = "#202020";
-    for (let y = cell / 2; y < size; y += cell * 2) {
-      for (let x = cell / 2; x < size; x += cell * 2) {
-        ctx.beginPath();
-        ctx.arc(x, y, 1.4, 0, Math.PI * 2);
-        ctx.fill();
-      }
-    }
-    heightToNormal(ctx, size, 2.6);
+    heightFieldToNormal(h, data, size, 2.2);
   });
 }
 
 /** canelado vertical do meião */
-export function sockRibNormal(): THREE.CanvasTexture | null {
-  return make("sock-rib", 128, 10, (ctx, size) => {
+export function sockRibNormal(): THREE.DataTexture {
+  return makeDataTexture("sock-rib", 128, 10, THREE.NoColorSpace, (data, size) => {
+    const h = new Float32Array(size * size);
+    const tau = (Math.PI * 2) / size;
     for (let x = 0; x < size; x++) {
-      const v = 0.5 + 0.5 * Math.sin((x / size) * Math.PI * 2 * 16);
-      const g = Math.round(60 + v * 160);
-      ctx.fillStyle = `rgb(${g},${g},${g})`;
-      ctx.fillRect(x, 0, 1, size);
+      const v = (60 + (0.5 + 0.5 * Math.sin(x * tau * 16)) * 160) / 255;
+      for (let y = 0; y < size; y++) h[y * size + x] = v;
     }
-    heightToNormal(ctx, size, 3.2);
+    heightFieldToNormal(h, data, size, 3.2);
   });
 }
 
 /** poros e microrrelevo da pele */
-export function skinPoreNormal(): THREE.CanvasTexture | null {
-  return make("skin-pore", 256, 6, (ctx, size) => {
-    ctx.fillStyle = "#808080";
-    ctx.fillRect(0, 0, size, size);
+export function skinPoreNormal(): THREE.DataTexture {
+  return makeDataTexture("skin-pore", 128, 6, THREE.NoColorSpace, (data, size) => {
+    const h = new Float32Array(size * size).fill(0.5);
     let s = 1234567;
     const rnd = () => {
       s ^= s << 13;
@@ -429,25 +432,29 @@ export function skinPoreNormal(): THREE.CanvasTexture | null {
       s >>>= 0;
       return s / 4294967296;
     };
-    for (let i = 0; i < 2600; i++) {
-      const x = rnd() * size;
-      const y = rnd() * size;
-      const r = 0.6 + rnd() * 1.5;
-      const dark = rnd() < 0.6;
-      ctx.fillStyle = dark ? "rgba(40,40,40,0.5)" : "rgba(220,220,220,0.45)";
-      ctx.beginPath();
-      ctx.arc(x, y, r, 0, Math.PI * 2);
-      ctx.fill();
+    const mask = size - 1;
+    for (let i = 0; i < 1400; i++) {
+      const x = Math.floor(rnd() * size);
+      const y = Math.floor(rnd() * size);
+      const delta = rnd() < 0.6 ? -0.18 : 0.15;
+      h[y * size + x] = Math.max(0, Math.min(1, h[y * size + x]! + delta));
+      h[y * size + ((x + 1) & mask)] = Math.max(
+        0,
+        Math.min(1, h[y * size + ((x + 1) & mask)]! + delta * 0.45),
+      );
+      h[((y + 1) & mask) * size + x] = Math.max(
+        0,
+        Math.min(1, h[((y + 1) & mask) * size + x]! + delta * 0.45),
+      );
     }
-    heightToNormal(ctx, size, 1.1);
+    heightFieldToNormal(h, data, size, 1.1);
   });
 }
 
 /** couro sintético da chuteira: granulado fino */
-export function bootGrainNormal(): THREE.CanvasTexture | null {
-  return make("boot-grain", 128, 4, (ctx, size) => {
-    ctx.fillStyle = "#808080";
-    ctx.fillRect(0, 0, size, size);
+export function bootGrainNormal(): THREE.DataTexture {
+  return makeDataTexture("boot-grain", 128, 4, THREE.NoColorSpace, (data, size) => {
+    const h = new Float32Array(size * size).fill(0.5);
     let s = 987654321;
     const rnd = () => {
       s ^= s << 13;
@@ -457,48 +464,53 @@ export function bootGrainNormal(): THREE.CanvasTexture | null {
       s >>>= 0;
       return s / 4294967296;
     };
-    for (let i = 0; i < 1800; i++) {
-      ctx.fillStyle = rnd() < 0.5 ? "rgba(30,30,30,0.5)" : "rgba(230,230,230,0.4)";
-      ctx.fillRect(rnd() * size, rnd() * size, 1.6, 1.6);
+    const mask = size - 1;
+    for (let i = 0; i < 1600; i++) {
+      const x = Math.floor(rnd() * size);
+      const y = Math.floor(rnd() * size);
+      const delta = rnd() < 0.5 ? -0.2 : 0.18;
+      h[y * size + x] = Math.max(0, Math.min(1, h[y * size + x]! + delta));
+      h[y * size + ((x + 1) & mask)] = Math.max(
+        0,
+        Math.min(1, h[y * size + ((x + 1) & mask)]! + delta * 0.5),
+      );
     }
-    heightToNormal(ctx, size, 1.6);
+    heightFieldToNormal(h, data, size, 1.6);
   });
 }
 
 /** variação de brilho do tecido: áreas comprimidas e molhadas deixam de parecer plástico uniforme */
-export function jerseyRoughness(): THREE.CanvasTexture | null {
-  return make("jersey-roughness", 128, 10, (ctx, size) => {
-    const image = ctx.createImageData(size, size);
+export function jerseyRoughness(): THREE.DataTexture {
+  return makeDataTexture("jersey-roughness", 128, 10, THREE.NoColorSpace, (data, size) => {
     let seed = 0x51f15e;
-    for (let i = 0; i < image.data.length; i += 4) {
+    for (let i = 0; i < data.length; i += 4) {
       seed = Math.imul(seed ^ (seed >>> 15), 1 | seed);
       const x = (i / 4) % size;
       const weave = Math.sin(x * 0.72) * 8;
-      const value = Math.max(96, Math.min(232, 184 + weave + ((seed >>> 24) - 128) * 0.12));
-      image.data[i] = value;
-      image.data[i + 1] = value;
-      image.data[i + 2] = value;
-      image.data[i + 3] = 255;
+      const value = Math.round(
+        Math.max(96, Math.min(232, 184 + weave + ((seed >>> 24) - 128) * 0.12)),
+      );
+      data[i] = value;
+      data[i + 1] = value;
+      data[i + 2] = value;
+      data[i + 3] = 255;
     }
-    ctx.putImageData(image, 0, 0);
   });
 }
 
 /** rugosidade irregular da pele, compartilhada por todos os jogadores em qualidade alta */
-export function skinRoughness(): THREE.CanvasTexture | null {
-  return make("skin-roughness", 128, 6, (ctx, size) => {
-    const image = ctx.createImageData(size, size);
+export function skinRoughness(): THREE.DataTexture {
+  return makeDataTexture("skin-roughness", 128, 6, THREE.NoColorSpace, (data) => {
     let seed = 0x93a11;
-    for (let i = 0; i < image.data.length; i += 4) {
+    for (let i = 0; i < data.length; i += 4) {
       seed ^= seed << 13;
       seed ^= seed >>> 17;
       seed ^= seed << 5;
       const value = 142 + ((seed >>> 25) & 31);
-      image.data[i] = value;
-      image.data[i + 1] = value;
-      image.data[i + 2] = value;
-      image.data[i + 3] = 255;
+      data[i] = value;
+      data[i + 1] = value;
+      data[i + 2] = value;
+      data[i + 3] = 255;
     }
-    ctx.putImageData(image, 0, 0);
   });
 }

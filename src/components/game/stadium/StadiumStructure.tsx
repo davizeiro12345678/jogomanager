@@ -8,6 +8,7 @@ import type { SupporterMatchday } from "@/game/career-world-types";
 import { censusRef } from "@/game/scene-census";
 import type { SimView } from "@/game/sim-contracts";
 import { FIELD_X, FIELD_Z } from "@/game/sim-rules";
+import type { TimeOfDay } from "@/game/matchday";
 import { stadiumBackgroundMaterial } from "@/game/stadium-background-material";
 import {
   STADIUM_AISLE_WIDTH,
@@ -114,7 +115,13 @@ function assignClonedTexture(
   }
 }
 
-function useConcrete(color = "#6d747b", repeat = 6, high = false, physical = high) {
+function useConcrete(
+  color = "#6d747b",
+  repeat = 6,
+  high = false,
+  physical = high,
+  albedoLift = 0.82,
+) {
   const ownedRef = useRef(new Set<THREE.Texture>());
   const material = useMemo(() => {
     const owned = new Set<THREE.Texture>();
@@ -122,7 +129,7 @@ function useConcrete(color = "#6d747b", repeat = 6, high = false, physical = hig
     const m = new THREE.MeshStandardMaterial({
       // Albedo already contains concrete pigmentation. Multiplying it by a
       // second dark grey crushed all panel detail, especially on the stairs.
-      color: map ? new THREE.Color(color).lerp(new THREE.Color("#ffffff"), 0.82) : color,
+      color: map ? new THREE.Color(color).lerp(new THREE.Color("#ffffff"), albedoLift) : color,
       roughness: 0.96,
       metalness: 0.02,
     });
@@ -132,7 +139,7 @@ function useConcrete(color = "#6d747b", repeat = 6, high = false, physical = hig
     if (normal) m.normalScale.set(0.24, 0.24);
     m.userData["ownedTextures"] = owned;
     return m;
-  }, [color, repeat, high, physical]);
+  }, [color, repeat, high, physical, albedoLift]);
   useEffect(() => {
     const owned =
       (material.userData["ownedTextures"] as Set<THREE.Texture> | undefined) ?? ownedRef.current;
@@ -252,19 +259,15 @@ function Tiers({
     (typeof location !== "undefined" &&
       location.pathname.endsWith("/graphics-benchmark.html") &&
       new URLSearchParams(location.search).get("backgroundLighting") === "legacy");
-  // Match profiles share immutable placements in three draws. A texture
-  // revision can otherwise expose 748 authoring meshes while a high-quality
-  // legacy batch settles again. Cinema keeps its separate existing path.
+  // All profiles (including cinema) default to instanced placements (3 draws)
+  // rather than mounting 748 legacy authoring meshes. Keep ?tierBatch=legacy
+  // query override available for A/B debugging.
   const requestedBatch =
-    typeof location !== "undefined" && location.pathname.includes("graphics-benchmark")
-      ? new URLSearchParams(location.search).get("tierBatch")
-      : null;
+    typeof location !== "undefined" ? new URLSearchParams(location.search).get("tierBatch") : null;
   const batching =
     requestedBatch === "instanced" || requestedBatch === "merged" || requestedBatch === "legacy"
       ? requestedBatch
-      : sceneTier === "cinema"
-        ? "legacy"
-        : "instanced";
+      : "instanced";
   const lenX = FIELD_X * 2 + 30;
   const lenZ = FIELD_Z * 2 + 34;
   const physicalConcrete = useConcrete(night ? "#3d4753" : "#5f666d", 10, high, physical);
@@ -390,6 +393,7 @@ export function Stands({
   quality,
   goalPulse,
   night,
+  time,
   supporters,
   sim,
   webgl2,
@@ -400,6 +404,7 @@ export function Stands({
   quality: Quality;
   goalPulse: React.MutableRefObject<number>;
   night: boolean;
+  time?: TimeOfDay | undefined;
   supporters?: SupporterMatchday | undefined;
   webgl2: boolean;
 }) {
@@ -426,18 +431,28 @@ export function Stands({
     (typeof location !== "undefined" &&
       location.pathname.endsWith("/graphics-benchmark.html") &&
       new URLSearchParams(location.search).get("backgroundLighting") === "legacy");
-  const wallMat = useConcrete(night ? "#2c343e" : "#39424b", 14, quality === "alta", physicalWall);
+  const wallMat = useConcrete(
+    night ? "#232a33" : "#38414a",
+    14,
+    quality === "alta",
+    physicalWall,
+    0.26,
+  );
 
+  // Tucked strictly behind the stepped risers and below the top tier/roof line
+  // so no untextured grey slab protrudes past the stadium bowl at corners.
   const outerWalls = useMemo(() => {
     const geos: THREE.BufferGeometry[] = [];
+    const wallHeight = Math.min(10, Math.max(4.5, 1.5 + rings * 1.15));
+    const wallY = wallHeight * 0.5;
     for (const z of [-1, 1]) {
-      const g = new THREE.BoxGeometry(FIELD_X * 2 + 34, 12, 2);
-      g.translate(0, 6, z * (FIELD_Z + 9 + rings * 1.5));
+      const g = new THREE.BoxGeometry(FIELD_X * 2 + 26, wallHeight, 1.6);
+      g.translate(0, wallY, z * (FIELD_Z + 8.6 + rings * 1.5));
       geos.push(g);
     }
     for (const x of [-1, 1]) {
-      const g = new THREE.BoxGeometry(2, 12, FIELD_Z * 2 + 36);
-      g.translate(x * (FIELD_X + 12 + rings * 1.5), 6, 0);
+      const g = new THREE.BoxGeometry(1.6, wallHeight, FIELD_Z * 2 + 30);
+      g.translate(x * (FIELD_X + 11.6 + rings * 1.5), wallY, 0);
       geos.push(g);
     }
     const merged = mergeGeometries(geos, false)!;
@@ -549,7 +564,7 @@ export function Stands({
         high={quality === "alta"}
         night={night}
       />
-      <StadiumRoof rings={rings} />
+      <StadiumRoof rings={rings} time={time ?? (night ? "noite" : "dia")} />
       {quality !== "baixa" ? (
         <ArenaArchitecture rings={rings} color={homeColor} night={night} />
       ) : null}

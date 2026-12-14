@@ -18,10 +18,10 @@ export function matchLighting(time: TimeOfDay, weather: Weather, low: boolean) {
           ? "#9aa8b4"
           : "#708895"
       : sunset
-        ? "#3c3a4c"
+        ? "#4c4252"
         : "#8fbfe8";
   const keyColor = night ? "#eaf2ff" : cloud ? "#e4edf3" : sunset ? "#ffbe85" : "#fff6e0";
-  const key = night ? 1.55 : sunset ? 1.78 : 2.0;
+  const key = night ? 1.66 : sunset ? 1.84 : 2.0;
   return {
     sky,
     keyColor,
@@ -31,12 +31,12 @@ export function matchLighting(time: TimeOfDay, weather: Weather, low: boolean) {
       number,
       number,
     ],
-    fillIntensity: night ? (cloud ? 0.44 : 0.36) : cloud ? 0.62 : 0.43,
+    fillIntensity: night ? (cloud ? 0.4 : 0.31) : cloud ? 0.62 : 0.43,
     hemiIntensity: low
       ? night
         ? cloud
-          ? 0.5
-          : 0.42
+          ? 0.46
+          : 0.38
         : cloud
           ? 0.78
           : sunset
@@ -44,8 +44,8 @@ export function matchLighting(time: TimeOfDay, weather: Weather, low: boolean) {
             : 0.64
       : night
         ? cloud
-          ? 0.22
-          : 0.16
+          ? 0.2
+          : 0.14
         : cloud
           ? 0.5
           : sunset

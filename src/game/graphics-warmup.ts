@@ -54,11 +54,26 @@ interface RendererGeneration {
 }
 
 const generations = new WeakMap<ProgramRenderer, RendererGeneration>();
+const warmedArchetypes = new WeakMap<ProgramRenderer, Set<string>>();
+
+export function isSceneArchetypeWarmed(renderer: ProgramRenderer, key: string): boolean {
+  return warmedArchetypes.get(renderer)?.has(key) ?? false;
+}
+
+export function markSceneArchetypeWarmed(renderer: ProgramRenderer, key: string): void {
+  let set = warmedArchetypes.get(renderer);
+  if (!set) {
+    set = new Set<string>();
+    warmedArchetypes.set(renderer, set);
+  }
+  set.add(key);
+}
 
 /** Context loss invalidates pending promotions, never resources owned by Canvas. */
 export function invalidateScenePrograms(renderer: ProgramRenderer): void {
   generations.get(renderer)?.lifetime.abort();
   generations.delete(renderer);
+  warmedArchetypes.delete(renderer);
 }
 
 export function prepareScenePrograms(

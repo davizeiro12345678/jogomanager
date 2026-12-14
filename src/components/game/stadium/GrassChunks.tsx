@@ -50,8 +50,8 @@ export function GrassChunks({
   // Lâminas só existem quando a câmera pode lê-las. O tapete PBR já cobre
   // planos abertos; desenhar milhares de cones ali criava pontos pretos e não
   // aumentava detalhe percebido.
-  const count = Math.max(1, Math.round(420 * Math.min(2, Math.max(0, capacityDensity))));
-  const visibleCount = Math.min(count, Math.max(0, Math.round(420 * density)));
+  const count = Math.max(1, Math.round(560 * Math.min(2, Math.max(0, capacityDensity))));
+  const visibleCount = Math.min(count, Math.max(0, Math.round(560 * density)));
   const geometry = useMemo(() => grassBladeGeometry(), []);
   const chunks = useMemo(
     () =>
@@ -208,7 +208,7 @@ export function GrassChunks({
       mesh.visible = activeChunks[index] === 1 && distance < (previous ? 32 : 27);
       nextVisible ||= mesh.visible;
       mesh.count =
-        distance < 14 ? visibleCount : Math.round(visibleCount * (pressure >= 2 ? 0.18 : 0.34));
+        distance < 15 ? visibleCount : Math.round(visibleCount * (pressure >= 2 ? 0.18 : 0.36));
     });
     anyVisible.current = nextVisible;
   });

@@ -17,10 +17,10 @@ describe("match-owned dormant rig budget", () => {
     expect(rigRetainedBytes(skin)).toBe(9 * 4 * 3 + 3 * 2 + 3 * 16 * 8);
     geometry.dispose();
   });
-  it("retains at most six inactive atlases beside the active match roster", () => {
+  it("retains at most twelve inactive atlases beside the active match roster", () => {
     const pool = createMatchRigPool();
     let disposed = 0;
-    for (let index = 0; index < 9; index++) {
+    for (let index = 0; index < 15; index++) {
       const value = { skin: {}, retainMaterials() {} } as unknown as PooledMatchRig;
       pool
         .acquire(String(index), () => ({
@@ -32,9 +32,9 @@ describe("match-owned dormant rig budget", () => {
         }))
         .release();
     }
-    expect(pool.stats).toMatchObject({ dormantEntries: 6, dormantBytes: 600, activeLeases: 0 });
+    expect(pool.stats).toMatchObject({ dormantEntries: 12, dormantBytes: 1200, activeLeases: 0 });
     expect(disposed).toBe(3);
     pool.dispose();
-    expect(disposed).toBe(9);
+    expect(disposed).toBe(15);
   });
 });

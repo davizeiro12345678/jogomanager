@@ -15,9 +15,14 @@
 
 import { useThree } from "@react-three/fiber";
 import type React from "react";
-import { createElement, memo, useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { createElement, memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 
+import {
+  isSceneArchetypeWarmed,
+  markSceneArchetypeWarmed,
+  promoteScenePrograms,
+} from "@/game/graphics-warmup";
 import { kitBudget, kitTextureFor, trimKitTextures } from "@/game/graphics/kit-atlas";
 import { useMatchSurface } from "@/game/graphics/surface-context-state";
 import { retainKitTexture } from "@/game/kits";
@@ -54,7 +59,8 @@ export const PlayerRig = memo(function PlayerRig({
   respectVisualSettings = true,
   previewAt,
   onPoseReady,
-}: RigProps) {
+  onReady,
+}: RigProps & { onReady?: ((ready: boolean) => void) | undefined }) {
   // O usuário pode forçar mais ou menos detalhe na página /visual.
   const detail = useVisual().playerDetail;
   const quality: Quality = !respectVisualSettings
@@ -84,10 +90,10 @@ export const PlayerRig = memo(function PlayerRig({
   const tex = useMemo(
     () =>
       kitTextureFor(kit, player.number, player.name, {
-        lod: portrait || denseGeometry ? 0 : 1,
+        lod: portrait ? 0 : 1,
         quality,
       }),
-    [kit, player.number, player.name, quality, portrait, denseGeometry],
+    [kit, player.number, player.name, quality, portrait],
   );
   useEffect(() => {
     const release = retainKitTexture(tex);
@@ -128,6 +134,10 @@ export const PlayerRig = memo(function PlayerRig({
   /* -------------------------------------------------------------- juntas */
 
   const root = useRef<THREE.Group>(null);
+  const { gl, scene, camera } = useThree();
+  const [preparedSkin, setPreparedSkin] = useState<import("@/game/rig-skin").RigSkin | null>(null);
+  const readyCallback = useRef(onReady);
+  readyCallback.current = onReady;
   // As juntas são ossos (`THREE.Bone`) do esqueleto do atleta: a animação
   // escreve neles exatamente como escrevia nos grupos, e a malha é rendida
   // como SkinnedMesh — um desenho por grupo de material em vez de um por peça.
@@ -166,7 +176,7 @@ export const PlayerRig = memo(function PlayerRig({
   const castState = useRef<boolean | null>(null);
   const painted = useRef(false);
 
-  const { skin, cloth, drawMeshes } = usePlayerRigMeshes({
+  const { skin, cloth, drawMeshes, mats } = usePlayerRigMeshes({
     quality,
     portrait,
     denseGeometry,
@@ -189,6 +199,71 @@ export const PlayerRig = memo(function PlayerRig({
     bootMeshes,
     skinnedMeshes,
   });
+
+  // Keep the low batch visible until the new skeleton's programs are ready.
+  const archetypeKey = `${quality}:${hi ? 1 : 0}:${shadows ? 1 : 0}:${portrait ? 1 : 0}:${clothPhysics ? 1 : 0}`;
+  useLayoutEffect(() => {
+    const object = root.current;
+    if (!skin || !object) return;
+    if (isSceneArchetypeWarmed(gl, archetypeKey)) {
+      object.visible = true;
+      setPreparedSkin(skin);
+      readyCallback.current?.(true);
+      return () => {
+        readyCallback.current?.(false);
+      };
+    }
+    const abort = new AbortController();
+    object.visible = false;
+    readyCallback.current?.(false);
+    void promoteScenePrograms(gl, object, camera, abort.signal, scene).then((status) => {
+      if (abort.signal.aborted || status === "cancelled") return;
+      if (status === "ready" || status === "unsupported")
+        markSceneArchetypeWarmed(gl, archetypeKey);
+      setPreparedSkin(skin);
+      readyCallback.current?.(true);
+      invalidate();
+    });
+    return () => {
+      abort.abort();
+      readyCallback.current?.(false);
+    };
+  }, [gl, camera, scene, skin, archetypeKey, invalidate]);
+
+  // The small map establishes a stable material/cache identity. Paint 512²
+  // after the first render and swap maps in-place, not on dense-LOD changes.
+  useEffect(() => {
+    if (!skin || portrait || quality !== "alta" || !denseGeometry) return;
+    let cancelled = false;
+    let release: (() => void) | undefined;
+    const replacements: { material: THREE.MeshStandardMaterial; previous: THREE.Texture | null }[] =
+      [];
+    const paint = () => {
+      if (cancelled) return;
+      const hero = kitTextureFor(kit, player.number, player.name, { lod: 0, quality });
+      if (!hero) return;
+      release = retainKitTexture(hero);
+      for (const group of skin.groups) {
+        if (group.materialKey !== "jersey") continue;
+        const material = group.material as THREE.MeshStandardMaterial;
+        if (replacements.some((entry) => entry.material === material)) continue;
+        replacements.push({ material, previous: material.map });
+        material.map = hero;
+        // Both atlases have the same UV/channel contract; no new shader variant.
+      }
+      trimKitTextures(kitBudget(quality).limitBytes);
+      invalidate();
+    };
+    const idle = typeof requestIdleCallback === "function";
+    const handle = idle ? requestIdleCallback(paint, { timeout: 1500 }) : setTimeout(paint, 0);
+    return () => {
+      cancelled = true;
+      if (idle) cancelIdleCallback(handle as number);
+      else clearTimeout(handle);
+      for (const { material, previous } of replacements) material.map = previous;
+      release?.();
+    };
+  }, [skin, mats, portrait, quality, denseGeometry, kit, player.number, player.name, invalidate]);
 
   // Junta -> osso. `createElement` (e não JSX) de propósito: o plugin de
   // desenvolvimento injeta atributos de origem no JSX e o R3F não aceita isso
@@ -281,6 +356,7 @@ export const PlayerRig = memo(function PlayerRig({
         root.current = el;
         censusRef("player")(el);
       }}
+      visible={preparedSkin === skin}
       position={[player.x, 0, player.z]}
     >
       {/* sombra de contato (em partida é desenhada em lote único por LowPlayers) */}

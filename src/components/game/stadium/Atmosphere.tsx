@@ -45,9 +45,9 @@ const HAZE_BY_WEATHER: Record<Weather, number> = {
   neve: 1.15,
 };
 
-/** Textura radial usada pela poeira. */
+/** Textura radial usada pela poeira e névoa — zero borda quadrada. */
 function radialSprite(
-  inner = "rgba(255,255,255,1)",
+  inner = "rgba(255,255,255,0.92)",
   outer = "rgba(255,255,255,0)",
 ): THREE.Texture | null {
   if (typeof document === "undefined") return null;
@@ -57,9 +57,11 @@ function radialSprite(
   canvas.height = size;
   const ctx = canvas.getContext("2d");
   if (!ctx) return null;
-  const grad = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+  ctx.clearRect(0, 0, size, size);
+  const grad = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size * 0.44);
   grad.addColorStop(0, inner);
-  grad.addColorStop(0.45, "rgba(255,255,255,0.35)");
+  grad.addColorStop(0.35, "rgba(255,255,255,0.42)");
+  grad.addColorStop(0.68, "rgba(255,255,255,0.08)");
   grad.addColorStop(1, outer);
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, size, size);
@@ -69,10 +71,24 @@ function radialSprite(
 }
 
 /** One draw submission for the four overlapping transparent light shafts. */
-function Beams({ color, intensity, haze }: { color: string; intensity: number; haze: number }) {
-  const { mesh, material } = useDisposable(() => createFloodlightBeams(color, haze), [color, haze]);
+function Beams({
+  color,
+  intensity,
+  haze,
+  rain,
+}: {
+  color: string;
+  intensity: number;
+  haze: number;
+  rain: number;
+}) {
+  const { mesh, material } = useDisposable(
+    () => createFloodlightBeams(color, haze, rain),
+    [color, haze, rain],
+  );
   useFrame((state, dt) => {
     material.uniforms["uTime"]!.value = state.clock.elapsedTime;
+    material.uniforms["uRain"]!.value = rain;
     const uniform = material.uniforms["uIntensity"]!;
     uniform.value += (intensity - uniform.value) * (1 - Math.exp(-Math.min(0.1, dt) * 5));
   });
@@ -80,8 +96,9 @@ function Beams({ color, intensity, haze }: { color: string; intensity: number; h
 }
 
 /**
- * Poeira em suspensão. Uma única nuvem de pontos que deriva com o vento e
- * embrulha no eixo X: um desenho só para centenas de partículas.
+ * Poeira em suspensão ou névoa baixa de estádio sob refletores à noite com chuva.
+ * Uma única nuvem de pontos com recorte radial circular puro no fragment shader
+ * (zero arestas quadradas).
  */
 function DustMotes({
   count,
@@ -91,6 +108,7 @@ function DustMotes({
   opacity,
   fixtureKey,
   webgl2,
+  lowMist = false,
 }: {
   count: number;
   seed: number | string;
@@ -99,12 +117,17 @@ function DustMotes({
   opacity: number;
   fixtureKey: string;
   webgl2: boolean;
+  lowMist?: boolean;
 }) {
   const points = useRef<THREE.Points>(null);
-  const tex = useDisposable(() => radialSprite("rgba(255,255,255,0.9)", "rgba(255,255,255,0)"), []);
+  const tex = useDisposable(
+    () => radialSprite("rgba(255,255,255,0.88)", "rgba(255,255,255,0)"),
+    [],
+  );
   const uniformsRef = useRef({
     uTime: { value: 0 },
     uWind: { value: wind },
+    uLowMist: { value: lowMist ? 1 : 0 },
   });
 
   const { positions, speeds, phases } = useMemo(() => {
@@ -115,13 +138,13 @@ function DustMotes({
       // Keep the local visual seed in the stream without advancing MatchSim.
       const rand = createStadiumCosmeticRng(fixtureKey, "dust-mote", seed, i);
       positions[i * 3] = (rand() * 2 - 1) * DUST_HALF_SPAN;
-      positions[i * 3 + 1] = rand() * 16 + 0.4;
+      positions[i * 3 + 1] = lowMist ? 0.4 + rand() * 4.6 : rand() * 16 + 0.4;
       positions[i * 3 + 2] = (rand() * 2 - 1) * FIELD_Z * 1.15;
-      speeds[i] = 0.25 + rand() * 0.85;
+      speeds[i] = lowMist ? 0.16 + rand() * 0.42 : 0.25 + rand() * 0.85;
       phases[i] = i;
     }
     return { positions, speeds, phases };
-  }, [fixtureKey, seed]);
+  }, [fixtureKey, seed, lowMist]);
 
   const geometry = useDisposable(() => {
     const g = new THREE.BufferGeometry();
@@ -139,34 +162,51 @@ function DustMotes({
     if (!webgl2) return POINT_CAP;
     const halfSpan = DUST_HALF_SPAN.toFixed(4);
     const span = (DUST_HALF_SPAN * 2).toFixed(4);
+    const maxPx = lowMist ? "16.0" : "9.0";
     return {
       onBeforeCompile(shader: THREE.WebGLProgramParametersWithUniforms) {
         shader.uniforms["uTime"] = uniformsRef.current.uTime;
         shader.uniforms["uWind"] = uniformsRef.current.uWind;
+        shader.uniforms["uLowMist"] = uniformsRef.current.uLowMist;
         shader.vertexShader =
-          `attribute float aSpeed;\nattribute float aPhase;\nuniform float uTime;\nuniform float uWind;\n` +
+          `attribute float aSpeed;\nattribute float aPhase;\nuniform float uTime;\nuniform float uWind;\nuniform float uLowMist;\nvarying float vMistBeam;\n` +
           shader.vertexShader
             .replace(
               "#include <begin_vertex>",
               `#include <begin_vertex>
               float shifted = transformed.x + ${halfSpan} + uTime * uWind * aSpeed * 6.0;
               transformed.x = shifted - ${span} * floor(shifted / ${span}) - ${halfSpan};
-              transformed.y += sin(uTime * 0.6 + aPhase) * 0.25;`,
+              transformed.y += sin(uTime * 0.6 + aPhase) * mix(0.25, 0.35, uLowMist);
+              vec2 floodFocus = abs(transformed.xz) - vec2(26.0, 17.0);
+              float beamCatch = exp(-dot(floodFocus, floodFocus) * 0.0014);
+              vMistBeam = mix(1.0, 0.45 + 0.85 * beamCatch, uLowMist);`,
             )
             .replace(
               "#include <fog_vertex>",
-              `#include <fog_vertex>\n\tgl_PointSize = min(gl_PointSize, 10.0);`,
+              `#include <fog_vertex>\n\tgl_PointSize = min(gl_PointSize, ${maxPx});`,
             );
+        shader.fragmentShader =
+          `varying float vMistBeam;\nuniform float uLowMist;\n` +
+          shader.fragmentShader.replace(
+            "#include <map_particle_fragment>",
+            `#include <map_particle_fragment>
+            vec2 moteCoord = gl_PointCoord - vec2(0.5);
+            float moteDist = length(moteCoord);
+            if (moteDist > 0.48) discard;
+            float radialFalloff = pow(1.0 - smoothstep(0.0, 0.48, moteDist), mix(1.85, 2.35, uLowMist));
+            diffuseColor.a *= radialFalloff * vMistBeam;`,
+          );
       },
-      customProgramCacheKey: () => "dust-motes-gpu-10",
+      customProgramCacheKey: () => (lowMist ? "dust-motes-mist-v2" : "dust-motes-gpu-v2"),
     };
-  }, [webgl2]);
+  }, [webgl2, lowMist]);
 
   useFrame((state, dt) => {
     const step = Math.min(0.05, dt);
     if (webgl2) {
       uniformsRef.current.uTime.value = state.clock.elapsedTime;
       uniformsRef.current.uWind.value = wind;
+      uniformsRef.current.uLowMist.value = lowMist ? 1 : 0;
       return;
     }
     const mesh = points.current;
@@ -191,11 +231,11 @@ function DustMotes({
   return (
     <points ref={points} geometry={geometry} frustumCulled={false} renderOrder={2}>
       <pointsMaterial
-        key={webgl2 ? "gpu" : "cpu"}
+        key={`${webgl2 ? "gpu" : "cpu"}:${lowMist ? "mist" : "dust"}`}
         {...pointShader}
         map={tex}
         color={color}
-        size={0.16}
+        size={lowMist ? 0.52 : 0.16}
         sizeAttenuation
         transparent
         opacity={opacity}
@@ -234,14 +274,18 @@ export const Atmosphere = memo(function Atmosphere({
   const color = night ? "#dcebff" : "#ffd7ac";
   const beamsOn = floodlightsOn(time) && quality !== "baixa" && webgl2 && budget.stage < 6;
 
+  const nightRainMist = night && weather === "chuva";
+  const rainFactor = weather === "chuva" ? 1 : weather === "molhado" ? 0.35 : 0;
   const motes = quality === "alta" ? 420 : quality === "media" ? 180 : 0;
   const moteCount = Math.round(motes * Math.min(1, budget.textureScale + 0.25));
-  const moteOpacity = (night ? 0.5 : dusk ? 0.42 : 0.08) * (weather === "chuva" ? 0.5 : 1);
+  const moteOpacity = nightRainMist
+    ? 0.16
+    : (night ? 0.45 : dusk ? 0.4 : 0.08) * (weather === "chuva" ? 0.45 : 1);
   const wind = weather === "chuva" ? 1.2 : weather === "neve" ? 0.8 : 0.5;
 
   return (
     <group ref={censusRef("props")} name="atmosphere">
-      {beamsOn ? <Beams color={color} intensity={intensity} haze={haze} /> : null}
+      {beamsOn ? <Beams color={color} intensity={intensity} haze={haze} rain={rainFactor} /> : null}
       {moteCount > 0 ? (
         <DustMotes
           count={poolVisibleCount(moteCount, DUST_POOL_CAPACITY)}
@@ -251,6 +295,7 @@ export const Atmosphere = memo(function Atmosphere({
           opacity={moteOpacity}
           fixtureKey={fixtureKey}
           webgl2={webgl2}
+          lowMist={nightRainMist}
         />
       ) : null}
     </group>

@@ -43,16 +43,17 @@ export function Puddles({
   const geometry = useMemo(() => new THREE.CircleGeometry(1, 20), []);
   const mask = useMemo(waterMask, []);
   const { material, uniforms } = useMemo(
-    () => createPuddleRippleMaterial(mask, webgl2, night),
-    [mask, webgl2, night],
+    () => createPuddleRippleMaterial(mask, webgl2, false),
+    [mask, webgl2],
   );
   useFrame(({ clock }) => {
     uniforms.uPuddleTime.value = clock.elapsedTime;
   });
   useLayoutEffect(() => {
-    material.opacity = 0.06 + wet * 0.08;
+    material.opacity = Math.min(0.14, 0.055 + wet * 0.08);
     material.envMapIntensity = night ? 0.55 : 0.75;
-  }, [material, wet, night]);
+    uniforms.uPuddleNight.value = night ? 1 : 0;
+  }, [material, uniforms, wet, night]);
   useLayoutEffect(() => {
     const mesh = ref.current;
     if (!mesh) return;
@@ -61,14 +62,9 @@ export function Puddles({
     mesh.computeBoundingSphere();
     return () => mesh.dispose();
   }, [matrices]);
-  useEffect(
-    () => () => {
-      geometry.dispose();
-      material.dispose();
-      mask.dispose();
-    },
-    [geometry, mask, material],
-  );
+  useEffect(() => () => geometry.dispose(), [geometry]);
+  useEffect(() => () => mask.dispose(), [mask]);
+  useEffect(() => () => material.dispose(), [material]);
   return (
     <instancedMesh
       ref={ref}

@@ -48,8 +48,13 @@ export function refineGoalkeeperAction(pose: Pose, action: string, u: number): v
     const supportReach = second * (1 - landing * 0.62) * settle;
     const absorb = pulse(u, 0.49, 0.8);
     const follow = pulse(u, 0.47, 0.81);
-    pose.hipY = -load * 0.135 + flight * 0.42 - landing * settle * 0.4;
-    pose.hipRoll = side * (drive * (1 - landing) * 1.33 + landing * 1.05) * settle;
+    const tuck = pulse(u, 0.35, 0.58);
+    const cushion = pulse(u, 0.69, 0.94);
+    pose.hipY = -load * 0.135 + flight * 0.42 - landing * settle * 0.4 - cushion * 0.025;
+    pose.hipRoll =
+      side *
+      (drive * (1 - landing) * 1.33 + landing * 1.05 + tuck * 0.045 - cushion * 0.04) *
+      settle;
     pose.hipPitch = flight * 0.09 - landing * settle * 0.38;
     pose.hipYaw = side * (flight * 0.085 + follow * 0.06);
     pose.spine = load * 0.19 - flight * 0.145 + landing * settle * 0.3;
@@ -100,6 +105,15 @@ export function refineGoalkeeperAction(pose: Pose, action: string, u: number): v
       reach * (side === -1 ? 0.18 : 0.62) -
       follow * 0.16 -
       landing * settle * 0.9;
+    // Far knee trails the reaching glove, compacting the silhouette at apex.
+    if (side === 1) {
+      pose.kneeR -= tuck * 0.22 + cushion * 0.08;
+      pose.legRPitch -= tuck * 0.08;
+    } else {
+      pose.kneeL -= tuck * 0.22 + cushion * 0.08;
+      pose.legLPitch -= tuck * 0.08;
+    }
+    pose.chest -= tuck * 0.035;
     pose.ankleL = flight * 0.16 - landing * settle * 0.12;
     pose.ankleR = pose.ankleL;
   } else if (action === "saveHigh") {

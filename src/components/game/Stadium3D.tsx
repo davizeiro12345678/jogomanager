@@ -28,6 +28,7 @@ import { RenderedFrameBridge } from "./stadium/RenderedFrameBridge";
 import type { RenderedFrameSample } from "./graphics-probe";
 import type { FpsMeasurementContext } from "@/game/fps-meter";
 import { StadiumScene } from "./stadium/StadiumScene";
+import { preloadPostFX } from "./post/preload-postfx";
 import { MatchLoading, MatchRendererStatus } from "./MatchLoading";
 
 export type { CameraMode } from "@/game/camera-modes";
@@ -71,6 +72,7 @@ function Stadium3DImpl({
   onFirstFrame,
   onRenderedFrame,
   measurementKey,
+  frameTick,
 }: {
   sim: SimView;
   mode: CameraMode;
@@ -83,6 +85,7 @@ function Stadium3DImpl({
   onRenderedFrame?:
     ((frame: RenderedFrameSample, context: FpsMeasurementContext) => void) | undefined;
   measurementKey?: string;
+  frameTick?: number | undefined;
 }) {
   const vis = useResolvedVisual(sim.home.clubId);
   const startedAt = useRef(performance.now());
@@ -261,6 +264,10 @@ function Stadium3DImpl({
     };
   }, [backend, eff, vis.postFx]);
 
+  useEffect(() => {
+    if (vis.postFx && eff !== "baixa" && backend === "webgl2") preloadPostFX();
+  }, [vis.postFx, eff, backend]);
+
   if (!backend)
     return (
       <div
@@ -307,16 +314,31 @@ function Stadium3DImpl({
               toneMapping: THREE.ToneMapping;
               toneMappingExposure: number;
               outputColorSpace: string;
-              shadowMap?: { type?: THREE.ShadowMapType };
+              debug?: { checkShaderErrors?: boolean };
+              shadowMap?: {
+                type?: THREE.ShadowMapType;
+                autoUpdate?: boolean;
+                needsUpdate?: boolean;
+              };
               capabilities?: { getMaxAnisotropy?: () => number };
             };
+            if (!import.meta.env.DEV && r.debug) {
+              r.debug.checkShaderErrors = false;
+            }
             r.toneMapping = THREE.ACESFilmicToneMapping;
             r.toneMappingExposure =
               look.time === "dia" ? 0.9 : look.time === "entardecer" ? 1.0 : 1.1;
             r.outputColorSpace = THREE.SRGBColorSpace;
             // borda de sombra suave só na qualidade alta: o filtro extra custa
             // pouco lá e é o que mais aproxima a imagem de uma transmissão
-            if (r.shadowMap) r.shadowMap.type = THREE.PCFShadowMap;
+            if (r.shadowMap) {
+              r.shadowMap.type = THREE.PCFShadowMap;
+              // Static shadow map bake: all live shadow casters are static stadium props
+              // (players/ball/officials use contact ellipses). Baked on StaticBatch commit
+              // and lighting changes instead of re-rendering 2048^2 every frame.
+              r.shadowMap.autoUpdate = false;
+              r.shadowMap.needsUpdate = true;
+            }
             // Texturas nítidas em ângulos rasantes (linhas do campo, publicidade,
             // faixas de corte) — o custo é baixo e o ganho de definição é grande.
             const maxAniso = r.capabilities?.getMaxAnisotropy?.() ?? 16;
@@ -345,7 +367,7 @@ function Stadium3DImpl({
               onFirstFrame?.();
             }}
           />
-          <PausedCameraFrames paused={paused} visible={visible} mode={mode} />
+          <PausedCameraFrames paused={paused} visible={visible} mode={mode} frameTick={frameTick} />
           <CompressedTextures
             enabled={quality === "alta" && (!showStartupOverlay || drawnBackend === backend)}
           />

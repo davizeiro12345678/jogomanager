@@ -15,6 +15,7 @@ export type PitchSurfaceOptions = {
   wet: number;
   high: boolean;
   floodlightGlow?: number;
+  goalColor?: string;
   /** Native WebGPU ignores GLSL onBeforeCompile; retain separate layers there. */
   mergeLayers?: boolean;
   broadcastSurface?: {
@@ -68,6 +69,8 @@ export function createPitchSurfaceMaterial(options: PitchSurfaceOptions) {
         1,
       ),
     },
+    pitchGoalFlash: { value: 0 },
+    pitchGoalColor: { value: new THREE.Color(options.goalColor ?? "#22c55e") },
     pitchHalf: { value: new THREE.Vector2(...(broadcast?.fieldHalf ?? [1, 1])) },
     pitchKeyDirection: { value: new THREE.Vector3(...(broadcast?.light ?? [0, 1, 0])).normalize() },
     pitchShade: {
@@ -84,7 +87,7 @@ export function createPitchSurfaceMaterial(options: PitchSurfaceOptions) {
   };
   material.userData["pitchUniforms"] = uniforms;
   material.customProgramCacheKey = () =>
-    `match-pitch-layers-v10:${options.mergeLayers !== false}:${Boolean(wear)}:${Boolean(markings)}:${Boolean(options.microRoughness)}:${Boolean(broadcast)}`;
+    `match-pitch-layers-v11:${options.mergeLayers !== false}:${Boolean(wear)}:${Boolean(markings)}:${Boolean(options.microRoughness)}:${Boolean(broadcast)}`;
   if (options.mergeLayers !== false && (wear || markings || options.microRoughness || broadcast))
     material.onBeforeCompile = (shader) => {
       Object.assign(shader.uniforms, uniforms);
@@ -99,6 +102,7 @@ export function createPitchSurfaceMaterial(options: PitchSurfaceOptions) {
         uniform float pitchWearOpacity; uniform sampler2D pitchMarkings;
         uniform vec3 pitchPaintColor; uniform sampler2D pitchDetailRoughness;
         uniform float pitchWet; uniform float pitchFloodlight;
+        uniform float pitchGoalFlash; uniform vec3 pitchGoalColor;
         ${broadcast ? "uniform vec2 pitchHalf; uniform vec3 pitchKeyDirection; uniform vec4 pitchShade; uniform float pitchShadeStrength;" : ""}`,
         )
         .replace(
@@ -154,7 +158,9 @@ export function createPitchSurfaceMaterial(options: PitchSurfaceOptions) {
           markings
             ? `vec4 paint = texture2D(pitchMarkings, vPitchUv);
         float paintTuft = ${options.microRoughness ? "mix(0.84, 1.04, contrastFibre)" : "0.94 + 0.06 * sin(vPitchUv.x * 620.0) * sin(vPitchUv.y * 410.0)"};
-        float pitchPaintCoverage = clamp(paint.a * paintTuft, 0.0, 1.0);
+        float paintEdge = paint.a * (1.0 - paint.a) * 4.0;
+        float paintBladePoke = ${options.microRoughness ? "(1.0 - contrastFibre)" : "(0.5 - 0.5 * sin(vPitchUv.x * 940.0 + vPitchUv.y * 620.0))"};
+        float pitchPaintCoverage = clamp(paint.a * paintTuft - paintEdge * 0.24 * paintBladePoke, 0.0, 1.0);
         diffuseColor.rgb = mix(diffuseColor.rgb, paint.rgb * pitchPaintColor, pitchPaintCoverage);`
             : ""
         }`,
@@ -198,7 +204,7 @@ export function createPitchSurfaceMaterial(options: PitchSurfaceOptions) {
           float bowlAx = smoothstep(pitchHalf.x - 6.0, pitchHalf.x, abs(groundXZ.x));
           float bowlAz = smoothstep(pitchHalf.y - 6.0, pitchHalf.y, abs(groundXZ.y));
           outgoingLight *= 1.0 - max(bowlAx, bowlAz) * 0.14;
-          if (pitchFloodlight > 0.15) {
+          if (pitchFloodlight > 0.15 || pitchGoalFlash > 0.01) {
             float ledEdge = max(
               smoothstep(pitchHalf.x - 4.0, pitchHalf.x, abs(groundXZ.x)),
               smoothstep(pitchHalf.y - 4.0, pitchHalf.y, abs(groundXZ.y))
@@ -206,20 +212,30 @@ export function createPitchSurfaceMaterial(options: PitchSurfaceOptions) {
             vec3 ledSpill = mix(vec3(0.06, 0.12, 0.16), vec3(0.14, 0.10, 0.06),
               0.5 + 0.5 * sin(groundXZ.x * 0.25 + groundXZ.y * 0.25));
             outgoingLight += ledSpill * ledEdge * pitchFloodlight * (0.24 + 0.32 * pitchWet);
+            if (pitchGoalFlash > 0.01) {
+              float goalWave = 0.55 + 0.45 * sin(groundXZ.x * 0.34 - groundXZ.y * 0.22 + pitchGoalFlash * 18.0);
+              outgoingLight += pitchGoalColor * ledEdge * pitchGoalFlash * goalWave * (0.34 + 0.54 * pitchWet);
+            }
           }
           if (pitchWet > 0.35 && pitchFloodlight > 0.05) {
             vec3 wetV = normalize(cameraPosition - vec3(groundXZ.x, 0.0, groundXZ.y));
-            float wetAlpha = mix(0.32, 0.19, pitchWet);
+            // Anisotropic mowed-band modulation shifts specular tightness & grain lean per stripe.
+            float wetAlpha = clamp(mix(0.32, 0.19, pitchWet) * (1.0 - stripePolarity * 0.15), 0.13, 0.38);
             float wetA2 = wetAlpha * wetAlpha;
             float wetNdv = max(wetV.y, 0.04);
             float wetFresnel = 0.04 + 0.96 * pow(1.0 - wetNdv, 5.0);
             vec2 wetGrainUv = groundXZ * 3.7;
             float wetGrainVis = 1.0 - smoothstep(0.15, 0.75, max(fwidth(wetGrainUv.x), fwidth(wetGrainUv.y)));
             vec3 wetN = normalize(vec3(
-              sin(wetGrainUv.x * 1.9 + groundXZ.y * 5.3) * 0.14 * wetGrainVis,
+              sin(wetGrainUv.x * 1.9 + groundXZ.y * 5.3) * 0.14 * wetGrainVis + stripePolarity * 0.09,
               1.0,
               cos(wetGrainUv.y * 2.1 - groundXZ.x * 4.7) * 0.14 * wetGrainVis
             ));
+            float dampFilm = clamp(
+              0.42 + 0.38 * (0.5 + 0.5 * grassVariation) + ${wear ? "soil.a * pitchWearOpacity * 1.05" : "0.14 * (0.5 + 0.5 * grassMixture)"},
+              0.22,
+              1.18
+            );
             float floodSpec = 0.0;
             vec2 towerXZ = pitchHalf + vec2(15.0, 17.0);
             for (int fi = 0; fi < 4; fi++) {
@@ -231,7 +247,7 @@ export function createPitchSurfaceMaterial(options: PitchSurfaceOptions) {
               float denom = ndh * ndh * (wetA2 - 1.0) + 1.0;
               floodSpec += wetA2 / (3.14159265 * denom * denom);
             }
-            floodSpec = min(floodSpec, 6.0);
+            floodSpec = min(floodSpec, 6.0) * dampFilm;
             outgoingLight += vec3(0.88, 0.94, 1.0) * floodSpec * smoothstep(0.35, 0.85, pitchWet) * wetFresnel * pitchFloodlight * 0.015;
           }
           `

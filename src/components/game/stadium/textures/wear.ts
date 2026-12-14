@@ -59,17 +59,54 @@ function make() {
       );
     }
     const highTraffic = zone.soil >= 0.5;
-    const flecks = highTraffic ? 64 : 44;
+    const isTrack = zone.rx > zone.rz * 2.4;
+    if (highTraffic) {
+      // Concentrated damp-soil patches drive realistic wet clearcoat sheen in
+      // 6-yard goalmouths, penalty spots and assistant-referee tracks.
+      const dampDabs = isTrack ? 12 : 9;
+      for (let i = 0; i < dampDabs; i++) {
+        const a = rand() * Math.PI * 2;
+        const d = Math.sqrt(rand()) * 0.68;
+        dab(
+          zone.x + Math.cos(a) * d * zone.rx * 0.72,
+          zone.z + Math.sin(a) * d * zone.rz * 0.72,
+          zone.rx * (isTrack ? 0.24 : 0.31) * (0.65 + rand() * 0.5),
+          zone.rz * (isTrack ? 0.36 : 0.31) * (0.65 + rand() * 0.5),
+          i % 2 === 0 ? "52,41,25" : "98,87,52",
+          zone.soil * (0.22 + 0.24 * (1 - d)),
+        );
+      }
+    }
+    const flecks = highTraffic ? 92 : 48;
     for (let i = 0; i < flecks; i++) {
       const a = rand() * Math.PI * 2;
-      const d = Math.sqrt(rand()) * 0.81;
+      const d = Math.sqrt(rand()) * 0.82;
       const [x, y] = xy(zone.x + Math.cos(a) * d * zone.rx, zone.z + Math.sin(a) * d * zone.rz);
-      if (highTraffic && i % 5 === 0) {
-        // Richer damp-soil & cleat micro-contrast in goal mouths, penalty spots and touchlines.
-        ctx.fillStyle = `rgba(${i % 10 === 0 ? "44,36,22" : "36,52,27"},${zone.soil * (0.28 + rand() * 0.45) * (1 - d * 0.85)})`;
+      if (highTraffic && i % 3 === 0) {
+        // Richer damp-soil & cleat micro-divots in goal mouths, penalty spots and touchlines.
+        const divotAngle = isTrack ? (rand() - 0.5) * 0.35 : a;
+        const divotLen = isTrack ? 1.2 + rand() * 2.4 : 0.65 + rand() * 1.65;
+        const divotWidth = 0.3 + rand() * 0.7;
+        const alpha = zone.soil * (0.34 + rand() * 0.46) * (1 - d * 0.8);
+        ctx.fillStyle = `rgba(${i % 6 === 0 ? "34,27,16" : "46,38,23"},${alpha})`;
         ctx.beginPath();
-        ctx.ellipse(x, y, 0.55 + rand() * 1.35, 0.35 + rand() * 0.75, a, 0, Math.PI * 2);
+        ctx.ellipse(x, y, divotLen, divotWidth, divotAngle, 0, Math.PI * 2);
         ctx.fill();
+        if (i % 9 === 0) {
+          // Pale bruised-thatch rim beside freshly cut divots.
+          ctx.fillStyle = `rgba(154,142,88,${alpha * 0.45})`;
+          ctx.beginPath();
+          ctx.ellipse(
+            x + Math.cos(divotAngle) * 0.65,
+            y + Math.sin(divotAngle) * 0.65,
+            divotLen * 0.72,
+            divotWidth * 0.55,
+            divotAngle,
+            0,
+            Math.PI * 2,
+          );
+          ctx.fill();
+        }
         continue;
       }
       const light = i % 4 !== 0;

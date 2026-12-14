@@ -1,193 +1,198 @@
-// ============================================================================
-//  AmbientLife.tsx
-//  Camada ambiente do estádio: gaivotas circulando de dia, papel picado à
-//  deriva no vento e mariposas orbitando os refletores à noite.
-//
-//  Custo: 3 desenhos (2 instanciados + 1 nuvem de pontos), todos reciclados.
-// ============================================================================
-
 import { capPointSize } from "@/game/point-size-guard";
-import { useFrame } from "@react-three/fiber";
-import { memo, useEffect, useMemo, useRef } from "react";
+import { useFrame, useThree } from "@react-three/fiber";
+import { memo, useEffect, useMemo } from "react";
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-
 import { censusRef } from "@/game/scene-census";
 import type { TimeOfDay } from "@/game/matchday";
 import { FIELD_X, FIELD_Z } from "@/game/sim-rules";
 import { touchlineLitter } from "@/game/broadcast-surface";
 
 const POINT_CAP = capPointSize(10);
-
 const BIRDS = 7;
 const PAPERS = 22;
 const MOTHS = 64;
 
-/** gaivota em "V": duas asas finas unidas no corpo */
 function gullGeometry() {
-  const wing = (side: number) => {
-    const g = new THREE.PlaneGeometry(0.85, 0.26);
-    g.translate(side * 0.425, 0, 0);
-    g.rotateZ(side * -0.42);
-    return g;
-  };
-  const merged = mergeGeometries([wing(-1), wing(1)], false)!;
+  const wings = [-1, 1].map((side) => {
+    const geometry = new THREE.PlaneGeometry(0.56, 0.18);
+    geometry.translate(side * 0.28, 0, 0);
+    geometry.rotateZ(side * -0.42);
+    return geometry;
+  });
+  const merged = mergeGeometries(wings, false)!;
+  wings.forEach((geometry) => geometry.dispose());
   return merged;
 }
 
+/** Three fixed batches; only the render-clock uniform changes during playback. */
 export const AmbientLife = memo(function AmbientLife({ time }: { time: TimeOfDay }) {
   const night = time === "noite";
-  const birds = useRef<THREE.InstancedMesh>(null);
-  const papers = useRef<THREE.InstancedMesh>(null);
-  const moths = useRef<THREE.Points>(null);
-  const dummy = useMemo(() => new THREE.Object3D(), []);
-  const gull = useMemo(() => gullGeometry(), []);
-
-  const flock = useMemo(
-    () =>
-      Array.from({ length: BIRDS }, (_, i) => ({
-        r: 38 + (i % 3) * 14 + ((i * 7) % 9),
-        h: 36 + ((i * 13) % 12),
-        speed: (0.05 + (i % 4) * 0.012) * (i % 2 ? 1 : -1),
-        phase: (i / BIRDS) * Math.PI * 2,
-        flap: 2.2 + (i % 3) * 0.5,
-      })),
-    [],
-  );
-  const litter = useMemo(
-    () =>
-      Array.from({ length: PAPERS }, (_, i) => ({
-        x: ((i * 37) % 120) - 60,
-        y: 0.1 + ((i * 23) % 40) / 22,
-        z: touchlineLitter(i, FIELD_Z),
-        tumble: (i % 5) * 1.3,
-        spin: 1 + (i % 3),
-      })),
-    [],
-  );
-  const mothGeo = useMemo(() => {
-    const g = new THREE.BufferGeometry();
-    const pos = new Float32Array(MOTHS * 3);
-    g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
-    return g;
+  const renderer = useThree((state) => state.gl);
+  const data = useMemo(() => {
+    const uTime = { value: 0 };
+    const gull = gullGeometry();
+    const paper = new THREE.PlaneGeometry(0.16, 0.12);
+    const moth = new THREE.BufferGeometry();
+    const birdSeeds = new Float32Array(BIRDS * 4);
+    for (let i = 0; i < BIRDS; i++) {
+      birdSeeds.set(
+        [
+          38 + (i % 3) * 14 + ((i * 7) % 9),
+          48 + ((i * 13) % 12),
+          (0.05 + (i % 4) * 0.012) * (i % 2 ? 1 : -1),
+          (i / BIRDS) * Math.PI * 2,
+        ],
+        i * 4,
+      );
+    }
+    gull.setAttribute("ambientSeed", new THREE.InstancedBufferAttribute(birdSeeds, 4));
+    const paperSeeds = new Float32Array(PAPERS * 4);
+    const paperOrigins = new Float32Array(PAPERS * 3);
+    for (let i = 0; i < PAPERS; i++) {
+      paperOrigins.set(
+        [((i * 37) % 120) - 60, 0.1 + ((i * 23) % 40) / 22, touchlineLitter(i, FIELD_Z)],
+        i * 3,
+      );
+      paperSeeds.set([(i % 5) * 1.3, 1 + (i % 3), i * 1.7, i], i * 4);
+    }
+    paper.setAttribute("ambientSeed", new THREE.InstancedBufferAttribute(paperSeeds, 4));
+    paper.setAttribute("ambientOrigin", new THREE.InstancedBufferAttribute(paperOrigins, 3));
+    const mothPositions = new Float32Array(MOTHS * 3);
+    const mothSeeds = new Float32Array(MOTHS * 4);
+    for (let i = 0; i < MOTHS; i++) {
+      const lamp = i % 4;
+      mothPositions.set(
+        [
+          (lamp < 2 ? 1 : -1) * (FIELD_X + 20),
+          27.5 + ((i * 5) % 30) / 10,
+          (lamp % 2 === 0 ? 1 : -1) * (FIELD_Z + 22),
+        ],
+        i * 3,
+      );
+      mothSeeds.set(
+        [1.2 + ((i * 7) % 10) / 6, 1.5 + ((i * 11) % 20) / 8, (i / MOTHS) * Math.PI * 2, i],
+        i * 4,
+      );
+    }
+    moth.setAttribute("position", new THREE.BufferAttribute(mothPositions, 3));
+    moth.setAttribute("ambientSeed", new THREE.BufferAttribute(mothSeeds, 4));
+    const birdMaterial = new THREE.MeshBasicMaterial({ color: "#cfd7df", side: THREE.DoubleSide });
+    const paperMaterial = new THREE.MeshBasicMaterial({ color: "#e8e4d8", side: THREE.DoubleSide });
+    const mothMaterial = new THREE.PointsMaterial({
+      ...POINT_CAP,
+      color: "#ffe9b8",
+      size: 0.14,
+      transparent: true,
+      opacity: 0.75,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    });
+    const patch = (material: THREE.Material, kind: "bird" | "paper" | "moth") => {
+      material.customProgramCacheKey = () => `ambient-gpu-v6:${kind}`;
+      material.onBeforeCompile = (shader) => {
+        shader.uniforms["uTime"] = uTime;
+        shader.vertexShader = shader.vertexShader.replace(
+          "#include <common>",
+          `#include <common>
+          uniform float uTime; attribute vec4 ambientSeed;
+          ${kind === "paper" ? "attribute vec3 ambientOrigin;" : ""}`,
+        );
+        const motion =
+          kind === "bird"
+            ? `
+          float a = ambientSeed.w + uTime * ambientSeed.z;
+          float flap = sin(uTime * 2.7 + ambientSeed.w) * 0.25;
+          transformed.y += abs(position.x) * flap;
+          float yaw = -a + (ambientSeed.z > 0.0 ? 0.0 : 3.14159265);
+          transformed.xz = mat2(cos(yaw), -sin(yaw), sin(yaw), cos(yaw)) * transformed.xz;
+          transformed += vec3(cos(a) * ambientSeed.x, ambientSeed.y + sin(uTime * 0.7 + ambientSeed.w) * 1.5, sin(a) * ambientSeed.x * 0.75);
+        `
+            : kind === "paper"
+              ? `
+          float tumble = uTime * ambientSeed.y + ambientSeed.x;
+          transformed.yz = mat2(cos(tumble), -sin(tumble), sin(tumble), cos(tumble)) * transformed.yz;
+          float spin = ambientSeed.x * 2.0 + uTime * 0.7;
+          transformed.xz = mat2(cos(spin), -sin(spin), sin(spin), cos(spin)) * transformed.xz;
+          transformed += vec3(mod(ambientOrigin.x + uTime * 1.1 + 60.0, 120.0) - 60.0,
+            ambientOrigin.y + sin(uTime * 1.3 + ambientSeed.z) * 0.35,
+            ambientOrigin.z + sin(uTime * 0.4 + ambientSeed.w) * 0.7);
+        `
+              : `
+          float a = ambientSeed.z + uTime * ambientSeed.y;
+          transformed += vec3(cos(a) * ambientSeed.x, sin(uTime * 2.1 + ambientSeed.w) * 0.8, sin(a * 1.3) * ambientSeed.x);
+        `;
+        shader.vertexShader = shader.vertexShader.replace(
+          "#include <begin_vertex>",
+          `#include <begin_vertex>\n${motion}`,
+        );
+        if (kind === "moth") {
+          shader.vertexShader = shader.vertexShader.replace(
+            "#include <fog_vertex>",
+            "#include <fog_vertex>\n\tgl_PointSize = min(gl_PointSize, 10.0);",
+          );
+        }
+      };
+    };
+    patch(birdMaterial, "bird");
+    patch(paperMaterial, "paper");
+    patch(mothMaterial, "moth");
+    // Identity instance transforms are initialized once by Three, never uploaded per frame.
+    const birds = new THREE.InstancedMesh(gull, birdMaterial, BIRDS);
+    const papers = new THREE.InstancedMesh(paper, paperMaterial, PAPERS);
+    const moths = new THREE.Points(moth, mothMaterial);
+    for (const object of [birds, papers, moths]) object.frustumCulled = false;
+    return {
+      uTime,
+      birds,
+      papers,
+      moths,
+      geometries: [gull, paper, moth],
+      materials: [birdMaterial, paperMaterial, mothMaterial],
+    };
   }, []);
-  const mothSeed = useMemo(
-    () =>
-      Array.from({ length: MOTHS }, (_, i) => ({
-        lamp: i % 4,
-        r: 1.2 + ((i * 7) % 10) / 6,
-        speed: 1.5 + ((i * 11) % 20) / 8,
-        phase: (i / MOTHS) * Math.PI * 2,
-        rise: 27.5 + ((i * 5) % 30) / 10,
-      })),
-    [],
-  );
-  // cabeças dos 4 mastros (mesmas coordenadas do Floodlights)
-  const lamps = useMemo(
-    () =>
-      [
-        [1, 1],
-        [1, -1],
-        [-1, 1],
-        [-1, -1],
-      ].map(([sx, sz]) => ({ x: sx! * (FIELD_X + 20), z: sz! * (FIELD_Z + 22) })),
-    [],
-  );
-
+  useEffect(() => {
+    if ((renderer as { isWebGLRenderer?: boolean }).isWebGLRenderer) return;
+    // Native WebGPU does not run GLSL hooks. Retain readable static props,
+    // with one initialization upload rather than resurrecting CPU animation.
+    const dummy = new THREE.Object3D();
+    const seeds = data.birds.geometry.getAttribute("ambientSeed");
+    for (let index = 0; index < BIRDS; index++) {
+      const phase = seeds.getW(index);
+      dummy.position.set(
+        Math.cos(phase) * seeds.getX(index),
+        seeds.getY(index),
+        Math.sin(phase) * seeds.getX(index) * 0.75,
+      );
+      dummy.updateMatrix();
+      data.birds.setMatrixAt(index, dummy.matrix);
+    }
+    const origins = data.papers.geometry.getAttribute("ambientOrigin");
+    for (let index = 0; index < PAPERS; index++) {
+      dummy.position.set(origins.getX(index), origins.getY(index), origins.getZ(index));
+      dummy.updateMatrix();
+      data.papers.setMatrixAt(index, dummy.matrix);
+    }
+    data.birds.instanceMatrix.needsUpdate = true;
+    data.papers.instanceMatrix.needsUpdate = true;
+  }, [data, renderer]);
   useEffect(
     () => () => {
-      gull.dispose();
-      mothGeo.dispose();
+      data.birds.dispose();
+      data.papers.dispose();
+      data.geometries.forEach((geometry) => geometry.dispose());
+      data.materials.forEach((material) => material.dispose());
     },
-    [gull, mothGeo],
+    [data],
   );
-  useEffect(() => {
-    const birdMesh = birds.current;
-    const paperMesh = papers.current;
-    return () => {
-      birdMesh?.dispose();
-      paperMesh?.dispose();
-    };
-  }, [night]);
-
   useFrame(({ clock }) => {
-    const t = clock.elapsedTime;
-    if (birds.current && !night) {
-      for (let i = 0; i < BIRDS; i++) {
-        const b = flock[i]!;
-        const a = b.phase + t * b.speed;
-        dummy.position.set(
-          Math.cos(a) * b.r,
-          b.h + Math.sin(t * 0.7 + i * 2) * 1.5,
-          Math.sin(a) * b.r * 0.75,
-        );
-        // proa na tangente + inclinação na curva + balanço do bater de asas
-        dummy.rotation.set(0, -a + (b.speed > 0 ? 0 : Math.PI), 0);
-        dummy.rotateZ(0.18 * Math.sign(b.speed));
-        dummy.rotateX(Math.sin(t * b.flap + i) * 0.25);
-        dummy.updateMatrix();
-        birds.current.setMatrixAt(i, dummy.matrix);
-      }
-      birds.current.instanceMatrix.needsUpdate = true;
-    }
-    if (papers.current) {
-      for (let i = 0; i < PAPERS; i++) {
-        const p = litter[i]!;
-        // deriva do vento de oeste para leste, reciclando na borda
-        const x = ((p.x + t * 1.1 + 60) % 120) - 60;
-        dummy.position.set(
-          x,
-          p.y + Math.sin(t * 1.3 + i * 1.7) * 0.35,
-          p.z + Math.sin(t * 0.4 + i) * 0.7,
-        );
-        dummy.rotation.set(t * p.spin + p.tumble, p.tumble * 2 + t * 0.7, 0);
-        dummy.updateMatrix();
-        papers.current.setMatrixAt(i, dummy.matrix);
-      }
-      papers.current.instanceMatrix.needsUpdate = true;
-    }
-    if (moths.current && night) {
-      const pos = mothGeo.getAttribute("position") as THREE.BufferAttribute;
-      for (let i = 0; i < MOTHS; i++) {
-        const m = mothSeed[i]!;
-        const lamp = lamps[m.lamp]!;
-        const a = m.phase + t * m.speed;
-        pos.setXYZ(
-          i,
-          lamp.x + Math.cos(a) * m.r,
-          m.rise + Math.sin(t * 2.1 + i) * 0.8,
-          lamp.z + Math.sin(a * 1.3) * m.r,
-        );
-      }
-      pos.needsUpdate = true;
-    }
+    data.uTime.value = clock.elapsedTime;
   });
-
   return (
-    <group ref={censusRef("props")} name="ambient-life">
-      {!night && (
-        <instancedMesh ref={birds} args={[undefined, undefined, BIRDS]} frustumCulled={false}>
-          <primitive object={gull} attach="geometry" />
-          <meshBasicMaterial color="#3a4048" side={THREE.DoubleSide} />
-        </instancedMesh>
-      )}
-      <instancedMesh ref={papers} args={[undefined, undefined, PAPERS]} frustumCulled={false}>
-        <planeGeometry args={[0.16, 0.12]} />
-        <meshBasicMaterial color="#e8e4d8" side={THREE.DoubleSide} />
-      </instancedMesh>
-      {night && (
-        <points ref={moths} geometry={mothGeo} frustumCulled={false}>
-          <pointsMaterial
-            {...POINT_CAP}
-            color="#ffe9b8"
-            size={0.14}
-            transparent
-            opacity={0.75}
-            depthWrite={false}
-            blending={THREE.AdditiveBlending}
-          />
-        </points>
-      )}
+    <group ref={censusRef("props")} name="ambient-life" dispose={null}>
+      {!night ? <primitive object={data.birds} dispose={null} /> : null}
+      <primitive object={data.papers} dispose={null} />
+      {night ? <primitive object={data.moths} dispose={null} /> : null}
     </group>
   );
 });

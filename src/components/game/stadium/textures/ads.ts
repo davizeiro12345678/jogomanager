@@ -113,10 +113,14 @@ function build(primary: string, secondary: string, sponsors: string[]) {
     ctx.font = `bold ${size}px system-ui, sans-serif`;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.shadowColor = accent;
-    ctx.shadowBlur = 10;
+    // Crisp double-stroke glow without a canvas shadow filter.
+    ctx.strokeStyle = accent;
+    ctx.lineWidth = 4;
+    ctx.strokeText(label, x + panel / 2, h / 2);
+    ctx.strokeStyle = "rgba(244,248,255,0.3)";
+    ctx.lineWidth = 1.5;
+    ctx.strokeText(label, x + panel / 2, h / 2);
     ctx.fillText(label, x + panel / 2, h / 2);
-    ctx.shadowBlur = 0;
 
     // moldura do painel
     ctx.strokeStyle = "rgba(0,0,0,0.7)";

@@ -189,9 +189,9 @@ export function LowPlayers({
   const materials = useMemo(() => {
     const shadow = new THREE.MeshBasicMaterial({
       map: shadowTexture,
-      color: "#040805",
+      color: "#030704",
       transparent: true,
-      opacity: 0.56,
+      opacity: 0.64,
       depthWrite: false,
     });
     const torso = new THREE.MeshStandardMaterial({
@@ -210,6 +210,18 @@ export function LowPlayers({
       roughness: 0.86,
       envMapIntensity: 0.46,
     });
+    skin.onBeforeCompile = (shader) => {
+      shader.fragmentShader = shader.fragmentShader.replace(
+        "#include <lights_fragment_end>",
+        `#include <lights_fragment_end>
+        // Broad wrapped bounce, tinted by the existing instance skin colour.
+        float skinGrazing = pow(max(0.0, 1.0 - abs(dot(normal, normalize(vViewPosition)))), 3.0);
+        float skinBounce = dot(reflectedLight.indirectDiffuse, vec3(0.333));
+        reflectedLight.indirectDiffuse += diffuseColor.rgb * vec3(1.0, 0.39, 0.2)
+          * skinGrazing * min(0.065, 0.018 + skinBounce * 0.12);`,
+      );
+    };
+    skin.customProgramCacheKey = () => "low-skin-broadcast-v6";
     const cloth = new THREE.MeshStandardMaterial({
       color: "white",
       roughness: 0.88,
@@ -266,7 +278,7 @@ export function LowPlayers({
     materials.cloth.roughness = 0.88 - wetAmount * 0.16;
     materials.skin.roughness = 0.86 - wetAmount * 0.12;
     materials.boots.roughness = 0.38 - wetAmount * 0.12;
-    materials.shadow.opacity = 0.56 - wetAmount * 0.08;
+    materials.shadow.opacity = 0.64 - wetAmount * 0.08;
   }, [materials, wetAmount]);
   useLayoutEffect(() => {
     painted.current = false;
@@ -406,8 +418,11 @@ export function LowPlayers({
     const keyX = lightPosition?.[0] ?? 52;
     const keyZ = lightPosition?.[2] ?? 68;
     const keyLen = Math.hypot(keyX, keyZ) || 1;
-    const shadowOffsetX = (-keyX / keyLen) * 0.14;
-    const shadowOffsetZ = (-keyZ / keyLen) * 0.14;
+    const shadowStretch =
+      1 + Math.min(2.4, keyLen / Math.max(12, Math.abs(lightPosition?.[1] ?? 65))) * 0.7;
+    const shadowYaw = Math.atan2(keyX, keyZ);
+    const shadowOffsetX = (-keyX / keyLen) * (0.14 + (shadowStretch - 1) * 0.18);
+    const shadowOffsetZ = (-keyZ / keyLen) * (0.14 + (shadowStretch - 1) * 0.18);
 
     for (let index = 0; index < Math.min(sim.players.length, MAX_PLAYERS); index++) {
       const player = sim.players[index]!;
@@ -424,10 +439,16 @@ export function LowPlayers({
       visibility.bounds.center.set(rootX, 1, rootZ);
       if (simplified && !visibility.frustum.intersectsSphere(visibility.bounds)) continue;
       if (excluded?.has(player.id)) {
-        const yaw = Math.hypot(player.vx, player.vz) > 0.2 ? Math.atan2(player.vx, player.vz) : 0;
-        position.set(rootX + shadowOffsetX, 0.012, rootZ + shadowOffsetZ);
-        quaternion.setFromEuler(euler.set(-Math.PI / 2, 0, -yaw));
-        scale.set(0.34, 0.44, 1);
+        // Dual-layer contact shadow (1 shared instanced draw): tight under-boot AO
+        // directly beneath the player's soles plus directional key-light cast shadow.
+        position.set(rootX, 0.017, rootZ);
+        quaternion.setFromEuler(euler.set(-Math.PI / 2, 0, 0, "XYZ"));
+        scale.set(0.46, 0.46, 1);
+        part.compose(position, quaternion, scale);
+        commit("shadow", index);
+        position.set(rootX + shadowOffsetX, 0.014, rootZ + shadowOffsetZ);
+        quaternion.setFromEuler(euler.set(-Math.PI / 2, 0, shadowYaw, "XYZ"));
+        scale.set(0.36, 0.46 * shadowStretch, 1);
         part.compose(position, quaternion, scale);
         commit("shadow", index);
         continue;
@@ -756,9 +777,14 @@ export function LowPlayers({
         joint(ankle, shin, 0, -p.shin, 0, left ? pose.ankleL : pose.ankleR);
         draw("boots", i, ankle, 0, 0, 0, p.footH * 2, p.footH * 2, p.footLen);
       }
-      position.set(rootX + shadowOffsetX, 0.015, rootZ + shadowOffsetZ);
-      quaternion.setFromEuler(euler.set(-Math.PI / 2, 0, -facingYaw));
-      scale.set(0.36 + stanceSpread * 0.11, 0.48 + stanceSpread * 0.18, 1);
+      position.set(rootX, 0.017, rootZ);
+      quaternion.setFromEuler(euler.set(-Math.PI / 2, 0, 0, "XYZ"));
+      scale.set(0.44 + stanceSpread * 0.14, 0.44 + stanceSpread * 0.14, 1);
+      part.compose(position, quaternion, scale);
+      commit("shadow", index);
+      position.set(rootX + shadowOffsetX, 0.014, rootZ + shadowOffsetZ);
+      quaternion.setFromEuler(euler.set(-Math.PI / 2, 0, shadowYaw, "XYZ"));
+      scale.set(0.36 + stanceSpread * 0.1, (0.46 + stanceSpread * 0.16) * shadowStretch, 1);
       part.compose(position, quaternion, scale);
       commit("shadow", index);
     }
@@ -786,7 +812,8 @@ export function LowPlayers({
                 : SKIN_BATCH_SET.has(name)
                   ? materials.skin
                   : materials.cloth;
-        const maxCount = BODY_BATCH_SET.has(name) ? MAX_PLAYERS : MAX_PLAYERS * 2;
+        const maxCount =
+          name === "shadow" || !BODY_BATCH_SET.has(name) ? MAX_PLAYERS * 2 : MAX_PLAYERS;
         return (
           <instancedMesh
             key={name}

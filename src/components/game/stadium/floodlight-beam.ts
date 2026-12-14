@@ -33,6 +33,7 @@ const FRAGMENT = /* glsl */ `
   uniform float uIntensity;
   uniform float uHaze;
   uniform float uTime;
+  uniform float uRain;
 
   void main() {
     // Approximate optical depth by the facing term on both cone surfaces.
@@ -42,20 +43,29 @@ const FRAGMENT = /* glsl */ `
     float softness = smoothstep(0.03, 0.86, facing);
     float camFade = smoothstep(8.0, 26.0, length(vView));
     float start = smoothstep(0.012, 0.14, h);
-    float end = 1.0 - smoothstep(0.28, 0.78, h);
-    float shaft = 0.7 + 0.3 * sin(h * 3.14159265);
-    float drift = 0.94 + 0.06 * sin(vPhase + h * 11.0 + uTime * 0.65 + vLocal.x * 3.0);
-    float rackHalo = smoothstep(0.0, 0.035, h) * (1.0 - smoothstep(0.05, 0.22, h)) * 0.24;
-    float opacity = (0.16 * softness * start * end * shaft * drift + 0.055 * rackHalo * softness) *
+    float end = 1.0 - smoothstep(0.28, 0.80, h);
+    float shaft = 0.72 + 0.28 * sin(h * 3.14159265);
+    // Dual-scale drifting mist ribbons inside the volumetric beam
+    float mistBroad = sin(vPhase + h * 7.5 + uTime * 0.42 + vLocal.x * 2.2);
+    float mistFine = sin(vPhase * 2.13 - h * 18.5 + uTime * 0.92 + vLocal.z * 4.4);
+    float drift = 0.88 + 0.085 * mistBroad + 0.045 * mistFine;
+    // Rain-streak shimmer catching floodlight shafts during active rain
+    float rainWave = 0.5 + 0.5 * sin(h * 56.0 - uTime * 19.0 + vLocal.x * 16.0 + vPhase * 1.7);
+    float rainShimmer = 1.0 + uRain * 0.24 * rainWave * smoothstep(0.08, 0.65, h);
+    float rackHalo = smoothstep(0.0, 0.035, h) * (1.0 - smoothstep(0.05, 0.24, h)) * 0.26;
+    float opacity = (0.165 * softness * start * end * shaft * drift * rainShimmer + 0.058 * rackHalo * softness) *
       camFade * uIntensity * uHaze;
     if (opacity < 0.001) discard;
+    // Warm-core to cool-outer atmospheric chromatic scatter
+    float coreMask = clamp(softness * (1.0 - h * 0.65), 0.0, 1.0);
+    vec3 beamColor = uColor * mix(vec3(0.84, 0.93, 1.10), vec3(1.07, 1.01, 0.93), coreMask);
     // AdditiveBlending already multiplies RGB by the output alpha.
-    gl_FragColor = vec4(uColor, opacity);
+    gl_FragColor = vec4(beamColor, opacity);
   }
 `;
 
 /** Build one world-space batch for the existing four floodlight racks. */
-export function createFloodlightBeams(color: string, haze: number) {
+export function createFloodlightBeams(color: string, haze: number, rain = 0) {
   const geometry = new THREE.ConeGeometry(1, 1, 24, 1, true);
   const phases = Float32Array.from(FLOODLIGHTS, (_, i) => i * 3.77);
   geometry.setAttribute("beamPhase", new THREE.InstancedBufferAttribute(phases, 1));
@@ -68,6 +78,7 @@ export function createFloodlightBeams(color: string, haze: number) {
       uIntensity: { value: 0 },
       uHaze: { value: haze },
       uTime: { value: 0 },
+      uRain: { value: rain },
     },
     transparent: true,
     depthWrite: false,

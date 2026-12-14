@@ -92,6 +92,9 @@ export function createDormantResourcePool<K, T>({
         disposed,
       };
     },
+    hasDormant(key: K): boolean {
+      return !closed && (byKey.get(key)?.size ?? 0) > 0;
+    },
     acquire(key: K, factory: () => DormantResource<T>): DormantResourceLease<T> {
       if (closed) throw new Error("Dormant resource pool is closed.");
       let entry = byKey.get(key)?.values().next().value;

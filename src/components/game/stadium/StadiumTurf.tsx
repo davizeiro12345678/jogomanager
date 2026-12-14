@@ -45,11 +45,13 @@ export function GrassField({
   quality,
   webgl2,
   wet,
+  night = false,
 }: {
   sim: SimView;
   quality: Quality;
   webgl2: boolean;
   wet: number;
+  night?: boolean;
 }) {
   const vis = useVisual();
   const pressure = useQualityPressure();
@@ -57,6 +59,9 @@ export function GrassField({
   const { mat, uniforms } = useBladeMaterial("#46824b", webgl2, wet);
   const activeRef = useRef(false);
   const density = vis.grassDensity * budget.grassDensity;
+  useEffect(() => {
+    uniforms.uLightTint.value.set(night ? "#dcebff" : "#fff4df");
+  }, [uniforms, night]);
   useEffect(() => () => mat.dispose(), [mat]);
   useFrame(({ camera, clock }, dt) => {
     if (!webgl2) return;
@@ -164,6 +169,8 @@ export function Pitch({
   shadeStrength,
   night = false,
   floodlightGlow = night ? 1 : 0,
+  goalPulse,
+  goalColor,
 }: {
   quality: Quality;
   sim: SimView;
@@ -175,6 +182,8 @@ export function Pitch({
   shadeStrength: number;
   night?: boolean;
   floodlightGlow?: number;
+  goalPulse?: React.MutableRefObject<number>;
+  goalColor?: string;
 }) {
   const compressed = quality === "alta";
   const { albedo: albedoName, roughness: roughnessName } = pitchTextureSelection(mow, compressed);
@@ -210,8 +219,18 @@ export function Pitch({
     lz,
     standRings,
     floodlightGlow,
+    goalColor,
   });
-  dynamicParams.current = { wearOpacity, shadeStrength, lx, ly, lz, standRings, floodlightGlow };
+  dynamicParams.current = {
+    wearOpacity,
+    shadeStrength,
+    lx,
+    ly,
+    lz,
+    standRings,
+    floodlightGlow,
+    goalColor,
+  };
   const surface = useMemo(() => {
     const p = dynamicParams.current;
     return createPitchSurfaceMaterial({
@@ -227,6 +246,7 @@ export function Pitch({
       wet,
       high: quality === "alta",
       floodlightGlow: p.floodlightGlow,
+      ...(p.goalColor ? { goalColor: p.goalColor } : {}),
       mergeLayers: webgl2,
       ...(webgl2 && quality !== "baixa"
         ? {
@@ -311,29 +331,89 @@ export function Pitch({
         1,
       );
     }
-  }, [surface, wearOpacity, shadeStrength, lx, ly, lz, standRings, floodlightGlow]);
+    const goalUniforms = surface.userData["pitchUniforms"] as
+      { pitchGoalColor?: { value: THREE.Color } } | undefined;
+    if (goalColor && goalUniforms?.pitchGoalColor) {
+      goalUniforms.pitchGoalColor.value.set(goalColor);
+    }
+  }, [surface, wearOpacity, shadeStrength, lx, ly, lz, standRings, floodlightGlow, goalColor]);
+  useFrame(() => {
+    const uniforms = surface.userData["pitchUniforms"] as
+      { pitchGoalFlash?: { value: number } } | undefined;
+    if (uniforms?.pitchGoalFlash) {
+      const next = goalPulse ? THREE.MathUtils.clamp(goalPulse.current, 0, 1) : 0;
+      if (uniforms.pitchGoalFlash.value !== next) uniforms.pitchGoalFlash.value = next;
+    }
+  });
   useEffect(() => () => surface.dispose(), [surface]);
 
   const apronGeo = useMemo(() => {
     const w = FIELD_X * 2 + 34;
     const h = FIELD_Z * 2 + 30;
-    const g = new THREE.PlaneGeometry(w, h, 8, 8);
+    const g = new THREE.PlaneGeometry(w, h, 16, 12);
     const pos = g.getAttribute("position");
     const colors = new Float32Array(pos.count * 3);
-    const inner = new THREE.Color("#18382a");
-    const outer = new THREE.Color("#0a151c");
+    const inner = new THREE.Color("#1a3c2d");
+    const track = new THREE.Color("#1c2b35");
+    const outer = new THREE.Color("#0b151d");
     const mixed = new THREE.Color();
     for (let i = 0; i < pos.count; i++) {
-      const rx = Math.abs(pos.getX(i)) / (w * 0.5);
-      const ry = Math.abs(pos.getY(i)) / (h * 0.5);
-      const edge = THREE.MathUtils.smoothstep(Math.max(rx, ry), 0.68, 1.0);
-      mixed.copy(inner).lerp(outer, edge);
+      const ax = Math.abs(pos.getX(i));
+      const az = Math.abs(pos.getY(i));
+      const rx = ax / (w * 0.5);
+      const ry = az / (h * 0.5);
+      const trackBand = THREE.MathUtils.smoothstep(Math.max(rx, ry), 0.72, 0.84);
+      const edge = THREE.MathUtils.smoothstep(Math.max(rx, ry), 0.86, 1.0);
+      mixed.copy(inner).lerp(track, trackBand).lerp(outer, edge);
       mixed.toArray(colors, i * 3);
     }
     g.setAttribute("color", new THREE.BufferAttribute(colors, 3));
     return g;
   }, []);
   useEffect(() => () => apronGeo.dispose(), [apronGeo]);
+  const apronMat = useMemo(() => {
+    const mat = new THREE.MeshStandardMaterial({
+      vertexColors: true,
+      roughness: 0.92 - wet * 0.14,
+      color: night ? "#667b8d" : "#ffffff",
+    });
+    if (webgl2) {
+      const halfFieldX = (FIELD_X + 5).toFixed(2);
+      const halfFieldZ = (FIELD_Z + 5).toFixed(2);
+      mat.customProgramCacheKey = () => "stadium-apron-track-v1";
+      mat.onBeforeCompile = (shader) => {
+        shader.vertexShader = shader.vertexShader
+          .replace("#include <common>", "#include <common>\nvarying vec2 vApronXZ;")
+          .replace("#include <begin_vertex>", "#include <begin_vertex>\nvApronXZ = position.xy;");
+        shader.fragmentShader = shader.fragmentShader
+          .replace("#include <common>", "#include <common>\nvarying vec2 vApronXZ;")
+          .replace(
+            "#include <map_fragment>",
+            `#include <map_fragment>
+            vec2 aPos = abs(vApronXZ);
+            // Distance outside the main pitch turf carpet along X and Z.
+            float dx = aPos.x - ${halfFieldX};
+            float dz = aPos.y - ${halfFieldZ};
+            float outside = max(dx, dz);
+            // Drainage grate collar immediately surrounding the pitch turf.
+            float drainStrip = (1.0 - smoothstep(0.15, 0.55, abs(outside - 0.55))) * step(-0.2, outside);
+            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.06, 0.08, 0.1), drainStrip * 0.7);
+            // Subtle synthetic track & warm-up lane lines behind goals and touchlines.
+            float laneA = 1.0 - smoothstep(0.05, 0.16, abs(outside - 2.35));
+            float laneB = 1.0 - smoothstep(0.05, 0.16, abs(outside - 5.15));
+            float endBay = smoothstep(0.0, 1.0, dx) * (1.0 - smoothstep(14.0, 17.5, aPos.y));
+            float dash = step(0.45, fract(vApronXZ.y * 0.45 + vApronXZ.x * 0.45));
+            float trackLines = clamp(laneA * 0.55 + laneB * 0.45 + endBay * dash * (1.0 - smoothstep(0.05, 0.16, abs(dx - 3.7))) * 0.4, 0.0, 1.0);
+            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.42, 0.48, 0.52), trackLines * 0.42);
+            // Fine rubber/concrete grain prevents flat grey slab appearance behind goals.
+            float grain = sin(vApronXZ.x * 4.3 + sin(vApronXZ.y * 3.1)) * cos(vApronXZ.y * 4.7 - vApronXZ.x * 2.3);
+            diffuseColor.rgb *= 0.94 + grain * 0.06;`,
+          );
+      };
+    }
+    return mat;
+  }, [night, webgl2, wet]);
+  useEffect(() => () => apronMat.dispose(), [apronMat]);
 
   return (
     <group>
@@ -341,10 +421,9 @@ export function Pitch({
         rotation={[-Math.PI / 2, 0, 0]}
         position={[0, -0.04, 0]}
         geometry={apronGeo}
+        material={apronMat}
         receiveShadow
-      >
-        <meshStandardMaterial vertexColors roughness={0.95} color={night ? "#5c7080" : "#ffffff"} />
-      </mesh>
+      />
       <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
         <planeGeometry args={[FIELD_X * 2 + 10, FIELD_Z * 2 + 10]} />
         <primitive object={surface} attach="material" />
@@ -381,7 +460,9 @@ export function Pitch({
           />
         </mesh>
       ) : null}
-      {quality !== "baixa" && <GrassField sim={sim} quality={quality} webgl2={webgl2} wet={wet} />}
+      {quality !== "baixa" && (
+        <GrassField sim={sim} quality={quality} webgl2={webgl2} wet={wet} night={night} />
+      )}
       {quality !== "baixa" && wet > 0.72 ? (
         <Puddles wet={wet} webgl2={webgl2} night={night} />
       ) : null}

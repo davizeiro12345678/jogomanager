@@ -222,9 +222,20 @@ export class AthleteCloth {
             delta[i * 3 + 2] = nz * radial * excursion;
             delta[i * 3 + axis] = delta[i * 3 + axis]! + sign * excursion;
           } else {
+            const v = clamp((position.getY(i) - centerY + p.hipH * 0.12) / height, 0, 1);
+            const across = position.getX(i) / Math.max(0.1, p.shoulderW);
+            // Opposing shoulder-to-hip tension and a short lumbar tuck.
+            // Outward displacement preserves collar and waist attachments.
+            const diagonal = Math.sin((v + across * Math.sign(nz || 1) * 0.64) * Math.PI * 5) ** 8;
+            const lumbar =
+              Math.exp(-(((v - 0.2) / 0.17) ** 2)) *
+              Math.sin(v * Math.PI * 13 + across * 1.8) ** 4 *
+              Math.max(0, -nz);
             const fold =
-              (0.35 + 0.65 * Math.sin(uv.getY(i) * Math.PI * 3 + uv.getX(i) * Math.PI * 4) ** 2) *
-              w;
+              (kind === "shirt"
+                ? 0.12 + diagonal * 0.7 + lumbar * 0.5
+                : 0.35 +
+                  0.65 * Math.sin(uv.getY(i) * Math.PI * 3 + uv.getX(i) * Math.PI * 4) ** 2) * w;
             delta[i * 3] = nx * fold * 0.003;
             delta[i * 3 + 2] = nz * fold * 0.003;
             delta[i * 3 + 1] = fold * 0.0008;

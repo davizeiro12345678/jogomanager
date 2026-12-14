@@ -18,6 +18,7 @@ import { presentationWorkerCount } from "@/game/device-workload";
 import { prepareCrowdSeatUpload } from "@/game/prepare-crowd-seat-upload";
 import { acquirePresentationLanes } from "@/game/presentation-lanes";
 
+import type { CrowdReactionState } from "./crowd-reaction-context";
 type CrowdData = { positions: THREE.Vector3[]; colors: THREE.Color[]; skins: THREE.Color[] };
 type CrowdTile = { indices: number[]; sphere: THREE.Sphere; distance: number };
 type CrowdSeatUpload = Readonly<{
@@ -276,6 +277,7 @@ export function CrowdLod({
       pulse: { value: 0 },
       wave: { value: 0 },
       agitation: { value: 0 },
+      night: { value: 0 },
     };
     const materials = [0, 1, 2].map((tier) => {
       const legacy =
@@ -284,12 +286,13 @@ export function CrowdLod({
         new URLSearchParams(location.search).get("crowdLighting") === "legacy";
       const material = crowdLodMaterial(tier, card, legacy);
       if (webgl2) {
-        material.customProgramCacheKey = () => `crowd-lod-v2:${tier}:${legacy ? "phys" : "lam"}`;
+        material.customProgramCacheKey = () => `crowd-lod-v6:${tier}:${legacy ? "phys" : "lam"}`;
         material.onBeforeCompile = (shader) => {
           shader.uniforms["crowdTime"] = uniforms.time;
           shader.uniforms["crowdPulse"] = uniforms.pulse;
           shader.uniforms["crowdWave"] = uniforms.wave;
           shader.uniforms["crowdAgitation"] = uniforms.agitation;
+          shader.uniforms["crowdNight"] = uniforms.night;
           shader.vertexShader = shader.vertexShader
             .replace(
               "#include <common>",
@@ -314,7 +317,37 @@ export function CrowdLod({
               float dw = abs(mod(ang - crowdWave + 3.14159265, 6.2831853) - 3.14159265);
               transformed.y += exp(-dw * dw * 5.0) * (0.1 + crowdPulse * 0.6);`,
             );
-          if (tier === 2) shader.vertexShader = injectCrowdCardAtlasUv(shader.vertexShader);
+          if (tier === 2) {
+            shader.vertexShader = injectCrowdCardAtlasUv(shader.vertexShader)
+              .replace(
+                "#include <common>",
+                "#include <common>\nvarying vec2 crowdLocalUv; varying float crowdSeatPhase; varying float crowdUpperRim;",
+              )
+              .replace(
+                "#include <begin_vertex>",
+                `#include <begin_vertex>
+                crowdLocalUv = uv;
+                crowdSeatPhase = instanceMatrix[3].x * 0.71 + instanceMatrix[3].z * 0.37;
+                crowdUpperRim = smoothstep(10.0, 22.0, instanceMatrix[3].y);`,
+              );
+            shader.fragmentShader = shader.fragmentShader
+              .replace(
+                "#include <common>",
+                "#include <common>\nuniform float crowdTime; uniform float crowdNight; varying vec2 crowdLocalUv; varying float crowdSeatPhase; varying float crowdUpperRim;",
+              )
+              .replace(
+                "#include <opaque_fragment>",
+                `
+                // Sparse, soft smartphone glints within existing alpha-tested cards.
+                float phoneSeat = step(0.93, fract(sin(crowdSeatPhase * 31.7) * 43758.5453));
+                float phone = 1.0 - smoothstep(0.012, 0.045, length(crowdLocalUv - vec2(0.7, 0.57)));
+                float twinkle = pow(max(0.0, sin(crowdTime * 1.3 + crowdSeatPhase)), 12.0);
+                outgoingLight += crowdNight * phoneSeat * phone * twinkle * vec3(0.3, 0.4, 0.55);
+                float rim = smoothstep(0.88, 0.99, crowdLocalUv.y) * crowdUpperRim;
+                outgoingLight += crowdNight * rim * vec3(0.025, 0.04, 0.065);
+                #include <opaque_fragment>`,
+              );
+          }
           if (tier < 2)
             // color_vertex includes the instance tint when available; its vColor
             // is also valid during the first render before setColorAt allocates it.
@@ -389,10 +422,11 @@ export function CrowdLod({
       projection: new THREE.Matrix4(),
       frustum: new THREE.Frustum(),
       counts: [0, 0, 0],
-      seats: [0, 1, 2].map(() => new Int32Array(capacity).fill(-1)),
+      slotToSeat: [0, 1, 2].map(() => new Int32Array(capacity).fill(-1)),
+      seatToSlot: [0, 1, 2].map(() => new Map<number, number>()),
+      desiredTier: new Map<number, number>(),
+      dirtySlots: [0, 1, 2].map(() => [] as number[]),
       changed: [false, false, false],
-      firstChanged: [0, 0, 0],
-      lastChanged: [0, 0, 0],
     };
   }, [webgl2, capacity]);
   useEffect(
@@ -408,29 +442,43 @@ export function CrowdLod({
   useEffect(() => {
     // Another match can reuse the same seat numbers with different club colours.
     // Reset the cached uploads while retaining geometry and material pools.
-    data.seats.forEach((seats) => seats.fill(-1));
+    data.slotToSeat.forEach((seats) => seats.fill(-1));
+    data.seatToSlot.forEach((slots) => slots.clear());
+    data.counts.fill(0);
     elapsed.current = Number.POSITIVE_INFINITY;
   }, [crowd, data]);
-  useFrame(({ camera, clock, size }, dt) => {
+  useFrame(({ camera, clock, size, scene }, dt) => {
     if (!seatUpload) return;
     data.uniforms.time.value = clock.elapsedTime;
-    data.uniforms.pulse.value = pulse.current;
+    const reaction = scene.userData["crowdReactionState"] as
+      { reaction: React.MutableRefObject<CrowdReactionState>; night: boolean } | undefined;
+    const mood = reaction?.reaction.current;
+    const intensity = mood?.intensity ?? 0;
+    const surge =
+      mood?.mood === "erupt" ? 1 : mood?.mood === "chance" ? 0.8 : mood?.mood === "buzz" ? 0.18 : 0;
+    data.uniforms.night.value = reaction?.night ? 1 : 0;
+    data.uniforms.pulse.value = Math.max(pulse.current, intensity * surge);
     data.uniforms.agitation.value =
       supporters?.climate === "protesto"
         ? supporters.intensity
         : supporters?.climate === "cobrança"
           ? supporters.intensity * 0.4
           : 0;
+    data.uniforms.agitation.value = Math.max(
+      data.uniforms.agitation.value,
+      intensity * (mood?.mood === "protest" ? 1 : mood?.mood === "chance" ? 0.55 : 0.22),
+    );
     data.uniforms.wave.value = (clock.elapsedTime * 0.22) % (Math.PI * 2);
     elapsed.current += dt;
     if (elapsed.current < budget.crowdUpdateSeconds) return;
     elapsed.current = 0;
 
-    data.counts.fill(0);
     const changed = data.changed;
     changed.fill(false);
-    data.firstChanged.fill(capacity);
-    data.lastChanged.fill(0);
+    data.desiredTier.clear();
+    data.dirtySlots.forEach((slots) => {
+      slots.length = 0;
+    });
     if (budget.crowdInstances > 0) {
       camera.updateMatrixWorld();
       data.projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
@@ -439,8 +487,8 @@ export function CrowdLod({
       // Distance alone kept hundreds of 10–20 px spectators in a mesh LOD.
       const projectedScale = size.height * Math.abs(camera.projectionMatrix.elements[5]!) * 0.675;
       const perspective = camera instanceof THREE.PerspectiveCamera;
-      const detailedPixels = budget.stage >= 5 ? 52 : 42;
-      const meshPixels = budget.stage >= 5 ? 34 : 28;
+      const detailedPixels = budget.stage >= 5 ? 78 : 68;
+      const meshPixels = budget.stage >= 5 ? 46 : 38;
 
       data.frustum.planes.forEach((plane, index) => {
         const offset = index * 4;
@@ -467,41 +515,77 @@ export function CrowdLod({
       if (!selected && client && !client.failed && hasSelection.current) return;
       selected ??= selectCrowdFallback(input, fallbackBuffers);
       hasSelection.current = true;
+      let detailed = 0;
       for (let offset = 0; offset < selected.indices.length; offset += 1) {
         const index = selected.indices[offset]!;
-        const tier: number = selected.tiers[offset]!;
-        const mesh = refs.current[tier];
-        if (!mesh || data.counts[tier]! >= capacity) continue;
-        const instance = data.counts[tier]!++;
-        if (data.seats[tier]![instance] === index) continue;
-        data.seats[tier]![instance] = index;
-        copySeatToInstance(mesh, index, instance, seatUpload);
-        changed[tier] = true;
-        data.firstChanged[tier] = Math.min(data.firstChanged[tier]!, instance);
-        data.lastChanged[tier] = instance + 1;
+        let tier: number = selected.tiers[offset]!;
+        if (tier === 0 && detailed++ >= 384) tier = 1;
+        data.desiredTier.set(index, tier);
       }
     }
-
+    // Persistent dense slots: removing one seat copies only the last live slot.
+    // All retained seats keep their GPU address regardless of selection order.
+    refs.current.forEach((mesh, tier) => {
+      if (!mesh) return;
+      const slots = data.seatToSlot[tier]!;
+      const seats = data.slotToSeat[tier]!;
+      const dirty = data.dirtySlots[tier]!;
+      for (let slot = 0; slot < data.counts[tier]!;) {
+        const seat = seats[slot]!;
+        if (data.desiredTier.get(seat) === tier) {
+          slot++;
+          continue;
+        }
+        slots.delete(seat);
+        while (data.counts[tier]! - 1 > slot) {
+          const tail = seats[data.counts[tier]! - 1]!;
+          if (data.desiredTier.get(tail) === tier) break;
+          slots.delete(tail);
+          seats[data.counts[tier]! - 1] = -1;
+          data.counts[tier]!--;
+        }
+        const last = --data.counts[tier]!;
+        if (slot !== last) {
+          const moved = seats[last]!;
+          seats[slot] = moved;
+          slots.set(moved, slot);
+          copySeatToInstance(mesh, moved, slot, seatUpload);
+          dirty.push(slot);
+        }
+        seats[last] = -1;
+      }
+      for (const [seat, desiredTier] of data.desiredTier) {
+        if (desiredTier !== tier || slots.has(seat) || data.counts[tier]! >= capacity) continue;
+        const slot = data.counts[tier]!++;
+        seats[slot] = seat;
+        slots.set(seat, slot);
+        copySeatToInstance(mesh, seat, slot, seatUpload);
+        dirty.push(slot);
+      }
+      changed[tier] = dirty.length > 0;
+    });
     refs.current.forEach((mesh, tier) => {
       if (!mesh) return;
       mesh.count = data.counts[tier]!;
       // Typed GPU attributes only upload when a different seat occupies an
       // instance slot. No temporary selection strings are created per tick.
       if (changed[tier]) {
-        const first = data.firstChanged[tier]!;
-        const count = data.lastChanged[tier]! - first;
         const skinAttr = mesh.geometry.getAttribute("crowdSkin") as THREE.InstancedBufferAttribute;
         const styleAttr = mesh.geometry.getAttribute(
           "crowdStyle",
         ) as THREE.InstancedBufferAttribute;
         mesh.instanceMatrix.clearUpdateRanges();
-        mesh.instanceMatrix.addUpdateRange(first * 16, count * 16);
         mesh.instanceColor?.clearUpdateRanges();
-        mesh.instanceColor?.addUpdateRange(first * 3, count * 3);
         skinAttr.clearUpdateRanges();
-        skinAttr.addUpdateRange(first * 3, count * 3);
         styleAttr.clearUpdateRanges();
-        styleAttr.addUpdateRange(first * 2, count * 2);
+        const activeCount = data.counts[tier]!;
+        for (const slot of data.dirtySlots[tier]!) {
+          if (slot >= activeCount) continue;
+          mesh.instanceMatrix.addUpdateRange(slot * 16, 16);
+          mesh.instanceColor?.addUpdateRange(slot * 3, 3);
+          skinAttr.addUpdateRange(slot * 3, 3);
+          styleAttr.addUpdateRange(slot * 2, 2);
+        }
         mesh.instanceMatrix.needsUpdate = true;
         if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
         skinAttr.needsUpdate = true;

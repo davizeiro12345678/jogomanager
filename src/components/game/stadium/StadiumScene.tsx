@@ -16,6 +16,7 @@ import { Weather as WeatherParticles } from "./StadiumWeather";
 import { AdBoards } from "./StadiumAds";
 import { Floodlights } from "./StadiumFloodlights";
 import { Scoreboard } from "./StadiumScoreboard";
+import { onStaticBatchCommit } from "./static-batch-context";
 import { AmbientLife } from "./AmbientLife";
 import { Atmosphere } from "./Atmosphere";
 import { BenchLife } from "./BenchLife";
@@ -70,6 +71,7 @@ export function StadiumScene({
   const pressure = useQualityPressure();
   const budget = useRuntimeSceneBudget();
   const gl = useThree((state) => state.gl);
+  const invalidate = useThree((state) => state.invalidate);
   // O pós-processamento atual roda em WebGL2; no caminho WebGPU a imagem sai
   // direto do renderizador (tone mapping e exposição continuam ativos).
   const postOn = useVisual().postFx && backend === "webgl2";
@@ -134,6 +136,36 @@ export function StadiumScene({
   const sunColor = lighting.keyColor;
   const shadowResolution = shadowMapSizeFor(quality, pressure);
 
+  // Trigger static shadow map bake when static stadium batches commit or lighting/geometry changes.
+  useEffect(() => {
+    const renderer = gl as unknown as {
+      shadowMap?: { autoUpdate?: boolean; needsUpdate?: boolean };
+    };
+    const bake = () => {
+      if (!renderer.shadowMap) return;
+      renderer.shadowMap.autoUpdate = false;
+      renderer.shadowMap.needsUpdate = true;
+      invalidate();
+    };
+    bake();
+    const raf = requestAnimationFrame(bake);
+    const unsub = onStaticBatchCommit(bake);
+    return () => {
+      cancelAnimationFrame(raf);
+      unsub();
+    };
+  }, [
+    gl,
+    invalidate,
+    time,
+    look.weather,
+    shadows,
+    budget.shadows,
+    budget.propRings,
+    shadowResolution,
+    quality,
+  ]);
+
   return (
     <>
       <color attach="background" args={[lighting.sky]} />
@@ -190,17 +222,17 @@ export function StadiumScene({
       />
       {/* Contraluz de transmissão: recorta a silhueta dos atletas contra o gramado. */}
       <directionalLight
-        position={[0, 18, -55]}
+        position={time === "entardecer" ? [-58, 15, -48] : [0, 18, -55]}
         intensity={
           (time === "entardecer"
-            ? 0.58
+            ? 0.68
             : time === "noite" || look.weather === "chuva"
               ? 0.48
               : 0.3) * (quality === "alta" ? 1 : 0.82)
         }
         color={
           time === "entardecer" && look.weather !== "chuva" && look.weather !== "neve"
-            ? "#ff9b62"
+            ? "#ff9654"
             : "#d5e3ef"
         }
       />
@@ -222,6 +254,8 @@ export function StadiumScene({
         }
         night={time === "noite"}
         floodlightGlow={time === "noite" ? 1 : time === "entardecer" ? 0.35 : 0}
+        goalPulse={goalPulse}
+        goalColor={sim.home.primary}
         webgl2={backend === "webgl2"}
       />
       {/* Marcas localizadas de chute e escorregão em uma única malha. */}
@@ -244,6 +278,7 @@ export function StadiumScene({
         homeColor={sim.home.primary}
         awayColor={sim.away.primary}
         night={time === "noite"}
+        goalPulse={goalPulse}
       />
       {/* Feixes volumétricos, poeira e brilho das lâmpadas (custo fixo e baixo) */}
       <Atmosphere
@@ -255,7 +290,7 @@ export function StadiumScene({
       />
       {/* Static subtrees use their own immutable StaticBatch boundaries so
           dynamic crowds, flags, scoreboard and sideline flashes are never scanned. */}
-      <Floodlights time={time} quality={quality} wet={look.wet} />
+      <Floodlights time={time} quality={quality} wet={look.wet} rings={budget.propRings} />
       <Stands
         sim={sim}
         homeColor={sim.home.primary}
@@ -263,6 +298,7 @@ export function StadiumScene({
         quality={quality}
         goalPulse={goalPulse}
         night={time !== "dia"}
+        time={time}
         supporters={supporters}
         webgl2={backend === "webgl2"}
       />
@@ -273,6 +309,7 @@ export function StadiumScene({
         homeColor={sim.home.primary}
         awayColor={sim.away.primary}
         sim={sim}
+        night={time === "noite"}
       />
       <Scoreboard sim={sim} replay={replay} goalPulse={goalPulse} />
       <SidelineLife goalPulse={goalPulse} fixtureKey={fixtureKey} />

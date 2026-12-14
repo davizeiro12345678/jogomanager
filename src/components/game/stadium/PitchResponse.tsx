@@ -100,20 +100,66 @@ export const PitchResponse = memo(function PitchResponse({
   const sprintCapacity = capacity;
   const totalCapacity = capacity + sprintCapacity;
 
-  const sprintSlots = useRef(
-    Array.from({ length: MAX_MARKS }, () => ({ x: 0, z: 0, life: 0, s: 1, r: 0 })),
-  );
+  const uTime = useMemo(() => ({ value: 0 }), []);
+  const geometry = useMemo(() => {
+    const value = new THREE.PlaneGeometry(1, 1);
+    value.setAttribute(
+      "aSpawnTime",
+      new THREE.InstancedBufferAttribute(new Float32Array(totalCapacity).fill(-1), 1).setUsage(
+        THREE.DynamicDrawUsage,
+      ),
+    );
+    return value;
+  }, [totalCapacity]);
+  const material = useMemo(() => {
+    const value = new THREE.MeshLambertMaterial({
+      map: texture,
+      transparent: true,
+      opacity: 0.42,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -2,
+    });
+    value.customProgramCacheKey = () => "pitch-sprint-fade-v6";
+    value.onBeforeCompile = (shader) => {
+      shader.uniforms["uTime"] = uTime;
+      shader.vertexShader = shader.vertexShader
+        .replace(
+          "#include <common>",
+          "#include <common>\nuniform float uTime; attribute float aSpawnTime; varying float sprintFade;",
+        )
+        .replace(
+          "#include <begin_vertex>",
+          `#include <begin_vertex>
+          sprintFade = aSpawnTime < 0.0 ? 1.0 : clamp(1.0 - (uTime - aSpawnTime) * 0.28, 0.0, 1.0);
+          transformed.xy *= sqrt(sprintFade);`,
+        );
+      shader.fragmentShader = shader.fragmentShader
+        .replace("#include <common>", "#include <common>\nvarying float sprintFade;")
+        .replace(
+          "#include <color_fragment>",
+          "#include <color_fragment>\ndiffuseColor.a *= sprintFade;",
+        );
+    };
+    return value;
+  }, [texture, uTime]);
+  useEffect(() => () => geometry.dispose(), [geometry]);
+  useEffect(() => () => material.dispose(), [material]);
+  const lastSprintSpawn = useRef(-Infinity);
   const sprintNext = useRef(0);
   const sprintTimer = useRef(0);
-  const sprintInitialized = useRef(false);
 
   useLayoutEffect(() => {
     cursor.current = 0;
     live.current = 0;
     sprintNext.current = 0;
     sprintTimer.current = 0;
-    sprintInitialized.current = false;
-    for (const slot of sprintSlots.current) slot.life = 0;
+    lastSprintSpawn.current = -Infinity;
+    const spawnAttr = geometry.getAttribute("aSpawnTime") as THREE.InstancedBufferAttribute;
+    (spawnAttr.array as Float32Array).fill(-1);
+    spawnAttr.clearUpdateRanges();
+    spawnAttr.needsUpdate = true;
     sampler.current = createPitchContactSampler();
     const mesh = meshRef.current;
     if (!mesh || totalCapacity <= 0) return;
@@ -143,9 +189,10 @@ export const PitchResponse = memo(function PitchResponse({
     return () => {
       mesh.dispose();
     };
-  }, [totalCapacity, enabled, sim, dummy, color]);
+  }, [totalCapacity, enabled, sim, dummy, color, geometry]);
 
-  useFrame((_, rawDt) => {
+  useFrame(({ clock }, rawDt) => {
+    uTime.value = clock.elapsedTime;
     const mesh = meshRef.current;
     if (!enabled || capacity <= 0 || !mesh) return;
     const dt = Math.min(rawDt, 0.05);
@@ -153,6 +200,9 @@ export const PitchResponse = memo(function PitchResponse({
     let maxDirty = -1;
     let matrixDirty = false;
     let colorDirty = false;
+    const spawn = geometry.getAttribute("aSpawnTime") as THREE.InstancedBufferAttribute;
+    let spawnDirty = false;
+    spawn.clearUpdateRanges();
 
     const recordDirty = (index: number, hasColor: boolean) => {
       if (index < minDirty) minDirty = index;
@@ -223,40 +273,27 @@ export const PitchResponse = memo(function PitchResponse({
       for (const p of sim.players) {
         const sp = Math.hypot(p.vx, p.vz);
         if (sp < 4.4) continue;
-        const slot = sprintSlots.current[sprintNext.current % sprintCapacity]!;
+        const slot = sprintNext.current % sprintCapacity;
         sprintNext.current = (sprintNext.current + 1) % sprintCapacity;
-        slot.x = p.x;
-        slot.z = p.z;
-        slot.life = 1;
-        slot.s = 0.22 + Math.min(0.36, (sp - 4.4) * 0.13);
-        slot.r = Math.atan2(p.vx, p.vz);
-      }
-    }
-
-    let sprintActive = false;
-    for (let i = 0; i < sprintCapacity; i++) {
-      const s = sprintSlots.current[i]!;
-      if (sprintInitialized.current && s.life <= 0) continue;
-      const wasDead = s.life <= 0;
-      if (s.life > 0) s.life = Math.max(0, s.life - dt * 0.28);
-      sprintActive ||= s.life > 0;
-      const index = capacity + i;
-      dummy.position.set(s.x, 0.012, s.z);
-      dummy.rotation.set(-Math.PI / 2, 0, -s.r);
-      const k = s.life > 0 ? s.s * Math.sqrt(s.life) : 0;
-      dummy.scale.set(k * 0.5, k, 1);
-      dummy.updateMatrix();
-      mesh.setMatrixAt(index, dummy.matrix);
-      if (!wasDead || !sprintInitialized.current) {
+        const index = capacity + slot;
+        const scale = 0.22 + Math.min(0.36, (sp - 4.4) * 0.13);
+        dummy.position.set(p.x, 0.012, p.z);
+        dummy.rotation.set(-Math.PI / 2, 0, -Math.atan2(p.vx, p.vz));
+        dummy.scale.set(scale * 0.5, scale, 1);
+        dummy.updateMatrix();
+        mesh.setMatrixAt(index, dummy.matrix);
         color.setRGB(0.18, 0.34, 0.2);
         mesh.setColorAt(index, color);
+        spawn.setX(index, clock.elapsedTime);
+        spawn.addUpdateRange(index, 1);
+        spawnDirty = true;
+        lastSprintSpawn.current = clock.elapsedTime;
         recordDirty(index, true);
-      } else {
-        recordDirty(index, false);
       }
     }
-    sprintInitialized.current = true;
-
+    // Only new contacts/spawns upload buffers. Existing marks age entirely on GPU.
+    if (spawnDirty) spawn.needsUpdate = true;
+    const sprintActive = clock.elapsedTime - lastSprintSpawn.current < 1 / 0.28;
     mesh.count = sprintActive ? totalCapacity : live.current;
     mesh.visible = mesh.count > 0;
     if (matrixDirty && maxDirty >= minDirty) {
@@ -283,17 +320,8 @@ export const PitchResponse = memo(function PitchResponse({
         renderOrder={1}
         visible={false}
       >
-        <planeGeometry args={[1, 1]} />
-        <meshLambertMaterial
-          map={texture}
-          transparent
-          opacity={0.42}
-          depthWrite={false}
-          polygonOffset
-          polygonOffsetFactor={-2}
-          polygonOffsetUnits={-2}
-          toneMapped
-        />
+        <primitive object={geometry} attach="geometry" />
+        <primitive object={material} attach="material" />
       </instancedMesh>
     </group>
   );

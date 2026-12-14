@@ -7,7 +7,7 @@ import { FIELD_X, FIELD_Z } from "@/game/sim-rules";
 import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
-import { StaticBatch } from "./StaticBatch";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { bannerTexture, mosaicTexture } from "./textures/tifo";
 
 /**
@@ -22,6 +22,58 @@ export function Banners({ color, alt, rings }: { color: string; alt: string; rin
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [color, alt],
   );
+  const windTime = useMemo(() => ({ value: 0 }), []);
+  const bannerMaterials = useMemo(
+    () =>
+      banners.map((texture) => {
+        const material = new THREE.MeshStandardMaterial({
+          map: texture,
+          roughness: 0.92,
+          side: THREE.DoubleSide,
+        });
+        material.customProgramCacheKey = () => "rail-banner-wind-v6";
+        material.onBeforeCompile = (shader) => {
+          shader.uniforms["bannerTime"] = windTime;
+          shader.vertexShader = shader.vertexShader
+            .replace("#include <common>", "#include <common>\nuniform float bannerTime;")
+            .replace(
+              "#include <begin_vertex>",
+              `#include <begin_vertex>
+          // UV anchoring survives StaticBatch's world-space geometry merge.
+          transformed.z += sin(bannerTime * 1.8 + position.x * 0.7) * 0.065 * pow(1.0 - uv.y, 2.0);
+        `,
+            );
+        };
+        return material;
+      }),
+    [banners, windTime],
+  );
+  useEffect(
+    () => () => bannerMaterials.forEach((material) => material.dispose()),
+    [bannerMaterials],
+  );
+  useFrame(({ clock }) => {
+    windTime.value = clock.elapsedTime;
+  });
+  const bannerGeometries = useMemo(() => {
+    const zPos = FIELD_Z + 6.4;
+    return [0, 1, 2, 3].map((i) => {
+      const x = (i - 1.5) * 26;
+      const far = new THREE.PlaneGeometry(18, 2.2, 12, 2);
+      far.translate(x, 2.2, -zPos);
+      const near = new THREE.PlaneGeometry(18, 2.2, 12, 2);
+      near.rotateY(Math.PI);
+      near.translate(x, 2.2, zPos);
+      const merged = mergeGeometries([far, near], false)!;
+      far.dispose();
+      near.dispose();
+      return merged;
+    });
+  }, []);
+  useEffect(
+    () => () => bannerGeometries.forEach((geometry) => geometry.dispose()),
+    [bannerGeometries],
+  );
   const mosaic = useMemo(() => mosaicTexture(color, alt), [color, alt]);
   const tifo = useMemo(() => stadiumTifoLayout(rings, FIELD_X, FIELD_Z), [rings]);
   const tifoGeometry = useMemo(() => createStadiumTifoGeometry(tifo), [tifo]);
@@ -29,29 +81,12 @@ export function Banners({ color, alt, rings }: { color: string; alt: string; rin
 
   return (
     <group>
-      {/* faixas presas na grade da primeira fila */}
-      <StaticBatch immutable signature={`banners:${color}:${alt}`}>
-        {banners.map((t, i) =>
-          t ? (
-            <mesh key={`b${i}`} position={[(i - 1.5) * 26, 2.2, -(FIELD_Z + 6.4)]}>
-              <planeGeometry args={[18, 2.2]} />
-              <meshStandardMaterial map={t} roughness={0.92} side={THREE.DoubleSide} />
-            </mesh>
-          ) : null,
-        )}
-        {banners.map((t, i) =>
-          t ? (
-            <mesh
-              key={`bb${i}`}
-              position={[(i - 1.5) * 26, 2.2, FIELD_Z + 6.4]}
-              rotation={[0, Math.PI, 0]}
-            >
-              <planeGeometry args={[18, 2.2]} />
-              <meshStandardMaterial map={t} roughness={0.92} side={THREE.DoubleSide} />
-            </mesh>
-          ) : null,
-        )}
-      </StaticBatch>
+      {/* faixas presas na grade da primeira fila (4 malhas mescladas em mundo) */}
+      {banners.map((t, i) =>
+        t ? (
+          <mesh key={`b${i}`} geometry={bannerGeometries[i]!} material={bannerMaterials[i]!} />
+        ) : null,
+      )}
       {/* mosaico atrás de cada gol, ocupando a altura do anel */}
       {mosaic
         ? [-1, 1].map((x) => (

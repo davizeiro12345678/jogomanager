@@ -20,6 +20,8 @@ import { createElement, useEffect, useLayoutEffect, useMemo, useRef, useState } 
 import * as THREE from "three";
 import type { Quality } from "./player-rig-contract";
 
+const stagedCloth = new WeakMap<RigSkin, AthleteCloth>();
+
 interface RigMeshInputs {
   quality: Quality;
   portrait: boolean;
@@ -116,7 +118,7 @@ export function usePlayerRigMeshes({
     const skin = createSkin();
     // Prepare the retained immutable morph buffers before applying the dormant
     // byte budget. Mounted owners construct their own dynamics and bindings.
-    new AthleteCloth(skin, P, hi && clothPhysics);
+    stagedCloth.set(skin, new AthleteCloth(skin, P, hi && clothPhysics));
     return skin;
   };
   const poolKey = JSON.stringify([
@@ -139,46 +141,69 @@ export function usePlayerRigMeshes({
   } | null>(null);
   const matsCurrent = useRef(mats);
   matsCurrent.current = mats;
-  useLayoutEffect(() => {
+  useEffect(() => {
     if (!rigPool) return undefined;
-    const lease = rigPool.acquire(poolKey, () => {
-      const skin = buildCurrent.current();
-      let primary = matsCurrent.current;
-      let release = retainPlayerMaterials(primary);
-      const atlas = ("map" in primary.jersey ? primary.jersey.map : null) as typeof tex;
-      const releaseKit = retainKitTexture(atlas);
-      const kitImage = atlas?.image as { width?: number; height?: number } | undefined;
-      const kitBytes = Math.max(0, (kitImage?.width ?? 0) * (kitImage?.height ?? 0) * 4);
-      return {
-        value: {
-          skin,
-          retainMaterials(next) {
-            if (next === primary) return;
-            const nextRelease = retainPlayerMaterials(next);
-            release();
-            primary = next;
-            release = nextRelease;
+    let lease: ReturnType<MatchRigPool["acquire"]> | undefined;
+    let cancelled = false;
+    const acquire = () => {
+      if (cancelled) return;
+      lease = rigPool.acquire(poolKey, () => {
+        const skin = buildCurrent.current();
+        let primary = matsCurrent.current;
+        let release = retainPlayerMaterials(primary);
+        const atlas = ("map" in primary.jersey ? primary.jersey.map : null) as typeof tex;
+        const releaseKit = retainKitTexture(atlas);
+        const kitImage = atlas?.image as { width?: number; height?: number } | undefined;
+        const kitBytes = Math.max(0, (kitImage?.width ?? 0) * (kitImage?.height ?? 0) * 4);
+        return {
+          value: {
+            skin,
+            retainMaterials(next) {
+              if (next === primary) return;
+              const nextRelease = retainPlayerMaterials(next);
+              release();
+              primary = next;
+              release = nextRelease;
+            },
           },
-        },
-        estimatedBytes: rigRetainedBytes(skin) + kitBytes,
-        dispose: () => {
-          skin.dispose();
-          release();
-          releaseKit();
-        },
-      };
-    });
-    setPooled({ pool: rigPool, key: poolKey, resource: lease.value });
+          estimatedBytes: rigRetainedBytes(skin) + kitBytes,
+          dispose: () => {
+            skin.dispose();
+            release();
+            releaseKit();
+          },
+        };
+      });
+      setPooled({ pool: rigPool, key: poolKey, resource: lease.value });
+    };
+    // Camera-cut reconciliation never constructs geometry/cloth inside a layout
+    // commit. The low batch remains visible through this bounded idle window.
+    if (rigPool.hasDormant(poolKey)) {
+      acquire();
+    }
+    const idle = typeof requestIdleCallback === "function";
+    const handle = lease
+      ? null
+      : idle
+        ? requestIdleCallback(acquire, { timeout: 120 })
+        : setTimeout(acquire, 0);
     return () => {
+      cancelled = true;
+      if (handle !== null) {
+        if (idle) cancelIdleCallback(handle as number);
+        else clearTimeout(handle);
+      }
+      const owned = lease;
+      if (!owned) return;
       // Returning a skeleton to the pool must never move it out of another
       // still-mounted actor. R3F primitives remain owned by this lifecycle.
       const meshes = skinnedMeshes.current.slice();
       queueMicrotask(() => {
         // Keep the old lease exclusive through a StrictMode effect replay and
         // the current commit. A new owner can only take it after detachment.
-        lease.value.skin.root.removeFromParent();
+        owned.value.skin.root.removeFromParent();
         for (const mesh of meshes) mesh.removeFromParent();
-        lease.release();
+        owned.release();
       });
     };
   }, [rigPool, poolKey, skinnedMeshes]);
@@ -213,10 +238,12 @@ export function usePlayerRigMeshes({
     if (!fallbackSkin) return undefined;
     return () => fallbackSkin.dispose();
   }, [fallbackSkin]);
-  const cloth = useMemo(
-    () => (skin ? new AthleteCloth(skin, P, hi && clothPhysics) : null),
-    [skin, P, hi, clothPhysics],
-  );
+  const cloth = useMemo(() => {
+    if (!skin) return null;
+    const prepared = stagedCloth.get(skin);
+    stagedCloth.delete(skin);
+    return prepared ?? new AthleteCloth(skin, P, hi && clothPhysics);
+  }, [skin, P, hi, clothPhysics]);
   useLayoutEffect(() => {
     if (!skin) return;
     painted.current = false;
@@ -275,5 +302,5 @@ export function usePlayerRigMeshes({
       if (!hi || !clothPhysics) mesh.morphTargetInfluences?.fill(0);
     }
   }, [skin, cloth, drawMeshes, hi, clothPhysics, skinnedMeshes]);
-  return { skin, cloth, drawMeshes };
+  return { skin, cloth, drawMeshes, mats };
 }

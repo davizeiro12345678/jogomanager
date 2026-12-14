@@ -1,6 +1,8 @@
 import { useLayoutEffect, useRef } from "react";
 import * as THREE from "three";
+import { useRuntimeSceneBudget } from "@/components/game/runtime-budget-context";
 import type { TimeOfDay } from "@/game/matchday";
+import { FIELD_X, FIELD_Z } from "@/game/sim-rules";
 import type { Quality } from "../Stadium3D";
 import { useDisposable } from "../useDisposable";
 import { FLOODLIGHT_RACK_HEIGHT, FLOODLIGHTS, floodlightsOn } from "./floodlight-layout";
@@ -68,11 +70,18 @@ export function Floodlights({
   time,
   quality,
   wet,
+  rings,
 }: {
   time: TimeOfDay;
   quality: Quality;
   wet: number;
+  rings?: number;
 }) {
+  const budget = useRuntimeSceneBudget();
+  const standRings =
+    rings ?? Math.min(quality === "alta" ? 14 : quality === "media" ? 9 : 5, budget.propRings);
+  const outer = 9 + standRings * 1.5;
+  const roofY = 2.0 + standRings * 1.45 + 7;
   const on = floodlightsOn(time);
   const lampColor = time === "entardecer" ? "#ffe2c7" : "#e8f2ff";
   const haloColor = time === "entardecer" ? "#ffd1aa" : "#cfe3ff";
@@ -96,6 +105,9 @@ export function Floodlights({
       }),
       rackGeo: new THREE.BoxGeometry(8.6, 3.6, 0.6),
       lampGeo: new THREE.BoxGeometry(1.5, 1.3, 0.3),
+      ringBarLongGeo: new THREE.BoxGeometry(11.4, 0.24, 0.16),
+      ringBarEndGeo: new THREE.BoxGeometry(0.16, 0.24, 9.8),
+      ringBarCornerGeo: new THREE.BoxGeometry(13.5, 0.24, 0.16),
       lampMat: new THREE.MeshStandardMaterial({
         color: "#f5f8ff",
         emissive: on ? lampColor : "#2b3138",
@@ -116,7 +128,7 @@ export function Floodlights({
   );
 
   return (
-    <StaticBatch immutable signature={`floodlights:${time}:${quality}:${wetStep}`}>
+    <StaticBatch immutable signature={`floodlights:${time}:${quality}:${wetStep}:${standRings}`}>
       {FLOODLIGHTS.map(({ x, z, yaw }, i) => {
         return (
           <group key={i} position={[x, 0, z]} rotation={[0, yaw, 0]}>
@@ -156,6 +168,45 @@ export function Floodlights({
           </group>
         );
       })}
+      {/* Continuous upper-fascia stadium ring-light LED bars (0 extra draws via lampMat). */}
+      {on && (
+        <group>
+          {[-4, -3, -2, -1, 0, 1, 2, 3, 4].map((slot) => (
+            <mesh
+              key={`rl-n-${slot}`}
+              position={[slot * 14, roofY - 0.52, -(FIELD_Z + outer - 1.85)]}
+              geometry={shared.ringBarLongGeo}
+              material={shared.lampMat}
+            />
+          ))}
+          {[-1, 1].map((side) =>
+            [-3, -2, -1, 0, 1, 2, 3].map((slot) => (
+              <mesh
+                key={`rl-e-${side}-${slot}`}
+                position={[side * (FIELD_X + outer - 1.85), roofY - 0.52, slot * 12.2]}
+                geometry={shared.ringBarEndGeo}
+                material={shared.lampMat}
+              />
+            )),
+          )}
+          {[
+            [-1, -1],
+            [1, -1],
+          ].map(([sx, sz], i) => (
+            <mesh
+              key={`rl-c-${i}`}
+              position={[
+                sx! * (FIELD_X + outer - 1.9),
+                roofY - 0.52,
+                sz! * (FIELD_Z + outer - 1.9),
+              ]}
+              rotation={[0, (sx! * sz! * Math.PI) / 4, 0]}
+              geometry={shared.ringBarCornerGeo}
+              material={shared.lampMat}
+            />
+          ))}
+        </group>
+      )}
       {/* The spill fades at the edges and follows the illuminated patch of wet turf. */}
       {on && quality === "alta" && wet >= 0.5 && (
         <WetSpillInstances haloColor={haloColor} wet={wet} glowTexture={glowTexture} />

@@ -296,6 +296,75 @@ function refreshPlayerTextureMaps(
   updateTexture(set.glove, "normalMap", gloveLatexNormal());
 }
 
+/** Garment-local UVs and native morph weight: no per-player material/uniform.
+ * The sleeve and jersey share this program, while untouched anchors stay quiet. */
+function applyCreaseSurface(material: THREE.Material) {
+  material.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader.replace(
+      "#include <common>",
+      "#include <common>\nvarying vec2 vCreaseUv;\nvarying float vCreaseLoad;",
+    );
+    shader.vertexShader = shader.vertexShader.replace(
+      "#include <begin_vertex>",
+      `#include <begin_vertex>
+      vCreaseUv = uv;
+      vCreaseLoad = 0.15;
+      #if defined(USE_MORPHTARGETS) && MORPHTARGETS_COUNT > 4
+        vCreaseLoad = clamp(morphTargetInfluences[4], 0.0, 1.0);
+      #endif`,
+    );
+    shader.fragmentShader = shader.fragmentShader.replace(
+      "#include <common>",
+      "#include <common>\nvarying vec2 vCreaseUv;\nvarying float vCreaseLoad;",
+    );
+    shader.fragmentShader = shader.fragmentShader.replace(
+      "#include <normal_fragment_maps>",
+      `#include <normal_fragment_maps>
+      float creasePhase = (vCreaseUv.y + vCreaseUv.x * 0.64) * 31.4159;
+      float creaseAnchor = sin(clamp(vCreaseUv.y, 0.0, 1.0) * 3.14159);
+      float creaseLoad = vCreaseLoad * creaseAnchor * creaseAnchor;
+      vec3 creaseTangent = dFdx(-vViewPosition);
+      creaseTangent /= max(0.001, length(creaseTangent));
+      normal = normalize(normal + creaseTangent * cos(creasePhase) * creaseLoad * 0.018);
+      diffuseColor.rgb *= 1.0 - pow(max(0.0, sin(creasePhase)), 8.0) * creaseLoad * 0.032;`,
+    );
+  };
+  material.customProgramCacheKey = () => "jersey-anatomical-crease-v6";
+}
+
+/** Wet facial highlights modulate the existing physical lobe, not emission.
+ * UVs match the head's nonuniform anatomical grid; the rest of the skin gets
+ * only a restrained moisture response. No new maps or material instances. */
+function applyWetSkinSurface(material: THREE.Material, wet: number) {
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms["skinRainWet"] = { value: wet };
+    shader.vertexShader = shader.vertexShader.replace(
+      "#include <common>",
+      "#include <common>\nvarying vec2 vSkinSurfaceUv;",
+    );
+    shader.vertexShader = shader.vertexShader.replace(
+      "#include <begin_vertex>",
+      "#include <begin_vertex>\nvSkinSurfaceUv = uv;",
+    );
+    shader.fragmentShader = shader.fragmentShader.replace(
+      "#include <common>",
+      "#include <common>\nvarying vec2 vSkinSurfaceUv;\nuniform float skinRainWet;",
+    );
+    shader.fragmentShader = shader.fragmentShader.replace(
+      "#include <lights_physical_fragment>",
+      `#include <lights_physical_fragment>
+      float faceFront = 1.0 - smoothstep(0.08, 0.23, min(vSkinSurfaceUv.x, 1.0 - vSkinSurfaceUv.x));
+      float faceFilm = faceFront * (exp(-pow(abs((vSkinSurfaceUv.y - 0.73) / 0.12), 2.0))
+        + 0.65 * exp(-pow(abs((vSkinSurfaceUv.y - 0.46) / 0.1), 2.0)));
+      material.roughness = max(0.44, material.roughness - skinRainWet * faceFilm * 0.095);
+      #ifdef USE_CLEARCOAT
+        material.clearcoatRoughness = max(0.25, material.clearcoatRoughness - skinRainWet * faceFilm * 0.1);
+      #endif`,
+    );
+  };
+  material.customProgramCacheKey = () => "skin-rain-micro-specular-v6";
+}
+
 /**
  * Devolve (e memoriza) o conjunto de materiais de um jogador.
  * `tex` é a textura do uniforme, que já vem de um cache próprio em kits.ts.
@@ -466,14 +535,20 @@ export function playerMaterials(
     }),
     shorts: hi
       ? new THREE.MeshPhysicalMaterial({
-          color: kit.shorts,
+          color: (() => {
+            const c = new THREE.Color(kit.shorts);
+            const lum = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
+            if (lum > 0.8) c.multiplyScalar(0.86);
+            return c;
+          })(),
           vertexColors: true,
-          roughness: 0.91,
+          roughness: 0.93,
           normalMap: maps.shorts,
           roughnessMap: maps.shortsRough,
           normalScale: SHORTS_NORMAL_SCALE,
-          sheen: 0.48,
-          sheenRoughness: 0.78,
+          envMapIntensity: 0.36,
+          sheen: 0.44,
+          sheenRoughness: 0.8,
           sheenColor: new THREE.Color(shade(kit.shorts, 0.35)),
         })
       : new THREE.MeshStandardMaterial({ color: kit.shorts, roughness: 0.86, vertexColors: true }),
@@ -512,8 +587,8 @@ export function playerMaterials(
           sheen: 0.08,
           sheenRoughness: 0.82,
           sheenColor: new THREE.Color(shade(look.hairColor, 0.55)),
-          specularIntensity: 0.08,
-          envMapIntensity: 0.18,
+          specularIntensity: 0.095,
+          envMapIntensity: 0.2,
         })
       : new THREE.MeshStandardMaterial({
           color: look.hairColor,
@@ -588,6 +663,11 @@ export function playerMaterials(
         }),
   };
 
+  if (hi) {
+    applyCreaseSurface(set.jersey);
+    applyCreaseSurface(set.jerseyPlain);
+    applyWetSkinSurface(set.skin, surface ? surfaceFromSteps(surface).wet : 0);
+  }
   // Superfície da partida: suor, grama e chuva em cima dos materiais já
   // criados. Só escalares — nenhuma recompilação de shader, nenhum upload.
   if (surface && quality !== "baixa") {

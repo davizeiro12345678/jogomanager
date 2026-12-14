@@ -9,7 +9,7 @@ it("retains physical close supporters and all cutout colours/coverage at distanc
   const far = crowdLodMaterial(2, card);
   const legacy = crowdLodMaterial(2, card, true);
   expect(near).toBeInstanceOf(THREE.MeshStandardMaterial);
-  expect(middle).toBeInstanceOf(THREE.MeshStandardMaterial);
+  expect(middle).toBeInstanceOf(THREE.MeshLambertMaterial);
   expect(far).toBeInstanceOf(THREE.MeshLambertMaterial);
   expect(legacy).toBeInstanceOf(THREE.MeshStandardMaterial);
   for (const material of [far, legacy]) {

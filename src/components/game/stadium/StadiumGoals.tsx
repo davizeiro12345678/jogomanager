@@ -113,6 +113,22 @@ function useNetMaterial(repeatX: number, repeatY: number, high = false) {
 export function Goal({ side, quality, sim }: { side: number; quality: Quality; sim: SimView }) {
   const x = side * FIELD_X;
   const netMaterial = useNetMaterial(1, 1, quality === "alta");
+  const tensionWires = useMemo(
+    () =>
+      [-3.66, 3.66].map((z) => {
+        const start = new THREE.Vector3(0, 2.44, z);
+        const end = new THREE.Vector3(side * 2.2, 0.05, z + Math.sign(z) * 0.15);
+        const direction = end.clone().sub(start);
+        return {
+          position: start.add(end).multiplyScalar(0.5).toArray() as [number, number, number],
+          quaternion: new THREE.Quaternion()
+            .setFromUnitVectors(new THREE.Vector3(0, 1, 0), direction.clone().normalize())
+            .toArray() as [number, number, number, number],
+          length: direction.length(),
+        };
+      }),
+    [side],
+  );
   const post = <meshStandardMaterial color="#fdfdfd" roughness={0.22} metalness={0.08} />;
   // trave viva: bola raspando poste/travessão treme a estrutura e pisca
   const frame = useRef<THREE.Group>(null);
@@ -186,6 +202,12 @@ export function Goal({ side, quality, sim }: { side: number; quality: Quality; s
             <cylinderGeometry args={[0.06, 0.06, 7.32, 16]} />
             {post}
           </mesh>
+          {tensionWires.map((wire, index) => (
+            <mesh key={`tension-${index}`} position={wire.position} quaternion={wire.quaternion}>
+              <cylinderGeometry args={[0.012, 0.012, wire.length, 4]} />
+              {post}
+            </mesh>
+          ))}
           {/* barras traseiras horizontais */}
           <mesh position={[side * 1.9, 0.05, 0]} rotation={[Math.PI / 2, 0, 0]}>
             <cylinderGeometry args={[0.04, 0.04, 7.32, 10]} />
@@ -211,6 +233,8 @@ export function CornerFlags({ sim, webgl2 }: { sim: SimView; webgl2: boolean }) 
   const clothsRef = useRef<THREE.InstancedMesh>(null);
   const uTime = useRef({ value: 0 });
   const uAmp = useRef({ value: 0.16 });
+  const uWind = useRef({ value: 0.25 });
+  const uYaw = useRef({ value: 0 });
   const dummy = useMemo(() => new THREE.Object3D(), []);
   const poleGeometry = useMemo(() => {
     const g = new THREE.CylinderGeometry(0.05, 0.05, 1.5, 6);
@@ -223,39 +247,88 @@ export function CornerFlags({ sim, webgl2 }: { sim: SimView; webgl2: boolean }) 
     return g;
   }, []);
   const poleMaterial = useMemo(() => new THREE.MeshStandardMaterial({ color: "#f5f5f5" }), []);
+  const clubColor = sim.home.primary;
+  const motion = `
+    float cphase = instanceMatrix[3].x * 0.5 + instanceMatrix[3].z * 0.5;
+    float tilt = sin(uTime * 2.4 + cphase) * uWind * 0.035;
+    transformed.xy = mat2(cos(tilt), sin(tilt), -sin(tilt), cos(tilt)) * transformed.xy;
+    transformed.xz = mat2(cos(uYaw), -sin(uYaw), sin(uYaw), cos(uYaw)) * transformed.xz;
+  `;
+  const normalMotion = `#include <beginnormal_vertex>
+    float normalPhase = instanceMatrix[3].x * 0.5 + instanceMatrix[3].z * 0.5;
+    float normalTilt = sin(uTime * 2.4 + normalPhase) * uWind * 0.035;
+    objectNormal.xy = mat2(cos(normalTilt), sin(normalTilt), -sin(normalTilt), cos(normalTilt)) * objectNormal.xy;
+    objectNormal.xz = mat2(cos(uYaw), -sin(uYaw), sin(uYaw), cos(uYaw)) * objectNormal.xz;
+  `;
+  useLayoutEffect(() => {
+    poleMaterial.customProgramCacheKey = () => `corner-pole-gpu-v6:${webgl2}`;
+    if (webgl2) {
+      poleMaterial.onBeforeCompile = (shader) => {
+        shader.uniforms["uTime"] = uTime.current;
+        shader.uniforms["uWind"] = uWind.current;
+        shader.uniforms["uYaw"] = uYaw.current;
+        shader.vertexShader = shader.vertexShader
+          .replace(
+            "#include <common>",
+            "#include <common>\nuniform float uTime; uniform float uWind; uniform float uYaw;",
+          )
+          .replace("#include <beginnormal_vertex>", normalMotion)
+          .replace("#include <begin_vertex>", `#include <begin_vertex>\n${motion}`);
+      };
+    } else {
+      poleMaterial.onBeforeCompile = () => {};
+    }
+    poleMaterial.needsUpdate = true;
+  }, [poleMaterial, webgl2, motion, normalMotion]);
   // tecido compartilhado: ondula no vértice, com fase pela posição no mundo
   // (cada escanteio tremula diferente) e amplitude crescendo para a ponta
   const cloth = useMemo(() => {
     const m = new THREE.MeshStandardMaterial({
-      color: "#f5c400",
+      color: "#ffffff",
       side: THREE.DoubleSide,
       roughness: 0.8,
     });
-    m.customProgramCacheKey = () => `corner-flags-instanced-v1:${webgl2 ? "wave" : "static"}`;
+    m.customProgramCacheKey = () => `corner-flags-instanced-v6:${webgl2 ? "wave" : "static"}`;
     if (webgl2)
       m.onBeforeCompile = (shader) => {
         shader.uniforms["uTime"] = uTime.current;
         shader.uniforms["uAmp"] = uAmp.current;
+        shader.uniforms["uWind"] = uWind.current;
+        shader.uniforms["uYaw"] = uYaw.current;
         shader.vertexShader = shader.vertexShader
           .replace(
             "#include <common>",
-            "#include <common>\nuniform float uTime;\nuniform float uAmp;",
+            "#include <common>\nuniform float uTime; uniform float uAmp; uniform float uWind; uniform float uYaw; varying vec2 cornerUv;",
           )
+          .replace("#include <beginnormal_vertex>", normalMotion)
           .replace(
             "#include <begin_vertex>",
             `#include <begin_vertex>
-           float cphase = instanceMatrix[3].x * 0.5 + instanceMatrix[3].z * 0.5;
-           transformed.z += sin(uTime * 6.0 + cphase + (position.x - 0.005) * 8.0) * uAmp * (position.x - 0.005);`,
+           cornerUv = uv;
+           float phase = instanceMatrix[3].x * 0.5 + instanceMatrix[3].z * 0.5;
+           transformed.z += sin(uTime * 6.0 + phase + (position.x - 0.005) * 8.0) * uAmp * (position.x - 0.005);
+           ${motion}`,
+          );
+        shader.fragmentShader = shader.fragmentShader
+          .replace("#include <common>", "#include <common>\nvarying vec2 cornerUv;")
+          .replace(
+            "#include <color_fragment>",
+            `#include <color_fragment>
+            float checker = mod(floor(cornerUv.x * 4.0) + floor(cornerUv.y * 2.0), 2.0);
+            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.88, 0.9, 0.86), checker * 0.72);`,
           );
       };
     return m;
-  }, [webgl2]);
+  }, [webgl2, motion, normalMotion]);
+  useLayoutEffect(() => {
+    cloth.color.set(clubColor);
+  }, [cloth, clubColor]);
   useLayoutEffect(() => {
     const poles = polesRef.current;
     const cloths = clothsRef.current;
     if (!poles || !cloths) return;
-    poles.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    cloths.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    poles.instanceMatrix.setUsage(THREE.StaticDrawUsage);
+    cloths.instanceMatrix.setUsage(THREE.StaticDrawUsage);
     CORNER_POSITIONS.forEach(([x, z], i) => {
       dummy.position.set(x, 0, z);
       dummy.rotation.set(0, 0, 0);
@@ -273,35 +346,18 @@ export function CornerFlags({ sim, webgl2 }: { sim: SimView; webgl2: boolean }) 
       cloths.dispose();
     };
   }, [dummy, webgl2]);
-  useEffect(
-    () => () => {
-      poleGeometry.dispose();
-      clothGeometry.dispose();
-      poleMaterial.dispose();
-      cloth.dispose();
-    },
-    [poleGeometry, clothGeometry, poleMaterial, cloth],
-  );
+  useEffect(() => () => poleGeometry.dispose(), [poleGeometry]);
+  useEffect(() => () => clothGeometry.dispose(), [clothGeometry]);
+  useEffect(() => () => poleMaterial.dispose(), [poleMaterial]);
+  useEffect(() => () => cloth.dispose(), [cloth]);
   useFrame(({ clock }) => {
     uTime.current.value = clock.elapsedTime;
     const gust =
       0.75 + 0.25 * Math.sin(clock.elapsedTime * 0.9) + 0.12 * Math.sin(clock.elapsedTime * 2.7);
     const wind = sim.wind?.strength01 ?? 0.25;
     uAmp.current.value = (0.015 + wind * 0.2) * gust;
-    const poles = polesRef.current;
-    const cloths = clothsRef.current;
-    if (!poles || !cloths) return;
-    const yaw = Math.atan2(-(sim.wind?.z ?? 0.55), sim.wind?.x ?? 0.83);
-    for (let i = 0; i < CORNER_POSITIONS.length; i++) {
-      const [x, z] = CORNER_POSITIONS[i]!;
-      dummy.position.set(x, 0, z);
-      dummy.rotation.set(0, yaw, Math.sin(clock.elapsedTime * 2.4 + i) * wind * 0.035);
-      dummy.updateMatrix();
-      poles.setMatrixAt(i, dummy.matrix);
-      cloths.setMatrixAt(i, dummy.matrix);
-    }
-    poles.instanceMatrix.needsUpdate = true;
-    cloths.instanceMatrix.needsUpdate = true;
+    uWind.current.value = wind;
+    uYaw.current.value = Math.atan2(-(sim.wind?.z ?? 0.55), sim.wind?.x ?? 0.83);
   });
   return (
     <group>

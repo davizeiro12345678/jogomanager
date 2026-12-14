@@ -17,7 +17,7 @@ export const LINES_PAD = 5;
 export const LINES_W = FIELD_X * 2 + LINES_PAD * 2;
 export const LINES_H = FIELD_Z * 2 + LINES_PAD * 2;
 
-const PX_PER_M = 12;
+const PX_PER_M = 8;
 
 function rng(seed: number) {
   let s = seed >>> 0 || 1;
@@ -125,22 +125,30 @@ function build() {
 
   // desgaste: a cal descasca em manchas pequenas
   ctx.globalCompositeOperation = "destination-out";
-  for (let i = 0; i < 800; i++) {
+  for (let i = 0; i < 356; i++) {
     const x = rand() * w;
     const y = rand() * h;
     ctx.fillStyle = `rgba(0,0,0,${0.25 + rand() * 0.6})`;
     ctx.beginPath();
-    ctx.ellipse(x, y, 0.8 + rand() * 3.4, 0.7 + rand() * 2.1, rand() * 3, 0, 7);
+    ctx.ellipse(
+      x,
+      y,
+      ((0.8 + rand() * 3.4) * 2) / 3,
+      ((0.7 + rand() * 2.1) * 2) / 3,
+      rand() * 3,
+      0,
+      7,
+    );
     ctx.fill();
   }
   ctx.globalCompositeOperation = "source-over";
 
   // Microporos no corpo da tinta; não espalhar respingos aleatórios pelo campo.
   ctx.globalCompositeOperation = "source-atop";
-  for (let i = 0; i < 320; i++) {
+  for (let i = 0; i < 142; i++) {
     ctx.fillStyle = `rgba(240,246,240,${0.05 + rand() * 0.16})`;
     ctx.beginPath();
-    ctx.arc(rand() * w, rand() * h, 0.5 + rand() * 1.3, 0, 7);
+    ctx.arc(rand() * w, rand() * h, ((0.5 + rand() * 1.3) * 2) / 3, 0, 7);
     ctx.fill();
   }
 

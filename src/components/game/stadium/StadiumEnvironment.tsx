@@ -28,10 +28,7 @@ export const StadiumEnvironment = memo(function StadiumEnvironment({
   const lighting = matchLighting(time, weather, false);
   const floodlightActive = time === "noite" || time === "entardecer";
   return (
-    <Environment
-      resolution={Math.round((quality === "alta" ? 256 : 128) * textureScale)}
-      frames={1}
-    >
+    <Environment resolution={Math.round((quality === "alta" ? 128 : 64) * textureScale)} frames={1}>
       <color attach="background" args={[lighting.sky]} />
       <Lightformer
         intensity={

@@ -49,12 +49,10 @@ function ballSprayTexture(): THREE.DataTexture {
     for (let x = 0; x < size; x++) {
       const dx = ((x + 0.5) / size) * 2 - 1;
       const r = Math.hypot(dx, dy);
-      const ring = Math.exp(-((r - 0.62) ** 2) / 0.045);
-      const mist = Math.max(0, 1 - r) * 0.35;
-      const ang = Math.atan2(dy, dx);
-      const droplets = 0.72 + 0.28 * Math.sin(ang * 14 + r * 9);
+      const droplet = Math.exp(-(dx * dx * 8 + dy * dy * 3));
+      const mist = Math.exp(-(dx * dx + dy * dy) * 3) * 0.2;
       const alpha = Math.round(
-        Math.min(1, (ring * droplets + mist) * (1 - THREE.MathUtils.smoothstep(r, 0.82, 1))) * 255,
+        Math.min(1, (droplet + mist) * (1 - THREE.MathUtils.smoothstep(r, 0.82, 1))) * 255,
       );
       const i = (y * size + x) * 4;
       data[i] = 215;
@@ -114,9 +112,19 @@ export function Ball({
 }) {
   const ref = useRef<THREE.Mesh>(null);
   const shadow = useRef<THREE.Mesh>(null);
-  const puff = useRef<THREE.Mesh>(null);
+  const puff = useRef<THREE.InstancedMesh>(null);
   const matRef = useRef<THREE.MeshPhysicalMaterial | THREE.MeshStandardMaterial>(null);
   const spray = useRef(0);
+  const sprayState = useMemo(
+    () => ({
+      origin: new THREE.Vector3(),
+      direction: 0,
+      speed: 0,
+      age: 1,
+      sprite: new THREE.Object3D(),
+    }),
+    [],
+  );
   const high = quality === "alta";
   const textures = useMemo(() => resolveBallTextures(high), [high]);
   useEffect(() => {
@@ -165,7 +173,10 @@ export function Ball({
     [],
   );
   const shadowOut = useMemo(() => ({ scale: 1, opacity: 0.42 }), []);
-  useFrame((_, dt) => {
+  useEffect(() => {
+    puff.current?.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  }, []);
+  useFrame(({ camera }, dt) => {
     const m = ref.current;
     if (!m) return;
     const visualBall = presentationBall(sim);
@@ -187,8 +198,9 @@ export function Ball({
       sim.visualBall?.vy ?? (prior && delta > 0 ? (visualBall.height - prior.height) / delta : 0);
     const impact =
       prior && !snap ? ballGroundImpact(prior.vy, verticalVelocity, visualBall.height) : 0;
+    const kick =
+      prior && !snap ? Math.hypot(visualBall.vx - prior.vx, visualBall.vz - prior.vz) : 0;
     if (prior && !snap) {
-      const kick = Math.hypot(visualBall.vx - prior.vx, visualBall.vz - prior.vz);
       if (impact > 0) {
         response.impact(impact);
         squashAxis.set(0, 1, 0);
@@ -232,23 +244,55 @@ export function Ball({
       s.scale.setScalar(appearance.scale);
       (s.material as THREE.MeshBasicMaterial).opacity = appearance.opacity;
     }
-    // respingo: quicada no gramado molhado levanta água
+    // One draw for twelve water streaks. Retain the impact origin instead of
+    // attaching a growing horizontal ring to the already moving ball.
     const p = puff.current;
     if (p) {
-      spray.current = Math.max(spray.current, ballWaterSpray(impact, wet));
-      if (spray.current > 0) {
-        spray.current = Math.max(0, spray.current - delta * 3);
+      sprayState.age += delta;
+      const speed = Math.hypot(visualBall.vx, visualBall.vz);
+      const skid = !snap && visualBall.height < 0.19 && speed > 10 && sprayState.age > 0.3;
+      const trigger = ballWaterSpray(
+        Math.max(impact, kick > 3.5 ? kick * 0.7 : skid ? 2.5 : 0),
+        wet,
+      );
+      if (trigger > 0) {
+        spray.current = trigger;
+        sprayState.age = 0;
+        sprayState.origin.set(m.position.x, Math.min(0.3, m.position.y), m.position.z);
+        sprayState.direction = Math.atan2(visualBall.vx, visualBall.vz);
+        sprayState.speed = Math.min(2.8, 0.6 + speed * 0.075);
+      }
+      if (snap || wet <= 0) spray.current = 0;
+      if (spray.current > 0 && sprayState.age < 0.46) {
         p.visible = true;
-        p.position.set(m.position.x, 0.06, m.position.z);
-        p.scale.setScalar(0.3 + (1 - spray.current) * 1.4);
-        (p.material as THREE.MeshBasicMaterial).opacity = 0.4 * spray.current;
-      } else if (p.visible) {
+        const age = sprayState.age;
+        const fade = 1 - age / 0.46;
+        for (let i = 0; i < 12; i++) {
+          const spread = (i / 11 - 0.5) * 1.65;
+          const angle = sprayState.direction + spread;
+          const travel = age * sprayState.speed * (0.7 + (i % 4) * 0.16);
+          const sprite = sprayState.sprite;
+          sprite.position.set(
+            sprayState.origin.x + Math.sin(angle) * travel,
+            Math.max(0.025, sprayState.origin.y + age * (1.1 + (i % 3) * 0.3) - age * age * 3.6),
+            sprayState.origin.z + Math.cos(angle) * travel,
+          );
+          sprite.quaternion.copy(camera.quaternion);
+          sprite.rotateZ(-spread * 0.6);
+          sprite.scale.set(0.55 + age, (0.7 + (i % 3) * 0.25) * fade, 1);
+          sprite.updateMatrix();
+          p.setMatrixAt(i, sprite.matrix);
+        }
+        p.instanceMatrix.needsUpdate = true;
+        (p.material as THREE.MeshBasicMaterial).opacity = 0.38 * spray.current * fade;
+      } else {
         p.visible = false;
+        spray.current = 0;
       }
     }
   });
   const ball = (
-    <mesh ref={ref} castShadow={quality === "alta"} position={[0, 0.13, 0]}>
+    <mesh ref={ref} castShadow={false} position={[0, 0.13, 0]}>
       <sphereGeometry args={[0.12, high ? 28 : 18, high ? 20 : 12]} />
       {high ? (
         <meshPhysicalMaterial
@@ -302,16 +346,23 @@ export function Ball({
           polygonOffsetUnits={-1}
         />
       </mesh>
-      <mesh ref={puff} rotation={[-Math.PI / 2, 0, 0]} visible={false}>
-        <circleGeometry args={[0.34, 20]} />
+      <instancedMesh
+        ref={puff}
+        args={[undefined, undefined, 12]}
+        visible={false}
+        frustumCulled={false}
+      >
+        <planeGeometry args={[0.09, 0.2]} />
         <meshBasicMaterial
           map={sprayTexture}
           color="#cfe6ff"
           transparent
           opacity={0}
           depthWrite={false}
+          side={THREE.DoubleSide}
+          forceSinglePass
         />
-      </mesh>
+      </instancedMesh>
     </group>
   );
 }

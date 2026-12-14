@@ -26,20 +26,42 @@ export function Scoreboard({
     texture.magFilter = THREE.LinearFilter;
     return { canvas, texture, last: "" };
   }, []);
+  const goalFlash = useMemo(() => ({ value: 0 }), []);
+  const panelMaterial = useMemo(() => {
+    const material = new THREE.MeshBasicMaterial({
+      map: board?.texture ?? null,
+      toneMapped: false,
+    });
+    material.customProgramCacheKey = () => "scoreboard-goal-tint-v6";
+    material.onBeforeCompile = (shader) => {
+      shader.uniforms["goalFlash"] = goalFlash;
+      shader.fragmentShader = shader.fragmentShader
+        .replace("#include <common>", "#include <common>\nuniform float goalFlash;")
+        .replace(
+          "#include <opaque_fragment>",
+          `
+          outgoingLight += vec3(0.18, 0.06, 0.015) * goalFlash;
+          #include <opaque_fragment>`,
+        );
+    };
+    return material;
+  }, [board, goalFlash]);
+  useEffect(() => () => panelMaterial.dispose(), [panelMaterial]);
   const tick = useRef(0);
   useFrame(({ clock }) => {
+    goalFlash.value =
+      Math.max(0, goalPulse.current) * (0.5 + 0.5 * Math.sin(clock.elapsedTime * Math.PI * 8));
     if (!board || ++tick.current % 12 !== 0) return;
     const possessionTotal = sim.stats.home.possessionTicks + sim.stats.away.possessionTicks;
     const homePossession =
       possessionTotal > 0
         ? Math.round((sim.stats.home.possessionTicks / possessionTotal) * 100)
         : 50;
-    // flash de gol: alterna o fundo 4x por segundo enquanto o pulso está alto
+    // Rasterize only celebration transitions; the oscillation is a GPU uniform.
     const celebrating = goalPulse.current > 0.45;
-    const flash = celebrating ? Math.floor(clock.elapsedTime * 4) % 2 : 0;
     const homeColor = sim.home.primary;
     const awayColor = sim.away.primary;
-    const key = `${sim.home.short}|${homeColor}|${sim.stats.home.goals}|${sim.stats.away.goals}|${sim.away.short}|${awayColor}|${sim.minute()}|${replay}|${homePossession}|${sim.stats.home.shots}|${sim.stats.away.shots}|${flash}`;
+    const key = `${sim.home.short}|${homeColor}|${sim.stats.home.goals}|${sim.stats.away.goals}|${sim.away.short}|${awayColor}|${sim.minute()}|${replay}|${homePossession}|${sim.stats.home.shots}|${sim.stats.away.shots}|${celebrating}`;
     if (board.last === key) return;
     board.last = key;
     const ctx = board.canvas.getContext("2d");
@@ -47,8 +69,8 @@ export function Scoreboard({
     ctx.clearRect(0, 0, board.canvas.width, board.canvas.height);
     const bg = ctx.createLinearGradient(0, 0, 0, board.canvas.height);
     if (celebrating) {
-      bg.addColorStop(0, flash ? "#7a1016" : "#3d080d");
-      bg.addColorStop(1, flash ? "#4c080c" : "#220407");
+      bg.addColorStop(0, "#3d080d");
+      bg.addColorStop(1, "#220407");
     } else if (replay) {
       bg.addColorStop(0, "#5f151b");
       bg.addColorStop(1, "#2f090d");
@@ -105,7 +127,7 @@ export function Scoreboard({
     );
     ctx.font = "700 30px sans-serif";
     if (celebrating) {
-      ctx.fillStyle = flash ? "#ffffff" : "#ffd76a";
+      ctx.fillStyle = "#ffd76a";
       ctx.font = "800 44px sans-serif";
       ctx.fillText("★ GOOOL! ★", 512, 232);
       ctx.font = "700 30px sans-serif";
@@ -166,7 +188,7 @@ export function Scoreboard({
       {board ? (
         <mesh position={[0, 0, 0.62]} userData={{ cinematicDynamic: true }}>
           <planeGeometry args={[28.2, 8.9]} />
-          <meshBasicMaterial map={board.texture} toneMapped={false} />
+          <primitive object={panelMaterial} attach="material" />
         </mesh>
       ) : null}
     </group>
