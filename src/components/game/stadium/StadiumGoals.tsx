@@ -55,16 +55,16 @@ function useNetMaterial(repeatX: number, repeatY: number, high = false) {
     const source = (high ? ktx2("netMask") : null) ?? netTexture();
     const alpha = source ? source.clone() : null;
     const mat = new THREE.MeshStandardMaterial({
-      color: "#f4f8ff",
-      emissive: "#dce8f8",
-      emissiveIntensity: 0.02,
-      roughness: 0.65,
+      color: "#f6f9ff",
+      emissive: "#dfecfb",
+      emissiveIntensity: high ? 0.045 : 0.028,
+      roughness: high ? 0.52 : 0.64,
       metalness: 0,
       transparent: true,
       forceSinglePass: true,
       side: THREE.DoubleSide,
       depthWrite: false,
-      opacity: 0.88,
+      opacity: 0.9,
     });
     if (alpha) {
       alpha.userData["sourceTexture"] = source;

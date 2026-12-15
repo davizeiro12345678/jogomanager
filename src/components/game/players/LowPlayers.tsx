@@ -278,7 +278,7 @@ export function LowPlayers({
     materials.cloth.roughness = 0.88 - wetAmount * 0.16;
     materials.skin.roughness = 0.86 - wetAmount * 0.12;
     materials.boots.roughness = 0.38 - wetAmount * 0.12;
-    materials.shadow.opacity = 0.64 - wetAmount * 0.08;
+    materials.shadow.opacity = 0.68 - wetAmount * 0.08;
   }, [materials, wetAmount]);
   useLayoutEffect(() => {
     painted.current = false;

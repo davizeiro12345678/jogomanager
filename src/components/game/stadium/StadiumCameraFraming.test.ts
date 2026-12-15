@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { broadcastFraming } from "@/game/stadium-visual-calibration";
 import { FIELD_Z } from "@/game/sim-rules";
-import { avoidBroadcastRoofOcclusion, framingFor } from "./StadiumCameraFraming";
+import {
+  applyCameraInteraction,
+  avoidBroadcastRoofOcclusion,
+  framingFor,
+} from "./StadiumCameraFraming";
 
 describe("mobile broadcast shot roof clearance", () => {
   const original = broadcastFraming(0, 0, 0, 0);
@@ -79,4 +83,39 @@ it.each([-28, 0, 28])("keeps the low rail view pitch-side of the front row (ball
   expect(shot.py).toBe(3.2);
   expect(shot.fov).toBe(40);
   expect(shot.lz).toBe(bz);
+});
+
+describe("applyCameraInteraction", () => {
+  const base = broadcastFraming(0, 0, 0, 0);
+
+  it("returns the exact framing reference when interaction is untouched", () => {
+    const out = applyCameraInteraction(base, {
+      orbitYaw: 0,
+      orbitPitch: 0,
+      zoomScale: 1,
+      panX: 0,
+      panZ: 0,
+      targetX: null,
+      targetZ: null,
+    });
+    expect(out).toBe(base);
+  });
+
+  it("orbits, zooms, pans, and centers on a focus target while staying above the pitch", () => {
+    const out = applyCameraInteraction(base, {
+      orbitYaw: 0.4,
+      orbitPitch: -0.35,
+      zoomScale: 0.7,
+      panX: 4,
+      panZ: -2,
+      targetX: 18,
+      targetZ: -9,
+    });
+    expect(out).not.toBe(base);
+    expect(out.lx).toBe(22);
+    expect(out.lz).toBe(-11);
+    expect(out.py).toBeGreaterThanOrEqual(2.1);
+    const dist = Math.hypot(out.px - out.lx, out.py - out.ly, out.pz - out.lz);
+    expect(dist).toBeLessThan(26);
+  });
 });

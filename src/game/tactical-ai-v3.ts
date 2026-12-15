@@ -51,6 +51,7 @@ export function planDefensiveShape(
   pressLevel: number,
   minute: number,
   goalDifference: number,
+  revision: 3 | 4 = 3,
 ): DefensiveShape {
   const dir = side === "home" ? 1 : -1;
   const carrierDepth = carrier.x * dir;
@@ -58,7 +59,10 @@ export function planDefensiveShape(
   const chasing = minute >= 72 && goalDifference < 0;
   const protecting = minute >= 70 && goalDifference > 0;
   const pressure = clamp(pressLevel, 0, 2);
-  const range = 11 + pressure * 3.5 + (chasing ? 3 : 0) - (protecting ? 2 : 0);
+  const pressTrigger =
+    revision === 4 && (Math.abs(carrier.z) > FIELD_Z * 0.56 || carrier.vx * dir > 1.4);
+  const range =
+    11 + pressure * 3.5 + (chasing ? 3 : 0) - (protecting ? 2 : 0) + (pressTrigger ? 3.5 : 0);
   const x = carrier.x + clamp(carrier.vx * 0.18, -1.25, 1.25) - dir * 0.75;
   const z = carrier.z + clamp(carrier.vz * 0.18, -1.25, 1.25);
   let press: Role | undefined;
@@ -79,7 +83,12 @@ export function planDefensiveShape(
       p.defending * 0.013;
     if (value < score) {
       score = value;
-      press = { id: p.id, x, z, sprint: pressure === 0 ? 1.12 : 1.22 };
+      press = {
+        id: p.id,
+        x,
+        z,
+        sprint: pressTrigger ? 1.26 : pressure === 0 ? 1.12 : 1.22,
+      };
       underPressure = dist2 < 5.5 * 5.5;
     }
   }
@@ -138,6 +147,7 @@ export type AttackingShape = {
   outlet: Role | undefined;
   switch: Role | undefined;
   runner: Role | undefined;
+  overlap?: Role | undefined;
   onsideLine: number;
   dir: 1 | -1;
   canOverlap: boolean;
@@ -152,6 +162,7 @@ export function planAttackingShape(
   minute: number,
   goalDifference: number,
   attackingWidth: number,
+  revision: 3 | 4 = 3,
 ): AttackingShape {
   const dir = side === "home" ? 1 : -1;
   // Never constrain a runner to retreat into its own half just to be onside.
@@ -164,12 +175,19 @@ export function planAttackingShape(
   const switchX = Math.min(holder.x * dir + (protect ? 0 : 5.5), onsideLine - 2.2) * dir;
   const forwardX = Math.min(onsideLine - 1.2, holder.x * dir + 19, FIELD_X - 3) * dir;
   const forwardZ = clamp(holder.z * 0.32 - flank * 5.5, -FIELD_Z + 3, FIELD_Z - 3);
+  const overlapEnabled =
+    revision === 4 && !protect && holder.pos !== "DF" && Math.abs(holder.z) < FIELD_Z * 0.78;
+  const overlapX =
+    clamp(Math.min(onsideLine - 1.5, holder.x * dir + 15), -FIELD_X + 4, FIELD_X - 3) * dir;
+  const overlapZ = flank * (FIELD_Z * 0.84);
   let outlet: Role | undefined;
   let stretch: Role | undefined;
   let runner: Role | undefined;
+  let overlap: Role | undefined;
   let outletScore = Infinity;
   let stretchScore = Infinity;
   let runnerScore = Infinity;
+  let overlapScore = Infinity;
   for (const p of players) {
     if (!eligible(p, side) || p.id === holder.id || p.stamina < 16) continue;
     if (p.pos === "MF" && Math.abs(p.slotZ) < 0.55) {
@@ -194,8 +212,30 @@ export function planAttackingShape(
         runnerScore = score;
       }
     }
+    if (
+      overlapEnabled &&
+      p.pos === "DF" &&
+      p.slotZ * flank > 0.45 &&
+      p.stamina >= 35 &&
+      (overlapX - p.x) * dir > -2
+    ) {
+      const score = squareDistance(p, overlapX, overlapZ) - p.pace * 0.45;
+      if (score < 32 * 32 && score < overlapScore) {
+        overlap = { id: p.id, x: overlapX, z: overlapZ, sprint: 1.21 };
+        overlapScore = score;
+      }
+    }
   }
-  return { outlet, switch: stretch, runner, onsideLine, dir, canOverlap: !protect, flank };
+  return {
+    outlet,
+    switch: stretch,
+    runner,
+    ...(overlap ? { overlap } : {}),
+    onsideLine,
+    dir,
+    canOverlap: !protect,
+    flank,
+  };
 }
 
 export function attackAsUnit(
@@ -212,13 +252,16 @@ export function attackAsUnit(
         ? shape.switch
         : p.id === shape.runner?.id
           ? shape.runner
-          : undefined;
+          : p.id === shape.overlap?.id
+            ? shape.overlap
+            : undefined;
   if (role) return role;
   // Brake before the offside line, allowing for advancing inertia.
   const braking = Math.max(0, p.vx * shape.dir - 1) * 0.22;
   const targetX =
     p.pos === "DF" ? x : Math.min(x * shape.dir, shape.onsideLine - 1.4 - braking) * shape.dir;
-  return { x: targetX, z, sprint };
+  const targetZ = shape.overlap && p.pos === "MF" && p.slotZ * shape.flank > 0.45 ? z * 0.72 : z;
+  return { x: targetX, z: targetZ, sprint };
 }
 
 type BallDecisionContext = {
@@ -228,6 +271,7 @@ type BallDecisionContext = {
   minute: number;
   goalDifference: number;
   holderZ: number;
+  revision?: 3 | 4;
 };
 
 export function buildPassPriorities(context: BallDecisionContext) {
@@ -235,15 +279,17 @@ export function buildPassPriorities(context: BallDecisionContext) {
   const inOwnThird = context.ownDepth < -FIELD_X * 0.42;
   const chasing = context.minute >= 72 && context.goalDifference < 0;
   const protecting = context.minute >= 72 && context.goalDifference > 0;
+  const v4 = context.revision === 4;
   return {
     progression:
       0.45 +
       clamp(context.mentality, 0, 4) * 0.075 +
-      (chasing ? 0.23 : 0) -
+      (chasing ? (v4 ? 0.28 : 0.23) : 0) -
       (protecting ? 0.17 : 0),
     safety: 2.25 + (inOwnThird ? 0.9 : 0) + underPressure * 0.6 + (protecting ? 0.75 : 0),
     recycling: underPressure * (inOwnThird || protecting ? 3.3 : 1.85),
     flank: Math.abs(context.holderZ) > FIELD_Z * 0.47 ? Math.sign(context.holderZ) : 0,
+    ...(v4 ? { spaceWeight: chasing ? 0.48 : protecting ? 0.18 : 0.42 } : {}),
   };
 }
 
@@ -274,8 +320,9 @@ export function scorePassChoice(
     option.forward >= -12 && option.forward < 2 && option.distance < 20
       ? priorities.recycling * open * clean
       : 0;
+  const spaceWeight = priorities.spaceWeight ?? 0.33;
   const runningIntoSpace =
-    option.forward > 2 ? clamp(option.forwardVelocity, 0, 6) * open * clean * 0.33 : 0;
+    option.forward > 2 ? clamp(option.forwardVelocity, 0, 6) * open * clean * spaceWeight : 0;
   return (
     option.forward * priorities.progression +
     Math.min(10, option.cover) * 1.36 -
@@ -286,4 +333,30 @@ export function scorePassChoice(
     support +
     runningIntoSpace
   );
+}
+
+/**
+ * Revision 4 keeper angle bisector: narrows 1v1 central shots while protecting
+ * the near post on wide deliveries without leaving the goal exposed.
+ */
+export function keeperTargetPosition(
+  ownGoalX: number,
+  attackDir: 1 | -1,
+  ballX: number,
+  ballZ: number,
+  goalHalfWidth: number,
+): { x: number; z: number } {
+  const ballToGoal = Math.abs(ballX - ownGoalX);
+  const centralNarrow = Math.abs(ballZ) < 12 && ballToGoal < 24 ? 1.15 : 1;
+  const stepOut = clamp((24 - ballToGoal) * 0.44 * centralNarrow, 0.4, 9.5);
+  const angleRatio = clamp(Math.abs(ballZ) / Math.max(2, ballToGoal + 1.5), 0, 1.4);
+  const targetZ = clamp(
+    Math.sign(ballZ) * angleRatio * (goalHalfWidth * 0.78),
+    -goalHalfWidth + 0.42,
+    goalHalfWidth - 0.42,
+  );
+  return {
+    x: ownGoalX + attackDir * stepOut,
+    z: targetZ,
+  };
 }

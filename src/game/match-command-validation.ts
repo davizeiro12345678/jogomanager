@@ -79,7 +79,8 @@ export function validMatchTeam(v: unknown): boolean {
     (v["cpu"] !== undefined && typeof v["cpu"] !== "boolean") ||
     (v["tacticalAiRevision"] !== undefined &&
       v["tacticalAiRevision"] !== 2 &&
-      v["tacticalAiRevision"] !== 3)
+      v["tacticalAiRevision"] !== 3 &&
+      v["tacticalAiRevision"] !== 4)
   )
     return false;
   const clubId = v["clubId"];

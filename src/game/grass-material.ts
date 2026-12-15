@@ -65,21 +65,21 @@ export function createGrassBladeMaterial(
         vec2 clumpCell = floor(wp.xz * 1.45);
         float clumpHash = fract(sin(dot(clumpCell, vec2(127.1, 311.7))) * 43758.5453);
         float clumpAngle = clumpHash * 6.2831853;
-        float clumpScale = 0.84 + 0.36 * clumpHash;
+        float clumpScale = 0.80 + 0.42 * clumpHash;
         transformed.y *= clumpScale;
-        vec2 clumpLean = vec2(cos(clumpAngle), sin(clumpAngle)) * (0.0045 + 0.0045 * fract(clumpHash * 7.13)) * h * h;
+        vec2 clumpLean = vec2(cos(clumpAngle), sin(clumpAngle)) * (0.0055 + 0.0055 * fract(clumpHash * 7.13)) * h * h;
         float travel = dot(wp.xz, uWindDirection);
         float gust = 0.65 + 0.25 * sin(uTime * 0.43 - travel * 0.055)
                          + 0.10 * sin(uTime * 0.91 + wp.z * 0.09);
         float w = sin(uTime * 1.7 - travel * 0.35)
                 + 0.35 * sin(uTime * 3.1 - travel * 0.9);
         vec2 d = wp.xz - uBall.xz;
-        float near = (1.0 - smoothstep(0.15, 1.25, length(d))) *
-          (1.0 - smoothstep(0.25, 0.85, uBall.y));
-        vec3 bend = vec3(uWindDirection.x, 0.0, uWindDirection.y) * w * gust * 0.007 * h * h * uWind;
+        float near = (1.0 - smoothstep(0.15, 1.35, length(d))) *
+          (1.0 - smoothstep(0.25, 0.9, uBall.y));
+        vec3 bend = vec3(uWindDirection.x, 0.0, uWindDirection.y) * w * gust * 0.0085 * h * h * uWind;
         bend.xz += clumpLean;
         vec2 ballDirection = normalize(d + vec2(0.0001));
-        bend += vec3(ballDirection.x, 0.0, ballDirection.y) * near * 0.028 * h;
+        bend += vec3(ballDirection.x, 0.0, ballDirection.y) * near * 0.034 * h;
         float trample = 0.0;
         for (int i = 0; i < 22; i++) {
           if (i >= uPlayerCount) break;
@@ -114,9 +114,10 @@ export function createGrassBladeMaterial(
         .replace(
           "#include <emissivemap_fragment>",
           `#include <emissivemap_fragment>
-        float wetTipSpec = uWetness * pow(vGrassHeight, 2.2) * (0.28 + 0.72 * vGrassGrazing) * (0.75 + 0.25 * vGrassStripe);
-        totalEmissiveRadiance += diffuseColor.rgb * vGrassHeight * (gl_FrontFacing ? 0.042 : 0.125)
-          + uLightTint * wetTipSpec * 0.11;`,
+        float wetTipSpec = uWetness * pow(vGrassHeight, 2.0) * (0.34 + 0.66 * vGrassGrazing) * (0.72 + 0.28 * vGrassStripe);
+        float backlitTip = pow(vGrassHeight, 1.35) * (gl_FrontFacing ? 0.055 : 0.175);
+        totalEmissiveRadiance += diffuseColor.rgb * backlitTip
+          + uLightTint * wetTipSpec * 0.145;`,
         );
     };
   return { material, uniforms };

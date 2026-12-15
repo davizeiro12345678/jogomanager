@@ -128,10 +128,10 @@ export function createPitchSurfaceMaterial(options: PitchSurfaceOptions) {
         // Warm tips glow towards low sunlight; diffuse greens stay cool on overcast/wet days.
         diffuseColor.rgb *= vec3(0.88, 0.98, 0.9) *
           (0.98 + grassVariation * 0.065 + grassMixture * 0.027);
-        diffuseColor.rgb *= 1.0 + stripePolarity * viewKeyAlign * grazing * mix(0.065, 0.025, pitchWet);
-        diffuseColor.rgb *= mix(vec3(1.0), vec3(1.32, 1.12, 0.79),
+        diffuseColor.rgb *= 1.0 + stripePolarity * viewKeyAlign * grazing * mix(0.085, 0.032, pitchWet);
+        diffuseColor.rgb *= mix(vec3(1.0), vec3(1.36, 1.15, 0.81),
           leafSheen * mix(0.87, 0.20, pitchWet));
-        diffuseColor.rgb *= mix(vec3(1.0), vec3(0.79, 0.87, 0.87), pitchWet);
+        diffuseColor.rgb *= mix(vec3(1.0), vec3(0.76, 0.85, 0.86), pitchWet);
         `
             : ""
         }
@@ -247,8 +247,8 @@ export function createPitchSurfaceMaterial(options: PitchSurfaceOptions) {
               float denom = ndh * ndh * (wetA2 - 1.0) + 1.0;
               floodSpec += wetA2 / (3.14159265 * denom * denom);
             }
-            floodSpec = min(floodSpec, 6.0) * dampFilm;
-            outgoingLight += vec3(0.88, 0.94, 1.0) * floodSpec * smoothstep(0.35, 0.85, pitchWet) * wetFresnel * pitchFloodlight * 0.015;
+            floodSpec = min(floodSpec, 6.5) * dampFilm;
+            outgoingLight += vec3(0.88, 0.94, 1.0) * floodSpec * smoothstep(0.35, 0.85, pitchWet) * wetFresnel * pitchFloodlight * 0.021;
           }
           `
               : ""

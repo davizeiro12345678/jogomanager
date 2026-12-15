@@ -11,6 +11,7 @@ import {
   buildPassPriorities,
   scorePassChoice,
   defendAsUnit,
+  keeperTargetPosition,
   planAttackingShape,
   planDefensiveShape,
 } from "./tactical-ai-v3";
@@ -59,12 +60,12 @@ const pressureFixture = () => {
     players: [carrier, threat, harmlessWide, presser, screen, back, far, expelled, gk],
   };
 };
-function game(seed: string, revision?: 2 | 3) {
+function game(seed: string, revision?: 2 | 3 | 4) {
   return new MatchSim(
     buildTeamSetup("fla", "4-3-3", 2, 1, { cpu: false }),
     buildTeamSetup("pal", "4-4-2", 2, 1, revision ? { tacticalAiRevision: revision } : {}),
     seed,
-    { rulesRevision: 2, contactPhysicsRevision: 7 },
+    { rulesRevision: 2, contactPhysicsRevision: revision === 4 ? 9 : 7 },
   );
 }
 
@@ -267,6 +268,61 @@ describe("tactical AI revision 3", () => {
           sim.step(MATCH_SIMULATION_STEP, LIVE_MATCH_CLOCK_SCALE);
         expect(sim.finished).toBe(true);
         expect(sim.minute()).toBeGreaterThanOrEqual(90);
+        return sim.checkpoint();
+      } finally {
+        sim.dispose();
+      }
+    }
+    expect(replay()).toEqual(replay());
+  }, 20_000);
+});
+
+describe("tactical AI revision 4", () => {
+  it("triggers overlapping fullback runs and inside winger tucking on the ball flank", () => {
+    const holder = athlete("holder", "home", "MF", 12, 14, 0.55);
+    const fullback = athlete("fb", "home", "DF", 5, 22, 0.72, { stamina: 82, pace: 80 });
+    const winger = athlete("wing", "home", "MF", 18, 22, 0.65);
+    const keeper = athlete("gk", "away", "GK", 48, 0);
+    const def1 = athlete("d1", "away", "DF", 34, 6);
+    const def2 = athlete("d2", "away", "DF", 32, -8);
+    const players = [holder, fullback, winger, keeper, def1, def2];
+
+    const v3 = planAttackingShape(players, "home", holder, 12, 50, 0, 2, 3);
+    const v4 = planAttackingShape(players, "home", holder, 12, 50, 0, 2, 4);
+    expect(v3.overlap).toBeUndefined();
+    expect(v4.overlap?.id).toBe(fullback.id);
+    expect(v4.overlap?.x).toBeGreaterThan(holder.x);
+    expect(v4.overlap?.z).toBeGreaterThan(25);
+    expect(attackAsUnit(fullback, v4, 0, 0, 1)).toEqual(v4.overlap);
+    expect(attackAsUnit(winger, v4, 22, 24, 1).z).toBeLessThan(20);
+  });
+
+  it("expands press trigger against touchline or back-facing ball carriers", () => {
+    const carrier = athlete("carrier", "away", "DF", -10, 24, 0, { vx: 2.5 });
+    const mf = athlete("mf", "home", "MF", -26, 20, 0.4);
+    const v3 = planDefensiveShape([carrier, mf], "home", carrier, 1, 30, 0, 3);
+    const v4 = planDefensiveShape([carrier, mf], "home", carrier, 1, 30, 0, 4);
+    expect(v3.press).toBeUndefined();
+    expect(v4.press?.id).toBe(mf.id);
+    expect(v4.press?.sprint).toBeGreaterThan(1.22);
+  });
+
+  it("bisects central 1v1 and wide angles cleanly for keepers", () => {
+    const central = keeperTargetPosition(-52.5, 1, -38, 1, 3.66);
+    const wide = keeperTargetPosition(-52.5, 1, -38, 22, 3.66);
+    expect(central.x).toBeGreaterThan(-52.5);
+    expect(Math.abs(wide.z)).toBeGreaterThan(Math.abs(central.z));
+    expect(Math.abs(wide.z)).toBeLessThan(3.66);
+  });
+
+  it("runs a complete same-seed v4/v9 match twice with bit-identical checkpoint", () => {
+    function replay() {
+      const sim = game("tactical-v4-replay", 4);
+      try {
+        let tick = 0;
+        while (!sim.finished && tick++ < MATCH_SIMULATION_TICK_LIMIT)
+          sim.step(MATCH_SIMULATION_STEP, LIVE_MATCH_CLOCK_SCALE);
+        expect(sim.finished).toBe(true);
         return sim.checkpoint();
       } finally {
         sim.dispose();

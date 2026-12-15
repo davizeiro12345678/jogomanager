@@ -36,29 +36,29 @@ export function refineAthleticMechanics(
   // symmetrically so either foot can lead; it does not change clock/cadence.
   pose.legLRoll += 0.11 * side + 0.04 * reverse;
   pose.legRRoll -= 0.11 * side + 0.04 * reverse;
-  pose.hipY -= 0.033 * side + 0.028 * reverse + 0.031 * braking;
+  pose.hipY -= 0.035 * side + 0.03 * reverse + 0.034 * braking;
   // Moving the pelvis down alone is cancelled by ground contact. Bend hips
   // and knees together, preserving the compensating ankle angle, so the
   // whole crouch actually reads after the turf constraint resolves.
-  const flex = 0.26 * side + 0.19 * reverse + 0.23 * braking;
+  const flex = 0.27 * side + 0.2 * reverse + 0.25 * braking;
   pose.legLPitch -= flex * 0.45;
   pose.legRPitch -= flex * 0.45;
   pose.kneeL -= flex;
   pose.kneeR -= flex;
   pose.ankleL -= flex * 0.55;
   pose.ankleR -= flex * 0.55;
-  pose.hipPitch -= 0.13 * braking;
+  pose.hipPitch -= 0.145 * braking;
   pose.spine +=
-    0.15 * pushing + (defending ? 0.095 : 0.045) * (side + reverse) + Math.abs(turn) * 0.025;
-  pose.hipRoll -= turn * 0.055 * smooth(motion.speed / 3.5);
+    0.175 * pushing + (defending ? 0.105 : 0.05) * (side + reverse) + Math.abs(turn) * 0.03;
+  pose.hipRoll -= turn * 0.068 * smooth(motion.speed / 3.5);
   // Upper body resists the cut while the pelvis loads the outside edge.
   // Preserve tracked ankles and cadence: ground contact remains authoritative.
-  pose.chest -= 0.055 * pushing + turn * braking * 0.025;
-  pose.headPitch -= 0.045 * pushing;
+  pose.chest -= 0.065 * pushing + turn * braking * 0.03;
+  pose.headPitch -= 0.052 * pushing;
 
-  const lateralBalance = side * (defending ? 0.23 : 0.15);
-  const reachL = Math.max(0, -turn) * 0.08;
-  const reachR = Math.max(0, turn) * 0.08;
+  const lateralBalance = side * (defending ? 0.25 : 0.17);
+  const reachL = Math.max(0, -turn) * 0.095;
+  const reachR = Math.max(0, turn) * 0.095;
   pose.armLRoll += lateralBalance + braking * 0.14 + reachL;
   pose.armRRoll -= lateralBalance + braking * 0.14 + reachR;
   const pumping = 1 - 0.36 * side - 0.24 * reverse;

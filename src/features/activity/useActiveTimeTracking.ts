@@ -2,13 +2,13 @@ import { useEffect, useRef } from "react";
 
 import type { CareerState } from "@/game/types";
 
-import { supabase } from "@/integrations/supabase/client";
+import { getConfiguredSupabaseClient, supabase } from "@/integrations/supabase/client";
 
 export function useActiveTimeTracking(career: CareerState | null, signedIn: boolean | null) {
   const lastInteraction = useRef(0);
 
   useEffect(() => {
-    if (!career || !signedIn) return;
+    if (!career || !signedIn || !getConfiguredSupabaseClient()) return;
     lastInteraction.current = Date.now();
     const markActive = () => {
       lastInteraction.current = Date.now();

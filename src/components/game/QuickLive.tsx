@@ -34,6 +34,7 @@ import { WorkerMatchView } from "@/game/live-match";
 import { createLiveMatchController, type LiveMatchController } from "@/game/simWorkerClient";
 import { safeClub } from "@/game/squad";
 import { CAMERA_OPTIONS } from "@/game/camera-modes";
+import { resetCameraInteraction } from "@/game/camera-interaction";
 import { useT } from "@/i18n/provider";
 import { quickMatchEventCopy } from "@/i18n/quick-match-events";
 import type { MatchEventLog } from "@/game/types";
@@ -88,10 +89,10 @@ export default function QuickLive({
       home: buildTeamSetup(myId),
       // Activate v2 only for newly started CPU quick-match opponents.
       // Old replay/career simulations remain on the historical ruleset.
-      away: buildTeamSetup(oppId, "4-4-2", ai.mentality, ai.pressing, { tacticalAiRevision: 3 }),
+      away: buildTeamSetup(oppId, "4-4-2", ai.mentality, ai.pressing, { tacticalAiRevision: 4 }),
       seed,
       rulesRevision: 2 as const,
-      contactPhysicsRevision: 8 as const,
+      contactPhysicsRevision: 9 as const,
     };
   }, [myId, oppId, difficulty, seed]);
   const sim = useMemo(() => new WorkerMatchView(setups.home, setups.away), [setups]);
@@ -127,6 +128,12 @@ export default function QuickLive({
     window.scrollTo({ top: 0, behavior: "instant" });
     matchHeading.current?.focus({ preventScroll: true });
   }, []);
+  useEffect(
+    () => () => {
+      resetCameraInteraction();
+    },
+    [],
+  );
   const [snap, setSnap] = useState<Snap>(() => snapshot(sim));
   const [renderReadyView, setRenderReadyView] = useState<WorkerMatchView | null>(null);
   const [runtimeWarning, setRuntimeWarning] = useState<{

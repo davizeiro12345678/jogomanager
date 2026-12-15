@@ -349,17 +349,17 @@ export function athleticTorsoSurface(
     positions.setX(
       i,
       positions.getX(i) +
-        Math.sign(x) * width * envelope * (deltoid * 0.034 + lat * 0.02 + serratus * 0.008),
+        Math.sign(x) * width * envelope * (deltoid * 0.028 + lat * 0.02 + serratus * 0.01),
     );
     const front =
-      pectoral * 0.057 +
-      lowerPec * 0.018 +
-      clavicle * 0.024 -
-      sternum * 0.016 -
-      oblique * 0.016 +
-      abdomen * 0.013 +
+      pectoral * 0.064 +
+      lowerPec * 0.022 +
+      clavicle * 0.027 -
+      sternum * 0.02 -
+      oblique * 0.019 +
+      abdomen * 0.015 +
       drape;
-    const back = -scapula * 0.042 - lat * 0.016 + lumbar * 0.015 - drape;
+    const back = -scapula * 0.048 - lat * 0.02 + lumbar * 0.018 - drape;
     // Let the chest flow into the back across the flank instead of changing
     // depth abruptly at the seam in the high-resolution portrait.
     const relief = blendFlanks
@@ -400,9 +400,9 @@ export function tailoredJerseySurface(geometry: THREE.BufferGeometry, width: num
     const relief =
       width *
       envelope *
-      (belly * (front * 0.032 + back * 0.009) +
-        pleat * (belly * 0.012 + gather * 0.021) +
-        underarm * tension * 0.024);
+      (belly * (front * 0.036 + back * 0.011) +
+        pleat * (belly * 0.015 + gather * 0.025) +
+        underarm * tension * 0.022);
     position.setXYZ(i, x + (x / radius) * relief, position.getY(i), z + (z / radius) * relief);
   }
   refreshSurfaceNormals(geometry);
@@ -527,9 +527,9 @@ export function shoulderSleeve(length: number, radius: number, radial: number, s
       // the hard pinched transition visible in the profile studio camera.
       { y: -length * 0.48, width: radius * 1.05, depth: radius * 1.05 },
       { y: -length * 0.3, width: radius * 1.1, depth: radius * 1.09 },
-      { y: -length * 0.11, width: radius * 1.04, depth: radius * 1.02 },
-      { y: length * 0.01, width: radius * 0.88, depth: radius * 0.84 },
-      { y: length * 0.045, width: radius * 0.5, depth: radius * 0.45 },
+      { y: -length * 0.11, width: radius * 1.06, depth: radius * 1.04 },
+      { y: length * 0.01, width: radius * 0.96, depth: radius * 0.94 },
+      { y: length * 0.045, width: radius * 0.62, depth: radius * 0.58 },
       { y: length * 0.07, width: radius * 0.12, depth: radius * 0.12 },
     ],
     radial,
@@ -759,7 +759,7 @@ export function anatomicalLimb(
       position.setZ(
         i,
         position.getZ(i) +
-          radius * envelope * (front > 0 ? shin * 0.034 : -heads * 0.041 - soleus * 0.012) +
+          radius * envelope * (front > 0 ? shin * 0.04 : -heads * 0.048 - soleus * 0.016) +
           (front > 0
             ? radius *
               0.125 *
@@ -769,7 +769,10 @@ export function anatomicalLimb(
             : 0),
       );
     } else if (kind === "forearm") {
-      position.setX(i, x * (1 + envelope * lateral * 0.055 * Math.exp(-(((u - 0.3) / 0.23) ** 2))));
+      position.setX(
+        i,
+        x * (1 + envelope * lateral * 0.068 * Math.exp(-(((u - 0.29) / 0.22) ** 2))),
+      );
     } else if (kind === "thigh" && front > 0) {
       const teardrop = Math.exp(-(((u - 0.79) / 0.12) ** 2)) * lateral;
       const rectus = Math.exp(-(((u - 0.48) / 0.26) ** 2)) * (1 - lateral) ** 2;
@@ -783,11 +786,11 @@ export function anatomicalLimb(
           radius *
             envelope *
             angular *
-            (teardrop * 0.105 + rectus * 0.055 + quadricepsTendon * 0.018 - separation * 0.034),
+            (teardrop * 0.112 + rectus * 0.062 + quadricepsTendon * 0.02 - separation * 0.038),
       );
     } else if (kind === "upperArm") {
       const deltoid = Math.exp(-(((u - 0.2) / 0.17) ** 2));
-      position.setX(i, x * (1 + envelope * lateral * deltoid * 0.065));
+      position.setX(i, x * (1 + envelope * lateral * deltoid * 0.075));
     }
     // Medial quadriceps/calf heads and the forearm flexors mirror across the
     // body. Their envelope vanishes at both joints, preserving bind seams.

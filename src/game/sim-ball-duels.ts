@@ -13,6 +13,8 @@ import {
   goalkeeperCanReach,
   missedCushionResponse,
   parryReboundSpeed,
+  parryReboundVector,
+  refinedShotKinematics,
   shotProfile,
   sweptBallPlayerContact,
   sweptMovingBallPlayerContact,
@@ -354,11 +356,14 @@ export function resolveShot(
   // defesa do goleiro
   if (s.outcome === "saved" && gk) {
     const dive = crossingZ - gk.z;
+    const highCenter = (sim.contactPhysicsRevision ?? 0) >= 9 && crossingHeight >= 1.55;
     sim.trigger(
       gk,
       Math.abs(dive) < 1.2
-        ? sim.rnd() < 0.5
-          ? "catch"
+        ? sim.rnd() < (highCenter ? 0.7 : 0.5)
+          ? highCenter
+            ? "saveHigh"
+            : "catch"
           : "save"
         : dive > 0
           ? "diveRight"
@@ -394,18 +399,39 @@ export function resolveShot(
         gk.x = sim.ball.x - dir * 0.4;
         gk.z = sim.ball.z * 0.6;
       }
-      const ang = Math.atan2(sim.ball.z, -dir) + (sim.rnd() - 0.5) * 1.2;
-      const back = parryReboundSpeed(
-        6 + sim.rnd() * 7,
-        Math.hypot(sim.ball.vx, sim.ball.vz),
-        gk.physical,
-      );
-      sim.ball.holder = null;
-      sim.ball.vx = -dir * Math.abs(Math.cos(ang) * back);
-      sim.ball.vz = Math.sin(ang) * back;
-      sim.ballVy = 1.8 + sim.rnd() * 2;
-      sim.lastTouch = gk.side;
-      sim.looseTime = 0;
+      if ((sim.contactPhysicsRevision ?? 0) >= 9) {
+        const parry = parryReboundVector({
+          crossingZ,
+          gkZ: gk.z,
+          attackDir: dir > 0 ? 1 : -1,
+          shotSpeed: Math.hypot(sim.ball.vx, sim.ball.vz),
+          gkDefending: gk.defending,
+          gkPhysical: gk.physical,
+          angleNoise: sim.rnd() - 0.5,
+          speedNoise: sim.rnd(),
+          bounceNoise: sim.rnd(),
+        });
+        sim.ball.holder = null;
+        sim.ball.vx = parry.vx;
+        sim.ball.vz = parry.vz;
+        sim.ballVy = parry.vy;
+        sim.lastTouch = gk.side;
+        sim.looseTime = 0;
+        sim.synchronizeBallPhysics();
+      } else {
+        const ang = Math.atan2(sim.ball.z, -dir) + (sim.rnd() - 0.5) * 1.2;
+        const back = parryReboundSpeed(
+          6 + sim.rnd() * 7,
+          Math.hypot(sim.ball.vx, sim.ball.vz),
+          gk.physical,
+        );
+        sim.ball.holder = null;
+        sim.ball.vx = -dir * Math.abs(Math.cos(ang) * back);
+        sim.ball.vz = Math.sin(ang) * back;
+        sim.ballVy = 1.8 + sim.rnd() * 2;
+        sim.lastTouch = gk.side;
+        sim.looseTime = 0;
+      }
     } else {
       sim.scheduleRestart(gk.side, "keeperControl");
     }
@@ -505,6 +531,13 @@ export function dribble(sim: MatchSim, holder: SimPlayer, dt: number) {
   holder.z += holder.vz * dt;
   holder.x = Math.max(-FIELD_X + 1, Math.min(FIELD_X - 1, holder.x));
   holder.z = Math.max(-FIELD_Z + 1, Math.min(FIELD_Z - 1, holder.z));
+  if ((sim.contactPhysicsRevision ?? 0) >= 9 && !holder.action) {
+    const holderSpeed = Math.hypot(holder.vx, holder.vz);
+    if (holderSpeed > 2.2 && sim.nearestOpponent(holder).dist < 2.6) {
+      const move = (holder.number + Math.floor(sim.time * 2)) % 2 === 0 ? "cut" : "feint";
+      sim.trigger(holder, move, 0.45);
+    }
+  }
 }
 
 // Within this radius a defender can reach the actual ball with an outstretched foot.
@@ -734,17 +767,35 @@ export function shoot(sim: MatchSim, holder: SimPlayer, distGoal: number) {
   const dx = dir * FIELD_X - holder.x;
   const dz = targetZ - holder.z;
   const d = Math.hypot(dx, dz) || 1;
-  const power =
+  const basePower =
     (24 + (holder.shooting / 100) * 13 + sim.rnd() * 6) *
     profile.power *
     fatigueStrikeFactor(holder.stamina);
-  sim.ball.vx = (dx / d) * power;
-  sim.ball.vz = (dz / d) * power;
-  sim.ball.height = 0.25;
-  const flight = Math.max(0.15, d / power);
-  // vy resolvido pela balística: sai baixo e chega na altura pretendida
-  sim.ballVy = (targetH - 0.25) / flight + 4.905 * flight;
-  sim.ballSpin = (sim.rnd() - 0.5) * (distGoal > 20 ? 7 : 3) * profile.spin;
+  const spinNoise = sim.rnd() - 0.5;
+  if ((sim.contactPhysicsRevision ?? 0) >= 9) {
+    const kin = refinedShotKinematics({
+      technique,
+      distGoal: d,
+      shooterZ: holder.z,
+      attackDir: dir > 0 ? 1 : -1,
+      targetH,
+      basePower,
+      spinNoise,
+    });
+    sim.ball.vx = (dx / d) * kin.power;
+    sim.ball.vz = (dz / d) * kin.power;
+    sim.ball.height = 0.25;
+    sim.ballVy = kin.vy;
+    sim.ballSpin = kin.spin;
+  } else {
+    sim.ball.vx = (dx / d) * basePower;
+    sim.ball.vz = (dz / d) * basePower;
+    sim.ball.height = 0.25;
+    const flight = Math.max(0.15, d / basePower);
+    // vy resolvido pela balística: sai baixo e chega na altura pretendida
+    sim.ballVy = (targetH - 0.25) / flight + 4.905 * flight;
+    sim.ballSpin = spinNoise * (distGoal > 20 ? 7 : 3) * profile.spin;
+  }
 
   sim.pendingShot = {
     side,
@@ -759,7 +810,12 @@ export function shoot(sim: MatchSim, holder: SimPlayer, distGoal: number) {
   };
   if (gk && outcome === "saved") {
     const dive = targetZ - gk.z;
-    sim.trigger(gk, Math.abs(dive) < 1.15 ? "save" : dive > 0 ? "diveRight" : "diveLeft", 1.15);
+    const high = (sim.contactPhysicsRevision ?? 0) >= 9 && targetH >= 1.55;
+    sim.trigger(
+      gk,
+      Math.abs(dive) < 1.15 ? (high ? "saveHigh" : "save") : dive > 0 ? "diveRight" : "diveLeft",
+      1.15,
+    );
   }
   sim.restartTimer = 0.35;
 

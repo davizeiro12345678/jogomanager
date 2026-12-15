@@ -402,7 +402,7 @@ export function jerseyWeaveNormal(): THREE.DataTexture {
         h[y * size + x] = isPore ? 0.12 : isBorder ? 0.5 : (cx + cy) % 2 === 0 ? 0.85 : 0.34;
       }
     }
-    heightFieldToNormal(h, data, size, 2.2);
+    heightFieldToNormal(h, data, size, 2.55);
   });
 }
 
@@ -415,7 +415,7 @@ export function sockRibNormal(): THREE.DataTexture {
       const v = (60 + (0.5 + 0.5 * Math.sin(x * tau * 16)) * 160) / 255;
       for (let y = 0; y < size; y++) h[y * size + x] = v;
     }
-    heightFieldToNormal(h, data, size, 3.2);
+    heightFieldToNormal(h, data, size, 3.6);
   });
 }
 
@@ -475,7 +475,7 @@ export function bootGrainNormal(): THREE.DataTexture {
         Math.min(1, h[y * size + ((x + 1) & mask)]! + delta * 0.5),
       );
     }
-    heightFieldToNormal(h, data, size, 1.6);
+    heightFieldToNormal(h, data, size, 1.85);
   });
 }
 

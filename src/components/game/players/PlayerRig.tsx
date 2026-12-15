@@ -201,11 +201,12 @@ export const PlayerRig = memo(function PlayerRig({
   });
 
   // Keep the low batch visible until the new skeleton's programs are ready.
-  const archetypeKey = `${quality}:${hi ? 1 : 0}:${shadows ? 1 : 0}:${portrait ? 1 : 0}:${clothPhysics ? 1 : 0}`;
+  const archetypeKey = `${quality}:${hi ? 1 : 0}:${shadows ? 1 : 0}:${portrait ? 1 : 0}:${clothPhysics ? 1 : 0}:${look.gloves ? 1 : 0}:${look.beard !== "none" ? 1 : 0}:${look.hairStyle !== "bald" ? 1 : 0}:${look.captain ? 1 : 0}:${look.wristTape !== "none" ? 1 : 0}:${look.tattoo !== "none" ? 1 : 0}:${look.sleeves === "short" && look.undershirt ? 1 : 0}`;
   useLayoutEffect(() => {
     const object = root.current;
     if (!skin || !object) return;
     if (isSceneArchetypeWarmed(gl, archetypeKey)) {
+      object.userData["skipSceneWarmup"] = false;
       object.visible = true;
       setPreparedSkin(skin);
       readyCallback.current?.(true);
@@ -214,10 +215,12 @@ export const PlayerRig = memo(function PlayerRig({
       };
     }
     const abort = new AbortController();
+    object.userData["skipSceneWarmup"] = true;
     object.visible = false;
     readyCallback.current?.(false);
     void promoteScenePrograms(gl, object, camera, abort.signal, scene).then((status) => {
       if (abort.signal.aborted || status === "cancelled") return;
+      object.userData["skipSceneWarmup"] = false;
       if (status === "ready" || status === "unsupported")
         markSceneArchetypeWarmed(gl, archetypeKey);
       setPreparedSkin(skin);
@@ -255,7 +258,7 @@ export const PlayerRig = memo(function PlayerRig({
       invalidate();
     };
     const idle = typeof requestIdleCallback === "function";
-    const handle = idle ? requestIdleCallback(paint, { timeout: 1500 }) : setTimeout(paint, 0);
+    const handle = idle ? requestIdleCallback(paint, { timeout: 250 }) : setTimeout(paint, 0);
     return () => {
       cancelled = true;
       if (idle) cancelIdleCallback(handle as number);

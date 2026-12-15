@@ -21,7 +21,7 @@ export function matchLighting(time: TimeOfDay, weather: Weather, low: boolean) {
         ? "#4c4252"
         : "#8fbfe8";
   const keyColor = night ? "#eaf2ff" : cloud ? "#e4edf3" : sunset ? "#ffbe85" : "#fff6e0";
-  const key = night ? 1.66 : sunset ? 1.84 : 2.0;
+  const key = night ? 1.72 : sunset ? 1.92 : 2.04;
   return {
     sky,
     keyColor,

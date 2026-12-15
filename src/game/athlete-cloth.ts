@@ -284,8 +284,13 @@ export class AthleteCloth {
     const legR = Number.isFinite(motion.legR) ? clamp(Math.abs(motion.legR!), 0, 1) : 0;
     const angularLoad = clamp(Math.abs(this.dynamics.turnRate) / 5 + roll * 0.55, 0, 1);
     for (const garment of this.garments.values()) {
-      const breath = 0.22 + Math.sin(this.dynamics.breathPhase) * 0.09;
-      const folds = clamp(breath + bend * 0.32 + this.dynamics.impact + angularLoad * 0.075, 0, 1);
+      const breath = 0.23 + Math.sin(this.dynamics.breathPhase) * 0.11;
+      const flutter = Math.sin(this.dynamics.time * 11.4) * clamp(Math.abs(z) * 0.32, 0, 0.045);
+      const folds = clamp(
+        breath + bend * 0.34 + this.dynamics.impact + angularLoad * 0.095 + flutter,
+        0,
+        1,
+      );
       for (const weights of garment.bindings) {
         weights[0] = clamp(x, 0, 1);
         weights[1] = clamp(-x, 0, 1);

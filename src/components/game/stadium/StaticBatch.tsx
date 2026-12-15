@@ -7,7 +7,12 @@ import {
   type StaticStadiumBatch,
 } from "@/game/static-stadium-batch";
 import type { CensusBucket } from "@/game/scene-census";
-import { notifyStaticBatchCommit, StaticBatchOwner } from "./static-batch-context";
+import {
+  hasPendingStaticBatches,
+  markStaticBatchPending,
+  notifyStaticBatchCommit,
+  StaticBatchOwner,
+} from "./static-batch-context";
 
 /** Stagger StaticBatch commits to at most 1 per animation frame so Floodlights,
  * Roof, Banners, Props, Scoreboard and Goals never pile into one longTask. */
@@ -61,7 +66,9 @@ export function StaticBatch({
     settled.current = { revision: "", frames: 0 };
     dynamicSources.current.clear();
     const token = frameToken.current;
+    markStaticBatchPending(token, active);
     return () => {
+      markStaticBatchPending(token, false);
       seenInFrame.delete(token);
       if (seenInFrame.size === 0) committedInFrame = false;
       cleanup.current?.();
@@ -93,6 +100,7 @@ export function StaticBatch({
       currentBatch();
       cleanup.current = null;
       pending.current = true;
+      markStaticBatchPending(frameToken.current, true);
       settled.current = { revision: "", frames: 0 };
       // Cleanup restored source visibility and changed the exclusion set.
       // Only this transition needs a fresh capture in the same frame.
@@ -115,6 +123,7 @@ export function StaticBatch({
         });
         cleanup.current = next;
         pending.current = false;
+        markStaticBatchPending(frameToken.current, false);
         if (immutable) {
           observation.dispose();
           observer.current = undefined;

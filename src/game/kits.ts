@@ -435,9 +435,9 @@ export function kitTexture(
 
   // gola + vivos nos punhos
   ctx.fillStyle = kit.detail;
-  ctx.fillRect(0, 0, size, 16 * s);
+  ctx.fillRect(0, 0, size, 9 * s);
   ctx.fillStyle = shade(kit.detail, 0.75);
-  ctx.fillRect(0, 16 * s, size, 3 * s);
+  ctx.fillRect(0, 9 * s, size, 2 * s);
   ctx.fillStyle = kit.detail;
   ctx.fillRect(0, size - 10 * s, size, 10 * s);
   ctx.fillRect(0, size * 0.5 - 2 * s, 8 * s, size * 0.5);

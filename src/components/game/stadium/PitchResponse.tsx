@@ -149,6 +149,7 @@ export const PitchResponse = memo(function PitchResponse({
   const lastSprintSpawn = useRef(-Infinity);
   const sprintNext = useRef(0);
   const sprintTimer = useRef(0);
+  const lastSlideIds = useRef(new Set<string>());
 
   useLayoutEffect(() => {
     cursor.current = 0;
@@ -156,6 +157,7 @@ export const PitchResponse = memo(function PitchResponse({
     sprintNext.current = 0;
     sprintTimer.current = 0;
     lastSprintSpawn.current = -Infinity;
+    lastSlideIds.current.clear();
     const spawnAttr = geometry.getAttribute("aSpawnTime") as THREE.InstancedBufferAttribute;
     (spawnAttr.array as Float32Array).fill(-1);
     spawnAttr.clearUpdateRanges();
@@ -266,7 +268,26 @@ export const PitchResponse = memo(function PitchResponse({
       }
     }
 
-    // Consolidated player sprint marks share the same InstancedMesh batch.
+    // Consolidated player sprint marks & slide-tackle divots share the same InstancedMesh batch.
+    for (const p of sim.players) {
+      const isSlide = p.action === "slide" || p.action === "tackle";
+      const wasSlide = lastSlideIds.current.has(p.id);
+      if (isSlide && !wasSlide) {
+        lastSlideIds.current.add(p.id);
+        const speed = Math.hypot(p.vx, p.vz);
+        const slideYaw = speed > 0.2 ? -Math.atan2(p.vz, p.vx) : 0;
+        write({
+          x: p.x,
+          z: p.z,
+          angle: slideYaw,
+          length: p.action === "slide" ? 1.15 : 0.65,
+          width: p.action === "slide" ? 0.34 : 0.22,
+          dark: 0.22,
+        });
+      } else if (!isSlide && wasSlide) {
+        lastSlideIds.current.delete(p.id);
+      }
+    }
     sprintTimer.current += dt;
     if (sprintTimer.current > 0.16) {
       sprintTimer.current = 0;

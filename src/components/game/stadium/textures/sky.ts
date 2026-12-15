@@ -23,15 +23,15 @@ function rng(seed: number) {
 }
 
 const STOPS: Record<SkyTime, [string, string, string]> = {
-  dia: ["#255fa1", "#5d99cc", "#cfe3ee"],
-  entardecer: ["#192746", "#8d5872", "#f6b26f"],
-  noite: ["#01030b", "#060d1c", "#13223b"],
+  dia: ["#1f589c", "#5895cb", "#d2e5f0"],
+  entardecer: ["#162344", "#8f546f", "#f9b56a"],
+  noite: ["#01030a", "#071022", "#172947"],
 };
 
 const OVERCAST_STOPS: typeof STOPS = {
-  dia: ["#526473", "#8897a0", "#c4ced2"],
-  entardecer: ["#353e4e", "#686274", "#a8989c"],
-  noite: ["#060e18", "#0e1a27", "#243344"],
+  dia: ["#4f6272", "#86959f", "#c4cfd4"],
+  entardecer: ["#323b4c", "#6a6275", "#ae9b9d"],
+  noite: ["#050d17", "#0e1b29", "#263648"],
 };
 
 const CLOUD_LIGHT = {
@@ -60,7 +60,7 @@ function build(time: SkyTime, overcast: boolean, w = 1024, h = 512) {
   g.addColorStop(0, top);
   g.addColorStop(0.24, mid);
   if (time === "entardecer" && !overcast) {
-    g.addColorStop(0.4, "#c97468");
+    g.addColorStop(0.39, "#d67763");
     g.addColorStop(0.5, low);
   } else {
     g.addColorStop(0.38, mid);
@@ -145,20 +145,20 @@ function build(time: SkyTime, overcast: boolean, w = 1024, h = 512) {
 
   // Subtle stadium floodlight skyglow band on night skies
   if (time === "noite") {
-    const uplight = ctx.createLinearGradient(0, h * 0.36, 0, h * 0.56);
+    const uplight = ctx.createLinearGradient(0, h * 0.35, 0, h * 0.56);
     uplight.addColorStop(0, "rgba(0,0,0,0)");
-    uplight.addColorStop(0.55, overcast ? "rgba(42,74,104,0.26)" : "rgba(46,84,132,0.22)");
+    uplight.addColorStop(0.55, overcast ? "rgba(48,84,118,0.32)" : "rgba(52,94,148,0.28)");
     uplight.addColorStop(1, "rgba(0,0,0,0)");
     ctx.fillStyle = uplight;
-    ctx.fillRect(0, h * 0.36, w, h * 0.2);
+    ctx.fillRect(0, h * 0.35, w, h * 0.21);
   }
 
   // névoa no horizonte
   const haze = ctx.createLinearGradient(0, h * 0.39, 0, h);
   haze.addColorStop(0, "rgba(0,0,0,0)");
   if (time === "entardecer" && !overcast) {
-    haze.addColorStop(0.28, "rgba(244,162,108,0.22)");
-    haze.addColorStop(1, "rgba(60,58,76,0.78)");
+    haze.addColorStop(0.28, "rgba(248,168,104,0.28)");
+    haze.addColorStop(1, "rgba(58,54,74,0.8)");
   } else {
     haze.addColorStop(
       1,

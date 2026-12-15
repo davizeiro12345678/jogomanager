@@ -110,12 +110,12 @@ export function refineFootballAction(
     const follow = contact + 0.22;
     const z =
       u < preparation
-        ? segment(u, 0, preparation, 0.02, -0.25 * power)
+        ? segment(u, 0, preparation, 0.02, -0.27 * power)
         : u < contact
-          ? segment(u, preparation, contact, -0.25 * power, 0.38 * power)
+          ? segment(u, preparation, contact, -0.27 * power, 0.41 * power)
           : u < follow
-            ? segment(u, contact, follow, 0.38 * power, 0.5 * power)
-            : segment(u, follow, 1, 0.5 * power, 0.02);
+            ? segment(u, contact, follow, 0.41 * power, 0.55 * power)
+            : segment(u, follow, 1, 0.55 * power, 0.02);
     const lift =
       (volley ? envelope * 0.24 : 0) +
       (u < contact
@@ -144,18 +144,18 @@ export function refineFootballAction(
     else pose.ankleR += toeDrag;
     pose.hipY = -drop - plantedLoad;
     pose.hipYaw =
-      (left ? -1 : 1) * envelope * Math.sin(Math.PI * (u - 0.2)) * (placed ? 0.34 : power * 0.24);
-    pose.hipRoll = (left ? -1 : 1) * envelope * 0.07;
-    pose.spine = 0.04 + envelope * 0.08;
-    pose.chest = -pose.hipYaw * 0.42;
+      (left ? -1 : 1) * envelope * Math.sin(Math.PI * (u - 0.2)) * (placed ? 0.36 : power * 0.28);
+    pose.hipRoll = (left ? -1 : 1) * envelope * 0.085;
+    pose.spine = 0.04 + envelope * 0.095;
+    pose.chest = -pose.hipYaw * 0.48;
     pose.headPitch = envelope * 0.1;
     // The support-side arm counterbalances the striking leg below shoulder
     // height. Mirror this too: the catalog's right-foot swing lifted one
     // fist overhead even when the athlete struck with the left foot.
-    pose.armLPitch = envelope * (left ? 0.34 : -0.48);
-    pose.armRPitch = envelope * (left ? -0.48 : 0.34);
-    pose.armLRoll = 0.18 + envelope * (left ? 0.3 : 0.62);
-    pose.armRRoll = -0.18 - envelope * (left ? 0.62 : 0.3);
+    pose.armLPitch = envelope * (left ? 0.38 : -0.54);
+    pose.armRPitch = envelope * (left ? -0.54 : 0.38);
+    pose.armLRoll = 0.18 + envelope * (left ? 0.32 : 0.68);
+    pose.armRRoll = -0.18 - envelope * (left ? 0.68 : 0.32);
     pose.elbowL = -0.45 - envelope * 0.32;
     pose.elbowR = pose.elbowL;
   } else if (action === "header" || action === "headClear") {
@@ -217,9 +217,10 @@ export function refineFootballAction(
     pose.legRPitch = leftFoot ? -extension * 1.62 : -extension * 0.93;
     pose.kneeL = leftFoot ? -0.12 : -extension * 1.65;
     pose.kneeR = leftFoot ? -extension * 1.65 : -0.12;
-    pose.spine = extension * 0.35;
-    pose.armLPitch = extension * 0.35;
-    pose.armRPitch = extension * 0.55;
+    pose.spine = extension * 0.37;
+    pose.chest = -extension * 0.12;
+    pose.armLPitch = extension * 0.38;
+    pose.armRPitch = extension * 0.58;
     pose.armLRoll = 0.18 + extension * 0.63;
     pose.armRRoll = -pose.armLRoll;
     pose.elbowL = pose.elbowR = -0.3 - extension * 0.5;

@@ -16,6 +16,7 @@ import {
 import {
   attackAsUnit,
   defendAsUnit,
+  keeperTargetPosition,
   planAttackingShape,
   planDefensiveShape,
 } from "./tactical-ai-v3";
@@ -163,7 +164,7 @@ export function chasers(sim: MatchSim): Set<string> {
     if (first) set.add(first.id);
     if (second && !receiver) {
       const setup = sim.setup(side);
-      if (setup.tacticalAiRevision !== 3 || setup.cpu === false) {
+      if ((setup.tacticalAiRevision ?? 0) < 3 || setup.cpu === false) {
         set.add(second.id);
       } else {
         const foe = side === "home" ? "away" : "home";
@@ -232,7 +233,8 @@ export function moveOffBall(sim: MatchSim, dt: number) {
     const defendingWide = !attacking && Math.abs(bz) > FIELD_Z * 0.7;
     const surge = !attacking && sim.pressSurge[side] > 0;
     const scoreDifference = side === "home" ? goalDiff : -goalDiff;
-    const coordinated = setup.tacticalAiRevision === 3 && setup.cpu !== false;
+    const coordinated = (setup.tacticalAiRevision ?? 0) >= 3 && setup.cpu !== false;
+    const tacticalRev: 3 | 4 = setup.tacticalAiRevision === 4 ? 4 : 3;
     const defense =
       coordinated && !attacking && holder && holder.side !== side
         ? planDefensiveShape(
@@ -242,6 +244,7 @@ export function moveOffBall(sim: MatchSim, dt: number) {
             setup.tactics.pressing,
             currentMinute,
             scoreDifference,
+            tacticalRev,
           )
         : undefined;
     const attack =
@@ -254,6 +257,7 @@ export function moveOffBall(sim: MatchSim, dt: number) {
             currentMinute,
             scoreDifference,
             setup.tactics.width,
+            tacticalRev,
           )
         : undefined;
     return {
@@ -300,10 +304,16 @@ export function moveOffBall(sim: MatchSim, dt: number) {
       // Goleiro acompanha ângulo e profundidade: protege o primeiro pau sem
       // abandonar a linha quando a bola ainda está longe.
       const ownGoalX = dir * -FIELD_X;
-      const ballToGoal = Math.abs(bx - ownGoalX);
-      const stepOut = Math.max(0, Math.min(9, (24 - ballToGoal) * 0.42));
-      tx = ownGoalX + dir * stepOut;
-      tz = Math.max(-GOAL_Z + 0.45, Math.min(GOAL_Z - 0.45, bz * (0.12 + stepOut * 0.022)));
+      if ((setup.tacticalAiRevision ?? 0) >= 4 || (sim.contactPhysicsRevision ?? 0) >= 9) {
+        const pos = keeperTargetPosition(ownGoalX, dir > 0 ? 1 : -1, bx, bz, GOAL_Z);
+        tx = pos.x;
+        tz = pos.z;
+      } else {
+        const ballToGoal = Math.abs(bx - ownGoalX);
+        const stepOut = Math.max(0, Math.min(9, (24 - ballToGoal) * 0.42));
+        tx = ownGoalX + dir * stepOut;
+        tz = Math.max(-GOAL_Z + 0.45, Math.min(GOAL_Z - 0.45, bz * (0.12 + stepOut * 0.022)));
+      }
       // A leitura do chute começa na batida, não apenas quando a bola cruza a
       // linha. O goleiro fecha o alvo previsto sem teletransportar ou conhecer
       // o resultado sorteado da finalização.
@@ -495,10 +505,18 @@ export function moveOffBall(sim: MatchSim, dt: number) {
     if (d > 0.001) {
       // curva de corrida: quanto maior a mudança de direção, mais o jogador reduz
       const curSpeed = Math.hypot(p.vx, p.vz);
+      let turnDot = 1;
       if (curSpeed > 2.5) {
-        const dot = (dx / d) * (p.vx / curSpeed) + (dz / d) * (p.vz / curSpeed);
+        turnDot = (dx / d) * (p.vx / curSpeed) + (dz / d) * (p.vz / curSpeed);
         // só penaliza curvas realmente fechadas (> ~100°); o resto mantém o ritmo
-        if (dot < 0.2) speedEff = speed * (0.6 + 0.4 * Math.max(0, (dot + 0.2) / 1.2));
+        if (turnDot < 0.2) speedEff = speed * (0.6 + 0.4 * Math.max(0, (turnDot + 0.2) / 1.2));
+      }
+      if ((sim.contactPhysicsRevision ?? 0) >= 9 && !p.action && p.pos !== "GK") {
+        if (curSpeed > 3 && turnDot < -0.15) {
+          sim.trigger(p, turnDot < -0.5 ? "turn" : "decelerate", 0.35);
+        } else if (!attacking && p.pos === "DF" && (p.x - tx) * dir > 1.5 && p.vx * dir < -1.5) {
+          sim.trigger(p, "backpedal", 0.35);
+        }
       }
       // reação tardia a um chute próximo
       if ((sim.reactionUntil.get(p.id) ?? 0) > sim.time) speedEff *= 0.3;

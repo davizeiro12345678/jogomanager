@@ -55,21 +55,23 @@ export function applyLowKitShader(material: THREE.MeshStandardMaterial, wet = 0)
         if (pattern > 5.5 && pattern < 6.5) stripe = smoothstep(-filterWidth, filterWidth, sin(vLowKitUv.x * 12.56637) * sin(vLowKitUv.y * 12.56637));
         if (pattern > 6.5) stripe = 1.0 - smoothstep(0.045, 0.075, abs(vLowKitUv.y - (0.48 + abs(vLowKitUv.x - 0.5) * 0.6)));
         diffuseColor.rgb = mix(diffuseColor.rgb, vLowKit.rgb, stripe * 0.88);
-        float collar = smoothstep(0.87, 0.93, vLowKitUv.y);
+        float collar = smoothstep(0.945, 0.985, vLowKitUv.y);
         diffuseColor.rgb = mix(diffuseColor.rgb, vLowKit.rgb, collar * 0.72);
-        float torsoAo = mix(0.76, 1.04, smoothstep(0.06, 0.86, vLowKitUv.y));
-        diffuseColor.rgb *= torsoAo * mix(1.0, 0.88, uLowWet);
+        // Subtle vertical athletic torso shading + wet fabric darkening under rain.
+        float chestShade = 0.95 + 0.08 * sin(clamp(vLowKitUv.y, 0.0, 1.0) * 3.14159265);
+        float torsoAo = mix(0.74, 1.05, smoothstep(0.06, 0.86, vLowKitUv.y)) * chestShade;
+        diffuseColor.rgb *= torsoAo * mix(1.0, 0.84, uLowWet);
       `,
       )
       .replace(
         "#include <roughnessmap_fragment>",
         `#include <roughnessmap_fragment>
-        roughnessFactor = clamp(roughnessFactor * mix(1.0, 0.66, uLowWet), 0.34, 1.0);`,
+        roughnessFactor = clamp(roughnessFactor * mix(1.0, 0.58, uLowWet), 0.28, 1.0);`,
       )
       .replace(
         "#include <opaque_fragment>",
-        `float lowRim = pow(1.0 - clamp(dot(normalize(vViewPosition), normal), 0.0, 1.0), 3.2);
-        outgoingLight += diffuseColor.rgb * lowRim * mix(0.18, 0.28, uLowWet);
+        `float lowRim = pow(1.0 - clamp(dot(normalize(vViewPosition), normal), 0.0, 1.0), 3.0);
+        outgoingLight += diffuseColor.rgb * lowRim * mix(0.22, 0.36, uLowWet);
         #include <opaque_fragment>`,
       );
   };

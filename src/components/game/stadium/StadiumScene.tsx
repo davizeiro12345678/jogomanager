@@ -36,6 +36,7 @@ import { colorClash, kitFor } from "@/game/kits";
 import { captureGoalFocus, type GoalFocus } from "@/game/goal-choreography";
 import type { GradeWeather } from "@/game/graphics/grade";
 import { matchLighting } from "@/game/match-lighting";
+import { warmupScenePrograms } from "@/game/graphics-warmup";
 import { shadowMapSizeFor } from "@/game/graphics/shadow-map-budget";
 import { matchLook, type Weather } from "@/game/matchday";
 import type { SimView } from "@/game/sim-contracts";
@@ -71,6 +72,8 @@ export function StadiumScene({
   const pressure = useQualityPressure();
   const budget = useRuntimeSceneBudget();
   const gl = useThree((state) => state.gl);
+  const scene = useThree((state) => state.scene);
+  const camera = useThree((state) => state.camera);
   const invalidate = useThree((state) => state.invalidate);
   // O pós-processamento atual roda em WebGL2; no caminho WebGPU a imagem sai
   // direto do renderizador (tone mapping e exposição continuam ativos).
@@ -135,6 +138,20 @@ export function StadiumScene({
   const lighting = matchLighting(time, look.weather, quality === "baixa");
   const sunColor = lighting.keyColor;
   const shadowResolution = shadowMapSizeFor(quality, pressure);
+
+  // Pre-warm hidden scene shader variants (grass chunks, rain splashes, sprint marks,
+  // ball spray) asynchronously after frame 1 so closeups never stall mid-match.
+  useEffect(() => {
+    if (quality === "baixa") return undefined;
+    const abort = new AbortController();
+    const raf = requestAnimationFrame(() => {
+      if (!abort.signal.aborted) void warmupScenePrograms(gl, scene, camera, abort.signal);
+    });
+    return () => {
+      cancelAnimationFrame(raf);
+      abort.abort();
+    };
+  }, [gl, scene, camera, quality, time, look.weather]);
 
   // Trigger static shadow map bake when static stadium batches commit or lighting/geometry changes.
   useEffect(() => {

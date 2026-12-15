@@ -209,6 +209,74 @@ export function avoidBroadcastRoofOcclusion(id: ShotId, framing: Framing, aspect
   };
 }
 
+export interface CameraInteractionFramingInput {
+  orbitYaw: number;
+  orbitPitch: number;
+  zoomScale: number;
+  panX: number;
+  panZ: number;
+  targetX?: number | null;
+  targetZ?: number | null;
+}
+
+/**
+ * Applies transient user orbit, tilt, zoom, pan, or focus-target offsets on
+ * top of the base framing. Returns the original framing object untouched when
+ * all offsets are at rest so benchmark captures stay bit-identical.
+ */
+export function applyCameraInteraction(
+  framing: Framing,
+  interaction: CameraInteractionFramingInput,
+): Framing {
+  const hasTarget =
+    interaction.targetX != null &&
+    interaction.targetZ != null &&
+    Number.isFinite(interaction.targetX) &&
+    Number.isFinite(interaction.targetZ);
+  if (
+    interaction.orbitYaw === 0 &&
+    interaction.orbitPitch === 0 &&
+    interaction.zoomScale === 1 &&
+    interaction.panX === 0 &&
+    interaction.panZ === 0 &&
+    !hasTarget
+  ) {
+    return framing;
+  }
+
+  const lx = (hasTarget ? interaction.targetX! : framing.lx) + interaction.panX;
+  const ly = framing.ly;
+  const lz = (hasTarget ? interaction.targetZ! : framing.lz) + interaction.panZ;
+
+  const ox = framing.px - framing.lx;
+  const oy = framing.py - framing.ly;
+  const oz = framing.pz - framing.lz;
+  const horiz = Math.hypot(ox, oz);
+  const baseRadius = Math.max(4, Math.hypot(horiz, oy));
+  const baseYaw = Math.atan2(ox, oz);
+  const basePitch = Math.asin(Math.max(-0.98, Math.min(0.98, oy / baseRadius)));
+
+  const yaw = baseYaw + interaction.orbitYaw;
+  const pitch = Math.max(0.08, Math.min(1.42, basePitch + interaction.orbitPitch));
+  const targetRadius = hasTarget ? Math.min(baseRadius, 26) : baseRadius;
+  const radius = Math.max(4.2, Math.min(95, targetRadius * interaction.zoomScale));
+
+  const ny = Math.sin(pitch) * radius;
+  const flat = Math.cos(pitch) * radius;
+  const nx = Math.sin(yaw) * flat;
+  const nz = Math.cos(yaw) * flat;
+
+  return {
+    px: lx + nx,
+    py: Math.max(2.1, ly + ny),
+    pz: lz + nz,
+    lx,
+    ly,
+    lz,
+    fov: framing.fov,
+  };
+}
+
 /** Planos manuais: o jogador escolheu um enquadramento fixo, o diretor obedece. */
 export const MANUAL_SHOT: Partial<Record<CameraMode, ShotId>> = {
   broadcast: "wide",

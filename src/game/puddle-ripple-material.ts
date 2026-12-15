@@ -99,7 +99,7 @@ export function createPuddleRippleMaterial(alphaMask: THREE.Texture, webgl2 = tr
             "  (1.0 - smoothstep(0.005, 0.028, abs(ringDistance3))) *",
             "  (1.0 - smoothstep(0.14, 0.30, rippleRadius3));",
             "float puddleRipple = max(max(puddleRipple1, puddleRipple2), puddleRipple3);",
-            "diffuseColor.rgb *= 1.0 + 0.032 * puddleRipple;",
+            "diffuseColor.rgb *= 1.0 + 0.052 * puddleRipple;",
           ].join("\n"),
         )
         .replace(
@@ -110,7 +110,7 @@ export function createPuddleRippleMaterial(alphaMask: THREE.Texture, webgl2 = tr
             "  normalize(rippleDelta1 + 1e-4) * (sin(clamp(ringDistance1 * 68.0, -3.14159, 3.14159)) * puddleRipple1) +",
             "  normalize(rippleDelta2 + 1e-4) * (sin(clamp(ringDistance2 * 68.0, -3.14159, 3.14159)) * puddleRipple2) +",
             "  normalize(rippleDelta3 + 1e-4) * (sin(clamp(ringDistance3 * 96.0, -3.14159, 3.14159)) * puddleRipple3 * 0.85);",
-            "normal = normalize(normal + (viewMatrix * vec4(rippleGrad.x, 0.0, rippleGrad.y, 0.0)).xyz * 0.24);",
+            "normal = normalize(normal + (viewMatrix * vec4(rippleGrad.x, 0.0, rippleGrad.y, 0.0)).xyz * 0.30);",
           ].join("\n"),
         )
         .replace(
@@ -135,17 +135,21 @@ export function createPuddleRippleMaterial(alphaMask: THREE.Texture, webgl2 = tr
           [
             "if (uPuddleNight > 0.5) {",
             "  vec3 pV = normalize(cameraPosition - vPuddleWorld);",
-            "  vec3 pN = normalize(vec3(rippleGrad.x * 0.24, 1.0, rippleGrad.y * 0.24));",
+            "  vec3 pN = normalize(vec3(rippleGrad.x * 0.30, 1.0, rippleGrad.y * 0.30));",
             "  float pGlint = 0.0;",
             "  for (int ti = 0; ti < 4; ti++) {",
             "    vec2 s = vec2(ti < 2 ? -1.0 : 1.0, (ti == 0 || ti == 2) ? -1.0 : 1.0);",
             "    vec3 pL = normalize(vec3(s.x * 72.5, 28.5, s.y * 56.0) - vPuddleWorld);",
             "    vec3 pH = normalize(pL + pV);",
             "    float pNdh = max(dot(pN, pH), 0.0);",
-            "    pGlint += pow(pNdh, 56.0);",
+            "    pGlint += pow(pNdh, 64.0);",
             "  }",
             "  float pFresnel = 0.08 + 0.92 * pow(1.0 - max(pV.y, 0.05), 4.0);",
-            "  outgoingLight += vec3(0.86, 0.93, 1.0) * min(pGlint, 1.8) * pFresnel * (0.45 + 0.9 * puddleRipple);",
+            "  outgoingLight += vec3(0.88, 0.95, 1.0) * min(pGlint, 2.2) * pFresnel * (0.55 + 1.15 * puddleRipple);",
+            "} else {",
+            "  vec3 pV = normalize(cameraPosition - vPuddleWorld);",
+            "  float daySheen = pow(1.0 - max(pV.y, 0.08), 3.6) * (0.25 + 0.75 * puddleRipple);",
+            "  outgoingLight += vec3(0.74, 0.85, 0.94) * daySheen * 0.085;",
             "}",
             "#include <opaque_fragment>",
           ].join("\n"),

@@ -325,8 +325,8 @@ function applyCreaseSurface(material: THREE.Material) {
       float creaseLoad = vCreaseLoad * creaseAnchor * creaseAnchor;
       vec3 creaseTangent = dFdx(-vViewPosition);
       creaseTangent /= max(0.001, length(creaseTangent));
-      normal = normalize(normal + creaseTangent * cos(creasePhase) * creaseLoad * 0.018);
-      diffuseColor.rgb *= 1.0 - pow(max(0.0, sin(creasePhase)), 8.0) * creaseLoad * 0.032;`,
+      normal = normalize(normal + creaseTangent * cos(creasePhase) * creaseLoad * 0.026);
+      diffuseColor.rgb *= 1.0 - pow(max(0.0, sin(creasePhase)), 8.0) * creaseLoad * 0.044;`,
     );
   };
   material.customProgramCacheKey = () => "jersey-anatomical-crease-v6";
@@ -356,9 +356,9 @@ function applyWetSkinSurface(material: THREE.Material, wet: number) {
       float faceFront = 1.0 - smoothstep(0.08, 0.23, min(vSkinSurfaceUv.x, 1.0 - vSkinSurfaceUv.x));
       float faceFilm = faceFront * (exp(-pow(abs((vSkinSurfaceUv.y - 0.73) / 0.12), 2.0))
         + 0.65 * exp(-pow(abs((vSkinSurfaceUv.y - 0.46) / 0.1), 2.0)));
-      material.roughness = max(0.44, material.roughness - skinRainWet * faceFilm * 0.095);
+      material.roughness = max(0.38, material.roughness - skinRainWet * faceFilm * 0.13);
       #ifdef USE_CLEARCOAT
-        material.clearcoatRoughness = max(0.25, material.clearcoatRoughness - skinRainWet * faceFilm * 0.1);
+        material.clearcoatRoughness = max(0.2, material.clearcoatRoughness - skinRainWet * faceFilm * 0.14);
       #endif`,
     );
   };

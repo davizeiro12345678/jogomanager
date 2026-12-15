@@ -142,6 +142,9 @@ export function buildArenaArchitecture(rings: number, color: string, night: bool
       for (let post = 0; post < 6; post++)
         box([0.055, 0.85, 0.055], [endX, 2.47, span * (3 + post * 6.0)], metal);
     }
+    // Goal-end cantilevered roof tie-ribs matching the long-stand steel rhythm.
+    for (let i = -3; i <= 3; i++)
+      box([11.2, 0.1, 0.09], [side * (FIELD_X + outer + 3.8), roofY - 0.52, i * 11.5], metal);
     // A continuous service fascia and soffit add depth beneath the roof.
     box(
       [FIELD_X * 2 + 30, 0.16, 1.7],

@@ -68,7 +68,7 @@ export function mosaicTexture(a: string, b: string) {
       const band = Math.floor((x + y * 0.85) / 23) % 2 === 0;
       const col = r < 0.16 ? "#20252b" : r < 0.19 ? "#e8e8e8" : band ? a : b;
       ctx.fillStyle = col;
-      ctx.globalAlpha = 0.82 + rand() * 0.18;
+      ctx.globalAlpha = 0.88 + rand() * 0.12;
       ctx.fillRect(x + 0.3 + (rand() - 0.5) * 0.35, y + 0.65 + (rand() - 0.5) * 0.45, 2.4, 5.7);
     }
   }

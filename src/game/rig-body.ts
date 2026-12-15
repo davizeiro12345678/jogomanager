@@ -378,8 +378,8 @@ function buildRigBodyUnprepared(ctx: RigBodyContext): RigBody {
                   },
                   {
                     y: P.spineLen + P.chestLen * 0.73,
-                    width: P.shoulderW * 0.565,
-                    depth: P.chestD * 0.865,
+                    width: P.shoulderW * 0.525,
+                    depth: P.chestD * 0.84,
                     centerDepth: -P.chestD * 0.046,
                   },
                   {
@@ -387,8 +387,8 @@ function buildRigBodyUnprepared(ctx: RigBodyContext): RigBody {
                     // Carry the clavicle towards the sleeve before turning
                     // into the neck. The former early taper left a visible
                     // hollow beside a separate rounded deltoid cap.
-                    width: P.shoulderW * 0.47,
-                    depth: P.chestD * 0.73,
+                    width: P.shoulderW * 0.435,
+                    depth: P.chestD * 0.68,
                     centerDepth: -P.chestD * 0.024,
                   },
                   {

@@ -51,14 +51,14 @@ const FRAGMENT = /* glsl */ `
     float drift = 0.88 + 0.085 * mistBroad + 0.045 * mistFine;
     // Rain-streak shimmer catching floodlight shafts during active rain
     float rainWave = 0.5 + 0.5 * sin(h * 56.0 - uTime * 19.0 + vLocal.x * 16.0 + vPhase * 1.7);
-    float rainShimmer = 1.0 + uRain * 0.24 * rainWave * smoothstep(0.08, 0.65, h);
-    float rackHalo = smoothstep(0.0, 0.035, h) * (1.0 - smoothstep(0.05, 0.24, h)) * 0.26;
-    float opacity = (0.165 * softness * start * end * shaft * drift * rainShimmer + 0.058 * rackHalo * softness) *
+    float rainShimmer = 1.0 + uRain * 0.32 * rainWave * smoothstep(0.08, 0.65, h);
+    float rackHalo = smoothstep(0.0, 0.035, h) * (1.0 - smoothstep(0.05, 0.24, h)) * 0.3;
+    float opacity = (0.19 * softness * start * end * shaft * drift * rainShimmer + 0.068 * rackHalo * softness) *
       camFade * uIntensity * uHaze;
     if (opacity < 0.001) discard;
     // Warm-core to cool-outer atmospheric chromatic scatter
     float coreMask = clamp(softness * (1.0 - h * 0.65), 0.0, 1.0);
-    vec3 beamColor = uColor * mix(vec3(0.84, 0.93, 1.10), vec3(1.07, 1.01, 0.93), coreMask);
+    vec3 beamColor = uColor * mix(vec3(0.84, 0.94, 1.12), vec3(1.09, 1.02, 0.94), coreMask);
     // AdditiveBlending already multiplies RGB by the output alpha.
     gl_FragColor = vec4(beamColor, opacity);
   }

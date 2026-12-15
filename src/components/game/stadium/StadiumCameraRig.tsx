@@ -1,10 +1,22 @@
 import { broadcastInterest, ShotHold } from "@/game/broadcast-interest";
-import { useFrame } from "@react-three/fiber";
+import {
+  expireCameraInteraction,
+  getCameraInteraction,
+  hasActivePitchPeek,
+  hasActivePlayerFocus,
+  isCameraInteractionUntouched,
+  nudgeCameraOrbit,
+  nudgeCameraZoom,
+  resetCameraInteraction,
+  subscribeCameraInteraction,
+} from "@/game/camera-interaction";
+import { useFrame, useThree } from "@react-three/fiber";
 import { easing } from "maath";
 import type React from "react";
-import { useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import {
+  applyCameraInteraction,
   framingFor,
   avoidBroadcastRoofOcclusion,
   MANUAL_SHOT,
@@ -15,7 +27,7 @@ import {
 import { advanceDirectorEntryCut, advanceRestartCameraCut } from "./restart-camera-cut";
 import { presentationBall } from "./stadium-ball";
 import { type CameraMode } from "@/game/camera-modes";
-import { type GoalFocusRef } from "@/game/goal-choreography";
+import { goalChoreographyCue, type GoalFocusRef } from "@/game/goal-choreography";
 import type { SimView } from "@/game/sim-contracts";
 import { FIELD_X } from "@/game/sim-rules";
 
@@ -36,6 +48,12 @@ function resetDirectorShot(
   s.since = s.cut = 0;
 }
 
+function dampValue(current: number, target: number, dt: number, speed = 12): number {
+  const diff = target - current;
+  if (Math.abs(diff) < 1e-4) return target;
+  return current + diff * (1 - Math.exp(-dt * speed));
+}
+
 export function Rig({
   sim,
   mode,
@@ -47,6 +65,8 @@ export function Rig({
   goalPulse: React.MutableRefObject<number>;
   goalFocus: GoalFocusRef;
 }) {
+  const gl = useThree((state) => state.gl);
+  const invalidate = useThree((state) => state.invalidate);
   const pos = useMemo(() => new THREE.Vector3(), []);
   const look = useMemo(() => new THREE.Vector3(), []);
   const smoothLook = useMemo(() => new THREE.Vector3(0, 0.8, 0), []);
@@ -63,12 +83,169 @@ export function Rig({
     restartHold: 0,
     previousMode: mode,
   });
+  const smoothInteraction = useRef({
+    orbitYaw: 0,
+    orbitPitch: 0,
+    zoomScale: 1,
+    panX: 0,
+    panZ: 0,
+    hadTarget: false,
+    settling: false,
+  });
+
+  // Wake demand-mode canvases (paused === true) whenever user interaction updates the store.
+  useEffect(() => {
+    return subscribeCameraInteraction(() => {
+      invalidate?.();
+    });
+  }, [invalidate]);
+
+  // Passive canvas listeners for pointer drag orbit, wheel zoom, double-click reset, and keys.
+  useEffect(() => {
+    const dom = gl?.domElement;
+    if (!dom) return;
+
+    let activePointerId: number | null = null;
+    let lastX = 0;
+    let lastY = 0;
+
+    const onPointerDown = (event: PointerEvent) => {
+      if (event.pointerType === "mouse" && event.button !== 0) return;
+      activePointerId = event.pointerId;
+      lastX = event.clientX;
+      lastY = event.clientY;
+      try {
+        dom.setPointerCapture?.(event.pointerId);
+      } catch {
+        /* ignore */
+      }
+    };
+
+    const clearPointer = () => {
+      activePointerId = null;
+    };
+
+    const onPointerMove = (event: PointerEvent) => {
+      if (activePointerId !== event.pointerId) return;
+      if (event.pointerType === "mouse" && (event.buttons & 1) === 0) {
+        activePointerId = null;
+        return;
+      }
+      const dx = event.clientX - lastX;
+      const dy = event.clientY - lastY;
+      lastX = event.clientX;
+      lastY = event.clientY;
+      if (dx === 0 && dy === 0) return;
+      nudgeCameraOrbit(-dx * 0.0055, dy * 0.0042);
+    };
+
+    const endPointer = (event: PointerEvent) => {
+      if (activePointerId === event.pointerId) {
+        activePointerId = null;
+        try {
+          dom.releasePointerCapture?.(event.pointerId);
+        } catch {
+          /* ignore */
+        }
+      }
+    };
+
+    const onWheel = (event: WheelEvent) => {
+      if (event.deltaY === 0) return;
+      nudgeCameraZoom(Math.sign(event.deltaY) * 0.08);
+    };
+
+    const onDoubleClick = () => {
+      resetCameraInteraction();
+    };
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
+      const target = event.target as HTMLElement | null;
+      if (
+        target?.closest(
+          "input, select, textarea, button, a, [role='dialog'], [contenteditable='true']",
+        )
+      ) {
+        return;
+      }
+      switch (event.key) {
+        case "ArrowLeft":
+          nudgeCameraOrbit(0.12, 0);
+          break;
+        case "ArrowRight":
+          nudgeCameraOrbit(-0.12, 0);
+          break;
+        case "ArrowUp":
+          nudgeCameraOrbit(0, 0.08);
+          break;
+        case "ArrowDown":
+          nudgeCameraOrbit(0, -0.08);
+          break;
+        case "+":
+        case "=":
+          nudgeCameraZoom(-0.1);
+          break;
+        case "-":
+          nudgeCameraZoom(0.1);
+          break;
+        case "0":
+          resetCameraInteraction();
+          break;
+      }
+    };
+
+    dom.addEventListener("pointerdown", onPointerDown, { passive: true });
+    dom.addEventListener("pointermove", onPointerMove, { passive: true });
+    dom.addEventListener("pointerup", endPointer, { passive: true });
+    dom.addEventListener("pointercancel", endPointer, { passive: true });
+    dom.addEventListener("wheel", onWheel, { passive: true });
+    dom.addEventListener("dblclick", onDoubleClick, { passive: true });
+    if (typeof window !== "undefined") {
+      window.addEventListener("keydown", onKeyDown, { passive: true });
+      window.addEventListener("pointerup", endPointer, { passive: true });
+      window.addEventListener("blur", clearPointer);
+    }
+
+    return () => {
+      dom.removeEventListener("pointerdown", onPointerDown);
+      dom.removeEventListener("pointermove", onPointerMove);
+      dom.removeEventListener("pointerup", endPointer);
+      dom.removeEventListener("pointercancel", endPointer);
+      dom.removeEventListener("wheel", onWheel);
+      dom.removeEventListener("dblclick", onDoubleClick);
+      if (typeof window !== "undefined") {
+        window.removeEventListener("keydown", onKeyDown);
+        window.removeEventListener("pointerup", endPointer);
+        window.removeEventListener("blur", clearPointer);
+      }
+    };
+  }, [gl]);
 
   useFrame(({ camera, clock }, dtRaw) => {
     const dt = Math.min(0.05, dtRaw); // trava picos de frame para não dar solavanco
     const s = state.current;
     s.since += dt;
     s.cut = Math.max(0, s.cut - dt);
+
+    const now = Date.now();
+    expireCameraInteraction(now);
+    const interaction = getCameraInteraction();
+    const focusedPlayer = hasActivePlayerFocus(interaction, now)
+      ? (sim.players.find((player) => player.id === interaction.focusPlayerId) ?? null)
+      : null;
+    const targetX = focusedPlayer
+      ? focusedPlayer.x
+      : hasActivePitchPeek(interaction, now)
+        ? interaction.peekX
+        : null;
+    const targetZ = focusedPlayer
+      ? focusedPlayer.z
+      : hasActivePitchPeek(interaction, now)
+        ? interaction.peekZ
+        : null;
+    const hasCustomTarget = targetX !== null && targetZ !== null;
+    const interactionUntouched = isCameraInteractionUntouched(interaction, now);
 
     const visualBall = presentationBall(sim);
     const pulse = goalPulse.current;
@@ -84,6 +261,7 @@ export function Rig({
     const goalHero = focus
       ? (sim.players.find((player) => player.id === focus.scorerId) ?? null)
       : null;
+    const goalCue = goalChoreographyCue(pulse, focus, s.prev);
     const speed = Math.hypot(visualBall.vx, visualBall.vz);
     const interest = broadcastInterest(sim);
     const lead = interest.lead / 0.18;
@@ -139,10 +317,8 @@ export function Rig({
       // Diretor cinematográfico: alterna planos com uma lógica editorial
       // determinística. A ordem evita câmera de jogador em bola aérea e mantém
       // os cortes interessantes sem perder a leitura tática da jogada.
-      if (pulse > 0.88) {
-        want = "celebration";
-      } else if (pulse > 0.5) {
-        want = s.prev === "netcam" ? "orbit" : "netcam";
+      if (pulse > 0.5) {
+        want = goalCue.cameraHint;
       } else if (interest.danger > 0.78 && speed > 11) {
         want = "netcam";
       } else if (ctx.height > 4.2 || interest.counter || speed > 17) {
@@ -156,10 +332,8 @@ export function Rig({
       } else {
         want = "crane";
       }
-    } else if (pulse > 0.88) {
-      want = "celebration";
     } else if (pulse > 0.5) {
-      want = s.prev === "netcam" ? "orbit" : "netcam";
+      want = goalCue.cameraHint;
     } else if (interest.counter) {
       want = s.shot === "drone" ? "lowline" : "drone";
     } else if (ctx.height > 4.2) {
@@ -194,7 +368,47 @@ export function Rig({
     }
     const shot = framingFor(s.shot, ctx, clock.elapsedTime);
     const aspect = (camera as THREE.PerspectiveCamera).aspect;
-    const f = avoidBroadcastRoofOcclusion(s.shot, shot, aspect);
+    const baseFraming = avoidBroadcastRoofOcclusion(s.shot, shot, aspect);
+
+    const si = smoothInteraction.current;
+    const atRest =
+      interactionUntouched &&
+      si.orbitYaw === 0 &&
+      si.orbitPitch === 0 &&
+      si.zoomScale === 1 &&
+      si.panX === 0 &&
+      si.panZ === 0 &&
+      !si.hadTarget;
+
+    let f = baseFraming;
+    if (!atRest) {
+      si.settling = true;
+      si.orbitYaw = dampValue(si.orbitYaw, interaction.orbitYaw, dt);
+      si.orbitPitch = dampValue(si.orbitPitch, interaction.orbitPitch, dt);
+      si.zoomScale = dampValue(si.zoomScale, interaction.zoomScale, dt);
+      si.panX = dampValue(si.panX, interaction.panX, dt);
+      si.panZ = dampValue(si.panZ, interaction.panZ, dt);
+      si.hadTarget = hasCustomTarget;
+      f = applyCameraInteraction(baseFraming, {
+        orbitYaw: si.orbitYaw,
+        orbitPitch: si.orbitPitch,
+        zoomScale: si.zoomScale,
+        panX: si.panX,
+        panZ: si.panZ,
+        targetX,
+        targetZ,
+      });
+      if (
+        si.orbitYaw !== interaction.orbitYaw ||
+        si.orbitPitch !== interaction.orbitPitch ||
+        si.zoomScale !== interaction.zoomScale ||
+        si.panX !== interaction.panX ||
+        si.panZ !== interaction.panZ
+      ) {
+        invalidate?.();
+      }
+    }
+
     pos.set(f.px, f.py, f.pz);
     // Nenhum modo manual coloca a lente abaixo do gramado, mesmo após o shake.
     pos.y = Math.max(2.1, pos.y);
@@ -214,9 +428,20 @@ export function Rig({
     if (hardCut) {
       camera.position.copy(pos);
       smoothLook.copy(look);
+      si.settling = false;
     } else {
       easing.damp3(camera.position, pos, base, dt);
       easing.damp3(smoothLook, look, s.cut > 0 ? 0.16 : 0.3, dt);
+      if (si.settling) {
+        if (
+          camera.position.distanceToSquared(pos) > 1e-4 ||
+          smoothLook.distanceToSquared(look) > 1e-4
+        ) {
+          invalidate?.();
+        } else if (atRest) {
+          si.settling = false;
+        }
+      }
     }
     camera.lookAt(smoothLook);
 
@@ -227,7 +452,7 @@ export function Rig({
         cam.fov = hardCut ? wantFov : cam.fov + (wantFov - cam.fov) * (1 - Math.exp(-dt * 3.2));
         cam.updateProjectionMatrix();
       }
-      if (mode === "director" && pulse <= 0.05) {
+      if (mode === "director" && pulse <= 0.05 && interactionUntouched) {
         // At 8×, a clearance or authoritative ball update can outrun the
         // editorial spring. Keep manual views and active goal coverage intact.
         cameraSpace

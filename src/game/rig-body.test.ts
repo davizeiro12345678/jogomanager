@@ -408,4 +408,36 @@ describe("rig body", () => {
       }
     }
   });
+
+  it("keeps torso shoulder slope below the top collar band UV and tucked inside short sleeves", () => {
+    for (const id of ["rig-shoulder-lean", "rig-shoulder-strong", "rig-shoulder-tall"]) {
+      const base = lookFor(id, "MF", false);
+      const look = { ...base, sleeves: "short" as const };
+      const P = proportionsFor(look);
+      const ctx = context({ look, P, segs: matchRigSegments("alta", false, true) });
+      const body = buildRigBody(ctx);
+      const shirt = body.spine[0]!;
+      const sleeve = body.armL.find((part) => part.material === ctx.mats.jerseyPlain);
+      expect(sleeve).toBeDefined();
+      sleeve!.geometry.computeBoundingBox();
+      const pos = shirt.geometry.getAttribute("position");
+      const uv = shirt.geometry.getAttribute("uv");
+      const shoulderY = P.spineLen + P.chestLen * 0.87;
+      for (let i = 0; i < pos.count; i++) {
+        const y = pos.getY(i);
+        // Shoulder slope below the cervical collar opening must stay out of the
+        // painted top collar trim (v >= 0.957 in kits.ts) so shoulders never turn white.
+        if (y <= shoulderY + 0.004) {
+          expect(uv.getY(i)).toBeLessThan(0.95);
+        }
+        // Lateral shoulder torso vertices stay medial of the outer sleeve cap envelope.
+        if (y >= P.spineLen + P.chestLen * 0.72 && y <= P.spineLen + P.chestLen * 0.9) {
+          expect(Math.abs(pos.getX(i))).toBeLessThan(
+            P.shoulderW * 0.52 + sleeve!.geometry.boundingBox!.max.x,
+          );
+        }
+      }
+      body.all.forEach((mesh) => mesh.geometry.dispose());
+    }
+  });
 });

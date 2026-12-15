@@ -11,6 +11,7 @@ import type { SimView } from "@/game/sim";
 import { goalPresentationFor, type GoalFocusRef } from "@/game/goal-choreography";
 import { gkKitFor, type Kit } from "@/game/kits";
 import { reportSilent } from "@/lib/silent-errors";
+import { hasPendingStaticBatches } from "../stadium/static-batch-context";
 import { LowPlayers } from "./LowPlayers";
 import { createMatchRigPool } from "@/game/match-rig-pool";
 
@@ -82,12 +83,17 @@ export function MatchPlayers({
     };
   }, [rigPool, poolLifecycle]);
   // Do not fetch the articulated geometry, skinning, IK, textures and clips
-  // until the match camera has actually selected its first visible hero.
+  // until a tier with hero budget mounts in a non-wide camera mode.
   const [DetailedRig, setDetailedRig] = useState<
     (typeof import("./PlayerRig"))["PlayerRig"] | null
   >(null);
+  const wideCamera = mode === "tactical" || mode === "skycam" || mode === "fan";
+  const heroesEnabled =
+    quality !== "baixa" &&
+    !wideCamera &&
+    (replay ? budget.replayHeroPlayers : budget.heroPlayers) > 0;
   useEffect(() => {
-    if (quality === "baixa" || near.size === 0 || DetailedRig) return;
+    if ((!heroesEnabled && near.size === 0) || quality === "baixa" || DetailedRig) return;
     let mounted = true;
     void import("./PlayerRig")
       .then(({ PlayerRig }) => {
@@ -100,7 +106,7 @@ export function MatchPlayers({
     return () => {
       mounted = false;
     };
-  }, [DetailedRig, near.size, quality]);
+  }, [DetailedRig, heroesEnabled, near.size, quality]);
 
   const legacyTopology = useMemo(
     () =>
@@ -138,37 +144,41 @@ export function MatchPlayers({
       firstDraw.current = true;
       return;
     }
-    // ---- orçamento medido: quantos heróis cabem no que sobrou
-    drawTimer.current += dt;
-    if (drawTimer.current >= 1.5) {
-      drawTimer.current = 0;
-      const base = quality === "baixa" ? 0 : replay ? budget.replayHeroPlayers : budget.heroPlayers;
-      if (base > 0) {
-        const maxDraws = budget.maxDrawCalls;
-        // Renderer counters can be reset by post-processing or FrameProbe.
-        // Measure actual non-player surfaces instead of treating zero as headroom.
-        const shadowsActive =
-          (gl as { shadowMap?: { enabled?: boolean } } | undefined)?.shadowMap?.enabled ??
-          quality === "alta";
-        const otherDraws = countNonHeroDraws(scene, shadowsActive);
-        // A detailed rig is optional; its athlete remains in LowPlayers when
-        // there is no room. A forced minimum defeated the measured ceiling.
-        const wanted = allocateHeroes(maxDraws, otherDraws, base).count;
-        if (wanted < heroLimit) {
-          headroom.current = 0;
-          setHeroLimit(wanted);
-        } else if (wanted > heroLimit) {
-          headroom.current += 1;
-          if (headroom.current >= 3) {
+    // Wait until staggered StaticBatch commits settle before probing headroom,
+    // otherwise unbatched stadium/crowd meshes look over-budget and demote heroes.
+    if (!hasPendingStaticBatches()) {
+      drawTimer.current += dt;
+      if (drawTimer.current >= 1.5) {
+        drawTimer.current = 0;
+        const base =
+          quality === "baixa" ? 0 : replay ? budget.replayHeroPlayers : budget.heroPlayers;
+        if (base > 0) {
+          const maxDraws = budget.maxDrawCalls;
+          // Renderer counters can be reset by post-processing or FrameProbe.
+          // Measure actual non-player surfaces instead of treating zero as headroom.
+          const shadowsActive =
+            (gl as { shadowMap?: { enabled?: boolean } } | undefined)?.shadowMap?.enabled ??
+            quality === "alta";
+          const otherDraws = countNonHeroDraws(scene, shadowsActive);
+          // A detailed rig is optional; its athlete remains in LowPlayers when
+          // there is no room. A forced minimum defeated the measured ceiling.
+          const wanted = allocateHeroes(maxDraws, otherDraws, base).count;
+          if (wanted < heroLimit) {
             headroom.current = 0;
-            setHeroLimit(Math.min(wanted, base));
+            setHeroLimit(wanted);
+          } else if (wanted > heroLimit) {
+            headroom.current += 1;
+            if (headroom.current >= 3) {
+              headroom.current = 0;
+              setHeroLimit(Math.min(wanted, base));
+            }
+          } else {
+            headroom.current = 0;
           }
-        } else {
+        } else if (heroLimit !== 0) {
           headroom.current = 0;
+          setHeroLimit(0);
         }
-      } else if (heroLimit !== 0) {
-        headroom.current = 0;
-        setHeroLimit(0);
       }
     }
 

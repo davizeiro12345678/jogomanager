@@ -19,6 +19,10 @@
 .match-interface .match-scoreboard[data-goal="true"] {
   border-color: var(--primary);
 }
+.match-interface .match-scoreboard[data-danger="true"] {
+  border-color: #f59e0b;
+  box-shadow: 0 5px 22px #f59e0b33;
+}
 .match-score-line {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto;

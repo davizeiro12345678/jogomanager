@@ -25,12 +25,12 @@ export type PostPreset = {
 
 const BASE: Record<PostMoment, PostPreset> = {
   match: {
-    bloom: 0.14,
-    bloomThreshold: 1.04,
-    saturation: 0.045,
+    bloom: 0.16,
+    bloomThreshold: 1.02,
+    saturation: 0.055,
     hue: 0,
     brightness: 0.008,
-    contrast: 0.055,
+    contrast: 0.062,
     vignette: 0.22,
     grain: 0.008,
     aberration: 0.0002,
@@ -66,18 +66,18 @@ const BASE: Record<PostMoment, PostPreset> = {
 const TIME_TINT: Record<PostTime, Partial<PostPreset>> = {
   dia: { saturation: 0.01, brightness: 0.008, contrast: 0.008 },
   entardecer: {
-    saturation: 0.065,
+    saturation: 0.075,
     hue: 0.012,
-    contrast: 0.028,
-    bloom: 0.035,
-    bloomThreshold: 0.98,
+    contrast: 0.032,
+    bloom: 0.045,
+    bloomThreshold: 0.97,
   },
   noite: {
     saturation: -0.005,
     brightness: -0.016,
-    contrast: 0.068,
-    bloom: 0.085,
-    bloomThreshold: 1.0,
+    contrast: 0.074,
+    bloom: 0.095,
+    bloomThreshold: 0.99,
   },
 };
 

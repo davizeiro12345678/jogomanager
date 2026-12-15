@@ -374,19 +374,23 @@ export function Pitch({
   const apronMat = useMemo(() => {
     const mat = new THREE.MeshStandardMaterial({
       vertexColors: true,
-      roughness: 0.92 - wet * 0.14,
+      roughness: 0.92 - wet * 0.24,
       color: night ? "#667b8d" : "#ffffff",
     });
     if (webgl2) {
       const halfFieldX = (FIELD_X + 5).toFixed(2);
       const halfFieldZ = (FIELD_Z + 5).toFixed(2);
-      mat.customProgramCacheKey = () => "stadium-apron-track-v1";
+      mat.customProgramCacheKey = () => "stadium-apron-track-v2";
       mat.onBeforeCompile = (shader) => {
+        shader.uniforms["uWetApron"] = { value: wet };
         shader.vertexShader = shader.vertexShader
           .replace("#include <common>", "#include <common>\nvarying vec2 vApronXZ;")
           .replace("#include <begin_vertex>", "#include <begin_vertex>\nvApronXZ = position.xy;");
         shader.fragmentShader = shader.fragmentShader
-          .replace("#include <common>", "#include <common>\nvarying vec2 vApronXZ;")
+          .replace(
+            "#include <common>",
+            "#include <common>\nvarying vec2 vApronXZ;\nuniform float uWetApron;",
+          )
           .replace(
             "#include <map_fragment>",
             `#include <map_fragment>
@@ -407,7 +411,17 @@ export function Pitch({
             diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.42, 0.48, 0.52), trackLines * 0.42);
             // Fine rubber/concrete grain prevents flat grey slab appearance behind goals.
             float grain = sin(vApronXZ.x * 4.3 + sin(vApronXZ.y * 3.1)) * cos(vApronXZ.y * 4.7 - vApronXZ.x * 2.3);
-            diffuseColor.rgb *= 0.94 + grain * 0.06;`,
+            diffuseColor.rgb *= (0.94 + grain * 0.06) * mix(1.0, 0.86, uWetApron);`,
+          )
+          .replace(
+            "#include <opaque_fragment>",
+            `if (uWetApron > 0.35) {
+              vec3 apronV = normalize(cameraPosition - vec3(vApronXZ.x, 0.0, vApronXZ.y));
+              float apronFres = pow(1.0 - max(apronV.y, 0.06), 3.6);
+              float apronPuddle = 0.35 + 0.65 * smoothstep(-0.2, 0.6, sin(vApronXZ.x * 0.22) * cos(vApronXZ.y * 0.27));
+              outgoingLight += vec3(0.68, 0.78, 0.9) * apronFres * apronPuddle * uWetApron * 0.055;
+            }
+            #include <opaque_fragment>`,
           );
       };
     }

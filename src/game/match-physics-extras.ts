@@ -375,3 +375,157 @@ export function sweptPlayableBallContact(
   );
   return hit ? enter + (exit - enter) * hit.fraction : null;
 }
+
+export interface ShotKinematicsInput {
+  technique: ShotTechnique;
+  distGoal: number;
+  shooterZ: number;
+  attackDir: 1 | -1;
+  targetH: number;
+  basePower: number;
+  spinNoise: number;
+}
+
+/**
+ * Revision 9 shot ballistics: driven long strikes dip under the bar, placed
+ * curlers bend inward from wide angles, and chips preserve clean parabolic arc.
+ */
+export function refinedShotKinematics(input: ShotKinematicsInput): {
+  power: number;
+  vy: number;
+  spin: number;
+} {
+  const profile = shotProfile(input.technique);
+  const dist = clamp(input.distGoal, 1, 80);
+  const shooterZ = clamp(input.shooterZ, -40, 40);
+  const dir: 1 | -1 = input.attackDir === -1 ? -1 : 1;
+  const targetH = clamp(input.targetH, 0.2, 6);
+  const basePower = clamp(input.basePower, 8, 42);
+  const spinNoise = clamp(input.spinNoise, -0.5, 0.5);
+
+  let power = basePower;
+  let dipBias = 0;
+  let spinBias = 0;
+
+  if (input.technique === "shotPower" && dist > 18) {
+    power = clamp(basePower * 1.04, 8, 42);
+    dipBias = -0.26 * clamp((dist - 18) / 14, 0, 1);
+  } else if (input.technique === "shotPlaced") {
+    const angleWeight = clamp(Math.abs(shooterZ) / 14, 0.25, 1);
+    const curlSign = shooterZ >= 0 ? -1 : 1;
+    // Home attacks +x (clockwise/left curl is +z/-z via (-vz, vx) Magnus);
+    // mirror with attackDir so wide curlers bend inward toward the far post.
+    spinBias = curlSign * dir * 1.45 * angleWeight;
+    dipBias = 0.08;
+  } else if (input.technique === "volley") {
+    power = clamp(basePower * 1.02, 8, 42);
+    dipBias = -0.18;
+  }
+
+  const flight = Math.max(0.15, dist / power);
+  const vy = clamp((targetH - 0.25) / flight + 4.905 * flight + dipBias, -2, 24);
+  const baseSpin = spinNoise * (dist > 20 ? 7 : 3) * profile.spin;
+  const spin = clamp(baseSpin + spinBias * profile.spin, -10, 10);
+  return { power, vy, spin };
+}
+
+/**
+ * Revision 9 turf bounce coupling: wet grass skips low driven balls forward,
+ * while dry heat slows skid slightly with a livelier vertical rebound.
+ */
+export function turfBounceResponse(
+  vx: number,
+  vz: number,
+  vy: number,
+  weather: WeatherKind,
+  baseBounce: number,
+  baseSkid: number,
+): { vx: number; vz: number; vy: number } {
+  const safeVx = clamp(vx, -45, 45);
+  const safeVz = clamp(vz, -45, 45);
+  const safeVy = clamp(vy, -30, 30);
+  if (safeVy >= -0.6) return { vx: safeVx, vz: safeVz, vy: 0 };
+
+  const bounce = clamp(baseBounce, 0.1, 0.9);
+  const skid = clamp(baseSkid, 0.4, 0.99);
+  const planar = Math.hypot(safeVx, safeVz);
+
+  if (weather === "rain") {
+    const lowFastSkip = -safeVy < 4.5 && planar > 8;
+    const effSkid = lowFastSkip ? clamp(skid + 0.04, 0.4, 0.97) : skid;
+    const effBounce = lowFastSkip ? bounce * 0.86 : bounce;
+    return {
+      vx: safeVx * effSkid,
+      vz: safeVz * effSkid,
+      vy: -safeVy * effBounce,
+    };
+  }
+  if (weather === "heat") {
+    const effSkid = clamp(skid - 0.03, 0.6, 0.9);
+    const effBounce = clamp(bounce + 0.04, 0.1, 0.72);
+    return {
+      vx: safeVx * effSkid,
+      vz: safeVz * effSkid,
+      vy: -safeVy * effBounce,
+    };
+  }
+  return {
+    vx: safeVx * skid,
+    vz: safeVz * skid,
+    vy: -safeVy * bounce,
+  };
+}
+
+/** Weather-coupled ground-pass arrival speed so wet passes don't race into touch. */
+export function wetPassArrivalSpeed(weather: WeatherKind, distance: number): number {
+  const d = clamp(distance, 0, 35);
+  if (weather === "rain") return 5.1 + d * 0.03;
+  if (weather === "heat") return 6.4 + d * 0.025;
+  return 6;
+}
+
+export interface ParryReboundInput {
+  crossingZ: number;
+  gkZ: number;
+  attackDir: 1 | -1;
+  shotSpeed: number;
+  gkDefending: number;
+  gkPhysical: number;
+  angleNoise: number;
+  speedNoise: number;
+  bounceNoise: number;
+}
+
+/**
+ * Revision 9 keeper parry: skilled keepers push saves wide away from the
+ * six-yard danger zone rather than back down the central corridor.
+ */
+export function parryReboundVector(input: ParryReboundInput): {
+  vx: number;
+  vz: number;
+  vy: number;
+} {
+  const dir: 1 | -1 = input.attackDir === -1 ? -1 : 1;
+  const crossingZ = clamp(input.crossingZ, -12, 12);
+  const gkZ = clamp(input.gkZ, -12, 12);
+  const lateralOffset = crossingZ - gkZ;
+  const angleNoise = clamp(input.angleNoise, -0.5, 0.5);
+  const speedNoise = clamp(input.speedNoise, 0, 1);
+  const bounceNoise = clamp(input.bounceNoise, 0, 1);
+  const sideSign =
+    Math.abs(lateralOffset) > 0.05
+      ? Math.sign(lateralOffset)
+      : Math.abs(crossingZ) > 0.05
+        ? Math.sign(crossingZ)
+        : angleNoise >= 0
+          ? 1
+          : -1;
+  const skill = clamp(input.gkDefending, 35, 99) / 100;
+  const angle = clamp(0.52 + skill * 0.42 + angleNoise * 0.45, 0.2, 1.18);
+  const speed = parryReboundSpeed(6 + speedNoise * 7, input.shotSpeed, input.gkPhysical);
+  return {
+    vx: -dir * Math.cos(angle) * speed,
+    vz: sideSign * Math.sin(angle) * speed,
+    vy: 1.6 + bounceNoise * 1.9,
+  };
+}

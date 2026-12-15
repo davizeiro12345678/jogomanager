@@ -17,8 +17,8 @@ function lowSleeve(radial: number): THREE.BufferGeometry {
   // contour. The inset top enters the deltoid; the cuff stays open.
   return anatomicalSection(
     [
-      { y: -0.5, width: 0.48, depth: 0.45, centerDepth: 0.03 },
-      { y: 0.5, width: 0.38, depth: 0.4, centerDepth: -0.035 },
+      { y: -0.5, width: 0.48, depth: 0.46, centerDepth: 0.02 },
+      { y: 0.5, width: 0.43, depth: 0.44, centerDepth: -0.035 },
     ],
     radial,
     1,
@@ -55,7 +55,7 @@ export function createLowPlayerGeometries(compact = false): Record<string, THREE
             { y: -0.5, width: 0.385, depth: 0.37, centerDepth: 0.015 },
             { y: -0.15, width: 0.415, depth: 0.443, centerDepth: -0.02 },
             { y: 0.22, width: 0.475, depth: 0.5, centerDepth: -0.025 },
-            { y: 0.38, width: 0.5, depth: 0.427, centerDepth: -0.024 },
+            { y: 0.38, width: 0.465, depth: 0.405, centerDepth: -0.024 },
             { y: 0.5, width: 0.235, depth: 0.25 },
           ],
           compact ? 8 : 10,

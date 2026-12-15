@@ -308,14 +308,14 @@ export function CrowdLod({
               `#include <begin_vertex>
               float phase = instanceMatrix[3].x * 0.71 + instanceMatrix[3].z * 0.37;
               ${tier < 2 ? "transformed = crowdArticulate(transformed, false);" : ""}
-              transformed.x += sin(crowdTime * 1.7 + phase) * 0.035 * max(0.0, position.y + 0.6);
-              transformed.z += sin(crowdTime * 5.2 + phase) * crowdAgitation * 0.05 * max(0.0, position.y + 0.6);
-              transformed.y += abs(sin(crowdTime * (5.8 + crowdStyle.x) + phase)) * crowdPulse * 0.24;
+              transformed.x += sin(crowdTime * 1.85 + phase) * 0.042 * max(0.0, position.y + 0.6);
+              transformed.z += sin(crowdTime * 5.4 + phase) * crowdAgitation * 0.058 * max(0.0, position.y + 0.6);
+              transformed.y += abs(sin(crowdTime * (6.0 + crowdStyle.x) + phase)) * crowdPulse * 0.28;
               // ola mexicana: corcova que viaja ao redor do anel (uma volta a
               // cada ~28 s); sutil no jogo corrido, erupção quando sai o gol
               float ang = atan(instanceMatrix[3].z, instanceMatrix[3].x);
               float dw = abs(mod(ang - crowdWave + 3.14159265, 6.2831853) - 3.14159265);
-              transformed.y += exp(-dw * dw * 5.0) * (0.1 + crowdPulse * 0.6);`,
+              transformed.y += exp(-dw * dw * 5.0) * (0.12 + crowdPulse * 0.72);`,
             );
           if (tier === 2) {
             shader.vertexShader = injectCrowdCardAtlasUv(shader.vertexShader)
@@ -342,9 +342,9 @@ export function CrowdLod({
                 float phoneSeat = step(0.93, fract(sin(crowdSeatPhase * 31.7) * 43758.5453));
                 float phone = 1.0 - smoothstep(0.012, 0.045, length(crowdLocalUv - vec2(0.7, 0.57)));
                 float twinkle = pow(max(0.0, sin(crowdTime * 1.3 + crowdSeatPhase)), 12.0);
-                outgoingLight += crowdNight * phoneSeat * phone * twinkle * vec3(0.3, 0.4, 0.55);
+                outgoingLight += crowdNight * phoneSeat * phone * twinkle * vec3(0.36, 0.48, 0.66);
                 float rim = smoothstep(0.88, 0.99, crowdLocalUv.y) * crowdUpperRim;
-                outgoingLight += crowdNight * rim * vec3(0.025, 0.04, 0.065);
+                outgoingLight += crowdNight * rim * vec3(0.032, 0.05, 0.08);
                 #include <opaque_fragment>`,
               );
           }

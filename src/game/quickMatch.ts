@@ -26,7 +26,7 @@ export function buildTeamSetup(
   formation: FormationKey = "4-3-3",
   mentality = 2,
   pressing = 1,
-  opts?: { cpu?: boolean; morale?: number; tacticalAiRevision?: 2 | 3 },
+  opts?: { cpu?: boolean; morale?: number; tacticalAiRevision?: 2 | 3 | 4 },
 ): TeamSetup {
   const club = safeClub(clubId);
   const namedSquad = NAMED_SQUADS[clubId];

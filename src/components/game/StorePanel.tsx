@@ -24,7 +24,7 @@ import {
   Palette,
 } from "lucide-react";
 
-import { supabase } from "@/integrations/supabase/client";
+import { getConfiguredSupabaseClient } from "@/integrations/supabase/client";
 import { useAuthUserId } from "@/hooks/useAuthUserId";
 import { getCheckoutAvailability } from "@/lib/payments-status.functions";
 import { getStripeEnvironment } from "@/lib/stripe";
@@ -154,8 +154,9 @@ export function StorePanel({ next = "/loja", columns = 2 }: { next?: string; col
     queryKey: ["user_wallet", userId],
     enabled: signedIn === true,
     queryFn: async () => {
-      if (!userId) return null;
-      const { data, error } = await supabase
+      const client = getConfiguredSupabaseClient();
+      if (!userId || !client) return null;
+      const { data, error } = await client
         .from("user_wallet")
         .select(
           "coins, season_pass, season_pass_until, scout_reports, training_boosts, injury_treatments, opponent_reports, unlocked_themes",

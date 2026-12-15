@@ -152,7 +152,7 @@ function RainSplashes({ count, fixtureKey }: { count: number; fixtureKey: string
           float ring = smoothstep(0.16, 0.0, abs(r - ringPos));
           float crown = smoothstep(0.26, 0.0, r) * (1.0 - smoothstep(0.0, 0.32, vLife));
           float fade = sin(vLife * 3.14159265) * (1.0 - vLife * 0.55);
-          float alpha = (ring * 0.38 + crown * 0.52) * fade * vInside * 0.16;
+          float alpha = (ring * 0.42 + crown * 0.58) * fade * vInside * 0.22;
           if (alpha < 0.008) discard;
           gl_FragColor = vec4(uColor, alpha);
         }
@@ -198,9 +198,9 @@ function GpuWeather({ rain, windX, windZ, count, fixtureKey }: WeatherLayerProps
     const time = { value: 0 };
     const airflow = { value: new THREE.Vector2() };
     const material = new THREE.MeshBasicMaterial({
-      color: rain ? "#cfe6ff" : "#ffffff",
+      color: rain ? "#d8ecff" : "#ffffff",
       transparent: true,
-      opacity: rain ? 0.32 : 0.8,
+      opacity: rain ? 0.38 : 0.82,
       depthWrite: false,
     });
     material.customProgramCacheKey = () => (rain ? "stadium-rain-v3" : "stadium-snow-v1");
@@ -252,8 +252,8 @@ function GpuWeather({ rain, windX, windZ, count, fixtureKey }: WeatherLayerProps
             float streakY = sin(clamp(vRainUv.y, 0.0, 1.0) * 3.14159265);
             float streakX = 1.0 - smoothstep(0.15, 0.5, abs(vRainUv.x - 0.5));
             diffuseColor.a *= streakY * streakY * streakX;
-            diffuseColor.rgb *= 1.0 + vRainGlint * 1.12;
-            diffuseColor.a *= 0.80 + vRainGlint * 0.92;`,
+            diffuseColor.rgb *= 1.0 + vRainGlint * 1.35;
+            diffuseColor.a *= 0.86 + vRainGlint * 0.98;`,
           );
       }
     };

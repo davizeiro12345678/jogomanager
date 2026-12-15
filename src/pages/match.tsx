@@ -1,5 +1,4 @@
 import "@/components/game/match-interface.css";
-import { playGoalAnthem } from "@/game/goal-anthem";
 
 import { Link, useNavigate } from "@tanstack/react-router";
 
@@ -298,6 +297,13 @@ function LiveMatch({
     setBroadcastPreferences({ camera: next, directorAuto: next === "director" });
   }, []);
 
+  useEffect(
+    () => () => {
+      void import("@/game/camera-interaction").then((m) => m.resetCameraInteraction());
+    },
+    [],
+  );
+
   const chooseQuality = useCallback((preference: QualityPref) => {
     qualityTouched.current = preference !== "auto";
     if (preference === "auto") {
@@ -440,7 +446,8 @@ function LiveMatch({
             ? "pressure"
             : "routine";
       if (ev === "goal" && importance !== "routine" && (e.side === "home" || e.side === "away")) {
-        playGoalAnthem((e.side === "home" ? sim.home : sim.away).clubId);
+        const clubId = (e.side === "home" ? sim.home : sim.away).clubId;
+        void import("@/game/goal-anthem").then((m) => m.playGoalAnthem(clubId));
       }
       n.speak(ev, team, {
         minute: e.minute,
@@ -832,6 +839,7 @@ function LiveMatch({
           deviceQuality={quality}
           onCameraChange={chooseCamera}
           onQualityPreferenceChange={chooseQuality}
+          sim={sim}
           className="match-camera-control"
         />
         <div className="match-transport-secondary">
