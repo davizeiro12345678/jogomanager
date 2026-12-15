@@ -71,7 +71,8 @@ export const narrateEvent = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((input: unknown) => NarrateInput.parse(input))
   .handler(async ({ data }): Promise<NarrateResult> => {
-    const apiKey = process.env["ELEVENLABS_API_KEY"];
+    const { getServerEnv } = await import("@/lib/cloudflare-env.server");
+    const apiKey = getServerEnv("ELEVENLABS_API_KEY");
     if (!apiKey) return { ok: false, reason: "unavailable" };
 
     // Teto mensal de voz: sem saldo, o jogo cai na narração local.
@@ -118,7 +119,7 @@ export const narrateEvent = createServerFn({ method: "POST" })
       text,
       format: "mp3_44100_128",
       language: lang,
-      models: narrationModels("match"),
+      models: narrationModels("match", getServerEnv),
       voiceSettings: settings,
       ...((hype || decisive) && role === "narrator" ? { delivery: "excited" as const } : {}),
     });
@@ -148,9 +149,12 @@ const ALLOWED_TTS_MODELS = new Set<TtsModel>([
 ]);
 
 /** Models are server-configurable; never accept an arbitrary model ID. */
-function narrationModels(profile: NarrationProfile): TtsModel[] {
-  const configured = (process.env[TTS_MODEL_ENV_BY_PROFILE[profile]]?.trim() ||
-    process.env["ELEVENLABS_TTS_MODEL"]?.trim()) as TtsModel | undefined;
+function narrationModels(
+  profile: NarrationProfile,
+  getEnv: (key: string) => string | undefined,
+): TtsModel[] {
+  const configured = (getEnv(TTS_MODEL_ENV_BY_PROFILE[profile])?.trim() ||
+    getEnv("ELEVENLABS_TTS_MODEL")?.trim()) as TtsModel | undefined;
   const preferred =
     configured && ALLOWED_TTS_MODELS.has(configured)
       ? configured
@@ -236,6 +240,7 @@ async function synthesizeWith(opts: SynthOpts): Promise<string | null> {
           };
       const res = await fetch(endpoint, {
         method: "POST",
+        redirect: "manual",
         headers: { "xi-api-key": opts.apiKey, "Content-Type": "application/json" },
         body: JSON.stringify(requestBody),
         signal: AbortSignal.timeout(Math.min(5_000, remaining)),
@@ -263,7 +268,8 @@ export const narrateScene = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((input: unknown) => SceneNarrateInput.parse(input))
   .handler(async ({ data }): Promise<NarrateResult> => {
-    const apiKey = process.env["ELEVENLABS_API_KEY"];
+    const { getServerEnv } = await import("@/lib/cloudflare-env.server");
+    const apiKey = getServerEnv("ELEVENLABS_API_KEY");
     const scene = Object.hasOwn(CUTSCENES, data.scene) ? CUTSCENES[data.scene] : undefined;
     const current = scene?.lines[data.line];
     const text = current?.text;
@@ -285,7 +291,7 @@ export const narrateScene = createServerFn({ method: "POST" })
       text,
       format: "mp3_44100_128",
       language: "pt",
-      models: narrationModels("scene"),
+      models: narrationModels("scene", getServerEnv),
       continuity: {
         ...(previousText ? { previousText } : {}),
         ...(nextText ? { nextText } : {}),
@@ -333,7 +339,8 @@ export const narratePrematch = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((input: unknown) => PrematchNarrateInput.parse(input))
   .handler(async ({ data }): Promise<NarrateResult> => {
-    const apiKey = process.env["ELEVENLABS_API_KEY"];
+    const { getServerEnv } = await import("@/lib/cloudflare-env.server");
+    const apiKey = getServerEnv("ELEVENLABS_API_KEY");
     const { CLUBS } = await import("@/game/data/leagues");
     const home = Object.hasOwn(CLUBS, data.home) ? CLUBS[data.home] : undefined;
     const away = Object.hasOwn(CLUBS, data.away) ? CLUBS[data.away] : undefined;
@@ -346,7 +353,7 @@ export const narratePrematch = createServerFn({ method: "POST" })
       text: prematchIntroText(safeTeam(home.name), safeTeam(away.name), data.round),
       format: "mp3_44100_128",
       language: "pt",
-      models: narrationModels("scene"),
+      models: narrationModels("scene", getServerEnv),
       continuity: {},
       voiceSettings: {
         stability: 0.4,

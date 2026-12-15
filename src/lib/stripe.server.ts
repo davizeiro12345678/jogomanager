@@ -1,10 +1,7 @@
 import Stripe from "stripe";
+import { getServerEnv, requireServerEnv } from "./cloudflare-env.server";
 
-const getEnv = (key: string): string => {
-  const value = process.env[key];
-  if (!value) throw new Error(`${key} is not configured`);
-  return value;
-};
+const getEnv = (key: string, request?: Request): string => requireServerEnv(key, request);
 
 export type StripeEnv = "sandbox" | "live";
 
@@ -67,24 +64,30 @@ export function resolveConfiguredStripeEnvironment(
  * A caller must never be allowed to provide this value in a browser payload or
  * make a webhook query string authoritative.
  */
-export function getConfiguredStripeEnvironment(): StripeEnv {
+export function getConfiguredStripeEnvironment(request?: Request): StripeEnv {
   // The preview build ships the test publishable key; let that key decide so
   // the preview runs in sandbox instead of rejecting the live deployment flag.
   const isPreviewBuild = import.meta.env.DEV;
   return resolveConfiguredStripeEnvironment({
-    deploymentEnvironment: isPreviewBuild ? undefined : process.env["PAYMENTS_ENVIRONMENT"],
+    deploymentEnvironment: isPreviewBuild
+      ? undefined
+      : getServerEnv("PAYMENTS_ENVIRONMENT", request),
     clientToken:
-      process.env["VITE_PAYMENTS_CLIENT_TOKEN"] ?? import.meta.env["VITE_PAYMENTS_CLIENT_TOKEN"],
-    liveApiKeyConfigured: !isPreviewBuild && Boolean(process.env["STRIPE_LIVE_API_KEY"]?.trim()),
+      getServerEnv("VITE_PAYMENTS_CLIENT_TOKEN", request) ??
+      import.meta.env["VITE_PAYMENTS_CLIENT_TOKEN"],
+    liveApiKeyConfigured:
+      !isPreviewBuild && Boolean(getServerEnv("STRIPE_LIVE_API_KEY", request)?.trim()),
   });
 }
 
-export function getConnectionApiKey(env: StripeEnv): string {
-  return env === "sandbox" ? getEnv("STRIPE_SANDBOX_API_KEY") : getEnv("STRIPE_LIVE_API_KEY");
+export function getConnectionApiKey(env: StripeEnv, request?: Request): string {
+  return env === "sandbox"
+    ? getEnv("STRIPE_SANDBOX_API_KEY", request)
+    : getEnv("STRIPE_LIVE_API_KEY", request);
 }
 
-export function createStripeClient(env: StripeEnv): Stripe {
-  const connectionApiKey = getConnectionApiKey(env);
+export function createStripeClient(env: StripeEnv, request?: Request): Stripe {
+  const connectionApiKey = getConnectionApiKey(env, request);
   // Native Stripe keys work directly on Cloudflare. Connector tokens retain
   // the existing Lovable gateway flow for deployments that still use it.
   if (/^(?:sk|rk)_(?:test|live)_/.test(connectionApiKey)) {
@@ -93,10 +96,12 @@ export function createStripeClient(env: StripeEnv): Stripe {
       throw new Error("A chave privada Stripe não corresponde ao ambiente configurado.");
     return new Stripe(connectionApiKey, {
       apiVersion: "2026-11-18.endive",
-      httpClient: Stripe.createFetchHttpClient(),
+      httpClient: Stripe.createFetchHttpClient((input, init) =>
+        fetch(input, { ...init, redirect: "manual" }),
+      ),
     });
   }
-  const lovableApiKey = getEnv("LOVABLE_API_KEY");
+  const lovableApiKey = getEnv("LOVABLE_API_KEY", request);
 
   return new Stripe(connectionApiKey, {
     apiVersion: "2026-11-18.endive",
@@ -105,6 +110,7 @@ export function createStripeClient(env: StripeEnv): Stripe {
       const gatewayUrl = stripeUrl.replace("https://api.stripe.com", GATEWAY_STRIPE_BASE);
       return fetch(gatewayUrl, {
         ...init,
+        redirect: "manual",
         headers: {
           ...Object.fromEntries(
             new Headers(
@@ -182,8 +188,8 @@ export async function verifyWebhook(req: Request, env: StripeEnv): Promise<Strip
   }
   const secret =
     env === "sandbox"
-      ? getEnv("PAYMENTS_SANDBOX_WEBHOOK_SECRET")
-      : getEnv("PAYMENTS_LIVE_WEBHOOK_SECRET");
+      ? getEnv("PAYMENTS_SANDBOX_WEBHOOK_SECRET", req)
+      : getEnv("PAYMENTS_LIVE_WEBHOOK_SECRET", req);
 
   if (!signature || !body) {
     throw new Error("Missing signature or body");

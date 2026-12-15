@@ -69,8 +69,13 @@ function isUnclaimedGuestSubscription(subscription: StripeSubscriptionEvent): bo
  * sessão com `line_items` expandido. Sem isso o jogo não descobre qual pacote
  * foi pago e a entrega falha em silêncio.
  */
-async function resolvePurchase(sessionId: string, expectedUserId: string, env: StripeEnv) {
-  const stripe = createStripeClient(env);
+async function resolvePurchase(
+  sessionId: string,
+  expectedUserId: string,
+  env: StripeEnv,
+  request?: Request,
+) {
+  const stripe = createStripeClient(env, request);
   const full = await stripe.checkout.sessions.retrieve(sessionId, {
     expand: ["line_items.data.price"],
   });
@@ -113,13 +118,19 @@ async function resolvePurchase(sessionId: string, expectedUserId: string, env: S
   return { productKey, amount, paidAmount, snapshot: offer.snapshot, session: full };
 }
 
-async function fulfillSession(sessionId: string, userId: string, env: StripeEnv) {
+async function fulfillSession(
+  sessionId: string,
+  userId: string,
+  env: StripeEnv,
+  request?: Request,
+) {
   // Already delivered legacy sessions need no catalog reconstruction.
   if (await isPurchaseDelivered(userId, sessionId)) return;
   const { productKey, amount, paidAmount, session, snapshot } = await resolvePurchase(
     sessionId,
     userId,
     env,
+    request,
   );
   if (
     session.metadata?.["userId"] !== userId ||
@@ -150,20 +161,26 @@ function getInvoiceSubscriptionId(invoice: Stripe.Invoice): string | null {
   return id || null;
 }
 
-async function reconcileSubscription(subscriptionId: string, env: StripeEnv): Promise<void> {
-  const subscription = await createStripeClient(env).subscriptions.retrieve(subscriptionId);
+async function reconcileSubscription(
+  subscriptionId: string,
+  env: StripeEnv,
+  request?: Request,
+): Promise<void> {
+  const subscription = await createStripeClient(env, request).subscriptions.retrieve(
+    subscriptionId,
+  );
   // Until a guest claims the purchase there is no account wallet to update.
   if (!isUnclaimedGuestSubscription(subscription)) {
     await syncSubscription(subscription, env);
   }
 }
 
-async function handleWebhook(event: Stripe.Event, env: StripeEnv) {
+async function handleWebhook(event: Stripe.Event, env: StripeEnv, request?: Request) {
   switch (event.type) {
     case "customer.subscription.created":
     case "customer.subscription.updated":
     case "customer.subscription.deleted": {
-      await reconcileSubscription(event.data.object.id, env);
+      await reconcileSubscription(event.data.object.id, env, request);
       break;
     }
     case "checkout.session.completed": {
@@ -181,13 +198,13 @@ async function handleWebhook(event: Stripe.Event, env: StripeEnv) {
       }
       if (session.payment_status !== "paid" && session.payment_status !== "no_payment_required") {
         // Boleto/PIX com confirmação lenta: registra pendente e espera.
-        const { productKey, paidAmount } = await resolvePurchase(session.id, userId, env);
+        const { productKey, paidAmount } = await resolvePurchase(session.id, userId, env, request);
         if (productKey) {
           await recordPendingPurchase(userId, productKey, session.id, paidAmount);
         }
         return;
       }
-      await fulfillSession(session.id, userId, env);
+      await fulfillSession(session.id, userId, env, request);
       break;
     }
     case "checkout.session.async_payment_succeeded": {
@@ -200,7 +217,7 @@ async function handleWebhook(event: Stripe.Event, env: StripeEnv) {
         throw new Error("No userId in async payment session metadata");
       }
       if (session.mode === "payment") {
-        await fulfillSession(session.id, userId, env);
+        await fulfillSession(session.id, userId, env, request);
       }
       break;
     }
@@ -215,7 +232,7 @@ async function handleWebhook(event: Stripe.Event, env: StripeEnv) {
           : charge.payment_intent?.id
         : object.id;
       if (!paymentIntent) throw new Error("Payment review has no payment intent");
-      const sessions = await createStripeClient(env).checkout.sessions.list({
+      const sessions = await createStripeClient(env, request).checkout.sessions.list({
         payment_intent: paymentIntent,
         limit: 100,
       });
@@ -253,7 +270,7 @@ async function handleWebhook(event: Stripe.Event, env: StripeEnv) {
       // Recover missed or out-of-order subscription updates from the current
       // Stripe state; standalone invoices do not grant any game entitlement.
       const subscriptionId = getInvoiceSubscriptionId(event.data.object);
-      if (subscriptionId) await reconcileSubscription(subscriptionId, env);
+      if (subscriptionId) await reconcileSubscription(subscriptionId, env, request);
       break;
     }
     default:
@@ -271,7 +288,7 @@ export async function handleStripeWebhookPost({
   let event: Stripe.Event;
   let env: StripeEnv;
   try {
-    env = getConfiguredStripeEnvironment();
+    env = getConfiguredStripeEnvironment(request);
     // Lovable configures Stripe endpoints with ?env=sandbox or ?env=live.
     // Keep that URL contract, but bind it to the trusted deployment
     // setting before choosing a Stripe key or webhook secret.
@@ -286,7 +303,7 @@ export async function handleStripeWebhookPost({
   }
   try {
     if (await beginPaymentEvent(event.id, event.type)) {
-      await handleWebhook(event, env);
+      await handleWebhook(event, env, request);
       await finishPaymentEvent(event.id, true);
     }
     return Response.json({ received: true });

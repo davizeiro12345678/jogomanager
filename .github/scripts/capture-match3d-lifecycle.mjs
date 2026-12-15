@@ -73,7 +73,7 @@ try {
   // Keep this allocation comparison hermetic while exercising both the real
   // worker transcoder and the procedural fallback for an immutable miss.
   const fixtureRequests = new Set();
-  await page.route("**/__l5e/assets-v1/**", async (route) => {
+  await page.route("**/textures/studio-v1/**", async (route) => {
     const name = path.basename(new URL(route.request().url()).pathname);
     fixtureRequests.add(name);
     if (name === streamedFixture) {

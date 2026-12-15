@@ -141,15 +141,8 @@ export type SendRoomMessageResult =
     };
 
 async function resolveRoomBroadcastConfig() {
-  const { selectSupabaseRuntimeEnvironment } =
-    await import("@/integrations/supabase/runtime-environment.server");
-  let bindings: Record<string, unknown> | undefined;
-  try {
-    bindings = (await import("cloudflare:workers")).env as Record<string, unknown> | undefined;
-  } catch {
-    // cloudflare:workers is unavailable outside the Worker runtime.
-  }
-  const selected = selectSupabaseRuntimeEnvironment(process.env, bindings);
+  const { getSupabaseServerEnv } = await import("@/lib/cloudflare-env.server");
+  const selected = getSupabaseServerEnv();
   return {
     baseUrl: selected["SUPABASE_URL"],
     serviceKey: selected["SUPABASE_SERVICE_ROLE_KEY"],
@@ -222,6 +215,7 @@ export const sendRoomChatMessage = createServerFn({ method: "POST" })
     if (!serviceKey.startsWith("sb_secret_")) headers["Authorization"] = `Bearer ${serviceKey}`;
     const response = await fetch(`${baseUrl.replace(/\/$/, "")}/realtime/v1/api/broadcast`, {
       method: "POST",
+      redirect: "manual",
       headers,
       body: JSON.stringify({
         messages: [

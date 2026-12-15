@@ -4,6 +4,7 @@ import { createSupabaseFetch } from "@/integrations/supabase/api-fetch";
 import type { AppDb } from "@/lib/app-db";
 import type { Database } from "@/integrations/supabase/types";
 import { assertCheckoutProductAllowed } from "@/lib/entitlement-contract";
+import { getSupabaseServerEnv } from "./cloudflare-env.server";
 
 /**
  * Dados comerciais que somente o servidor pode transformar em uma sessão de
@@ -58,8 +59,9 @@ type ProductRow = {
 let serviceConnection: { url: string; key: string; client: AppDb } | undefined;
 
 export function getStoreServiceSupabase(): AppDb {
-  const url = process.env["SUPABASE_URL"];
-  const key = process.env["SUPABASE_SERVICE_ROLE_KEY"];
+  const supabaseEnv = getSupabaseServerEnv();
+  const url = supabaseEnv["SUPABASE_URL"];
+  const key = supabaseEnv["SUPABASE_SERVICE_ROLE_KEY"];
   if (!url || !key) {
     throw new Error("SUPABASE_URL e SUPABASE_SERVICE_ROLE_KEY são obrigatórios para pagamentos.");
   }

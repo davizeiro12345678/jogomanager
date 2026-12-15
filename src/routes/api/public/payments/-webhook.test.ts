@@ -395,6 +395,41 @@ describe("Stripe payment webhook lifecycle", () => {
     expect((await post({ request: request() })).status).toBe(400);
     expect(deps.beginEvent).not.toHaveBeenCalled();
   });
+
+  it("threads the incoming request to createStripeClient for session, subscription, and review webhooks", async () => {
+    const req1 = request();
+    deps.event = sessionEvent("checkout.session.completed", {
+      id: "cs_test_req_thread",
+      mode: "payment",
+      payment_status: "paid",
+      metadata: { userId: "user_1", productKey: "coins_small" },
+    });
+    expect((await post({ request: req1 })).status).toBe(200);
+    expect(deps.stripe).toHaveBeenLastCalledWith("sandbox", req1);
+
+    const req2 = request();
+    deps.retrieveSubscription.mockResolvedValue({
+      id: "sub_req_thread",
+      status: "active",
+      metadata: { userId: "user_1" },
+    });
+    deps.event = sessionEvent("customer.subscription.updated", {
+      id: "sub_req_thread",
+      status: "active",
+      metadata: { userId: "user_1" },
+    });
+    expect((await post({ request: req2 })).status).toBe(200);
+    expect(deps.stripe).toHaveBeenLastCalledWith("sandbox", req2);
+
+    const req3 = request();
+    deps.event = sessionEvent("charge.refunded", {
+      id: "ch_req_thread",
+      payment_intent: "pi_req_thread",
+      amount_refunded: 100,
+    });
+    expect((await post({ request: req3 })).status).toBe(200);
+    expect(deps.stripe).toHaveBeenLastCalledWith("sandbox", req3);
+  });
   it("keeps already delivered legacy checkouts final without reconstructing a mutable offer", async () => {
     deps.isDelivered.mockResolvedValue(true);
     deps.event = sessionEvent("checkout.session.completed", {

@@ -80,7 +80,8 @@ function normalizeGuestEmail(value: unknown): string {
 }
 
 async function hashGuestEmail(email: string): Promise<string> {
-  const secret = process.env["GUEST_CHECKOUT_EMAIL_HASH_SECRET"];
+  const { getServerEnv } = await import("@/lib/cloudflare-env.server");
+  const secret = getServerEnv("GUEST_CHECKOUT_EMAIL_HASH_SECRET");
   if (!secret) throw new Error("Chave de segurança do checkout ausente.");
   const input = new TextEncoder().encode(`${secret}\u0000${email}`);
   const digest = await crypto.subtle.digest("SHA-256", input);

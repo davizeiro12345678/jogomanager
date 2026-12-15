@@ -110,8 +110,10 @@ try {
   const networkFailures = [];
   const loadedStudioTextures = new Set();
   const isStudioTexture = (url) =>
-    url.origin === studioUrl.origin &&
-    url.pathname.startsWith("/__l5e/assets-v1/") &&
+    (url.origin === studioUrl.origin || url.origin === origin.origin) &&
+    (url.pathname.startsWith("/textures/studio-v1/") ||
+      url.pathname.startsWith("/textures/match-v2/") ||
+      url.pathname.startsWith("/__l5e/assets-v1/")) &&
     url.pathname.endsWith(".ktx2");
   await page.addInitScript(() => {
     window.__qaLongTasks = [];

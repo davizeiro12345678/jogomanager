@@ -20,6 +20,7 @@ describe("portable Stripe transport", () => {
     await createStripeClient("sandbox").balance.retrieve();
     const [url, init] = fetcher.mock.calls[0]!;
     expect(String(url)).toContain("https://api.stripe.com/v1/balance");
+    expect(init?.redirect).toBe("manual");
     const requestHeaders = new Headers(
       init?.headers ?? (url instanceof Request ? url.headers : undefined),
     );
@@ -38,6 +39,7 @@ describe("portable Stripe transport", () => {
     await createStripeClient("sandbox").balance.retrieve();
     const [url, init] = fetcher.mock.calls[0]!;
     expect(String(url)).toBe("https://connector-gateway.lovable.dev/stripe/v1/balance");
+    expect(init?.redirect).toBe("manual");
     const headers = new Headers(init?.headers);
     expect(headers.get("stripe-version")).toBe("2026-11-18.endive");
     expect(headers.get("x-connection-api-key")).toBe("fixture_connector");

@@ -1,6 +1,7 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { type Phase } from "./apifootball-phases";
 import type { AfImportResult } from "./apifootball-import.server";
+import { getServerEnv } from "./cloudflare-env.server";
 
 export const BASE = "https://v3.football.api-sports.io";
 
@@ -37,7 +38,7 @@ export async function guardedFootballFetch(path: string): Promise<Response> {
   const scope = importScope.getStore();
   if (!scope || Date.now() + 1000 >= scope.deadline)
     throw new Error("API-Football invocation deadline reached");
-  const key = process.env["APIFOOTBALL_API_KEY"];
+  const key = getServerEnv("APIFOOTBALL_API_KEY");
   if (!key) throw new Error("API-Football server credential is not configured");
   const db = await admin();
   const quota = await db.rpc("reserve_api_football_quota");
@@ -46,6 +47,7 @@ export async function guardedFootballFetch(path: string): Promise<Response> {
   }
   return fetch(`${BASE}${path}`, {
     headers: { "x-apisports-key": key },
+    redirect: "manual",
     signal: AbortSignal.timeout(Math.max(1, Math.min(20_000, scope.deadline - Date.now() - 500))),
   });
 }

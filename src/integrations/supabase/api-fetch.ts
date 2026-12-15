@@ -14,6 +14,6 @@ export function createSupabaseFetch(supabaseKey: string): typeof fetch {
       headers.delete("Authorization");
     }
     headers.set("apikey", supabaseKey);
-    return fetch(input, { ...init, headers });
+    return fetch(input, { ...init, headers, redirect: "manual" });
   };
 }

@@ -5,6 +5,7 @@ import { EmailAPIError, sendLovableEmail } from "@lovable.dev/email-js";
 import { TEMPLATES } from "./registry";
 import { deliverViaResend } from "./resend-transport";
 import { validateEmailAddress, validateLovableSendUrl } from "./send-email-url";
+import { getServerEnv } from "../cloudflare-env.server";
 export { validateEmailAddress, validateLovableSendUrl } from "./send-email-url";
 
 // Server-only: reads LOVABLE_API_KEY. Never import from client components.
@@ -40,8 +41,8 @@ export async function sendTemplateEmail(
   to: string,
   options: SendTemplateEmailOptions = {},
 ): Promise<SendTemplateEmailResult> {
-  const apiKey = process.env["LOVABLE_API_KEY"];
-  const useResend = process.env["TRANSACTIONAL_EMAIL_PROVIDER"] === "resend";
+  const apiKey = getServerEnv("LOVABLE_API_KEY");
+  const useResend = getServerEnv("TRANSACTIONAL_EMAIL_PROVIDER") === "resend";
   if (!apiKey && !useResend) {
     throw new Error("LOVABLE_API_KEY is not configured");
   }
@@ -67,8 +68,8 @@ export async function sendTemplateEmail(
     typeof template.subject === "function" ? template.subject(templateData) : template.subject;
 
   if (useResend) {
-    const key = process.env["RESEND_API_KEY"];
-    const from = process.env["TRANSACTIONAL_EMAIL_FROM"];
+    const key = getServerEnv("RESEND_API_KEY");
+    const from = getServerEnv("TRANSACTIONAL_EMAIL_FROM");
     if (!key || !from)
       throw new Error("Configure RESEND_API_KEY and a verified TRANSACTIONAL_EMAIL_FROM.");
     await deliverViaResend({
@@ -84,7 +85,7 @@ export async function sendTemplateEmail(
     return { sent: true };
   }
 
-  const lovableSendUrl = validateLovableSendUrl(process.env["LOVABLE_SEND_URL"]);
+  const lovableSendUrl = validateLovableSendUrl(getServerEnv("LOVABLE_SEND_URL"));
   try {
     await sendLovableEmail(
       {

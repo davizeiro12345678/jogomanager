@@ -9,7 +9,8 @@ export const Route = createFileRoute("/lovable/email/transactional/preview")({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        const apiKey = process.env["LOVABLE_API_KEY"];
+        const { getServerEnv } = await import("@/lib/cloudflare-env.server");
+        const apiKey = getServerEnv("LOVABLE_API_KEY", request);
         if (!apiKey) {
           return Response.json({ error: "Server configuration error" }, { status: 500 });
         }
@@ -83,7 +84,7 @@ export const Route = createFileRoute("/lovable/email/transactional/preview")({
           }
         }
 
-        return Response.json({ templates: results });
+        return Response.json({ templates: results }, { headers: { "Cache-Control": "no-store" } });
       },
     },
   },

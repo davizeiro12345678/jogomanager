@@ -3,6 +3,7 @@ import { createMiddleware } from "@tanstack/react-start";
 import { getRequest } from "@tanstack/react-start/server";
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "./types";
+import { getSupabaseServerEnv } from "@/lib/cloudflare-env.server";
 import { requireVerifiedMfaSession } from "@/lib/mfa-session.server";
 
 function isNewSupabaseApiKey(value: string): boolean {
@@ -28,14 +29,22 @@ function createSupabaseFetch(supabaseKey: string): typeof fetch {
     }
 
     headers.set("apikey", supabaseKey);
-    return fetch(input, { ...init, headers });
+    return fetch(input, { ...init, headers, redirect: "manual" });
   };
 }
 
 export const requireSupabaseAuth = createMiddleware({ type: "function" }).server(
   async ({ next }) => {
-    const SUPABASE_URL = process.env["SUPABASE_URL"];
-    const SUPABASE_PUBLISHABLE_KEY = process.env["SUPABASE_PUBLISHABLE_KEY"];
+    let request: Request | undefined;
+    try {
+      request = getRequest();
+    } catch {
+      request = undefined;
+    }
+
+    const env = getSupabaseServerEnv(request);
+    const SUPABASE_URL = env["SUPABASE_URL"];
+    const SUPABASE_PUBLISHABLE_KEY = env["SUPABASE_PUBLISHABLE_KEY"];
 
     if (!SUPABASE_URL || !SUPABASE_PUBLISHABLE_KEY) {
       const missing = [
@@ -46,8 +55,6 @@ export const requireSupabaseAuth = createMiddleware({ type: "function" }).server
       console.error(`[Supabase] ${message}`);
       throw new Error(message);
     }
-
-    const request = getRequest();
 
     if (!request?.headers) {
       throw new Error("Unauthorized: No request headers available");
