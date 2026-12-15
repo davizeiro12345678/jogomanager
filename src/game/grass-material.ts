@@ -57,7 +57,7 @@ export function createGrassBladeMaterial(
         vec3 toCam = cameraPosition - wp;
         float camDist = length(toCam);
         vGrassGrazing = pow(1.0 - clamp(abs(toCam.y) / max(camDist, 0.2), 0.0, 1.0), 2.0);
-        float fade = 1.0 - smoothstep(20.0, 36.0, camDist);
+        float fade = 1.0 - smoothstep(18.0, 30.0, camDist);
         if (fade <= 0.001) {
           transformed = vec3(0.0);
         } else {
@@ -65,7 +65,8 @@ export function createGrassBladeMaterial(
         vec2 clumpCell = floor(wp.xz * 1.45);
         float clumpHash = fract(sin(dot(clumpCell, vec2(127.1, 311.7))) * 43758.5453);
         float clumpAngle = clumpHash * 6.2831853;
-        float clumpScale = 0.80 + 0.42 * clumpHash;
+        float nearLush = 1.0 + 0.24 * (1.0 - smoothstep(6.0, 16.0, camDist));
+        float clumpScale = (0.86 + 0.48 * clumpHash) * nearLush;
         transformed.y *= clumpScale;
         vec2 clumpLean = vec2(cos(clumpAngle), sin(clumpAngle)) * (0.0055 + 0.0055 * fract(clumpHash * 7.13)) * h * h;
         float travel = dot(wp.xz, uWindDirection);
@@ -115,9 +116,9 @@ export function createGrassBladeMaterial(
           "#include <emissivemap_fragment>",
           `#include <emissivemap_fragment>
         float wetTipSpec = uWetness * pow(vGrassHeight, 2.0) * (0.34 + 0.66 * vGrassGrazing) * (0.72 + 0.28 * vGrassStripe);
-        float backlitTip = pow(vGrassHeight, 1.35) * (gl_FrontFacing ? 0.055 : 0.175);
+        float backlitTip = pow(vGrassHeight, 1.35) * (gl_FrontFacing ? 0.075 : 0.22);
         totalEmissiveRadiance += diffuseColor.rgb * backlitTip
-          + uLightTint * wetTipSpec * 0.145;`,
+          + uLightTint * wetTipSpec * 0.185;`,
         );
     };
   return { material, uniforms };

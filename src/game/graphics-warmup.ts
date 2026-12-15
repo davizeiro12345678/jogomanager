@@ -76,6 +76,15 @@ export function invalidateScenePrograms(renderer: ProgramRenderer): void {
   warmedArchetypes.delete(renderer);
 }
 
+function isInsideStaticBatchOrSkipped(node: Object3D): boolean {
+  let cur: Object3D | null = node.parent;
+  while (cur) {
+    if (cur.userData?.["staticBatch"] || cur.userData?.["skipSceneWarmup"] === true) return true;
+    cur = cur.parent;
+  }
+  return false;
+}
+
 /**
  * Compile hidden scene meshes (close grass chunks, rain/ball spray, sprint
  * marks, goal flashes) asynchronously during warmup so entering closeups or
@@ -89,17 +98,37 @@ export async function warmupScenePrograms(
 ): Promise<ProgramPreparation | "failed"> {
   if (signal.aborted) return "cancelled";
   if (!renderer.compileAsync) return "unsupported";
+  const seenMaterials = new Set<unknown>();
+  scene.traverseVisible((node) => {
+    const mat = (node as { material?: unknown }).material;
+    if (!mat) return;
+    if (Array.isArray(mat)) {
+      for (const m of mat) seenMaterials.add(m);
+    } else {
+      seenMaterials.add(mat);
+    }
+  });
   const hidden: Object3D[] = [];
   scene.traverse((node) => {
     if (node === scene || node.visible) return;
     if (node.userData?.["skipSceneWarmup"] === true) return;
     if (node.userData?.["staticBatchGenerated"] === true) return;
-    // Skip hidden source meshes already replaced by StaticBatch.
-    const parentBatch = node.parent?.userData?.["staticBatch"] as
-      { sources?: readonly Object3D[] } | undefined;
-    if (parentBatch?.sources?.includes(node)) return;
+    if (isInsideStaticBatchOrSkipped(node)) return;
+    const mat = (node as { material?: unknown }).material;
+    if (mat) {
+      const list = Array.isArray(mat) ? mat : [mat];
+      let hasUnseen = false;
+      for (const m of list) {
+        if (!seenMaterials.has(m)) {
+          seenMaterials.add(m);
+          hasUnseen = true;
+        }
+      }
+      if (!hasUnseen) return;
+    }
     hidden.push(node);
   });
+  if (hidden.length === 0) return "ready";
   let pending: Promise<unknown>;
   try {
     for (const node of hidden) node.visible = true;

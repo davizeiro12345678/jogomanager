@@ -87,7 +87,7 @@ export function createPitchSurfaceMaterial(options: PitchSurfaceOptions) {
   };
   material.userData["pitchUniforms"] = uniforms;
   material.customProgramCacheKey = () =>
-    `match-pitch-layers-v11:${options.mergeLayers !== false}:${Boolean(wear)}:${Boolean(markings)}:${Boolean(options.microRoughness)}:${Boolean(broadcast)}`;
+    `match-pitch-layers-v12:${options.mergeLayers !== false}:${Boolean(wear)}:${Boolean(markings)}:${Boolean(options.microRoughness)}:${Boolean(broadcast)}`;
   if (options.mergeLayers !== false && (wear || markings || options.microRoughness || broadcast))
     material.onBeforeCompile = (shader) => {
       Object.assign(shader.uniforms, uniforms);
@@ -128,7 +128,8 @@ export function createPitchSurfaceMaterial(options: PitchSurfaceOptions) {
         // Warm tips glow towards low sunlight; diffuse greens stay cool on overcast/wet days.
         diffuseColor.rgb *= vec3(0.88, 0.98, 0.9) *
           (0.98 + grassVariation * 0.065 + grassMixture * 0.027);
-        diffuseColor.rgb *= 1.0 + stripePolarity * viewKeyAlign * grazing * mix(0.085, 0.032, pitchWet);
+        diffuseColor.rgb *= mix(vec3(0.96, 1.01, 0.99), vec3(1.04, 1.01, 0.95), 0.5 + 0.5 * stripePolarity);
+        diffuseColor.rgb *= 1.0 + stripePolarity * viewKeyAlign * grazing * mix(0.12, 0.055, pitchWet);
         diffuseColor.rgb *= mix(vec3(1.0), vec3(1.36, 1.15, 0.81),
           leafSheen * mix(0.87, 0.20, pitchWet));
         diffuseColor.rgb *= mix(vec3(1.0), vec3(0.76, 0.85, 0.86), pitchWet);
@@ -141,9 +142,11 @@ export function createPitchSurfaceMaterial(options: PitchSurfaceOptions) {
             ? `
         vec2 tuftUv = groundXZ * 1.85;
         vec2 tuftFw = fwidth(tuftUv);
-        float tuftVis = 1.0 - smoothstep(0.18, 0.85, max(tuftFw.x, tuftFw.y));
+        float tuftVis = 1.0 - smoothstep(0.18, 0.92, max(tuftFw.x, tuftFw.y));
         float tuftNoise = sin(dot(tuftUv, vec2(2.3, 1.7))) * cos(dot(tuftUv, vec2(-1.9, 2.9)));
-        diffuseColor.rgb *= 1.0 + tuftNoise * 0.055 * tuftVis;
+        float tuftFine = sin(dot(groundXZ * 5.7, vec2(1.4, -2.1))) * cos(dot(groundXZ * 5.7, vec2(2.2, 1.3)));
+        float tuftMacro = sin(dot(groundXZ * 0.42, vec2(1.7, 0.9))) * cos(dot(groundXZ * 0.42, vec2(-0.8, 1.9)));
+        diffuseColor.rgb *= 1.0 + (tuftNoise * 0.068 + tuftFine * 0.045) * tuftVis + tuftMacro * 0.035;
         `
             : ""
         }
@@ -175,6 +178,7 @@ export function createPitchSurfaceMaterial(options: PitchSurfaceOptions) {
           roughnessFactor = clamp(mix(roughness, roughnessFactor, mix(0.34, 0.57, pitchWet))
             + (1.0 - pitchWet) * 0.095, 0.55, 1.0);
           ${options.microRoughness ? "roughnessFactor *= mix(0.82, 1.0, contrastFibre);" : ""}
+          ${broadcast ? "roughnessFactor = clamp(roughnessFactor + tuftNoise * 0.035 * tuftVis, 0.50, 1.0);" : ""}
           ${wear ? "roughnessFactor = mix(roughnessFactor, 0.98 - pitchWet * 0.28, soil.a * pitchWearOpacity);" : ""}
           ${markings ? "roughnessFactor = mix(roughnessFactor, 0.94 - pitchWet * 0.08, pitchPaintCoverage);" : ""}`,
         )
@@ -204,6 +208,11 @@ export function createPitchSurfaceMaterial(options: PitchSurfaceOptions) {
           float bowlAx = smoothstep(pitchHalf.x - 6.0, pitchHalf.x, abs(groundXZ.x));
           float bowlAz = smoothstep(pitchHalf.y - 6.0, pitchHalf.y, abs(groundXZ.y));
           outgoingLight *= 1.0 - max(bowlAx, bowlAz) * 0.14;
+          if (pitchFloodlight > 0.1) {
+            vec2 fieldNorm = groundXZ / max(pitchHalf - vec2(4.0, 4.0), vec2(1.0));
+            float centerPool = 1.0 - smoothstep(0.58, 1.16, length(fieldNorm * vec2(0.88, 1.0)));
+            outgoingLight *= mix(1.0, mix(0.80, 1.11, centerPool), pitchFloodlight);
+          }
           if (pitchFloodlight > 0.15 || pitchGoalFlash > 0.01) {
             float ledEdge = max(
               smoothstep(pitchHalf.x - 4.0, pitchHalf.x, abs(groundXZ.x)),
@@ -211,7 +220,7 @@ export function createPitchSurfaceMaterial(options: PitchSurfaceOptions) {
             );
             vec3 ledSpill = mix(vec3(0.06, 0.12, 0.16), vec3(0.14, 0.10, 0.06),
               0.5 + 0.5 * sin(groundXZ.x * 0.25 + groundXZ.y * 0.25));
-            outgoingLight += ledSpill * ledEdge * pitchFloodlight * (0.24 + 0.32 * pitchWet);
+            outgoingLight += ledSpill * ledEdge * pitchFloodlight * (0.30 + 0.44 * pitchWet);
             if (pitchGoalFlash > 0.01) {
               float goalWave = 0.55 + 0.45 * sin(groundXZ.x * 0.34 - groundXZ.y * 0.22 + pitchGoalFlash * 18.0);
               outgoingLight += pitchGoalColor * ledEdge * pitchGoalFlash * goalWave * (0.34 + 0.54 * pitchWet);
@@ -248,7 +257,7 @@ export function createPitchSurfaceMaterial(options: PitchSurfaceOptions) {
               floodSpec += wetA2 / (3.14159265 * denom * denom);
             }
             floodSpec = min(floodSpec, 6.5) * dampFilm;
-            outgoingLight += vec3(0.88, 0.94, 1.0) * floodSpec * smoothstep(0.35, 0.85, pitchWet) * wetFresnel * pitchFloodlight * 0.021;
+            outgoingLight += vec3(0.88, 0.94, 1.0) * floodSpec * smoothstep(0.35, 0.85, pitchWet) * wetFresnel * pitchFloodlight * 0.031;
           }
           `
               : ""

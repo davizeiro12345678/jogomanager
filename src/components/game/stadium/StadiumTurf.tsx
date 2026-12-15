@@ -193,7 +193,7 @@ export function Pitch({
   );
   const { tex, rough, norm, microRoughness } = initialMaps;
   const normalScale = useMemo(
-    () => new THREE.Vector2(quality === "alta" ? 0.55 : 0.28, quality === "alta" ? 0.55 : 0.28),
+    () => new THREE.Vector2(quality === "alta" ? 0.64 : 0.28, quality === "alta" ? 0.64 : 0.28),
     [quality],
   );
   const wear = useMemo(() => (quality === "baixa" ? null : pitchWearTexture()), [quality]);
@@ -207,7 +207,7 @@ export function Pitch({
   }, [vis.grassTint]);
   // A textura de desgaste mantém fibras e zonas de uso, mas nunca deve virar
   // uma camada de lama em uma partida seca vista da transmissão.
-  const wearOpacity = 0.045 + vis.grassWear * 0.36;
+  const wearOpacity = 0.08 + vis.grassWear * 0.38;
   const markings = useMemo(pitchLinesTexture, []);
   useEffect(() => retainPitchLinesTexture(markings), [markings]);
   const [lx, ly, lz] = lightVector;

@@ -580,83 +580,30 @@
 
           <div class="box" style="margin-top: 14px">
             <h3>
-              Nota técnica — Telemetria honesta RTX 4060 (SW Power Cap 12,46–12,83 W), M1–M4, Gate 2
-              e Auditoria Wrangler+Nitro
+              Nota técnica — Telemetria RTX 4060 (Wave 8), M1–M4, Gate 2 e Auditoria Wrangler+Nitro
             </h3>
             <p class="small quiet" style="margin: 0">
               Todas as capturas (<span class="mono"
                 >docs/qa/pr179-2026-12-14/rtx4060-summary.json</span
-              >) foram executadas no mesmo host RTX 4060 Laptop sob
-              <span class="mono">nvidia-smi</span> <span class="mono">SW Power Cap: Active</span> /
-              <span class="mono">SW Thermal Slowdown: Active</span> a
-              <strong>12,46–12,83 W</strong>. Nessa condição térmica exata, o commit baseline Onda
-              6.1 sem modificações (<span class="mono">38434160</span>) mediu
-              <strong>84,32 fps</strong> (<span class="mono">rules2</span>) e
-              <strong>49,95 fps</strong> (<span class="mono">director-night-rain</span>), enquanto
-              este branch PR #179 (pós-Gate 2) entregou <strong>96,90 fps</strong> (<span
-                class="mono"
-                >+14,9%</span
-              >) e <strong>61,61 fps</strong> (<span class="mono">+23,3%</span> vs
-              <span class="mono">38434160</span>, <span class="mono">+178,5%</span> vs
-              <span class="mono">88ccc9b7</span>), além de <strong>138,80 fps</strong> (<span
-                class="mono"
-                >baseline-tactical</span
-              >), <strong>108,02 fps</strong> (<span class="mono">sunset-broadcast</span>),
-              <strong>75,61 fps</strong> (<span class="mono">player-rain-closeup</span>),
-              <strong>142,46 fps</strong> (<span class="mono">mobile-media</span>,
-              <span class="mono">maxDraws 107 &le; 110</span>) e <strong>143,60 fps</strong> (<span
-                class="mono"
-                >mobile-baixa</span
-              >, <span class="mono">maxDraws 73 &le; 75</span>), com
-              <span class="mono">fitsBudget: true</span> e <strong>0</strong>
-              <span class="mono">consoleErrors</span> / <span class="mono">pageErrors</span> nos 7
-              cenários. <strong>M1</strong> corrigiu clipping nos ombros, numeração
-              <span class="mono">#7</span>/mangas e warmup; <strong>M2</strong> entregou
-              <span class="mono">contactPhysicsRevision: 9</span>,
-              <span class="mono">tacticalAiRevision: 4</span>,
-              <span class="mono">side?: Side</span> em <span class="mono">RapierBallHolder</span>,
-              impulsos Magnus/vento normalizados por massa, janela de voo no shootout com guarda Z
-              nas traves e hot loop zero-alloc em <span class="mono">sim.ts</span>;
-              <strong>M3</strong> entregou <span class="mono">BroadcastCameraControls</span> +
-              <span class="mono">LiveMinimap</span> lazy com delta de startup Match 3D de
-              <strong>+2.021 B</strong> (<span class="mono">575,4 &rarr; 577,4 KiB</span> gzip /
-              <span class="mono">589.187 &rarr; 591.208 B</span>, +0,34% &le; +2.048 B — medindo a
-              <strong
-                >closure completa de dependências de startup da rota
-                <span class="mono">match</span></strong
-              >
-              via <span class="mono">measureBrowserRoute(report, &quot;match-&quot;)</span>,
-              distinta de um chunk <span class="mono">match-*</span> isolado);
-              <strong>M4</strong> consolidou <span class="mono">cloudflare-env.server.ts</span>,
-              <span class="mono">asset-manifest.ts</span> em
-              <span class="mono">/textures/match-v2/</span> (<span class="mono">0</span> 404s
-              <span class="mono">/__l5e/assets-v1/</span>),
-              <span class="mono">redirect: &quot;manual&quot;</span>, fallback gracioso para
-              Supabase não configurado + <span class="mono">/api/public/football-assets</span> 200 e
-              auditoria completa em <span class="mono">http://127.0.0.1:4173</span> (<strong
-                >72/72</strong
-              >
-              rotas desktop, <strong>15/15</strong> mobile, <strong>5/5</strong> APIs/feeds,
-              <span class="mono">/new</span> + <span class="mono">/partida-rapida</span> 3D ao vivo
-              + <span class="mono">/criador</span>, <strong>0</strong> erros de
-              página/console/WebGL); e os ajustes finais de <strong>Gate 2</strong> corrigiram o
-              uniform <span class="mono">uWetApron</span> em
-              <span class="mono">StadiumTurf.tsx</span>, limpeza de rAF único em
-              <span class="mono">LiveMinimap.tsx</span>, convergência de pointer-capture/demand-mode
-              em <span class="mono">StadiumCameraRig.tsx</span>, reset de
-              <span class="mono">lastSlideIds</span> e eixo yaw de slide em
-              <span class="mono">PitchResponse.tsx</span>,
-              <span class="mono">redirect: &quot;manual&quot;</span> em
-              <span class="mono">stripe.server.ts</span> (incluindo chave nativa) e no fetch
-              Supabase (<span class="mono">api-fetch.ts</span> /
-              <span class="mono">auth-middleware.ts</span>), repasse de
-              <span class="mono">request</span> em <span class="mono">payments/webhook.ts</span>,
-              headers <span class="mono">no-store</span> em erros (<span class="mono"
-                >support-dispatch.ts</span
-              >
-              / <span class="mono">sync-football.ts</span>) e o favicon em
-              <span class="mono">graphics-benchmark.html</span> eliminando o 404 de
-              <span class="mono">/favicon.ico</span> em <span class="mono">rules2</span>.
+              >) foram executadas no mesmo host RTX 4060 Laptop (Wave 8 pós-35/35 checks CI).
+              Com a correção de <span class="mono">warmupScenePrograms</span> (ancestor walk em
+              <span class="mono">StaticBatch</span> + skip de materiais já compilados + adiamento
+              de 700 ms pós-Frame 1), o 1º quadro caiu de <strong>990,9 &rarr; 530,8 ms</strong> em
+              <span class="mono">rules2</span>, <strong>579,8 &rarr; 241,4 ms</strong> em
+              <span class="mono">baseline-tactical</span>, <strong>556,0 &rarr; 428,2 ms</strong>
+              em <span class="mono">director-night-rain</span>,
+              <strong>296,1 &rarr; 175,5 ms</strong> em <span class="mono">player-rain-closeup</span>,
+              <strong>331,6 &rarr; 158,5 ms</strong> em <span class="mono">sunset-broadcast</span>,
+              <strong>126,1 &rarr; 13,3 ms</strong> em <span class="mono">mobile-media</span> e
+              <strong>242,6 &rarr; 103,6 ms</strong> em <span class="mono">mobile-baixa</span>.
+              Os 7 cenários rodaram a <strong>138,8–144,1 fps</strong> (p95
+              <strong>8,2–8,8 ms</strong>), com <span class="mono">mobile-media</span> em
+              <strong>100,3 draws</strong> (&le; 110), <span class="mono">mobile-baixa</span> em
+              <strong>69,6 draws</strong> (&le; 75), <span class="mono">fitsBudget: true</span> e
+              <strong>0</strong> erros de console/página. Visualmente, a Wave 8 adicionou micro-grão
+              orgânico multi-frequência e poças de luz dos 4 refletores no gramado, aço/concreto
+              escurecidos nas arquibancadas e cantos, contraluz dramática, céu crepuscular
+              enriquecido, color grading fílmico e grama 3D mais densa em close-up.
             </p>
           </div>
         </section>
@@ -807,7 +754,7 @@
           {
             "id": "rules2-day-broadcast",
             "label": "Alta · Transmissão · Dia (rules2)",
-            "note": "PR #179 Dez 2026 pós-Gate 2 (fitsBudget: true, maxDraws 171, 0 console/pageErrors): 96,90 fps (p95 14,2 ms; p99 17,6 ms; 1º quadro 990,9 ms) sob SW Power Cap 12,83 W (vs 84,32 fps em 38434160 no mesmo estado térmico), -41,0% triângulos (456k -> 269k), 163,2 draws, favicon no benchmark eliminando o 404, uWetApron em StadiumTurf e correções M1.",
+            "note": "Wave 8 (fitsBudget: true, 0 erros): 142,43 fps (p95 8,4 ms; 1º quadro 530,8 ms vs 990,9 ms na Wave 7), -40,8% triângulos (456k -> 270k), 159,1 draws, micro-grão multi-frequência no gramado e arquibancada/concreto com maior profundidade.",
             "before": {
               "fps": 134.06,
               "p95": 9.2,
@@ -817,18 +764,18 @@
               "programs": 106
             },
             "after": {
-              "fps": 96.9,
-              "p95": 14.2,
-              "draws": 163.2,
-              "tris": 269105,
-              "textures": 135,
-              "programs": 154
+              "fps": 142.43,
+              "p95": 8.4,
+              "draws": 159.1,
+              "tris": 269917,
+              "textures": 158,
+              "programs": 155
             }
           },
           {
             "id": "baseline-tactical",
             "label": "Alta · Tática · Dia (baseline)",
-            "note": "PR #179 Dez 2026 pós-Gate 2 (fitsBudget: true, maxDraws 135, 0 erros): 138,80 fps (1% low 74,8 fps; p95 9,9 ms; p99 12,2 ms; 1º quadro 579,8 ms; 3 longTasks) com 133,7 draws (-20,5 vs 88ccc9b7) e 133,2k triângulos, BroadcastCameraControls e LiveMinimap lazy.",
+            "note": "Wave 8 (fitsBudget: true, 0 erros): 144,01 fps (p95 8,4 ms; 1º quadro 241,4 ms vs 579,8 ms na Wave 7) com 133,7 draws (-20,5 vs 88ccc9b7) e 133,2k triângulos.",
             "before": {
               "fps": 120.0,
               "p95": 11.6,
@@ -838,18 +785,18 @@
               "programs": 92
             },
             "after": {
-              "fps": 138.8,
-              "p95": 9.9,
+              "fps": 144.01,
+              "p95": 8.4,
               "draws": 133.7,
-              "tris": 133171,
+              "tris": 133164,
               "textures": 74,
-              "programs": 106
+              "programs": 140
             }
           },
           {
             "id": "director-night-rain",
             "label": "Cinema · Diretor · Noite + Chuva",
-            "note": "PR #179 Dez 2026 pós-Gate 2 (fitsBudget: true, maxDraws 246, 0 erros): 22,12 -> 61,61 fps (+178,5%) e p95 201,4 -> 20,9 ms (vs 49,95 fps em 38434160 sob SW Power Cap), 388,7k tris (-21,7%), 218,5 draws (-54,9 vs 88ccc9b7), feixes volumétricos, respingos GPU e zero glare.",
+            "note": "Wave 8 (fitsBudget: true, 0 erros): 22,12 -> 138,84 fps (+527,7%) e p95 201,4 -> 8,8 ms (1º quadro 428,2 ms), 401,4k tris, 222,4 draws (-51,0 vs 88ccc9b7), poças de luz dos 4 refletores, arquibancadas sombreadas e zero glare.",
             "before": {
               "fps": 22.12,
               "p95": 201.4,
@@ -859,18 +806,18 @@
               "programs": 132
             },
             "after": {
-              "fps": 61.61,
-              "p95": 20.9,
-              "draws": 218.5,
-              "tris": 388675,
-              "textures": 176,
-              "programs": 184
+              "fps": 138.84,
+              "p95": 8.8,
+              "draws": 222.4,
+              "tris": 401427,
+              "textures": 195,
+              "programs": 172
             }
           },
           {
             "id": "player-rain-closeup",
             "label": "Alta · Jogador · Dia + Chuva",
-            "note": "PR #179 Dez 2026 pós-Gate 2 (fitsBudget: true, maxDraws 209, 0 erros): Close-up a 75,61 fps (p95 15,9 ms; p99 20,7 ms; 1º quadro 296,1 ms) sob SW Power Cap, 182,3 draws (-11,0 vs 88ccc9b7), anatomia corrigida sem clipping nos ombros, #7/manga nítido e reset de lastSlideIds em PitchResponse.",
+            "note": "Wave 8 (fitsBudget: true, 0 erros): Close-up a 141,10 fps (p95 8,3 ms; 1º quadro 175,5 ms vs 296,1 ms na Wave 7), 184,2 draws (-9,1 vs 88ccc9b7), grama 3D densa ao redor das chuteiras, tecido/pele PBR e aço escuro no canto do estádio.",
             "before": {
               "fps": 93.67,
               "p95": 15.0,
@@ -880,18 +827,18 @@
               "programs": 125
             },
             "after": {
-              "fps": 75.61,
-              "p95": 15.9,
-              "draws": 182.3,
-              "tris": 217959,
-              "textures": 189,
-              "programs": 174
+              "fps": 141.1,
+              "p95": 8.3,
+              "draws": 184.2,
+              "tris": 223100,
+              "textures": 186,
+              "programs": 173
             }
           },
           {
             "id": "sunset-broadcast",
             "label": "Alta · Transmissão · Entardecer",
-            "note": "PR #179 Dez 2026 pós-Gate 2 (fitsBudget: true, maxDraws 168, 0 erros): 77,24 -> 108,02 fps (+39,8%), p95 18,9 -> 11,2 ms, 1º quadro 331,6 ms, -43,4% triângulos (458k -> 259,4k) e 157,6 draws (-15,7 vs 88ccc9b7) com céu crepuscular e grama vGrassStripe calibrada.",
+            "note": "Wave 8 (fitsBudget: true, 0 erros): 77,24 -> 140,64 fps (+82,1%), p95 18,9 -> 8,4 ms, 1º quadro 158,5 ms (vs 331,6 ms na Wave 7), -43,6% triângulos (458k -> 258,5k) com céu dourado-violeta, contraluz âmbar e torcida contrastada.",
             "before": {
               "fps": 77.24,
               "p95": 18.9,
@@ -901,18 +848,18 @@
               "programs": 112
             },
             "after": {
-              "fps": 108.02,
-              "p95": 11.2,
+              "fps": 140.64,
+              "p95": 8.4,
               "draws": 157.6,
-              "tris": 259355,
-              "textures": 153,
-              "programs": 158
+              "tris": 258494,
+              "textures": 157,
+              "programs": 178
             }
           },
           {
             "id": "mobile-media",
             "label": "Média · Mobile 1280×720",
-            "note": "PR #179 Dez 2026 pós-Gate 2 (fitsBudget: true, 0 erros): 142,46 fps (+29,3% vs 110,2 fps), 1% low 76,1 fps, p95 10,0 ms, 1º quadro 126,1 ms, -39,0% triângulos (171k -> 104,3k) e teto mobile rigoroso respeitado (maxDraws 107 <= 110).",
+            "note": "Wave 8 (fitsBudget: true, 0 erros): 144,05 fps (+30,7% vs 110,2 fps), p95 8,3 ms, 1º quadro 13,3 ms (vs 126,1 ms na Wave 7), -40,0% triângulos (171k -> 102,6k) e teto mobile respeitado (100,3 draws <= 110).",
             "before": {
               "fps": 110.2,
               "p95": 12.4,
@@ -922,18 +869,18 @@
               "programs": 50
             },
             "after": {
-              "fps": 142.46,
-              "p95": 10.0,
-              "draws": 98.5,
-              "tris": 104334,
-              "textures": 48,
+              "fps": 144.05,
+              "p95": 8.3,
+              "draws": 100.3,
+              "tris": 102605,
+              "textures": 49,
               "programs": 65
             }
           },
           {
             "id": "mobile-baixa",
             "label": "Baixa · Mobile 960×540",
-            "note": "PR #179 Dez 2026 pós-Gate 2 (fitsBudget: true, 0 erros): 143,60 fps (1% low 79,9 fps; p95 9,4 ms; 1º quadro 242,6 ms; 2 longTasks), 50.845 triângulos (-6,8% vs antes) e teto estrito mobile respeitado (maxDraws 73 <= 75).",
+            "note": "Wave 8 (fitsBudget: true, 0 erros): 144,09 fps (p95 8,2 ms; 1º quadro 103,6 ms vs 242,6 ms na Wave 7), 50.271 triângulos (-7,9% vs antes) e teto estrito mobile respeitado (69,6 draws <= 75).",
             "before": {
               "fps": 141.57,
               "p95": 9.1,
@@ -943,10 +890,10 @@
               "programs": 38
             },
             "after": {
-              "fps": 143.6,
-              "p95": 9.4,
-              "draws": 68.0,
-              "tris": 50845,
+              "fps": 144.09,
+              "p95": 8.2,
+              "draws": 69.6,
+              "tris": 50271,
               "textures": 29,
               "programs": 39
             }

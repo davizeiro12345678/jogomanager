@@ -245,7 +245,7 @@ export function CrowdBackdrop({
       <mesh geometry={geometry}>
         <meshLambertMaterial
           map={texture}
-          color={night ? "#b0c0d4" : "#ffffff"}
+          color={night ? "#788ba4" : "#f0f2f4"}
           transparent
           opacity={1}
           depthWrite={false}

@@ -258,6 +258,9 @@ describe("warmupScenePrograms", () => {
     staticGenerated.userData["staticBatchGenerated"] = true;
     const staticSource = new Group();
     staticSource.visible = false;
+    const nestedStaticSource = new Group();
+    nestedStaticSource.visible = false;
+    staticSource.add(nestedStaticSource);
     const staticParent = new Group();
     staticParent.userData["staticBatch"] = { sources: [staticSource] };
     staticParent.add(staticSource);
@@ -267,6 +270,7 @@ describe("warmupScenePrograms", () => {
     let observedSkippedVisible: boolean | null = null;
     let observedGeneratedVisible: boolean | null = null;
     let observedSourceVisible: boolean | null = null;
+    let observedNestedSourceVisible: boolean | null = null;
     let resolveCompile!: () => void;
     const renderer = {
       compileAsync(subject: Object3D, view: Camera, target?: Scene) {
@@ -277,6 +281,7 @@ describe("warmupScenePrograms", () => {
         observedSkippedVisible = skippedHero.visible;
         observedGeneratedVisible = staticGenerated.visible;
         observedSourceVisible = staticSource.visible;
+        observedNestedSourceVisible = nestedStaticSource.visible;
         return new Promise<void>((resolve) => {
           resolveCompile = resolve;
         });
@@ -288,6 +293,7 @@ describe("warmupScenePrograms", () => {
     expect(observedSkippedVisible).toBe(false);
     expect(observedGeneratedVisible).toBe(false);
     expect(observedSourceVisible).toBe(false);
+    expect(observedNestedSourceVisible).toBe(false);
     // Visibility must already be restored synchronously after compileAsync submission.
     expect(hiddenChunk.visible).toBe(false);
 

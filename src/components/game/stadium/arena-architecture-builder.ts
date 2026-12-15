@@ -8,15 +8,15 @@ import { mergeRigParts, rigPart, type RigPart } from "@/game/rig-geometry";
 export function buildArenaArchitecture(rings: number, color: string, night: boolean) {
   rings = THREE.MathUtils.clamp(Math.round(rings), 4, 16);
   const concrete = new THREE.MeshStandardMaterial({
-    color: "#7c817e",
-    roughness: 0.95,
-    envMapIntensity: 0.35,
+    color: "#505860",
+    roughness: 0.94,
+    envMapIntensity: 0.26,
   });
   const metal = new THREE.MeshStandardMaterial({
-    color: "#abb3b8",
+    color: "#46515c",
     roughness: 0.48,
-    metalness: 0.65,
-    envMapIntensity: 0.85,
+    metalness: 0.72,
+    envMapIntensity: 0.48,
   });
   const accent = new THREE.MeshStandardMaterial({
     color,

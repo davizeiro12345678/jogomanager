@@ -83,7 +83,7 @@ export interface PlayerMaterials {
 }
 
 const NORMAL_SCALE = new THREE.Vector2(0.55, 0.55);
-const SHORTS_NORMAL_SCALE = new THREE.Vector2(0.24, 0.24);
+const SHORTS_NORMAL_SCALE = new THREE.Vector2(0.3, 0.3);
 const MAX_ENTRIES = 96;
 const cache = new Map<string, PlayerMaterials>();
 const textureRefreshers = new Map<PlayerMaterials, () => void>();
@@ -461,20 +461,20 @@ export function playerMaterials(
           roughness: 0.86 - sweat * 0.1,
           normalMap: pores,
           roughnessMap: skinRough,
-          normalScale: new THREE.Vector2(0.15, 0.15),
-          clearcoat: 0.015 + sweat * 0.06,
+          normalScale: new THREE.Vector2(0.18, 0.18),
+          clearcoat: 0.02 + sweat * 0.07,
           clearcoatRoughness: 0.7 - sweat * 0.14,
           // gotas de suor: só o verniz recebe o relevo, a pele continua macia
           clearcoatNormalMap: sweatNormal,
           clearcoatNormalScale: new THREE.Vector2(0.25 + sweat * 0.75, 0.25 + sweat * 0.75),
           envMapIntensity: 0.46,
 
-          sheen: 0.12,
+          sheen: 0.16,
           sheenRoughness: 0.72,
           // tom avermelhado do sangue sob a pele: imita o espalhamento sub-superficial
           // sem o custo de transmissão — a borda do rosto/braço fica "viva".
           sheenColor: new THREE.Color(skinAlbedo(look.skin)).lerp(new THREE.Color("#f0b8a8"), 0.45),
-          specularIntensity: 0.22 + sweat * 0.1,
+          specularIntensity: 0.26 + sweat * 0.12,
           specularColor: new THREE.Color("#fff1e4"),
         })
       : new THREE.MeshStandardMaterial({
@@ -494,14 +494,14 @@ export function playerMaterials(
           map: tex,
           normalMap: weave,
           roughnessMap: jerseyRough,
-          normalScale: new THREE.Vector2(0.31, 0.31),
+          normalScale: new THREE.Vector2(0.38, 0.38),
           roughness: 0.94 - sweat * 0.12,
-          envMapIntensity: 0.48,
-          clearcoat: sweat * 0.12,
+          envMapIntensity: 0.54,
+          clearcoat: sweat * 0.14,
           clearcoatRoughness: 0.64,
           clearcoatNormalMap: sweatNormal,
           clearcoatNormalScale: new THREE.Vector2(0.2 + sweat * 0.55, 0.2 + sweat * 0.55),
-          sheen: 0.31,
+          sheen: 0.33,
           sheenRoughness: 0.76,
           sheenColor: new THREE.Color(shade(kit.base, 0.4)),
         })
@@ -517,15 +517,15 @@ export function playerMaterials(
       roughness: 0.96 - sweat * 0.1,
       normalMap: weave,
       roughnessMap: jerseyRough,
-      normalScale: new THREE.Vector2(hi ? 0.31 : 0.22, hi ? 0.31 : 0.22),
-      envMapIntensity: 0.48,
+      normalScale: new THREE.Vector2(hi ? 0.38 : 0.22, hi ? 0.38 : 0.22),
+      envMapIntensity: 0.54,
       ...(hi
         ? {
-            clearcoat: sweat * 0.12,
+            clearcoat: sweat * 0.14,
             clearcoatRoughness: 0.64,
             clearcoatNormalMap: sweatNormal,
             clearcoatNormalScale: new THREE.Vector2(0.2 + sweat * 0.55, 0.2 + sweat * 0.55),
-            sheen: 0.31,
+            sheen: 0.33,
             sheenRoughness: 0.76,
             sheenColor: new THREE.Color(
               shade(kit.pattern === "sleeves" ? kit.detail : kit.base, 0.4),
@@ -538,7 +538,7 @@ export function playerMaterials(
           color: (() => {
             const c = new THREE.Color(kit.shorts);
             const lum = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
-            if (lum > 0.8) c.multiplyScalar(0.86);
+            if (lum > 0.8) c.multiplyScalar(0.84);
             return c;
           })(),
           vertexColors: true,

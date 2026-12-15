@@ -270,7 +270,7 @@ function Tiers({
       : "instanced";
   const lenX = FIELD_X * 2 + 30;
   const lenZ = FIELD_Z * 2 + 34;
-  const physicalConcrete = useConcrete(night ? "#3d4753" : "#5f666d", 10, high, physical);
+  const physicalConcrete = useConcrete(night ? "#262f3b" : "#4b525a", 10, high, physical);
   const concrete = useMemo(
     () => (physical ? physicalConcrete : stadiumBackgroundMaterial(physicalConcrete)),
     [physical, physicalConcrete],
@@ -331,6 +331,12 @@ function Tiers({
     }
     return c;
   }, [seatMat, lenZ]);
+  useEffect(() => {
+    if (!seatTexture) return;
+    const seatTint = night ? "#9aa9bc" : "#e6eaee";
+    (seatMat as THREE.MeshStandardMaterial).color.set(seatTint);
+    (seatMatSide as THREE.MeshStandardMaterial).color.set(seatTint);
+  }, [seatMat, seatMatSide, seatTexture, night]);
   useEffect(
     () => () => {
       seatMat.map?.dispose();

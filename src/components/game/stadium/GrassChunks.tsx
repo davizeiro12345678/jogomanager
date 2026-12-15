@@ -205,7 +205,7 @@ export function GrassChunks({
       if (!mesh) return;
       const distance = distancesByChunk[index]!;
       const previous = mesh.visible;
-      mesh.visible = activeChunks[index] === 1 && distance < (previous ? 32 : 27);
+      mesh.visible = activeChunks[index] === 1 && distance < (previous ? 27 : 23);
       nextVisible ||= mesh.visible;
       mesh.count =
         distance < 15 ? visibleCount : Math.round(visibleCount * (pressure >= 2 ? 0.18 : 0.36));

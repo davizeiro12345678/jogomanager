@@ -84,7 +84,7 @@ export function StadiumScene({
       toneMappingExposure?: number;
       capabilities?: { getMaxAnisotropy?: () => number };
     };
-    renderer.toneMappingExposure = time === "dia" ? 0.9 : time === "entardecer" ? 1.0 : 1.1;
+    renderer.toneMappingExposure = time === "dia" ? 0.94 : time === "entardecer" ? 1.04 : 1.14;
     const maxAniso = renderer.capabilities?.getMaxAnisotropy?.() ?? 16;
     THREE.Texture.DEFAULT_ANISOTROPY = Math.min(
       Math.max(
@@ -144,11 +144,11 @@ export function StadiumScene({
   useEffect(() => {
     if (quality === "baixa") return undefined;
     const abort = new AbortController();
-    const raf = requestAnimationFrame(() => {
+    const timer = setTimeout(() => {
       if (!abort.signal.aborted) void warmupScenePrograms(gl, scene, camera, abort.signal);
-    });
+    }, 700);
     return () => {
-      cancelAnimationFrame(raf);
+      clearTimeout(timer);
       abort.abort();
     };
   }, [gl, scene, camera, quality, time, look.weather]);
@@ -242,15 +242,15 @@ export function StadiumScene({
         position={time === "entardecer" ? [-58, 15, -48] : [0, 18, -55]}
         intensity={
           (time === "entardecer"
-            ? 0.68
+            ? 0.94
             : time === "noite" || look.weather === "chuva"
-              ? 0.48
-              : 0.3) * (quality === "alta" ? 1 : 0.82)
+              ? 0.8
+              : 0.42) * (quality === "alta" ? 1 : 0.82)
         }
         color={
           time === "entardecer" && look.weather !== "chuva" && look.weather !== "neve"
-            ? "#ff9654"
-            : "#d5e3ef"
+            ? "#ff8c42"
+            : "#dcebff"
         }
       />
 
