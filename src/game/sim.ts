@@ -210,12 +210,21 @@ export class MatchSim {
     return this.#rulesState?.restart?.takerId === player.id;
   }
 
+  private hasShootoutFlightWindow(): boolean {
+    return this.#rulesRevision === 2 || (this.#contactPhysicsRevision ?? 0) >= 9;
+  }
+
   /** Internal recovery snapshot, never a career save or authority attestation. */
   checkpoint(): MatchCheckpoint {
     if (this.#physicsFault) throw new Error("Physics recovery is required");
+    const includeFlight = this.hasShootoutFlightWindow();
     const state: Record<string, unknown> = {};
     for (const [key, value] of Object.entries(this))
-      if (!CHECKPOINT_EXTERNAL.has(key)) state[key] = value;
+      if (
+        !CHECKPOINT_EXTERNAL.has(key) &&
+        (includeFlight || (key !== "shootoutFlightT" && key !== "shootoutHoldOutcome"))
+      )
+        state[key] = value;
     if (this.ballPhysics && !this.ballPhysics.checkpoint)
       throw new Error("Physics backend cannot checkpoint");
     return {
@@ -252,7 +261,12 @@ export class MatchSim {
       !["compat", "wasm"].includes(checkpoint.perception)
     )
       throw new Error("Invalid match checkpoint");
-    const keys = Object.keys(this).filter((key) => !CHECKPOINT_EXTERNAL.has(key));
+    const includeFlight = this.hasShootoutFlightWindow();
+    const keys = Object.keys(this).filter(
+      (key) =>
+        !CHECKPOINT_EXTERNAL.has(key) &&
+        (includeFlight || (key !== "shootoutFlightT" && key !== "shootoutHoldOutcome")),
+    );
     if (
       keys.length !== Object.keys(checkpoint.state).length ||
       keys.some((key) => !Object.hasOwn(checkpoint.state, key))
@@ -299,13 +313,17 @@ export class MatchSim {
       throw new Error("Invalid ball checkpoint");
     if (
       typeof checkpoint.state["shootoutTimer"] !== "number" ||
-      !Number.isFinite(checkpoint.state["shootoutTimer"]) ||
-      typeof checkpoint.state["shootoutFlightT"] !== "number" ||
-      !Number.isFinite(checkpoint.state["shootoutFlightT"]) ||
-      checkpoint.state["shootoutFlightT"] < 0 ||
-      checkpoint.state["shootoutFlightT"] > 5 ||
-      typeof checkpoint.state["shootoutHoldOutcome"] !== "boolean" ||
-      (checkpoint.state["shootoutHoldOutcome"] && checkpoint.state["shootoutFlightT"] === 0)
+      !Number.isFinite(checkpoint.state["shootoutTimer"])
+    )
+      throw new Error("Invalid shootout checkpoint");
+    if (
+      includeFlight &&
+      (typeof checkpoint.state["shootoutFlightT"] !== "number" ||
+        !Number.isFinite(checkpoint.state["shootoutFlightT"]) ||
+        checkpoint.state["shootoutFlightT"] < 0 ||
+        checkpoint.state["shootoutFlightT"] > 5 ||
+        typeof checkpoint.state["shootoutHoldOutcome"] !== "boolean" ||
+        (checkpoint.state["shootoutHoldOutcome"] && checkpoint.state["shootoutFlightT"] === 0))
     )
       throw new Error("Invalid shootout checkpoint");
     const rulesRevision = checkpoint.version === 2 ? (checkpoint.execution!.rulesRevision ?? 1) : 1;
