@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
+import { getConfiguredSupabaseClient } from "@/integrations/supabase/client";
 import { getStripeEnvironment } from "@/lib/stripe";
 import { useAuthUserId } from "@/hooks/useAuthUserId";
 
@@ -42,9 +42,10 @@ export function useSubscription() {
     queryKey: ["subscription", userId, environment],
     enabled: typeof userId === "string" && environment !== null,
     queryFn: async () => {
-      if (!userId || !environment) return null;
+      const client = getConfiguredSupabaseClient();
+      if (!userId || !environment || !client) return null;
 
-      const { data, error } = await supabase
+      const { data, error } = await client
         .from("subscriptions")
         .select("id, status, current_period_end, cancel_at_period_end, price_id")
         .eq("user_id", userId)

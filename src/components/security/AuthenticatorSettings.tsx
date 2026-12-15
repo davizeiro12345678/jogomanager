@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { supabase } from "@/integrations/supabase/client";
+import { getConfiguredSupabaseClient, supabase } from "@/integrations/supabase/client";
 import { needsMfaChallenge } from "@/lib/mfa-session";
 import { MfaChallenge } from "./MfaChallenge";
 
@@ -15,8 +15,13 @@ export function AuthenticatorSettings() {
   const [stepUp, setStepUp] = useState(false);
   const [notice, setNotice] = useState("");
   useEffect(() => {
+    const client = getConfiguredSupabaseClient();
+    if (!client) {
+      setNotice("Verificação indisponível no momento.");
+      return;
+    }
     let active = true;
-    void supabase.auth.mfa
+    void client.auth.mfa
       .listFactors()
       .then(({ data, error }) => {
         if (active && !error && data) setFactors(data.totp.filter((f) => f.status === "verified"));

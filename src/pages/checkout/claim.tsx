@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 
 import { claimGuestCheckout } from "@/lib/guest-checkout.functions";
 
-import { supabase } from "@/integrations/supabase/client";
+import { getConfiguredSupabaseClient } from "@/integrations/supabase/client";
 import { getRouteApi } from "@tanstack/react-router";
 const Route = getRouteApi("/checkout/claim");
 
@@ -52,7 +52,15 @@ export function ClaimGuestCheckout() {
       }
 
       try {
-        const { data } = await supabase.auth.getSession();
+        const client = getConfiguredSupabaseClient();
+        if (!client) {
+          if (mountedRef.current) {
+            setStatus("error");
+            setMessage("Abra o link de e-mail novamente para entrar e receber sua compra.");
+          }
+          return;
+        }
+        const { data } = await client.auth.getSession();
         if (!mountedRef.current) return;
         if (!data.session) {
           setStatus("error");
@@ -124,7 +132,14 @@ export function ClaimGuestCheckout() {
     }
 
     void deliver(false);
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
+    const client = getConfiguredSupabaseClient();
+    if (!client) {
+      return () => {
+        mountedRef.current = false;
+        clearPollTimer();
+      };
+    }
+    const { data: listener } = client.auth.onAuthStateChange((_event, session) => {
       if (session) void deliver(false);
     });
     return () => {
