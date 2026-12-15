@@ -493,12 +493,12 @@
       <main>
         <section id="panel-match3d" role="tabpanel">
           <div class="hero">
-            <p class="eyebrow">SALTO VISUAL + TELEMETRIA HARDWARE DESKTOP</p>
+            <p class="eyebrow">EVOLUÇÃO VISUAL + TELEMETRIA HARDWARE DESKTOP (DEZ 2026)</p>
             <h1>Match 3D, CSP &amp; Perf — Auditoria Interativa PR #179</h1>
             <p class="quiet">
-              Comparação lado a lado ANTES (<span class="mono">88ccc9b7</span>) vs DEPOIS em GPU
-              NVIDIA GeForce RTX 4060 Laptop (ANGLE/Vulkan, Windows 11, 1280×720 / perfis mobile
-              simulados).
+              Comparação lado a lado ANTES (<span class="mono">88ccc9b7</span>) vs DEPOIS (PR #179
+              Dez 2026) em GPU NVIDIA GeForce RTX 4060 Laptop (ANGLE/Vulkan 1.4.357, Windows 11,
+              1280×720 / perfis mobile simulados).
               <strong
                 >Estas medições de GPU desktop não substituem certificação em aparelho Android
                 físico.</strong
@@ -508,20 +508,32 @@
 
           <div class="metrics">
             <div class="metric">
-              <strong class="good">140,1 fps</strong
-              ><small>Cinema Noite+Chuva Onda 6.1 (p95 8,5 ms / 395k tris / 220,7 draws vs 22,1 fps / 201,4 ms antes)</small>
+              <strong class="good">142,5–143,6 fps</strong
+              ><small
+                >Mobile Média (142,5 fps · maxDraws 107 ≤ 110) e Mobile Baixa (143,6 fps · maxDraws
+                73 ≤ 75) · fitsBudget: true</small
+              >
             </div>
             <div class="metric">
-              <strong class="good">140,9 fps</strong
-              ><small>Close-up Chuva + Entardecer (+81,4% vs 77,2 fps; p95 8,2–8,3 ms; 1º quadro 114–141 ms)</small>
+              <strong class="good">96,9 / 61,6 fps</strong
+              ><small
+                >rules2 e Cinema Noite+Chuva sob SW Power Cap 12,83 W (vs 84,3 / 49,9 fps em
+                38434160; 138,8 fps tática)</small
+              >
             </div>
             <div class="metric">
-              <strong class="good">144,1 fps</strong
-              ><small>Mobile Média/Baixa + Tática (1% low 83–106 fps; 1º quadro 52–82 ms; maxDraws 107/74)</small>
+              <strong class="good">72/72 · 15/15</strong
+              ><small
+                >Rotas desktop/mobile no preview Wrangler+Nitro + 5/5 APIs · 0 erros console/WebGL ·
+                0 404s /__l5e/ e benchmark</small
+              >
             </div>
             <div class="metric">
-              <strong class="good">21,7×</strong
-              ><small>WorkerMatchView.apply mediana caiu de 32.700 ns para 1.500 ns</small>
+              <strong class="good">+2.021 B · 21,7×</strong
+              ><small
+                >Startup Match 3D (575,4 → 577,4 KiB gzip na closure da rota match-, ≤ +2.048 B) ·
+                WorkerMatchView.apply 1.500 ns</small
+              >
             </div>
           </div>
 
@@ -568,24 +580,83 @@
 
           <div class="box" style="margin-top: 14px">
             <h3>
-              Nota técnica sobre Onda 6.1, otimização GPU/LOD e salto visual físico (RTX 4060 Vulkan)
+              Nota técnica — Telemetria honesta RTX 4060 (SW Power Cap 12,46–12,83 W), M1–M4, Gate 2
+              e Auditoria Wrangler+Nitro
             </h3>
             <p class="small quiet" style="margin: 0">
-              No comparativo antes (<span class="mono">88ccc9b7</span>) usou-se o mesmo harness
-              padronizado (<span class="mono">warmup=5s, duration=30s</span>). Na <strong>Onda 6.1</strong>,
-              39 texturas KTX2 locais em <span class="mono">public/textures/studio-v1/</span> (zero 404s
-              <span class="mono">/__l5e/assets-v1/</span>), dieta de torcida (Tier-0 + Tier-1 Lambert + teto 384 +
-              slot-map sem cascata), shadow map estático assado (<span class="mono">autoUpdate=false</span>),
-              animação 100% GPU de bandeiras/faixas/pássaros/respingos/marcas de gramado, PMREM 128/64,
-              <span class="mono">compileAsync</span> no <span class="mono">PlayerRig</span>, sombra de contato
-              dupla diretamente sob as chuteiras, tela metálica arquitetônica nos 4 cantos, correção de shader
-              <span class="mono">vGrassStripe</span> e partículas circulares em <span class="mono">Atmosphere</span>
-              levaram <strong>todos os 7 cenários para 140,1–144,1 fps</strong> (<strong>p95 8,2–8,5 ms</strong>;
-              <strong>1º quadro 52–256 ms</strong>, corte de até <strong>-82%</strong> vs 1.459 ms na Onda 5).
-              <strong>Cinema Noite+Chuva</strong> atingiu <strong>140,1 fps / p95 8,5 ms / 395k tris / 220,7 draws</strong>
-              (contra <strong>22,1 fps / p95 201,4 ms</strong> no antes) e os perfis mobile permanecem abaixo dos tetos
-              de CI (<span class="mono">mobile-media</span>: maxDraws 107 &le; 110, 144,1 fps / 1% low 106,3 fps;
-              <span class="mono">mobile-baixa</span>: maxDraws 74 &le; 75, 143,5 fps / 1% low 82,6 fps).
+              Todas as capturas (<span class="mono"
+                >docs/qa/pr179-2026-12-14/rtx4060-summary.json</span
+              >) foram executadas no mesmo host RTX 4060 Laptop sob
+              <span class="mono">nvidia-smi</span> <span class="mono">SW Power Cap: Active</span> /
+              <span class="mono">SW Thermal Slowdown: Active</span> a
+              <strong>12,46–12,83 W</strong>. Nessa condição térmica exata, o commit baseline Onda
+              6.1 sem modificações (<span class="mono">38434160</span>) mediu
+              <strong>84,32 fps</strong> (<span class="mono">rules2</span>) e
+              <strong>49,95 fps</strong> (<span class="mono">director-night-rain</span>), enquanto
+              este branch PR #179 (pós-Gate 2) entregou <strong>96,90 fps</strong> (<span
+                class="mono"
+                >+14,9%</span
+              >) e <strong>61,61 fps</strong> (<span class="mono">+23,3%</span> vs
+              <span class="mono">38434160</span>, <span class="mono">+178,5%</span> vs
+              <span class="mono">88ccc9b7</span>), além de <strong>138,80 fps</strong> (<span
+                class="mono"
+                >baseline-tactical</span
+              >), <strong>108,02 fps</strong> (<span class="mono">sunset-broadcast</span>),
+              <strong>75,61 fps</strong> (<span class="mono">player-rain-closeup</span>),
+              <strong>142,46 fps</strong> (<span class="mono">mobile-media</span>,
+              <span class="mono">maxDraws 107 &le; 110</span>) e <strong>143,60 fps</strong> (<span
+                class="mono"
+                >mobile-baixa</span
+              >, <span class="mono">maxDraws 73 &le; 75</span>), com
+              <span class="mono">fitsBudget: true</span> e <strong>0</strong>
+              <span class="mono">consoleErrors</span> / <span class="mono">pageErrors</span> nos 7
+              cenários. <strong>M1</strong> corrigiu clipping nos ombros, numeração
+              <span class="mono">#7</span>/mangas e warmup; <strong>M2</strong> entregou
+              <span class="mono">contactPhysicsRevision: 9</span>,
+              <span class="mono">tacticalAiRevision: 4</span>,
+              <span class="mono">side?: Side</span> em <span class="mono">RapierBallHolder</span>,
+              impulsos Magnus/vento normalizados por massa, janela de voo no shootout com guarda Z
+              nas traves e hot loop zero-alloc em <span class="mono">sim.ts</span>;
+              <strong>M3</strong> entregou <span class="mono">BroadcastCameraControls</span> +
+              <span class="mono">LiveMinimap</span> lazy com delta de startup Match 3D de
+              <strong>+2.021 B</strong> (<span class="mono">575,4 &rarr; 577,4 KiB</span> gzip /
+              <span class="mono">589.187 &rarr; 591.208 B</span>, +0,34% &le; +2.048 B — medindo a
+              <strong
+                >closure completa de dependências de startup da rota
+                <span class="mono">match</span></strong
+              >
+              via <span class="mono">measureBrowserRoute(report, &quot;match-&quot;)</span>,
+              distinta de um chunk <span class="mono">match-*</span> isolado);
+              <strong>M4</strong> consolidou <span class="mono">cloudflare-env.server.ts</span>,
+              <span class="mono">asset-manifest.ts</span> em
+              <span class="mono">/textures/match-v2/</span> (<span class="mono">0</span> 404s
+              <span class="mono">/__l5e/assets-v1/</span>),
+              <span class="mono">redirect: &quot;manual&quot;</span>, fallback gracioso para
+              Supabase não configurado + <span class="mono">/api/public/football-assets</span> 200 e
+              auditoria completa em <span class="mono">http://127.0.0.1:4173</span> (<strong
+                >72/72</strong
+              >
+              rotas desktop, <strong>15/15</strong> mobile, <strong>5/5</strong> APIs/feeds,
+              <span class="mono">/new</span> + <span class="mono">/partida-rapida</span> 3D ao vivo
+              + <span class="mono">/criador</span>, <strong>0</strong> erros de
+              página/console/WebGL); e os ajustes finais de <strong>Gate 2</strong> corrigiram o
+              uniform <span class="mono">uWetApron</span> em
+              <span class="mono">StadiumTurf.tsx</span>, limpeza de rAF único em
+              <span class="mono">LiveMinimap.tsx</span>, convergência de pointer-capture/demand-mode
+              em <span class="mono">StadiumCameraRig.tsx</span>, reset de
+              <span class="mono">lastSlideIds</span> e eixo yaw de slide em
+              <span class="mono">PitchResponse.tsx</span>,
+              <span class="mono">redirect: &quot;manual&quot;</span> em
+              <span class="mono">stripe.server.ts</span> (incluindo chave nativa) e no fetch
+              Supabase (<span class="mono">api-fetch.ts</span> /
+              <span class="mono">auth-middleware.ts</span>), repasse de
+              <span class="mono">request</span> em <span class="mono">payments/webhook.ts</span>,
+              headers <span class="mono">no-store</span> em erros (<span class="mono"
+                >support-dispatch.ts</span
+              >
+              / <span class="mono">sync-football.ts</span>) e o favicon em
+              <span class="mono">graphics-benchmark.html</span> eliminando o 404 de
+              <span class="mono">/favicon.ico</span> em <span class="mono">rules2</span>.
             </p>
           </div>
         </section>
@@ -640,18 +711,32 @@
           <h2>Benchmarks CPU &amp; Orçamento de Startup</h2>
           <div class="grid2">
             <article class="box">
-              <h3>Stadium3D Startup &amp; Build Total</h3>
+              <h3>Match 3D &amp; Stadium3D Startup + Build Total</h3>
               <p class="small">
-                <strong>Total do build:</strong> <span class="mono">7.867.493 B</span> (gzip
-                <span class="mono">2.605.344 B</span> · brotli
-                <span class="mono">2.460.203 B</span> · economia 5,57%).
+                <strong>Total do build:</strong> <span class="mono">7.946.380 B</span> (gzip
+                <span class="mono">2.635.940 B</span> · brotli
+                <span class="mono">2.488.446 B</span> · +37.228 B raw / +14.520 B gzip &le; +400.000
+                B).
               </p>
               <p class="small">
-                <strong>Chunk Stadium3D:</strong> <span class="mono">210.986 B</span> (gzip
-                <span class="mono">71.907 B</span> · brotli <span class="mono">66.780 B</span>).
+                <strong>Match 3D startup (M3):</strong>
+                <span class="mono">575,4 KiB → 577,4 KiB</span> gzip (<span class="mono"
+                  >589.187 → 591.208 B</span
+                >, delta <span class="mono">+2.021 B</span> / <span class="mono">+1,97 KiB</span> ·
+                +0,34%; Brotli Q6 <span class="mono">545,2 → 547,0 KiB</span> /
+                <span class="mono">+1.851 B</span> com
+                <span class="mono">BroadcastCameraControls</span> e
+                <span class="mono">LiveMinimap</span> lazy). Mede a
+                <strong
+                  >closure completa de dependências de startup da rota
+                  <span class="mono">match</span></strong
+                >
+                (<span class="mono">measureBrowserRoute(report, &quot;match-&quot;)</span>),
+                distinta de um chunk <span class="mono">match-*</span> isolado.
               </p>
               <p class="small good" style="margin: 0">
-                npm run bundle:check aprovado dentro da margem estrita (&lt;= +2.048 B startup).
+                npm run bundle:check e compare-bundle-reports.mjs aprovados dentro da margem estrita
+                (&lt;= +2.048 B startup).
               </p>
             </article>
             <article class="box">
@@ -722,7 +807,7 @@
           {
             "id": "rules2-day-broadcast",
             "label": "Alta · Transmissão · Dia (rules2)",
-            "note": "Onda 6.1: 141,6 fps (p95 8,4 ms; p99 8,9 ms; 1º quadro 256 ms vs 1.459 ms na Onda 5), -40,8% triângulos (456k -> 270k), 159,4 draws, shadow map estático assado, sombra de contato dupla sob as chuteiras e tela metálica arquitetônica nos cantos.",
+            "note": "PR #179 Dez 2026 pós-Gate 2 (fitsBudget: true, maxDraws 171, 0 console/pageErrors): 96,90 fps (p95 14,2 ms; p99 17,6 ms; 1º quadro 990,9 ms) sob SW Power Cap 12,83 W (vs 84,32 fps em 38434160 no mesmo estado térmico), -41,0% triângulos (456k -> 269k), 163,2 draws, favicon no benchmark eliminando o 404, uWetApron em StadiumTurf e correções M1.",
             "before": {
               "fps": 134.06,
               "p95": 9.2,
@@ -732,18 +817,18 @@
               "programs": 106
             },
             "after": {
-              "fps": 141.61,
-              "p95": 8.4,
-              "draws": 159.4,
-              "tris": 270345,
-              "textures": 146,
-              "programs": 131
+              "fps": 96.9,
+              "p95": 14.2,
+              "draws": 163.2,
+              "tris": 269105,
+              "textures": 135,
+              "programs": 154
             }
           },
           {
             "id": "baseline-tactical",
             "label": "Alta · Tática · Dia (baseline)",
-            "note": "Onda 6.1: 144,0 fps constantes (1% low 106,0 fps; p95 8,3 ms; p99 9,0 ms; 1º quadro 245 ms; 2 longTasks) com apenas 133,7 draws (-20,5 vs antes) e 133,0k triângulos, cantos fechados a 45° e ambiente 100% GPU.",
+            "note": "PR #179 Dez 2026 pós-Gate 2 (fitsBudget: true, maxDraws 135, 0 erros): 138,80 fps (1% low 74,8 fps; p95 9,9 ms; p99 12,2 ms; 1º quadro 579,8 ms; 3 longTasks) com 133,7 draws (-20,5 vs 88ccc9b7) e 133,2k triângulos, BroadcastCameraControls e LiveMinimap lazy.",
             "before": {
               "fps": 120.0,
               "p95": 11.6,
@@ -753,18 +838,18 @@
               "programs": 92
             },
             "after": {
-              "fps": 144.02,
-              "p95": 8.3,
+              "fps": 138.8,
+              "p95": 9.9,
               "draws": 133.7,
-              "tris": 132996,
+              "tris": 133171,
               "textures": 74,
-              "programs": 95
+              "programs": 106
             }
           },
           {
             "id": "director-night-rain",
             "label": "Cinema · Diretor · Noite + Chuva",
-            "note": "Onda 6.1: Arquibancadas instanciadas (3 draws no Cinema), 22,1 -> 140,1 fps (+534%) e p95 201,4 -> 8,5 ms (1º quadro 200,7 ms vs 923 ms; 1% low 35,1 fps vs 16,9 fps), 395k tris (-50% vs Onda 5), 220,7 draws (-52,7 vs antes), feixes volumétricos, partículas circulares de névoa, respingos GPU e zero glare branco.",
+            "note": "PR #179 Dez 2026 pós-Gate 2 (fitsBudget: true, maxDraws 246, 0 erros): 22,12 -> 61,61 fps (+178,5%) e p95 201,4 -> 20,9 ms (vs 49,95 fps em 38434160 sob SW Power Cap), 388,7k tris (-21,7%), 218,5 draws (-54,9 vs 88ccc9b7), feixes volumétricos, respingos GPU e zero glare.",
             "before": {
               "fps": 22.12,
               "p95": 201.4,
@@ -774,18 +859,18 @@
               "programs": 132
             },
             "after": {
-              "fps": 140.12,
-              "p95": 8.5,
-              "draws": 220.7,
-              "tris": 394978,
-              "textures": 197,
-              "programs": 161
+              "fps": 61.61,
+              "p95": 20.9,
+              "draws": 218.5,
+              "tris": 388675,
+              "textures": 176,
+              "programs": 184
             }
           },
           {
             "id": "player-rain-closeup",
             "label": "Alta · Jogador · Dia + Chuva",
-            "note": "Onda 6.1: Close-up a 140,9 fps (p95 8,2 ms; p99 9,2 ms; 1º quadro 141 ms; 1% low 40,0 fps), sombra de contato dupla firme sob as chuteiras, calções brancos sem estouro de luminância, tela metálica nos cantos, dobras dinâmicas no tecido, spray direcional na bola e 185,0 draws (-8,3 vs antes).",
+            "note": "PR #179 Dez 2026 pós-Gate 2 (fitsBudget: true, maxDraws 209, 0 erros): Close-up a 75,61 fps (p95 15,9 ms; p99 20,7 ms; 1º quadro 296,1 ms) sob SW Power Cap, 182,3 draws (-11,0 vs 88ccc9b7), anatomia corrigida sem clipping nos ombros, #7/manga nítido e reset de lastSlideIds em PitchResponse.",
             "before": {
               "fps": 93.67,
               "p95": 15.0,
@@ -795,18 +880,18 @@
               "programs": 125
             },
             "after": {
-              "fps": 140.92,
-              "p95": 8.2,
-              "draws": 185.0,
-              "tris": 223341,
-              "textures": 188,
-              "programs": 145
+              "fps": 75.61,
+              "p95": 15.9,
+              "draws": 182.3,
+              "tris": 217959,
+              "textures": 189,
+              "programs": 174
             }
           },
           {
             "id": "sunset-broadcast",
             "label": "Alta · Transmissão · Entardecer",
-            "note": "Onda 6.1: Céu crepuscular âmbar-violeta (#4c4252), contraluz dourada alinhada ao sol baixo, grama 3D com vGrassStripe corrigido e zero pontinhos escuros, -40,9% triângulos (458k -> 271k), 162,0 draws (-11,3): 77,2 -> 140,1 fps (+81,4%), p95 18,9 -> 8,3 ms e 1º quadro 114 ms.",
+            "note": "PR #179 Dez 2026 pós-Gate 2 (fitsBudget: true, maxDraws 168, 0 erros): 77,24 -> 108,02 fps (+39,8%), p95 18,9 -> 11,2 ms, 1º quadro 331,6 ms, -43,4% triângulos (458k -> 259,4k) e 157,6 draws (-15,7 vs 88ccc9b7) com céu crepuscular e grama vGrassStripe calibrada.",
             "before": {
               "fps": 77.24,
               "p95": 18.9,
@@ -816,18 +901,18 @@
               "programs": 112
             },
             "after": {
-              "fps": 140.08,
-              "p95": 8.3,
-              "draws": 162.0,
-              "tris": 270831,
-              "textures": 164,
-              "programs": 132
+              "fps": 108.02,
+              "p95": 11.2,
+              "draws": 157.6,
+              "tris": 259355,
+              "textures": 153,
+              "programs": 158
             }
           },
           {
             "id": "mobile-media",
             "label": "Média · Mobile 1280×720",
-            "note": "Onda 6.1: -40,1% triângulos (171k -> 102,4k), 1º quadro 52,1 ms, 1 longTask, 1% low 106,3 fps, p95 8,3 ms e teto mobile rigoroso (maxDraws 107 <= 110 a 144,1 fps na RTX 4060).",
+            "note": "PR #179 Dez 2026 pós-Gate 2 (fitsBudget: true, 0 erros): 142,46 fps (+29,3% vs 110,2 fps), 1% low 76,1 fps, p95 10,0 ms, 1º quadro 126,1 ms, -39,0% triângulos (171k -> 104,3k) e teto mobile rigoroso respeitado (maxDraws 107 <= 110).",
             "before": {
               "fps": 110.2,
               "p95": 12.4,
@@ -837,18 +922,18 @@
               "programs": 50
             },
             "after": {
-              "fps": 144.06,
-              "p95": 8.3,
-              "draws": 100.3,
-              "tris": 102422,
-              "textures": 46,
-              "programs": 57
+              "fps": 142.46,
+              "p95": 10.0,
+              "draws": 98.5,
+              "tris": 104334,
+              "textures": 48,
+              "programs": 65
             }
           },
           {
             "id": "mobile-baixa",
             "label": "Baixa · Mobile 960×540",
-            "note": "Onda 6.1: 143,5 fps (1% low 82,6 fps; p95 8,2 ms; 1º quadro 81,7 ms; 1 longTask), 50.274 triângulos (-7,9% vs antes) e teto estrito mobile (maxDraws 74 <= 75 na RTX 4060).",
+            "note": "PR #179 Dez 2026 pós-Gate 2 (fitsBudget: true, 0 erros): 143,60 fps (1% low 79,9 fps; p95 9,4 ms; 1º quadro 242,6 ms; 2 longTasks), 50.845 triângulos (-6,8% vs antes) e teto estrito mobile respeitado (maxDraws 73 <= 75).",
             "before": {
               "fps": 141.57,
               "p95": 9.1,
@@ -858,10 +943,10 @@
               "programs": 38
             },
             "after": {
-              "fps": 143.51,
-              "p95": 8.2,
-              "draws": 69.6,
-              "tris": 50274,
+              "fps": 143.6,
+              "p95": 9.4,
+              "draws": 68.0,
+              "tris": 50845,
               "textures": 29,
               "programs": 39
             }
@@ -1043,6 +1128,50 @@
             "files": "src/components/home/home-first-paint.css, src/components/accessibility/accessibility.css, src/components/privacy/ConsentBanner.tsx",
             "verify": "ConsentBanner.test.ts (18 testes) + Chrome audit",
             "url": "https://github.com/davizeiro12345678/jogomanager/pull/179"
+          },
+          {
+            "id": "SEC-17",
+            "sev": "P1",
+            "title": "Bindings Cloudflare Workers centralizados + redirect: 'manual' em fetches com segredo",
+            "area": "Cloudflare Edge",
+            "status": "Corrigido + Testado",
+            "desc": "src/lib/cloudflare-env.server.ts combina requestCloudflareBindings, cloudflare:workers e process.env em rotas/APIs/cron/email/Stripe/Supabase e aplica redirect: 'manual' em chamadas autenticadas.",
+            "files": "src/lib/cloudflare-env.server.ts, src/lib/*.server.ts, src/routes/api/**, src/integrations/supabase/cron-auth.ts",
+            "verify": "cloudflare-env.server.test.ts + Vitest",
+            "url": "https://github.com/davizeiro12345678/jogomanager/pull/179"
+          },
+          {
+            "id": "SEC-18",
+            "sev": "P1",
+            "title": "Asset manifest em /textures/match-v2/ e zero 404s /__l5e/assets-v1/",
+            "area": "Assets / CSP",
+            "status": "Corrigido + Testado",
+            "desc": "Atualiza asset-manifest.ts para caminhos locais /textures/match-v2/ e /textures/studio-v1/, removendo referências órfãs /__l5e/assets-v1/ validadas em todas as 72 rotas desktop e 15 mobile.",
+            "files": "src/game/contracts/asset-manifest.ts, src/game/contracts/asset-manifest.test.ts",
+            "verify": "asset-manifest.test.ts + route-audit.json",
+            "url": "https://github.com/davizeiro12345678/jogomanager/pull/179"
+          },
+          {
+            "id": "SEC-19",
+            "sev": "P2",
+            "title": "Fallback gracioso para Supabase não configurado + /api/public/football-assets 200",
+            "area": "Resiliência / API",
+            "status": "Corrigido + Testado",
+            "desc": "Evita HTTP 500 quando segredos Supabase não estão configurados no preview local e garante resposta 200 resiliente em /api/public/football-assets.",
+            "files": "src/lib/football-assets.server.ts, src/integrations/supabase/auth-middleware.ts, src/lib/supabase-client-graceful.test.ts",
+            "verify": "football-assets.server.test.ts + supabase-client-graceful.test.ts",
+            "url": "https://github.com/davizeiro12345678/jogomanager/pull/179"
+          },
+          {
+            "id": "SEC-20",
+            "sev": "P2",
+            "title": "Autoridade física determinística M2 (contactPhysicsRevision 9, tacticalAiRevision 4)",
+            "area": "Engine / Simulação",
+            "status": "Corrigido + Testado",
+            "desc": "Adiciona side?: Side em RapierBallHolder, normaliza impulsos Magnus/vento por massa, inclui janela de voo no shootout com guarda Z nas traves e mantém sim.ts zero-alloc no hot loop.",
+            "files": "src/game/sim.ts, src/game/rapier-ball-authority.ts, src/game/match-physics-extras.ts, src/game/contact-physics-v9.test.ts",
+            "verify": "sim.stress.test.ts (200 seeds) + contact-physics-v9.test.ts",
+            "url": "https://github.com/davizeiro12345678/jogomanager/pull/179"
           }
         ],
         "benchmarks": [
@@ -1113,28 +1242,28 @@
         ],
         "infra": [
           {
-            "title": "Windows 11 Local (RTX 4060)",
-            "badge": "ATIVO",
+            "title": "Windows 11 Local (RTX 4060 Vulkan)",
+            "badge": "ATIVO · FITSBUDGET TRUE · 0 ERROS",
             "sev": "P3",
-            "body": "Chrome Driving local via ANGLE/Vulkan 1.4.357 confirmou GPU hardware dedicada nos 7 cenários Match 3D (Onda 5 até 144 fps, Cinema Noite+Chuva 119,8 fps sem glare espúrio) além de auditoria interativa em /, /partida-rapida, /guias e /regras."
+            "body": "Chrome ANGLE/Vulkan 1.4.357 sob nvidia-smi SW Power Cap: Active / SW Thermal Slowdown: Active (12,46–12,83 W): branch PR #179 pós-Gate 2 atingiu 96,90 fps (rules2) e 61,61 fps (director-night-rain) vs 84,32 / 49,95 fps na baseline 38434160, mais 138,80 fps (tática), 108,02 fps (entardecer), 75,61 fps (close-up), 142,46 fps (mobile-media, maxDraws 107 <= 110) e 143,60 fps (mobile-baixa, maxDraws 73 <= 75), com 0 consoleErrors e 0 pageErrors nos 7 cenários."
           },
           {
-            "title": "Cloudflare Workers Builds",
-            "badge": "VERDE EM 799287B0",
+            "title": "Preview Wrangler + Nitro (http://127.0.0.1:4173)",
+            "badge": "72/72 DESKTOP · 15/15 MOBILE",
             "sev": "P1",
-            "body": "Após exceção do websocket-driver 0.8.3 e sincronização do bun.lock, jogomanager-web (ce3c99c8) e stadium-stewards (6cb3e94d) concluíram com SUCCESS."
+            "body": "Auditoria completa em http://127.0.0.1:4173 validou 72/72 rotas desktop, 15/15 rotas mobile, 5/5 checks de API/feed (/api/public/football-assets 200, .well-known, robots, sitemap, /api/health), fluxo de carreira /new, /partida-rapida 3D ao vivo e /criador com 0 erros de página/console/WebGL e 0 404s em /__l5e/assets-v1/."
           },
           {
-            "title": "Cloudflare Observability (Somente Leitura)",
-            "badge": "DIAGNOSTICADO",
-            "sev": "P1",
-            "body": "Telemetria apontou D1_ERROR: SQLITE_NOMEM e API 503 em stadium-stewards (mitigável pelo rollout round-index já existente), 503 intermitente em /api/health (wallTime 5-6,4s) e bloqueio ORB em /cdn-cgi/zaraz/s.js sob Access."
+            "title": "M2 Determinismo & M3 Câmera/Bundle",
+            "badge": "DELTA +2.021 B GZIP",
+            "sev": "P2",
+            "body": "M2: contactPhysicsRevision: 9, tacticalAiRevision: 4, side?: Side em RapierBallHolder, impulsos Magnus/vento normalizados por massa, janela de voo no shootout + guarda Z e hot loop sim.ts zero-alloc. M3: BroadcastCameraControls + LiveMinimap lazy com Match 3D startup 575,4 -> 577,4 KiB gzip (589.187 -> 591.208 B, +2.021 B / +0,34% <= +2048 B na closure completa de dependências da rota match- via measureBrowserRoute; Brotli Q6 +1.851 B)."
           },
           {
-            "title": "GitHub PR #179 (Draft)",
+            "title": "M4 Segurança, Gate 2 & GitHub PR #179",
             "badge": "PR DRAFT PRESERVADO",
-            "sev": "P3",
-            "body": "Commits limpos em fast-forward sobre 88ccc9b7 em fix/audit-vps-ui-20261126, com external CodeQL SUCCESS e PR preservado em Draft sem merge nem deploy de produção."
+            "sev": "P1",
+            "body": "cloudflare-env.server.ts, redirect: 'manual' (stripe.server.ts com chave nativa, Supabase api-fetch.ts/auth-middleware.ts), repasse de request em payments/webhook.ts, headers no-store em erros (support-dispatch.ts/sync-football.ts), asset-manifest.ts em /textures/match-v2/, fallback gracioso para Supabase, Gate 2 (uWetApron em StadiumTurf.tsx, rAF único em LiveMinimap.tsx, pointer-capture/demand-mode em StadiumCameraRig.tsx, reset lastSlideIds + eixo yaw de slide em PitchResponse.tsx, favicon em graphics-benchmark.html) e evidências arquivadas em docs/qa/pr179-2026-12-14/ sem merge nem deploy de produção."
           }
         ]
       }
@@ -1332,7 +1461,7 @@
           const url = URL.createObjectURL(blob);
           const a = document.createElement("a");
           a.href = url;
-          a.download = "pr179-match3d-csp-audit-2026-12-07.json";
+          a.download = "pr179-match3d-csp-audit-2026-12-14.json";
           document.body.append(a);
           a.click();
           a.remove();

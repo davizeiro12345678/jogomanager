@@ -1,0 +1,104 @@
+{
+  "quickMatch": {
+    "ok": true,
+    "box": {
+      "x": 0,
+      "y": 0,
+      "width": 1430,
+      "height": 900
+    },
+    "actions": ["quick:canvas=1430x900", "quick:orbit-wheel"],
+    "errors": {
+      "pageErrors": [],
+      "consoleErrors": [],
+      "l5e404s": [],
+      "http5xx": []
+    }
+  },
+  "careerFlow": {
+    "ok": true,
+    "steps": [
+      "filled-name",
+      "step0:Continuar",
+      "step1:Continuar",
+      "step2:Escolher meu clube",
+      "selected-club",
+      "clicked-assumir",
+      "cutscene-skip"
+    ],
+    "afterNewUrl": "http://127.0.0.1:4173/club",
+    "careerRoutes": [
+      {
+        "route": "/dashboard",
+        "url": "http://127.0.0.1:4173/dashboard",
+        "bodyLen": 3386
+      },
+      {
+        "route": "/squad",
+        "url": "http://127.0.0.1:4173/squad",
+        "bodyLen": 7459
+      },
+      {
+        "route": "/tactics",
+        "url": "http://127.0.0.1:4173/tactics",
+        "bodyLen": 1730
+      },
+      {
+        "route": "/training",
+        "url": "http://127.0.0.1:4173/training",
+        "bodyLen": 11709
+      },
+      {
+        "route": "/finances",
+        "url": "http://127.0.0.1:4173/finances",
+        "bodyLen": 1795
+      },
+      {
+        "route": "/transfers",
+        "url": "http://127.0.0.1:4173/transfers",
+        "bodyLen": 2874
+      },
+      {
+        "route": "/board",
+        "url": "http://127.0.0.1:4173/board",
+        "bodyLen": 1110
+      },
+      {
+        "route": "/pre-jogo",
+        "url": "http://127.0.0.1:4173/pre-jogo",
+        "bodyLen": 1483
+      }
+    ],
+    "matchHasCanvas": true,
+    "careerMatch": {
+      "box": {
+        "x": 1185,
+        "y": 687,
+        "width": 232,
+        "height": 152
+      },
+      "actions": [
+        "career-match:canvas=232x152",
+        "career-match:orbit-wheel",
+        "career-match:btn:Continuar"
+      ]
+    },
+    "errors": {
+      "pageErrors": [],
+      "consoleErrors": [],
+      "l5e404s": [],
+      "http5xx": []
+    }
+  },
+  "jogadorStudio": {
+    "ok": true,
+    "jogadorNovoCanvas": null,
+    "heroCanvas": null,
+    "errors": {
+      "pageErrors": [],
+      "consoleErrors": [],
+      "l5e404s": [],
+      "http5xx": []
+    }
+  }
+}

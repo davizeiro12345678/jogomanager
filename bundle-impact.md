@@ -4,26 +4,30 @@ Comparação de builds com a mesma máquina e configurações. **Números de có
 
 | Métrica | Antes | Depois | Redução (+) / aumento (−) |
 |---|---:|---:|---:|
-| JS emitido total raw (inclui lazy) | 7169.9 KiB | 7289.1 KiB | -1.66% |
-| JS emitido total (gzip) | 2337.5 KiB | 2380.0 KiB | -1.82% |
-| JS emitido total (Brotli Q6) | 2208.2 KiB | 2248.4 KiB | -1.82% |
-| Página inicial startup (gzip) | 163.7 KiB | 164.2 KiB | -0.32% |
-| Página inicial startup (Brotli Q6) | 155.0 KiB | 155.5 KiB | -0.30% |
-| Nova carreira startup (gzip) | 420.3 KiB | 419.8 KiB | 0.11% |
-| Nova carreira startup (Brotli Q6) | 398.1 KiB | 397.4 KiB | 0.16% |
-| Partida rápida startup (gzip) | 172.8 KiB | 174.4 KiB | -0.95% |
-| Partida rápida startup (Brotli Q6) | 163.8 KiB | 165.2 KiB | -0.85% |
-| Lobby multiplayer startup raw | 2982.7 KiB | 1358.3 KiB | 54.46% |
-| Lobby multiplayer startup (gzip) | 944.3 KiB | 450.1 KiB | 52.33% |
-| Lobby multiplayer startup (Brotli Q6) | 889.7 KiB | 425.6 KiB | 52.16% |
-| Match 3D startup (gzip) | 564.7 KiB | 559.7 KiB | 0.88% |
-| Match 3D startup (Brotli Q6) | 535.5 KiB | 530.5 KiB | 0.94% |
-| Palco cinematográfico startup (gzip) | 527.0 KiB | 527.7 KiB | -0.13% |
-| Palco cinematográfico startup (Brotli Q6) | 495.0 KiB | 495.6 KiB | -0.12% |
-| Editor startup (gzip) | 174.1 KiB | 174.6 KiB | -0.28% |
-| Editor startup (Brotli Q6) | 164.9 KiB | 165.3 KiB | -0.25% |
-| Simulação Worker startup (gzip) | 29.7 KiB | 29.7 KiB | 0.00% |
-| Simulação Worker startup (Brotli Q6) | 28.5 KiB | 28.5 KiB | -0.00% |
+| JS emitido total raw (inclui lazy) | 7723.8 KiB | 7760.1 KiB | -0.47% |
+| JS emitido total (gzip) | 2560.0 KiB | 2574.2 KiB | -0.55% |
+| JS emitido total (Brotli Q6) | 2416.9 KiB | 2430.1 KiB | -0.55% |
+| Página inicial startup (gzip) | 163.7 KiB | 163.7 KiB | -0.01% |
+| Página inicial startup (Brotli Q6) | 155.2 KiB | 155.2 KiB | -0.01% |
+| Nova carreira startup (gzip) | 421.0 KiB | 421.1 KiB | -0.01% |
+| Nova carreira startup (Brotli Q6) | 398.7 KiB | 398.7 KiB | -0.01% |
+| Partida rápida startup (gzip) | 177.8 KiB | 177.9 KiB | -0.05% |
+| Partida rápida startup (Brotli Q6) | 168.5 KiB | 168.5 KiB | -0.04% |
+| Lobby multiplayer startup raw | 1370.5 KiB | 1370.7 KiB | -0.02% |
+| Lobby multiplayer startup (gzip) | 457.6 KiB | 457.8 KiB | -0.03% |
+| Lobby multiplayer startup (Brotli Q6) | 432.6 KiB | 432.7 KiB | -0.03% |
+| Match 3D startup (gzip) | 575.4 KiB | 577.4 KiB | -0.34% |
+| Match 3D startup (Brotli Q6) | 545.2 KiB | 547.0 KiB | -0.33% |
+| Palco cinematográfico startup (gzip) | 524.1 KiB | 524.1 KiB | -0.01% |
+| Palco cinematográfico startup (Brotli Q6) | 492.5 KiB | 492.6 KiB | -0.02% |
+| Simulação Worker startup (gzip) | 8.4 KiB | 8.4 KiB | -0.08% |
+| Simulação Worker startup (Brotli Q6) | 8.1 KiB | 8.1 KiB | -0.07% |
+| Editor startup (gzip) | 176.1 KiB | 176.1 KiB | -0.01% |
+| Editor startup (Brotli Q6) | 166.8 KiB | 166.8 KiB | -0.01% |
+| Editor conteúdo startup (gzip) | 175.7 KiB | 175.7 KiB | -0.01% |
+| Editor conteúdo startup (Brotli Q6) | 166.4 KiB | 166.4 KiB | -0.01% |
+| Editor rota startup (gzip) | 154.2 KiB | 154.2 KiB | -0.01% |
+| Editor rota startup (Brotli Q6) | 146.2 KiB | 146.2 KiB | -0.01% |
 
 Brotli Q6 é estimativa offline; o navegador só recebe essa compressão se o CDN responder com Content-Encoding: br.
 
