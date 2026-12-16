@@ -295,6 +295,7 @@ export function MatchPlayers({
   return (
     <group userData={{ matchRigPool: rigPool }}>
       <LowPlayers
+        shirtPrints={highRefresh}
         sim={sim}
         homeKit={homeKit}
         awayKit={awayKit}

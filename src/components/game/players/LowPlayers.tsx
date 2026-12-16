@@ -1,3 +1,4 @@
+import { createShirtPrintAtlas } from "@/game/instanced-shirt-print";
 import {
   shouldResetDistantPose,
   lerpAngleShortest,
@@ -72,6 +73,7 @@ type LowPlayersProps = {
   previewClip?: ClipName | undefined;
   lightPosition?: readonly [number, number, number] | undefined;
   webgl2?: boolean;
+  shirtPrints?: boolean;
 };
 const MAX_PLAYERS = 22;
 const SIDES = [1, -1] as const;
@@ -140,6 +142,7 @@ export function LowPlayers({
   simplified = false,
   lightPosition,
   webgl2 = true,
+  shirtPrints = false,
 }: LowPlayersProps) {
   const refs = useRef<Partial<Record<Batch, THREE.InstancedMesh>>>({});
   const palettes = useRef<Partial<Record<Batch, PlayerInstancePalette>>>({});
@@ -219,6 +222,11 @@ export function LowPlayers({
   const wetAmount = surface.wet > 0 ? 1 : 0;
   const geometries = useMemo(() => createLowPlayerGeometries(simplified), [simplified]);
   const shadowTexture = useMemo(softShadowTexture, []);
+  const prints = useMemo(
+    () => (webgl2 && shirtPrints ? createShirtPrintAtlas() : null),
+    [webgl2, shirtPrints],
+  );
+  useEffect(() => () => prints?.texture.dispose(), [prints]);
   const materials = useMemo(() => {
     const shadow = new THREE.MeshBasicMaterial({
       map: shadowTexture,
@@ -232,7 +240,7 @@ export function LowPlayers({
       roughness: 0.85,
       envMapIntensity: 0.55,
     });
-    if (webgl2) applyLowKitShader(torso);
+    if (webgl2) applyLowKitShader(torso, 0, prints?.texture);
     const boots = new THREE.MeshStandardMaterial({
       color: "white",
       roughness: 0.38,
@@ -261,7 +269,7 @@ export function LowPlayers({
       envMapIntensity: 0.52,
     });
     return { shadow, torso, boots, skin, cloth };
-  }, [shadowTexture, webgl2]);
+  }, [shadowTexture, webgl2, prints]);
   const kitSource = useMemo(() => new Float32Array(MAX_PLAYERS * 4), []);
   const kitAttribute = useMemo(() => {
     const attribute = new THREE.InstancedBufferAttribute(new Float32Array(MAX_PLAYERS * 4), 4);
@@ -398,6 +406,7 @@ export function LowPlayers({
       const mesh = meshes[batch];
       const palette = palettes.current[batch];
       if (mesh && palette) {
+        if (batch === "torso" && prints) prints.draw(source, sim.players[source]!);
         if (batch === "torso" && palette.sources[mesh.count] !== source) {
           const offset = source * 4;
           kitAttribute.setXYZW(
@@ -405,7 +414,7 @@ export function LowPlayers({
             kitSource[offset]!,
             kitSource[offset + 1]!,
             kitSource[offset + 2]!,
-            kitSource[offset + 3]!,
+            kitSource[offset + 3]! + (prints ? source * 8 : 0),
           );
           kitAttribute.needsUpdate = true;
         }
@@ -812,16 +821,19 @@ export function LowPlayers({
           shoulder.armRoll,
         );
         draw("arms", i, arm, 0, -p.upperArm * 0.5, 0, p.armR * 2, p.upperArm, p.armR * 2);
+        // Keep enough room for the upper arm at the widest biceps ring
+        // when the 120 Hz camera follows the instanced athlete up close.
+        const sleeveWidth = p.armR * (shirtPrints ? 2.76 : 2.44);
         draw(
           "sleeves",
           i,
           arm,
           0,
-          -p.upperArm * 0.24,
+          -p.upperArm * (shirtPrints ? 0.21 : 0.24),
           0,
-          p.armR * 2.44,
-          p.upperArm * 0.56,
-          p.armR * 2.44,
+          sleeveWidth,
+          p.upperArm * (shirtPrints ? 0.64 : 0.56),
+          sleeveWidth,
         );
         joint(fore, arm, 0, -p.upperArm, 0, left ? pose.elbowL : pose.elbowR);
         draw("forearms", i, fore, 0, -p.foreArm * 0.5, 0, p.armR * 2, p.foreArm, p.armR * 2);

@@ -1,3 +1,4 @@
+import { PRINT_COLUMNS, PRINT_ROWS } from "./instanced-shirt-print";
 import * as THREE from "three";
 import type { KitPattern } from "./kits";
 
@@ -22,10 +23,15 @@ export function lowKitPattern(pattern: KitPattern): number {
 
 /** Club patterns survive the distant instance path without 22 texture atlases
  * or extra meshes. Derivative filtering suppresses shimmer in wide cameras. */
-export function applyLowKitShader(material: THREE.MeshStandardMaterial, wet = 0) {
+export function applyLowKitShader(
+  material: THREE.MeshStandardMaterial,
+  wet = 0,
+  prints?: THREE.Texture,
+) {
   const uniforms = { uLowWet: { value: THREE.MathUtils.clamp(wet, 0, 1) } };
   material.userData["lowKitUniforms"] = uniforms;
-  material.customProgramCacheKey = () => "instanced-club-kit-v3";
+  material.customProgramCacheKey = () =>
+    prints ? "instanced-club-kit-print-v1" : "instanced-club-kit-v3";
   material.onBeforeCompile = (shader) => {
     shader.uniforms["uLowWet"] = uniforms.uLowWet;
     shader.vertexShader = shader.vertexShader
@@ -74,5 +80,36 @@ export function applyLowKitShader(material: THREE.MeshStandardMaterial, wet = 0)
         outgoingLight += diffuseColor.rgb * lowRim * mix(0.22, 0.36, uLowWet);
         #include <opaque_fragment>`,
       );
+    if (prints) {
+      shader.uniforms["uShirtPrint"] = { value: prints };
+      shader.vertexShader = shader.vertexShader
+        .replace("#include <common>", "#include <common>\nvarying vec4 vShirtPrint;")
+        .replace(
+          "vLowKit = lowKit;",
+          "vShirtPrint=vec4(position,floor(lowKit.a/8.));vLowKit=vec4(lowKit.rgb,mod(lowKit.a,8.));",
+        );
+      // Keep the source index intact for the lookup. UVs on sleeves and the
+      // shoulder caps are shared, so project in unposed local coordinates.
+      shader.fragmentShader = shader.fragmentShader
+        .replace(
+          "#include <common>",
+          "#include <common>\nvarying vec4 vShirtPrint;uniform sampler2D uShirtPrint;",
+        )
+        .replace(
+          "float chestShade =",
+          `
+           float slot = floor(vShirtPrint.w+0.5);
+           float depthLocal = vShirtPrint.z;
+           vec2 badge = vec2(0.5-vShirtPrint.x*1.48,0.64-vShirtPrint.y*1.63);
+           float footprint=max(fwidth(badge.x),fwidth(badge.y));
+           float inkWeight=(1.-smoothstep(0.12,0.29,footprint))*(1.-smoothstep(-0.26,-0.1,depthLocal));
+           vec2 printCell=vec2(mod(slot,${PRINT_COLUMNS}.0),floor(slot/${PRINT_COLUMNS}.0));
+           vec2 printUV=(printCell+clamp(badge,0.025,0.975))/vec2(${PRINT_COLUMNS}.0,${PRINT_ROWS}.0);
+           vec4 letters=texture2D(uShirtPrint,printUV);
+           float ink=dot(diffuseColor.rgb,vec3(0.2126,0.7152,0.0722))>0.46?1.0-letters.r:letters.r;
+           diffuseColor.rgb=mix(diffuseColor.rgb,vec3(mix(0.012,0.94,ink)),inkWeight*letters.a);
+           float chestShade =`,
+        );
+    }
   };
 }

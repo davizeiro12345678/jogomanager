@@ -88,7 +88,7 @@ export function createPitchSurfaceMaterial(options: PitchSurfaceOptions) {
   };
   material.userData["pitchUniforms"] = uniforms;
   material.customProgramCacheKey = () =>
-    `match-pitch-layers-v14:${Boolean(options.snow)}:${options.mergeLayers !== false}:${Boolean(wear)}:${Boolean(markings)}:${Boolean(options.microRoughness)}:${Boolean(broadcast)}`;
+    `match-pitch-layers-v15:${Boolean(options.snow)}:${options.mergeLayers !== false}:${Boolean(wear)}:${Boolean(markings)}:${Boolean(options.microRoughness)}:${Boolean(broadcast)}`;
   if (options.mergeLayers !== false && (wear || markings || options.microRoughness || broadcast))
     material.onBeforeCompile = (shader) => {
       Object.assign(shader.uniforms, uniforms);
@@ -104,6 +104,18 @@ export function createPitchSurfaceMaterial(options: PitchSurfaceOptions) {
         uniform vec3 pitchPaintColor; uniform sampler2D pitchDetailRoughness;
         uniform float pitchWet; uniform float pitchFloodlight;
         uniform float pitchGoalFlash; uniform vec3 pitchGoalColor;
+        ${
+          options.snow && broadcast
+            ? `
+        float snowDriftNoise(vec2 p) {
+          vec2 i=floor(p), f=fract(p);
+          f=f*f*(3.-2.*f);
+          vec4 n=dot(i,vec2(1.,71.))+vec4(0.,1.,71.,72.);
+          vec4 v=fract(sin(n)*43758.5453);
+          return mix(mix(v.x,v.y,f.x),mix(v.z,v.w,f.x),f.y);
+        }`
+            : ""
+        }
         ${broadcast ? "uniform vec2 pitchHalf; uniform vec3 pitchKeyDirection; uniform vec4 pitchShade; uniform float pitchShadeStrength;" : ""}`,
         )
         .replace(
@@ -179,10 +191,12 @@ export function createPitchSurfaceMaterial(options: PitchSurfaceOptions) {
               ? `
         // Accumulation reuses the turf variation in world space. Worn goal
         // mouths, the centre and sprint marks leave the grass exposed.
-        float drifts = grassVariation * 0.32 + grassMixture * 0.18 + tuftMacro * 0.30;
-        float frost = smoothstep(-0.52, 0.28, drifts + (tuftNoise*0.21 + tuftFine*0.13)*tuftVis);
-        float snowCover = clamp((0.27+frost*0.58) * (1.0 - traffic*0.89),0.0,0.86);
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.50,0.59,0.67)*(0.94+tuftMacro*0.06),snowCover);
+        vec2 driftCoord=groundXZ*vec2(0.34,0.62)+vec2(grassMixture,grassVariation)*0.7;
+        float drifts = snowDriftNoise(driftCoord) * 0.58 + snowDriftNoise(driftCoord*4.81) * 0.26
+                       + mix(0.5,snowDriftNoise(driftCoord*13.37),tuftVis)*0.16;
+        float frost = smoothstep(0.19,0.81,drifts + grassVariation*0.09);
+        float snowCover = clamp((0.19+frost*0.59) * (1.0 - traffic*0.89),0.0,0.79);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.50,0.59,0.67)*(0.91+drifts*0.12),snowCover);
         `
               : "diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.50,0.59,0.67),0.44);"
             : ""

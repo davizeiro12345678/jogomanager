@@ -22,3 +22,24 @@ it("preserves club identity in the instance shader without maps or extra draws",
   expect(lowKitPattern("solid")).toBe(0);
   material.dispose();
 });
+
+it("separates the instanced shirt print shader and unpacks each source independently", () => {
+  const base = new THREE.MeshStandardMaterial();
+  const printed = new THREE.MeshStandardMaterial();
+  const atlas = new THREE.Texture();
+  applyLowKitShader(base);
+  applyLowKitShader(printed, 0.4, atlas);
+  expect(printed.customProgramCacheKey()).not.toEqual(base.customProgramCacheKey());
+  const shader = {
+    ...THREE.ShaderLib.standard,
+    uniforms: { ...THREE.ShaderLib.standard.uniforms },
+  } as Parameters<typeof printed.onBeforeCompile>[0];
+  printed.onBeforeCompile(shader, {} as THREE.WebGLRenderer);
+  expect(shader.uniforms["uShirtPrint"]?.value).toBe(atlas);
+  expect(shader.vertexShader).toContain("floor(lowKit.a/8.)");
+  expect(shader.vertexShader).toContain("mod(lowKit.a,8.)");
+  expect(shader.fragmentShader).toContain("texture2D(uShirtPrint");
+  base.dispose();
+  printed.dispose();
+  atlas.dispose();
+});
