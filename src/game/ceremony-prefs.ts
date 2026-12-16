@@ -1,19 +1,35 @@
-// Preferência "não mostrar mais" da cerimônia pré-jogo (manager3d.ceremony).
+// Preferência de exibição da cerimônia pré-jogo (manager3d.ceremony).
+
+export type CeremonyMode = "complete" | "short" | "off";
 
 const CEREMONY_KEY = "manager3d.ceremony";
+let sessionMode: CeremonyMode = "complete";
 
-export function ceremonyEnabled(): boolean {
+export function getCeremonyMode(): CeremonyMode {
   try {
-    return localStorage.getItem(CEREMONY_KEY) !== "off";
+    const raw = localStorage.getItem(CEREMONY_KEY);
+    if (raw === "short") return "short";
+    if (raw === "off") return "off";
+    if (raw === "complete" || raw === "on") return "complete";
+    return sessionMode;
   } catch {
-    return true;
+    return sessionMode;
   }
 }
 
-export function storeCeremony(on: boolean) {
+export function storeCeremonyMode(mode: CeremonyMode): void {
+  sessionMode = mode;
   try {
-    localStorage.setItem(CEREMONY_KEY, on ? "on" : "off");
+    localStorage.setItem(CEREMONY_KEY, mode);
   } catch {
     /* sem armazenamento: vale só para esta sessão */
   }
+}
+
+export function ceremonyEnabled(): boolean {
+  return getCeremonyMode() !== "off";
+}
+
+export function storeCeremony(on: boolean) {
+  storeCeremonyMode(on ? "complete" : "off");
 }

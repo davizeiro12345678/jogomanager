@@ -580,30 +580,33 @@
 
           <div class="box" style="margin-top: 14px">
             <h3>
-              Nota técnica — Telemetria RTX 4060 (Wave 8), M1–M4, Gate 2 e Auditoria Wrangler+Nitro
+              Nota técnica — Telemetria RTX 4060 (Onda 9 · 720p + 1080p performance120)
             </h3>
             <p class="small quiet" style="margin: 0">
               Todas as capturas (<span class="mono"
                 >docs/qa/pr179-2026-12-14/rtx4060-summary.json</span
-              >) foram executadas no mesmo host RTX 4060 Laptop (Wave 8 pós-35/35 checks CI).
-              Com a correção de <span class="mono">warmupScenePrograms</span> (ancestor walk em
-              <span class="mono">StaticBatch</span> + skip de materiais já compilados + adiamento
-              de 700 ms pós-Frame 1), o 1º quadro caiu de <strong>990,9 &rarr; 530,8 ms</strong> em
-              <span class="mono">rules2</span>, <strong>579,8 &rarr; 241,4 ms</strong> em
-              <span class="mono">baseline-tactical</span>, <strong>556,0 &rarr; 428,2 ms</strong>
-              em <span class="mono">director-night-rain</span>,
-              <strong>296,1 &rarr; 175,5 ms</strong> em <span class="mono">player-rain-closeup</span>,
-              <strong>331,6 &rarr; 158,5 ms</strong> em <span class="mono">sunset-broadcast</span>,
-              <strong>126,1 &rarr; 13,3 ms</strong> em <span class="mono">mobile-media</span> e
-              <strong>242,6 &rarr; 103,6 ms</strong> em <span class="mono">mobile-baixa</span>.
-              Os 7 cenários rodaram a <strong>138,8–144,1 fps</strong> (p95
-              <strong>8,2–8,8 ms</strong>), com <span class="mono">mobile-media</span> em
-              <strong>100,3 draws</strong> (&le; 110), <span class="mono">mobile-baixa</span> em
-              <strong>69,6 draws</strong> (&le; 75), <span class="mono">fitsBudget: true</span> e
-              <strong>0</strong> erros de console/página. Visualmente, a Wave 8 adicionou micro-grão
-              orgânico multi-frequência e poças de luz dos 4 refletores no gramado, aço/concreto
-              escurecidos nas arquibancadas e cantos, contraluz dramática, céu crepuscular
-              enriquecido, color grading fílmico e grama 3D mais densa em close-up.
+              >) foram executadas no mesmo host RTX 4060 Laptop (<span class="mono">Current Power Limit: 60.00 W</span> no
+              <span class="mono">nvidia-smi</span>; ambiente em regime térmico/energia de notebook).
+              Em 720p (Onda 9), todos os 7 cenários rodaram com <strong>0</strong> erros e
+              <span class="mono">fitsBudget: true</span>: <span class="mono">rules2-day-broadcast</span> a
+              <strong>106,63 fps</strong> (p95 12,5 ms; 161,4 draws), <span class="mono">baseline-tactical</span> a
+              <strong>138,34 fps</strong> (p95 10,1 ms; 133,7 draws), <span class="mono">director-night-rain</span> a
+              <strong>55,58 fps</strong> (p95 22,7 ms; 218,7 draws), <span class="mono">player-rain-closeup</span> a
+              <strong>69,12 fps</strong> (p95 18,9 ms; 179,4 draws), <span class="mono">sunset-broadcast</span> a
+              <strong>107,50 fps</strong> (p95 11,6 ms; 156,5 draws), <span class="mono">mobile-media</span> em
+              <strong>142,40 fps</strong> (<strong>98,5 draws</strong> &le; 110; 104,4k tris) e
+              <span class="mono">mobile-baixa</span> em <strong>143,35 fps</strong> (<strong>67,9 draws</strong> &le; 75; 50,7k tris).
+              Na suíte <strong>1920&times;1080 performance120</strong> (escala dinâmica 3D 80%&ndash;100%, HUD em 1080p nativo,
+              <span class="mono">gpuTimingAvailable: true</span>): <span class="mono">baseline-tactical</span>
+              atingiu <strong>140,78 fps</strong> (p95 9,9 ms), <span class="mono">sunset-broadcast</span>
+              <strong>102,64 fps</strong> (p95 12,3 ms), <span class="mono">rules2-day-broadcast</span>
+              <strong>97,70 fps</strong> (p95 13,0 ms), <span class="mono">player-rain-closeup</span>
+              <strong>70,10 fps</strong> (p95 18,5 ms) e <span class="mono">director-night-rain</span>
+              <strong>69,47 fps</strong> (p95 19,4 ms), com <strong>0</strong> erros. Visualmente, a Onda 9
+              trouxe 5 famílias de estádio, billboarding cilíndrico e propagação determinística na torcida,
+              zona de proteção de chuva/respingos perto da câmera, calibração de entardecer, interpolação
+              de pose em 120/144 Hz, trava de corte em finalização e prioridade de câmera manual,
+              cerimônia completa/curta/desligada e capas editoriais dinâmicas.
             </p>
           </div>
         </section>
@@ -754,7 +757,7 @@
           {
             "id": "rules2-day-broadcast",
             "label": "Alta · Transmissão · Dia (rules2)",
-            "note": "Wave 8 (fitsBudget: true, 0 erros): 142,43 fps (p95 8,4 ms; 1º quadro 530,8 ms vs 990,9 ms na Wave 7), -40,8% triângulos (456k -> 270k), 159,1 draws, micro-grão multi-frequência no gramado e arquibancada/concreto com maior profundidade.",
+            "note": "Onda 9 (fitsBudget: true, 0 erros): 106,63 fps (p95 12,5 ms) em 720p e 97,70 fps em 1080p performance120; 161,4 draws (-6,5 vs 88ccc9b7) e 285,6k triângulos (-37,4%), 5 famílias de estádio e billboarding cilíndrico da torcida.",
             "before": {
               "fps": 134.06,
               "p95": 9.2,
@@ -764,18 +767,18 @@
               "programs": 106
             },
             "after": {
-              "fps": 142.43,
-              "p95": 8.4,
-              "draws": 159.1,
-              "tris": 269917,
-              "textures": 158,
+              "fps": 106.63,
+              "p95": 12.5,
+              "draws": 161.4,
+              "tris": 285594,
+              "textures": 141,
               "programs": 155
             }
           },
           {
             "id": "baseline-tactical",
             "label": "Alta · Tática · Dia (baseline)",
-            "note": "Wave 8 (fitsBudget: true, 0 erros): 144,01 fps (p95 8,4 ms; 1º quadro 241,4 ms vs 579,8 ms na Wave 7) com 133,7 draws (-20,5 vs 88ccc9b7) e 133,2k triângulos.",
+            "note": "Onda 9 (fitsBudget: true, 0 erros): 138,34 fps em 720p (p95 10,1 ms) e 140,78 fps em 1080p performance120 (p95 9,9 ms), 133,7 draws (-20,5 vs 88ccc9b7) e 133,2k triângulos.",
             "before": {
               "fps": 120.0,
               "p95": 11.6,
@@ -785,10 +788,10 @@
               "programs": 92
             },
             "after": {
-              "fps": 144.01,
-              "p95": 8.4,
+              "fps": 138.34,
+              "p95": 10.1,
               "draws": 133.7,
-              "tris": 133164,
+              "tris": 133166,
               "textures": 74,
               "programs": 140
             }
@@ -796,7 +799,7 @@
           {
             "id": "director-night-rain",
             "label": "Cinema · Diretor · Noite + Chuva",
-            "note": "Wave 8 (fitsBudget: true, 0 erros): 22,12 -> 138,84 fps (+527,7%) e p95 201,4 -> 8,8 ms (1º quadro 428,2 ms), 401,4k tris, 222,4 draws (-51,0 vs 88ccc9b7), poças de luz dos 4 refletores, arquibancadas sombreadas e zero glare.",
+            "note": "Onda 9 (fitsBudget: true, 0 erros): 22,12 -> 55,58 fps em 720p (69,47 fps em 1080p performance120), 218,7 draws (-54,7 vs 88ccc9b7), 379,5k tris, zona de proteção de chuva na câmera e poças de luz dos 4 refletores.",
             "before": {
               "fps": 22.12,
               "p95": 201.4,
@@ -806,18 +809,18 @@
               "programs": 132
             },
             "after": {
-              "fps": 138.84,
-              "p95": 8.8,
-              "draws": 222.4,
-              "tris": 401427,
-              "textures": 195,
-              "programs": 172
+              "fps": 55.58,
+              "p95": 22.7,
+              "draws": 218.7,
+              "tris": 379507,
+              "textures": 200,
+              "programs": 181
             }
           },
           {
             "id": "player-rain-closeup",
             "label": "Alta · Jogador · Dia + Chuva",
-            "note": "Wave 8 (fitsBudget: true, 0 erros): Close-up a 141,10 fps (p95 8,3 ms; 1º quadro 175,5 ms vs 296,1 ms na Wave 7), 184,2 draws (-9,1 vs 88ccc9b7), grama 3D densa ao redor das chuteiras, tecido/pele PBR e aço escuro no canto do estádio.",
+            "note": "Onda 9 (fitsBudget: true, 0 erros): Close-up a 69,12 fps em 720p (70,10 fps em 1080p performance120), 179,4 draws (-13,9 vs 88ccc9b7), 215,1k tris, tecido/pele PBR, grama 3D densa e zero riscos gigantes de chuva perto da lente.",
             "before": {
               "fps": 93.67,
               "p95": 15.0,
@@ -827,18 +830,18 @@
               "programs": 125
             },
             "after": {
-              "fps": 141.1,
-              "p95": 8.3,
-              "draws": 184.2,
-              "tris": 223100,
-              "textures": 186,
-              "programs": 173
+              "fps": 69.12,
+              "p95": 18.9,
+              "draws": 179.4,
+              "tris": 215060,
+              "textures": 180,
+              "programs": 163
             }
           },
           {
             "id": "sunset-broadcast",
             "label": "Alta · Transmissão · Entardecer",
-            "note": "Wave 8 (fitsBudget: true, 0 erros): 77,24 -> 140,64 fps (+82,1%), p95 18,9 -> 8,4 ms, 1º quadro 158,5 ms (vs 331,6 ms na Wave 7), -43,6% triângulos (458k -> 258,5k) com céu dourado-violeta, contraluz âmbar e torcida contrastada.",
+            "note": "Onda 9 (fitsBudget: true, 0 erros): 107,50 fps em 720p (102,64 fps em 1080p performance120), -43,9% triângulos (458k -> 257,3k), 156,5 draws e highlightTint calibrado protegendo brancos da bola, linhas e camisas.",
             "before": {
               "fps": 77.24,
               "p95": 18.9,
@@ -848,18 +851,18 @@
               "programs": 112
             },
             "after": {
-              "fps": 140.64,
-              "p95": 8.4,
-              "draws": 157.6,
-              "tris": 258494,
-              "textures": 157,
-              "programs": 178
+              "fps": 107.5,
+              "p95": 11.6,
+              "draws": 156.5,
+              "tris": 257323,
+              "textures": 153,
+              "programs": 159
             }
           },
           {
             "id": "mobile-media",
             "label": "Média · Mobile 1280×720",
-            "note": "Wave 8 (fitsBudget: true, 0 erros): 144,05 fps (+30,7% vs 110,2 fps), p95 8,3 ms, 1º quadro 13,3 ms (vs 126,1 ms na Wave 7), -40,0% triângulos (171k -> 102,6k) e teto mobile respeitado (100,3 draws <= 110).",
+            "note": "Onda 9 (fitsBudget: true, 0 erros): 142,40 fps (+29,2% vs 110,2 fps), p95 9,8 ms, -39,0% triângulos (171k -> 104,4k) e teto mobile respeitado (98,5 draws <= 110).",
             "before": {
               "fps": 110.2,
               "p95": 12.4,
@@ -869,18 +872,18 @@
               "programs": 50
             },
             "after": {
-              "fps": 144.05,
-              "p95": 8.3,
-              "draws": 100.3,
-              "tris": 102605,
-              "textures": 49,
-              "programs": 65
+              "fps": 142.4,
+              "p95": 9.8,
+              "draws": 98.5,
+              "tris": 104380,
+              "textures": 46,
+              "programs": 66
             }
           },
           {
             "id": "mobile-baixa",
             "label": "Baixa · Mobile 960×540",
-            "note": "Wave 8 (fitsBudget: true, 0 erros): 144,09 fps (p95 8,2 ms; 1º quadro 103,6 ms vs 242,6 ms na Wave 7), 50.271 triângulos (-7,9% vs antes) e teto estrito mobile respeitado (69,6 draws <= 75).",
+            "note": "Onda 9 (fitsBudget: true, 0 erros): 143,35 fps (p95 9,4 ms), 50.706 triângulos (-7,1% vs antes) e teto estrito mobile respeitado (67,9 draws <= 75).",
             "before": {
               "fps": 141.57,
               "p95": 9.1,
@@ -890,10 +893,10 @@
               "programs": 38
             },
             "after": {
-              "fps": 144.09,
-              "p95": 8.2,
-              "draws": 69.6,
-              "tris": 50271,
+              "fps": 143.35,
+              "p95": 9.4,
+              "draws": 67.9,
+              "tris": 50706,
               "textures": 29,
               "programs": 39
             }

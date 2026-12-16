@@ -126,8 +126,10 @@ function RainSplashes({ count, fixtureKey }: { count: number; fixtureKey: string
           vec2 worldXZ = floor((cameraPosition.xz - rel) / ${wrapSpan} + 0.5) * ${wrapSpan} + rel;
           float inX = step(abs(worldXZ.x), ${fieldHalfX});
           float inZ = step(abs(worldXZ.y), ${fieldHalfZ});
-          float camFade = 1.0 - smoothstep(12.0, 24.0, length(worldXZ - cameraPosition.xz));
-          vInside = inX * inZ * camFade;
+          float camDist = length(vec3(worldXZ.x, 0.0, worldXZ.y) - cameraPosition);
+          float camGuard = smoothstep(2.2, 4.5, camDist);
+          float camFade = 1.0 - smoothstep(16.0, 30.0, length(worldXZ - cameraPosition.xz));
+          vInside = inX * inZ * camFade * camGuard;
           float radiusScale = (0.32 + life * 0.85) * (0.72 + fract(aSplashPhase * 7.1) * 0.46);
           vec3 pos = vec3(
             position.x * radiusScale + worldXZ.x,
@@ -203,7 +205,7 @@ function GpuWeather({ rain, windX, windZ, count, fixtureKey }: WeatherLayerProps
       opacity: rain ? 0.38 : 0.82,
       depthWrite: false,
     });
-    material.customProgramCacheKey = () => (rain ? "stadium-rain-v3" : "stadium-snow-v1");
+    material.customProgramCacheKey = () => (rain ? "stadium-rain-v4" : "stadium-snow-v2");
     material.onBeforeCompile = (shader) => {
       shader.uniforms["precipitationTime"] = time;
       shader.uniforms["precipitationWind"] = airflow;
@@ -212,7 +214,9 @@ function GpuWeather({ rain, windX, windZ, count, fixtureKey }: WeatherLayerProps
           "#include <common>",
           "#include <common>\nattribute vec3 weatherStart; attribute vec2 weatherMotion;\n" +
             "uniform float precipitationTime; uniform vec2 precipitationWind;\n" +
-            (rain ? "varying vec2 vRainUv; varying float vRainGlint;" : ""),
+            (rain
+              ? "varying vec2 vRainUv; varying float vRainGlint; varying float vCamGuard;"
+              : "varying float vSnowFade;"),
         )
         .replace(
           "#include <begin_vertex>",
@@ -224,9 +228,10 @@ function GpuWeather({ rain, windX, windZ, count, fixtureKey }: WeatherLayerProps
         float lap = floor((travel - weatherStart.y) / 34.0) + 1.0;
         float phase = weatherMotion.y;
         float shape = fract(phase * 4.7);
-        float gust = ${rain ? "1.0 + 0.36 * sin(precipitationTime * 0.7 + weatherStart.x * 0.08 + weatherStart.z * 0.045)" : "1.0"};
+        float depthLayer = fract(phase * 11.3);
+        float gust = ${rain ? "1.0 + 0.36 * sin(precipitationTime * 0.7 + weatherStart.x * 0.08 + weatherStart.z * 0.045)" : "1.0 + 0.25 * sin(precipitationTime * 1.1 + weatherStart.x * 0.12)"};
         vec2 gustWind = precipitationWind * gust;
-        transformed.xy *= ${rain ? "vec2(0.78, 0.72) + shape * vec2(0.42, 0.58)" : "vec2(0.74, 0.32) + shape * vec2(0.52, 0.27)"};
+        transformed.xy *= ${rain ? "vec2(0.72 + depthLayer * 0.2, 0.68 + depthLayer * 0.22) + shape * vec2(0.36, 0.52)" : "vec2(0.74, 0.32) + shape * vec2(0.52, 0.27)"};
         float tilt = (shape - 0.5) * ${rain ? "0.14" : "0.16"};
         mat2 rotation = mat2(cos(tilt), sin(tilt), -sin(tilt), cos(tilt));
         transformed.xy = rotation * transformed.xy;
@@ -237,23 +242,36 @@ function GpuWeather({ rain, windX, windZ, count, fixtureKey }: WeatherLayerProps
           gustWind.y * age * ${rain ? "5.2" : "1.6"} + ${rain ? "0.0" : "sin(phase + height * 0.38) * 0.85"}
         );
         vec2 center = mod(weatherStart.xz + drift + vec2(12.819, 18.423) * lap + bounds, bounds * 2.0) - bounds;
-        ${rain ? `vec2 corner = vec2(${(FIELD_X + 20).toFixed(1)}, ${(FIELD_Z + 22).toFixed(1)}); float dFlood = length(abs(center) - corner); vRainGlint = exp(-dFlood * 0.042) * smoothstep(1.5, 21.0, height) * (0.48 + 0.52 * fract(phase * 9.3));` : ""}
+        float camDist = length(vec3(center.x, height, center.y) - cameraPosition);
+        float camGuard = smoothstep(2.4, 5.4, camDist);
+        ${
+          rain
+            ? `vec2 corner = vec2(${(FIELD_X + 20).toFixed(1)}, ${(FIELD_Z + 22).toFixed(1)}); float dFlood = length(abs(center) - corner); vRainGlint = exp(-dFlood * 0.042) * smoothstep(1.5, 21.0, height) * (0.48 + 0.52 * fract(phase * 9.3)); vCamGuard = camGuard * (0.58 + 0.42 * depthLayer);`
+            : "vSnowFade = camGuard * (0.65 + 0.35 * depthLayer);"
+        }
         transformed += vec3(center.x, height, center.y);`,
         );
       if (rain) {
         shader.fragmentShader = shader.fragmentShader
           .replace(
             "#include <common>",
-            "#include <common>\nvarying vec2 vRainUv; varying float vRainGlint;",
+            "#include <common>\nvarying vec2 vRainUv; varying float vRainGlint; varying float vCamGuard;",
           )
           .replace(
             "#include <map_fragment>",
             `#include <map_fragment>
             float streakY = sin(clamp(vRainUv.y, 0.0, 1.0) * 3.14159265);
             float streakX = 1.0 - smoothstep(0.15, 0.5, abs(vRainUv.x - 0.5));
-            diffuseColor.a *= streakY * streakY * streakX;
-            diffuseColor.rgb *= 1.0 + vRainGlint * 1.35;
+            diffuseColor.a *= streakY * streakY * streakX * vCamGuard;
+            diffuseColor.rgb *= 1.0 + vRainGlint * 1.45;
             diffuseColor.a *= 0.86 + vRainGlint * 0.98;`,
+          );
+      } else {
+        shader.fragmentShader = shader.fragmentShader
+          .replace("#include <common>", "#include <common>\nvarying float vSnowFade;")
+          .replace(
+            "#include <map_fragment>",
+            "#include <map_fragment>\ndiffuseColor.a *= vSnowFade;",
           );
       }
     };

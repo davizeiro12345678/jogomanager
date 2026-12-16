@@ -3,19 +3,35 @@ import * as THREE from "three";
 import { FIELD_X, FIELD_Z } from "@/game/sim";
 
 import { mergeRigParts, rigPart, type RigPart } from "@/game/rig-geometry";
+import type { StadiumFamilySpec } from "@/game/stadium-family";
+
+export type ArenaArchitectureFamily = Pick<
+  StadiumFamilySpec,
+  | "concreteDay"
+  | "concreteNight"
+  | "steelColor"
+  | "steelRoughness"
+  | "steelMetalness"
+  | "fasciaEmissiveNight"
+>;
 
 /** Public builder makes the same three-material geometry budget testable. */
-export function buildArenaArchitecture(rings: number, color: string, night: boolean) {
+export function buildArenaArchitecture(
+  rings: number,
+  color: string,
+  night: boolean,
+  family?: ArenaArchitectureFamily,
+) {
   rings = THREE.MathUtils.clamp(Math.round(rings), 4, 16);
   const concrete = new THREE.MeshStandardMaterial({
-    color: "#505860",
+    color: family ? (night ? family.concreteNight : family.concreteDay) : "#505860",
     roughness: 0.94,
     envMapIntensity: 0.26,
   });
   const metal = new THREE.MeshStandardMaterial({
-    color: "#46515c",
-    roughness: 0.48,
-    metalness: 0.72,
+    color: family ? family.steelColor : "#46515c",
+    roughness: family ? Math.max(0.42, family.steelRoughness) : 0.48,
+    metalness: family ? Math.max(0.6, family.steelMetalness) : 0.72,
     envMapIntensity: 0.48,
   });
   const accent = new THREE.MeshStandardMaterial({
@@ -23,7 +39,7 @@ export function buildArenaArchitecture(rings: number, color: string, night: bool
     roughness: 0.74,
     envMapIntensity: 0.5,
     emissive: color,
-    emissiveIntensity: night ? 0.3 : 0.03,
+    emissiveIntensity: night ? (family ? family.fasciaEmissiveNight : 0.3) : 0.03,
   });
   const parts: RigPart[] = [];
   const cameraSideParts: RigPart[] = [];

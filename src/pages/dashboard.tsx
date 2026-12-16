@@ -54,6 +54,7 @@ import { ClubHeritagePanel, ClubHonoursPanel } from "@/components/game/ClubHerit
 import { NextObjectivesCard } from "@/components/game/NextObjectivesCard";
 import { FirstMatchGuide } from "@/components/game/FirstMatchGuide";
 import { careerAnalyticsId, claimCareerReturn } from "@/lib/career-analytics-id";
+import { selectCareerCoverContext } from "@/game/cinematic-cover";
 
 export function Dashboard() {
   const { career } = useCareer();
@@ -115,6 +116,13 @@ function TrainerDashboard({ career }: { career: CareerState }) {
   const homeClub = atHome ? club : opponent;
   const awayClub = atHome ? opponent : club;
   const drillDone = Boolean(drillDoneThisRound(career));
+  const cover = selectCareerCoverContext({
+    injuredCount: injured,
+    boardApproval: career.approval,
+    drillDone,
+    hasNextFixture: Boolean(fixture),
+    recentResultsCount: mine.length,
+  });
   useEffect(() => {
     // A saved coach career reopened in a new browser session counts as a return.
     const careerId = careerAnalyticsId();
@@ -156,6 +164,31 @@ function TrainerDashboard({ career }: { career: CareerState }) {
 
       <FirstMatchGuide career={career} />
       <NextObjectivesCard career={career} />
+
+      <section
+        aria-label={cover.badge}
+        className="mb-4 min-h-[156px] rounded-2xl border border-border/60 p-5 motion-reduce:transition-none"
+        style={{
+          background: `linear-gradient(120deg, ${club.primary}28 0%, rgba(15, 23, 42, 0.92) 55%, ${club.secondary}22 100%)`,
+        }}
+      >
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="min-w-0 flex-1">
+            <span className="inline-flex items-center rounded-full border border-white/15 bg-black/35 px-3 py-1 text-xs font-semibold uppercase tracking-wider text-white/90">
+              {cover.badge} · {cover.eyebrow}
+            </span>
+            <h2 className="mt-2 font-display text-xl tracking-tight text-white md:text-2xl">
+              {cover.headline}
+            </h2>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Link to={cover.ctaTo} className="career-primary-button min-h-[44px]">
+              <Play size={16} />
+              {cover.ctaLabel}
+            </Link>
+          </div>
+        </div>
+      </section>
 
       <div className="trainer-match-grid">
         <section className="trainer-match-card" aria-labelledby="next-match-title">

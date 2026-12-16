@@ -150,6 +150,7 @@ export const PitchResponse = memo(function PitchResponse({
   const sprintNext = useRef(0);
   const sprintTimer = useRef(0);
   const lastSlideIds = useRef(new Set<string>());
+  const lastSimTime = useRef(sim.time);
 
   useLayoutEffect(() => {
     cursor.current = 0;
@@ -197,12 +198,29 @@ export const PitchResponse = memo(function PitchResponse({
     uTime.value = clock.elapsedTime;
     const mesh = meshRef.current;
     if (!enabled || capacity <= 0 || !mesh) return;
+    const prevSimTime = lastSimTime.current;
+    lastSimTime.current = sim.time;
+    const spawn = geometry.getAttribute("aSpawnTime") as THREE.InstancedBufferAttribute;
+    if (sim.time < prevSimTime - 0.4 || Math.abs(sim.time - prevSimTime) > 8.0) {
+      cursor.current = 0;
+      live.current = 0;
+      sprintNext.current = 0;
+      sprintTimer.current = 0;
+      lastSprintSpawn.current = -Infinity;
+      lastSlideIds.current.clear();
+      sampler.current = createPitchContactSampler();
+      (spawn.array as Float32Array).fill(-1);
+      spawn.clearUpdateRanges();
+      spawn.needsUpdate = true;
+      mesh.count = 0;
+      mesh.visible = false;
+      return;
+    }
     const dt = Math.min(rawDt, 0.05);
     let minDirty = totalCapacity;
     let maxDirty = -1;
     let matrixDirty = false;
     let colorDirty = false;
-    const spawn = geometry.getAttribute("aSpawnTime") as THREE.InstancedBufferAttribute;
     let spawnDirty = false;
     spawn.clearUpdateRanges();
 

@@ -278,6 +278,7 @@ export function CrowdLod({
       wave: { value: 0 },
       agitation: { value: 0 },
       night: { value: 0 },
+      reactionOrigin: { value: 0 },
     };
     const materials = [0, 1, 2].map((tier) => {
       const legacy =
@@ -286,17 +287,18 @@ export function CrowdLod({
         new URLSearchParams(location.search).get("crowdLighting") === "legacy";
       const material = crowdLodMaterial(tier, card, legacy);
       if (webgl2) {
-        material.customProgramCacheKey = () => `crowd-lod-v6:${tier}:${legacy ? "phys" : "lam"}`;
+        material.customProgramCacheKey = () => `crowd-lod-v7:${tier}:${legacy ? "phys" : "lam"}`;
         material.onBeforeCompile = (shader) => {
           shader.uniforms["crowdTime"] = uniforms.time;
           shader.uniforms["crowdPulse"] = uniforms.pulse;
           shader.uniforms["crowdWave"] = uniforms.wave;
           shader.uniforms["crowdAgitation"] = uniforms.agitation;
           shader.uniforms["crowdNight"] = uniforms.night;
+          shader.uniforms["crowdReactionOrigin"] = uniforms.reactionOrigin;
           shader.vertexShader = shader.vertexShader
             .replace(
               "#include <common>",
-              "#include <common>\nuniform float crowdTime; uniform float crowdPulse; uniform float crowdWave; uniform float crowdAgitation; attribute vec3 crowdSkin; attribute vec2 crowdStyle; attribute float crowdRegion;\n" +
+              "#include <common>\nuniform float crowdTime; uniform float crowdPulse; uniform float crowdWave; uniform float crowdAgitation; uniform float crowdReactionOrigin; attribute vec3 crowdSkin; attribute vec2 crowdStyle; attribute float crowdRegion;\n" +
                 CROWD_MOTION_GLSL,
             )
             .replace(
@@ -307,13 +309,30 @@ export function CrowdLod({
               "#include <begin_vertex>",
               `#include <begin_vertex>
               float phase = instanceMatrix[3].x * 0.71 + instanceMatrix[3].z * 0.37;
-              ${tier < 2 ? "transformed = crowdArticulate(transformed, false);" : ""}
+              ${
+                tier === 2
+                  ? `vec3 toCamXZ = vec3(cameraPosition.x - instanceMatrix[3].x, 0.0, cameraPosition.z - instanceMatrix[3].z);
+              float toCamLen = length(toCamXZ);
+              if (toCamLen > 0.01) {
+                vec3 fwdWorld = toCamXZ / toCamLen;
+                vec3 rightWorld = vec3(fwdWorld.z, 0.0, -fwdWorld.x);
+                vec2 ix = vec2(instanceMatrix[0].x, instanceMatrix[0].z);
+                vec2 iz = vec2(instanceMatrix[2].x, instanceMatrix[2].z);
+                float rx = dot(rightWorld.xz, ix) / max(dot(ix, ix), 0.0001);
+                float rz = dot(rightWorld.xz, iz) / max(dot(iz, iz), 0.0001);
+                vec3 localRight = normalize(vec3(rx, 0.0, rz) + vec3(0.0001, 0.0, 0.0));
+                transformed = localRight * position.x + vec3(0.0, position.y, 0.0);
+              }`
+                  : "transformed = crowdArticulate(transformed, false);"
+              }
               transformed.x += sin(crowdTime * 1.85 + phase) * 0.042 * max(0.0, position.y + 0.6);
               transformed.z += sin(crowdTime * 5.4 + phase) * crowdAgitation * 0.058 * max(0.0, position.y + 0.6);
-              transformed.y += abs(sin(crowdTime * (6.0 + crowdStyle.x) + phase)) * crowdPulse * 0.28;
+              float ang = atan(instanceMatrix[3].z, instanceMatrix[3].x);
+              float sectorDist = abs(mod(ang - crowdReactionOrigin + 3.14159265, 6.2831853) - 3.14159265);
+              float reactionRipple = 0.65 + 0.35 * sin(crowdTime * 5.2 - sectorDist * 2.4);
+              transformed.y += abs(sin(crowdTime * (6.0 + crowdStyle.x) + phase)) * crowdPulse * 0.28 * reactionRipple;
               // ola mexicana: corcova que viaja ao redor do anel (uma volta a
               // cada ~28 s); sutil no jogo corrido, erupção quando sai o gol
-              float ang = atan(instanceMatrix[3].z, instanceMatrix[3].x);
               float dw = abs(mod(ang - crowdWave + 3.14159265, 6.2831853) - 3.14159265);
               transformed.y += exp(-dw * dw * 5.0) * (0.12 + crowdPulse * 0.72);`,
             );
@@ -457,6 +476,7 @@ export function CrowdLod({
     const surge =
       mood?.mood === "erupt" ? 1 : mood?.mood === "chance" ? 0.8 : mood?.mood === "buzz" ? 0.18 : 0;
     data.uniforms.night.value = reaction?.night ? 1 : 0;
+    data.uniforms.reactionOrigin.value = mood?.side === "away" ? Math.PI : 0;
     data.uniforms.pulse.value = Math.max(pulse.current, intensity * surge);
     data.uniforms.agitation.value =
       supporters?.climate === "protesto"

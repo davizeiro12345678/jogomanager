@@ -6,19 +6,27 @@ import {
   shouldShowCameraSideRoof,
 } from "@/game/stadium-near-roof-visibility";
 
-import { buildArenaArchitecture } from "@/components/game/stadium/arena-architecture-builder";
+import {
+  buildArenaArchitecture,
+  type ArenaArchitectureFamily,
+} from "@/components/game/stadium/arena-architecture-builder";
 
 /** Circulation details and braced roof bays are baked once into three draws. */
 export function ArenaArchitecture({
   rings,
   color,
   night,
+  family,
 }: {
   rings: number;
   color: string;
   night: boolean;
+  family?: ArenaArchitectureFamily | undefined;
 }) {
-  const data = useMemo(() => buildArenaArchitecture(rings, color, night), [rings, color, night]);
+  const data = useMemo(
+    () => buildArenaArchitecture(rings, color, night, family),
+    [rings, color, night, family],
+  );
   const cameraSide = useRef<THREE.Group>(null);
   const direction = useMemo(() => new THREE.Vector3(), []);
   useFrame(({ camera }) => {

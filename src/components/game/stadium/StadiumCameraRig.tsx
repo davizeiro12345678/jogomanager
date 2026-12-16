@@ -305,6 +305,10 @@ export function Rig({
     };
 
     const manual = mode !== "broadcast" ? MANUAL_SHOT[mode] : undefined;
+    const finishingLock =
+      pulse <= 0.5 &&
+      (/^(shoot|shot|header|volley)/.test(holder?.action ?? "") ||
+        (interest.danger > 0.72 && ctx.nearGoal > 0.55));
     // O modo broadcast escolhe planos com intenção editorial. Cada condição
     // tem uma composição própria; o ShotHold impede cortes frenéticos quando a
     // bola cruza o meio-campo ou o simulador oscila entre dois limiares.
@@ -313,6 +317,8 @@ export function Rig({
       want = "wide";
     } else if (manual) {
       want = manual;
+    } else if (!interactionUntouched || finishingLock) {
+      want = s.shot;
     } else if (mode === "director") {
       // Diretor cinematográfico: alterna planos com uma lógica editorial
       // determinística. A ordem evita câmera de jogador em bola aérea e mantém

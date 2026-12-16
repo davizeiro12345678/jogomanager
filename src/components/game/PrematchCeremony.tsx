@@ -19,24 +19,33 @@ import * as THREE from "three";
 
 import { useT } from "@/i18n/provider";
 import { prefersReducedMotion } from "@/game/device";
-import { storeCeremony } from "@/game/ceremony-prefs";
+import { getCeremonyMode, storeCeremony, type CeremonyMode } from "@/game/ceremony-prefs";
 import { createCeremonyCompletion } from "@/game/ceremony-completion";
 import { ClubFlag, TifoBanner, type ClubColors } from "@/components/game/stadium/ClubIdentity";
 import { StadiumExterior } from "@/components/game/stadium/StadiumExterior";
 
 const POINT_CAP = capPointSize(10);
 
-const BEAT_LEN = [5, 5, 5, 4.5, 4.5];
-const TOTAL = BEAT_LEN.reduce((a, b) => a + b, 0);
+const BEAT_LEN_COMPLETE = [5, 5, 5, 4.5, 4.5] as const;
+const BEAT_LEN_SHORT = [2.0, 2.5, 2.0] as const;
+const SHORT_BEAT_MAP = [0, 1, 4] as const;
+const COMPLETE_BEAT_MAP = [0, 1, 2, 3, 4] as const;
 
-function beatAt(time: number): { index: number; progress: number } {
+function beatSchedule(mode: CeremonyMode) {
+  const lengths = mode === "short" ? BEAT_LEN_SHORT : BEAT_LEN_COMPLETE;
+  const beatMap = mode === "short" ? SHORT_BEAT_MAP : COMPLETE_BEAT_MAP;
+  const total = lengths.reduce((a, b) => a + b, 0);
+  return { lengths, beatMap, total };
+}
+
+function beatAt(time: number, lengths: readonly number[]): { index: number; progress: number } {
   let acc = 0;
-  for (let k = 0; k < BEAT_LEN.length; k++) {
-    const len = BEAT_LEN[k]!;
+  for (let k = 0; k < lengths.length; k++) {
+    const len = lengths[k]!;
     if (time < acc + len) return { index: k, progress: (time - acc) / len };
     acc += len;
   }
-  return { index: BEAT_LEN.length - 1, progress: 1 };
+  return { index: lengths.length - 1, progress: 1 };
 }
 
 // câmera por beat: [de, para, alvo]
@@ -72,26 +81,36 @@ const CAMS: Array<[[number, number, number], [number, number, number], [number, 
 const smooth = (p: number) => p * p * (3 - 2 * p);
 
 /** Diretor: relógio único, corte por beat e travelling dentro do beat. */
-function Director({ onBeat, onDone }: { onBeat: (b: number) => void; onDone: () => void }) {
+function Director({
+  mode,
+  onBeat,
+  onDone,
+}: {
+  mode: CeremonyMode;
+  onBeat: (b: number) => void;
+  onDone: () => void;
+}) {
   const beatRef = useRef(-1);
   const doneRef = useRef(onDone);
   doneRef.current = onDone;
   const beatCb = useRef(onBeat);
   beatCb.current = onBeat;
   const fast = useMemo(() => prefersReducedMotion(), []);
+  const schedule = useMemo(() => beatSchedule(mode), [mode]);
   const look = useMemo(() => new THREE.Vector3(), []);
 
   useFrame(({ clock, camera }) => {
     const time = clock.elapsedTime * (fast ? 2.6 : 1);
-    if (time >= TOTAL) {
+    if (time >= schedule.total) {
       doneRef.current();
       return;
     }
-    const { index, progress } = beatAt(time);
-    if (index !== beatRef.current) {
-      beatRef.current = index;
-      beatCb.current(index);
+    const { index: stepIndex, progress } = beatAt(time, schedule.lengths);
+    if (stepIndex !== beatRef.current) {
+      beatRef.current = stepIndex;
+      beatCb.current(stepIndex);
     }
+    const index = schedule.beatMap[stepIndex] ?? 0;
     const [a, b, l] = CAMS[index]!;
     const p = smooth(Math.min(1, Math.max(0, progress)));
     camera.position.set(
@@ -378,14 +397,24 @@ const Tifo = memo(function Tifo({ home }: { home: ClubColors }) {
 });
 
 /** Beat 4: moeda ao ar no círculo central. */
-const CoinToss = memo(function CoinToss({ home, away }: { home: ClubColors; away: ClubColors }) {
+const CoinToss = memo(function CoinToss({
+  home,
+  away,
+  mode,
+}: {
+  home: ClubColors;
+  away: ClubColors;
+  mode: CeremonyMode;
+}) {
   const coin = useRef<THREE.Mesh>(null);
   const headH = useRef<THREE.Group>(null);
   const headA = useRef<THREE.Group>(null);
+  const schedule = useMemo(() => beatSchedule(mode), [mode]);
+  const lastLen = schedule.lengths[schedule.lengths.length - 1]!;
   useFrame(({ clock }) => {
     const t = clock.elapsedTime;
     // a moeda gira durante o beat e cai no último segundo
-    const local = (t - (TOTAL - BEAT_LEN[4]!)) / BEAT_LEN[4]!;
+    const local = (t - (schedule.total - lastLen)) / lastLen;
     if (coin.current) {
       coin.current.rotation.y = t * 9;
       coin.current.rotation.x = 0.5;
@@ -452,14 +481,19 @@ const CoinToss = memo(function CoinToss({ home, away }: { home: ClubColors; away
 export function PrematchCeremony({
   home,
   away,
+  mode,
   onDone,
 }: {
   home: ClubColors;
   away: ClubColors;
+  mode?: CeremonyMode;
   onDone: () => void;
 }) {
   const { t } = useT();
+  const resolvedMode = useMemo(() => mode ?? getCeremonyMode(), [mode]);
+  const schedule = useMemo(() => beatSchedule(resolvedMode), [resolvedMode]);
   const [beat, setBeat] = useState(0);
+  const sceneBeat = schedule.beatMap[beat] ?? 0;
   const doneRef = useRef(onDone);
   doneRef.current = onDone;
   const [fading, setFading] = useState(false);
@@ -470,14 +504,14 @@ export function PrematchCeremony({
   useEffect(() => {
     const completion = createCeremonyCompletion(
       () => doneRef.current(),
-      Math.ceil(TOTAL * 1000) + 6_000,
+      Math.ceil(schedule.total * 1000) + 6_000,
     );
     completionRef.current = completion;
     return () => {
       completionRef.current = null;
       completion.cancel();
     };
-  }, []);
+  }, [schedule.total]);
   const finishCeremony = () => completionRef.current?.complete();
 
   // Enter/Espaço pula a cerimônia; a saída tem um fade rápido
@@ -522,12 +556,12 @@ export function PrematchCeremony({
         <hemisphereLight args={["#8fb4ff", "#0a0f0a", 0.65]} />
         <directionalLight position={[18, 30, 14]} intensity={1.6} color="#fff2d9" />
         <directionalLight position={[-14, 22, -10]} intensity={0.5} color="#9fc0ff" />
-        <Director onBeat={setBeat} onDone={finishCeremony} />
-        {beat === 0 ? <StadiumExterior club={home} /> : null}
-        {beat === 1 ? <Walkout home={home} away={away} /> : null}
-        {beat === 2 ? <Lineup home={home} away={away} /> : null}
-        {beat === 3 ? <Tifo home={home} /> : null}
-        {beat === 4 ? <CoinToss home={home} away={away} /> : null}
+        <Director mode={resolvedMode} onBeat={setBeat} onDone={finishCeremony} />
+        {sceneBeat === 0 ? <StadiumExterior club={home} /> : null}
+        {sceneBeat === 1 ? <Walkout home={home} away={away} /> : null}
+        {sceneBeat === 2 ? <Lineup home={home} away={away} /> : null}
+        {sceneBeat === 3 ? <Tifo home={home} /> : null}
+        {sceneBeat === 4 ? <CoinToss home={home} away={away} mode={resolvedMode} /> : null}
       </Canvas>
 
       {/* corte seco: flash de 120ms a cada beat */}
@@ -556,13 +590,13 @@ export function PrematchCeremony({
       {/* legenda + progresso + ações */}
       <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 to-transparent p-5 pt-10">
         <p
-          key={beat}
+          key={sceneBeat}
           className="text-center font-display text-lg uppercase tracking-wide text-white md:text-xl"
         >
-          {t(`ceremony.beat${beat}`)}
+          {t(`ceremony.beat${sceneBeat}`)}
         </p>
         <div className="mt-3 flex justify-center gap-1.5" aria-hidden="true">
-          {BEAT_LEN.map((_, k) => (
+          {schedule.lengths.map((_, k) => (
             <span
               key={k}
               className={`h-1.5 w-8 rounded-full ${k <= beat ? "bg-primary" : "bg-white/25"}`}

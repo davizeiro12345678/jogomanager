@@ -12,6 +12,11 @@ import {
   type ClipName,
   type Pose,
 } from "@/game/animation";
+import {
+  lerpAngleShortest,
+  lerpPoseInto,
+  shouldResetDistantPose,
+} from "@/game/distant-pose-interpolation";
 import { gaitPoseAt, locomotionWeight } from "@/game/gait-kinematics";
 import { airborneFactor, clampPoseAnatomy, solveGroundContact } from "@/game/ground-contact";
 import { useMatchSurface } from "@/game/graphics/surface-context-state";
@@ -96,14 +101,28 @@ const SKIN_BATCH_SET = new Set<Batch>([
 
 type CachedDistantPose = {
   valid: boolean;
+  wasHidden: boolean;
+  playerId: string;
+  rootX: number;
+  rootZ: number;
+  simTime: number;
   time: number;
+  prevTime: number;
   pose: Pose;
+  prevPose: Pose;
+  interpPose: Pose;
   rootY: number;
+  prevRootY: number;
   stanceSpread: number;
+  prevStanceSpread: number;
   facingYaw: number;
+  prevFacingYaw: number;
   leanX: number;
+  prevLeanX: number;
   leanZ: number;
+  prevLeanZ: number;
   shift: number;
+  prevShift: number;
   action: SimPlayer["action"];
 };
 
@@ -147,14 +166,28 @@ export function LowPlayers({
   const poseCacheRef = useRef<CachedDistantPose[]>(
     Array.from({ length: MAX_PLAYERS }, () => ({
       valid: false,
+      wasHidden: true,
+      playerId: "",
+      rootX: 0,
+      rootZ: 0,
+      simTime: 0,
       time: -Infinity,
+      prevTime: -Infinity,
       pose: emptyPose(),
+      prevPose: emptyPose(),
+      interpPose: emptyPose(),
       rootY: 0,
+      prevRootY: 0,
       stanceSpread: 0,
+      prevStanceSpread: 0,
       facingYaw: 0,
+      prevFacingYaw: 0,
       leanX: 0,
+      prevLeanX: 0,
       leanZ: 0,
+      prevLeanZ: 0,
       shift: 0,
+      prevShift: 0,
       action: null,
     })),
   );
@@ -434,11 +467,14 @@ export function LowPlayers({
       );
       const rootX = goalPresentation?.rootX ?? player.x;
       const rootZ = goalPresentation?.rootZ ?? player.z;
-      // Cull before clip evaluation, contact IK, morphs and matrix uploads.
-      // The padded whole-body sphere includes jumps and goal choreography.
+      const poseCache = poseCacheRef.current[index]!;
       visibility.bounds.center.set(rootX, 1, rootZ);
-      if (simplified && !visibility.frustum.intersectsSphere(visibility.bounds)) continue;
+      if (simplified && !visibility.frustum.intersectsSphere(visibility.bounds)) {
+        poseCache.wasHidden = true;
+        continue;
+      }
       if (excluded?.has(player.id)) {
+        poseCache.wasHidden = true;
         // Dual-layer contact shadow (1 shared instanced draw): tight under-boot AO
         // directly beneath the player's soles plus directional key-light cast shadow.
         position.set(rootX, 0.017, rootZ);
@@ -457,16 +493,21 @@ export function LowPlayers({
       const p = proportions[index]!;
       const shape = shapes[index]!;
       const look = looks[index]!;
-      const poseCache = poseCacheRef.current[index]!;
+      const resetPose = shouldResetDistantPose(poseCache, {
+        playerId: player.id,
+        rootX,
+        rootZ,
+        simTime: sim.time,
+      });
       const dxCam = rootX - camera.position.x;
       const dyCam = 1 - camera.position.y;
       const dzCam = rootZ - camera.position.z;
       const isFar = dxCam * dxCam + dyCam * dyCam + dzCam * dzCam > 1600;
       const due =
+        resetPose ||
         !isFar ||
         previewAt !== undefined ||
         paused ||
-        !poseCache.valid ||
         clock.elapsedTime - poseCache.time >= 1 / 30;
 
       let pose: Pose;
@@ -600,6 +641,25 @@ export function LowPlayers({
         stanceSpread = ground.stanceSpread;
         leanX = motion.leanX;
         leanZ = motion.leanZ;
+        if (resetPose || !poseCache.valid) {
+          Object.assign(poseCache.prevPose, pose);
+          poseCache.prevRootY = resolvedRootY;
+          poseCache.prevStanceSpread = stanceSpread;
+          poseCache.prevFacingYaw = facingYaw;
+          poseCache.prevLeanX = leanX;
+          poseCache.prevLeanZ = leanZ;
+          poseCache.prevShift = shift;
+          poseCache.prevTime = clock.elapsedTime;
+        } else {
+          Object.assign(poseCache.prevPose, poseCache.pose);
+          poseCache.prevRootY = poseCache.rootY;
+          poseCache.prevStanceSpread = poseCache.stanceSpread;
+          poseCache.prevFacingYaw = poseCache.facingYaw;
+          poseCache.prevLeanX = poseCache.leanX;
+          poseCache.prevLeanZ = poseCache.leanZ;
+          poseCache.prevShift = poseCache.shift;
+          poseCache.prevTime = poseCache.time;
+        }
         Object.assign(poseCache.pose, pose);
         poseCache.rootY = resolvedRootY;
         poseCache.stanceSpread = stanceSpread;
@@ -608,16 +668,25 @@ export function LowPlayers({
         poseCache.leanZ = leanZ;
         poseCache.shift = shift;
         poseCache.action = action;
+        poseCache.playerId = player.id;
+        poseCache.rootX = rootX;
+        poseCache.rootZ = rootZ;
+        poseCache.simTime = sim.time;
         poseCache.time = clock.elapsedTime;
+        poseCache.wasHidden = false;
         poseCache.valid = true;
       } else {
-        pose = poseCache.pose;
-        resolvedRootY = poseCache.rootY;
-        stanceSpread = poseCache.stanceSpread;
-        facingYaw = poseCache.facingYaw;
-        leanX = poseCache.leanX;
-        leanZ = poseCache.leanZ;
-        shift = poseCache.shift;
+        const span = Math.max(1 / 60, poseCache.time - poseCache.prevTime);
+        const alpha = Math.max(0, Math.min(1, (clock.elapsedTime - poseCache.time) / span));
+        pose = lerpPoseInto(poseCache.prevPose, poseCache.pose, alpha, poseCache.interpPose);
+        resolvedRootY = poseCache.prevRootY + (poseCache.rootY - poseCache.prevRootY) * alpha;
+        stanceSpread =
+          poseCache.prevStanceSpread +
+          (poseCache.stanceSpread - poseCache.prevStanceSpread) * alpha;
+        facingYaw = lerpAngleShortest(poseCache.prevFacingYaw, poseCache.facingYaw, alpha);
+        leanX = poseCache.prevLeanX + (poseCache.leanX - poseCache.prevLeanX) * alpha;
+        leanZ = poseCache.prevLeanZ + (poseCache.leanZ - poseCache.prevLeanZ) * alpha;
+        shift = poseCache.prevShift + (poseCache.shift - poseCache.prevShift) * alpha;
         action = poseCache.action;
       }
 
