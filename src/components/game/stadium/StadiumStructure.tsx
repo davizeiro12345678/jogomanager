@@ -6,6 +6,7 @@ import { stadiumCrowdSeatPosition } from "@/game/crowd-seat-position";
 import { useRuntimeSceneBudget } from "@/components/game/runtime-budget-context";
 import type { SupporterMatchday } from "@/game/career-world-types";
 import { censusRef } from "@/game/scene-census";
+import { stadiumMaterials, type StadiumFamilySpec } from "@/game/stadium-family";
 import type { SimView } from "@/game/sim-contracts";
 import { FIELD_X, FIELD_Z } from "@/game/sim-rules";
 import type { TimeOfDay } from "@/game/matchday";
@@ -246,12 +247,14 @@ function Tiers({
   awayColor,
   high,
   night,
+  family,
 }: {
   rings: number;
   homeColor: string;
   awayColor: string;
   high: boolean;
   night: boolean;
+  family: StadiumFamilySpec;
 }) {
   const sceneTier = useRuntimeSceneBudget().tier;
   const physical =
@@ -270,7 +273,12 @@ function Tiers({
       : "instanced";
   const lenX = FIELD_X * 2 + 30;
   const lenZ = FIELD_Z * 2 + 34;
-  const physicalConcrete = useConcrete(night ? "#262f3b" : "#4b525a", 10, high, physical);
+  const physicalConcrete = useConcrete(
+    night ? family.concreteNight : family.concreteDay,
+    10,
+    high,
+    physical,
+  );
   const concrete = useMemo(
     () => (physical ? physicalConcrete : stadiumBackgroundMaterial(physicalConcrete)),
     [physical, physicalConcrete],
@@ -426,7 +434,8 @@ export function Stands({
     [budget, occupancy],
   );
   const maximumDensity = quality === "alta" ? 460 : quality === "media" ? 240 : 100;
-  const rings = Math.min(quality === "alta" ? 14 : quality === "media" ? 9 : 5, ringLimit);
+  const family = stadiumMaterials(venue.family);
+  const rings = ringLimit;
   // Keep enough source people to fill visible tiles, without allocating the
   // former 20k-person global crowd before the renderer can cull it.
   const sourceDensity = Math.max(
@@ -442,7 +451,7 @@ export function Stands({
       location.pathname.endsWith("/graphics-benchmark.html") &&
       new URLSearchParams(location.search).get("backgroundLighting") === "legacy");
   const wallMat = useConcrete(
-    night ? "#232a33" : "#38414a",
+    night ? family.wallNight : family.wallDay,
     14,
     quality === "alta",
     physicalWall,
@@ -573,6 +582,7 @@ export function Stands({
         awayColor={awayColor}
         high={quality === "alta"}
         night={night}
+        family={family}
       />
       {venue.roof === "total" && (
         <StadiumRoof rings={rings} time={time ?? (night ? "noite" : "dia")} />

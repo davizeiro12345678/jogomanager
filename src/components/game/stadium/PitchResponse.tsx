@@ -77,10 +77,12 @@ export const PitchResponse = memo(function PitchResponse({
   sim,
   quality,
   enabled = true,
+  snow = false,
 }: {
   sim: SimView;
   quality: "alta" | "media" | "baixa";
   enabled?: boolean;
+  snow?: boolean;
 }) {
   const budget = useRuntimeSceneBudget();
   const meshRef = useRef<THREE.InstancedMesh>(null);
@@ -150,6 +152,7 @@ export const PitchResponse = memo(function PitchResponse({
   const sprintNext = useRef(0);
   const sprintTimer = useRef(0);
   const lastSlideIds = useRef(new Set<string>());
+  const lastSimTime = useRef(sim.time);
 
   useLayoutEffect(() => {
     cursor.current = 0;
@@ -197,12 +200,29 @@ export const PitchResponse = memo(function PitchResponse({
     uTime.value = clock.elapsedTime;
     const mesh = meshRef.current;
     if (!enabled || capacity <= 0 || !mesh) return;
+    const prevSimTime = lastSimTime.current;
+    lastSimTime.current = sim.time;
+    const spawn = geometry.getAttribute("aSpawnTime") as THREE.InstancedBufferAttribute;
+    if (sim.time < prevSimTime - 0.4 || Math.abs(sim.time - prevSimTime) > 8.0) {
+      cursor.current = 0;
+      live.current = 0;
+      sprintNext.current = 0;
+      sprintTimer.current = 0;
+      lastSprintSpawn.current = -Infinity;
+      lastSlideIds.current.clear();
+      sampler.current = createPitchContactSampler();
+      (spawn.array as Float32Array).fill(-1);
+      spawn.clearUpdateRanges();
+      spawn.needsUpdate = true;
+      mesh.count = 0;
+      mesh.visible = false;
+      return;
+    }
     const dt = Math.min(rawDt, 0.05);
     let minDirty = totalCapacity;
     let maxDirty = -1;
     let matrixDirty = false;
     let colorDirty = false;
-    const spawn = geometry.getAttribute("aSpawnTime") as THREE.InstancedBufferAttribute;
     let spawnDirty = false;
     spawn.clearUpdateRanges();
 
@@ -293,17 +313,18 @@ export const PitchResponse = memo(function PitchResponse({
       sprintTimer.current = 0;
       for (const p of sim.players) {
         const sp = Math.hypot(p.vx, p.vz);
-        if (sp < 4.4) continue;
+        if (p.sentOff || sp < (snow ? 2.7 : 4.4)) continue;
         const slot = sprintNext.current % sprintCapacity;
         sprintNext.current = (sprintNext.current + 1) % sprintCapacity;
         const index = capacity + slot;
-        const scale = 0.22 + Math.min(0.36, (sp - 4.4) * 0.13);
+        const scale = snow ? Math.min(0.78, sp * 0.13) : 0.22 + Math.min(0.36, (sp - 4.4) * 0.13);
         dummy.position.set(p.x, 0.012, p.z);
         dummy.rotation.set(-Math.PI / 2, 0, -Math.atan2(p.vx, p.vz));
         dummy.scale.set(scale * 0.5, scale, 1);
         dummy.updateMatrix();
         mesh.setMatrixAt(index, dummy.matrix);
-        color.setRGB(0.18, 0.34, 0.2);
+        if (snow) color.setRGB(0.09, 0.18, 0.11);
+        else color.setRGB(0.18, 0.34, 0.2);
         mesh.setColorAt(index, color);
         spawn.setX(index, clock.elapsedTime);
         spawn.addUpdateRange(index, 1);

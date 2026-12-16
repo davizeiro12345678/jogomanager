@@ -60,7 +60,7 @@ const BY_TIME: Record<GradeTime, GradeRecipe> = {
     contrast: 1.14,
     saturation: 1.09,
     shadowTint: [0.87, 0.91, 1.2],
-    highlightTint: [1.18, 1.0, 0.8],
+    highlightTint: [1.12, 1.01, 0.88],
     temperature: 0.205,
     tint: 0.012,
     lift: 0.004,

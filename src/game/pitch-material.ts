@@ -13,6 +13,7 @@ export type PitchSurfaceOptions = {
   wearOpacity: number;
   tint: THREE.Color;
   wet: number;
+  snow?: boolean;
   high: boolean;
   floodlightGlow?: number;
   goalColor?: string;
@@ -59,7 +60,7 @@ export function createPitchSurfaceMaterial(options: PitchSurfaceOptions) {
       value: THREE.MathUtils.clamp(Number.isFinite(wearOpacity) ? wearOpacity : 0, 0, 0.75),
     },
     pitchMarkings: { value: markings },
-    pitchPaintColor: { value: new THREE.Color("#d7ddd2") },
+    pitchPaintColor: { value: new THREE.Color(options.snow ? "#ff9c32" : "#d7ddd2") },
     pitchDetailRoughness: { value: options.microRoughness ?? null },
     pitchWet: { value: wet },
     pitchFloodlight: {
@@ -87,7 +88,7 @@ export function createPitchSurfaceMaterial(options: PitchSurfaceOptions) {
   };
   material.userData["pitchUniforms"] = uniforms;
   material.customProgramCacheKey = () =>
-    `match-pitch-layers-v13:${options.mergeLayers !== false}:${Boolean(wear)}:${Boolean(markings)}:${Boolean(options.microRoughness)}:${Boolean(broadcast)}`;
+    `match-pitch-layers-v14:${Boolean(options.snow)}:${options.mergeLayers !== false}:${Boolean(wear)}:${Boolean(markings)}:${Boolean(options.microRoughness)}:${Boolean(broadcast)}`;
   if (options.mergeLayers !== false && (wear || markings || options.microRoughness || broadcast))
     material.onBeforeCompile = (shader) => {
       Object.assign(shader.uniforms, uniforms);
@@ -170,6 +171,20 @@ export function createPitchSurfaceMaterial(options: PitchSurfaceOptions) {
             ? `vec4 soil = texture2D(pitchWear, vPitchUv);
         // WebGL2 sRGB texture formats already decode soil/paint into linear light.
         diffuseColor.rgb = mix(diffuseColor.rgb, soil.rgb, soil.a * pitchWearOpacity);`
+            : ""
+        }
+        ${
+          options.snow
+            ? broadcast
+              ? `
+        // Accumulation reuses the turf variation in world space. Worn goal
+        // mouths, the centre and sprint marks leave the grass exposed.
+        float drifts = grassVariation * 0.32 + grassMixture * 0.18 + tuftMacro * 0.30;
+        float frost = smoothstep(-0.52, 0.28, drifts + (tuftNoise*0.21 + tuftFine*0.13)*tuftVis);
+        float snowCover = clamp((0.27+frost*0.58) * (1.0 - traffic*0.89),0.0,0.86);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.50,0.59,0.67)*(0.94+tuftMacro*0.06),snowCover);
+        `
+              : "diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.50,0.59,0.67),0.44);"
             : ""
         }
         ${

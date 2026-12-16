@@ -1,3 +1,4 @@
+import { familyForClub, stadiumMaterials } from "./stadium-family";
 import { stadiumStyleFor } from "./customStyle";
 
 export type VenueFamily =
@@ -11,7 +12,9 @@ export function venueFamily(capacity?: number): VenueFamily {
 }
 export function venueProfile(club: string, capacity?: number) {
   const style = stadiumStyleFor(club);
-  const family = venueFamily(capacity ?? style?.capacity);
-  const roof = style?.roof ?? (family === "municipal" ? "parcial" : "total");
+  const bySize = venueFamily(capacity ?? style?.capacity);
+  const family = bySize === "default" && club ? familyForClub(club) : bySize;
+  const roof =
+    style?.roof ?? (stadiumMaterials(family).roofCoverage === "partial" ? "parcial" : "total");
   return { family, roof, accent: style?.seatColor };
 }

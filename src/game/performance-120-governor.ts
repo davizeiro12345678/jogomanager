@@ -139,14 +139,25 @@ export class Performance120Governor {
     this.slow = isSlow ? this.slow + 1 : 0;
     this.fast = isHealthy ? this.fast + 1 : 0;
 
+    // A CPU bottleneck can appear after GPU pressure already drove us to
+    // stages 5 or 6. At that point another pixel cut cannot improve cadence.
+    // Only restore pixels with confirmed GPU headroom, never after a blind trial.
+    if (
+      this.slow >= 2 &&
+      this.cpuBound &&
+      this.stage > 1 &&
+      gpuSummary.frames >= 8 &&
+      gpuSummary.p50 <= 5.5 &&
+      gpuSummary.p95 <= 9
+    ) {
+      this.stage--;
+      this.cooldown = 3;
+      this.slow = 0;
+      return this.state();
+    }
+
     if (this.slow >= 2 && this.stage < STAGES.length - 1) {
       if (this.cpuBound && STAGES[this.stage + 1]!.scale3d < STAGES[this.stage]!.scale3d) {
-        // Prioritise restoring pixels when the workload moves off the GPU.
-        if (this.stage > 1) {
-          this.stage--;
-          this.cooldown = 3;
-          this.slow = 0;
-        }
         return this.state();
       }
       if (gpuSummary.frames < 8 && STAGES[this.stage + 1]!.scale3d < STAGES[this.stage]!.scale3d) {

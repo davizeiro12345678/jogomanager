@@ -1,3 +1,9 @@
+import {
+  shouldResetDistantPose,
+  lerpAngleShortest,
+  lerpPoseInto,
+  type DistantPoseHistory,
+} from "@/game/distant-pose-interpolation";
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import type { MutableRefObject } from "react";
@@ -94,10 +100,12 @@ const SKIN_BATCH_SET = new Set<Batch>([
   "shins",
 ]);
 
-type CachedDistantPose = {
+type CachedDistantPose = DistantPoseHistory & {
   owner: SimPlayer["pid"] | null;
-  x: number;
-  z: number;
+  lastYaw: number;
+  lastLeanX: number;
+  lastLeanZ: number;
+  lastSpread: number;
   from: Pose;
   output: Pose;
   blend: boolean;
@@ -157,8 +165,15 @@ export function LowPlayers({
       Array.from({ length: MAX_PLAYERS }, () => ({
         valid: false,
         owner: null,
-        x: 0,
-        z: 0,
+        playerId: "",
+        rootX: 0,
+        rootZ: 0,
+        simTime: 0,
+        wasHidden: true,
+        lastYaw: 0,
+        lastLeanX: 0,
+        lastLeanZ: 0,
+        lastSpread: 0,
         from: emptyPose(),
         output: emptyPose(),
         blend: false,
@@ -446,7 +461,7 @@ export function LowPlayers({
       const player = sim.players[index]!;
       const poseCache = poseSamples[index]!;
       if (player.sentOff) {
-        poseCache.valid = false;
+        poseCache.wasHidden = true;
         continue;
       }
       const goalPresentation = goalPresentationFor(
@@ -460,11 +475,11 @@ export function LowPlayers({
       // The padded whole-body sphere includes jumps and goal choreography.
       visibility.bounds.center.set(rootX, 1, rootZ);
       if (simplified && !visibility.frustum.intersectsSphere(visibility.bounds)) {
-        poseCache.valid = false;
+        poseCache.wasHidden = true;
         continue;
       }
       if (excluded?.has(player.id)) {
-        poseCache.valid = false;
+        poseCache.wasHidden = true;
         // Dual-layer contact shadow (1 shared instanced draw): tight under-boot AO
         // directly beneath the player's soles plus directional key-light cast shadow.
         position.set(rootX, 0.017, rootZ);
@@ -490,11 +505,16 @@ export function LowPlayers({
       const isFar = dxCam * dxCam + dyCam * dyCam + dzCam * dzCam > 1600;
       const elapsed = clock.elapsedTime - poseCache.time;
       const continuous =
-        poseCache.valid &&
+        !shouldResetDistantPose(poseCache, {
+          playerId: player.id,
+          rootX,
+          rootZ,
+          simTime: sim.time,
+        }) &&
         poseCache.owner === player.pid &&
         elapsed >= 0 &&
         elapsed < 0.11 &&
-        (poseCache.x - rootX) ** 2 + (poseCache.z - rootZ) ** 2 < 4;
+        (poseCache.rootX - rootX) ** 2 + (poseCache.rootZ - rootZ) ** 2 < 4;
       const ballDistance = Math.hypot(sim.ball.x - player.x, sim.ball.z - player.z);
       const distant =
         isFar &&
@@ -643,8 +663,15 @@ export function LowPlayers({
         poseCache.lastShift = interpolate ? poseCache.shift : shift;
         poseCache.blend = distant;
         poseCache.owner = player.pid;
-        poseCache.x = rootX;
-        poseCache.z = rootZ;
+        poseCache.rootX = rootX;
+        poseCache.rootZ = rootZ;
+        poseCache.playerId = player.id;
+        poseCache.simTime = sim.time;
+        poseCache.wasHidden = false;
+        poseCache.lastYaw = interpolate ? poseCache.facingYaw : facingYaw;
+        poseCache.lastSpread = interpolate ? poseCache.stanceSpread : stanceSpread;
+        poseCache.lastLeanX = interpolate ? poseCache.leanX : leanX;
+        poseCache.lastLeanZ = interpolate ? poseCache.leanZ : leanZ;
         Object.assign(poseCache.pose, pose);
         poseCache.rootY = resolvedRootY;
         poseCache.stanceSpread = stanceSpread;
@@ -669,7 +696,11 @@ export function LowPlayers({
       // Interpolate only the distant skeleton. Worker positions already have their own clock.
       if (poseCache.blend) {
         const t = Math.min(1, (clock.elapsedTime - poseCache.time) * 30);
-        pose = mixPose(poseCache.from, poseCache.pose, t, poseCache.output);
+        pose = lerpPoseInto(poseCache.from, poseCache.pose, t, poseCache.output);
+        facingYaw = lerpAngleShortest(poseCache.lastYaw, facingYaw, t);
+        stanceSpread = poseCache.lastSpread + (stanceSpread - poseCache.lastSpread) * t;
+        leanX = poseCache.lastLeanX + (leanX - poseCache.lastLeanX) * t;
+        leanZ = poseCache.lastLeanZ + (leanZ - poseCache.lastLeanZ) * t;
         resolvedRootY = poseCache.lastY + (resolvedRootY - poseCache.lastY) * t;
         shift = poseCache.lastShift + (shift - poseCache.lastShift) * t;
       }

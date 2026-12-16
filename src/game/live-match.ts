@@ -143,6 +143,7 @@ export type LiveWorkerResponse =
     };
 
 export interface MatchRuntime extends SimView {
+  readonly shootout?: readonly ShootoutKick[];
   events: MatchSim["events"];
   shotMap: ShotRecord[];
   scorers: Scorer[];

@@ -706,7 +706,8 @@ export function PrematchCeremony({
   useEffect(() => {
     const completion = createCeremonyCompletion(
       () => doneRef.current(),
-      short ? 12000 : Math.ceil(TOTAL * 1000) + 6_000,
+      Math.ceil((short ? QUICK : BEAT_LEN).reduce((sum, duration) => sum + duration, 0) * 1000) +
+        6_000,
     );
     completionRef.current = completion;
     return () => {

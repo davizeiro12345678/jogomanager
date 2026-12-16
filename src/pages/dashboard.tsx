@@ -56,6 +56,7 @@ import { ClubHeritagePanel, ClubHonoursPanel } from "@/components/game/ClubHerit
 import { NextObjectivesCard } from "@/components/game/NextObjectivesCard";
 import { FirstMatchGuide } from "@/components/game/FirstMatchGuide";
 import { careerAnalyticsId, claimCareerReturn } from "@/lib/career-analytics-id";
+import { recentCareerTitle, selectCareerCoverContext } from "@/game/cinematic-cover";
 
 export function Dashboard() {
   const { career } = useCareer();
@@ -123,6 +124,15 @@ function TrainerDashboard({ career }: { career: CareerState }) {
   const homeClub = atHome ? club : opponent;
   const awayClub = atHome ? opponent : club;
   const drillDone = Boolean(drillDoneThisRound(career));
+  const trophy = recentCareerTitle(career);
+  const cover = selectCareerCoverContext({
+    titleConfirmed: Boolean(trophy),
+    injuredCount: injured,
+    boardApproval: career.approval,
+    drillDone,
+    hasNextFixture: Boolean(fixture),
+    recentResultsCount: mine.length,
+  });
   useEffect(() => {
     // A saved coach career reopened in a new browser session counts as a return.
     const careerId = careerAnalyticsId();
@@ -140,19 +150,17 @@ function TrainerDashboard({ career }: { career: CareerState }) {
   return (
     <GameShell career={career}>
       <CareerCover
-        key={club.id + career.round}
+        key={club.id + career.round + cover.kind}
         club={club}
         large
         art={
-          !fixture
-            ? "press"
-            : drillDone
-              ? "dressing"
-              : injured >= 3
-                ? "medical"
-                : mine.length > 0 && career.approval < 40
-                  ? "board"
-                  : "arrival"
+          cover.kind === "office"
+            ? "board"
+            : cover.kind === "stadium"
+              ? drillDone
+                ? "dressing"
+                : "arrival"
+              : cover.kind
         }
       >
         <div className="trainer-heading">
@@ -160,7 +168,8 @@ function TrainerDashboard({ career }: { career: CareerState }) {
             <Crest club={club} size={56} />
             <div>
               <p className="trainer-eyebrow">
-                {words[0]} · {t("shell.season")} {career.season}
+                {lang.startsWith("pt") ? cover.badge : words[0]} · {t("shell.season")}{" "}
+                {career.season}
               </p>
               <h1>{homeClub && awayClub ? `${homeClub.short} × ${awayClub.short}` : club.name}</h1>
               <p>
@@ -168,7 +177,21 @@ function TrainerDashboard({ career }: { career: CareerState }) {
                   ? `${t("shell.round")} ${career.round} · ${homeClub?.name} × ${awayClub?.name}`
                   : words[3]}
               </p>
+              {trophy ? (
+                <p className="jm-cover-story">
+                  {trophy.name} · {t("shell.season")} {trophy.season}
+                </p>
+              ) : (
+                lang.startsWith("pt") &&
+                cover.kind !== "stadium" && <p className="jm-cover-story">{cover.headline}</p>
+              )}
               <div className="jm-cover-actions">
+                {lang.startsWith("pt") && cover.kind !== "stadium" && cover.ctaTo !== "/league" && (
+                  <Link to={cover.ctaTo} className="jm-cover-task">
+                    {cover.ctaLabel}
+                    <ArrowRight size={16} />
+                  </Link>
+                )}
                 {fixture && (
                   <Link to="/pre-jogo" className="career-primary-button">
                     {words[2]} <ArrowRight size={17} />

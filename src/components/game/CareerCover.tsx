@@ -1,3 +1,4 @@
+import { MENU_3D_FALLBACK_TIMEOUT_MS, NARRATIVE_AUTO_TIMEOUT_MS } from "@/game/cinematic-cover";
 import {
   lazy,
   Suspense,
@@ -85,7 +86,10 @@ export function CareerCover({ club, art, children, large = false }: CoverProps) 
   }, [large, hide]);
   useEffect(() => {
     if (mode === "static" || ready) return;
-    const id = window.setTimeout(hide, mode === "auto" ? 1500 : 12000);
+    const id = window.setTimeout(
+      hide,
+      mode === "auto" ? MENU_3D_FALLBACK_TIMEOUT_MS : NARRATIVE_AUTO_TIMEOUT_MS,
+    );
     return () => window.clearTimeout(id);
   }, [mode, ready, hide]);
   const active = mode !== "static" && !reduced;
@@ -121,6 +125,7 @@ export function CareerCover({ club, art, children, large = false }: CoverProps) 
               secondary={club.secondary}
               language={lang}
               qualityMode="media"
+              mood={art === "trophy" ? "good" : "neutral"}
               size="geral"
               dollyFrom={0}
               dollyTo={0.24}

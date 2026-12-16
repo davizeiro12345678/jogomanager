@@ -29,7 +29,8 @@ export function paintCrowdAtlas(
   for (let row = 0; row < rows; row++) {
     const y = 5 + row * 16 + random() * 2;
     for (let col = 0; col < columns; col++) {
-      if (random() > occupancy || aisleColumns.has(col)) continue;
+      const upperPocket = row < 3 && (col < 14 || col > columns - 15) ? 0.84 : 1;
+      if (random() > occupancy * upperPocket || aisleColumns.has(col)) continue;
       const x = 1.5 + col * 12 + (row % 2) * 4.1 + random() * 3.1;
       const seatY = y + (random() - 0.5) * 3.8;
       ctx.save();

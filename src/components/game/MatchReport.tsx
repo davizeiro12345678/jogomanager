@@ -1,3 +1,5 @@
+import { PlayerPortrait } from "./PlayerPortrait";
+import stadium from "@/assets/hero-stadium.jpg?format=webp&w=640&quality=62&as=url";
 import { useMemo, useRef } from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import * as Tabs from "@radix-ui/react-tabs";
@@ -37,6 +39,13 @@ export function MatchReport({
   const motm = useMemo(() => sim.manOfTheMatch(), [sim]);
   const home = safeClub(homeId);
   const away = safeClub(awayId);
+  const playerClub = motm?.side === "away" ? away : home;
+  const penalties = sim.shootout ?? [];
+  const penaltiesLabel = lang.startsWith("pt")
+    ? "Pênaltis"
+    : lang.startsWith("es")
+      ? "Penaltis"
+      : "Penalties";
   const [ph, pa] = sim.possessionPct();
   const mine = ratings.filter((r) => r.side === mySide).sort((a, b) => b.rating - a.rating);
 
@@ -56,38 +65,56 @@ export function MatchReport({
       >
         <div className="flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-border/60 bg-card">
           <div className="min-h-0 overflow-y-auto overscroll-contain px-5 pt-5">
-            <DialogPrimitive.Title asChild>
-              <p
-                ref={titleRef}
-                tabIndex={-1}
-                className="text-center font-display text-xs uppercase tracking-[0.3em] text-primary"
-              >
-                {messages.title}
-              </p>
-            </DialogPrimitive.Title>
-            <div className="mt-3 flex items-center justify-center gap-4">
-              <Crest club={home} size={40} detail="simple" />
-              <p className="font-display text-4xl tabular-nums">
-                {sim.stats.home.goals} <span className="text-muted-foreground">x</span>{" "}
-                {sim.stats.away.goals}
-              </p>
-              <Crest club={away} size={40} detail="simple" />
-            </div>
-            <p className="mt-1 text-center text-xs text-muted-foreground">
-              {home.short} x {away.short}
-            </p>
-
-            {motm ? (
-              <div className="mt-4 flex items-center justify-between rounded-xl border border-primary/40 bg-primary/10 px-4 py-3">
+            <div className="jm-result">
+              <img className="jm-result-bg" alt="" src={stadium} />
+              <DialogPrimitive.Title asChild>
+                <p ref={titleRef} tabIndex={-1} className="jm-result-label">
+                  {messages.title}
+                </p>
+              </DialogPrimitive.Title>
+              <div className="jm-final-score">
                 <div>
-                  <p className="font-display text-[10px] uppercase tracking-[0.25em] text-primary">
-                    {messages.bestPlayer}
-                  </p>
-                  <p className="mt-0.5 text-sm">
-                    {motm.name} · {motm.pos} · {motm.side === "home" ? home.short : away.short}
+                  <Crest club={home} size={56} detail="simple" />
+                  <span>{home.short}</span>
+                </div>
+                <div>
+                  <strong dir="ltr">
+                    {sim.stats.home.goals} – {sim.stats.away.goals}
+                  </strong>
+                  {penalties.length > 0 && (
+                    <small>
+                      {penaltiesLabel}{" "}
+                      <b dir="ltr">
+                        {penalties.filter((k) => k.side === "home" && k.scored).length} –{" "}
+                        {penalties.filter((k) => k.side === "away" && k.scored).length}
+                      </b>
+                    </small>
+                  )}
+                </div>
+                <div>
+                  <Crest club={away} size={56} detail="simple" />
+                  <span>{away.short}</span>
+                </div>
+              </div>
+            </div>
+            {motm ? (
+              <div className="jm-best-player">
+                <span aria-hidden="true">
+                  <PlayerPortrait
+                    player={{ id: motm.pid, name: motm.name, number: motm.number }}
+                    size={64}
+                    primary={playerClub.primary}
+                    secondary={playerClub.secondary}
+                  />
+                </span>
+                <div>
+                  <p className="jm-result-label">{messages.bestPlayer}</p>
+                  <strong>{motm.name}</strong>
+                  <p>
+                    {playerClub.short} · {motm.pos} · #{motm.number}
                   </p>
                 </div>
-                <p className="font-display text-3xl tabular-nums">{motm.rating.toFixed(1)}</p>
+                <strong>{motm.rating.toFixed(1)}</strong>
               </div>
             ) : null}
 

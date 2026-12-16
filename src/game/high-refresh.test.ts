@@ -55,6 +55,16 @@ describe("120 Hz presentation", () => {
     expect(g.state().cpuBound).toBe(true);
     expect(run(g, 12, 15, 9).scale3d).toBeLessThan(1);
   });
+  it("keeps live rig construction out of the 120 Hz frame even during startup", () => {
+    const budget = highRefreshBudget(new HighRefreshGovernor().state());
+    expect(budget.heroPlayers).toBe(0);
+    expect(budget.replayHeroPlayers).toBeGreaterThan(0);
+  });
+  it("restores the native pitch when a bottleneck switches from GPU to CPU at the floor", () => {
+    const g = new HighRefreshGovernor();
+    expect(run(g, 12, 50, 11).stage).toBe(6);
+    expect(run(g, 12, 38, 3)).toMatchObject({ cpuBound: true, stage: 1, scale3d: 1 });
+  });
   it("rejects an unhelpful trial without GPU measurements", () => {
     const g = new HighRefreshGovernor();
     expect(run(g, 12, 12).scale3d).toBe(1);

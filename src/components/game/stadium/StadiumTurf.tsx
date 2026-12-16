@@ -162,6 +162,7 @@ export function Pitch({
   quality,
   sim,
   wet,
+  snow = false,
   mow,
   webgl2,
   lightVector,
@@ -175,6 +176,7 @@ export function Pitch({
   quality: Quality;
   sim: SimView;
   wet: number;
+  snow?: boolean;
   mow: MowPattern;
   webgl2: boolean;
   lightVector: readonly [number, number, number];
@@ -244,6 +246,7 @@ export function Pitch({
       wearOpacity: p.wearOpacity,
       tint,
       wet,
+      snow,
       high: quality === "alta",
       floodlightGlow: p.floodlightGlow,
       ...(p.goalColor ? { goalColor: p.goalColor } : {}),
@@ -263,7 +266,20 @@ export function Pitch({
           }
         : {}),
     });
-  }, [tex, rough, microRoughness, norm, normalScale, markings, wear, tint, wet, quality, webgl2]);
+  }, [
+    tex,
+    rough,
+    microRoughness,
+    norm,
+    normalScale,
+    markings,
+    wear,
+    tint,
+    wet,
+    snow,
+    quality,
+    webgl2,
+  ]);
   useEffect(() => {
     let releaseGrass = retainGrassMaps(tex, rough);
     let releaseDetail = retainTurfDetail(norm, microRoughness);

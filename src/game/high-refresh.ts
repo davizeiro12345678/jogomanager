@@ -16,7 +16,7 @@ export function matchPixelRatio(width: number, height: number, dpr: number, scal
 
 export function highRefreshBudget({
   cpuPressure: stage,
-  cpuBound,
+
   scale3d,
   particlesScale,
   shadows,
@@ -31,9 +31,10 @@ export function highRefreshBudget({
     flagCount: 14,
     post: stage >= 1 ? "off" : "balanced",
     shadows,
-    // Avoid building and discarding individual skeletons on every new possession
-    // when timing already points to CPU-side pressure. Keep replay detail independent.
-    heroPlayers: cpuBound && stage >= 1 ? 0 : Math.min(3, b.heroPlayers),
+    // Dynamic skinning can block multiple display frames on a possession change.
+    // Use the full animated instanced squad during live 120 Hz play. Replay
+    // and the other profiles keep their independent close-up rigs.
+    heroPlayers: 0,
     replayHeroPlayers: Math.min(4, b.replayHeroPlayers),
     weatherDensity: b.weatherDensity * particlesScale * 0.8,
     crowdInstances: Math.round(b.crowdInstances * (stage ? 0.62 : 0.78)),

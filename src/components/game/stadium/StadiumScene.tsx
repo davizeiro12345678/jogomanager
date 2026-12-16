@@ -11,6 +11,7 @@ import type { GpuBackend } from "../renderer";
 import { StadiumProps } from "./Props";
 import { StadiumEnvironment } from "./StadiumEnvironment";
 import { Ball } from "./StadiumBall";
+import { stadiumMaterials } from "@/game/stadium-family";
 import { venueProfile } from "@/game/venue-profile";
 import { Stands } from "./StadiumStructure";
 import { Pitch } from "./StadiumTurf";
@@ -78,6 +79,11 @@ export function StadiumScene({
   const venue = venueProfile(sim.home.clubId, venueCapacity);
   const rings = Math.min(
     budget.propRings,
+    Math.max(
+      4,
+      (quality === "alta" ? 14 : quality === "media" ? 9 : 5) +
+        stadiumMaterials(venue.family).ringDelta,
+    ),
     venue.family === "municipal" ? 6 : venue.family === "traditional" ? 9 : 16,
   );
   const fixtureKey = stadiumFixtureKey(sim.home.clubId, sim.away.clubId);
@@ -271,10 +277,11 @@ export function StadiumScene({
       <Pitch
         quality={quality}
         sim={sim}
+        snow={look.weather === "neve"}
         wet={look.wet}
         mow={look.mow}
         lightVector={lighting.keyPosition}
-        standRings={budget.propRings}
+        standRings={rings}
         shadeStrength={
           time === "noite" || look.weather === "chuva" || look.weather === "neve"
             ? 0
@@ -289,7 +296,7 @@ export function StadiumScene({
         webgl2={backend === "webgl2"}
       />
       {/* Marcas localizadas de chute e escorregão em uma única malha. */}
-      <PitchResponse sim={sim} quality={quality} />
+      <PitchResponse sim={sim} quality={quality} snow={look.weather === "neve"} />
       {quality !== "baixa" ? (
         <WeatherParticles
           weather={look.weather}

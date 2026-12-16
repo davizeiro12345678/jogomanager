@@ -276,3 +276,43 @@ it("merges the broadcast grass response and soft architectural shade only in Web
   expect(material.depthWrite).toBe(true);
   [material, plain, native].forEach((entry) => entry.dispose());
 });
+
+it("keeps snow before paint and out of the normal pitch program", () => {
+  const tex = new THREE.Texture();
+  const options = {
+    albedo: tex,
+    normal: null,
+    roughness: null,
+    wear: null,
+    markings: tex,
+    wearOpacity: 0.1,
+    tint: new THREE.Color(),
+    wet: 0,
+    normalScale: new THREE.Vector2(),
+    high: true,
+    broadcastSurface: {
+      fieldHalf: [57.5, 39] as const,
+      shade: { edgeX: 1, edgeZ: 1, sideX: 1, sideZ: 1, strength: 0 },
+    },
+  };
+  const snow = createPitchSurfaceMaterial({ ...options, snow: true });
+  const dry = createPitchSurfaceMaterial(options);
+  expect(snow.customProgramCacheKey()).not.toBe(dry.customProgramCacheKey());
+  for (const mat of [dry, snow]) {
+    const shader = {
+      ...THREE.ShaderLib.standard,
+      uniforms: { ...THREE.ShaderLib.standard.uniforms },
+    };
+    mat.onBeforeCompile(
+      shader as Parameters<typeof mat.onBeforeCompile>[0],
+      {} as THREE.WebGLRenderer,
+    );
+    const idx = shader.fragmentShader.indexOf("float snowCover");
+    if (mat === snow) {
+      expect(idx).toBeGreaterThan(0);
+      expect(idx).toBeLessThan(shader.fragmentShader.indexOf("vec4 paint"));
+    } else expect(idx).toBe(-1);
+    mat.dispose();
+  }
+  tex.dispose();
+});
