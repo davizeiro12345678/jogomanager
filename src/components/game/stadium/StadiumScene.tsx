@@ -2,7 +2,7 @@ import { AdaptiveEvents } from "@react-three/drei";
 import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
-import { isCoarsePointer } from "@/game/device";
+
 import { FrameProbe } from "../LazyFrameProbe";
 import { useQualityPressure, useRuntimeSceneBudget } from "../runtime-budget-context";
 import { MatchPlayers } from "../players/MatchPlayers";
@@ -55,6 +55,7 @@ export function StadiumScene({
   supporters,
   venueCapacity,
   adaptive,
+  performance120 = false,
   measurementKey,
   suspended,
 }: {
@@ -68,6 +69,7 @@ export function StadiumScene({
   venueCapacity?: number | undefined;
   supporters?: SupporterMatchday | undefined;
   adaptive: boolean;
+  performance120?: boolean;
   measurementKey?: string;
   suspended?: boolean;
 }) {
@@ -87,7 +89,7 @@ export function StadiumScene({
   // O pós-processamento atual roda em WebGL2; no caminho WebGPU a imagem sai
   // direto do renderizador (tone mapping e exposição continuam ativos).
   const visual = useVisual();
-  const fast = visual.frameTarget === 120 && !isCoarsePointer();
+  const fast = performance120;
   const postOn = visual.postFx && backend === "webgl2";
 
   useEffect(() => {
@@ -411,6 +413,7 @@ export function StadiumScene({
         intensity={postIntensity}
         cinematic={cameraOption(mode).cinematicTreatment}
         liveDirector={mode === "director" && moment === "match"}
+        performance120={performance120}
       />
     </>
   );

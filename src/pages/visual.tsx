@@ -16,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import { GameShell } from "@/components/game/GameShell";
 
 import { CeremonyOptions } from "@/components/game/CeremonyOptions";
+import { graphicsPresetPatch } from "@/game/graphics-presets";
 import { GraphicsPresets } from "@/components/game/GraphicsPresets";
 
 import { Chips } from "@/components/game/CrestBuilder";
@@ -64,6 +65,8 @@ const WEATHER_LABEL: Record<Weather, string> = {
   chuva: "Chuva",
   neve: "Neve",
 };
+
+const FRAME_TARGET_LABEL = "Meta de quadros";
 
 const TIME_LABEL: Record<TimeOfDay, string> = {
   dia: "Dia",
@@ -206,6 +209,22 @@ export function VisualPage() {
                 { id: "media" as const, label: "Média" },
                 { id: "alta" as const, label: "Alta" },
                 { id: "cinema" as const, label: "Cinema" },
+              ]}
+            />
+            <Chips
+              label={FRAME_TARGET_LABEL}
+              value={String(v.frameTarget)}
+              onChange={(target) =>
+                setVisual({
+                  ...(target === "120"
+                    ? graphicsPresetPatch("performance120")
+                    : { frameTarget: target === "60" ? (60 as const) : ("auto" as const) }),
+                })
+              }
+              options={[
+                { id: "auto", label: "Automático" },
+                { id: "60", label: "60 FPS" },
+                { id: "120", label: "120 FPS (PC)" },
               ]}
             />
             <Chips

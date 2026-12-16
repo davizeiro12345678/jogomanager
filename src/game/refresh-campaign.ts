@@ -1,3 +1,4 @@
+import { assessPerformance120 } from "./performance-120-contract";
 import type { FrameMetrics } from "./frame-metrics";
 import { MATCH_SCALES } from "./high-refresh";
 type Metrics = ReturnType<FrameMetrics["summary"]>;
@@ -30,6 +31,7 @@ export class RefreshCampaign {
       complete: boolean;
       maxDraws: number;
       stable: boolean;
+      errors?: number;
     },
   ) {
     const reasons: string[] = [];
@@ -49,8 +51,23 @@ export class RefreshCampaign {
     if (m.fps < 120 || m.p95 > 9 || m.p99 > 12.5 || m.onePercentLow < 80) reasons.push("cadence");
     if (m.framesOver33Ms > m.frames * 0.001 || m.framesOver100Ms) reasons.push("stalls");
     if (inputs.maxDraws > 260 || this.peakTriangles > 850000) reasons.push("scene");
+    const used = MATCH_SCALES.filter((_, i) => this.samples[i]! > 0);
+    const quality = assessPerformance120({
+      ...m,
+      over33msRatio: m.framesOver33Ms / Math.max(1, m.frames),
+      stallsOver100ms: m.framesOver100Ms,
+      draws: inputs.maxDraws,
+      triangles: this.peakTriangles,
+      minScale: Math.min(...used),
+      maxScale: Math.max(...used),
+      errors: inputs.errors ?? 0,
+      interruptions: inputs.uninterrupted ? 0 : 1,
+      complete: inputs.complete,
+    });
+    if (inputs.errors) reasons.push("runtime");
     return {
-      singleRunPass: reasons.length === 0,
+      quality,
+      singleRunPass: reasons.length === 0 && quality.passes,
       reasons,
       scaleChanges: this.changes,
       invalidSizeFrames: this.invalid,

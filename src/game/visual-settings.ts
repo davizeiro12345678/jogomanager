@@ -20,6 +20,7 @@ import type { TimeOfDay, Weather } from "@/game/matchday";
 export type Auto<T extends string> = "auto" | T;
 
 export type QualityPref = "auto" | "baixa" | "media" | "alta" | "cinema";
+export type FrameTarget = "auto" | 60 | 120;
 export type ShadowPref = "auto" | "ligadas" | "desligadas";
 export type TextureDetail = "baixa" | "media" | "alta";
 export type PlayerDetail = "simples" | "padrao" | "detalhado";
@@ -56,11 +57,12 @@ export interface ClubVisual {
 
 export interface VisualSettings {
   version: 3;
-  frameTarget: "auto" | 60 | 120;
 
   /* qualidade */
   /** nível pedido pelo jogador ("auto" = detectado pelo aparelho) */
   quality: QualityPref;
+  /** meta de quadros (auto, 60 ou 120 FPS no PC) */
+  frameTarget: FrameTarget;
   /** deixa o jogo baixar/subir a qualidade sozinho durante a partida */
   adaptive: boolean;
   textureDetail: TextureDetail;
@@ -97,8 +99,8 @@ export interface VisualSettings {
 
 export const DEFAULT_VISUAL: VisualSettings = {
   version: 3,
-  frameTarget: "auto",
   quality: "auto",
+  frameTarget: "auto",
   adaptive: true,
   textureDetail: "alta",
   playerDetail: "padrao",
@@ -124,8 +126,8 @@ export const DEFAULT_VISUAL: VisualSettings = {
 /** Seções usadas pelos botões "restaurar" da página /visual. */
 export const VISUAL_SECTIONS = {
   qualidade: [
-    "frameTarget",
     "quality",
+    "frameTarget",
     "adaptive",
     "textureDetail",
     "playerDetail",
@@ -244,7 +246,7 @@ function sanitize(v: VisualSettings): VisualSettings {
   return {
     ...v,
     version: 3,
-    frameTarget: v.frameTarget === 120 || v.frameTarget === 60 ? v.frameTarget : "auto",
+    frameTarget: v.frameTarget === 60 || v.frameTarget === 120 ? v.frameTarget : "auto",
     grassDensity: clamp(v.grassDensity, 0, 1.5, 1),
     crowdDensity: clamp(v.crowdDensity, 0.2, 1.5, 1),
     postIntensity: clamp(v.postIntensity, 0.2, 1.4, 1),

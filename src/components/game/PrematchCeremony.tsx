@@ -52,9 +52,9 @@ const CAMS: Array<[[number, number, number], [number, number, number], [number, 
       [0, 8, -18],
     ],
     [
-      [4.2, 2.3, 11],
-      [3, 2.5, 8.2],
-      [0, 1.2, -8],
+      [-0.28, 1.8, -7.4],
+      [0.24, 1.59, -3.4],
+      [0, 1.33, 7],
     ],
     [
       [0, 2.7, 13],
@@ -98,8 +98,10 @@ function Director({
   const fast = useMemo(() => prefersReducedMotion(), []);
   const look = useMemo(() => new THREE.Vector3(), []);
 
-  useFrame(({ clock, camera }) => {
-    const time = clock.elapsedTime * (fast ? 2.6 : 1);
+  const story = useRef(0);
+  useFrame(({ clock, camera }, dt) => {
+    if (!document.hidden) story.current += Math.min(dt, 0.08);
+    const time = (short ? story.current : clock.elapsedTime) * (fast ? 2.6 : 1);
     if (time >= (short ? 6.5 : TOTAL)) {
       doneRef.current();
       return;
@@ -215,23 +217,24 @@ const SKINS = ["#c98d63", "#8a5a3b", "#5a3a26", "#e0b08a", "#a9714b"];
 
 /** Beat 1: coluna saindo do túnel em direção ao gramado. */
 const Walkout = memo(function Walkout({ home, away }: { home: ClubColors; away: ClubColors }) {
+  const runtime = useOpeningRuntime();
   const walkers = useMemo(
     () =>
       Array.from({ length: 16 }, (_, k) => ({
         home: k % 2 === 0,
-        offset: k * 1.9,
+        offset: Math.floor(k / 2) * 1.65,
         skin: SKINS[k % SKINS.length]!,
       })),
     [],
   );
   const refs = useRef<(THREE.Group | null)[]>([]);
-  useFrame(({ clock }) => {
-    const t = clock.elapsedTime;
+  useFrame(() => {
+    const t = runtime.clock.time;
     for (let k = 0; k < walkers.length; k++) {
       const g = refs.current[k];
       if (!g) continue;
       const w = walkers[k]!;
-      const z = -24 + ((w.offset + t * 2.1) % 34);
+      const z = -4.8 + w.offset + t * 1.35;
       g.position.set(w.home ? -0.7 : 0.7, Math.abs(Math.sin(t * 7 + k)) * 0.04, z);
     }
   });
@@ -242,31 +245,87 @@ const Walkout = memo(function Walkout({ home, away }: { home: ClubColors; away: 
         <planeGeometry args={[40, 40]} />
         <meshStandardMaterial color="#1d7a3a" roughness={0.95} />
       </mesh>
-      {/* boca do túnel */}
-      <mesh position={[0, 2, -19]}>
-        <boxGeometry args={[7, 4.4, 12]} />
-        <meshStandardMaterial color="#141a24" roughness={0.9} />
+      <mesh position={[0, 0.015, -3]} rotation={[-Math.PI / 2, 0, 0]}>
+        <planeGeometry args={[5.2, 14]} />
+        <meshStandardMaterial color="#182636" />
       </mesh>
-      <mesh position={[0, 2, -12.9]}>
-        <planeGeometry args={[5.4, 3.6]} />
-        <meshBasicMaterial color="#04070c" />
+      <mesh position={[0, 3.36, -3]}>
+        <boxGeometry args={[5.35, 0.22, 14]} />
+        <meshStandardMaterial color="#101d2c" />
       </mesh>
-      {/* luz fria da saída */}
-      <mesh position={[0, 2, -12.8]}>
-        <planeGeometry args={[5.4, 0.5]} />
-        <meshBasicMaterial color="#bcd6ff" transparent opacity={0.5} />
-      </mesh>
-      {walkers.map((w, k) => (
-        <group key={k} ref={(el) => void (refs.current[k] = el)}>
-          <MiniPlayer
-            shirt={w.home ? home.primary : away.primary}
-            shorts={w.home ? home.secondary : away.secondary}
-            skin={w.skin}
-            walk
-            phase={k * 1.3}
-          />
+      {[-1, 1].map((side) => (
+        <group key={side}>
+          <mesh position={[side * 2.65, 1.6, -3]}>
+            <boxGeometry args={[0.18, 3.45, 14]} />
+            <meshStandardMaterial color="#273851" />
+          </mesh>
+          <mesh position={[side * 2.54, 1.45, -3]}>
+            <boxGeometry args={[0.035, 1.17, 14]} />
+            <meshStandardMaterial color={side < 0 ? home.primary : away.primary} />
+          </mesh>
+          {[0.23, 2.15, 3.1].map((y) => (
+            <mesh key={y} position={[side * 2.51, y, -3]}>
+              <boxGeometry args={[0.045, 0.035, 14]} />
+              <meshBasicMaterial color={y > 1 ? "#daecff" : "#82eac2"} />
+            </mesh>
+          ))}
+          {[-5, -2, 1, 3.8].map((z) => (
+            <mesh key={z} position={[side * 2.47, 1.63, z]}>
+              <boxGeometry args={[0.13, 3.32, 0.12]} />
+              <meshStandardMaterial color="#17232d" />
+            </mesh>
+          ))}
+          <mesh position={[side * 1.22, 3.2, -3]}>
+            <boxGeometry args={[0.13, 0.035, 14]} />
+            <meshBasicMaterial color="#effaff" />
+          </mesh>
         </group>
       ))}
+      <pointLight position={[0, 2.8, -3]} color="#d7e9ff" intensity={10} distance={7} />
+      <pointLight position={[0, 2.8, 3.5]} color="#fff1cf" intensity={22} distance={12} />
+      <mesh position={[0, 5, 24]}>
+        <planeGeometry args={[64, 13]} />
+        <meshBasicMaterial color="#83a5c1" />
+      </mesh>
+      {Array.from({ length: 7 }, (_, i) => (
+        <mesh key={i} position={[0, i * 0.53 + 0.25, 17 + i * 0.48]}>
+          <boxGeometry args={[45, 0.55, 0.55]} />
+          <meshStandardMaterial color={i % 3 === 0 ? home.primary : "#2f4356"} />
+        </mesh>
+      ))}
+      <mesh position={[0, 4.04, 19]}>
+        <boxGeometry args={[46, 0.26, 1]} />
+        <meshBasicMaterial color="#ffeacf" />
+      </mesh>
+      <mesh position={[0, 0.025, 12]} rotation={[-Math.PI / 2, 0, 0]}>
+        <planeGeometry args={[40, 0.1]} />
+        <meshBasicMaterial color="#f4f6ed" />
+      </mesh>
+      <CinematicContext.Provider value={runtime}>
+        {walkers.map((w, k) => (
+          <group key={k} ref={(el) => void (refs.current[k] = el)}>
+            {k < 2 ? (
+              <CinematicActor
+                x={0}
+                z={0}
+                seed={k ? 71 : 29}
+                pose="walk"
+                costume="player"
+                color={w.home ? home.primary : away.primary}
+                shorts={w.home ? home.secondary : away.secondary}
+              />
+            ) : (
+              <MiniPlayer
+                shirt={w.home ? home.primary : away.primary}
+                shorts={w.home ? home.secondary : away.secondary}
+                skin={w.skin}
+                walk
+                phase={k * 1.3}
+              />
+            )}
+          </group>
+        ))}
+      </CinematicContext.Provider>
     </group>
   );
 });
@@ -557,7 +616,7 @@ function LockerShirt({ home, number }: { home: ClubColors; number: number }) {
     </group>
   );
 }
-function TeamRoom({ home }: { home: ClubColors }) {
+function useOpeningRuntime() {
   const runtime = useMemo<CinematicRuntimeState>(
     () => ({
       clock: { time: 0, dt: 0, lineTime: 0 },
@@ -573,6 +632,10 @@ function TeamRoom({ home }: { home: ClubColors }) {
     runtime.clock.time += runtime.clock.dt;
     runtime.clock.lineTime = runtime.clock.time;
   }, -1);
+  return runtime;
+}
+function TeamRoom({ home }: { home: ClubColors }) {
+  const runtime = useOpeningRuntime();
   return (
     <group>
       <pointLight position={[0, 2.75, 1.1]} intensity={9} color="#ffe8c1" distance={7} />

@@ -2,8 +2,10 @@ import { describe, expect, it } from "vitest";
 
 import {
   DEFAULT_BROADCAST,
+  DEFAULT_VISUAL,
   migrateVisualSettings,
   normalizeBroadcastPreferences,
+  setVisual,
 } from "./visual-settings";
 
 describe("broadcast visual preferences", () => {
@@ -73,5 +75,12 @@ describe("broadcast visual preferences", () => {
       false,
     );
     expect(Object.getPrototypeOf(migratedV3.byClub)).toBeNull();
+  });
+
+  it("defaults legacy visual settings to frameTarget auto and preserves 60/120 choices", () => {
+    expect(DEFAULT_VISUAL.frameTarget).toBe("auto");
+    expect(setVisual({ frameTarget: 120 }).frameTarget).toBe(120);
+    expect(setVisual({ frameTarget: 60 }).frameTarget).toBe(60);
+    expect(setVisual({ frameTarget: "invalid" as never }).frameTarget).toBe("auto");
   });
 });

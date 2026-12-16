@@ -55,6 +55,7 @@ export function PostFX({
   intensity = 1,
   cinematic = false,
   liveDirector = false,
+  performance120 = false,
   grading,
   focusTarget,
   antialias = true,
@@ -68,6 +69,8 @@ export function PostFX({
   cinematic?: boolean;
   /** Live director match mode uses lighter N8AO sampling than replay/drama/cinema. */
   liveDirector?: boolean;
+  /** 120 FPS PC profile disables heavy N8AO/DoF/CA/Noise during live match play and avoids double scaling. */
+  performance120?: boolean;
   /**
    * Correção de cor por LUT 3D. Quando ausente, nenhum passe extra é montado —
    * é assim que o caminho WebGPU e a qualidade baixa ficam sem custo nenhum.
@@ -115,7 +118,7 @@ export function PostFX({
     );
   }
 
-  const cinema = cinematic || m !== "match";
+  const cinema = (!performance120 && cinematic) || m !== "match";
 
   return (
     <>
@@ -129,9 +132,9 @@ export function PostFX({
         // also use depth/color. An unused NormalPass redrew the complete scene.
         enableNormalPass={false}
         multisampling={0}
-        resolutionScale={desktopFullRes ? 1.0 : cinema ? 0.9 : 0.88}
+        resolutionScale={performance120 ? 1.0 : desktopFullRes ? 1.0 : cinema ? 0.9 : 0.88}
       >
-        {cinema ? (
+        {cinema && !performance120 ? (
           <N8AO
             color="#0b1016"
             aoRadius={0.6}
@@ -145,7 +148,7 @@ export function PostFX({
         ) : (
           <></>
         )}
-        {p.dof > 0 ? (
+        {p.dof > 0 && !performance120 ? (
           <DepthOfField
             ref={depth}
             {...(focusTarget
@@ -161,21 +164,25 @@ export function PostFX({
         )}
         <HdrSanitize />
         <Bloom
-          levels={cinema ? 6 : 5}
+          levels={performance120 ? 4 : cinema ? 6 : 5}
           intensity={Math.max(0.05, p.bloom)}
           luminanceThreshold={Math.max(0.82, p.bloomThreshold)}
           luminanceSmoothing={0.16}
           radius={0.72}
           mipmapBlur
         />
-        {cinema ? (
+        {cinema && !performance120 ? (
           <ChromaticAberration offset={ab} radialModulation modulationOffset={0.35} />
         ) : (
           <></>
         )}
         {grading ? <></> : <HueSaturation saturation={p.saturation} hue={p.hue} />}
         {grading ? <></> : <BrightnessContrast brightness={p.brightness} contrast={p.contrast} />}
-        {cinema ? <Noise opacity={p.grain} blendFunction={BlendFunction.OVERLAY} /> : <></>}
+        {cinema && !performance120 ? (
+          <Noise opacity={p.grain} blendFunction={BlendFunction.OVERLAY} />
+        ) : (
+          <></>
+        )}
         {/* Uma LUT 3D substitui brilho/contraste/saturação/temperatura de uma vez */}
         {grading ? (
           <GradeLut time={grading.time} weather={grading.weather} moment={grading.moment} />

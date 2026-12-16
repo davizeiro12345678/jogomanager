@@ -1,5 +1,4 @@
-import { RefreshBudget } from "./RefreshBudget";
-import { highRefreshBudget, INITIAL_PRESSURE } from "@/game/high-refresh";
+import { highRefreshBudget } from "@/game/high-refresh";
 import { RuntimeBudget } from "@/components/game/RuntimeBudget";
 import { MobileFramebufferBudget } from "./MobileFramebufferBudget";
 import {
@@ -32,6 +31,19 @@ import type { FpsMeasurementContext } from "@/game/fps-meter";
 import { StadiumScene } from "./stadium/StadiumScene";
 import { preloadPostFX } from "./post/preload-postfx";
 import { MatchLoading, MatchRendererStatus } from "./MatchLoading";
+import type { Performance120State } from "@/game/performance-120-governor";
+
+const INITIAL_PERF_120: Performance120State = {
+  stage: 0,
+  scale3d: 1,
+  bloomScale: 1,
+  particlesScale: 1,
+  cpuPressure: 0,
+  shadows: true,
+  cpuBound: false,
+  displayLimited: false,
+  atFloor: false,
+};
 
 export type { CameraMode } from "@/game/camera-modes";
 import type { Quality } from "./stadium/quality";
@@ -41,9 +53,11 @@ const SHADOW_SETTINGS = { type: THREE.PCFShadowMap };
 const FpsHud = memo(function FpsHud({
   subscribe,
   measurementKey,
+  scale3dLabel,
 }: {
   subscribe: (listener: (sample: FpsSample) => void) => () => void;
   measurementKey: string;
+  scale3dLabel?: string;
 }) {
   const [fps, setFps] = useState<FpsSample | null>(null);
   useEffect(() => subscribe((sample) => setFps(sample)), [subscribe]);
@@ -54,11 +68,9 @@ const FpsHud = memo(function FpsHud({
       <span className="ml-2 text-white/60">med {Math.round(fps.avg)}</span>
       <span className="ml-2 text-white/60">p95 {fps.p95FrameMs.toFixed(1)} ms</span>
       <span className="ml-2 text-white/60">1% {Math.round(fps.onePercentLow)}</span>
-      <span className="ml-2 text-white/60">
-        {fps.width}×{fps.height}
-      </span>
       <span className="ml-2 text-white/60">{fps.frameMs.toFixed(1)} ms</span>
       <span className="ml-2 uppercase text-white/60">{fps.backend}</span>
+      {scale3dLabel ? <span className="ml-2 text-emerald-300">{scale3dLabel}</span> : null}
       <span className="ml-2 text-white/60">{fps.triangles.toLocaleString("pt-BR")} tri</span>
       <span className="ml-2 text-white/60">{fps.drawCalls} draws</span>
       {fps.memoryMb ? <span className="ml-2 text-white/60">{fps.memoryMb} MB</span> : null}
@@ -134,36 +146,46 @@ function Stadium3DImpl({
    * fica pesada; volta a subir só depois de um bom tempo estável.
    */
   const eff = quality;
-  const [normalPressure, setPressure] = useState(0);
-  const [fastState, setFastState] = useState(INITIAL_PRESSURE);
-  const fast =
-    vis.frameTarget === 120 &&
-    quality === "alta" &&
-    vis.quality !== "cinema" &&
-    !isCoarsePointer() &&
-    pixelRatio === undefined;
-  const pressure = fast ? fastState.stage : normalPressure;
+  const [pressure, setPressure] = useState(0);
+  const [perf120State, setPerf120State] = useState<Performance120State>(INITIAL_PERF_120);
   const sceneTier = vis.quality === "cinema" ? "cinema" : quality;
+  const isPerf120 =
+    pixelRatio === undefined &&
+    vis.frameTarget === 120 &&
+    !isCoarsePointer() &&
+    sceneTier === "alta";
   const sceneBudget = useMemo(
     () =>
-      fast
-        ? highRefreshBudget(fastState)
+      isPerf120
+        ? highRefreshBudget(perf120State)
         : resolveRuntimeSceneBudget(sceneTier, pressure, isCoarsePointer()),
-    [sceneTier, pressure, fastState, fast],
+    [sceneTier, pressure, isPerf120, perf120State],
   );
 
   // Sombras: preferência explícita do jogador vence a decisão automática.
-  const shadowsOn = vis.shadows === "auto" ? eff === "alta" : vis.shadows === "ligadas";
-  // Escala de resolução escolhida em /visual, aplicada sobre o limite do aparelho.
+  const shadowsOn =
+    (vis.shadows === "auto" ? eff === "alta" : vis.shadows === "ligadas") &&
+    (!isPerf120 || perf120State.shadows);
+  // Escala de resolução escolhida em /visual, aplicada uma única vez no 3D.
+  // No perfil 120, usa exclusivamente a faixa 80%–100% sem multiplicar reduções legadas.
   const dpr = useMemo(() => {
-    if (fast) return sceneBudget.resolutionScale;
+    if (isPerf120) {
+      return Math.max(0.8, Math.min(1, perf120State.scale3d));
+    }
     const base = dprFor(eff);
     const s = vis.resolutionScale * sceneBudget.resolutionScale;
     const cap = GRAPHICS_PROFILES[sceneTier].maxPixelRatio;
     return Array.isArray(base)
       ? ([Math.min(cap, base[0] * s), Math.min(cap, base[1] * s)] as [number, number])
       : Math.min(cap, base * s);
-  }, [fast, eff, vis.resolutionScale, sceneBudget.resolutionScale, sceneTier]);
+  }, [
+    isPerf120,
+    perf120State.scale3d,
+    eff,
+    vis.resolutionScale,
+    sceneBudget.resolutionScale,
+    sceneTier,
+  ]);
 
   // Explicit DPR is a fixed physical capture request (the isolated graphics benchmark);
   // regular matches still obey the quality and device caps computed above.
@@ -176,9 +198,9 @@ function Stadium3DImpl({
         camera: mode,
         look,
         adaptive: vis.adaptive,
-        pressure: fast ? "120" : pressure,
+        pressure: isPerf120 ? "120" : pressure,
         resolutionScale: vis.resolutionScale,
-        shadows: shadowsOn,
+        shadows: isPerf120 ? vis.shadows : shadowsOn,
         postFx: vis.postFx,
         postIntensity: vis.postIntensity,
         textureDetail: vis.textureDetail,
@@ -195,8 +217,9 @@ function Stadium3DImpl({
       mode,
       look,
       vis.adaptive,
-      fast,
       pressure,
+      isPerf120,
+      vis.shadows,
       vis.resolutionScale,
       shadowsOn,
       vis.postFx,
@@ -305,8 +328,8 @@ function Stadium3DImpl({
   return (
     <div
       className="relative h-full w-full"
-      data-render-profile={fast ? "performance120" : sceneTier}
-      data-render-stage={pressure}
+      data-render-profile={isPerf120 ? "performance120" : sceneTier}
+      data-render-stage={isPerf120 ? perf120State.stage : pressure}
       data-render-scale={sceneBudget.resolutionScale}
       data-supporter-climate={supporters?.climate}
       data-supporter-occupancy={supporters?.occupancy.toFixed(3)}
@@ -378,9 +401,9 @@ function Stadium3DImpl({
         >
           <CanvasLifecycle onStatus={(status) => setRendererReady(status === "ready")} />
           <MobileFramebufferBudget
+            performanceScale={isPerf120 ? perf120State.scale3d : null}
             tier={sceneTier}
             requested={requestedDpr}
-            performanceScale={fast ? sceneBudget.resolutionScale : null}
           />
           {onRenderedFrame && !paused ? (
             <RenderedFrameBridge onFrame={onRenderedFrame} context={measurementContext} />
@@ -398,16 +421,14 @@ function Stadium3DImpl({
           <CompressedTextures
             enabled={quality === "alta" && (!showStartupOverlay || drawnBackend === backend)}
           />
-          {fast ? (
-            <RefreshBudget paused={paused || !vis.adaptive} onChange={setFastState} />
-          ) : (
-            <RuntimeBudget
-              tier={sceneTier}
-              enabled={vis.adaptive}
-              suspended={paused}
-              onChange={setPressure}
-            />
-          )}
+          <RuntimeBudget
+            tier={sceneTier}
+            enabled={vis.adaptive}
+            suspended={paused}
+            frameTarget={isPerf120 ? 120 : vis.frameTarget === 60 ? 60 : "auto"}
+            onChange={setPressure}
+            onPerformance120Change={setPerf120State}
+          />
           <QualityPressure.Provider value={pressure}>
             <RuntimeSceneBudgetContext.Provider value={sceneBudget}>
               <StadiumScene
@@ -417,10 +438,15 @@ function Stadium3DImpl({
                 look={look}
                 shadows={shadowsOn}
                 backend={backend}
-                postIntensity={vis.postIntensity * (vis.quality === "cinema" ? 1.12 : 1)}
+                postIntensity={
+                  vis.postIntensity *
+                  (vis.quality === "cinema" ? 1.12 : 1) *
+                  (isPerf120 ? perf120State.bloomScale : 1)
+                }
                 supporters={supporters}
                 venueCapacity={venueCapacity}
                 adaptive={vis.adaptive}
+                performance120={isPerf120}
                 measurementKey={renderMeasurementKey}
                 suspended={paused}
               />
@@ -438,7 +464,17 @@ function Stadium3DImpl({
         {showStartupOverlay && drawnBackend !== backend && <MatchLoading phase="renderer" />}
       </GraphicsBoundary>
       {vis.showFps && !paused ? (
-        <FpsHud subscribe={fpsChannel.subscribe} measurementKey={renderMeasurementKey} />
+        <FpsHud
+          subscribe={fpsChannel.subscribe}
+          measurementKey={renderMeasurementKey}
+          {...(isPerf120
+            ? {
+                scale3dLabel: `3D ${Math.round(perf120State.scale3d * 100)}%${
+                  perf120State.displayLimited ? " · 60Hz" : ""
+                }`,
+              }
+            : {})}
+        />
       ) : null}
       {quality === "baixa" ? (
         <div

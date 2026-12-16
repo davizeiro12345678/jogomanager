@@ -13,7 +13,7 @@ import { activeGraphicsPreset, graphicsPresetPatch } from "./graphics-presets";
 describe("120 Hz presentation", () => {
   function run(g: HighRefreshGovernor, ms: number, seconds: number, gpu?: number) {
     for (let i = 0; i < (seconds * 1000) / ms; i++) g.sample(ms / 1000, gpu);
-    return g.state;
+    return g.state();
   }
   it("applies exactly one physical scale at 1x and 2x", () => {
     for (const s of MATCH_SCALES) {
@@ -32,20 +32,22 @@ describe("120 Hz presentation", () => {
   });
   it("drops effects before pixels and bounds emergency stages", () => {
     const g = new HighRefreshGovernor();
-    expect(run(g, 12, 3.2, 11)).toEqual({ stage: 1, scaleStep: 0 });
-    expect(run(g, 12, 70, 11)).toEqual({ stage: 8, scaleStep: 4 });
-    expect(highRefreshBudget(g.state).resolutionScale).toBe(0.8);
-    expect(run(g, 6.95, 11, 4).scaleStep).toBeLessThan(4);
+    expect(run(g, 12, 3.2, 11)).toMatchObject({ stage: 1, scale3d: 1 });
+    expect(run(g, 12, 70, 11)).toMatchObject({ stage: 6, scale3d: 0.8 });
+    expect(highRefreshBudget(g.state()).resolutionScale).toBe(0.8);
+    // The sixth tier restores shadows first. Hold for the 12 s cooldown before restoring pixels.
+    expect(run(g, 6.95, 11, 4)).toMatchObject({ stage: 5, scale3d: 0.8, shadows: true });
+    expect(run(g, 6.95, 22, 4).scale3d).toBeGreaterThan(0.8);
   });
   it("retains pixels when CPU-bound and does not chase a steady 60 Hz monitor", () => {
     const a = new HighRefreshGovernor();
     expect(run(a, 12, 20, 4).stage).toBeGreaterThan(0);
-    expect(a.state.scaleStep).toBe(0);
+    expect(a.state().scale3d).toBe(1);
     expect(run(new HighRefreshGovernor(), 1000 / 60, 18, 5).stage).toBe(0);
   });
   it("rejects an unhelpful trial without GPU measurements", () => {
     const g = new HighRefreshGovernor();
-    expect(run(g, 12, 12).scaleStep).toBe(0);
+    expect(run(g, 12, 12).scale3d).toBe(1);
   });
   it("preserves scale transitions and requires physical, complete measurements", () => {
     const c = new RefreshCampaign(),

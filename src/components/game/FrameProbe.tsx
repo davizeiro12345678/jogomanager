@@ -3,6 +3,7 @@ import { rendererMetadata } from "@/game/graphics-renderer-metadata";
 import { reportSilent } from "@/lib/silent-errors";
 import { useThree } from "@react-three/fiber";
 import { useEffect, useRef } from "react";
+import { gpuFrameSample } from "./RefreshBudget";
 import { RefreshCampaign } from "@/game/refresh-campaign";
 import { FrameMetrics, heapUsedBytes } from "@/game/frame-metrics";
 import { FrameCampaign } from "@/game/frame-campaign";
@@ -147,6 +148,14 @@ export function FrameProbe({
       benchmarkMetadata()?.viewport.width === 1920 &&
       effective.current.adaptive;
     const refresh = fast ? new RefreshCampaign() : null;
+    let runtimeErrors = 0;
+    const recordError = () => {
+      runtimeErrors++;
+    };
+    if (refresh) {
+      window.addEventListener("error", recordError);
+      window.addEventListener("unhandledrejection", recordError);
+    }
     let refreshKey = "";
     let stable = true;
     const start = performance.now();
@@ -266,7 +275,14 @@ export function FrameProbe({
       );
       if (!document.hidden && !effective.current.suspended && !previousCampaign && interval > 0) {
         campaign.recordInterval(interval);
-        refresh?.record(frame.width, frame.height, interval, frame.triangles);
+        if (refresh) {
+          refresh.record(frame.width, frame.height, interval, frame.triangles);
+          const gpu = gpuFrameSample(gl);
+          if (gpu?.ms != null) campaign.recordGpuMs(gpu.ms);
+          const scale = frame.width / 1920;
+          campaign.recordScaleChange(scale, "framebuffer", now - interval);
+          campaign.recordScaleChange(scale, "framebuffer", now);
+        }
         drawSum += frame.draws;
         triangleSum += frame.triangles;
         maxDraws = Math.max(maxDraws, frame.draws);
@@ -369,8 +385,13 @@ export function FrameProbe({
               ...frameSummary,
               ...(refresh
                 ? {
+                    gpuTimingAvailable: gpuFrameSample(gl)?.available ?? false,
+                    gpuSummary: campaignSummary.gpuSummary,
                     performance120: refresh.report(frameSummary, {
-                      physical: renderer.rendererClass === "hardware",
+                      physical:
+                        renderer.rendererClass === "hardware" &&
+                        !/HeadlessChrome/.test(navigator.userAgent),
+                      errors: runtimeErrors,
                       uninterrupted: !interruptions,
                       complete,
                       stable,
@@ -473,6 +494,8 @@ export function FrameProbe({
         );
       if (interruptMeasurement.current === onSuspend) interruptMeasurement.current = null;
       stop();
+      window.removeEventListener("error", recordError);
+      window.removeEventListener("unhandledrejection", recordError);
       document.removeEventListener("visibilitychange", onVisibility);
       observer?.disconnect();
     };

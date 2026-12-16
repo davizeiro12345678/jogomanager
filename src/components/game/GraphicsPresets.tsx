@@ -1,12 +1,19 @@
-import { Check, Monitor, Sparkles, Gauge, Zap, Clapperboard } from "lucide-react";
+import { Check, Monitor, Sparkles, Gauge, Clapperboard, Zap } from "lucide-react";
 import {
   activeGraphicsPreset,
   GRAPHICS_PRESETS,
   graphicsPresetPatch,
+  type GraphicsPresetId,
 } from "@/game/graphics-presets";
 import { setVisual, useVisual } from "@/game/visual-settings";
 
-const ICONS = [Gauge, Monitor, Clapperboard, Zap, Sparkles];
+const ICONS: Record<GraphicsPresetId, typeof Gauge> = {
+  performance: Gauge,
+  balanced: Monitor,
+  broadcast: Clapperboard,
+  performance120: Zap,
+  cinema: Sparkles,
+};
 
 export function GraphicsPresets() {
   const visual = useVisual();
@@ -27,8 +34,8 @@ export function GraphicsPresets() {
         alto para comparação.
       </p>
       <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
-        {GRAPHICS_PRESETS.map((preset, index) => {
-          const Icon = ICONS[index]!;
+        {GRAPHICS_PRESETS.map((preset) => {
+          const Icon = ICONS[preset.id];
           const selected = active === preset.id;
           return (
             <button
