@@ -111,7 +111,14 @@ export class Performance120Governor {
     }
 
     if (gpuSummary.frames >= 8) {
-      this.cpuBound = gpuSummary.p95 <= 5.5 && p95 > 9.0;
+      // A single shader spike in a small window must not drive a permanent
+      // pixel cut. Preserve the native pitch when most GPU samples have headroom.
+      const spareGpu = gpuSummary.p50 <= 5.5 && gpuSummary.p95 <= 9;
+      if (spareGpu && (p95 > 9 || fps < 119.4)) this.retryIn = 18;
+      if (gpuSummary.p50 >= 6.5) this.retryIn = 0;
+      this.cpuBound = this.retryIn > 0;
+      this.experimentalPrevStage = null;
+      this.experimentalPrevFps = null;
     } else if (this.experimentalPrevFps !== null && this.experimentalPrevStage !== null) {
       if (fps < this.experimentalPrevFps * 1.03 && this.stage > this.experimentalPrevStage) {
         this.cpuBound = true;
@@ -133,8 +140,15 @@ export class Performance120Governor {
     this.fast = isHealthy ? this.fast + 1 : 0;
 
     if (this.slow >= 2 && this.stage < STAGES.length - 1) {
-      if (this.cpuBound && STAGES[this.stage + 1]!.scale3d < STAGES[this.stage]!.scale3d)
+      if (this.cpuBound && STAGES[this.stage + 1]!.scale3d < STAGES[this.stage]!.scale3d) {
+        // Prioritise restoring pixels when the workload moves off the GPU.
+        if (this.stage > 1) {
+          this.stage--;
+          this.cooldown = 3;
+          this.slow = 0;
+        }
         return this.state();
+      }
       if (gpuSummary.frames < 8 && STAGES[this.stage + 1]!.scale3d < STAGES[this.stage]!.scale3d) {
         this.experimentalPrevFps = fps;
         this.experimentalPrevStage = this.stage;

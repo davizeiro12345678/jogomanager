@@ -43,7 +43,17 @@ describe("120 Hz presentation", () => {
     const a = new HighRefreshGovernor();
     expect(run(a, 12, 20, 4).stage).toBeGreaterThan(0);
     expect(a.state().scale3d).toBe(1);
+    const budget = highRefreshBudget(a.state());
+    expect(budget.heroPlayers).toBe(0);
+    expect(budget.replayHeroPlayers).toBeGreaterThan(0);
     expect(run(new HighRefreshGovernor(), 1000 / 60, 18, 5).stage).toBe(0);
+  });
+  it("preserves resolution through sporadic long frames on an otherwise idle GPU", () => {
+    const g = new HighRefreshGovernor();
+    for (let i = 0; i < 2100; i++) g.sample(i % 20 === 0 ? 0.028 : 0.008, i % 18 === 0 ? 7.5 : 2);
+    expect(g.state().scale3d).toBe(1);
+    expect(g.state().cpuBound).toBe(true);
+    expect(run(g, 12, 15, 9).scale3d).toBeLessThan(1);
   });
   it("rejects an unhelpful trial without GPU measurements", () => {
     const g = new HighRefreshGovernor();
