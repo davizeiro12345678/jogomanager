@@ -242,6 +242,7 @@ export function MatchPlayers({
     let changed = selection.count !== near.size;
     for (let index = 0; index < selection.count && !changed; index += 1)
       changed = !near.has(sim.players[selection.indices[index]!]!.id);
+    let promotedThisTick = false;
     // Allocate a React snapshot only when membership really changes.
     if (changed) {
       const desired: string[] = [];
@@ -249,12 +250,20 @@ export function MatchPlayers({
         desired.push(sim.players[selection.indices[index]!]!.id);
       const staged = stageHeroMembership(near, desired);
       setNear(staged);
-      for (const id of staged) promotions.current += Number(!near.has(id));
+      for (const id of staged) {
+        if (!near.has(id)) {
+          promotions.current += 1;
+          promotedThisTick = true;
+        }
+      }
       if (promotions.current >= Math.max(1, budget.heroPlayers)) {
         promotions.current = 0;
         rigPool.advanceCycle();
       }
     }
+    // Defer dense-topology reconciliation by one selection tick whenever a new
+    // hero rig was just promoted, preventing double React/GPU work on camera cuts.
+    if (promotedThisTick) return;
     // Only mounted heroes can consume dense geometry. Changes to offscreen
     // or unselected candidates must not reconcile the player tree.
     for (const id of denseCandidates) {

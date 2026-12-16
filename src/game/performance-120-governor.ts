@@ -1,0 +1,131 @@
+import { FrameMetrics } from "./frame-metrics";
+
+export const PERFORMANCE_120_SCALES = [1.0, 0.95, 0.9, 0.85, 0.8] as const;
+
+export interface Performance120State {
+  stage: number;
+  scale3d: number;
+  bloomScale: number;
+  particlesScale: number;
+  cpuPressure: number;
+  shadows: boolean;
+  cpuBound: boolean;
+  displayLimited: boolean;
+  atFloor: boolean;
+}
+
+const STAGES: readonly Omit<Performance120State, "cpuBound" | "displayLimited" | "atFloor">[] = [
+  { stage: 0, scale3d: 1.0, bloomScale: 1.0, particlesScale: 1.0, cpuPressure: 0, shadows: true },
+  { stage: 1, scale3d: 1.0, bloomScale: 0.65, particlesScale: 0.75, cpuPressure: 1, shadows: true },
+  { stage: 2, scale3d: 0.95, bloomScale: 0.55, particlesScale: 0.7, cpuPressure: 1, shadows: true },
+  { stage: 3, scale3d: 0.9, bloomScale: 0.5, particlesScale: 0.65, cpuPressure: 2, shadows: true },
+  { stage: 4, scale3d: 0.85, bloomScale: 0.45, particlesScale: 0.6, cpuPressure: 2, shadows: true },
+  { stage: 5, scale3d: 0.8, bloomScale: 0.4, particlesScale: 0.55, cpuPressure: 3, shadows: true },
+  {
+    stage: 6,
+    scale3d: 0.8,
+    bloomScale: 0.35,
+    particlesScale: 0.45,
+    cpuPressure: 4,
+    shadows: false,
+  },
+];
+
+export class Performance120Governor {
+  stage = 0;
+  cpuBound = false;
+  displayLimited = false;
+  private window = new FrameMetrics(900);
+  private gpuWindow = new FrameMetrics(900);
+  private elapsed = 0;
+  private cooldown = 0.75;
+  private slow = 0;
+  private fast = 0;
+  private experimentalPrevFps: number | null = null;
+  private experimentalPrevStage: number | null = null;
+  private refresh60Windows = 0;
+
+  state(): Performance120State {
+    const base = STAGES[Math.min(STAGES.length - 1, Math.max(0, this.stage))]!;
+    return {
+      ...base,
+      scale3d: Math.max(0.8, Math.min(1.0, base.scale3d)),
+      cpuBound: this.cpuBound,
+      displayLimited: this.displayLimited,
+      atFloor: this.stage >= STAGES.length - 1,
+    };
+  }
+
+  resetWindow() {
+    this.window.reset();
+    this.gpuWindow.reset();
+    this.elapsed = 0;
+    this.slow = 0;
+    this.fast = 0;
+  }
+
+  sample(dt: number, gpuMs?: number | null): Performance120State {
+    if (!Number.isFinite(dt) || dt <= 0) return this.state();
+    this.cooldown -= dt;
+    this.elapsed += dt;
+    this.window.add(dt * 1000);
+    if (gpuMs !== undefined && gpuMs !== null && Number.isFinite(gpuMs) && gpuMs > 0) {
+      this.gpuWindow.add(gpuMs);
+    }
+    if (this.elapsed < 1.5) return this.state();
+
+    const { p50, p95, fps, frames } = this.window.summary();
+    const gpuSummary = this.gpuWindow.summary();
+    this.window.reset();
+    this.gpuWindow.reset();
+    this.elapsed = 0;
+
+    if (this.cooldown > 0 || frames < 12) return this.state();
+
+    // Detect a 60 Hz display cap (~16.67 ms cadence) without overriding the user's saved 120 target.
+    if (p50 >= 15.6 && p50 <= 17.6 && p95 < 19.5) {
+      this.refresh60Windows += 1;
+      if (this.refresh60Windows >= 2) this.displayLimited = true;
+    } else if (fps >= 95) {
+      this.refresh60Windows = 0;
+      this.displayLimited = false;
+    }
+
+    if (gpuSummary.frames >= 8) {
+      this.cpuBound = gpuSummary.p95 <= 5.5 && p95 > 9.0;
+    } else if (this.experimentalPrevFps !== null && this.experimentalPrevStage !== null) {
+      if (fps < this.experimentalPrevFps * 1.03 && this.stage > this.experimentalPrevStage) {
+        this.cpuBound = true;
+        this.stage = this.experimentalPrevStage;
+      } else {
+        this.cpuBound = false;
+      }
+      this.experimentalPrevFps = null;
+      this.experimentalPrevStage = null;
+    }
+
+    const isSlow = p95 > 9.0 || fps < 120;
+    const isHealthy = p95 < 7.2 && fps >= 122;
+
+    this.slow = isSlow ? this.slow + 1 : 0;
+    this.fast = isHealthy ? this.fast + 1 : 0;
+
+    if (this.slow >= 2 && this.stage < STAGES.length - 1) {
+      if (gpuSummary.frames < 8 && STAGES[this.stage + 1]!.scale3d < STAGES[this.stage]!.scale3d) {
+        this.experimentalPrevFps = fps;
+        this.experimentalPrevStage = this.stage;
+      }
+      this.stage += 1;
+      this.cooldown = 3;
+      this.slow = 0;
+      this.fast = 0;
+    } else if (this.fast >= 6 && this.stage > 0) {
+      this.stage -= 1;
+      this.cooldown = 12;
+      this.fast = 0;
+      this.slow = 0;
+    }
+
+    return this.state();
+  }
+}

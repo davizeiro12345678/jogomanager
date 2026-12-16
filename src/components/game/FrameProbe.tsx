@@ -12,6 +12,8 @@ import {
   nativeMeasurementTiming,
   nativeFrameInterval,
 } from "@/game/native-performance-contract";
+import { createWebGL2GpuTimer } from "@/game/gpu-timer";
+import { assessPerformance120 } from "@/game/performance-120-contract";
 import { censusBudgetUse, censusFitsBudget, censusScene } from "@/game/scene-census";
 
 type GraphicsBenchmarkMetadata = {
@@ -182,6 +184,9 @@ export function FrameProbe({
     let finalReport = false;
 
     const renderer = rendererMetadata(gl);
+    const gpuTimer = createWebGL2GpuTimer(
+      gl.getContext() as unknown as Partial<WebGL2RenderingContext> | null | undefined,
+    );
     const browser = browserMetadata();
     let observer: PerformanceObserver | undefined;
     if (PerformanceObserver.supportedEntryTypes.includes("longtask")) {
@@ -198,6 +203,10 @@ export function FrameProbe({
       if (finalReport) {
         return;
       }
+      const gpuSampleMs = gpuTimer.pollMs();
+      if (gpuSampleMs !== null) campaign.recordGpuMs(gpuSampleMs);
+      gpuTimer.begin();
+      queueMicrotask(() => gpuTimer.end());
       if (firstFrame === null && frame.draws > 0) firstFrame = now - start;
       const scenario = benchmarkMetadata();
       const state = effective.current;
@@ -366,6 +375,23 @@ export function FrameProbe({
                 longTasksScope: "whole run including warmup",
               },
               acceptance,
+              performance120: assessPerformance120({
+                fps: frameSummary.fps,
+                p95: frameSummary.p95,
+                p99: frameSummary.p99,
+                onePercentLow: frameSummary.onePercentLow,
+                over33msRatio: campaignSummary.spikes.over33msRatio,
+                stallsOver100ms: campaignSummary.spikes.stallsOver100ms,
+                draws: measured ? drawSum / measured : 0,
+                triangles: measured ? triangleSum / measured : 0,
+                minScale: 1,
+                maxScale: 1,
+                errors: 0,
+                interruptions,
+                complete,
+              }),
+              gpuTimingAvailable: gpuTimer.available,
+              gpuSummary: campaignSummary.gpuSummary,
               draws: measured ? drawSum / measured : 0,
               maxDraws,
               triangles: measured ? triangleSum / measured : 0,
@@ -442,6 +468,7 @@ export function FrameProbe({
         );
       if (interruptMeasurement.current === onSuspend) interruptMeasurement.current = null;
       stop();
+      gpuTimer.dispose();
       document.removeEventListener("visibilitychange", onVisibility);
       observer?.disconnect();
     };

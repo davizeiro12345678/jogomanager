@@ -52,6 +52,7 @@ export function StadiumScene({
   postIntensity,
   supporters,
   adaptive,
+  performance120 = false,
   measurementKey,
   suspended,
 }: {
@@ -64,6 +65,7 @@ export function StadiumScene({
   postIntensity: number;
   supporters?: SupporterMatchday | undefined;
   adaptive: boolean;
+  performance120?: boolean;
   measurementKey?: string;
   suspended?: boolean;
 }) {
@@ -394,6 +396,7 @@ export function StadiumScene({
         intensity={postIntensity}
         cinematic={cameraOption(mode).cinematicTreatment}
         liveDirector={mode === "director" && moment === "match"}
+        performance120={performance120}
       />
     </>
   );

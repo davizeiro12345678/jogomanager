@@ -2,6 +2,7 @@ import type { VisualSettings } from "./visual-settings";
 
 type QualityKey =
   | "quality"
+  | "frameTarget"
   | "adaptive"
   | "textureDetail"
   | "playerDetail"
@@ -21,6 +22,7 @@ export const GRAPHICS_PRESETS = [
     detail: "Campo leve, menos efeitos e prioridade ao movimento.",
     patch: {
       quality: "baixa",
+      frameTarget: "auto",
       adaptive: true,
       textureDetail: "media",
       playerDetail: "padrao",
@@ -39,6 +41,7 @@ export const GRAPHICS_PRESETS = [
     detail: "Boa definição com grama, torcida e efeitos moderados.",
     patch: {
       quality: "media",
+      frameTarget: "auto",
       adaptive: true,
       textureDetail: "alta",
       playerDetail: "padrao",
@@ -57,6 +60,7 @@ export const GRAPHICS_PRESETS = [
     detail: "Atletas detalhados, sombras e acabamento de televisão.",
     patch: {
       quality: "alta",
+      frameTarget: "auto",
       adaptive: true,
       textureDetail: "alta",
       playerDetail: "detalhado",
@@ -70,11 +74,31 @@ export const GRAPHICS_PRESETS = [
     },
   },
   {
+    id: "performance120",
+    label: "Desempenho 120",
+    detail: "120 FPS em 1080p com escala dinâmica 80%–100% só no 3D e HUD nítido.",
+    patch: {
+      quality: "alta",
+      frameTarget: 120,
+      adaptive: true,
+      textureDetail: "alta",
+      playerDetail: "detalhado",
+      grassDensity: 0.85,
+      crowdDensity: 0.85,
+      shadows: "auto",
+      postFx: true,
+      postIntensity: 0.72,
+      particles: 0.85,
+      resolutionScale: 1,
+    },
+  },
+  {
     id: "cinema",
     label: "Cinema",
     detail: "Máximo detalhe e resolução maior para aparelhos potentes.",
     patch: {
       quality: "cinema",
+      frameTarget: "auto",
       adaptive: false,
       textureDetail: "alta",
       playerDetail: "detalhado",

@@ -33,6 +33,7 @@ import {
   setVisual,
   useVisual,
   type Auto,
+  type FrameTarget,
   type QualityPref,
   type ShadowPref,
 } from "@/game/visual-settings";
@@ -63,6 +64,8 @@ const WEATHER_LABEL: Record<Weather, string> = {
   chuva: "Chuva",
   neve: "Neve",
 };
+
+const FRAME_TARGET_LABEL = "Meta de quadros";
 
 const TIME_LABEL: Record<TimeOfDay, string> = {
   dia: "Dia",
@@ -202,6 +205,24 @@ export function VisualPage() {
                 { id: "media" as const, label: "Média" },
                 { id: "alta" as const, label: "Alta" },
                 { id: "cinema" as const, label: "Cinema" },
+              ]}
+            />
+            <Chips
+              label={FRAME_TARGET_LABEL}
+              value={String(v.frameTarget)}
+              onChange={(target) =>
+                setVisual({
+                  frameTarget: (target === "60"
+                    ? 60
+                    : target === "120"
+                      ? 120
+                      : "auto") as FrameTarget,
+                })
+              }
+              options={[
+                { id: "auto", label: "Automático" },
+                { id: "60", label: "60 FPS" },
+                { id: "120", label: "120 FPS (PC)" },
               ]}
             />
             <Chips

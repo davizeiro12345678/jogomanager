@@ -31,4 +31,12 @@ describe("graphics profile changes", () => {
     expect(activeGraphicsPreset({ ...DEFAULT_VISUAL, ...patch })).toBeNull();
     expect(graphicsPresetPatch("broadcast").resolutionScale).toBe(1);
   });
+
+  it("provides performance120 targeting 120 FPS on alta with 100% initial 3D scale", () => {
+    const patch = graphicsPresetPatch("performance120");
+    expect(patch.quality).toBe("alta");
+    expect(patch.adaptive).toBe(true);
+    expect(patch.frameTarget).toBe(120);
+    expect(patch.resolutionScale).toBe(1);
+  });
 });
