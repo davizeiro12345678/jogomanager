@@ -170,7 +170,7 @@ function headPointOnRing(
   const columella = 0.018 * gauss(noseX, y, 0, -0.33, f.noseWidth * 0.36, 0.07);
   const nose = noseBridge + noseTip + alar + nasalRoot + columella;
   const sockets =
-    -0.064 *
+    -0.053 *
     (gauss(x, y, f.eyeSpacing, 0.14, 0.225, 0.18) + gauss(x, y, -f.eyeSpacing, 0.14, 0.225, 0.18));
   const brows =
     0.056 *
@@ -180,7 +180,7 @@ function headPointOnRing(
     0.044 *
     (gauss(x, y, 0.5, -0.13, 0.3, 0.23) * (1 + f.cheekAsymmetry) +
       gauss(x, y, -0.5, -0.13, 0.3, 0.23) * (1 - f.cheekAsymmetry));
-  const zygoma = 0.016 * gauss(Math.abs(x), y, 0.62, -0.06, 0.16, 0.12);
+  const zygoma = 0.031 * gauss(Math.abs(x), y, 0.62, -0.06, 0.16, 0.12);
   const muzzle = 0.021 * gauss(x, y, 0, -0.49, 0.3, 0.13);
   const philtrum = -0.024 * gauss(x, y, 0, -0.365, 0.042, 0.065);
   const chin = 0.052 * f.chinProjection * gauss(x, y, 0, -0.85, 0.28 * f.chinWidth, 0.14);
@@ -189,9 +189,13 @@ function headPointOnRing(
   const temples = -0.028 * gauss(Math.abs(x), y, 0.75, 0.28, 0.13, 0.25);
   // A broad transition from the orbital rim into the cheek avoids the
   // continuous bright ridge created by a narrow, deep under-eye groove.
-  const lowerOrbit = -0.01 * gauss(Math.abs(x), y, f.eyeSpacing, -0.005, 0.21, 0.075);
+  const lowerOrbit = -0.007 * gauss(Math.abs(x), y, f.eyeSpacing, -0.005, 0.21, 0.075);
   const jawAngle = 0.032 * gauss(Math.abs(x), y, 0.66, -0.7, 0.13, 0.15);
-  const masseter = 0.022 * gauss(Math.abs(x), y, 0.64, -0.48, 0.16, 0.18);
+  // A soft plane from cheekbone to mouth and the paired chin pad share the
+  // landmark sampler used for the eyes, mouth and fitted facial hair.
+  const cheekPlane = -0.036 * gauss(Math.abs(x), y, 0.47, -0.38, 0.15, 0.19);
+  const chinPad = 0.018 * gauss(Math.abs(x), y, 0.105, -0.82, 0.095, 0.1);
+  const masseter = 0.034 * gauss(Math.abs(x), y, 0.64, -0.48, 0.16, 0.18);
   return target.set(
     x * P.headW,
     y * P.headR,
@@ -212,6 +216,8 @@ function headPointOnRing(
           temples +
           lowerOrbit +
           jawAngle +
+          cheekPlane +
+          chinPad +
           masseter)) *
       P.headD,
   );

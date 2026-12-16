@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button";
 
 import { GameShell } from "@/components/game/GameShell";
 
+import { CeremonyOptions } from "@/components/game/CeremonyOptions";
 import { GraphicsPresets } from "@/components/game/GraphicsPresets";
 
 import { Chips } from "@/components/game/CrestBuilder";
@@ -188,6 +189,7 @@ export function VisualPage() {
       </Suspense>
 
       <GraphicsPresets />
+      <CeremonyOptions />
       <section className="mt-4 grid gap-4 lg:grid-cols-2">
         <article className="rounded-2xl border border-border/60 surface-card p-5">
           <h2 className="font-display text-lg uppercase tracking-wide">Qualidade</h2>
@@ -195,7 +197,9 @@ export function VisualPage() {
             <Chips
               label="Nível geral"
               value={v.quality}
-              onChange={(quality) => setVisual({ quality: quality as QualityPref })}
+              onChange={(quality) =>
+                setVisual({ quality: quality as QualityPref, frameTarget: "auto" })
+              }
               options={[
                 { id: "auto" as const, label: "Automático" },
                 { id: "baixa" as const, label: "Baixa" },
@@ -299,8 +303,12 @@ export function VisualPage() {
               min={0.6}
               max={1.2}
               step={0.1}
-              onChange={(resolutionScale) => setVisual({ resolutionScale })}
-              hint="Abaixe para ganhar desempenho no celular."
+              onChange={(resolutionScale) => setVisual({ resolutionScale, frameTarget: "auto" })}
+              hint={
+                v.frameTarget === 120
+                  ? "80–100% no modo 120 FPS. Mover o controle ativa o ajuste manual."
+                  : "Abaixe para ganhar desempenho no celular."
+              }
             />
             <Chips
               label="Sombras"
@@ -322,7 +330,7 @@ export function VisualPage() {
               <input
                 type="checkbox"
                 checked={v.adaptive}
-                onChange={(e) => setVisual({ adaptive: e.target.checked })}
+                onChange={(e) => setVisual({ adaptive: e.target.checked, frameTarget: "auto" })}
                 className="size-5 accent-primary"
               />
             </label>

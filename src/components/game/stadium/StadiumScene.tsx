@@ -2,6 +2,7 @@ import { AdaptiveEvents } from "@react-three/drei";
 import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
+import { isCoarsePointer } from "@/game/device";
 import { FrameProbe } from "../LazyFrameProbe";
 import { useQualityPressure, useRuntimeSceneBudget } from "../runtime-budget-context";
 import { MatchPlayers } from "../players/MatchPlayers";
@@ -10,6 +11,7 @@ import type { GpuBackend } from "../renderer";
 import { StadiumProps } from "./Props";
 import { StadiumEnvironment } from "./StadiumEnvironment";
 import { Ball } from "./StadiumBall";
+import { venueProfile } from "@/game/venue-profile";
 import { Stands } from "./StadiumStructure";
 import { Pitch } from "./StadiumTurf";
 import { Weather as WeatherParticles } from "./StadiumWeather";
@@ -51,6 +53,7 @@ export function StadiumScene({
   backend,
   postIntensity,
   supporters,
+  venueCapacity,
   adaptive,
   measurementKey,
   suspended,
@@ -62,22 +65,30 @@ export function StadiumScene({
   shadows: boolean;
   backend: GpuBackend;
   postIntensity: number;
+  venueCapacity?: number | undefined;
   supporters?: SupporterMatchday | undefined;
   adaptive: boolean;
   measurementKey?: string;
   suspended?: boolean;
 }) {
   const time = look.time;
+  const budget = useRuntimeSceneBudget();
+  const venue = venueProfile(sim.home.clubId, venueCapacity);
+  const rings = Math.min(
+    budget.propRings,
+    venue.family === "municipal" ? 6 : venue.family === "traditional" ? 9 : 16,
+  );
   const fixtureKey = stadiumFixtureKey(sim.home.clubId, sim.away.clubId);
   const pressure = useQualityPressure();
-  const budget = useRuntimeSceneBudget();
   const gl = useThree((state) => state.gl);
   const scene = useThree((state) => state.scene);
   const camera = useThree((state) => state.camera);
   const invalidate = useThree((state) => state.invalidate);
   // O pós-processamento atual roda em WebGL2; no caminho WebGPU a imagem sai
   // direto do renderizador (tone mapping e exposição continuam ativos).
-  const postOn = useVisual().postFx && backend === "webgl2";
+  const visual = useVisual();
+  const fast = visual.frameTarget === 120 && !isCoarsePointer();
+  const postOn = visual.postFx && backend === "webgl2";
 
   useEffect(() => {
     const renderer = gl as unknown as {
@@ -307,8 +318,10 @@ export function StadiumScene({
       />
       {/* Static subtrees use their own immutable StaticBatch boundaries so
           dynamic crowds, flags, scoreboard and sideline flashes are never scanned. */}
-      <Floodlights time={time} quality={quality} wet={look.wet} rings={budget.propRings} />
+      <Floodlights time={time} quality={quality} wet={look.wet} rings={rings} />
       <Stands
+        venue={venue}
+        ringLimit={rings}
         sim={sim}
         homeColor={sim.home.primary}
         awayColor={sim.away.primary}
@@ -321,7 +334,8 @@ export function StadiumScene({
       />
       {/* O que a arquibancada faz em cada lance: gol, chance, falta, protesto */}
       <StadiumProps
-        rings={budget.propRings}
+        roof={venue.roof}
+        rings={rings}
         quality={quality}
         homeColor={sim.home.primary}
         awayColor={sim.away.primary}
@@ -353,6 +367,7 @@ export function StadiumScene({
         intensity={time === "noite" ? 1.1 : 1}
       >
         <MatchPlayers
+          highRefresh={fast}
           sim={sim}
           homeKit={homeKit}
           awayKit={awayKit}
@@ -382,11 +397,13 @@ export function StadiumScene({
         quality={
           !postOn || budget.post === "off"
             ? "baixa"
-            : budget.post === "cinema"
-              ? "alta"
-              : pressure >= 6
-                ? "media"
-                : quality
+            : fast
+              ? "media"
+              : budget.post === "cinema"
+                ? "alta"
+                : pressure >= 6
+                  ? "media"
+                  : quality
         }
         replay={replay}
         moment={moment}

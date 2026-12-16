@@ -441,7 +441,7 @@ function BroadcastJibs() {
   );
 }
 
-function RoofCanopy({ rings, color }: { rings: number; color: string }) {
+function RoofCanopy({ rings, color, partial }: { rings: number; color: string; partial: boolean }) {
   const metal = useMetal("#737e88", 4);
   const top = 7 + rings * 1.45;
   const edge = FIELD_Z + 11 + rings * 1.5;
@@ -449,7 +449,7 @@ function RoofCanopy({ rings, color }: { rings: number; color: string }) {
 
   return (
     <group>
-      {[-1, 1].map((side) => (
+      {(partial ? [-1] : [-1, 1]).map((side) => (
         <group key={side} position={[0, top, side * edge]}>
           <mesh material={metal} castShadow>
             <boxGeometry args={[length, 0.28, 5.8]} />
@@ -477,6 +477,7 @@ function RoofCanopy({ rings, color }: { rings: number; color: string }) {
 /* ------------------------------------------------------------- conjunto */
 
 export function StadiumProps({
+  roof = "total",
   rings,
   quality,
   homeColor,
@@ -486,6 +487,7 @@ export function StadiumProps({
 }: {
   rings: number;
   quality: PropsQuality;
+  roof?: import("@/game/customStyle").RoofKind;
   homeColor: string;
   awayColor: string;
   sim: SimView;
@@ -500,7 +502,7 @@ export function StadiumProps({
       */}
       <StaticBatch
         immutable
-        signature={`props:${rings}:${homeColor}:${awayColor}:${quality}:${night}`}
+        signature={`props:${roof}:${rings}:${homeColor}:${awayColor}:${quality}:${night}`}
       >
         <Dugout x={-14} color={homeColor} />
         <Dugout x={14} color={awayColor} />
@@ -509,7 +511,9 @@ export function StadiumProps({
         {quality !== "baixa" && <BroadcastJibs />}
         {quality === "alta" && <PressBoxes rings={rings} night={night} />}
         {quality === "alta" && <Gates rings={rings} color={homeColor} />}
-        {quality === "alta" && <RoofCanopy rings={rings} color={homeColor} />}
+        {quality === "alta" && roof !== "aberto" && (
+          <RoofCanopy partial={roof === "parcial"} rings={rings} color={homeColor} />
+        )}
       </StaticBatch>
       {quality !== "baixa" && (
         <RigidActorBatch signature="tv-cameras">

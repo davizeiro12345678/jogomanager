@@ -1,0 +1,232 @@
+.career-content .jm-cover {
+  isolation: isolate;
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: 132px;
+  padding: 24px clamp(18px, 3vw, 44px);
+  margin-bottom: 24px;
+  overflow: hidden;
+  border-radius: 18px;
+  background: #0b151a;
+  color: #fff;
+  border: 1px solid #91afbb35;
+  box-shadow: 0 12px 30px #010a101a;
+}
+.career-content .jm-cover-large {
+  min-height: clamp(310px, 39svh, 480px);
+  align-items: flex-end;
+  padding-block: 80px 36px;
+}
+.jm-cover .jm-cover-image,
+.jm-cover-camera,
+.jm-cover::before,
+.jm-cover::after {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.jm-cover .jm-cover-image {
+  object-fit: cover;
+  object-position: center 58%;
+  z-index: -4;
+}
+.jm-cover-camera {
+  left: 23%;
+  width: 77%;
+  mask-image: linear-gradient(90deg, transparent, black 27%);
+  z-index: -3;
+  opacity: 0;
+}
+.jm-cover[data-stage="live"] .jm-cover-camera {
+  opacity: 1;
+}
+.jm-cover::before {
+  content: "";
+  z-index: -2;
+  background:
+    linear-gradient(90deg, #09131bf7 0%, #09131bee 24%, #09131b9e 50%, #09131b12 88%),
+    linear-gradient(0deg, #08161ee8, transparent 70%);
+}
+.jm-cover::after {
+  content: "";
+  z-index: -1;
+  background: radial-gradient(
+    ellipse at 0 0,
+    color-mix(in srgb, var(--team-tone), transparent 61%),
+    transparent 52%
+  );
+  border-inline-start: 5px solid var(--team-tone);
+}
+.jm-cover-caption {
+  width: 100%;
+  min-width: 0;
+}
+.jm-cover .trainer-heading {
+  margin: 0;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 20px;
+}
+.jm-cover .trainer-heading-club {
+  display: flex;
+  align-items: flex-start;
+  max-width: min(100%, 39rem);
+  min-width: 0;
+  gap: 18px;
+}
+.jm-cover .trainer-heading-club > div {
+  min-width: 0;
+}
+.jm-cover .trainer-heading h1 {
+  color: white;
+  font-size: clamp(2.2rem, 4vw, 3.8rem);
+  letter-spacing: -0.045em;
+  line-height: 1.03;
+  text-wrap: balance;
+  margin: 10px 0 16px;
+}
+.jm-cover .trainer-heading p,
+.jm-cover .trainer-heading a {
+  color: #edf2f4;
+  text-shadow: 0 2px 6px #0009;
+}
+.jm-cover .trainer-heading .trainer-eyebrow,
+.jm-compact small {
+  font-weight: 750;
+  color: #aceec6;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  font-size: 0.75rem;
+}
+.jm-cover-controls {
+  position: absolute;
+  display: flex;
+  gap: 8px;
+  inset-block-start: 16px;
+  inset-inline-end: 18px;
+}
+.jm-cover-controls button,
+.jm-cover .trainer-league-link {
+  background: #09121ee0;
+  border: 1px solid #deeeff52;
+  color: white;
+  border-radius: 999px;
+  min-height: 44px;
+  padding: 9px 16px;
+  font-size: 0.86rem;
+  font-weight: 650;
+}
+.jm-cover-controls button:hover,
+.jm-cover-controls button:focus-visible {
+  background: #e6fcef;
+  color: #082015;
+}
+.jm-compact {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding-inline-end: 252px;
+}
+.jm-compact strong {
+  display: block;
+  font-weight: 780;
+  font-size: clamp(1.5rem, 2.3vw, 2.4rem);
+  letter-spacing: -0.035em;
+  line-height: 1.12;
+  margin-top: 6px;
+}
+.jm-cover-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 18px;
+  margin-top: 18px;
+}
+.jm-cover .trainer-heading .jm-cover-actions .career-primary-button {
+  color: #09201a;
+  background: #a4f3c6;
+  text-shadow: none;
+}
+@media (max-width: 960px) {
+  .career-content .jm-cover:not(.jm-cover-large) {
+    min-height: 86px;
+    padding: 16px;
+  }
+  .jm-compact {
+    padding-inline-end: 0;
+  }
+  .jm-cover:not(.jm-cover-large) .jm-cover-controls {
+    position: relative;
+    inset: auto;
+    flex-wrap: wrap;
+  }
+  .jm-cover:not(.jm-cover-large) {
+    flex-wrap: wrap;
+    gap: 14px;
+  }
+  .jm-cover .trainer-heading-club {
+    flex-wrap: wrap;
+  }
+  .jm-cover .trainer-heading h1 {
+    font-size: clamp(1.9rem, 6vw, 2.7rem);
+  }
+}
+@media (max-width: 580px) {
+  .jm-cover-camera {
+    width: 100%;
+    left: 0;
+  }
+  .career-content .jm-cover-large {
+    padding-top: 145px;
+    padding-bottom: 20px;
+  }
+  .jm-cover-large::before {
+    background: linear-gradient(0deg, #09131b 9%, #09131bde 61%, #09131b24 95%);
+  }
+  .jm-cover-large .trainer-heading-club > :first-child {
+    display: none;
+  }
+  .jm-cover .trainer-heading .trainer-league-link {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+  .jm-cover-controls {
+    gap: 4px;
+    inset-inline-end: 10px;
+  }
+  .jm-cover-controls button {
+    padding-inline: 10px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .jm-cover-camera {
+    transition: opacity 0.45s ease-out;
+  }
+  .jm-cover-caption {
+    animation: jm-caption 0.18s ease-out both;
+  }
+  .jm-cover .jm-cover-image {
+    animation: jm-establish 11s cubic-bezier(0.15, 0.5, 0.4, 1) both;
+  }
+}
+@keyframes jm-caption {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes jm-establish {
+  from {
+    transform: scale(1.065);
+  }
+  to {
+    transform: scale(1);
+  }
+}

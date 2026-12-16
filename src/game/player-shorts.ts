@@ -80,7 +80,9 @@ export function footballShorts(
       for (let i = 0; i <= radial; i++) {
         const phase = i * angleStep + turn;
         const panel = Math.cos(phase * 2) * fold * 0.001;
-        const crease = Math.sin(phase * 5 + t * 4) * fold * 0.0018 + hemRoll + panel;
+        const seam = Math.exp(-(((Math.cos(phase) + 1) / 0.18) ** 2)) * fold * 0.002;
+        const drape = Math.sin(phase * 3 - t * 3) * fold * 0.0024;
+        const crease = Math.sin(phase * 5 + t * 4) * fold * 0.0025 + hemRoll + panel + seam + drape;
         append(
           sign * (center - Math.cos(phase) * (width + crease)),
           y,

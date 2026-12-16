@@ -12,6 +12,8 @@
 //  botão de pular e preferência "não mostrar mais" (manager3d.ceremony).
 // ============================================================================
 
+import { CinematicActor } from "./cinematic/CinematicActor";
+import { CinematicContext, type CinematicRuntimeState } from "./cinematic/cinematic-runtime";
 import { capPointSize } from "@/game/point-size-guard";
 import { memo, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { Canvas, useFrame } from "@react-three/fiber";
@@ -27,16 +29,18 @@ import { StadiumExterior } from "@/components/game/stadium/StadiumExterior";
 const POINT_CAP = capPointSize(10);
 
 const BEAT_LEN = [5, 5, 5, 4.5, 4.5];
+const QUICK = [2, 2.5, 2];
+const QUICK_CAM = [0, 5, 1];
 const TOTAL = BEAT_LEN.reduce((a, b) => a + b, 0);
 
-function beatAt(time: number): { index: number; progress: number } {
+function beatAt(time: number, lengths = BEAT_LEN): { index: number; progress: number } {
   let acc = 0;
-  for (let k = 0; k < BEAT_LEN.length; k++) {
-    const len = BEAT_LEN[k]!;
+  for (let k = 0; k < lengths.length; k++) {
+    const len = lengths[k]!;
     if (time < acc + len) return { index: k, progress: (time - acc) / len };
     acc += len;
   }
-  return { index: BEAT_LEN.length - 1, progress: 1 };
+  return { index: lengths.length - 1, progress: 1 };
 }
 
 // câmera por beat: [de, para, alvo]
@@ -67,12 +71,25 @@ const CAMS: Array<[[number, number, number], [number, number, number], [number, 
       [3.4, 2, 4.8],
       [0, 1, 0],
     ],
+    [
+      [-2.6, 1.6, 2.9],
+      [0.95, 1.36, 1.84],
+      [0, 1.28, 0],
+    ],
   ];
 
 const smooth = (p: number) => p * p * (3 - 2 * p);
 
 /** Diretor: relógio único, corte por beat e travelling dentro do beat. */
-function Director({ onBeat, onDone }: { onBeat: (b: number) => void; onDone: () => void }) {
+function Director({
+  short,
+  onBeat,
+  onDone,
+}: {
+  short: boolean;
+  onBeat: (b: number) => void;
+  onDone: () => void;
+}) {
   const beatRef = useRef(-1);
   const doneRef = useRef(onDone);
   doneRef.current = onDone;
@@ -83,11 +100,13 @@ function Director({ onBeat, onDone }: { onBeat: (b: number) => void; onDone: () 
 
   useFrame(({ clock, camera }) => {
     const time = clock.elapsedTime * (fast ? 2.6 : 1);
-    if (time >= TOTAL) {
+    if (time >= (short ? 6.5 : TOTAL)) {
       doneRef.current();
       return;
     }
-    const { index, progress } = beatAt(time);
+    const sample = beatAt(time, short ? QUICK : BEAT_LEN);
+    const index = short ? QUICK_CAM[sample.index]! : sample.index,
+      progress = sample.progress;
     if (index !== beatRef.current) {
       beatRef.current = index;
       beatCb.current(index);
@@ -132,6 +151,26 @@ function MiniPlayer({
         <capsuleGeometry args={[0.17, 0.42, 3, 8]} />
         <meshStandardMaterial color={shirt} roughness={0.8} />
       </mesh>
+      <mesh position={[0, 1.456, 0]}>
+        <cylinderGeometry args={[0.071, 0.083, 0.19, 7]} />
+        <meshStandardMaterial color={skin} />
+      </mesh>
+      <mesh position={[0, 1.697, -0.016]}>
+        <sphereGeometry args={[0.119, 10, 6, 0, Math.PI * 2, 0, 1.45]} />
+        <meshStandardMaterial color="#241917" />
+      </mesh>
+      {[-1, 1].map((side) => (
+        <group key={side} position={[0.17 * side, 1.32, 0]} rotation={[0.14, 0, side * 0.16]}>
+          <mesh position={[0, -0.06, 0]}>
+            <capsuleGeometry args={[0.066, 0.14, 2, 6]} />
+            <meshStandardMaterial color={shirt} />
+          </mesh>
+          <mesh position={[0, -0.34, 0.015]} rotation={[-0.16, 0, 0]}>
+            <capsuleGeometry args={[0.045, 0.34, 2, 6]} />
+            <meshStandardMaterial color={skin} />
+          </mesh>
+        </group>
+      ))}
       <mesh position={[0, 1.64, 0]}>
         <sphereGeometry args={[0.115, 10, 10]} />
         <meshStandardMaterial color={skin} roughness={0.85} />
@@ -141,12 +180,28 @@ function MiniPlayer({
         <meshStandardMaterial color={shorts} roughness={0.85} />
       </mesh>
       <group ref={legL} position={[-0.08, 0.62, 0]}>
+        <mesh position={[0, -0.57, 0.035]} scale={[0.07, 0.055, 0.128]}>
+          <sphereGeometry args={[1, 8, 5]} />
+          <meshStandardMaterial color="#17191f" />
+        </mesh>
+        <mesh position={[0, -0.436, 0]}>
+          <cylinderGeometry args={[0.069, 0.055, 0.224, 7]} />
+          <meshStandardMaterial color={shorts} />
+        </mesh>
         <mesh position={[0, -0.3, 0]}>
           <capsuleGeometry args={[0.06, 0.44, 3, 6]} />
           <meshStandardMaterial color={skin} roughness={0.85} />
         </mesh>
       </group>
       <group ref={legR} position={[0.08, 0.62, 0]}>
+        <mesh position={[0, -0.57, 0.035]} scale={[0.07, 0.055, 0.128]}>
+          <sphereGeometry args={[1, 8, 5]} />
+          <meshStandardMaterial color="#17191f" />
+        </mesh>
+        <mesh position={[0, -0.436, 0]}>
+          <cylinderGeometry args={[0.069, 0.055, 0.224, 7]} />
+          <meshStandardMaterial color={shorts} />
+        </mesh>
         <mesh position={[0, -0.3, 0]}>
           <capsuleGeometry args={[0.06, 0.44, 3, 6]} />
           <meshStandardMaterial color={skin} roughness={0.85} />
@@ -449,16 +504,134 @@ const CoinToss = memo(function CoinToss({ home, away }: { home: ClubColors; away
   );
 });
 
+function LockerShirt({ home, number }: { home: ClubColors; number: number }) {
+  const map = useMemo(() => {
+    const sheet = document.createElement("canvas");
+    sheet.width = 192;
+    sheet.height = 256;
+    const c = sheet.getContext("2d");
+    if (!c) return null;
+    c.fillStyle = home.primary;
+    c.fillRect(0, 0, 192, 256);
+    c.fillStyle = home.secondary;
+    c.fillRect(0, 238, 192, 6);
+    c.fillRect(0, 10, 192, 5);
+    c.shadowColor = "#070e18";
+    c.shadowBlur = 6;
+    c.textAlign = "center";
+    c.font = "700 25px system-ui";
+    c.fillText(home.short, 96, 62, 165);
+    c.font = "900 130px system-ui";
+    c.fillText(String(number), 96, 194, 162);
+    const texture = new THREE.CanvasTexture(sheet);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    return texture;
+  }, [home.primary, home.secondary, home.short, number]);
+  useEffect(() => () => map?.dispose(), [map]);
+  return (
+    <group>
+      <mesh position={[0, 1.58, -0.09]}>
+        <boxGeometry args={[0.54, 0.72, 0.08]} />
+        <meshStandardMaterial map={map} roughness={0.84} />
+      </mesh>
+      <mesh position={[0, 1.955, -0.09]}>
+        <torusGeometry args={[0.088, 0.014, 6, 18, Math.PI]} />
+        <meshStandardMaterial color="#aaa395" />
+      </mesh>
+      <mesh position={[0, 2.04, -0.09]} rotation={[0, 0, Math.PI / 2]}>
+        <cylinderGeometry args={[0.016, 0.016, 1, 6]} />
+        <meshStandardMaterial color="#adaeaa" />
+      </mesh>
+      {[-1, 1].map((side) => (
+        <group key={side} position={[side * 0.32, 1.78, -0.09]} rotation={[0, 0, side * 0.47]}>
+          <mesh>
+            <boxGeometry args={[0.2, 0.265, 0.09]} />
+            <meshStandardMaterial color={home.primary} />
+          </mesh>
+          <mesh position={[0, -0.115, 0]}>
+            <boxGeometry args={[0.205, 0.037, 0.095]} />
+            <meshStandardMaterial color={home.secondary} />
+          </mesh>
+        </group>
+      ))}
+    </group>
+  );
+}
+function TeamRoom({ home }: { home: ClubColors }) {
+  const runtime = useMemo<CinematicRuntimeState>(
+    () => ({
+      clock: { time: 0, dt: 0, lineTime: 0 },
+      focus: new THREE.Vector3(0, 1.5, 1.7),
+      quality: "media",
+      reduced: false,
+      stopped: false,
+    }),
+    [],
+  );
+  useFrame((_, dt) => {
+    runtime.clock.dt = Math.min(0.05, dt);
+    runtime.clock.time += runtime.clock.dt;
+    runtime.clock.lineTime = runtime.clock.time;
+  }, -1);
+  return (
+    <group>
+      <pointLight position={[0, 2.75, 1.1]} intensity={9} color="#ffe8c1" distance={7} />
+      <mesh position={[0, -0.1, 0]}>
+        <boxGeometry args={[16, 0.2, 14]} />
+        <meshStandardMaterial color="#303338" />
+      </mesh>
+      <mesh position={[0, 0.38, -0.59]}>
+        <boxGeometry args={[11, 0.14, 0.59]} />
+        <meshStandardMaterial color="#916748" />
+      </mesh>
+      {[-4, -3, -2, -1, 0, 1, 2, 3, 4].map((i) => (
+        <group position={[i * 1.09, 0, -1]} key={i}>
+          <mesh position={[0, 1.4, -0.3]}>
+            <boxGeometry args={[1.09, 2.8, 0.14]} />
+            <meshStandardMaterial color="#182533" />
+          </mesh>
+          <mesh position={[-0.5, 1.4, 0]}>
+            <boxGeometry args={[0.075, 2.8, 0.58]} />
+            <meshStandardMaterial color="#583c2d" />
+          </mesh>
+          <mesh position={[0, 2.33, 0]}>
+            <boxGeometry args={[0.91, 0.034, 0.16]} />
+            <meshBasicMaterial color="#ffefd1" />
+          </mesh>
+          <LockerShirt home={home} number={i + 6} />
+        </group>
+      ))}
+      <CinematicContext.Provider value={runtime}>
+        <CinematicActor
+          x={0}
+          z={0.05}
+          color={home.primary}
+          shorts={home.secondary}
+          costume="player"
+          role="captain"
+          seed={29}
+          rot={-0.56}
+        />
+      </CinematicContext.Provider>
+      <mesh position={[0, 0.008, 0.08]} rotation={[-Math.PI / 2, 0, 0]} scale={[0.35, 0.23, 1]}>
+        <circleGeometry args={[1, 24]} />
+        <meshBasicMaterial color="#020408" transparent opacity={0.49} depthWrite={false} />
+      </mesh>
+    </group>
+  );
+}
 export function PrematchCeremony({
+  short = false,
   home,
   away,
   onDone,
 }: {
+  short?: boolean;
   home: ClubColors;
   away: ClubColors;
   onDone: () => void;
 }) {
-  const { t } = useT();
+  const { t, lang } = useT();
   const [beat, setBeat] = useState(0);
   const doneRef = useRef(onDone);
   doneRef.current = onDone;
@@ -470,14 +643,14 @@ export function PrematchCeremony({
   useEffect(() => {
     const completion = createCeremonyCompletion(
       () => doneRef.current(),
-      Math.ceil(TOTAL * 1000) + 6_000,
+      short ? 12000 : Math.ceil(TOTAL * 1000) + 6_000,
     );
     completionRef.current = completion;
     return () => {
       completionRef.current = null;
       completion.cancel();
     };
-  }, []);
+  }, [short]);
   const finishCeremony = () => completionRef.current?.complete();
 
   // Enter/Espaço pula a cerimônia; a saída tem um fade rápido
@@ -522,7 +695,8 @@ export function PrematchCeremony({
         <hemisphereLight args={["#8fb4ff", "#0a0f0a", 0.65]} />
         <directionalLight position={[18, 30, 14]} intensity={1.6} color="#fff2d9" />
         <directionalLight position={[-14, 22, -10]} intensity={0.5} color="#9fc0ff" />
-        <Director onBeat={setBeat} onDone={finishCeremony} />
+        {beat === 5 ? <TeamRoom home={home} /> : null}
+        <Director short={short} onBeat={setBeat} onDone={finishCeremony} />
         {beat === 0 ? <StadiumExterior club={home} /> : null}
         {beat === 1 ? <Walkout home={home} away={away} /> : null}
         {beat === 2 ? <Lineup home={home} away={away} /> : null}
@@ -559,20 +733,26 @@ export function PrematchCeremony({
           key={beat}
           className="text-center font-display text-lg uppercase tracking-wide text-white md:text-xl"
         >
-          {t(`ceremony.beat${beat}`)}
+          {beat === 5
+            ? lang.startsWith("en")
+              ? "Dressing room"
+              : lang.startsWith("es")
+                ? "Vestuario"
+                : "Vestiário"
+            : t(`ceremony.beat${beat}`)}
         </p>
         <div className="mt-3 flex justify-center gap-1.5" aria-hidden="true">
-          {BEAT_LEN.map((_, k) => (
+          {(short ? QUICK : BEAT_LEN).map((_, k) => (
             <span
               key={k}
-              className={`h-1.5 w-8 rounded-full ${k <= beat ? "bg-primary" : "bg-white/25"}`}
+              className={`h-1.5 w-8 rounded-full ${k <= (short ? QUICK_CAM.indexOf(beat) : beat) ? "bg-primary" : "bg-white/25"}`}
             />
           ))}
         </div>
         <div className="mt-3 flex justify-center gap-2">
           <button
             onClick={finishCeremony}
-            className="rounded-full border border-white/20 bg-black/70 px-4 py-2 text-xs uppercase tracking-widest text-white/85 backdrop-blur"
+            className="min-h-11 rounded-full border border-white/20 bg-black/70 px-4 py-2 text-xs uppercase tracking-widest text-white/85 backdrop-blur"
           >
             {t("ceremony.skip")}
           </button>
@@ -581,7 +761,7 @@ export function PrematchCeremony({
               storeCeremony(false);
               finishCeremony();
             }}
-            className="rounded-full border border-white/10 bg-black/60 px-4 py-2 text-xs uppercase tracking-widest text-white/60 backdrop-blur"
+            className="min-h-11 rounded-full border border-white/20 bg-black/75 px-4 py-2 text-xs uppercase tracking-widest text-white/90 backdrop-blur"
           >
             {t("ceremony.hide")}
           </button>

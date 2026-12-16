@@ -1,3 +1,4 @@
+import { matchPixelRatio } from "@/game/high-refresh";
 import { useThree } from "@react-three/fiber";
 import { useLayoutEffect } from "react";
 import type { GraphicsTier } from "@/game/contracts/graphics-profile";
@@ -8,8 +9,10 @@ import { mobileFramebufferRatio, mobileFramebufferSize } from "@/game/mobile-ren
 export function MobileFramebufferBudget({
   tier,
   requested,
+  performanceScale,
 }: {
   tier: GraphicsTier;
+  performanceScale?: number | null;
   requested: number | [number, number];
 }) {
   const {
@@ -18,6 +21,16 @@ export function MobileFramebufferBudget({
     setDpr,
   } = useThree();
   useLayoutEffect(() => {
+    if (performanceScale != null) {
+      const next = matchPixelRatio(
+        size.width,
+        size.height,
+        window.devicePixelRatio,
+        performanceScale,
+      );
+      if (Math.abs(next - dpr) > 0.0001) setDpr(next);
+      return;
+    }
     if (!isCoarsePointer()) return;
     const budget = mobileFramebufferSize(tier);
     const target = Array.isArray(requested)
@@ -25,6 +38,6 @@ export function MobileFramebufferBudget({
       : requested;
     const next = mobileFramebufferRatio(size.width, size.height, target, budget);
     if (Math.abs(next - dpr) > 0.0001) setDpr(next);
-  }, [tier, requested, size.width, size.height, initialDpr, dpr, setDpr]);
+  }, [performanceScale, tier, requested, size.width, size.height, initialDpr, dpr, setDpr]);
   return null;
 }

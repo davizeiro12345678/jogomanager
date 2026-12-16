@@ -51,7 +51,8 @@ import { Cutscene } from "@/components/game/Cutscene";
 
 import { useCinematicPreload } from "@/components/game/cinematic/cinematic-loading";
 
-import { ceremonyEnabled } from "@/game/ceremony-prefs";
+import { prefersReducedMotion } from "@/game/device";
+import { ceremonyMode } from "@/game/ceremony-prefs";
 import { shouldPauseMatch } from "@/game/match-visibility-pause";
 
 import { POSTMATCH_SCENE_IDS, PREMATCH_SCENE_IDS } from "@/content/cutscenes";
@@ -280,10 +281,13 @@ function LiveMatch({
   const [postMatchStep, setPostMatchStep] = useState<number | null>(null);
   const [advancing, setAdvancing] = useState(false);
   /** sequência imersiva (vestiário → camisas → túnel → apito) antes do pontapé */
-  const [introStep, setIntroStep] = useState(() => (prematchIntroEnabled() ? 0 : -1));
+  const [opening] = useState(() => (prefersReducedMotion() ? "off" : ceremonyMode()));
+  const [introStep, setIntroStep] = useState(() =>
+    opening === "full" && prematchIntroEnabled() ? 0 : -1,
+  );
   const introActive = introStep >= 0 && introStep < PREMATCH_SCENE_IDS.length;
   /** cerimônia 3D (entorno → túnel → hino → mosaico → sorteio) após as cutscenes */
-  const [ceremony, setCeremony] = useState(() => ceremonyEnabled());
+  const [ceremony, setCeremony] = useState(() => opening !== "off");
   const ceremonyActive = ceremony && !introActive;
   const narrCursorRef = useRef(0);
   const [snap, setSnap] = useState<Snap>(() => snapshot(sim));
@@ -679,6 +683,7 @@ function LiveMatch({
           mode={camera}
           quality={quality}
           supporters={supporters}
+          venueCapacity={isHome ? career.capacity : undefined}
           paused={!measurementActive}
           measurementKey={measurementContextKey}
           onRenderedFrame={measurementActive ? onRenderedMatchFrame : undefined}
@@ -767,6 +772,7 @@ function LiveMatch({
       {ceremonyActive ? (
         <Suspense fallback={<MatchLoading />}>
           <PrematchCeremony
+            short={opening === "short"}
             home={setups.home}
             away={setups.away}
             onDone={() => {

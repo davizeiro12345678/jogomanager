@@ -342,7 +342,12 @@ export function usePlayerRigFrame({ scene, resources }: PlayerRigFrameInput) {
     }
 
     // ---- passo de animação em taxa reduzida longe da câmera
-    const step = lod === 0 ? 0 : lod === 1 ? 1 / 36 : 1 / 16;
+    const step =
+      lod === 0 || action || ballDistance <= 6 || previewAt !== undefined
+        ? 0
+        : lod === 1
+          ? 1 / 48
+          : 1 / 30;
     acc.current += dt;
     if (acc.current < step) return;
     const adt = acc.current;

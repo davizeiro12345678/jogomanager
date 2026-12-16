@@ -56,6 +56,7 @@ export interface ClubVisual {
 
 export interface VisualSettings {
   version: 3;
+  frameTarget: "auto" | 60 | 120;
 
   /* qualidade */
   /** nível pedido pelo jogador ("auto" = detectado pelo aparelho) */
@@ -96,6 +97,7 @@ export interface VisualSettings {
 
 export const DEFAULT_VISUAL: VisualSettings = {
   version: 3,
+  frameTarget: "auto",
   quality: "auto",
   adaptive: true,
   textureDetail: "alta",
@@ -122,6 +124,7 @@ export const DEFAULT_VISUAL: VisualSettings = {
 /** Seções usadas pelos botões "restaurar" da página /visual. */
 export const VISUAL_SECTIONS = {
   qualidade: [
+    "frameTarget",
     "quality",
     "adaptive",
     "textureDetail",
@@ -241,6 +244,7 @@ function sanitize(v: VisualSettings): VisualSettings {
   return {
     ...v,
     version: 3,
+    frameTarget: v.frameTarget === 120 || v.frameTarget === 60 ? v.frameTarget : "auto",
     grassDensity: clamp(v.grassDensity, 0, 1.5, 1),
     crowdDensity: clamp(v.crowdDensity, 0.2, 1.5, 1),
     postIntensity: clamp(v.postIntensity, 0.2, 1.4, 1),

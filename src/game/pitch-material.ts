@@ -87,7 +87,7 @@ export function createPitchSurfaceMaterial(options: PitchSurfaceOptions) {
   };
   material.userData["pitchUniforms"] = uniforms;
   material.customProgramCacheKey = () =>
-    `match-pitch-layers-v12:${options.mergeLayers !== false}:${Boolean(wear)}:${Boolean(markings)}:${Boolean(options.microRoughness)}:${Boolean(broadcast)}`;
+    `match-pitch-layers-v13:${options.mergeLayers !== false}:${Boolean(wear)}:${Boolean(markings)}:${Boolean(options.microRoughness)}:${Boolean(broadcast)}`;
   if (options.mergeLayers !== false && (wear || markings || options.microRoughness || broadcast))
     material.onBeforeCompile = (shader) => {
       Object.assign(shader.uniforms, uniforms);
@@ -147,6 +147,21 @@ export function createPitchSurfaceMaterial(options: PitchSurfaceOptions) {
         float tuftFine = sin(dot(groundXZ * 5.7, vec2(1.4, -2.1))) * cos(dot(groundXZ * 5.7, vec2(2.2, 1.3)));
         float tuftMacro = sin(dot(groundXZ * 0.42, vec2(1.7, 0.9))) * cos(dot(groundXZ * 0.42, vec2(-0.8, 1.9)));
         diffuseColor.rgb *= 1.0 + (tuftNoise * 0.068 + tuftFine * 0.045) * tuftVis + tuftMacro * 0.035;
+        // A field-anchored broken nap, faded before individual cells alias.
+        vec2 grainUV = (groundXZ + grassVariation * 0.18) * vec2(34.,17.);
+        float grainFootprint = max(fwidth(grainUV.x),fwidth(grainUV.y));
+        if(grainFootprint<0.92){
+          vec3 seed = fract(floor(grainUV).xyx * vec3(0.1031,0.1030,0.0973));
+          seed += dot(seed,seed.yzx+33.33);
+          float fleck=fract((seed.x+seed.y)*seed.z)-0.5;
+          diffuseColor.rgb *= 1.0 + fleck*(1.-smoothstep(0.25,0.92,grainFootprint))*0.40;
+        }
+        vec2 goalZone = vec2(max(0.,pitchHalf.x-abs(groundXZ.x)-1.),groundXZ.y*0.57);
+        float traffic = (1.-smoothstep(0.4,5.6,length(goalZone)+tuftMacro*0.42))
+            + 0.36*(1.-smoothstep(0.,7.5,length(groundXZ)+grassMixture));
+        diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.44,0.88,0.76),traffic*(0.62+0.25*grassMixture));
+        float waterFilm=smoothstep(-0.38,0.86,0.65*grassVariation+0.36*grassMixture+0.23*tuftMacro+0.4*traffic);
+        diffuseColor.rgb *= 1.-pitchWet*waterFilm*0.19;
         `
             : ""
         }
@@ -241,7 +256,7 @@ export function createPitchSurfaceMaterial(options: PitchSurfaceOptions) {
               cos(wetGrainUv.y * 2.1 - groundXZ.x * 4.7) * 0.14 * wetGrainVis
             ));
             float dampFilm = clamp(
-              0.42 + 0.38 * (0.5 + 0.5 * grassVariation) + ${wear ? "soil.a * pitchWearOpacity * 1.05" : "0.14 * (0.5 + 0.5 * grassMixture)"},
+              0.30 + 0.45 * waterFilm + 0.15 * (0.5 + 0.5 * grassVariation) + ${wear ? "soil.a * pitchWearOpacity * 1.05" : "0.14 * (0.5 + 0.5 * grassMixture)"},
               0.22,
               1.18
             );

@@ -18,6 +18,8 @@ import {
 
 import type { CareerState } from "@/game/types";
 
+import { CareerCover } from "@/components/game/CareerCover";
+import { useT } from "@/i18n/provider";
 import { Crest } from "@/components/game/Crest";
 
 import { GameShell } from "@/components/game/GameShell";
@@ -66,6 +68,12 @@ export function Dashboard() {
 }
 
 function TrainerDashboard({ career }: { career: CareerState }) {
+  const { lang, t } = useT();
+  const words = lang.startsWith("en")
+    ? ["Manager's desk", "Player career", "Pre-match", "Season review"]
+    : lang.startsWith("es")
+      ? ["Panel del entrenador", "Carrera de jugador", "Previa", "Balance de temporada"]
+      : ["Painel do treinador", "Carreira de jogador", "Pré-jogo", "Balanço da temporada"];
   const club = CLUBS[career.clubId]!;
   const fixture = nextFixture(career);
   const atHome = fixture ? fixture.home === career.clubId : false;
@@ -131,29 +139,54 @@ function TrainerDashboard({ career }: { career: CareerState }) {
 
   return (
     <GameShell career={career}>
-      <div className="trainer-heading">
-        <div className="trainer-heading-club">
-          <Crest club={club} size={56} />
-          <div>
-            <p className="trainer-eyebrow">Sua central de decisões</p>
-            <h1>Painel do treinador</h1>
-            <p>
-              {fixture
-                ? `Prepare o ${club.name} para o próximo desafio.`
-                : `Veja o balanço da temporada do ${club.name}.`}
-            </p>
-            <Link to="/jogador" className="inline-flex text-sm underline underline-offset-4 mt-2">
-              Alternar para carreira de jogador
-            </Link>
+      <CareerCover
+        key={club.id + career.round}
+        club={club}
+        large
+        art={
+          !fixture
+            ? "press"
+            : drillDone
+              ? "dressing"
+              : injured >= 3
+                ? "medical"
+                : mine.length > 0 && career.approval < 40
+                  ? "board"
+                  : "arrival"
+        }
+      >
+        <div className="trainer-heading">
+          <div className="trainer-heading-club">
+            <Crest club={club} size={56} />
+            <div>
+              <p className="trainer-eyebrow">
+                {words[0]} · {t("shell.season")} {career.season}
+              </p>
+              <h1>{homeClub && awayClub ? `${homeClub.short} × ${awayClub.short}` : club.name}</h1>
+              <p>
+                {fixture
+                  ? `${t("shell.round")} ${career.round} · ${homeClub?.name} × ${awayClub?.name}`
+                  : words[3]}
+              </p>
+              <div className="jm-cover-actions">
+                {fixture && (
+                  <Link to="/pre-jogo" className="career-primary-button">
+                    {words[2]} <ArrowRight size={17} />
+                  </Link>
+                )}
+                <Link to="/jogador" className="inline-flex text-sm underline underline-offset-4">
+                  {words[1]}
+                </Link>
+              </div>
+            </div>
           </div>
+          <Link to="/league" className="trainer-league-link">
+            <Trophy size={17} />
+            <span>{league.name}</span>
+            <ArrowRight size={15} />
+          </Link>
         </div>
-        <Link to="/league" className="trainer-league-link">
-          <Trophy size={17} />
-          <span>{league.name}</span>
-          <ArrowRight size={15} />
-        </Link>
-      </div>
-
+      </CareerCover>
       <FirstMatchGuide career={career} />
       <NextObjectivesCard career={career} />
 

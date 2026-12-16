@@ -24,6 +24,9 @@
   box-shadow: 0 5px 22px #f59e0b33;
 }
 .match-score-line {
+  background: linear-gradient(112deg, #132b38, #081720 54%, #19313c);
+  color: #fff;
+  border-bottom: 2px solid #92ecc1;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto;
   align-items: center;
@@ -54,6 +57,10 @@
   height: 20px;
 }
 .match-score-digits {
+  padding: 4px 9px;
+  background: #060f16;
+  border: 1px solid #708e9d80;
+  border-radius: 6px;
   min-width: 4.75ch;
   text-align: center;
   white-space: nowrap;
@@ -69,7 +76,8 @@
   padding: 4px 6px;
   border: 1px solid var(--match-line);
   border-radius: 6px;
-  background: #203442;
+  background: #b5f3cd;
+  color: #081b17;
   white-space: nowrap;
   font-size: 0.8125rem;
   font-weight: 700;

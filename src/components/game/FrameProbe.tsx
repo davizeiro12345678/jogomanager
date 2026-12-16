@@ -3,6 +3,7 @@ import { rendererMetadata } from "@/game/graphics-renderer-metadata";
 import { reportSilent } from "@/lib/silent-errors";
 import { useThree } from "@react-three/fiber";
 import { useEffect, useRef } from "react";
+import { RefreshCampaign } from "@/game/refresh-campaign";
 import { FrameMetrics, heapUsedBytes } from "@/game/frame-metrics";
 import { FrameCampaign } from "@/game/frame-campaign";
 import { validMatchRulesRevision, type MatchRulesRevision } from "@/game/match-execution-contract";
@@ -141,6 +142,13 @@ export function FrameProbe({
     const timing = nativeMeasurementTiming(location.search);
     const endMs = timing.warmupMs + timing.measurementMs;
     const campaign = new FrameCampaign(90000);
+    const fast =
+      new URLSearchParams(location.search).get("profile") === "120" &&
+      benchmarkMetadata()?.viewport.width === 1920 &&
+      effective.current.adaptive;
+    const refresh = fast ? new RefreshCampaign() : null;
+    let refreshKey = "";
+    let stable = true;
     const start = performance.now();
     let last = start;
     let report = start;
@@ -223,12 +231,22 @@ export function FrameProbe({
           rulesRevision: scenario ? (scenario.rulesRevision ?? 1) : undefined,
         };
         currentContract = JSON.stringify(contractCache);
+        if (refresh) {
+          const id = JSON.stringify([
+            state.quality,
+            state.adaptive,
+            state.measurementKey,
+            scenario,
+          ]);
+          if (refreshKey && id !== refreshKey) stable = false;
+          refreshKey = id;
+        }
       }
       if (initialContract === null) initialContract = currentContract;
       else if (initialContract !== currentContract) contractChanged = true;
       const previousCampaign = campaign.switchContext({
         phase: "match",
-        key: currentContract,
+        key: refresh ? refreshKey : currentContract,
         quality: effective.current.quality,
         rulesRevision: scenario ? (scenario.rulesRevision ?? 1) : undefined,
       });
@@ -248,6 +266,7 @@ export function FrameProbe({
       );
       if (!document.hidden && !effective.current.suspended && !previousCampaign && interval > 0) {
         campaign.recordInterval(interval);
+        refresh?.record(frame.width, frame.height, interval, frame.triangles);
         drawSum += frame.draws;
         triangleSum += frame.triangles;
         maxDraws = Math.max(maxDraws, frame.draws);
@@ -348,6 +367,18 @@ export function FrameProbe({
           new CustomEvent("graphics-sample", {
             detail: {
               ...frameSummary,
+              ...(refresh
+                ? {
+                    performance120: refresh.report(frameSummary, {
+                      physical: renderer.rendererClass === "hardware",
+                      uninterrupted: !interruptions,
+                      complete,
+                      stable,
+                      maxDraws,
+                      ...timing,
+                    }),
+                  }
+                : {}),
               phase: "match",
               quality: effective.current.quality,
               campaign: {

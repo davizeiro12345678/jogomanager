@@ -23,7 +23,12 @@ import {
 // Use the store's existing public persistence contract, before first render.
 const settingsKey = "manager3d.visual.v3";
 
+import { graphicsPresetPatch } from "../src/game/graphics-presets";
 const benchmark = resolveGraphicsBenchmark(location.search);
+const fast =
+  benchmark.viewport.width === 1920 &&
+  benchmark.quality === "alta" &&
+  new URLSearchParams(location.search).get("profile") === "120";
 
 const rendererQuality: Quality = benchmark.quality === "cinema" ? "alta" : benchmark.quality;
 
@@ -48,6 +53,7 @@ localStorage.setItem(
     weather: benchmark.weather,
     mow: benchmark.mow,
     resolutionScale: 1,
+    ...(fast ? graphicsPresetPatch("performance120") : {}),
   }),
 );
 
@@ -157,6 +163,7 @@ export function Benchmark() {
   const selectedCamera = CAMERA_OPTIONS.find((option) => option.id === mode)!;
   return (
     <main style={{ minWidth: 0, maxWidth: "100%" }}>
+      {fast && <style>{`html,body{margin:0;overflow:hidden}#metrics{display:none}`}</style>}
       <div
         style={{
           display: "flex",
@@ -195,9 +202,10 @@ export function Benchmark() {
       </div>
       <div
         style={{
-          width: benchmark.viewport.width,
+          ...(fast ? { position: "fixed" as const, inset: 0, zIndex: 5 } : {}),
+          width: fast ? "100vw" : benchmark.viewport.width,
           maxWidth: "100%",
-          height: benchmark.viewport.height,
+          height: fast ? "100dvh" : benchmark.viewport.height,
         }}
       >
         {controller && (
@@ -206,7 +214,7 @@ export function Benchmark() {
             sim={controller.view}
             mode={mode}
             quality={rendererQuality}
-            pixelRatio={benchmark.viewport.dpr}
+            {...(fast ? {} : { pixelRatio: benchmark.viewport.dpr })}
           />
         )}
       </div>

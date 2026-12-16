@@ -36,6 +36,7 @@ export function MatchPlayers({
   budget,
   lightPosition,
   webgl2 = true,
+  highRefresh = false,
 }: {
   sim: SimView;
   homeKit: Kit;
@@ -48,6 +49,7 @@ export function MatchPlayers({
   budget: Pick<RuntimeSceneBudget, "heroPlayers" | "replayHeroPlayers" | "tier" | "maxDrawCalls">;
   lightPosition?: readonly [number, number, number] | undefined;
   webgl2?: boolean;
+  highRefresh?: boolean;
 }) {
   const [near, setNear] = useState<ReadonlySet<string>>(new Set());
   const [ready, setReady] = useState<ReadonlySet<string>>(new Set());
@@ -219,6 +221,15 @@ export function MatchPlayers({
         // Approximate vertical screen coverage. This follows the current lens
         // and retains a small hysteresis for an athlete already promoted.
         const coverage = inFront ? (1.78 * lens) / Math.max(1, distance) : 0;
+        // Reserve skinned rigs for actual close shots in the high refresh profile.
+        // Wide shots keep all 22 athletes in the instanced passes during possession changes.
+        if (
+          highRefresh &&
+          !replay &&
+          goalPulse.current <= 0.01 &&
+          coverage < (near.has(player.id) ? 0.085 : 0.135)
+        )
+          continue;
         if (denseMatchRig(coverage, dense.has(player.id))) denseCandidates.add(player.id);
         const progress = player.actionDur > 0 ? 1 - player.actionT / player.actionDur : 0;
         const actionLive = player.actionT > 0;

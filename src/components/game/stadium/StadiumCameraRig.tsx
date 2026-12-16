@@ -73,6 +73,7 @@ export function Rig({
   const cameraSpace = useMemo(() => new THREE.Vector3(), []);
   const inverseOrientation = useMemo(() => new THREE.Quaternion(), []);
   const anchor = useMemo(() => new THREE.Vector2(), []); // bola com zona morta
+  const protectRelease = useRef(0);
   const hold = useRef(new ShotHold<ShotId>("wide"));
   const state = useRef({
     shot: "wide" as ShotId,
@@ -354,6 +355,25 @@ export function Rig({
       want = "wide";
     }
     const goalCut = !manual && pulse > 0.88;
+    // Preserve the axis through the release. Manual, goal and restart cuts win.
+    if (mode !== "director" || manual || goalCut || hardCut || s.restartHold > 0)
+      protectRelease.current = 0;
+    else {
+      protectRelease.current = Math.max(0, protectRelease.current - dt);
+      for (const p of sim.players) {
+        if (
+          p.actionT > 0 &&
+          (p.action === "pass" ||
+            p.action === "shotPlaced" ||
+            p.action === "penalty" ||
+            p.action?.startsWith("shot"))
+        ) {
+          protectRelease.current = 0.18;
+          break;
+        }
+      }
+      if (protectRelease.current > 0) want = s.shot;
+    }
     const selected = hold.current.update(
       want,
       dt,

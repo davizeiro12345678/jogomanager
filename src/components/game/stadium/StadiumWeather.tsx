@@ -203,7 +203,7 @@ function GpuWeather({ rain, windX, windZ, count, fixtureKey }: WeatherLayerProps
       opacity: rain ? 0.38 : 0.82,
       depthWrite: false,
     });
-    material.customProgramCacheKey = () => (rain ? "stadium-rain-v3" : "stadium-snow-v1");
+    material.customProgramCacheKey = () => (rain ? "stadium-rain-v4" : "stadium-snow-v1");
     material.onBeforeCompile = (shader) => {
       shader.uniforms["precipitationTime"] = time;
       shader.uniforms["precipitationWind"] = airflow;
@@ -212,7 +212,9 @@ function GpuWeather({ rain, windX, windZ, count, fixtureKey }: WeatherLayerProps
           "#include <common>",
           "#include <common>\nattribute vec3 weatherStart; attribute vec2 weatherMotion;\n" +
             "uniform float precipitationTime; uniform vec2 precipitationWind;\n" +
-            (rain ? "varying vec2 vRainUv; varying float vRainGlint;" : ""),
+            (rain
+              ? "varying vec2 vRainUv; varying float vRainGlint; varying float vRainVisibility;"
+              : ""),
         )
         .replace(
           "#include <begin_vertex>",
@@ -237,14 +239,14 @@ function GpuWeather({ rain, windX, windZ, count, fixtureKey }: WeatherLayerProps
           gustWind.y * age * ${rain ? "5.2" : "1.6"} + ${rain ? "0.0" : "sin(phase + height * 0.38) * 0.85"}
         );
         vec2 center = mod(weatherStart.xz + drift + vec2(12.819, 18.423) * lap + bounds, bounds * 2.0) - bounds;
-        ${rain ? `vec2 corner = vec2(${(FIELD_X + 20).toFixed(1)}, ${(FIELD_Z + 22).toFixed(1)}); float dFlood = length(abs(center) - corner); vRainGlint = exp(-dFlood * 0.042) * smoothstep(1.5, 21.0, height) * (0.48 + 0.52 * fract(phase * 9.3));` : ""}
+        ${rain ? `vec2 corner = vec2(${(FIELD_X + 20).toFixed(1)}, ${(FIELD_Z + 22).toFixed(1)}); float dFlood = length(abs(center) - corner); float lensDistance=distance(cameraPosition,vec3(center.x,height,center.y)); vRainVisibility=smoothstep(1.65,5.5,lensDistance)*(1.0-0.56*smoothstep(28.0,82.0,lensDistance)); vRainGlint = exp(-dFlood * 0.042) * smoothstep(1.5, 21.0, height) * (0.48 + 0.52 * fract(phase * 9.3));` : ""}
         transformed += vec3(center.x, height, center.y);`,
         );
       if (rain) {
         shader.fragmentShader = shader.fragmentShader
           .replace(
             "#include <common>",
-            "#include <common>\nvarying vec2 vRainUv; varying float vRainGlint;",
+            "#include <common>\nvarying vec2 vRainUv; varying float vRainGlint; varying float vRainVisibility;",
           )
           .replace(
             "#include <map_fragment>",
@@ -253,7 +255,7 @@ function GpuWeather({ rain, windX, windZ, count, fixtureKey }: WeatherLayerProps
             float streakX = 1.0 - smoothstep(0.15, 0.5, abs(vRainUv.x - 0.5));
             diffuseColor.a *= streakY * streakY * streakX;
             diffuseColor.rgb *= 1.0 + vRainGlint * 1.35;
-            diffuseColor.a *= 0.86 + vRainGlint * 0.98;`,
+            diffuseColor.a *= vRainVisibility * (0.82 + vRainGlint * 1.08);`,
           );
       }
     };

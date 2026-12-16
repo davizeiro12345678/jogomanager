@@ -13,6 +13,7 @@ export const GRAPHICS_BENCHMARK_VIEWPORT = {
 
 // Isolated visual-evidence case only. This keeps the historical comparison
 // at 864×486 after the benchmark began explicitly requesting its DPR.
+const FULL_HD_VIEWPORT = { width: 1920, height: 1080, dpr: 1 } as const;
 const MOBILE_BASIC_EVIDENCE_VIEWPORT = { width: 960, height: 540, dpr: 0.9 } as const;
 
 export type BenchmarkQuality = Exclude<QualityPref, "auto">;
@@ -102,7 +103,10 @@ export interface GraphicsBenchmarkMetadata {
     awayClubId: "pal";
     label: "Flamengo x Palmeiras";
   };
-  viewport: typeof GRAPHICS_BENCHMARK_VIEWPORT | typeof MOBILE_BASIC_EVIDENCE_VIEWPORT;
+  viewport:
+    | typeof FULL_HD_VIEWPORT
+    | typeof GRAPHICS_BENCHMARK_VIEWPORT
+    | typeof MOBILE_BASIC_EVIDENCE_VIEWPORT;
   requested: {
     scenario: string | null;
     seed: string | null;
@@ -196,7 +200,9 @@ export function resolveGraphicsBenchmark(search: string): GraphicsBenchmarkMetad
     viewport:
       params.get("captureViewport") === "mobile-basic"
         ? MOBILE_BASIC_EVIDENCE_VIEWPORT
-        : GRAPHICS_BENCHMARK_VIEWPORT,
+        : params.get("captureViewport") === "full-hd"
+          ? FULL_HD_VIEWPORT
+          : GRAPHICS_BENCHMARK_VIEWPORT,
     requested: {
       scenario: params.get("scenario"),
       seed: params.get("seed"),

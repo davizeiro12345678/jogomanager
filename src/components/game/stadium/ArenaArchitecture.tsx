@@ -11,14 +11,21 @@ import { buildArenaArchitecture } from "@/components/game/stadium/arena-architec
 /** Circulation details and braced roof bays are baked once into three draws. */
 export function ArenaArchitecture({
   rings,
+  family,
+  roof,
   color,
   night,
 }: {
+  family: import("@/game/venue-profile").VenueFamily;
+  roof: import("@/game/customStyle").RoofKind;
   rings: number;
   color: string;
   night: boolean;
 }) {
-  const data = useMemo(() => buildArenaArchitecture(rings, color, night), [rings, color, night]);
+  const data = useMemo(
+    () => buildArenaArchitecture(rings, color, night, family, roof),
+    [rings, color, night, family, roof],
+  );
   const cameraSide = useRef<THREE.Group>(null);
   const direction = useMemo(() => new THREE.Vector3(), []);
   useFrame(({ camera }) => {

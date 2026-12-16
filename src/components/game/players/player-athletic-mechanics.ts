@@ -56,6 +56,12 @@ export function refineAthleticMechanics(
   pose.chest -= 0.065 * pushing + turn * braking * 0.03;
   pose.headPitch -= 0.052 * pushing;
 
+  const swing = Math.sin(motion.phase + 0.24) * moving * (1 - side);
+  pose.hipYaw += 0.032 * swing + 0.055 * turn;
+  pose.headYaw -= 0.027 * swing;
+  pose.headPitch += braking * 0.036 - 0.011 * Math.sin(2 * motion.phase) * moving;
+  pose.armLPitch -= 0.06 * swing;
+  pose.armRPitch += 0.06 * swing;
   const lateralBalance = side * (defending ? 0.25 : 0.17);
   const reachL = Math.max(0, -turn) * 0.095;
   const reachR = Math.max(0, turn) * 0.095;

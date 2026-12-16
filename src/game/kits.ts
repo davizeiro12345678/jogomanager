@@ -467,7 +467,38 @@ export function kitTexture(
   fabric.getContext("2d")?.drawImage(canvas, 0, 0);
   ctx.drawImage(fabric, 0, 0, size, size, 0, 0, size * 0.5, size);
   ctx.drawImage(fabric, 0, 0, size, size, size * 0.5, 0, size * 0.5, size);
-  drawCrest(ctx, size * 0.14, size * 0.25, size * 0.038, kit);
+  // Piping and side ventilation on both halves. Keep lettering above the fabric.
+  ctx.save();
+  ctx.scale(size, size);
+  for (const mid of [0.25, 0.75]) {
+    for (const sign of [-1, 1]) {
+      ctx.beginPath();
+      ctx.moveTo(mid + 0.098 * sign, 0.01);
+      ctx.bezierCurveTo(
+        mid + 0.114 * sign,
+        0.12,
+        mid + 0.184 * sign,
+        0.14,
+        mid + 0.203 * sign,
+        0.32,
+      );
+      ctx.lineTo(mid + 0.185 * sign, 0.96);
+      ctx.strokeStyle = "rgba(4,9,17,0.33)";
+      ctx.lineWidth = 0.016;
+      ctx.stroke();
+      ctx.strokeStyle = kit.detail;
+      ctx.lineWidth = 0.006;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(mid + sign * 0.09, 0.055);
+      ctx.lineTo(mid + sign * 0.175, 0.112);
+      ctx.strokeStyle = "rgba(253,249,224,0.69)";
+      ctx.lineWidth = 0.011;
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
+  drawCrest(ctx, size * 0.14, size * 0.25, size * 0.046, kit);
 
   // patrocínio no peito
   const chestInk = luminance(kit.base) > 0.5 ? "rgba(16,20,24,0.85)" : "rgba(255,255,255,0.9)";
@@ -495,9 +526,9 @@ export function kitTexture(
   }
 
   // número nas costas
-  ctx.font = `bold ${66 * s}px system-ui, sans-serif`;
-  ctx.lineWidth = 3 * s;
-  ctx.strokeStyle = "rgba(0,0,0,0.55)";
+  ctx.font = `bold ${82 * s}px system-ui, sans-serif`;
+  ctx.lineWidth = 4 * s;
+  ctx.strokeStyle = ink === "#ffffff" ? "rgba(0,0,0,0.68)" : "rgba(255,255,255,0.6)";
   ctx.fillStyle = ink;
   ctx.strokeText(String(number), size * 0.75, size * 0.55, size * 0.3);
   ctx.fillText(String(number), size * 0.75, size * 0.55, size * 0.3);

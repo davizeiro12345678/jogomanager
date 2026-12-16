@@ -237,9 +237,14 @@ export function neckSurface(geometry: THREE.BufferGeometry, radius: number, leng
     const z = position.getZ(i);
     if (z <= 0) continue;
     const envelope = Math.sin(Math.min(1, Math.max(0, y / 1.25)) * Math.PI);
+    const collarBase = Math.exp(-(((y - 0.13) / 0.22) ** 2));
+
     const tendon = Math.exp(-(((Math.abs(x) - 0.33 - y * 0.3) / 0.18) ** 2));
     const larynx = Math.exp(-((x / 0.32) ** 2) - ((y - 0.6) / 0.17) ** 2);
-    position.setZ(i, z + radius * envelope * (tendon * 0.035 + larynx * 0.065));
+    position.setZ(
+      i,
+      z + radius * envelope * (tendon * 0.033 + larynx * 0.061 + collarBase * 0.023),
+    );
   }
   refreshSurfaceNormals(geometry);
   return geometry;
@@ -397,11 +402,16 @@ export function tailoredJerseySurface(geometry: THREE.BufferGeometry, width: num
     // Long drape folds follow gravity, widening towards the tucked hem.
     const pleat = Math.cos(angle * 8 + Math.sin(v * 4) * 0.55);
     const tension = Math.sin(v * 32 - lateral * 11);
+    // Pull the shirt on the bias from the armpit to the opposite waist.
+    // Suppress pleats across the central number panel.
+    const diagonal = Math.sin(22 * v + 6 * lateral + 0.45 * Math.sin(3 * angle));
+    const rib = lateral ** 2 * Math.exp(-(((v - 0.42) / 0.31) ** 2));
     const relief =
       width *
       envelope *
-      (belly * (front * 0.036 + back * 0.011) +
-        pleat * (belly * 0.015 + gather * 0.025) +
+      (rib * (0.049 + diagonal * 0.029) +
+        belly * (front * 0.055 + back * 0.024) +
+        pleat * (belly * 0.024 + gather * 0.035) +
         underarm * tension * 0.022);
     position.setXYZ(i, x + (x / radius) * relief, position.getY(i), z + (z / radius) * relief);
   }
@@ -771,7 +781,7 @@ export function anatomicalLimb(
     } else if (kind === "forearm") {
       position.setX(
         i,
-        x * (1 + envelope * lateral * 0.068 * Math.exp(-(((u - 0.29) / 0.22) ** 2))),
+        x * (1 + envelope * lateral * 0.045 * Math.exp(-(((u - 0.29) / 0.22) ** 2))),
       );
     } else if (kind === "thigh" && front > 0) {
       const teardrop = Math.exp(-(((u - 0.79) / 0.12) ** 2)) * lateral;
@@ -790,7 +800,14 @@ export function anatomicalLimb(
       );
     } else if (kind === "upperArm") {
       const deltoid = Math.exp(-(((u - 0.2) / 0.17) ** 2));
-      position.setX(i, x * (1 + envelope * lateral * deltoid * 0.075));
+      const flexor = Math.exp(-(((u - 0.55) / 0.235) ** 2));
+      const extensor = Math.exp(-(((u - 0.44) / 0.26) ** 2));
+      position.setX(i, x * (1 + envelope * lateral * deltoid * 0.092));
+      position.setZ(
+        i,
+        position.getZ(i) *
+          (1 + envelope * angular * (front > 0 ? flexor * 0.085 : extensor * 0.056)),
+      );
     }
     // Medial quadriceps/calf heads and the forearm flexors mirror across the
     // body. Their envelope vanishes at both joints, preserving bind seams.

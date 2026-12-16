@@ -1,3 +1,24 @@
+@media (prefers-reduced-motion: no-preference) {
+  .football-home .home-hero-image {
+    animation: home-establish 13s ease-out both;
+  }
+  .football-home .home-hero-actions a {
+    transition:
+      transform 160ms ease-out,
+      background-color 160ms ease-out;
+  }
+  .football-home .home-hero-actions a:hover {
+    transform: translateY(-3px);
+  }
+}
+@keyframes home-establish {
+  from {
+    transform: scale(1.055);
+  }
+  to {
+    transform: scale(1);
+  }
+}
 /* First paint: header, hero, navigation, promises, layout reserves. */
 .football-home {
   --home-lime: #b5ec70;

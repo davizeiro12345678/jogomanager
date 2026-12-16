@@ -5,10 +5,23 @@ import { FIELD_X, FIELD_Z } from "@/game/sim";
 import { mergeRigParts, rigPart, type RigPart } from "@/game/rig-geometry";
 
 /** Public builder makes the same three-material geometry budget testable. */
-export function buildArenaArchitecture(rings: number, color: string, night: boolean) {
+export function buildArenaArchitecture(
+  rings: number,
+  color: string,
+  night: boolean,
+  family: import("@/game/venue-profile").VenueFamily = "default",
+  roof: import("@/game/customStyle").RoofKind = "total",
+) {
   rings = THREE.MathUtils.clamp(Math.round(rings), 4, 16);
   const concrete = new THREE.MeshStandardMaterial({
-    color: "#505860",
+    color:
+      family === "municipal"
+        ? "#867f72"
+        : family === "traditional"
+          ? "#705751"
+          : family === "modern"
+            ? "#647484"
+            : "#505860",
     roughness: 0.94,
     envMapIntensity: 0.26,
   });
@@ -70,42 +83,50 @@ export function buildArenaArchitecture(rings: number, color: string, night: bool
       }
     const roofY = 2 + rings * 1.45 + 7;
     const outer = 9 + rings * 1.5;
-    // The roof edge has a recognisable continuous club-coloured fascia.
-    box(
-      [FIELD_X * 2 + 36, 0.36, 0.22],
-      [0, roofY - 0.32, side * (FIELD_Z + outer - 2)],
-      accent,
-      undefined,
-      side === 1,
-    );
-    box([0.22, 0.36, FIELD_Z * 2 + 40], [side * (FIELD_X + outer - 2), roofY - 0.32, 0], accent);
-    for (let i = -5; i <= 5; i++)
+    const covered = roof === "total" || (roof === "parcial" && side === -1);
+    if (covered) {
+      // The roof edge has a recognisable continuous club-coloured fascia.
       box(
-        [0.09, 0.12, 11.2],
-        [i * 12, roofY - 0.48, side * (FIELD_Z + outer + 4)],
-        metal,
+        [FIELD_X * 2 + 36, 0.36, 0.22],
+        [0, roofY - 0.32, side * (FIELD_Z + outer - 2)],
+        accent,
         undefined,
         side === 1,
       );
-    // Braced roof bays have depth when viewed from the pitch. All braces
-    // remain in the existing metal batch; they need no lights or textures.
-    for (let i = -5; i < 5; i++) {
-      const center = i * 12 + 6;
-      for (const diagonal of [-1, 1])
+      if (roof === "total")
         box(
-          [0.075, 0.075, 16.4],
-          [center, roofY - 0.6, side * (FIELD_Z + outer + 4)],
+          [0.22, 0.36, FIELD_Z * 2 + 40],
+          [side * (FIELD_X + outer - 2), roofY - 0.32, 0],
+          accent,
+        );
+      for (let i = -5; i <= 5; i++)
+        box(
+          [0.09, 0.12, 11.2],
+          [i * 12, roofY - 0.48, side * (FIELD_Z + outer + 4)],
           metal,
-          [0, diagonal * 0.82, 0],
+          undefined,
           side === 1,
         );
-      box(
-        [11.9, 0.09, 0.09],
-        [center, roofY - 0.65, side * (FIELD_Z + outer - 1)],
-        metal,
-        undefined,
-        side === 1,
-      );
+      // Braced roof bays have depth when viewed from the pitch. All braces
+      // remain in the existing metal batch; they need no lights or textures.
+      for (let i = -5; i < 5; i++) {
+        const center = i * 12 + 6;
+        for (const diagonal of [-1, 1])
+          box(
+            [0.075, 0.075, 16.4],
+            [center, roofY - 0.6, side * (FIELD_Z + outer + 4)],
+            metal,
+            [0, diagonal * 0.82, 0],
+            side === 1,
+          );
+        box(
+          [11.9, 0.09, 0.09],
+          [center, roofY - 0.65, side * (FIELD_Z + outer - 1)],
+          metal,
+          undefined,
+          side === 1,
+        );
+      }
     }
     // Inner guardrails, fascia and circulation portals give the concrete
     // bowl a readable scale while keeping every stair tread unobstructed.
@@ -142,24 +163,55 @@ export function buildArenaArchitecture(rings: number, color: string, night: bool
       for (let post = 0; post < 6; post++)
         box([0.055, 0.85, 0.055], [endX, 2.47, span * (3 + post * 6.0)], metal);
     }
-    // Goal-end cantilevered roof tie-ribs matching the long-stand steel rhythm.
-    for (let i = -3; i <= 3; i++)
-      box([11.2, 0.1, 0.09], [side * (FIELD_X + outer + 3.8), roofY - 0.52, i * 11.5], metal);
-    // A continuous service fascia and soffit add depth beneath the roof.
-    box(
-      [FIELD_X * 2 + 30, 0.16, 1.7],
-      [0, roofY - 0.8, side * (FIELD_Z + outer - 1)],
-      concrete,
-      undefined,
-      side === 1,
-    );
-    box(
-      [FIELD_X * 2 + 30, 0.07, 0.09],
-      [0, roofY - 0.94, side * (FIELD_Z + outer - 1.8)],
-      accent,
-      undefined,
-      side === 1,
-    );
+    if (family === "traditional") {
+      for (let lane = -54; lane <= 54; lane += 12)
+        box([1.4, 2.8, 0.25], [lane, concourseY + 1.5, concourseZ - side * 0.9], accent);
+    }
+    if (covered) {
+      if (family === "modern" || family === "monumental")
+        box(
+          [FIELD_X * 2 + 32, 0.66, 0.32],
+          [0, roofY - 1.56, side * (FIELD_Z + outer - 1.35)],
+          accent,
+          undefined,
+          side === 1,
+        );
+      if (family === "grand" || family === "monumental") {
+        for (let bay = -5; bay <= 5; bay++) {
+          const z = side * (FIELD_Z + outer - 2);
+          box([11.8, 1.45, 2.1], [bay * 12, roofY - 4.5, z], metal, undefined, side === 1);
+          box([11.8, 0.21, 2.5], [bay * 12, roofY - 5.25, z], accent, undefined, side === 1);
+          if (family === "monumental")
+            for (const edge of [-1, 1])
+              box(
+                [0.32, 6.1, 0.3],
+                [bay * 12 + edge * 1.3, roofY - 3, z - side * 1.3],
+                metal,
+                [0, 0, edge * 0.44],
+                side === 1,
+              );
+        }
+      }
+      if (roof === "total")
+        // Goal-end cantilevered roof tie-ribs matching the long-stand steel rhythm.
+        for (let i = -3; i <= 3; i++)
+          box([11.2, 0.1, 0.09], [side * (FIELD_X + outer + 3.8), roofY - 0.52, i * 11.5], metal);
+      // A continuous service fascia and soffit add depth beneath the roof.
+      box(
+        [FIELD_X * 2 + 30, 0.16, 1.7],
+        [0, roofY - 0.8, side * (FIELD_Z + outer - 1)],
+        concrete,
+        undefined,
+        side === 1,
+      );
+      box(
+        [FIELD_X * 2 + 30, 0.07, 0.09],
+        [0, roofY - 0.94, side * (FIELD_Z + outer - 1.8)],
+        accent,
+        undefined,
+        side === 1,
+      );
+    }
     // Braced entrance portals, with recessed lintels and club-colour edges.
     for (const lane of [-48, -12, 12, 48]) {
       const z = side * (FIELD_Z + 7.1);
@@ -174,16 +226,17 @@ export function buildArenaArchitecture(rings: number, color: string, night: bool
   // Midfield overhead broadcast gantry catwalk suspended beneath the far (-Z) fascia.
   const farRoofY = 2 + rings * 1.45 + 7;
   const farOuter = 9 + rings * 1.5;
-  const gantryZ = -(FIELD_Z + farOuter - 2.65);
-  const gantryY = farRoofY - 1.45;
-  box([26, 0.12, 1.15], [0, gantryY, gantryZ], metal);
-  box([26, 0.07, 0.07], [0, gantryY + 0.95, gantryZ + 0.54], metal);
-  box([26, 0.16, 0.1], [0, gantryY + 0.42, gantryZ + 0.56], accent);
-  for (const gx of [-11, -4, 4, 11]) {
-    box([0.09, 1.35, 0.09], [gx, gantryY + 0.72, gantryZ - 0.45], metal);
+  if (roof !== "aberto") {
+    const gantryZ = -(FIELD_Z + farOuter - 2.65);
+    const gantryY = farRoofY - 1.45;
+    box([26, 0.12, 1.15], [0, gantryY, gantryZ], metal);
+    box([26, 0.07, 0.07], [0, gantryY + 0.95, gantryZ + 0.54], metal);
+    box([26, 0.16, 0.1], [0, gantryY + 0.42, gantryZ + 0.56], accent);
+    for (const gx of [-11, -4, 4, 11]) {
+      box([0.09, 1.35, 0.09], [gx, gantryY + 0.72, gantryZ - 0.45], metal);
+    }
+    box([4.2, 0.65, 1.3], [0, gantryY + 0.42, gantryZ], concrete);
   }
-  box([4.2, 0.65, 1.3], [0, gantryY + 0.42, gantryZ], concrete);
-
   // Stepped 45-degree corner risers, recessed corner vomitories, full rear closure
   // walls, and diagonal roof trusses seal all four stadium corners seamlessly.
   const cornerRoofY = farRoofY;
@@ -223,6 +276,7 @@ export function buildArenaArchitecture(rings: number, color: string, night: bool
 
       // Architectural dark-steel corner screen + club frieze bridging top terrace
       // to roof canopy without flat untextured grey concrete slabs at corners.
+      if (roof !== "total") continue;
       const topY = 2 + rings * 1.45 + 3.4;
       const topX = sx * (FIELD_X + 12.6 + rings * 1.45);
       const topZ = sz * (FIELD_Z + 10.6 + rings * 1.45);

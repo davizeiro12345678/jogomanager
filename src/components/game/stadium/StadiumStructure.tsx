@@ -401,6 +401,8 @@ export function Stands({
   night,
   time,
   supporters,
+  venue,
+  ringLimit,
   sim,
   webgl2,
 }: {
@@ -411,6 +413,8 @@ export function Stands({
   goalPulse: React.MutableRefObject<number>;
   night: boolean;
   time?: TimeOfDay | undefined;
+  venue: ReturnType<typeof import("@/game/venue-profile").venueProfile>;
+  ringLimit: number;
   supporters?: SupporterMatchday | undefined;
   webgl2: boolean;
 }) {
@@ -422,7 +426,7 @@ export function Stands({
     [budget, occupancy],
   );
   const maximumDensity = quality === "alta" ? 460 : quality === "media" ? 240 : 100;
-  const rings = Math.min(quality === "alta" ? 14 : quality === "media" ? 9 : 5, budget.propRings);
+  const rings = Math.min(quality === "alta" ? 14 : quality === "media" ? 9 : 5, ringLimit);
   // Keep enough source people to fill visible tiles, without allocating the
   // former 20k-person global crowd before the renderer can cull it.
   const sourceDensity = Math.max(
@@ -570,11 +574,20 @@ export function Stands({
         high={quality === "alta"}
         night={night}
       />
-      <StadiumRoof rings={rings} time={time ?? (night ? "noite" : "dia")} />
+      {venue.roof === "total" && (
+        <StadiumRoof rings={rings} time={time ?? (night ? "noite" : "dia")} />
+      )}
       {quality !== "baixa" ? (
-        <ArenaArchitecture rings={rings} color={homeColor} night={night} />
+        <ArenaArchitecture
+          family={venue.family}
+          roof={venue.roof}
+          rings={rings}
+          color={venue.accent || homeColor}
+          night={night}
+        />
       ) : null}
       <CrowdBackdrop
+        stepped={quality === "alta"}
         homeColor={homeColor}
         awayColor={awayColor}
         rings={rings}

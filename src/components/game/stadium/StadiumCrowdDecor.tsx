@@ -134,6 +134,7 @@ function crowdBackdropTexture() {
 }
 
 export function CrowdBackdrop({
+  stepped = false,
   homeColor,
   awayColor,
   rings,
@@ -143,11 +144,12 @@ export function CrowdBackdrop({
   homeColor: string;
   awayColor: string;
   rings: number;
+  stepped?: boolean;
   occupancy?: number;
   night?: boolean;
 }) {
   const texture = useMemo(() => crowdBackdropTexture(), []);
-  const geometry = useMemo(() => crowdBackdropRing(rings), [rings]);
+  const geometry = useMemo(() => crowdBackdropRing(rings, stepped), [rings, stepped]);
   const invalidate = useThree((state) => state.invalidate);
   useEffect(() => () => texture?.dispose(), [texture]);
   useEffect(() => {

@@ -30,11 +30,14 @@ export function paintCrowdAtlas(
     const y = 5 + row * 16 + random() * 2;
     for (let col = 0; col < columns; col++) {
       if (random() > occupancy || aisleColumns.has(col)) continue;
-      const x = 2 + col * 12 + random() * 2.2;
+      const x = 1.5 + col * 12 + (row % 2) * 4.1 + random() * 3.1;
       const seatY = y + (random() - 0.5) * 3.8;
       ctx.save();
       ctx.translate(x, seatY);
-      ctx.scale(random() < 0.5 ? -1 : 1, 1);
+      ctx.scale(
+        (random() < 0.5 ? -1 : 1) * (0.93 + 0.13 * Math.sin(col * 7 + row)),
+        0.99 + 0.13 * Math.cos(row * 57 + col * 32),
+      );
       ctx.translate(-4.5, 0);
       const shirt = crowdBackdropShirt(row, col, columns, homeColor, awayColor, neutral);
       // A second deterministic hash controls clothing, so patterns do not
@@ -107,7 +110,15 @@ export function paintCrowdAtlas(
       ctx.fillStyle = "rgba(38,25,19,0.28)";
       ctx.fillRect(3.1, 3.4, 0.72, 0.45);
       ctx.fillRect(5.15, 3.4, 0.72, 0.45);
-      if ((row + col) % 7 === 0) {
+      if ((clothing >>> 12) % 19 === 1) {
+        ctx.fillStyle = shirt;
+        ctx.fillRect(-2.4, -2.8, 13.8, 2.75);
+        ctx.fillStyle = "#e6dfce";
+        ctx.fillRect(-2.4, -1.8, 13.8, 0.7);
+        ctx.fillRect(-1.8, -1, 1.35, 6);
+        ctx.fillRect(9.8, -1, 1.35, 6);
+      }
+      if ((clothing >>> 17) % 7 === 0) {
         ctx.strokeStyle = shirt;
         ctx.lineWidth = 1.6;
         ctx.beginPath();
@@ -130,7 +141,7 @@ export function paintCrowdAtlas(
   // add realistic stadium depth to distant grandstands without extra draws.
   ctx.fillStyle = "rgba(4,8,14,0.34)";
   for (let row = 0; row < rows; row++) {
-    ctx.fillRect(0, 14 + row * 16, CROWD_ATLAS_WIDTH, 3);
+    ctx.fillRect(0, 15 + row * 16, CROWD_ATLAS_WIDTH, 1.8);
   }
   const bands = 12;
   for (let band = 0; band < bands; band++) {

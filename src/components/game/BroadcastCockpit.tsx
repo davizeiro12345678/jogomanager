@@ -55,6 +55,8 @@ interface BroadcastCockpitProps {
   className?: string;
 }
 
+import { graphicsPresetPatch } from "@/game/graphics-presets";
+import { isCoarsePointer } from "@/game/device";
 const QUALITY_OPTIONS: ReadonlyArray<{ id: QualityPref; label: string; description: string }> = [
   { id: "auto", label: "Auto", description: "Ajusta a cena para manter a partida estável." },
   { id: "baixa", label: "Baixa", description: "Prioriza fluidez em aparelhos modestos." },
@@ -174,7 +176,7 @@ export function BroadcastCockpit({
   }
 
   function setQualityPreference(next: QualityPref) {
-    setVisual({ quality: next });
+    setVisual({ quality: next, frameTarget: "auto" });
     onQualityPreferenceChange?.(next);
   }
 
@@ -420,19 +422,45 @@ export function BroadcastCockpit({
                 <Gauge size={12} /> Qualidade
               </p>
               <span className="rounded-full bg-foreground/10 px-2 py-1 text-[10px] capitalize text-foreground/75">
-                {qualityLabel(visual.quality, deviceQuality)}
+                {visual.frameTarget === 120 && !isCoarsePointer()
+                  ? "120 FPS"
+                  : qualityLabel(visual.quality, deviceQuality)}
               </span>
             </div>
             <p className="mt-1 text-[11px] text-foreground/50">
               Perfil atual:{" "}
               <span className="capitalize text-foreground/80">
-                {qualityLabel(visual.quality, deviceQuality)}
+                {visual.frameTarget === 120 && !isCoarsePointer()
+                  ? "120 FPS"
+                  : qualityLabel(visual.quality, deviceQuality)}
               </span>
               . Auto protege o frame time antes de reduzir a leitura do jogo.
             </p>
+            {!isCoarsePointer() && (
+              <Button
+                variant="outline"
+                type="button"
+                aria-pressed={visual.frameTarget === 120}
+                className="my-2 min-h-11 w-full justify-between"
+                onClick={() => {
+                  setVisual(
+                    graphicsPresetPatch(
+                      visual.frameTarget === 120 ? "broadcast" : "performance120",
+                    ),
+                  );
+                  onQualityPreferenceChange?.("alta");
+                }}
+              >
+                <span>120 FPS</span>
+                <span className="font-mono text-xs">
+                  3D · 80–100% {visual.frameTarget === 120 ? "✓" : ""}
+                </span>
+              </Button>
+            )}
             <div className="mt-2 grid grid-cols-5 gap-1">
               {QUALITY_OPTIONS.map((option) => {
-                const active = option.id === visual.quality;
+                const active =
+                  option.id === visual.quality && (visual.frameTarget !== 120 || isCoarsePointer());
                 return (
                   <Button
                     variant="ghost"

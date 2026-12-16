@@ -301,11 +301,11 @@ export function StudioScene({
   const warm = light === "entardecer";
   return (
     <>
-      <color attach="background" args={[light === "noite" ? "#101922" : "#253441"]} />
-      <fog attach="fog" args={[light === "noite" ? "#101922" : "#253441", 6, 15]} />
+      <color attach="background" args={[light === "noite" ? "#091522" : "#11252e"]} />
+      <fog attach="fog" args={[light === "noite" ? "#091522" : "#11252e", 6, 15]} />
       <hemisphereLight args={["#e5edf2", "#29323a", light === "noite" ? 0.24 : 0.38]} />
       <directionalLight
-        position={[-2.2, 7.5, 2.4]}
+        position={[-3.2, 5.5, 4.2]}
         color={warm ? "#ffd5aa" : "#fff4e9"}
         intensity={3.05}
         castShadow={!isCoarsePointer()}
@@ -324,7 +324,7 @@ export function StudioScene({
         color={light === "noite" ? "#8cbce8" : "#c5dded"}
         intensity={2.2}
       />
-      <directionalLight position={[3.5, 2.3, 4]} color="#e4edf4" intensity={1.05} />
+      <directionalLight position={[3.5, 2.3, 4]} color="#e4edf4" intensity={0.84} />
       <spotLight
         position={[-2.4, 3.1, -2.8]}
         color={light === "noite" ? "#87b8ff" : warm ? "#ffc99f" : "#d7ebff"}
@@ -351,11 +351,11 @@ export function StudioScene({
       </Environment>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.006, 0]} receiveShadow>
         <planeGeometry args={[200, 200]} />
-        <meshStandardMaterial color="#283641" roughness={0.87} />
+        <meshStandardMaterial color="#14232d" roughness={0.87} />
       </mesh>
       <mesh rotation-x={-Math.PI / 2} position={[0, -0.003, 0]} receiveShadow>
         <circleGeometry args={[1.65, 64]} />
-        <meshStandardMaterial color="#354753" roughness={0.76} metalness={0.05} />
+        <meshStandardMaterial color="#253d44" roughness={0.76} metalness={0.05} />
       </mesh>
       {detail ? (
         <PlayerRig

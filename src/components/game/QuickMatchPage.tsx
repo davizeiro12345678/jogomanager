@@ -42,6 +42,7 @@ const subscribeHydration = () => () => {};
 const serverHydrated = () => false;
 const clientHydrated = () => true;
 
+import "./quick-cover.css";
 export function QuickMatchPage() {
   const { t, lang } = useT();
   const hydrated = useSyncExternalStore(subscribeHydration, clientHydrated, serverHydrated);
@@ -157,11 +158,11 @@ export function QuickMatchPage() {
     QUICK_MATCH_LEAGUE_DIRECTORY.find((entry) => entry.id === leagueId) ?? league;
 
   return (
-    <main className="min-h-dvh bg-background px-4 py-6 sm:px-8 sm:py-10">
+    <main className="jm-quick min-h-dvh bg-background px-4 py-6 sm:px-8 sm:py-10">
       <div className="mx-auto max-w-5xl">
         {/* Keep the reading control in its column when the detected language
             changes the title width; reserve the mobile title's two lines. */}
-        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-4">
+        <div className="jm-quick-title grid grid-cols-[minmax(0,1fr)_auto] items-start gap-4">
           <h1 className="min-h-[2lh] font-display text-4xl uppercase tracking-wide sm:min-h-0">
             {t("quick.title")}
           </h1>

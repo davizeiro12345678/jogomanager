@@ -67,6 +67,7 @@ import { CommandPalette } from "./CommandPalette";
 import { Crest } from "./Crest";
 import { ShortcutsDialog } from "./ShortcutsDialog";
 import "./career-interface.css";
+import { CareerMasthead } from "./CareerCover";
 const CareerTutorialDialog = lazy(() => import("./CareerTutorialDialog"));
 const prepareMatch = () =>
   import("./stadium-loading").then((module) => module.preloadStadium()).catch(() => undefined);
@@ -445,6 +446,15 @@ export function GameShell({
             </div>
           )}
           <main id="career-content" tabIndex={-1} className="page-enter career-content">
+            {club && career && current && (
+              <CareerMasthead
+                key={pathname + club.id}
+                path={pathname}
+                title={t(current.key)}
+                club={club}
+                career={career}
+              />
+            )}
             {children}
           </main>
         </div>

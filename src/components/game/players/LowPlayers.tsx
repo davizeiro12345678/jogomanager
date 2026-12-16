@@ -95,6 +95,14 @@ const SKIN_BATCH_SET = new Set<Batch>([
 ]);
 
 type CachedDistantPose = {
+  owner: SimPlayer["pid"] | null;
+  x: number;
+  z: number;
+  from: Pose;
+  output: Pose;
+  blend: boolean;
+  lastY: number;
+  lastShift: number;
   valid: boolean;
   time: number;
   pose: Pose;
@@ -144,19 +152,29 @@ export function LowPlayers({
       ) as Record<Batch, (mesh: THREE.InstancedMesh | null) => void>,
     [],
   );
-  const poseCacheRef = useRef<CachedDistantPose[]>(
-    Array.from({ length: MAX_PLAYERS }, () => ({
-      valid: false,
-      time: -Infinity,
-      pose: emptyPose(),
-      rootY: 0,
-      stanceSpread: 0,
-      facingYaw: 0,
-      leanX: 0,
-      leanZ: 0,
-      shift: 0,
-      action: null,
-    })),
+  const poseSamples = useMemo<CachedDistantPose[]>(
+    () =>
+      Array.from({ length: MAX_PLAYERS }, () => ({
+        valid: false,
+        owner: null,
+        x: 0,
+        z: 0,
+        from: emptyPose(),
+        output: emptyPose(),
+        blend: false,
+        lastY: 0,
+        lastShift: 0,
+        time: -Infinity,
+        pose: emptyPose(),
+        rootY: 0,
+        stanceSpread: 0,
+        facingYaw: 0,
+        leanX: 0,
+        leanZ: 0,
+        shift: 0,
+        action: null,
+      })),
+    [],
   );
   const shortsSlotOwner = useRef(new Int8Array(MAX_PLAYERS).fill(-1));
   const torsoSlotOwner = useRef(new Int8Array(MAX_PLAYERS).fill(-1));
@@ -282,10 +300,10 @@ export function LowPlayers({
   }, [materials, wetAmount]);
   useLayoutEffect(() => {
     painted.current = false;
-    for (const entry of poseCacheRef.current) entry.valid = false;
+    for (const entry of poseSamples) entry.valid = false;
     shortsSlotOwner.current.fill(-1);
     torsoSlotOwner.current.fill(-1);
-  }, [sim.players, lookOverrides, geometries, materials]);
+  }, [sim.players, lookOverrides, geometries, materials, poseSamples]);
   useEffect(
     () => () => {
       shortsAnimator.dispose();
@@ -426,7 +444,11 @@ export function LowPlayers({
 
     for (let index = 0; index < Math.min(sim.players.length, MAX_PLAYERS); index++) {
       const player = sim.players[index]!;
-      if (player.sentOff) continue;
+      const poseCache = poseSamples[index]!;
+      if (player.sentOff) {
+        poseCache.valid = false;
+        continue;
+      }
       const goalPresentation = goalPresentationFor(
         player,
         goalFocus?.current ?? null,
@@ -437,8 +459,12 @@ export function LowPlayers({
       // Cull before clip evaluation, contact IK, morphs and matrix uploads.
       // The padded whole-body sphere includes jumps and goal choreography.
       visibility.bounds.center.set(rootX, 1, rootZ);
-      if (simplified && !visibility.frustum.intersectsSphere(visibility.bounds)) continue;
+      if (simplified && !visibility.frustum.intersectsSphere(visibility.bounds)) {
+        poseCache.valid = false;
+        continue;
+      }
       if (excluded?.has(player.id)) {
+        poseCache.valid = false;
         // Dual-layer contact shadow (1 shared instanced draw): tight under-boot AO
         // directly beneath the player's soles plus directional key-light cast shadow.
         position.set(rootX, 0.017, rootZ);
@@ -457,17 +483,28 @@ export function LowPlayers({
       const p = proportions[index]!;
       const shape = shapes[index]!;
       const look = looks[index]!;
-      const poseCache = poseCacheRef.current[index]!;
+
       const dxCam = rootX - camera.position.x;
       const dyCam = 1 - camera.position.y;
       const dzCam = rootZ - camera.position.z;
       const isFar = dxCam * dxCam + dyCam * dyCam + dzCam * dzCam > 1600;
-      const due =
-        !isFar ||
-        previewAt !== undefined ||
-        paused ||
-        !poseCache.valid ||
-        clock.elapsedTime - poseCache.time >= 1 / 30;
+      const elapsed = clock.elapsedTime - poseCache.time;
+      const continuous =
+        poseCache.valid &&
+        poseCache.owner === player.pid &&
+        elapsed >= 0 &&
+        elapsed < 0.11 &&
+        (poseCache.x - rootX) ** 2 + (poseCache.z - rootZ) ** 2 < 4;
+      const ballDistance = Math.hypot(sim.ball.x - player.x, sim.ball.z - player.z);
+      const distant =
+        isFar &&
+        previewAt === undefined &&
+        !paused &&
+        !goalPresentation &&
+        !player.action &&
+        player.actionT <= 0 &&
+        ballDistance > 6;
+      const due = !continuous || !distant || !poseCache.blend || elapsed >= 1 / 30 - 0.0001;
 
       let pose: Pose;
       let resolvedRootY: number;
@@ -480,7 +517,7 @@ export function LowPlayers({
 
       if (due) {
         action = goalPresentation?.action ?? player.action;
-        const ballDistance = Math.hypot(sim.ball.x - player.x, sim.ball.z - player.z);
+        const sampleDt = continuous ? Math.min(0.067, elapsed) : dt;
         const motion = visualMotionFor(
           sim,
           player,
@@ -557,11 +594,11 @@ export function LowPlayers({
         });
         refineAthleticMechanics(authored, motion, gaitWeight, sim.possession !== player.side);
         pose = clampPoseAnatomy(
-          poseBlenders[index]!.sample(clampPoseAnatomy(authored), dt, {
+          poseBlenders[index]!.sample(clampPoseAnatomy(authored), sampleDt, {
             clip,
             action,
             progress: u,
-            instant: paused || previewAt !== undefined,
+            instant: !continuous || paused || previewAt !== undefined,
           }),
         );
         const actionSupport = footballSupportFor(action, u, p.hipW, usedFoot);
@@ -579,7 +616,7 @@ export function LowPlayers({
           leanZ: motion.leanZ,
           airborne: airborneFactor(clip, pose.hipY),
           previousRootY: rootY.current[index] ?? 0,
-          dt: previewAt !== undefined ? 1 : dt,
+          dt: previewAt !== undefined || !continuous ? 1 : sampleDt,
           plantedFoot: actionSupport.plantedFoot,
           gaitSupport: locomotionSupport(motion.phase, speed, gaitWeight),
           bodyContact: actionSupport.bodyContact,
@@ -600,6 +637,14 @@ export function LowPlayers({
         stanceSpread = ground.stanceSpread;
         leanX = motion.leanX;
         leanZ = motion.leanZ;
+        const interpolate = distant && continuous && poseCache.blend;
+        Object.assign(poseCache.from, interpolate ? poseCache.pose : pose);
+        poseCache.lastY = interpolate ? poseCache.rootY : resolvedRootY;
+        poseCache.lastShift = interpolate ? poseCache.shift : shift;
+        poseCache.blend = distant;
+        poseCache.owner = player.pid;
+        poseCache.x = rootX;
+        poseCache.z = rootZ;
         Object.assign(poseCache.pose, pose);
         poseCache.rootY = resolvedRootY;
         poseCache.stanceSpread = stanceSpread;
@@ -621,6 +666,13 @@ export function LowPlayers({
         action = poseCache.action;
       }
 
+      // Interpolate only the distant skeleton. Worker positions already have their own clock.
+      if (poseCache.blend) {
+        const t = Math.min(1, (clock.elapsedTime - poseCache.time) * 30);
+        pose = mixPose(poseCache.from, poseCache.pose, t, poseCache.output);
+        resolvedRootY = poseCache.lastY + (resolvedRootY - poseCache.lastY) * t;
+        shift = poseCache.lastShift + (shift - poseCache.lastShift) * t;
+      }
       position.set(rootX, resolvedRootY, rootZ);
       scale.set(1, 1, 1);
       quaternion.setFromEuler(euler.set(leanX, facingYaw, leanZ, "YXZ"));

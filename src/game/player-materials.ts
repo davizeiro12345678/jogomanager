@@ -322,14 +322,17 @@ function applyCreaseSurface(material: THREE.Material) {
       `#include <normal_fragment_maps>
       float creasePhase = (vCreaseUv.y + vCreaseUv.x * 0.64) * 31.4159;
       float creaseAnchor = sin(clamp(vCreaseUv.y, 0.0, 1.0) * 3.14159);
-      float creaseLoad = vCreaseLoad * creaseAnchor * creaseAnchor;
+      float sidePanel=abs(fract(vCreaseUv.x*2.0)-0.5)*2.0;
+      creasePhase += 2.8*sidePanel+1.6*sin(5.0*vCreaseUv.y);
+      float creaseLoad = (0.16*sidePanel + vCreaseLoad) * creaseAnchor * creaseAnchor;
+      creaseLoad *= 1.0-smoothstep(0.48,1.45,fwidth(creasePhase));
       vec3 creaseTangent = dFdx(-vViewPosition);
       creaseTangent /= max(0.001, length(creaseTangent));
-      normal = normalize(normal + creaseTangent * cos(creasePhase) * creaseLoad * 0.026);
-      diffuseColor.rgb *= 1.0 - pow(max(0.0, sin(creasePhase)), 8.0) * creaseLoad * 0.044;`,
+      normal = normalize(normal + creaseTangent * cos(creasePhase) * creaseLoad * 0.063);
+      diffuseColor.rgb *= 1.0 - pow(max(0.0, sin(creasePhase)), 8.0) * creaseLoad * 0.093;`,
     );
   };
-  material.customProgramCacheKey = () => "jersey-anatomical-crease-v6";
+  material.customProgramCacheKey = () => "jersey-anatomical-crease-v7";
 }
 
 /** Wet facial highlights modulate the existing physical lobe, not emission.

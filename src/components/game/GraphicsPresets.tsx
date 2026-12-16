@@ -1,4 +1,4 @@
-import { Check, Monitor, Sparkles, Gauge, Clapperboard } from "lucide-react";
+import { Check, Monitor, Sparkles, Gauge, Zap, Clapperboard } from "lucide-react";
 import {
   activeGraphicsPreset,
   GRAPHICS_PRESETS,
@@ -6,7 +6,7 @@ import {
 } from "@/game/graphics-presets";
 import { setVisual, useVisual } from "@/game/visual-settings";
 
-const ICONS = [Gauge, Monitor, Clapperboard, Sparkles];
+const ICONS = [Gauge, Monitor, Clapperboard, Zap, Sparkles];
 
 export function GraphicsPresets() {
   const visual = useVisual();
@@ -26,7 +26,7 @@ export function GraphicsPresets() {
         Aplique um conjunto de ajustes e refine os detalhes abaixo. A prévia dos atletas usa detalhe
         alto para comparação.
       </p>
-      <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
         {GRAPHICS_PRESETS.map((preset, index) => {
           const Icon = ICONS[index]!;
           const selected = active === preset.id;
