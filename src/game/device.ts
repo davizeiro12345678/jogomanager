@@ -76,7 +76,10 @@ export function detectQualityByGpu(): Promise<QualityLevel> {
     if (fallback === "baixa" && isCoarsePointer()) return fallback;
     try {
       const { getGPUTier } = await import("detect-gpu");
-      const tier = await getGPUTier({ failIfMajorPerformanceCaveat: false });
+      const tier = await getGPUTier({
+        failIfMajorPerformanceCaveat: false,
+        benchmarksURL: "/gpu-tables",
+      });
       if (tier.type === "BLOCKLISTED" || tier.tier <= 1) return "baixa";
       if (tier.tier === 2) return fallback === "baixa" ? "baixa" : "media";
       return fallback === "baixa" ? "media" : "alta";
