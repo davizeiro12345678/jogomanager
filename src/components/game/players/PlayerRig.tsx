@@ -233,10 +233,10 @@ export const PlayerRig = memo(function PlayerRig({
     };
   }, [gl, camera, scene, skin, archetypeKey, invalidate]);
 
-  // The small map establishes a stable material/cache identity. Paint 512²
+  // The small map establishes a stable material/cache identity. Paint 1024²
   // after the first render and swap maps in-place, not on dense-LOD changes.
   useEffect(() => {
-    if (!skin || portrait || quality !== "alta" || !denseGeometry) return;
+    if (!skin || portrait || quality !== "alta") return;
     let cancelled = false;
     let release: (() => void) | undefined;
     const replacements: { material: THREE.MeshStandardMaterial; previous: THREE.Texture | null }[] =

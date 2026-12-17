@@ -73,7 +73,7 @@ const MB = 1024 * 1024;
 /** Orçamento de textura de camisa por qualidade. */
 export function kitBudget(quality: "alta" | "media" | "baixa" = "media"): KitBudget {
   const stats = kitTextureStats();
-  const limitBytes = (quality === "alta" ? 16 : 8) * MB;
+  const limitBytes = (quality === "alta" ? 32 : 12) * MB;
   return { ...stats, limitBytes, overBudget: stats.bytes > limitBytes };
 }
 

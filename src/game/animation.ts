@@ -182,10 +182,10 @@ export const BASE_CLIPS = {
       legRPitch: -sin(c.t * 9) * 0.5,
       kneeL: -0.7,
       kneeR: -0.7,
-      armLRoll: 0.6,
-      armRRoll: -0.6,
-      elbowL: -0.8,
-      elbowR: -0.8,
+      armLRoll: 0.42,
+      armRRoll: -0.42,
+      elbowL: -0.65,
+      elbowR: -0.65,
       headPitch: 0.2,
     }),
   cut: (c) =>
@@ -196,8 +196,10 @@ export const BASE_CLIPS = {
       legLPitch: 0.6 * hit(c.u),
       kneeR: -1.1 * hit(c.u),
       ankleL: 0.3,
-      armLRoll: 0.7,
-      armRRoll: -0.35,
+      armLRoll: 0.44,
+      armRRoll: -0.28,
+      elbowL: -0.58,
+      elbowR: -0.52,
       headYaw: 0.3 * hit(c.u),
     }),
   stepover: (c) => {
@@ -210,8 +212,10 @@ export const BASE_CLIPS = {
       kneeL: -1.2,
       legRPitch: -0.1,
       kneeR: -0.35,
-      armLRoll: 0.7,
-      armRRoll: -0.7,
+      armLRoll: 0.42,
+      armRRoll: -0.42,
+      elbowL: -0.62,
+      elbowR: -0.62,
       headPitch: 0.24,
     });
   },
@@ -223,8 +227,10 @@ export const BASE_CLIPS = {
       legRPitch: 0.5 * hit(c.u, 0.3),
       legRRoll: -0.5 * sin(c.u * Math.PI * 2),
       kneeR: -1.3 * hit(c.u, 0.3),
-      armLRoll: 0.8,
-      armRRoll: -0.5,
+      armLRoll: 0.44,
+      armRRoll: -0.34,
+      elbowL: -0.6,
+      elbowR: -0.55,
       headPitch: 0.26,
     }),
   passShort: (c) =>
@@ -238,10 +244,10 @@ export const BASE_CLIPS = {
       ankleR: -0.3 * hit(c.u),
       legLPitch: 0.12,
       kneeL: -0.22,
-      armLPitch: -0.5 * hit(c.u),
-      armLRoll: 0.75,
-      armRRoll: -0.4,
-      elbowL: -0.6,
+      armLPitch: -0.32 * hit(c.u),
+      armLRoll: 0.38,
+      armRRoll: -0.28,
+      elbowL: -0.55,
       headPitch: 0.18,
     }),
   passLong: (c) =>
@@ -278,16 +284,18 @@ export const BASE_CLIPS = {
   trap: (c) =>
     pose({
       hipY: -0.05 * hit(c.u),
-      spine: 0.26,
-      headPitch: 0.4,
+      spine: 0.22,
+      headPitch: 0.34,
       legRPitch: 0.55 * hit(c.u),
       kneeR: -0.6,
       ankleR: 0.4 * hit(c.u),
       kneeL: -0.35,
-      armLRoll: 0.7,
-      armRRoll: -0.7,
-      elbowL: -0.8,
-      elbowR: -0.8,
+      armLPitch: -0.12,
+      armRPitch: -0.12,
+      armLRoll: 0.34,
+      armRRoll: -0.34,
+      elbowL: -0.55,
+      elbowR: -0.55,
     }),
 
   // ---- finalização (8)
@@ -1043,48 +1051,20 @@ export function selectClip(c: SelectCtx): ClipName {
   if (c.hasBall) {
     if (sp > 7.2) return "knockOn";
     if (sp > 5.4)
-      return pick<ClipName>(
-        ["dribbleFast", "dribbleSlalom", "oneTwoRun", "crossoverDribble"],
-        c,
-        2,
-      );
+      return pick<ClipName>(["dribbleFast", "dribbleSlalom", "crossoverDribble"], c, 3);
     if (sp > 2.4)
       return pick<ClipName>(
-        ["dribbleLight", "closeControl", "dribbleSlalom", "dragPush", "crossoverDribble"],
+        ["dribbleLight", "closeControl", "dribbleSlalom", "crossoverDribble"],
         c,
-        2,
+        3,
       );
-    if (sp > 1.2)
-      return pick<ClipName>(
-        ["closeControl", "shieldBall", "ballRollSole", "shieldTurnOut", "firstTouch"],
-        c,
-        2,
-      );
+    if (sp > 1.2) return pick<ClipName>(["closeControl", "dribbleLight", "ballRollSole"], c, 3);
+    // Keep stationary/slow ball possession grounded and realistic — never randomly
+    // spam showboat tricks (rabona, trivela, juggle, scoop, roulette) or raise arms overhead.
     return pick<ClipName>(
-      [
-        "feint",
-        "stepover",
-        "scissorsDouble",
-        "dragBack",
-        "cruyffTurn",
-        "heelFlick",
-        "rouletteSpin",
-        "elasticoOut",
-        "elasticoIn",
-        "stepOverSlow",
-        "bodyFeintLeft",
-        "bodyFeintRight",
-        "flipFlap",
-        "fakeShotStop",
-        "scoopLift",
-        "firstTouchAway",
-        "juggleKeepUp",
-        "cushion",
-        "rabona",
-        "trivela",
-      ],
+      ["closeControl", "ballRollSole", "firstTouch", "bodyFeintLeft", "bodyFeintRight"],
       c,
-      2,
+      3,
     );
   }
 
@@ -1094,7 +1074,7 @@ export function selectClip(c: SelectCtx): ClipName {
     if (c.stamina < 30)
       return pick<ClipName>(["catchBreathKnees", "handsOnHips", "tired", "missSighs"], c, 3);
     return pick<ClipName>(
-      ["idle", "breathe", "weightShift", "handsOnHips", "encourageTeammate", "checkShoulder"],
+      ["idle", "breathe", "weightShift", "handsOnHips", "checkShoulder"],
       c,
     );
   }
@@ -1126,7 +1106,7 @@ export function selectClip(c: SelectCtx): ClipName {
       : c.stamina < 35
         ? pick<ClipName>(["runTired", "runHeavy"], c, 3)
         : pick<ClipName>(
-            ["run", "curveRunLeft", "curveRunRight", "dummyRun", "runHeavy", "accelBurst"],
+            ["run", "curveRunLeft", "curveRunRight", "runHeavy", "accelBurst"],
             c,
             3,
           );

@@ -10,6 +10,12 @@ import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import type { MutableRefObject } from "react";
 import * as THREE from "three";
 import { softShadowTexture } from "./soft-shadow";
+import {
+  bootGrainNormal,
+  hairStrandNormal,
+  jerseyWeaveNormal,
+  shortsPanelNormal,
+} from "@/game/textures/fabric";
 import { locomotionSupport, refineAthleticMechanics } from "./player-athletic-mechanics";
 import {
   emptyPose,
@@ -93,6 +99,7 @@ const LIMB_BATCHES = [
 const ALL_BATCHES = [...BODY_BATCHES, ...LIMB_BATCHES] as const;
 type Batch = (typeof BODY_BATCHES)[number] | (typeof LIMB_BATCHES)[number];
 const BODY_BATCH_SET = new Set<Batch>(BODY_BATCHES);
+const HAIR_BATCH_SET = new Set<Batch>(LOW_HAIR_FAMILIES);
 const SKIN_BATCH_SET = new Set<Batch>([
   "head",
   "neck",
@@ -231,6 +238,7 @@ export function LowPlayers({
   );
   useEffect(() => () => prints?.texture.dispose(), [prints]);
   const materials = useMemo(() => {
+    const useMaps = !simplified && webgl2;
     const shadow = new THREE.MeshBasicMaterial({
       map: shadowTexture,
       color: "#030704",
@@ -240,39 +248,62 @@ export function LowPlayers({
     });
     const torso = new THREE.MeshStandardMaterial({
       color: "white",
-      roughness: 0.85,
-      envMapIntensity: 0.55,
+      roughness: 0.84,
+      envMapIntensity: 0.58,
+      ...(useMaps
+        ? { normalMap: jerseyWeaveNormal(), normalScale: new THREE.Vector2(0.28, 0.28) }
+        : {}),
     });
     if (webgl2) applyLowKitShader(torso, 0, prints?.texture);
     const boots = new THREE.MeshStandardMaterial({
       color: "white",
-      roughness: 0.38,
-      envMapIntensity: 0.65,
+      vertexColors: true,
+      roughness: 0.36,
+      metalness: 0.06,
+      envMapIntensity: 0.7,
+      ...(useMaps
+        ? { normalMap: bootGrainNormal(), normalScale: new THREE.Vector2(0.26, 0.26) }
+        : {}),
     });
     const skin = new THREE.MeshStandardMaterial({
       color: "white",
-      roughness: 0.86,
-      envMapIntensity: 0.46,
+      vertexColors: true,
+      roughness: 0.84,
+      envMapIntensity: 0.48,
     });
     skin.onBeforeCompile = (shader) => {
       shader.fragmentShader = shader.fragmentShader.replace(
         "#include <lights_fragment_end>",
         `#include <lights_fragment_end>
-        // Broad wrapped bounce, tinted by the existing instance skin colour.
-        float skinGrazing = pow(max(0.0, 1.0 - abs(dot(normal, normalize(vViewPosition)))), 3.0);
+        // Warm wrapped subsurface bounce across the terminator + grazing skin scatter.
+        float skinGrazing = pow(max(0.0, 1.0 - abs(dot(normal, normalize(vViewPosition)))), 2.6);
         float skinBounce = dot(reflectedLight.indirectDiffuse, vec3(0.333));
-        reflectedLight.indirectDiffuse += diffuseColor.rgb * vec3(1.0, 0.39, 0.2)
-          * skinGrazing * min(0.065, 0.018 + skinBounce * 0.12);`,
+        reflectedLight.indirectDiffuse += diffuseColor.rgb * vec3(1.0, 0.42, 0.24)
+          * skinGrazing * min(0.085, 0.022 + skinBounce * 0.14);`,
       );
     };
-    skin.customProgramCacheKey = () => "low-skin-broadcast-v6";
+    skin.customProgramCacheKey = () => "low-skin-broadcast-v7";
     const cloth = new THREE.MeshStandardMaterial({
       color: "white",
+      vertexColors: true,
       roughness: 0.88,
       envMapIntensity: 0.52,
+      ...(useMaps
+        ? { normalMap: shortsPanelNormal(), normalScale: new THREE.Vector2(0.22, 0.22) }
+        : {}),
     });
-    return { shadow, torso, boots, skin, cloth };
-  }, [shadowTexture, webgl2, prints]);
+    const hair = new THREE.MeshStandardMaterial({
+      color: "white",
+      vertexColors: true,
+      roughness: 0.92,
+      metalness: 0,
+      envMapIntensity: 0.18,
+      ...(useMaps
+        ? { normalMap: hairStrandNormal(), normalScale: new THREE.Vector2(0.14, 0.22) }
+        : {}),
+    });
+    return { shadow, torso, boots, skin, cloth, hair };
+  }, [shadowTexture, webgl2, simplified, prints]);
   const kitSource = useMemo(() => new Float32Array(MAX_PLAYERS * 4), []);
   const kitAttribute = useMemo(() => {
     const attribute = new THREE.InstancedBufferAttribute(new Float32Array(MAX_PLAYERS * 4), 4);
@@ -907,9 +938,11 @@ export function LowPlayers({
               ? materials.torso
               : name === "boots"
                 ? materials.boots
-                : SKIN_BATCH_SET.has(name)
-                  ? materials.skin
-                  : materials.cloth;
+                : HAIR_BATCH_SET.has(name)
+                  ? materials.hair
+                  : SKIN_BATCH_SET.has(name)
+                    ? materials.skin
+                    : materials.cloth;
         const maxCount =
           name === "shadow" || !BODY_BATCH_SET.has(name) ? MAX_PLAYERS * 2 : MAX_PLAYERS;
         return (

@@ -160,9 +160,10 @@ export function gaitPoseAt(
     // Dribbling leaves one arm open to protect space, while the opposite arm
     // follows the gait. Pelvis and torso counter-rotate independently.
     if (direction.hasBall) {
-      out.armLRoll += 0.13 * active;
-      out.armRPitch *= 0.78;
-      out.elbowL -= 0.14 * active;
+      out.armLRoll += 0.06 * active;
+      out.armRRoll -= 0.04 * active;
+      out.armRPitch *= 0.84;
+      out.elbowL -= 0.08 * active;
     }
   }
   return {

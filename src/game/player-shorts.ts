@@ -42,13 +42,15 @@ export function footballShorts(
       const right = i > radial;
       const phase = ((right ? i - radial : i) / radial) * Math.PI * 2;
       const sign = right ? -1 : 1;
-      // Keep room over the seat without the inflated mid-pelvis bulge that
-      // made the front silhouette read as two cylindrical balloons. The
-      // branch and opening still use the seated quadriceps coverage envelope.
-      const xWaist = sign * Math.sin(phase / 2) * p.hipW * (0.62 + Math.sin(t * Math.PI) * 0.024);
-      const zWaist = sign * Math.cos(phase / 2) * p.chestD * (0.87 + Math.sin(t * Math.PI) * 0.032);
+      // Keep room over the seat with natural posterior gluteal curvature and
+      // cleaner anterior hip drape instead of a flat cardboard pelvis silhouette.
+      const cosHalf = sign * Math.cos(phase / 2);
+      const gluteCurve = Math.max(0, -cosHalf) * Math.sin(t * Math.PI) * p.chestD * 0.14;
+      const xWaist = sign * Math.sin(phase / 2) * p.hipW * (0.618 + Math.sin(t * Math.PI) * 0.01);
+      const zWaist =
+        cosHalf * p.chestD * (0.87 + Math.sin(t * Math.PI) * 0.012) - gluteCurve;
       const xLeg = sign * crotchRadius * (1 - Math.cos(phase));
-      const zLeg = sign * Math.sin(phase) * (p.legR * 1.34 + 0.007);
+      const zLeg = sign * Math.sin(phase) * (p.legR * 1.34 + 0.007) - gluteCurve * 0.4;
       append(
         xWaist + (xLeg - xWaist) * split,
         top + (crotch - top) * t,
@@ -132,9 +134,9 @@ export function footballShorts(
   const attributes = geometry.getAttribute("uv");
   for (let i = 0; i < attributes.count; i++) {
     const v = attributes.getY(i);
-    const waistband = Math.exp(-(((v - 0.965) / 0.027) ** 2)) * 0.13;
-    const hemShade = Math.exp(-(((v - 0.015) / 0.025) ** 2)) * 0.12;
-    const panel = Math.exp(-((Math.cos(attributes.getX(i) * Math.PI * 4) / 0.07) ** 2)) * 0.055;
+    const waistband = Math.exp(-(((v - 0.96) / 0.028) ** 2)) * 0.1;
+    const hemShade = Math.exp(-(((v - 0.015) / 0.025) ** 2)) * 0.11;
+    const panel = Math.exp(-((Math.cos(attributes.getX(i) * Math.PI * 4) / 0.08) ** 2)) * 0.028;
     color.set(
       [
         1 - waistband - hemShade - panel,

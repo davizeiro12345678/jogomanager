@@ -152,11 +152,11 @@ export function refineFootballAction(
     // The support-side arm counterbalances the striking leg below shoulder
     // height. Mirror this too: the catalog's right-foot swing lifted one
     // fist overhead even when the athlete struck with the left foot.
-    pose.armLPitch = envelope * (left ? 0.38 : -0.54);
-    pose.armRPitch = envelope * (left ? -0.54 : 0.38);
-    pose.armLRoll = 0.18 + envelope * (left ? 0.32 : 0.68);
-    pose.armRRoll = -0.18 - envelope * (left ? 0.68 : 0.32);
-    pose.elbowL = -0.45 - envelope * 0.32;
+    pose.armLPitch = envelope * (left ? 0.28 : -0.42);
+    pose.armRPitch = envelope * (left ? -0.42 : 0.28);
+    pose.armLRoll = 0.16 + envelope * (left ? 0.22 : 0.38);
+    pose.armRRoll = -0.16 - envelope * (left ? 0.38 : 0.22);
+    pose.elbowL = -0.48 - envelope * 0.28;
     pose.elbowR = pose.elbowL;
   } else if (action === "header" || action === "headClear") {
     const load = Math.sin(Math.PI * smooth(u / 0.25));
@@ -201,9 +201,9 @@ export function refineFootballAction(
     pose.hipYaw = (leftFoot ? -1 : 1) * sway * (action === "cut" ? 0.36 : 0.18);
     pose.hipRoll = (leftFoot ? -1 : 1) * sway * 0.1;
     pose.spine = envelope * 0.16;
-    pose.armLRoll = 0.16 + envelope * 0.42;
+    pose.armLRoll = 0.16 + envelope * 0.24;
     pose.armRRoll = -pose.armLRoll;
-    pose.elbowL = pose.elbowR = -0.35 - envelope * 0.5;
+    pose.elbowL = pose.elbowR = -0.45 - envelope * 0.28;
   } else if (action === "slide") {
     const extension = smooth(u / contact) * (1 - smooth((u - 0.7) / 0.3));
     const lead = leftFoot ? -1 : 1;
@@ -242,8 +242,11 @@ export function refineFootballAction(
     pose.ankleR = leftFoot ? support.ankle : active.ankle;
     pose.hipY = -drop;
     pose.spine = 0.08 + envelope * 0.13;
-    pose.armLRoll = 0.2 + envelope * 0.4;
+    pose.armLPitch = -0.1 * envelope;
+    pose.armRPitch = -0.1 * envelope;
+    pose.armLRoll = 0.16 + envelope * 0.24;
     pose.armRRoll = -pose.armLRoll;
+    pose.elbowL = pose.elbowR = -0.48 - envelope * 0.18;
     pose.headPitch = 0.15 * envelope;
   } else if (action === "duel" || action === "block") {
     pose.hipY -= envelope * 0.065;

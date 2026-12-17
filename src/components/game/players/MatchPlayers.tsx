@@ -2,7 +2,7 @@ import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import type { CameraMode } from "@/game/camera-modes";
-import { allocateHeroes } from "@/game/draw-budget";
+import { allocateHeroes, HERO_MESH_COST, MATCH_HERO_MESH_COST } from "@/game/draw-budget";
 import { denseMatchRig, legacyMatchRigRequested } from "@/game/match-rig-detail";
 import { createNonHeroDrawCounter } from "@/game/scene-census";
 import { HeroSelectionBuffer, stageHeroMembership, heroPriorityScore } from "@/game/hero-selection";
@@ -164,7 +164,10 @@ export function MatchPlayers({
           const otherDraws = countNonHeroDraws(scene, shadowsActive);
           // A detailed rig is optional; its athlete remains in LowPlayers when
           // there is no room. A forced minimum defeated the measured ceiling.
-          const wanted = allocateHeroes(maxDraws, otherDraws, base).count;
+          // Alta/Cinema match rigs do not cast shadow-map passes (MATCH_HERO_MESH_COST);
+          // Media retains the conservative HERO_MESH_COST for mobile headroom.
+          const heroCost = quality === "alta" ? MATCH_HERO_MESH_COST : HERO_MESH_COST;
+          const wanted = allocateHeroes(maxDraws, otherDraws, base, 0, heroCost).count;
           if (wanted < heroLimit) {
             headroom.current = 0;
             setHeroLimit(wanted);
@@ -259,7 +262,9 @@ export function MatchPlayers({
       const desired: string[] = [];
       for (let index = 0; index < selection.count; index += 1)
         desired.push(sim.players[selection.indices[index]!]!.id);
-      const staged = stageHeroMembership(near, desired);
+      const maxAdds =
+        replay || (!highRefresh && (mode === "player" || mode === "director")) ? 2 : 1;
+      const staged = stageHeroMembership(near, desired, maxAdds);
       setNear(staged);
       for (const id of staged) {
         if (!near.has(id)) {
@@ -305,7 +310,7 @@ export function MatchPlayers({
         goalPulse={goalPulse}
         goalFocus={goalFocus}
         excluded={DetailedRig ? excluded : NO_DETAILED_RIGS}
-        simplified
+        simplified={quality === "baixa"}
         lightPosition={lightPosition}
         webgl2={webgl2}
       />

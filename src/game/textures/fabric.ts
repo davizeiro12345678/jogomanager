@@ -136,7 +136,7 @@ function makeDataTexture(
 }
 
 export function hairFiberColor(color: string): THREE.DataTexture {
-  return makeDataTexture(`hair-color:${color}`, 128, 1, THREE.SRGBColorSpace, (data, size) => {
+  return makeDataTexture(`hair-color:${color}`, 256, 1, THREE.SRGBColorSpace, (data, size) => {
     const rgb = { r: 1, g: 1, b: 1 };
     new THREE.Color(color).getRGB(rgb, THREE.SRGBColorSpace);
     const br = rgb.r * 255;
@@ -145,25 +145,30 @@ export function hairFiberColor(color: string): THREE.DataTexture {
     const tau = (Math.PI * 2) / size;
     for (let y = 0; y < size; y++) {
       const v = y / (size - 1);
-      // Deeper tone at the roots with subtle lift toward the tips/crown.
-      const rootToTip = 0.83 + 0.17 * THREE.MathUtils.smoothstep(v, 0.0, 0.72);
-      const crownEnv = Math.exp(-(((v - 0.7) / 0.14) ** 2));
-      const baseWave = Math.sin(y * tau * 2);
+      // Deeper tone at the roots with natural sheen lift toward the crown/tips.
+      const rootToTip = 0.78 + 0.24 * THREE.MathUtils.smoothstep(v, 0.0, 0.74);
+      const crownEnv = Math.exp(-(((v - 0.68) / 0.16) ** 2));
+      const secondaryEnv = Math.exp(-(((v - 0.36) / 0.14) ** 2));
+      const baseWave = Math.sin(y * tau * 2.5);
       for (let x = 0; x < size; x++) {
-        const wave = baseWave + Math.sin(x * tau * 3) * 0.35;
-        // Clumped strand locks + fine individual hair fibers.
-        const clump = Math.sin(x * tau * 11 + wave * 0.85) * 0.085;
-        const strand = Math.sin(x * tau * 38 + wave * 1.4) * 0.075;
-        const fine = Math.cos(x * tau * 73 - y * tau * 2) * 0.035;
-        // Subtle horizontal crown highlight modulation broken up by locks.
-        const crownSheen = crownEnv * (0.045 + 0.045 * (0.5 + 0.5 * Math.sin(x * tau * 19 + wave)));
-        const delta = clump + strand + fine;
+        const wave = baseWave + Math.sin(x * tau * 3) * 0.42 + Math.cos(x * tau * 7 - y * tau) * 0.18;
+        // Bundled macro hair locks + medium clumps + fine individual fibers.
+        const macroLock = Math.sin(x * tau * 14 + wave * 0.9) * 0.11;
+        const clump = Math.sin(x * tau * 31 + wave * 1.3) * 0.09;
+        const strand = Math.sin(x * tau * 68 + wave * 1.8) * 0.065;
+        const fine = Math.cos(x * tau * 127 - y * tau * 3) * 0.035;
+        // Subtle crown highlight modulation broken up by individual hair locks.
+        const lockMask = 0.5 + 0.5 * Math.sin(x * tau * 23 + wave * 1.1);
+        const crownSheen =
+          crownEnv * (0.06 + 0.08 * lockMask) + secondaryEnv * (0.025 + 0.035 * (1 - lockMask));
+        const delta = macroLock + clump + strand + fine;
         const gain = rootToTip * (1 + delta) + crownSheen;
-        const lift = delta + crownSheen > 0 ? 4 : 0;
+        // Warm/cool micro-lift prevents jet-black hair from crushing into a flat silhouette.
+        const lift = Math.max(0, delta * 0.8 + crownSheen) * 14;
         const i = (y * size + x) * 4;
-        data[i] = Math.max(0, Math.min(255, Math.round(br * gain + lift)));
-        data[i + 1] = Math.max(0, Math.min(255, Math.round(bg * gain + lift * 0.8)));
-        data[i + 2] = Math.max(0, Math.min(255, Math.round(bb * (gain - crownSheen * 0.15))));
+        data[i] = Math.max(0, Math.min(255, Math.round(br * gain + lift * 1.05)));
+        data[i + 1] = Math.max(0, Math.min(255, Math.round(bg * gain + lift * 0.92)));
+        data[i + 2] = Math.max(0, Math.min(255, Math.round(bb * gain + lift * 0.78)));
         data[i + 3] = 255;
       }
     }
@@ -171,13 +176,18 @@ export function hairFiberColor(color: string): THREE.DataTexture {
 }
 
 export function hairlineMask(): THREE.DataTexture {
-  const texture = makeDataTexture("hairline-mask", 128, 1, THREE.NoColorSpace, (data, size) => {
+  const texture = makeDataTexture("hairline-mask", 256, 1, THREE.NoColorSpace, (data, size) => {
+    const tau = (Math.PI * 2) / size;
     for (let y = 0; y < size; y++) {
       // DataTexture has flipY=false: y=0 maps to UV v=0 (hairline edge).
       const v = y / (size - 1);
       for (let x = 0; x < size; x++) {
-        const edge = 0.012 + 0.006 * (0.5 + 0.5 * Math.sin(x * 1.1));
-        const a = Math.round(THREE.MathUtils.smoothstep(v, edge, edge + 0.055) * 255);
+        // Multi-frequency organic baby-hair breakup along the hairline.
+        const macro = 0.008 * (0.5 + 0.5 * Math.sin(x * tau * 17));
+        const wisps = 0.011 * (0.5 + 0.5 * Math.sin(x * tau * 53 + Math.sin(x * tau * 9) * 1.6));
+        const micro = 0.006 * (0.5 + 0.5 * Math.cos(x * tau * 119));
+        const edge = 0.006 + macro + wisps + micro;
+        const a = Math.round(THREE.MathUtils.smoothstep(v, edge, edge + 0.058) * 255);
         const i = (y * size + x) * 4;
         data[i] = data[i + 1] = data[i + 2] = a;
         data[i + 3] = 255;
@@ -191,11 +201,11 @@ export function hairlineMask(): THREE.DataTexture {
 export function beardFiberMask(stubble = false): THREE.DataTexture {
   return makeDataTexture(
     `beard-fiber-mask:${stubble}`,
-    128,
+    256,
     1,
     THREE.NoColorSpace,
     (data, size) => {
-      const base = stubble ? 48 : 185;
+      const base = stubble ? 28 : 148;
       for (let i = 0; i < data.length; i += 4) {
         data[i] = data[i + 1] = data[i + 2] = base;
         data[i + 3] = 255;
@@ -205,27 +215,33 @@ export function beardFiberMask(stubble = false): THREE.DataTexture {
         state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
         return state / 4294967296;
       };
-      const whiskerCount = stubble ? 1400 : 2000;
+      // Directional downward-sweeping whisker strokes replace speckled noise dots.
+      const whiskerCount = stubble ? 4800 : 7600;
       for (let w = 0; w < whiskerCount; w++) {
         const x0 = Math.floor(random() * size);
         const y0 = Math.floor(random() * size);
-        const len = stubble ? 1 : 2 + Math.floor(random() * 2);
-        const dx = random() < 0.35 ? (random() < 0.5 ? -1 : 1) : 0;
-        const grey = Math.round(180 + random() * 75);
+        const len = stubble ? 2 + Math.floor(random() * 2) : 4 + Math.floor(random() * 5);
+        const drift = (random() - 0.5) * 0.55;
+        const grey = Math.round((stubble ? 150 : 195) + random() * 60);
         for (let step = 0; step < len; step++) {
-          const px = (x0 + (step > 0 ? dx : 0) + size) % size;
+          const px = (x0 + Math.round(step * drift) + size) % size;
           const py = Math.min(size - 1, y0 + step);
           const idx = (py * size + px) * 4;
-          data[idx] = data[idx + 1] = data[idx + 2] = grey;
+          const taper = 1 - (step / len) * 0.22;
+          const val = Math.max(data[idx]!, Math.round(grey * taper));
+          data[idx] = data[idx + 1] = data[idx + 2] = val;
         }
       }
+      const tau = (Math.PI * 2) / size;
       for (let y = 0; y < size; y++) {
         const v = y / (size - 1);
         for (let x = 0; x < size; x++) {
-          const edge = 0.008 + 0.012 * (0.5 + 0.5 * Math.sin(x * 2 * 1.7));
-          const fade =
-            THREE.MathUtils.smoothstep(v, edge, 0.12) *
-            (1 - THREE.MathUtils.smoothstep(v, 0.89, 1 - edge));
+          const organic =
+            0.014 * (0.5 + 0.5 * Math.sin(x * tau * 19 + Math.cos(x * tau * 7))) +
+            0.008 * (0.5 + 0.5 * Math.sin(x * tau * 47));
+          const lowerFade = THREE.MathUtils.smoothstep(v, 0.015 + organic, 0.16);
+          const upperFade = 1 - THREE.MathUtils.smoothstep(v, 0.78 - organic, 0.985 - organic * 0.5);
+          const fade = lowerFade * upperFade;
           const i = (y * size + x) * 4;
           const shaded = Math.round(data[i]! * fade);
           data[i] = data[i + 1] = data[i + 2] = shaded;
@@ -236,7 +252,7 @@ export function beardFiberMask(stubble = false): THREE.DataTexture {
 }
 
 export function beardFiberColor(color: string): THREE.DataTexture {
-  return makeDataTexture(`beard-color:${color}`, 128, 1, THREE.SRGBColorSpace, (data, size) => {
+  return makeDataTexture(`beard-color:${color}`, 256, 1, THREE.SRGBColorSpace, (data, size) => {
     const rgb = { r: 1, g: 1, b: 1 };
     new THREE.Color(color).getRGB(rgb, THREE.SRGBColorSpace);
     const br = Math.round(rgb.r * 255);
@@ -253,57 +269,93 @@ export function beardFiberColor(color: string): THREE.DataTexture {
       state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
       return state / 4294967296;
     };
-    for (let w = 0; w < 1600; w++) {
+    for (let w = 0; w < 6400; w++) {
       const x0 = Math.floor(random() * size);
       const y0 = Math.floor(random() * size);
-      const len = 2 + Math.floor(random() * 2);
+      const len = 3 + Math.floor(random() * 5);
+      const drift = (random() - 0.5) * 0.45;
       const highlight = w % 3 === 0;
       for (let step = 0; step < len; step++) {
-        const px = x0;
+        const px = (x0 + Math.round(step * drift) + size) % size;
         const py = Math.min(size - 1, y0 + step);
         const idx = (py * size + px) * 4;
+        const tipLift = (step / len) * 0.08;
         if (highlight) {
-          data[idx] = Math.round(br * 0.87 + 240 * 0.13);
-          data[idx + 1] = Math.round(bg * 0.87 + 218 * 0.13);
-          data[idx + 2] = Math.round(bb * 0.87 + 191 * 0.13);
+          data[idx] = Math.min(255, Math.round(br * (0.88 + tipLift) + 232 * 0.14));
+          data[idx + 1] = Math.min(255, Math.round(bg * (0.88 + tipLift) + 210 * 0.14));
+          data[idx + 2] = Math.min(255, Math.round(bb * (0.88 + tipLift) + 184 * 0.14));
         } else {
-          data[idx] = Math.round(br * 0.78 + 3 * 0.22);
-          data[idx + 1] = Math.round(bg * 0.78 + 5 * 0.22);
-          data[idx + 2] = Math.round(bb * 0.78 + 4 * 0.22);
+          data[idx] = Math.round(br * 0.76 + 6 * 0.24);
+          data[idx + 1] = Math.round(bg * 0.76 + 5 * 0.24);
+          data[idx + 2] = Math.round(bb * 0.76 + 4 * 0.24);
         }
       }
     }
   });
 }
 
-/** A shared radial iris atlas, with a dark limbal edge and fine fibres. */
+/** A shared radial iris atlas with feathered limbal ring, layered stroma
+ * fibres, warm collarette heterochromia and subtle upper-lid cast shadow. */
 export function irisColor(color: string): THREE.CanvasTexture | null {
-  const texture = make(`iris-color:${color}`, 128, 1, (ctx, size) => {
-    ctx.fillStyle = color;
+  const texture = make(`iris-color:${color}`, 256, 1, (ctx, size) => {
+    const cx = size / 2;
+    const cy = size / 2;
+    const maxR = size * 0.5;
+    // Deep rich base radial gradient (darker outer edge, brighter mid-stroma).
+    const baseGrad = ctx.createRadialGradient(cx, cy, size * 0.12, cx, cy, maxR);
+    baseGrad.addColorStop(0, "#14100d");
+    baseGrad.addColorStop(0.28, color);
+    baseGrad.addColorStop(0.76, color);
+    baseGrad.addColorStop(1, "#090b0c");
+    ctx.fillStyle = baseGrad;
     ctx.fillRect(0, 0, size, size);
-    for (let i = 0; i < 240; i++) {
-      const angle = (i * Math.PI * 2) / 240;
-      const inner = size * (0.17 + 0.04 * Math.sin(i * 1.9));
-      const outer = size * (0.47 + 0.025 * Math.sin(i * 2.7));
-      ctx.strokeStyle = i % 3 === 0 ? "rgba(230,222,176,0.25)" : "rgba(16,21,16,0.36)";
-      ctx.lineWidth = 0.6;
+
+    // Multi-layered radial iris stroma fibres (deep crypts + bright radial threads).
+    for (let i = 0; i < 360; i++) {
+      const angle = (i * Math.PI * 2) / 360;
+      const jitter = Math.sin(i * 3.7) * 0.025 + Math.cos(i * 7.1) * 0.015;
+      const inner = size * (0.14 + 0.035 * Math.sin(i * 2.3));
+      const outer = size * (0.45 + 0.028 * Math.sin(i * 3.1));
+      const bright = i % 4 === 0;
+      const warm = i % 9 === 0;
+      ctx.strokeStyle = warm
+        ? "rgba(235,196,120,0.34)"
+        : bright
+          ? "rgba(236,232,204,0.28)"
+          : "rgba(10,14,14,0.38)";
+      ctx.lineWidth = bright ? 1.1 : 0.85;
       ctx.beginPath();
-      ctx.moveTo(size / 2 + Math.cos(angle) * inner, size / 2 + Math.sin(angle) * inner);
-      ctx.lineTo(size / 2 + Math.cos(angle) * outer, size / 2 + Math.sin(angle) * outer);
+      ctx.moveTo(cx + Math.cos(angle) * inner, cy + Math.sin(angle) * inner);
+      ctx.lineTo(
+        cx + Math.cos(angle + jitter * 0.35) * outer,
+        cy + Math.sin(angle + jitter * 0.35) * outer,
+      );
       ctx.stroke();
     }
-    const shade = ctx.createRadialGradient(
-      size / 2,
-      size / 2,
-      size * 0.32,
-      size / 2,
-      size / 2,
-      size * 0.5,
-    );
-    shade.addColorStop(0, "rgba(0,0,0,0)");
-    shade.addColorStop(1, "rgba(6,12,10,0.65)");
-    ctx.fillStyle = shade;
+
+    // Warm central collarette ring around the pupil (lifelike heterochromia).
+    const collarette = ctx.createRadialGradient(cx, cy, size * 0.15, cx, cy, size * 0.28);
+    collarette.addColorStop(0, "rgba(180,128,58,0.0)");
+    collarette.addColorStop(0.45, "rgba(195,142,66,0.32)");
+    collarette.addColorStop(1, "rgba(180,128,58,0.0)");
+    ctx.fillStyle = collarette;
     ctx.fillRect(0, 0, size, size);
+
+    // Crisp feathered dark limbal ring around outer iris perimeter.
+    const limbal = ctx.createRadialGradient(cx, cy, size * 0.34, cx, cy, maxR);
+    limbal.addColorStop(0, "rgba(0,0,0,0)");
+    limbal.addColorStop(0.65, "rgba(8,10,12,0.38)");
+    limbal.addColorStop(1, "rgba(4,6,8,0.82)");
+    ctx.fillStyle = limbal;
+    ctx.fillRect(0, 0, size, size);
+
+    // Subtle upper-eyelid ambient shadow baked across the top 28% of the iris.
+    const lidShadow = ctx.createLinearGradient(0, 0, 0, size * 0.42);
+    lidShadow.addColorStop(0, "rgba(6,8,10,0.52)");
+    lidShadow.addColorStop(0.55, "rgba(6,8,10,0.20)");
+    lidShadow.addColorStop(1, "rgba(6,8,10,0)");
+    ctx.fillStyle = lidShadow;
+    ctx.fillRect(0, 0, size, size * 0.44);
   });
   if (texture) texture.colorSpace = THREE.SRGBColorSpace;
   return texture;
@@ -338,20 +390,22 @@ function heightFieldToNormal(
   }
 }
 
-/** Fine directional fibre grooves, available even before HD assets load. */
+/** Fine directional fibre grooves + bundled hair locks, available even before HD assets load. */
 export function hairStrandNormal(): THREE.DataTexture {
-  return makeDataTexture("hair-strands", 128, 2, THREE.NoColorSpace, (data, size) => {
+  return makeDataTexture("hair-strands", 256, 2, THREE.NoColorSpace, (data, size) => {
     const h = new Float32Array(size * size);
     const tau = (Math.PI * 2) / size;
     for (let y = 0; y < size; y++) {
-      const sw = Math.sin(y * tau) * 0.45;
-      const yPhase = y * tau;
+      const sw = Math.sin(y * tau * 2) * 0.55;
+      const yPhase = y * tau * 2;
       for (let x = 0; x < size; x++) {
-        const groove = Math.sin(x * tau * 43 + sw) * 0.42 + Math.sin(x * tau * 80 + yPhase) * 0.12;
-        h[y * size + x] = 0.5 + groove * 0.125;
+        const macroBundle = Math.sin(x * tau * 14 + sw * 0.8) * 0.36;
+        const midClump = Math.sin(x * tau * 37 + sw * 1.3) * 0.34;
+        const fineStrand = Math.sin(x * tau * 89 + yPhase) * 0.16;
+        h[y * size + x] = 0.5 + (macroBundle + midClump + fineStrand) * 0.16;
       }
     }
-    heightFieldToNormal(h, data, size, 0.85);
+    heightFieldToNormal(h, data, size, 1.35);
   });
 }
 
@@ -419,10 +473,20 @@ export function sockRibNormal(): THREE.DataTexture {
   });
 }
 
-/** poros e microrrelevo da pele */
+/** poros e microrrelevo orgânico da pele em 256² */
 export function skinPoreNormal(): THREE.DataTexture {
-  return makeDataTexture("skin-pore", 128, 6, THREE.NoColorSpace, (data, size) => {
+  return makeDataTexture("skin-pore", 256, 6, THREE.NoColorSpace, (data, size) => {
     const h = new Float32Array(size * size).fill(0.5);
+    const tau = (Math.PI * 2) / size;
+    // Subtle organic criss-cross skin micro-grain underneath pores.
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        const grain =
+          Math.sin((x + y * 0.7) * tau * 19) * 0.025 +
+          Math.cos((x * 0.8 - y) * tau * 23) * 0.022;
+        h[y * size + x] = 0.5 + grain;
+      }
+    }
     let s = 1234567;
     const rnd = () => {
       s ^= s << 13;
@@ -433,10 +497,10 @@ export function skinPoreNormal(): THREE.DataTexture {
       return s / 4294967296;
     };
     const mask = size - 1;
-    for (let i = 0; i < 1400; i++) {
+    for (let i = 0; i < 4200; i++) {
       const x = Math.floor(rnd() * size);
       const y = Math.floor(rnd() * size);
-      const delta = rnd() < 0.6 ? -0.18 : 0.15;
+      const delta = rnd() < 0.62 ? -0.17 : 0.12;
       h[y * size + x] = Math.max(0, Math.min(1, h[y * size + x]! + delta));
       h[y * size + ((x + 1) & mask)] = Math.max(
         0,
@@ -446,8 +510,12 @@ export function skinPoreNormal(): THREE.DataTexture {
         0,
         Math.min(1, h[((y + 1) & mask) * size + x]! + delta * 0.45),
       );
+      h[((y + 1) & mask) * size + ((x + 1) & mask)] = Math.max(
+        0,
+        Math.min(1, h[((y + 1) & mask) * size + ((x + 1) & mask)]! + delta * 0.2),
+      );
     }
-    heightFieldToNormal(h, data, size, 1.1);
+    heightFieldToNormal(h, data, size, 1.25);
   });
 }
 

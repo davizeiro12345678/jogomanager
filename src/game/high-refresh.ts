@@ -15,12 +15,10 @@ export function matchPixelRatio(width: number, height: number, dpr: number, scal
   return cap * Math.max(0.8, Math.min(1, scale));
 }
 
-export function highRefreshBudget({
-  cpuPressure: stage,
-  scale3d,
-  particlesScale,
-  shadows,
-}: Performance120State, camera?: CameraMode): RuntimeSceneBudget {
+export function highRefreshBudget(
+  { cpuPressure: stage, scale3d, particlesScale, shadows }: Performance120State,
+  camera?: CameraMode,
+): RuntimeSceneBudget {
   const b = resolveRuntimeSceneBudget("alta", stage, false);
   return {
     ...b,
@@ -33,9 +31,17 @@ export function highRefreshBudget({
     shadows,
     // Reserve a pair for the close duel. MatchPlayers still tests projected
     // size, visibility and actual draw headroom before promoting either rig.
-    heroPlayers: camera === "player" ? 2
-      : camera === "cinematic" || camera === "sideline" || camera === "goal" ||
-        camera === "behind" || camera === "rail" || camera === "director" ? 1 : 0,
+    heroPlayers:
+      camera === "player"
+        ? 2
+        : camera === "cinematic" ||
+            camera === "sideline" ||
+            camera === "goal" ||
+            camera === "behind" ||
+            camera === "rail" ||
+            camera === "director"
+          ? 1
+          : 0,
     replayHeroPlayers: Math.min(4, b.replayHeroPlayers),
     weatherDensity: b.weatherDensity * particlesScale * 0.8,
     crowdInstances: Math.round(b.crowdInstances * (stage ? 0.62 : 0.78)),

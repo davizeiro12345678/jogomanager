@@ -27,6 +27,10 @@ import { GRAPHICS_PROFILES, type GraphicsTier } from "./contracts/graphics-profi
 // including core shadow passes. Keep the allocator conservative for that case.
 export const HERO_MESH_COST = 35;
 
+/** Measured non-shadow draw cost per articulated hero rig in live match views
+ * (`PlayerRig` disables per-player shadow-map casting outside portraits). */
+export const MATCH_HERO_MESH_COST = 18;
+
 /** Margem de segurança: não encosta no teto do tier. */
 export const BUDGET_HEADROOM = 0.95;
 
