@@ -235,10 +235,13 @@ function shirtConstruction(ctx: CanvasRenderingContext2D, size: number, hero: bo
   ctx.restore();
 }
 
-/** Brasão simples do clube: escudo com faixa diagonal e estrela. */
+/** Brasão bordado do clube: escudo com relevo, faixa diagonal e estrela. */
 function drawCrest(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number, kit: Kit) {
   ctx.save();
   ctx.translate(cx, cy);
+  ctx.shadowColor = "rgba(0,0,0,0.42)";
+  ctx.shadowBlur = r * 0.28;
+  ctx.shadowOffsetY = r * 0.12;
   ctx.beginPath();
   ctx.moveTo(-r, -r * 1.05);
   ctx.lineTo(r, -r * 1.05);
@@ -248,8 +251,12 @@ function drawCrest(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: num
   ctx.closePath();
   ctx.fillStyle = shade(kit.detail, 0.9);
   ctx.fill();
-  ctx.lineWidth = r * 0.16;
-  ctx.strokeStyle = "rgba(0,0,0,0.45)";
+  ctx.shadowColor = "transparent";
+  ctx.lineWidth = r * 0.2;
+  ctx.strokeStyle = "rgba(0,0,0,0.62)";
+  ctx.stroke();
+  ctx.lineWidth = r * 0.08;
+  ctx.strokeStyle = "rgba(255,246,214,0.48)";
   ctx.stroke();
 
   ctx.save();
@@ -304,7 +311,7 @@ export function kitTexture(
     return hit;
   }
 
-  const size = detail === "hero" ? 512 : 128;
+  const size = detail === "hero" ? 1024 : 256;
   const s = size / 256; // fator sobre o desenho original
   const canvas = document.createElement("canvas");
   canvas.width = size;
@@ -469,13 +476,45 @@ export function kitTexture(
   ctx.drawImage(fabric, 0, 0, size, size, size * 0.5, 0, size * 0.5, size);
   drawCrest(ctx, size * 0.14, size * 0.25, size * 0.038, kit);
 
+  // Subtle geometric kit-maker emblem on right chest & authenticity jock-tag at lower hem.
+  const chestInk = luminance(kit.base) > 0.5 ? "rgba(16,20,24,0.88)" : "rgba(255,255,255,0.92)";
+  if (detail === "hero") {
+    ctx.save();
+    ctx.translate(size * 0.355, size * 0.252);
+    ctx.fillStyle = chestInk;
+    ctx.beginPath();
+    ctx.moveTo(-size * 0.022, size * 0.008);
+    ctx.lineTo(0, -size * 0.015);
+    ctx.lineTo(size * 0.024, size * 0.008);
+    ctx.lineTo(size * 0.012, size * 0.008);
+    ctx.lineTo(0, -size * 0.004);
+    ctx.lineTo(-size * 0.01, size * 0.008);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+
+    // Authenticity woven jock-tag near lower-right hem.
+    ctx.save();
+    ctx.fillStyle = "rgba(14,18,24,0.68)";
+    ctx.fillRect(size * 0.355, size * 0.875, size * 0.042, size * 0.019);
+    ctx.strokeStyle = "rgba(240,218,142,0.55)";
+    ctx.lineWidth = 0.9 * s;
+    ctx.strokeRect(size * 0.355, size * 0.875, size * 0.042, size * 0.019);
+    ctx.fillStyle = "rgba(240,218,142,0.8)";
+    ctx.fillRect(size * 0.362, size * 0.882, size * 0.028, size * 0.004);
+    ctx.restore();
+  }
+
   // patrocínio no peito
-  const chestInk = luminance(kit.base) > 0.5 ? "rgba(16,20,24,0.85)" : "rgba(255,255,255,0.9)";
   ctx.save();
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.font = `bold ${11 * s}px system-ui, sans-serif`;
+  ctx.font = `800 ${11.5 * s}px "Space Grotesk", system-ui, sans-serif`;
+  ctx.lineJoin = "round";
+  ctx.lineWidth = 1.6 * s;
+  ctx.strokeStyle = luminance(kit.base) > 0.5 ? "rgba(255,255,255,0.35)" : "rgba(0,0,0,0.45)";
   ctx.fillStyle = chestInk;
+  ctx.strokeText("MANAGER 3D", size * 0.25, size * 0.47, size * 0.31);
   ctx.fillText("MANAGER 3D", size * 0.25, size * 0.47, size * 0.31);
   ctx.restore();
 
@@ -486,21 +525,30 @@ export function kitTexture(
   // sobrenome nas costas (ilegível na versão reduzida: fora)
   if (name && detail === "hero") {
     const short = name.split(" ").pop()!.toUpperCase().slice(0, 12);
-    ctx.font = `bold ${16 * s}px system-ui, sans-serif`;
-    ctx.lineWidth = 2 * s;
-    ctx.strokeStyle = "rgba(0,0,0,0.5)";
+    ctx.save();
+    ctx.font = `800 ${17 * s}px "Space Grotesk", system-ui, sans-serif`;
+    ctx.lineJoin = "round";
+    ctx.lineWidth = 2.4 * s;
+    ctx.strokeStyle = "rgba(0,0,0,0.65)";
     ctx.fillStyle = ink;
     ctx.strokeText(short, size * 0.75, size * 0.25, size * 0.31);
     ctx.fillText(short, size * 0.75, size * 0.25, size * 0.31);
+    ctx.restore();
   }
 
   // número nas costas
-  ctx.font = `bold ${66 * s}px system-ui, sans-serif`;
-  ctx.lineWidth = 3 * s;
-  ctx.strokeStyle = "rgba(0,0,0,0.55)";
+  ctx.save();
+  ctx.font = `900 ${68 * s}px "Space Grotesk", system-ui, sans-serif`;
+  ctx.lineJoin = "round";
+  ctx.lineWidth = 3.4 * s;
+  ctx.strokeStyle = "rgba(0,0,0,0.68)";
+  ctx.shadowColor = "rgba(0,0,0,0.35)";
+  ctx.shadowBlur = 2.5 * s;
+  ctx.shadowOffsetY = 1.5 * s;
   ctx.fillStyle = ink;
   ctx.strokeText(String(number), size * 0.75, size * 0.55, size * 0.3);
   ctx.fillText(String(number), size * 0.75, size * 0.55, size * 0.3);
+  ctx.restore();
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;

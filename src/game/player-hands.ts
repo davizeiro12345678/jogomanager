@@ -8,8 +8,10 @@ export type HandJoint =
 
 export const FINGER_LENGTHS = [0.84, 1.09, 1.02, 0.76] as const;
 export const FINGER_CENTERS_Y = [1.795, 1.915, 1.875, 1.73] as const;
+export const FINGER_SPACING = 0.335;
+/** Anatomical position (palm facing +Z): thumb & index sit laterally (+side), pinky medially (-side). */
 export const fingerX = (index: number, radius: number, side = 1) =>
-  side * (index - 1.5) * radius * 0.36;
+  side * (1.5 - index) * radius * FINGER_SPACING;
 
 interface HandBoneSpec {
   joint: HandJoint;
@@ -25,7 +27,7 @@ export function handBoneSpecs(radius: number): HandBoneSpec[] {
     specs.push({
       joint: `thumb${side}`,
       parent: `hand${side}`,
-      offset: [-sign * radius * 0.64, -radius * 0.6, 0],
+      offset: [sign * radius * 0.54, -radius * 0.56, radius * 0.14],
     });
     for (const index of [0, 1, 2, 3] as const) {
       specs.push({
@@ -70,8 +72,8 @@ export function handPoseAt(
 ): HandMotionPose {
   const u = clamp(progress, 0, 1);
   const effort = clamp(speed / 8, 0, 1);
-  let grip = 0.16 + effort * 0.28;
-  let spread = 0.018;
+  let grip = 0.22 + effort * 0.28;
+  let spread = 0.012;
   let wrist = effort * 0.075;
   let pronation = 0;
   let deviation = 0;
@@ -187,15 +189,15 @@ export function applyHandPose(
     for (const index of [0, 1, 2, 3] as const) {
       const base = bones[`finger${side}${index}`];
       const tip = bones[`fingerTip${side}${index}`];
-      // The last two fingers remain slightly more curled in a relaxed hand.
-      const curl = clamp(pose.grip + index * 0.025, 0, 0.94);
-      base.rotation.x += (-curl * 1.08 - base.rotation.x) * k;
-      tip.rotation.x += (-curl * 1.25 - tip.rotation.x) * k;
-      base.rotation.z += (sign * (index - 1.5) * pose.spread - base.rotation.z) * k;
+      // Physiological cascade: pinky curls noticeably more than index in rest.
+      const curl = clamp(pose.grip + index * 0.045, 0, 0.94);
+      base.rotation.x += (-curl * 0.96 - base.rotation.x) * k;
+      tip.rotation.x += (-curl * 1.18 - tip.rotation.x) * k;
+      base.rotation.z += (sign * (1.5 - index) * pose.spread - base.rotation.z) * k;
     }
     const thumb = bones[`thumb${side}`];
-    thumb.rotation.x += (-pose.grip * 0.55 - thumb.rotation.x) * k;
-    thumb.rotation.y += (sign * pose.grip * 0.35 - thumb.rotation.y) * k;
-    thumb.rotation.z += (sign * pose.grip * 0.45 - thumb.rotation.z) * k;
+    thumb.rotation.x += (-pose.grip * 0.45 - thumb.rotation.x) * k;
+    thumb.rotation.y += (-sign * pose.grip * 0.32 - thumb.rotation.y) * k;
+    thumb.rotation.z += (-sign * pose.grip * 0.36 - thumb.rotation.z) * k;
   }
 }

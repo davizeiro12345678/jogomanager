@@ -299,63 +299,102 @@ export function StudioScene({
     player.actionT = Math.max(0, 1.5 - cycle);
   });
   const warm = light === "entardecer";
+  const night = light === "noite";
+  const backdrop = night ? "#0b121a" : warm ? "#1e1b22" : "#141e27";
   return (
     <>
-      <color attach="background" args={[light === "noite" ? "#101922" : "#253441"]} />
-      <fog attach="fog" args={[light === "noite" ? "#101922" : "#253441", 6, 15]} />
-      <hemisphereLight args={["#e5edf2", "#29323a", light === "noite" ? 0.24 : 0.38]} />
+      <color attach="background" args={[backdrop]} />
+      <fog attach="fog" args={[backdrop, 6, 14]} />
+      <hemisphereLight args={[warm ? "#f5dfd0" : "#dbe8f4", "#17222b", night ? 0.2 : 0.3]} />
+      {/* Sculpting off-axis key light models cheekbones, brow, hair locks and kit weave. */}
       <directionalLight
-        position={[-2.2, 7.5, 2.4]}
-        color={warm ? "#ffd5aa" : "#fff4e9"}
-        intensity={3.05}
+        position={[-2.8, 5.4, 3.2]}
+        color={warm ? "#ffd0a0" : "#fff5ea"}
+        intensity={night ? 3.1 : 3.55}
         castShadow={!isCoarsePointer()}
-        shadow-intensity={0.38}
-        shadow-mapSize={[1024, 1024]}
+        shadow-intensity={0.48}
+        shadow-mapSize={[2048, 2048]}
         shadow-camera-left={-3}
         shadow-camera-right={3}
         shadow-camera-top={4}
         shadow-camera-bottom={-2}
-        shadow-bias={-0.0002}
-        shadow-normalBias={0.02}
-        shadow-radius={3}
+        shadow-bias={-0.00018}
+        shadow-normalBias={0.018}
+        shadow-radius={4}
       />
+      {/* Crisp back-right rim kicker separates hair, shoulders and sleeves from the backdrop. */}
       <directionalLight
-        position={[2, 3.4, -3]}
-        color={light === "noite" ? "#8cbce8" : "#c5dded"}
-        intensity={2.2}
+        position={[2.4, 3.2, -3.2]}
+        color={night ? "#7db7f5" : warm ? "#ffc696" : "#bcdbf5"}
+        intensity={night ? 2.85 : 2.65}
       />
-      <directionalLight position={[3.5, 2.3, 4]} color="#e4edf4" intensity={1.05} />
+      {/* Restrained cool fill preserves shadow depth instead of washing out facial relief. */}
+      <directionalLight position={[3.4, 2.2, 3.6]} color="#c8ddf0" intensity={night ? 0.42 : 0.62} />
       <spotLight
-        position={[-2.4, 3.1, -2.8]}
-        color={light === "noite" ? "#87b8ff" : warm ? "#ffc99f" : "#d7ebff"}
-        intensity={22}
-        angle={0.56}
-        penumbra={0.72}
+        position={[-2.6, 3.0, -2.8]}
+        color={night ? "#82b7ff" : warm ? "#ffc391" : "#d4ebff"}
+        intensity={28}
+        angle={0.54}
+        penumbra={0.78}
         distance={9}
         decay={2}
       />
-      <Environment key={light} frames={1} resolution={128}>
+      <Environment key={light} frames={1} resolution={256}>
+        {/* Overhead broadcast strip softbox for crisp corneal catchlights and hair crown sheen. */}
         <Lightformer
-          position={[-2, 3, 4]}
-          scale={[5, 4, 1]}
-          intensity={1.4}
-          color={warm ? "#ffe5cc" : "#eef4ff"}
+          position={[0, 5.2, 1.4]}
+          rotation-x={Math.PI / 2}
+          scale={[4.5, 1.4, 1]}
+          intensity={1.7}
+          color={warm ? "#ffe4c7" : "#f4f8ff"}
+        />
+        {/* Off-axis portrait key softbox. */}
+        <Lightformer
+          position={[-2.8, 2.8, 3.6]}
+          rotation-y={0.62}
+          scale={[3.8, 3.2, 1]}
+          intensity={1.55}
+          color={warm ? "#ffd9b5" : "#eef5ff"}
+        />
+        {/* Dual rim kickers for anisotropic hair & boot highlights. */}
+        <Lightformer
+          position={[3.4, 2.4, -2.2]}
+          rotation-y={-2.1}
+          scale={[2.6, 3.8, 1]}
+          intensity={1.25}
+          color={night ? "#8bc0ff" : "#d4e8fb"}
         />
         <Lightformer
-          position={[-3, 2, 0]}
-          rotation-y={Math.PI / 2}
-          scale={[3, 3, 1]}
-          intensity={0.65}
-          color="#d6e4f0"
+          position={[-3.4, 2.2, -2.0]}
+          rotation-y={2.1}
+          scale={[2.2, 3.2, 1]}
+          intensity={0.95}
+          color={warm ? "#ffcca1" : "#cce0f2"}
+        />
+        {/* Subtle pitch-green under-bounce grounds boots and lower legs naturally. */}
+        <Lightformer
+          position={[0, -2.5, 0.5]}
+          rotation-x={-Math.PI / 2}
+          scale={[6, 6, 1]}
+          intensity={0.32}
+          color="#244736"
         />
       </Environment>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.006, 0]} receiveShadow>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.008, 0]} receiveShadow>
         <planeGeometry args={[200, 200]} />
-        <meshStandardMaterial color="#283641" roughness={0.87} />
+        <meshStandardMaterial color={night ? "#0d151e" : "#15202a"} roughness={0.9} />
       </mesh>
-      <mesh rotation-x={-Math.PI / 2} position={[0, -0.003, 0]} receiveShadow>
+      <mesh rotation-x={-Math.PI / 2} position={[0, -0.004, 0]} receiveShadow>
         <circleGeometry args={[1.65, 64]} />
-        <meshStandardMaterial color="#354753" roughness={0.76} metalness={0.05} />
+        <meshStandardMaterial
+          color={night ? "#131f2b" : "#1f2e3a"}
+          roughness={0.72}
+          metalness={0.08}
+        />
+      </mesh>
+      <mesh rotation-x={-Math.PI / 2} position={[0, -0.0025, 0]}>
+        <ringGeometry args={[1.62, 1.66, 64]} />
+        <meshBasicMaterial color={night ? "#234359" : "#355568"} transparent opacity={0.45} />
       </mesh>
       {detail ? (
         <PlayerRig

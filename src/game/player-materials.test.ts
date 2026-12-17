@@ -185,3 +185,18 @@ it("reuses the low-detail kit when ignored weather and field wear steps change",
     playerMaterials(look, kit, null, "media", dry),
   );
 });
+
+it("attaches upgraded SSS skin, Kajiya-Kay hair and crease fabric shader keys at high detail", () => {
+  const look = lookFor("shader-keys-athlete", "MF");
+  const kit: Kit = {
+    base: "#cc2028",
+    shorts: "#ffffff",
+    socks: "#cc2028",
+    detail: "#14181f",
+    pattern: "hoops",
+  };
+  const set = playerMaterials(look, kit, null, "alta");
+  expect(set.skin.customProgramCacheKey()).toBe("skin-rain-micro-specular-v8");
+  expect(set.hair.customProgramCacheKey()).toBe("hair-aniso-strand-v2");
+  expect(set.jersey.customProgramCacheKey()).toBe("jersey-anatomical-crease-v8");
+});

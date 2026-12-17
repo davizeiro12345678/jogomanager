@@ -283,23 +283,23 @@ export const EXTRA_CLIPS = {
   closeControl: (c) =>
     mixPose(
       gait(c, { rate: 6.6, amp: 0.4, knee: 0.95, armAmp: 0.35, lean: 0.16, bob: 0.025 }),
-      pose({ headPitch: 0.3, spine: 0.22, armLRoll: 0.5, armRRoll: -0.5 }),
+      pose({ headPitch: 0.24, spine: 0.18, armLRoll: 0.3, armRRoll: -0.3, elbowL: -0.58, elbowR: -0.58 }),
       0.55,
     ),
   shieldBall: (c) =>
     pose({
       hipYaw: 0.5,
-      hipRoll: 0.16,
-      spine: 0.24,
-      chest: 0.28,
-      headYaw: -0.55,
+      hipRoll: 0.14,
+      spine: 0.22,
+      chest: 0.24,
+      headYaw: -0.5,
       headPitch: 0.16,
-      armLPitch: -0.6,
-      armLRoll: 1.35,
-      elbowL: -0.5,
-      armRPitch: -0.3,
-      armRRoll: -0.7,
-      elbowR: -1.2,
+      armLPitch: -0.28,
+      armLRoll: 0.45,
+      elbowL: -0.55,
+      armRPitch: -0.18,
+      armRRoll: -0.36,
+      elbowR: -0.78,
       kneeL: -0.5,
       kneeR: -0.55,
       hipY: -0.05 + sin(c.t * 2.4) * 0.02,
@@ -716,14 +716,14 @@ export const EXTRA_CLIPS = {
   oneTwoRun: (c) =>
     mixPose(
       gait(c, { rate: 10, amp: 0.8, knee: 1.35, armAmp: 0.85, lean: 0.26, bob: 0.05 }),
-      pose({ headYaw: sin(c.t * 3) * 0.4, armLPitch: -1.1, armLRoll: 0.9, elbowL: -0.6 }),
-      0.4,
+      pose({ headYaw: sin(c.t * 3) * 0.35, armLPitch: -0.38, armLRoll: 0.36, elbowL: -0.65 }),
+      0.35,
     ),
   dummyRun: (c) =>
     mixPose(
       gait(c, { rate: 9.5, amp: 0.72, knee: 1.25, armAmp: 0.7, lean: 0.24, bob: 0.045 }),
-      pose({ hipYaw: 0.3, chest: -0.24, headYaw: -0.5, armRPitch: -1.3, armRRoll: -1.0 }),
-      0.45,
+      pose({ hipYaw: 0.28, chest: -0.2, headYaw: -0.42, armRPitch: -0.42, armRRoll: -0.38, elbowR: -0.65 }),
+      0.4,
     ),
 
   // ------------------------------------------------------- defesa (10)

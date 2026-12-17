@@ -297,50 +297,54 @@ function buildRigBodyUnprepared(ctx: RigBodyContext): RigBody {
     ),
   ];
   if (!ctx.trousers) {
-    // Bake the waistband into the same hips mesh as the shorts.
+    // Bake a snug elastic waistband into the same hips mesh so the tucked
+    // jersey meets the shorts flush without a floating gap or z-fighting.
     hips.push(
       rigPart(
         withOpeningLeg(
           ellipticalGarmentRing(
-            P.hipW * 0.62,
+            P.hipW * 0.618,
             P.chestD * 0.87,
-            Math.max(P.hipH * 0.024, 0.002),
+            Math.max(P.hipH * 0.026, 0.0022),
             Math.max(12, segs.radial),
             hi ? 5 : 4,
           ),
           1,
         ),
         shorts,
-        { position: [0, P.hipH * 0.49, 0] },
+        { position: [0, P.hipH * 0.495, 0] },
         cast,
       ),
     );
     if (hi) {
       const shortsHemY = -P.hipH * 0.4 - P.thigh * 0.49;
       const shortsHemTube = Math.max(P.legR * 0.026, 0.0016);
+      const lateralOffset = 0.0012;
       for (const side of SIDES) {
-        // A short curved outseam anchors the waistband to each leg opening.
-        // It is marked with the same femur identity as the opening, so a
-        // stride carries the stitch with its own shorts panel rather than
-        // shearing it through the centre seam.
+        // True lateral athletic outseam (z = 0) hugs the outer hip-to-hem
+        // contour instead of cutting across the front of the thighs.
         const outseam = withOpeningLeg(
           garmentTopstitch(
             new THREE.TubeGeometry(
               new THREE.CatmullRomCurve3([
-                new THREE.Vector3(side * P.hipW * 0.48, P.hipH * 0.42, P.chestD * 0.76),
-                new THREE.Vector3(side * P.hipW * 0.53, -P.hipH * 0.15, P.legR * 1.24),
+                new THREE.Vector3(side * (P.hipW * 0.622 + lateralOffset), P.hipH * 0.45, 0),
                 new THREE.Vector3(
-                  side * (P.hipW * 0.36 + P.legR * 0.9),
+                  side * (P.hipW * 0.36 + P.legR * 1.33 + 0.009 + lateralOffset),
+                  -P.hipH * 0.68,
+                  0,
+                ),
+                new THREE.Vector3(
+                  side * (P.hipW * 0.36 + P.legR * 1.16 + 0.007 + lateralOffset),
                   shortsHemY + shortsHemTube * 1.5,
-                  P.legR * 1.19,
+                  0,
                 ),
               ]),
               6,
-              Math.max(P.hipH * 0.007, 0.0008),
+              Math.max(P.hipH * 0.0065, 0.0008),
               3,
               false,
             ),
-            0.86,
+            0.93,
           ),
           side,
         );
@@ -357,12 +361,15 @@ function buildRigBodyUnprepared(ctx: RigBodyContext): RigBody {
             athleticTorsoSurface(
               anatomicalSection(
                 [
-                  { y: -P.hipH * 0.12, width: P.hipW * 0.59, depth: P.chestD * 0.85 },
+                  // Hidden tucked tail stays safely inside the shorts rise; the
+                  // waist ring right at y ≈ 0 meets the shorts waistband flush.
+                  { y: -P.hipH * 0.12, width: P.hipW * 0.555, depth: P.chestD * 0.765 },
+                  { y: P.hipH * 0.03, width: P.hipW * 0.606, depth: P.chestD * 0.854 },
                   {
                     y: P.spineLen * 0.4,
-                    width: P.chestW * 0.72,
-                    depth: P.chestD * 0.84,
-                    centerDepth: P.chestD * 0.07,
+                    width: P.chestW * 0.785,
+                    depth: P.chestD * 0.885,
+                    centerDepth: P.chestD * 0.055,
                   },
                   {
                     y: P.spineLen * 1.06,
@@ -427,12 +434,12 @@ function buildRigBodyUnprepared(ctx: RigBodyContext): RigBody {
     rigPart(
       shirtUv(
         ellipticalGarmentRing(
-          P.hipW * 0.605,
-          P.chestD * 0.865,
-          Math.max(P.hipH * 0.021, 0.0019),
+          P.hipW * 0.608,
+          P.chestD * 0.858,
+          Math.max(P.hipH * 0.017, 0.0016),
           Math.max(12, segs.radial),
           hi ? 5 : 4,
-        ).translate(0, torsoBottom + P.hipH * 0.012, 0),
+        ).translate(0, P.hipH * 0.032, 0),
       ),
       jersey,
       undefined,
@@ -687,23 +694,23 @@ function buildRigBodyUnprepared(ctx: RigBodyContext): RigBody {
       arm.push(
         rigPart(
           ellipticalGarmentRing(
-            P.armR * 1.08,
-            P.armR * 0.98,
-            Math.max(P.armR * 0.026, 0.0012),
+            P.armR * 1.14,
+            P.armR * 1.19,
+            Math.max(P.armR * 0.028, 0.0014),
             Math.max(10, segs.radial),
             hi ? 5 : 4,
           ),
           jerseyPlain,
-          { position: [0, -P.upperArm * 0.475, 0] },
+          { position: [0, -P.upperArm * 0.478, 0] },
           cast,
         ),
       );
     if (look.captain && isLeft)
       arm.push(
         rigPart(
-          new THREE.CylinderGeometry(P.armR * 1.16, P.armR * 1.15, 0.04, segs.radial),
+          new THREE.CylinderGeometry(P.armR * 1.185, P.armR * 1.175, 0.042, segs.radial),
           armbandMaterial(),
-          { position: [0, -P.upperArm * 0.39, 0] },
+          { position: [0, -P.upperArm * 0.38, 0], scale: [1, 1, 1.045] },
         ),
       );
     fore.push(
@@ -755,9 +762,14 @@ function buildRigBodyUnprepared(ctx: RigBodyContext): RigBody {
         palmSurface(
           anatomicalSection(
             [
-              { y: -handR * 1.5, width: handR * 0.67, depth: handR * 0.27 },
-              { y: -handR * 0.85, width: handR * 0.77, depth: handR * 0.34 },
-              { y: -handR * 0.25, width: handR * 0.59, depth: handR * 0.32 },
+              { y: -handR * 1.46, width: handR * 0.66, depth: handR * 0.27 },
+              { y: -handR * 0.85, width: handR * 0.74, depth: handR * 0.34 },
+              { y: -handR * 0.32, width: handR * 0.56, depth: handR * 0.31 },
+              {
+                y: -handR * 0.06,
+                width: P.armR * (look.gloves ? 0.59 : 0.54),
+                depth: P.armR * (look.gloves ? 0.47 : 0.42),
+              },
               {
                 y: handR * 0.08,
                 width: P.armR * (look.gloves ? 0.6 : 0.55),
@@ -814,8 +826,8 @@ function buildRigBodyUnprepared(ctx: RigBodyContext): RigBody {
       );
     }
     const thumbTransform = {
-      position: [-side * handR * 0.08, -handR * 0.27, handR * 0.08] as const,
-      rotation: [0.18, 0, -side * 0.55] as const,
+      position: [side * handR * 0.06, -handR * 0.24, handR * 0.09] as const,
+      rotation: [-0.22, -side * 0.42, side * 0.34] as const,
     };
     // The old capsule made every thumb look like a smooth peg beside the
     // articulated fingers. Reuse the tapered phalanx and its normal detail;
@@ -840,22 +852,22 @@ function buildRigBodyUnprepared(ctx: RigBodyContext): RigBody {
     for (let i = 0; i < 4; i++) {
       handDetail.push(
         rigPart(
-          anatomicalFinger(handR * 0.15, handR * FINGER_LENGTHS[i]!, portrait ? 4 : 2),
+          anatomicalFinger(handR * 0.168, handR * FINGER_LENGTHS[i]!, portrait ? 4 : 2),
           handMat,
           {
             position: [fingerX(i, handR, side), -handR * FINGER_CENTERS_Y[i]!, handR * 0.05],
-            rotation: [0.28, 0, side * (i - 1.5) * 0.035],
+            rotation: [-0.08, 0, side * (1.5 - i) * 0.02],
           },
         ),
       );
       if (hi && !look.gloves)
         handDetail.push(
           rigPart(
-            anatomicalNail(handR * 0.15, handR * FINGER_LENGTHS[i]!, portrait ? 16 : 8),
+            anatomicalNail(handR * 0.168, handR * FINGER_LENGTHS[i]!, portrait ? 16 : 8),
             handMat,
             {
               position: [fingerX(i, handR, side), -handR * FINGER_CENTERS_Y[i]!, handR * 0.05],
-              rotation: [0.28, 0, side * (i - 1.5) * 0.035],
+              rotation: [-0.08, 0, side * (1.5 - i) * 0.02],
             },
           ),
         );
@@ -874,16 +886,16 @@ function buildRigBodyUnprepared(ctx: RigBodyContext): RigBody {
     const sockTop = ctx.trousers
       ? 0
       : look.sockHeight === "low"
-        ? 0.62
+        ? 0.46
         : look.sockHeight === "high"
-          ? 0.15
-          : 0.38;
+          ? 0.14
+          : 0.26;
     const calfProfile = [
-      [0, 0.76, 0.78],
-      [0.22, 0.84, 0.94],
-      [0.4, 0.86, 1.02],
-      [0.74, 0.56, 0.63],
-      [1, 0.41, 0.5],
+      [0, 0.75, 0.8],
+      [0.24, 0.8, 0.88],
+      [0.36, 0.82, 0.91],
+      [0.7, 0.54, 0.62],
+      [1, 0.42, 0.52],
     ];
     const calfAt = (u: number) => {
       const i = Math.max(0, calfProfile.findIndex((r) => r[0]! >= u) - 1);
@@ -892,6 +904,11 @@ function buildRigBodyUnprepared(ctx: RigBodyContext): RigBody {
       const t = THREE.MathUtils.clamp((u - a[0]!) / (b[0]! - a[0]!), 0, 1);
       return [a[1]! + (b[1]! - a[1]!) * t, a[2]! + (b[2]! - a[2]!) * t];
     };
+    const calfPosteriorShiftAt = (u: number) =>
+      -P.legR *
+      0.065 *
+      Math.sin(THREE.MathUtils.clamp(u, 0, 1) * Math.PI) ** 2 *
+      Math.exp(-(((u - 0.32) / 0.22) ** 2));
     knee.push(
       rigPart(
         anatomicalLimb("calf", P.shin, P.legR, segs.radial, false, undefined, side),
@@ -906,7 +923,7 @@ function buildRigBodyUnprepared(ctx: RigBodyContext): RigBody {
           P.legR,
           segs.radial,
           sockTop,
-          0.002,
+          0.0024,
           1.035,
           undefined,
           side,
@@ -917,30 +934,33 @@ function buildRigBodyUnprepared(ctx: RigBodyContext): RigBody {
       ),
     );
     const [cuffW, cuffD] = calfAt(sockTop);
+    const cuffShiftZ = calfPosteriorShiftAt(sockTop);
     knee.push(
       rigPart(
-        new THREE.CylinderGeometry(
-          P.legR * cuffW! + 0.003,
-          P.legR * cuffW! + 0.003,
-          0.012,
-          segs.radial,
+        ellipticalGarmentRing(
+          P.legR * cuffW! + 0.0032,
+          P.legR * cuffD! + 0.0038,
+          Math.max(P.legR * 0.072, 0.0046),
+          Math.max(12, segs.radial),
+          hi ? 6 : 4,
         ),
         ctx.trousers ? shorts : socks,
-        { position: [0, -P.shin * sockTop, 0], scale: [1, 1, cuffD! / cuffW!] },
+        { position: [0, -P.shin * sockTop, cuffShiftZ] },
       ),
     );
     if (look.sockTape) {
       const [w, d] = calfAt(sockTop + 0.06);
+      const tapeShiftZ = calfPosteriorShiftAt(sockTop + 0.06);
       knee.push(
         rigPart(
           new THREE.CylinderGeometry(
-            P.legR * w! + 0.0035,
-            P.legR * w! + 0.0035,
-            0.014,
+            P.legR * w! + 0.0036,
+            P.legR * w! + 0.0036,
+            0.015,
             segs.radial,
           ),
           tapeMaterial(),
-          { position: [0, -P.shin * (sockTop + 0.06), 0], scale: [1, 1, d! / w!] },
+          { position: [0, -P.shin * (sockTop + 0.06), tapeShiftZ], scale: [1, 1, d! / w!] },
         ),
       );
     }
@@ -964,21 +984,32 @@ function buildRigBodyUnprepared(ctx: RigBodyContext): RigBody {
       rigPart(footballBoot(P.footLen, P.footH, segs.radial, true), sole, undefined, cast),
     );
     if (hi) {
-      // A padded tongue and an open heel-counter seam turn the sculpted last
-      // into a recognisable football boot in close-ups.  Both use materials
-      // the ankle already owns, keeping the visible draw count unchanged.
+      // A snug knit boot ankle collar, sleek flat tongue, and heel-counter seam
+      // turn the sculpted last into a modern pro football boot without extra draws.
       ankle.push(
         rigPart(
-          new THREE.CapsuleGeometry(P.footH * 0.14, P.footLen * 0.22, 2, 6),
+          ellipticalGarmentRing(
+            P.legR * 0.435,
+            P.legR * 0.505,
+            Math.max(P.footH * 0.032, 0.002),
+            Math.max(12, segs.radial),
+            portrait ? 6 : 4,
+          ),
+          boot,
+          { position: [0, P.footH * 0.04, 0] },
+          cast,
+        ),
+        rigPart(
+          new THREE.CapsuleGeometry(P.footH * 0.125, P.footLen * 0.22, 2, 6),
           boot,
           {
             position: [
               0,
-              footballBootUpperY(P.footLen, P.footH, 0, P.footLen * 0.16, side) - P.footH * 0.03,
+              footballBootUpperY(P.footLen, P.footH, 0, P.footLen * 0.16, side) - P.footH * 0.045,
               P.footLen * 0.16,
             ],
             rotation: [Math.PI / 2, 0, 0],
-            scale: [1, 0.72, 1],
+            scale: [1.05, 0.38, 1],
           },
           cast,
         ),
@@ -1008,10 +1039,11 @@ function buildRigBodyUnprepared(ctx: RigBodyContext): RigBody {
         uv: number[] = [],
         index: number[] = [];
       for (let row = 0; row <= 4; row++) {
-        const z = P.footLen * (0.03 + row * 0.065);
+        const z = P.footLen * (0.01 + row * 0.072);
+        const taper = 1 - row * 0.08;
         for (const edge of [-1, 1]) {
-          const x = P.footH * (bootSide * (0.46 + row * 0.012) + edge * 0.018);
-          const point = upperPoint(x, z, P.footH * 0.01);
+          const x = P.footH * (bootSide * (0.455 + row * 0.01) + edge * 0.024 * taper);
+          const point = upperPoint(x, z, P.footH * 0.012);
           positions.push(point.x, point.y, point.z);
           uv.push((edge + 1) / 2, row / 4);
         }

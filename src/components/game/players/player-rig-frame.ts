@@ -590,16 +590,19 @@ export function usePlayerRigFrame({ scene, resources }: PlayerRigFrameInput) {
       applyHandPose(skin.boneOf, leftHandPose, previewAt !== undefined ? 0.25 : adt, "L");
       applyHandPose(skin.boneOf, rightHandPose, previewAt !== undefined ? 0.25 : adt, "R");
     }
+    const palmsForward =
+      action !== null && /^(catch|save|saveHigh|diveLeft|diveRight|throwIn)$/.test(action);
+    const neutralPronation = palmsForward ? 0 : 0.92;
     if (handLRef.current)
       handLRef.current.rotation.set(
         leftHandPose.wrist,
-        leftHandPose.pronation + (action ? 0 : 0.06 * Math.sin(motion.phase)),
+        -neutralPronation + leftHandPose.pronation + (action ? 0 : 0.05 * Math.sin(motion.phase)),
         leftHandPose.deviation + 0.025,
       );
     if (handRRef.current)
       handRRef.current.rotation.set(
         rightHandPose.wrist,
-        -rightHandPose.pronation - (action ? 0 : 0.06 * Math.sin(motion.phase)),
+        neutralPronation - rightHandPose.pronation - (action ? 0 : 0.05 * Math.sin(motion.phase)),
         -rightHandPose.deviation - 0.025,
       );
     // Hidden near buckets do not need expressions, lids or finger motion.

@@ -440,4 +440,52 @@ describe("rig body", () => {
       body.all.forEach((mesh) => mesh.geometry.dispose());
     }
   });
+
+  it("keeps waistband snug, tucked tail inside shorts, sleeve cuff outside bicep, and dreads behind cheeks", () => {
+    const base = lookFor("studio-fla-MF-1", "MF", true);
+    const look = { ...base, sleeves: "short" as const, hairStyle: "dreads" as const };
+    const P = proportionsFor(look);
+    const body = buildRigBody(context({ look, P, hi: true, portrait: true, segs: { radial: 16, cap: 6 } }));
+    // 1. Tucked jersey tail stays recessed inside the shorts front rise while waist meets waistband snugly.
+    const shirtPos = body.spine[0]!.geometry.getAttribute("position");
+    let tailMaxZ = 0;
+    let waistMaxZ = 0;
+    for (let i = 0; i < shirtPos.count; i++) {
+      const y = shirtPos.getY(i);
+      if (y < -P.hipH * 0.08) tailMaxZ = Math.max(tailMaxZ, shirtPos.getZ(i));
+      if (Math.abs(y - P.hipH * 0.03) < 0.008) waistMaxZ = Math.max(waistMaxZ, shirtPos.getZ(i));
+    }
+    expect(tailMaxZ).toBeLessThan(P.chestD * 0.82);
+    expect(Math.abs(waistMaxZ - P.chestD * 0.87)).toBeLessThan(P.chestD * 0.12);
+    // 2. Short-sleeve cuff clears the sculpted upper-arm surface at the hem.
+    const sleeve = body.armL.find((part) => part.material === body.spine[0]!.material || part.geometry.boundingBox!.max.y > 0);
+    expect(sleeve).toBeDefined();
+    const armSkin = body.armL.find((part) => part.geometry.boundingBox!.min.y < -P.upperArm * 0.8);
+    expect(armSkin).toBeDefined();
+    let cuffMaxZ = 0;
+    let armAtCuffMaxZ = 0;
+    const sleevePos = sleeve!.geometry.getAttribute("position");
+    const armPos = armSkin!.geometry.getAttribute("position");
+    for (let i = 0; i < sleevePos.count; i++) {
+      if (Math.abs(sleevePos.getY(i) + P.upperArm * 0.48) < 0.015)
+        cuffMaxZ = Math.max(cuffMaxZ, Math.abs(sleevePos.getZ(i)));
+    }
+    for (let i = 0; i < armPos.count; i++) {
+      if (Math.abs(armPos.getY(i) + P.upperArm * 0.48) < 0.015)
+        armAtCuffMaxZ = Math.max(armAtCuffMaxZ, Math.abs(armPos.getZ(i)));
+    }
+    expect(cuffMaxZ).toBeGreaterThanOrEqual(armAtCuffMaxZ);
+    // 3. Dreads sweep behind the cheeks (lower lock vertices stay posterior: z < 0).
+    expect(body.hairSecondary.length).toBeGreaterThan(0);
+    const dreadPos = body.hairSecondary[0]!.geometry.getAttribute("position");
+    let lowerDreadVertices = 0;
+    for (let i = 0; i < dreadPos.count; i++) {
+      if (dreadPos.getY(i) < 0) {
+        lowerDreadVertices++;
+        expect(dreadPos.getZ(i)).toBeLessThan(0);
+      }
+    }
+    expect(lowerDreadVertices).toBeGreaterThan(20);
+    body.all.forEach((mesh) => mesh.geometry.dispose());
+  });
 });

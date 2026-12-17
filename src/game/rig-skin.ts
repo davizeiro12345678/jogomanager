@@ -23,7 +23,7 @@ import * as THREE from "three";
 import { mergeRigSurfaces } from "./rig-geometry";
 
 import { buildRigBody, type RigBody, type RigBodyContext } from "./rig-body";
-import { handBoneSpecs, FINGER_LENGTHS, type HandJoint } from "./player-hands";
+import { handBoneSpecs, FINGER_LENGTHS, FINGER_SPACING, type HandJoint } from "./player-hands";
 import { CORRECTIVE_DRIVERS, type CorrectiveJoint, type TwistJoint } from "./rig-correctives";
 import type { PlayerMaterials } from "./player-materials";
 import type { Proportions } from "./player-model";
@@ -357,23 +357,31 @@ export function buildRigSkin(
       if (geometry === mesh.geometry) transferred.add(geometry);
       // rigPart already normalizes pigment; the consumed geometry is exclusive.
       if (mesh.material === ctx.mats.glove) {
-        // Latex palm, coloured backhand and a dark wrist closure share one
-        // material. Bake their albedo once, including articulated fingers.
+        // Latex grip palm, embossed punch-zone backhand and dark wrap-around
+        // wrist strap share one material with baked anatomical albedo contrast.
         const positions = geometry.getAttribute("position");
         const color = new Float32Array(positions.count * 3);
         const base = (ctx.mats.glove as THREE.MeshStandardMaterial).color;
-        const latex = new THREE.Color("#e0dfd7");
+        const latex = new THREE.Color("#ecebe4");
         for (let i = 0; i < positions.count; i++) {
-          const palm = THREE.MathUtils.smoothstep(positions.getZ(i), 0, ctx.handR * 0.2);
+          const y = positions.getY(i);
+          const z = positions.getZ(i);
+          const palm = THREE.MathUtils.smoothstep(z, 0, ctx.handR * 0.18);
           const cuff = /hand[LR]/.test(key)
-            ? THREE.MathUtils.smoothstep(positions.getY(i), 0, ctx.handR * 0.18)
+            ? THREE.MathUtils.smoothstep(y, -ctx.handR * 0.02, ctx.handR * 0.18)
             : 0;
+          const punchRibs =
+            (1 - palm) *
+            (1 - cuff) *
+            (0.5 + 0.5 * Math.sin((y / Math.max(0.01, ctx.handR)) * Math.PI * 5.5)) *
+            0.12;
+          const shade = (1 - cuff * 0.72) * (1 - punchRibs);
           color[i * 3] =
-            THREE.MathUtils.lerp(1, latex.r / Math.max(0.002, base.r), palm) * (1 - cuff * 0.68);
+            THREE.MathUtils.lerp(1, latex.r / Math.max(0.002, base.r), palm) * shade;
           color[i * 3 + 1] =
-            THREE.MathUtils.lerp(1, latex.g / Math.max(0.002, base.g), palm) * (1 - cuff * 0.62);
+            THREE.MathUtils.lerp(1, latex.g / Math.max(0.002, base.g), palm) * shade * (1 + cuff * 0.05);
           color[i * 3 + 2] =
-            THREE.MathUtils.lerp(1, latex.b / Math.max(0.002, base.b), palm) * (1 - cuff * 0.55);
+            THREE.MathUtils.lerp(1, latex.b / Math.max(0.002, base.b), palm) * shade * (1 + cuff * 0.12);
         }
         geometry.setAttribute("color", new THREE.Float32BufferAttribute(color, 3));
       }
@@ -659,12 +667,12 @@ function addSkinning(
     if (part === "armL" || part === "armR") {
       const shoulderBlend = THREE.MathUtils.smoothstep(
         positions.getY(i),
-        -p.armR * 1.5,
-        p.armR * 0.9,
+        -p.armR * 1.8,
+        p.armR * 1.0,
       );
       if (shoulderBlend > 0) {
         const side = part === "armL" ? "L" : "R";
-        blendJoint(`clav${side}`, `arm${side}`, `shoulderVolume${side}`, 1 - shoulderBlend * 0.65);
+        blendJoint(`clav${side}`, `arm${side}`, `shoulderVolume${side}`, 1 - shoulderBlend * 0.72);
       }
     }
     if (part === "neck") {
@@ -681,7 +689,7 @@ function addSkinning(
         0,
         Math.min(
           3,
-          Math.round(((side === "L" ? 1 : -1) * positions.getX(i)) / (ctx.handR * 0.36) + 1.5),
+          Math.round(1.5 - ((side === "L" ? 1 : -1) * positions.getX(i)) / (ctx.handR * FINGER_SPACING)),
         ),
       ) as 0 | 1 | 2 | 3;
       const knuckleY = -ctx.handR * 1.29;
