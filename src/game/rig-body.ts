@@ -20,7 +20,7 @@ import type { Proportions, PlayerLook } from "./player-model";
 import type { PlayerMaterials } from "./player-materials";
 import { buildSculptedFace } from "./player-sculpt";
 import { footballShorts } from "./player-shorts";
-import { FINGER_CENTERS_Y, FINGER_LENGTHS, fingerX } from "./player-hands";
+import { FINGER_CENTERS_Y, FINGER_LENGTHS, FINGER_RADII, fingerX } from "./player-hands";
 import {
   armbandMaterial,
   studMaterial,
@@ -837,28 +837,25 @@ function buildRigBodyUnprepared(ctx: RigBodyContext): RigBody {
           cast,
         ),
       );
-    for (let i = 0; i < 4; i++) {
-      handDetail.push(
-        rigPart(
-          anatomicalFinger(handR * 0.15, handR * FINGER_LENGTHS[i]!, portrait ? 4 : 2),
-          handMat,
-          {
-            position: [fingerX(i, handR, side), -handR * FINGER_CENTERS_Y[i]!, handR * 0.05],
-            rotation: [0.28, 0, side * (i - 1.5) * 0.035],
-          },
-        ),
-      );
-      if (hi && !look.gloves)
-        handDetail.push(
-          rigPart(
-            anatomicalNail(handR * 0.15, handR * FINGER_LENGTHS[i]!, portrait ? 16 : 8),
-            handMat,
-            {
-              position: [fingerX(i, handR, side), -handR * FINGER_CENTERS_Y[i]!, handR * 0.05],
-              rotation: [0.28, 0, side * (i - 1.5) * 0.035],
-            },
-          ),
+    for (const i of [0, 1, 2, 3] as const) {
+      const radius = handR * FINGER_RADII[i];
+      const length = handR * FINGER_LENGTHS[i];
+      const transform = {
+        position: [fingerX(i, handR, side), -handR * FINGER_CENTERS_Y[i], handR * 0.05],
+        rotation: [0.28, 0, side * (i - 1.5) * 0.035],
+      } as const;
+      const addDigit = (geometry: THREE.BufferGeometry) => {
+        // Carry the authored identity through the material merge; nails and
+        // finger edges must follow their own digit, even past an X midpoint.
+        const count = geometry.getAttribute("position").count;
+        geometry.setAttribute(
+          "fingerOwner",
+          new THREE.Uint8BufferAttribute(new Uint8Array(count).fill(i), 1),
         );
+        handDetail.push(rigPart(geometry, handMat, transform));
+      };
+      addDigit(anatomicalFinger(radius, length, portrait ? 4 : 2));
+      if (hi && !look.gloves) addDigit(anatomicalNail(radius, length, portrait ? 16 : 8));
     }
 
     // Retain the hidden upper thigh. Cutting it at 43% left an open window
