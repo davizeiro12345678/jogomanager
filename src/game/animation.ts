@@ -1050,8 +1050,7 @@ export function selectClip(c: SelectCtx): ClipName {
   const sp = c.speed;
   if (c.hasBall) {
     if (sp > 7.2) return "knockOn";
-    if (sp > 5.4)
-      return pick<ClipName>(["dribbleFast", "dribbleSlalom", "crossoverDribble"], c, 3);
+    if (sp > 5.4) return pick<ClipName>(["dribbleFast", "dribbleSlalom", "crossoverDribble"], c, 3);
     if (sp > 2.4)
       return pick<ClipName>(
         ["dribbleLight", "closeControl", "dribbleSlalom", "crossoverDribble"],
@@ -1073,10 +1072,7 @@ export function selectClip(c: SelectCtx): ClipName {
       return pick<ClipName>(["mark", "markTight", "jockey", "checkShoulder"], c, 3);
     if (c.stamina < 30)
       return pick<ClipName>(["catchBreathKnees", "handsOnHips", "tired", "missSighs"], c, 3);
-    return pick<ClipName>(
-      ["idle", "breathe", "weightShift", "handsOnHips", "checkShoulder"],
-      c,
-    );
+    return pick<ClipName>(["idle", "breathe", "weightShift", "handsOnHips", "checkShoulder"], c);
   }
   if (sp < 1.2) {
     if (c.defending && c.ballDist < 12)
@@ -1105,11 +1101,7 @@ export function selectClip(c: SelectCtx): ClipName {
         )
       : c.stamina < 35
         ? pick<ClipName>(["runTired", "runHeavy"], c, 3)
-        : pick<ClipName>(
-            ["run", "curveRunLeft", "curveRunRight", "runHeavy", "accelBurst"],
-            c,
-            3,
-          );
+        : pick<ClipName>(["run", "curveRunLeft", "curveRunRight", "runHeavy", "accelBurst"], c, 3);
   // escorregão raro no sprint: os clipes normais se repetem para afundar a
   // probabilidade (~1/6) sem precisar de sorteio com peso
   return c.defending

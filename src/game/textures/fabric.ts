@@ -151,7 +151,8 @@ export function hairFiberColor(color: string): THREE.DataTexture {
       const secondaryEnv = Math.exp(-(((v - 0.36) / 0.14) ** 2));
       const baseWave = Math.sin(y * tau * 2.5);
       for (let x = 0; x < size; x++) {
-        const wave = baseWave + Math.sin(x * tau * 3) * 0.42 + Math.cos(x * tau * 7 - y * tau) * 0.18;
+        const wave =
+          baseWave + Math.sin(x * tau * 3) * 0.42 + Math.cos(x * tau * 7 - y * tau) * 0.18;
         // Bundled macro hair locks + medium clumps + fine individual fibers.
         const macroLock = Math.sin(x * tau * 14 + wave * 0.9) * 0.11;
         const clump = Math.sin(x * tau * 31 + wave * 1.3) * 0.09;
@@ -240,7 +241,8 @@ export function beardFiberMask(stubble = false): THREE.DataTexture {
             0.014 * (0.5 + 0.5 * Math.sin(x * tau * 19 + Math.cos(x * tau * 7))) +
             0.008 * (0.5 + 0.5 * Math.sin(x * tau * 47));
           const lowerFade = THREE.MathUtils.smoothstep(v, 0.015 + organic, 0.16);
-          const upperFade = 1 - THREE.MathUtils.smoothstep(v, 0.78 - organic, 0.985 - organic * 0.5);
+          const upperFade =
+            1 - THREE.MathUtils.smoothstep(v, 0.78 - organic, 0.985 - organic * 0.5);
           const fade = lowerFade * upperFade;
           const i = (y * size + x) * 4;
           const shaded = Math.round(data[i]! * fade);
@@ -482,8 +484,7 @@ export function skinPoreNormal(): THREE.DataTexture {
     for (let y = 0; y < size; y++) {
       for (let x = 0; x < size; x++) {
         const grain =
-          Math.sin((x + y * 0.7) * tau * 19) * 0.025 +
-          Math.cos((x * 0.8 - y) * tau * 23) * 0.022;
+          Math.sin((x + y * 0.7) * tau * 19) * 0.025 + Math.cos((x * 0.8 - y) * tau * 23) * 0.022;
         h[y * size + x] = 0.5 + grain;
       }
     }

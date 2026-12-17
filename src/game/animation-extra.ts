@@ -283,7 +283,14 @@ export const EXTRA_CLIPS = {
   closeControl: (c) =>
     mixPose(
       gait(c, { rate: 6.6, amp: 0.4, knee: 0.95, armAmp: 0.35, lean: 0.16, bob: 0.025 }),
-      pose({ headPitch: 0.24, spine: 0.18, armLRoll: 0.3, armRRoll: -0.3, elbowL: -0.58, elbowR: -0.58 }),
+      pose({
+        headPitch: 0.24,
+        spine: 0.18,
+        armLRoll: 0.3,
+        armRRoll: -0.3,
+        elbowL: -0.58,
+        elbowR: -0.58,
+      }),
       0.55,
     ),
   shieldBall: (c) =>
@@ -722,7 +729,14 @@ export const EXTRA_CLIPS = {
   dummyRun: (c) =>
     mixPose(
       gait(c, { rate: 9.5, amp: 0.72, knee: 1.25, armAmp: 0.7, lean: 0.24, bob: 0.045 }),
-      pose({ hipYaw: 0.28, chest: -0.2, headYaw: -0.42, armRPitch: -0.42, armRRoll: -0.38, elbowR: -0.65 }),
+      pose({
+        hipYaw: 0.28,
+        chest: -0.2,
+        headYaw: -0.42,
+        armRPitch: -0.42,
+        armRRoll: -0.38,
+        elbowR: -0.65,
+      }),
       0.4,
     ),
 

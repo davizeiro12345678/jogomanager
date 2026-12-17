@@ -43,7 +43,8 @@ export function PreMatchPage() {
       career_id: careerId,
     });
   }, [season]);
-  if (!career) return <NoCareer loading={isLoading} hint="Crie uma carreira para ver o pré-jogo." />;
+  if (!career)
+    return <NoCareer loading={isLoading} hint="Crie uma carreira para ver o pré-jogo." />;
   return <PreMatch career={career} />;
 }
 

@@ -1,9 +1,12 @@
+import { rejectNonPost } from "@/lib/post-only";
 import { createFileRoute } from "@tanstack/react-router";
 import { authenticateCronRequest } from "@/integrations/supabase/cron-auth";
 
 export const Route = createFileRoute("/api/internal/support-dispatch")({
   server: {
     handlers: {
+      GET: rejectNonPost,
+      HEAD: rejectNonPost,
       POST: async ({ request }) => {
         const headers = { "cache-control": "no-store", "x-content-type-options": "nosniff" };
         const rejected = await authenticateCronRequest(request);

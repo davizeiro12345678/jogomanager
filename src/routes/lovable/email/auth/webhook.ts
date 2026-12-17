@@ -1,3 +1,4 @@
+import { rejectNonPost } from "@/lib/post-only";
 import "@tanstack/react-start/server-only";
 import * as React from "react";
 import { createAuthEmailHandler } from "@lovable.dev/email-js";
@@ -29,6 +30,8 @@ function validateAuthRecipient(data: { email: unknown }): void {
 export const Route = createFileRoute("/lovable/email/auth/webhook")({
   server: {
     handlers: {
+      GET: rejectNonPost,
+      HEAD: rejectNonPost,
       POST: ({ request }) => {
         const apiKey = getServerEnv("LOVABLE_API_KEY", request);
         if (!apiKey) {

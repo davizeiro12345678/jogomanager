@@ -1,3 +1,4 @@
+import { rejectNonPost } from "@/lib/post-only";
 import * as React from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { constantTimeSecretMatch, extractBearerToken } from "@/lib/constant-time-secret";
@@ -74,6 +75,8 @@ const SAMPLE_DATA: Record<string, Record<string, string>> = {
 export const Route = createFileRoute("/lovable/email/auth/preview")({
   server: {
     handlers: {
+      GET: rejectNonPost,
+      HEAD: rejectNonPost,
       POST: async ({ request }) => {
         const { getServerEnv } = await import("@/lib/cloudflare-env.server");
         const apiKey = getServerEnv("LOVABLE_API_KEY", request);

@@ -1,3 +1,4 @@
+import { rejectNonPost } from "@/lib/post-only";
 import { createFileRoute } from "@tanstack/react-router";
 import { isApiFootballPhase } from "@/lib/apifootball-phases";
 import { constantTimeSecretMatch } from "@/lib/constant-time-secret";
@@ -12,6 +13,8 @@ import { constantTimeSecretMatch } from "@/lib/constant-time-secret";
 export const Route = createFileRoute("/api/public/sync-football")({
   server: {
     handlers: {
+      GET: rejectNonPost,
+      HEAD: rejectNonPost,
       POST: async ({ request }) => {
         const noStoreHeaders = { "cache-control": "no-store" };
         const { getServerEnv } = await import("@/lib/cloudflare-env.server");

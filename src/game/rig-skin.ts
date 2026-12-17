@@ -377,12 +377,15 @@ export function buildRigSkin(
             Math.max(0, Math.sin((y / Math.max(0.01, ctx.handR)) * Math.PI * 5.5)) *
             0.12;
           const shade = (1 - cuff * 0.72) * (1 - punchRibs);
-          color[i * 3] =
-            THREE.MathUtils.lerp(1, latex.r / Math.max(0.002, base.r), palm) * shade;
+          color[i * 3] = THREE.MathUtils.lerp(1, latex.r / Math.max(0.002, base.r), palm) * shade;
           color[i * 3 + 1] =
-            THREE.MathUtils.lerp(1, latex.g / Math.max(0.002, base.g), palm) * shade * (1 + cuff * 0.05);
+            THREE.MathUtils.lerp(1, latex.g / Math.max(0.002, base.g), palm) *
+            shade *
+            (1 + cuff * 0.05);
           color[i * 3 + 2] =
-            THREE.MathUtils.lerp(1, latex.b / Math.max(0.002, base.b), palm) * shade * (1 + cuff * 0.12);
+            THREE.MathUtils.lerp(1, latex.b / Math.max(0.002, base.b), palm) *
+            shade *
+            (1 + cuff * 0.12);
         }
         geometry.setAttribute("color", new THREE.Float32BufferAttribute(color, 3));
       }
@@ -690,7 +693,9 @@ function addSkinning(
         0,
         Math.min(
           3,
-          Math.round(1.5 - ((side === "L" ? 1 : -1) * positions.getX(i)) / (ctx.handR * FINGER_SPACING)),
+          Math.round(
+            1.5 - ((side === "L" ? 1 : -1) * positions.getX(i)) / (ctx.handR * FINGER_SPACING),
+          ),
         ),
       ) as 0 | 1 | 2 | 3;
       const knuckleY = -ctx.handR * 1.29;

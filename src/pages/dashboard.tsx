@@ -62,7 +62,10 @@ export function Dashboard() {
   const { career, isLoading } = useCareer();
   if (!career)
     return (
-      <NoCareer loading={isLoading} hint="Escolha um clube, monte o elenco e comande a temporada inteira em 3D." />
+      <NoCareer
+        loading={isLoading}
+        hint="Escolha um clube, monte o elenco e comande a temporada inteira em 3D."
+      />
     );
 
   return <TrainerDashboard key={`${career.clubId}:${career.season}`} career={career} />;

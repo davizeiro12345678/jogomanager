@@ -74,7 +74,9 @@ describe("ball possession and anatomical hand contracts", () => {
 
     for (const action of ["trap", "pass", "shot"] as PlayerAction[]) {
       for (const u of [0.1, 0.35, 0.5, 0.75]) {
-        const pose = getClip(action === "pass" ? "passShort" : action === "shot" ? "shotLow" : "trap")({
+        const pose = getClip(
+          action === "pass" ? "passShort" : action === "shot" ? "shotLow" : "trap",
+        )({
           t: u,
           u,
           speed: 3,

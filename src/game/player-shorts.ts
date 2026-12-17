@@ -47,8 +47,7 @@ export function footballShorts(
       const cosHalf = sign * Math.cos(phase / 2);
       const gluteCurve = Math.max(0, -cosHalf) * Math.sin(t * Math.PI) * p.chestD * 0.14;
       const xWaist = sign * Math.sin(phase / 2) * p.hipW * (0.618 + Math.sin(t * Math.PI) * 0.01);
-      const zWaist =
-        cosHalf * p.chestD * (0.87 + Math.sin(t * Math.PI) * 0.012) - gluteCurve;
+      const zWaist = cosHalf * p.chestD * (0.87 + Math.sin(t * Math.PI) * 0.012) - gluteCurve;
       const xLeg = sign * crotchRadius * (1 - Math.cos(phase));
       const zLeg = sign * Math.sin(phase) * (p.legR * 1.34 + 0.007) - gluteCurve * 0.4;
       append(

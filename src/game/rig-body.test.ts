@@ -445,7 +445,9 @@ describe("rig body", () => {
     const base = lookFor("studio-fla-MF-1", "MF", true);
     const look = { ...base, sleeves: "short" as const, hairStyle: "dreads" as const };
     const P = proportionsFor(look);
-    const body = buildRigBody(context({ look, P, hi: true, portrait: true, segs: { radial: 16, cap: 6 } }));
+    const body = buildRigBody(
+      context({ look, P, hi: true, portrait: true, segs: { radial: 16, cap: 6 } }),
+    );
     // 1. Tucked jersey tail stays recessed inside the shorts front rise while waist meets waistband snugly.
     const shirtPos = body.spine[0]!.geometry.getAttribute("position");
     let tailMaxZ = 0;
@@ -458,7 +460,9 @@ describe("rig body", () => {
     expect(tailMaxZ).toBeLessThan(P.chestD * 0.82);
     expect(Math.abs(waistMaxZ - P.chestD * 0.87)).toBeLessThan(P.chestD * 0.12);
     // 2. Short-sleeve cuff clears the sculpted upper-arm surface at the hem.
-    const sleeve = body.armL.find((part) => part.material === body.spine[0]!.material || part.geometry.boundingBox!.max.y > 0);
+    const sleeve = body.armL.find(
+      (part) => part.material === body.spine[0]!.material || part.geometry.boundingBox!.max.y > 0,
+    );
     expect(sleeve).toBeDefined();
     const armSkin = body.armL.find((part) => part.geometry.boundingBox!.min.y < -P.upperArm * 0.8);
     expect(armSkin).toBeDefined();

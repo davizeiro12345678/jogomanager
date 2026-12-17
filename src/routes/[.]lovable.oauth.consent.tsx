@@ -84,7 +84,12 @@ export const Route = createFileRoute("/.lovable/oauth/consent")({
       <div className="w-full max-w-sm rounded-2xl border border-border/60 bg-card/85 p-6 text-center backdrop-blur-xl">
         <h1 className="font-display text-2xl">Não foi possível conectar</h1>
         <p className="mt-2 text-sm text-muted-foreground">{OAUTH_ERROR_MESSAGE}</p>
-        <a href="/" className="mt-4 inline-flex min-h-11 items-center font-semibold text-primary underline">Voltar ao jogo</a>
+        <a
+          href="/"
+          className="mt-4 inline-flex min-h-11 items-center font-semibold text-primary underline"
+        >
+          Voltar ao jogo
+        </a>
       </div>
     </main>
   ),
