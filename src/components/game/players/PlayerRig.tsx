@@ -244,7 +244,7 @@ export const PlayerRig = memo(function PlayerRig({
       abort.abort();
       readyCallback.current?.(false);
     };
-  }, [gl, camera, scene, skin, archetypeKey, invalidate, prepareOnly]);
+  }, [gl, camera, scene, skin, archetypeKey, invalidate, prepareOnly, portrait]);
 
   // The small map establishes a stable material/cache identity. Paint 1024²
   // after the first render and swap maps in-place, not on dense-LOD changes.
