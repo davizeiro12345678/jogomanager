@@ -72,9 +72,11 @@ export function TransfersPage() {
   const [page, setPage] = useState(0);
   const [target, setTarget] = useState<RealTarget | null>(null);
 
-  const { data, isFetching } = useQuery({
+  const { data, isFetching, isError, refetch } = useQuery({
     queryKey: ["market", q, pos, maxAge, minOvr, page],
     queryFn: () => search({ data: { q, pos, maxAge, minOvr, page } }),
+    enabled: !!career,
+    retry: 1,
     staleTime: 60_000,
   });
 
@@ -153,7 +155,7 @@ export function TransfersPage() {
             </span>
           </div>
           <p className="mt-1 text-xs text-muted-foreground">
-            Jogadores reais de todos os clubes importados. Folha atual: {formatWage(bill)}/semana.
+            Jogadores reais de todos os clubes importados. Folha atual: {formatWage(bill)}.
           </p>
 
           <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -226,6 +228,15 @@ export function TransfersPage() {
           <div className="mt-4 space-y-2">
             {isFetching && rows.length === 0 ? (
               <SkeletonRows rows={6} label="Buscando jogadores" />
+            ) : isError && !data ? (
+              <EmptyState
+                icon="⚠"
+                title="Não foi possível consultar o mercado"
+                hint="Seus filtros foram mantidos. Tente novamente em instantes."
+                action={
+                  <PrimaryButton onClick={() => void refetch()}>Tentar novamente</PrimaryButton>
+                }
+              />
             ) : rows.length === 0 ? (
               <EmptyState
                 icon="🔍"
