@@ -1,4 +1,4 @@
-// Baked cylindrical cloud field. Six fixed, periodic noise bands describe
+// Baked cylindrical cloud field. Fixed, periodic noise bands describe
 // the same silhouette, density and lighting, instead of overlaying circles.
 const clamp = (v: number) => Math.max(0, Math.min(1, v));
 function smooth(a: number, b: number, x: number) {
@@ -27,17 +27,23 @@ function noise(u: number, v: number, nx: number, ny: number, seed: number) {
 
 export function cloudDensity(u: number, v: number, overcast: boolean) {
   const seed = overcast ? 713 : 318;
-  const warp = (noise(u, v, 12, 5, seed + 31) - 0.5) * 0.16;
+  const shear = v * (overcast ? 0.035 : 0.068);
+  const warp = (noise(u + shear, v, 10, 5, seed + 31) - 0.5) * 0.17;
+  // Clear skies break into individual cumulus towers. Storm cover uses
+  // longer bands, and fine wind-sheared ridges carve gaps into their edges.
+  const horizontal = overcast ? 8 : 14;
+  const vertical = overcast ? 10 : 6;
   const mass =
-    0.56 * noise(u, v + warp, 14, 7, seed) +
-    0.255 * noise(u, v + warp, 33, 16, seed + 1) +
-    0.11 * noise(u, v, 69, 32, seed + 2) +
-    0.055 * noise(u, v, 161, 76, seed + 3) +
-    0.02 * noise(u, v, 317, 156, seed + 4);
-  const altitude = smooth(0.07, 0.27, v) * (1 - smooth(0.77, 0.99, v));
-  const bank = smooth(overcast ? 0.27 : 0.45, overcast ? 0.65 : 0.73, mass) * altitude;
-  const cirrus = smooth(0.55, 0.83, noise(u + v * 0.045, v, 12, 41, seed + 5));
-  return clamp(bank + cirrus * 0.25 * smooth(0.03, 0.18, v) * (1 - smooth(0.34, 0.62, v)));
+    0.54 * noise(u + shear, v + warp, horizontal, vertical, seed) +
+    0.25 * noise(u + shear, v + warp, horizontal * 3, vertical * 3, seed + 1) +
+    0.125 * noise(u + shear, v, 67, 35, seed + 2) +
+    0.06 * noise(u + shear, v, 153, 81, seed + 3) +
+    0.025 * noise(u + shear, v, 307, 156, seed + 4);
+  const altitude = smooth(0.07, 0.3, v) * (1 - smooth(0.72, 0.99, v));
+  const bank = smooth(overcast ? 0.24 : 0.44, overcast ? 0.68 : 0.74, mass) * altitude;
+  const wisps = smooth(0.55, 0.84, noise(u - v * 0.12, v, 9, 55, seed + 5));
+  const envelope = smooth(0.03, 0.18, v) * (1 - smooth(0.32, 0.58, v));
+  return clamp(bank + wisps * (overcast ? 0.11 : 0.23) * envelope);
 }
 
 type RGB = readonly [number, number, number];
@@ -74,18 +80,25 @@ export function shadeClouds(
     sunFraction[x] = sampleX - x0;
     sunCosine[x] = Math.cos(angle);
   }
-  const opacity = overcast ? 4.6 : 3.25;
+  const opacity = overcast ? 5.1 : 3.7;
+  const sunRise = Math.max(1, Math.round(height * 0.047));
   for (let y = 1; y < height - 1; y++) {
     for (let x = 0; x < width; x++) {
       const i = y * width + x;
       const d = field[i]!;
       // Fractional interpolation keeps illumination continuous at the meridian.
       const fraction = sunFraction[x]!;
-      const sunRow = Math.max(0, y - 3) * width;
+      const sunRow = Math.max(0, y - sunRise) * width;
       const towardSun =
         field[sunRow + sunLeft[x]!]! * (1 - fraction) + field[sunRow + sunRight[x]!]! * fraction;
-      const silver = clamp(0.48 + 2.7 * (d - towardSun) + 0.18 * sunCosine[x]!);
-      const luminance = clamp(0.28 + silver * 0.61 - 0.27 * d);
+      const silver = clamp(0.5 + 3.6 * (d - towardSun) + 0.15 * sunCosine[x]!);
+      const depth = smooth(0.04, 0.75, d);
+      // Thin sun-facing edges scatter light, while the thick rain-bearing
+      // underside stays dark even when the rim catches the key light.
+      const underside = smooth(0.37, 0.87, y / height) * depth;
+      const luminance = clamp(
+        0.33 + silver * 0.67 - depth * 0.21 - underside * (overcast ? 0.37 : 0.21),
+      );
       for (let k = 0; k < 3; k++)
         rgba[i * 4 + k] = shadow[k]! + (light[k]! - shadow[k]!) * luminance;
       rgba[i * 4 + 3] = (1 - Math.exp(-d * opacity)) * 250;

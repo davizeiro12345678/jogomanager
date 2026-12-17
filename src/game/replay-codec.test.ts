@@ -44,10 +44,21 @@ function makeActionReplay() {
       };
     return { ...first, t, p: positions, a: actions, v: visual };
   };
-  return { ...replay, frames: [frame(0, 0.75), frame(0.25, 0.5), frame(0.5, 0.9), frame(0.75)] };
+  return {
+    ...replay,
+    frames: [frame(0, 0.75), frame(0.25, 0.5), frame(0.5, 0.9), frame(0.75)],
+  };
 }
 
 describe("versioned replay codec", () => {
+  it("marks the end after a seek and clears it when rewinding", () => {
+    const sim = new ReplaySim(makeActionReplay());
+    sim.seek(sim.duration);
+    expect(sim.finished).toBe(true);
+    sim.seek(0);
+    expect(sim.finished).toBe(false);
+  });
+
   it("quantizes replay positions to centimeters and clamps to signed int16", () => {
     expect(quantizeReplayComponent(1.25)).toBe(125);
     expect(quantizeReplayComponent(-1.25)).toBe(-125);
@@ -177,7 +188,9 @@ describe("versioned replay codec", () => {
     playback.seek(0.125);
     expect(athlete.actionT).toBeCloseTo(0.625);
     playback.seek(0.225);
-    expect(playback.generateVisualContext().actionContexts[0]).toMatchObject({ phase: "contact" });
+    expect(playback.generateVisualContext().actionContexts[0]).toMatchObject({
+      phase: "contact",
+    });
     expect(playback.generateVisualContext().actionContexts[0]?.actionT).toBe(athlete.actionT);
     playback.seek(0.375);
     expect(athlete.actionT).toBe(0.5);
@@ -194,11 +207,19 @@ describe("versioned replay codec", () => {
     const corrupt = first.v!.actionContexts[0]!;
     corrupt.actionT = Infinity;
     const playback = new ReplaySim(replay);
-    expect(playback.players[0]).toMatchObject({ action: "shot", actionT: 0.3, actionDur: 0.6 });
+    expect(playback.players[0]).toMatchObject({
+      action: "shot",
+      actionT: 0.3,
+      actionDur: 0.6,
+    });
 
     delete first.v;
     const legacy = new ReplaySim(replay);
-    expect(legacy.players[0]).toMatchObject({ action: "shot", actionT: 0.3, actionDur: 0.6 });
+    expect(legacy.players[0]).toMatchObject({
+      action: "shot",
+      actionT: 0.3,
+      actionDur: 0.6,
+    });
   });
 
   it("presents the recorded score and action of the final frame", () => {
@@ -211,7 +232,11 @@ describe("versioned replay codec", () => {
     playback.seek(playback.duration);
     expect(playback.stats.home.goals).toBe(1);
     expect(playback.possession).toBe("away");
-    expect(playback.players[0]).toMatchObject({ action: null, actionT: 0, actionDur: 0 });
+    expect(playback.players[0]).toMatchObject({
+      action: null,
+      actionT: 0,
+      actionDur: 0,
+    });
   });
 
   it("counts exact UTF-8 replay bytes without encoding the entire frame history at once", () => {

@@ -45,6 +45,8 @@ import {
   forearmTattooSurface,
   footballBoot,
   footballBootUpperY,
+  footballBootStuds,
+  footballBootTongue,
   mergeRigParts,
   rigPart,
   refreshSurfaceNormals,
@@ -964,22 +966,7 @@ function buildRigBodyUnprepared(ctx: RigBodyContext): RigBody {
       // A padded tongue and an open heel-counter seam turn the sculpted last
       // into a recognisable football boot in close-ups.  Both use materials
       // the ankle already owns, keeping the visible draw count unchanged.
-      ankle.push(
-        rigPart(
-          new THREE.CapsuleGeometry(P.footH * 0.14, P.footLen * 0.22, 2, 6),
-          boot,
-          {
-            position: [
-              0,
-              footballBootUpperY(P.footLen, P.footH, 0, P.footLen * 0.16, side) - P.footH * 0.03,
-              P.footLen * 0.16,
-            ],
-            rotation: [Math.PI / 2, 0, 0],
-            scale: [1, 0.72, 1],
-          },
-          cast,
-        ),
-      );
+      ankle.push(rigPart(footballBootTongue(P.footLen, P.footH, side), boot, undefined, cast));
       ankle.push(
         rigPart(
           new THREE.TubeGeometry(
@@ -1005,9 +992,11 @@ function buildRigBodyUnprepared(ctx: RigBodyContext): RigBody {
         uv: number[] = [],
         index: number[] = [];
       for (let row = 0; row <= 4; row++) {
-        const z = P.footLen * (0.03 + row * 0.065);
+        const z = P.footLen * (-0.035 + row * 0.088);
         for (const edge of [-1, 1]) {
-          const x = P.footH * (bootSide * (0.46 + row * 0.012) + edge * 0.018);
+          const taper = Math.sin((row / 4) * Math.PI);
+          const sweep = 0.42 + row * 0.034 - taper * 0.08;
+          const x = P.footH * (bootSide * sweep + edge * (0.013 + taper * 0.065));
           const point = upperPoint(x, z, P.footH * 0.01);
           positions.push(point.x, point.y, point.z);
           uv.push((edge + 1) / 2, row / 4);
@@ -1067,18 +1056,13 @@ function buildRigBodyUnprepared(ctx: RigBodyContext): RigBody {
         bootAccent,
       ),
     );
-    for (const [sx, sz] of [
-      [-0.3, 0.36],
-      [0.3, 0.36],
-      [-0.32, 0.02],
-      [0.32, 0.02],
-      [0, -0.28],
-    ] as const) {
+    for (const stud of footballBootStuds(P.footLen, P.footH, side)) {
       bootDetail.push(
-        rigPart(new THREE.ConeGeometry(0.011, 0.022, 5), studMaterial(), {
-          position: [sx * P.footH, -P.footH * 0.78, sz * P.footLen],
-          rotation: [Math.PI, 0, 0],
-        }),
+        rigPart(
+          new THREE.CylinderGeometry(stud.radius, stud.radius * 0.56, stud.height, 5),
+          studMaterial(),
+          { position: [stud.x, stud.y, stud.z] },
+        ),
       );
     }
   }
