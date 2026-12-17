@@ -107,11 +107,12 @@ export function MatchPlayers({
   // starts. Do not start a roster rebuild after a mid-match camera change.
   const [startup, setStartup] = useState(true);
   useEffect(() => {
+    if (!DetailedRig || !highRefresh) return;
     const timeout = setTimeout(() => {
       setStartup(false);
-    }, 6500);
+    }, 7500);
     return () => clearTimeout(timeout);
-  }, []);
+  }, [DetailedRig, highRefresh]);
   const preloading = highRefresh && quality === "alta" && heroesEnabled && !replay;
   const standby =
     preloading && startup

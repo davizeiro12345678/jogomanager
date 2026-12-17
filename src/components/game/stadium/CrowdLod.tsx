@@ -77,24 +77,28 @@ function copySeatToInstance(
 
 function crowdCard(atlas: boolean) {
   if (typeof document === "undefined") return new THREE.Texture();
+  const variants = atlas ? CROWD_CARD_VARIANTS : 1;
+  const tileW = 128;
+  const tileH = 256;
   const canvas = document.createElement("canvas");
-  canvas.width = 64 * (atlas ? CROWD_CARD_VARIANTS : 1);
-  canvas.height = 128;
+  canvas.width = tileW * variants;
+  canvas.height = tileH;
   const c = canvas.getContext("2d");
   if (!c) return new THREE.Texture();
 
-  // Draw four silhouettes into one cached, alpha-tested GPU texture.
-  // Variation is purely cosmetic: no extra CPU animation or draw calls.
-  for (let pose = 0; pose < (atlas ? CROWD_CARD_VARIANTS : 1); pose++) {
+  // Draw four shaded supporter silhouettes (128x256 per pose) into one cached,
+  // alpha-tested GPU texture so distant stands read with depth, collar, hair,
+  // trousers, and scarf detail at zero extra draw calls.
+  for (let pose = 0; pose < variants; pose++) {
     c.save();
-    c.translate(pose * 64, 0);
-    c.fillStyle = "#ffffff";
-    c.strokeStyle = "#ffffff";
+    c.translate(pose * tileW, 0);
+    c.scale(2, 2);
     c.lineCap = "round";
     c.lineJoin = "round";
-    c.lineWidth = 9;
 
-    // Arms are behind the body, with rest/cheer/wave/scarf poses.
+    // Arms with subtle depth shading (slightly darker than chest for volume)
+    c.strokeStyle = "#cfcfcf";
+    c.lineWidth = 9.5;
     c.beginPath();
     if (pose === 0) {
       c.moveTo(18, 43);
@@ -121,28 +125,71 @@ function crowdCard(atlas: boolean) {
       c.moveTo(46, 43);
       c.lineTo(52, 16);
       c.lineTo(54, 8);
-      c.moveTo(12, 7);
-      c.lineTo(52, 7);
     }
     c.stroke();
 
-    c.fillRect(18, 79, 12, 44);
-    c.fillRect(34, 79, 12, 44);
+    // Raised striped supporter scarf in pose 3
+    if (pose === 3) {
+      c.fillStyle = "#f4f4f4";
+      c.fillRect(10, 3, 44, 8);
+      c.fillStyle = "#9e9e9e";
+      c.fillRect(18, 3, 8, 8);
+      c.fillRect(36, 3, 8, 8);
+    }
+
+    // Dark trousers / lower-body AO
+    const legGrad = c.createLinearGradient(0, 78, 0, 124);
+    legGrad.addColorStop(0, "#707478");
+    legGrad.addColorStop(1, "#3b3f44");
+    c.fillStyle = legGrad;
+    c.fillRect(17, 79, 13, 45);
+    c.fillRect(34, 79, 13, 45);
+
+    // Sculpted torso with vertical jersey shading and horizontal wrap
+    const torsoGrad = c.createLinearGradient(0, 35, 0, 83);
+    torsoGrad.addColorStop(0, "#ffffff");
+    torsoGrad.addColorStop(0.55, "#e8e8e8");
+    torsoGrad.addColorStop(1, "#b4b4b4");
+    c.fillStyle = torsoGrad;
     c.beginPath();
     c.moveTo(18, 36);
     c.lineTo(46, 36);
-    c.lineTo(pose === 3 ? 51 : 53, 81);
-    c.lineTo(pose === 1 ? 13 : 11, 81);
+    c.lineTo(pose === 3 ? 50 : 52, 81);
+    c.lineTo(pose === 1 ? 14 : 12, 81);
     c.closePath();
     c.fill();
-    c.fillRect(28, 29, 8, 13);
+
+    // Subtle lateral fold shadows & shoulder highlight for non-flat cylindrical torso
+    c.fillStyle = "rgba(0,0,0,0.16)";
+    c.fillRect(14, 42, 6, 38);
+    c.fillRect(44, 42, 6, 38);
+    c.fillStyle = "rgba(0,0,0,0.24)";
+    c.fillRect(25, 36, 14, 4);
+
+    // Neck & softly shadowed head + darker hair crown
+    c.fillStyle = "#c8c8c8";
+    c.fillRect(28, 29, 8, 11);
+    const headGrad = c.createRadialGradient(30, 18, 2, 32, 21, 14);
+    headGrad.addColorStop(0, "#fafafa");
+    headGrad.addColorStop(0.75, "#d8d8d8");
+    headGrad.addColorStop(1, "#a6a6a6");
+    c.fillStyle = headGrad;
     c.beginPath();
-    c.ellipse(32, pose === 3 ? 22 : 20, pose === 2 ? 10 : 11, 14, 0, 0, Math.PI * 2);
+    c.ellipse(32, pose === 3 ? 22 : 20, pose === 2 ? 10 : 11, 13.5, 0, 0, Math.PI * 2);
+    c.fill();
+
+    // Hair crown silhouette
+    c.fillStyle = "#484848";
+    c.beginPath();
+    c.ellipse(32, pose === 3 ? 16 : 14, pose === 2 ? 10.2 : 11.2, 7.5, 0, Math.PI, Math.PI * 2);
     c.fill();
     c.restore();
   }
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = 4;
+  texture.generateMipmaps = true;
+  texture.minFilter = THREE.LinearMipmapLinearFilter;
   return texture;
 }
 

@@ -63,9 +63,21 @@ function apply(cache: Cache) {
       founded:
         typeof founded === "number" && founded >= 1800 && founded <= 2100 ? founded : undefined,
     };
-    if (CLUBS[id]) Object.assign(CLUBS[id]!, metadata);
-    if (CLUBS[id]) continue;
+    const existingClub = CLUBS[id];
     const league = byId.get(leagueId);
+    if (existingClub) {
+      Object.assign(existingClub, metadata);
+      // A one-club imported league may have been hidden on the previous load.
+      // Reattach only to the club’s own league; preserve bundled/custom identity.
+      if (
+        league &&
+        existingClub.league === leagueId &&
+        !league.clubs.some((club) => club.id === id)
+      ) {
+        league.clubs.push(existingClub);
+      }
+      continue;
+    }
     if (!league) continue;
     const club: Club = {
       id,
@@ -93,7 +105,10 @@ function readCache(): Cache | null {
     if (!raw) return null;
     const cache = JSON.parse(raw) as Cache;
     return Number.isFinite(cache.at) &&
+      cache.at > 0 &&
+      cache.at <= Date.now() &&
       Array.isArray(cache.leagues) &&
+      cache.leagues.length > 0 &&
       cache.leagues.every(
         (row) =>
           Array.isArray(row) &&
@@ -101,6 +116,7 @@ function readCache(): Cache | null {
           row.every((value) => typeof value === "string"),
       ) &&
       Array.isArray(cache.clubs) &&
+      cache.clubs.length > 0 &&
       cache.clubs.every(
         (row) =>
           Array.isArray(row) &&
@@ -205,6 +221,7 @@ async function fetchAll(): Promise<Cache | null> {
     c.flag ?? "",
     catalogImageUrl(c.logo_url) ?? "",
   ]);
+  if (!leagues.length || !clubs.length) throw new Error("Catálogo retornou vazio.");
   return { at: Date.now(), leagues, clubs };
 }
 

@@ -225,17 +225,17 @@ function buildAlbedo(pattern: MowPattern = "checker", size = 1024) {
     ctx.putImageData(img, 0, 0);
   }
 
-  // microfibras: granulação vista de perto
+  // microfibras: granulação rica vista de perto para eliminar aspecto plástico
   ctx.lineWidth = 0.85;
-  for (let i = 0; i < 12000; i++) {
+  for (let i = 0; i < 24000; i++) {
     const x = rand() * size;
     const y = rand() * size;
-    const len = 0.55 + rand() * 2.1;
-    const bright = rand() > 0.44;
-    ctx.strokeStyle = `rgba(${bright ? "160,191,117" : "20,49,18"},${0.04 + rand() * 0.06})`;
+    const len = 0.65 + rand() * 2.6;
+    const bright = rand() > 0.42;
+    ctx.strokeStyle = `rgba(${bright ? "174,206,126" : "16,44,15"},${0.065 + rand() * 0.095})`;
     ctx.beginPath();
     ctx.moveTo(x, y);
-    ctx.lineTo(x + (rand() - 0.5) * 3, y - len);
+    ctx.lineTo(x + (rand() - 0.5) * 2.4, y - len);
     ctx.stroke();
   }
 

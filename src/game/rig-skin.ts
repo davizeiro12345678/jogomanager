@@ -23,7 +23,7 @@ import * as THREE from "three";
 import { mergeRigSurfaces } from "./rig-geometry";
 
 import { buildRigBody, type RigBody, type RigBodyContext } from "./rig-body";
-import { handBoneSpecs, FINGER_LENGTHS, FINGER_SPACING, type HandJoint } from "./player-hands";
+import { handBoneSpecs, FINGER_LENGTHS, type HandJoint } from "./player-hands";
 import { CORRECTIVE_DRIVERS, type CorrectiveJoint, type TwistJoint } from "./rig-correctives";
 import type { PlayerMaterials } from "./player-materials";
 import type { Proportions } from "./player-model";
@@ -507,6 +507,7 @@ function addSkinning(
   const otherIndex = band ? indexOf[band[0]] : boneIndex;
   const positions = geometry.getAttribute("position");
   const openingLeg = geometry.getAttribute("openingLeg");
+  const fingerOwner = geometry.getAttribute("fingerOwner");
   const count = positions.count;
   const skinIndex = new Uint16Array(count * 4);
   const skinWeight = new Float32Array(count * 4);
@@ -689,15 +690,7 @@ function addSkinning(
     }
     if (part === "handDetailL" || part === "handDetailR") {
       const side = part === "handDetailL" ? "L" : "R";
-      const finger = Math.max(
-        0,
-        Math.min(
-          3,
-          Math.round(
-            1.5 - ((side === "L" ? 1 : -1) * positions.getX(i)) / (ctx.handR * FINGER_SPACING),
-          ),
-        ),
-      ) as 0 | 1 | 2 | 3;
+      const finger = fingerOwner.getX(i) as 0 | 1 | 2 | 3;
       const knuckleY = -ctx.handR * 1.29;
       const tipY = knuckleY - ctx.handR * (0.25 + FINGER_LENGTHS[finger] * 0.32);
       const tipWeight =
@@ -726,6 +719,7 @@ function addSkinning(
   // Authoring metadata is consumed above. Every sibling surface must expose
   // the same attribute layout before the material/LOD geometry merge.
   geometry.deleteAttribute("waistBand");
+  geometry.deleteAttribute("fingerOwner");
 }
 
 /**

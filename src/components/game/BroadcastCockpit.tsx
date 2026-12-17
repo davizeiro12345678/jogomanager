@@ -228,7 +228,7 @@ export function BroadcastCockpit({
           id={panelId}
           aria-labelledby={panelId + "-title"}
           aria-describedby={panelId + "-description"}
-          className="z-[70] w-[min(23rem,calc(100vw-1.5rem))] max-h-[calc(100dvh-7rem)] overflow-y-auto rounded-lg border border-border bg-popover p-3 text-popover-foreground shadow-lg"
+          className="z-[70] w-[min(23rem,calc(100vw-1.5rem))] max-h-[calc(100dvh-12rem)] overflow-y-auto rounded-xl border border-white/15 bg-popover/95 p-3 text-popover-foreground shadow-2xl backdrop-blur-xl"
         >
           <div
             className="mx-auto mb-2 h-1 w-10 rounded-full bg-foreground/25 md:hidden"

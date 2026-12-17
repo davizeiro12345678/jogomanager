@@ -47,7 +47,7 @@ export function NoCareer({ hint, loading = false }: { hint?: string; loading?: b
   }
   return (
     <GameShell career={null}>
-      <div className="mx-auto flex min-h-[70vh] w-full max-w-md flex-col items-center justify-center px-6 text-center">
+      <div className="mx-auto flex min-h-[calc(100dvh-19rem)] w-full max-w-md flex-col items-center justify-center px-6 py-6 pb-28 text-center xl:min-h-[70vh] xl:pb-8">
         <p
           aria-hidden="true"
           className="grid h-16 w-16 place-items-center rounded-2xl bg-primary/15 font-display text-3xl"

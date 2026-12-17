@@ -390,8 +390,8 @@ export function Pitch({
   const apronMat = useMemo(() => {
     const mat = new THREE.MeshStandardMaterial({
       vertexColors: true,
-      roughness: 0.92 - wet * 0.24,
-      color: night ? "#667b8d" : "#ffffff",
+      roughness: 0.9 - wet * 0.28,
+      color: night ? "#3b4c5c" : "#8f9ca8",
     });
     if (webgl2) {
       const halfFieldX = (FIELD_X + 5).toFixed(2);
@@ -427,7 +427,8 @@ export function Pitch({
             diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.42, 0.48, 0.52), trackLines * 0.42);
             // Fine rubber/concrete grain prevents flat grey slab appearance behind goals.
             float grain = sin(vApronXZ.x * 4.3 + sin(vApronXZ.y * 3.1)) * cos(vApronXZ.y * 4.7 - vApronXZ.x * 2.3);
-            diffuseColor.rgb *= (0.94 + grain * 0.06) * mix(1.0, 0.86, uWetApron);`,
+            float microGrain = sin(vApronXZ.x * 16.0 - vApronXZ.y * 12.0) * cos(vApronXZ.y * 15.0 + vApronXZ.x * 9.0);
+            diffuseColor.rgb *= (0.91 + grain * 0.08 + microGrain * 0.03) * mix(1.0, 0.78, uWetApron);`,
           )
           .replace(
             "#include <opaque_fragment>",
@@ -435,7 +436,7 @@ export function Pitch({
               vec3 apronV = normalize(cameraPosition - vec3(vApronXZ.x, 0.0, vApronXZ.y));
               float apronFres = pow(1.0 - max(apronV.y, 0.06), 3.6);
               float apronPuddle = 0.35 + 0.65 * smoothstep(-0.2, 0.6, sin(vApronXZ.x * 0.22) * cos(vApronXZ.y * 0.27));
-              outgoingLight += vec3(0.68, 0.78, 0.9) * apronFres * apronPuddle * uWetApron * 0.055;
+              outgoingLight += vec3(0.72, 0.82, 0.94) * apronFres * apronPuddle * uWetApron * 0.085;
             }
             #include <opaque_fragment>`,
           );
@@ -493,7 +494,7 @@ export function Pitch({
       {quality !== "baixa" && (
         <GrassField sim={sim} quality={quality} webgl2={webgl2} wet={wet} night={night} />
       )}
-      {quality !== "baixa" && wet > 0.72 ? (
+      {quality !== "baixa" && wet > 0.52 ? (
         <Puddles wet={wet} webgl2={webgl2} night={night} />
       ) : null}
       <Goal side={1} quality={quality} sim={sim} />

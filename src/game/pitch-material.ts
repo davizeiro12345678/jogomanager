@@ -153,13 +153,15 @@ export function createPitchSurfaceMaterial(options: PitchSurfaceOptions) {
         ${
           broadcast
             ? `
-        vec2 tuftUv = groundXZ * 1.85;
+        vec2 tuftUv = groundXZ * 2.1;
         vec2 tuftFw = fwidth(tuftUv);
-        float tuftVis = 1.0 - smoothstep(0.18, 0.92, max(tuftFw.x, tuftFw.y));
+        float tuftVis = 1.0 - smoothstep(0.16, 0.96, max(tuftFw.x, tuftFw.y));
         float tuftNoise = sin(dot(tuftUv, vec2(2.3, 1.7))) * cos(dot(tuftUv, vec2(-1.9, 2.9)));
-        float tuftFine = sin(dot(groundXZ * 5.7, vec2(1.4, -2.1))) * cos(dot(groundXZ * 5.7, vec2(2.2, 1.3)));
+        float tuftFine = sin(dot(groundXZ * 6.8, vec2(1.4, -2.1))) * cos(dot(groundXZ * 6.8, vec2(2.2, 1.3)));
+        float tuftMicro = sin(dot(groundXZ * 17.5, vec2(1.8, 2.7))) * cos(dot(groundXZ * 17.5, vec2(-2.4, 1.5)));
+        float tuftMicroVis = 1.0 - smoothstep(0.06, 0.35, max(tuftFw.x, tuftFw.y));
         float tuftMacro = sin(dot(groundXZ * 0.42, vec2(1.7, 0.9))) * cos(dot(groundXZ * 0.42, vec2(-0.8, 1.9)));
-        diffuseColor.rgb *= 1.0 + (tuftNoise * 0.068 + tuftFine * 0.045) * tuftVis + tuftMacro * 0.035;
+        diffuseColor.rgb *= 1.0 + (tuftNoise * 0.088 + tuftFine * 0.065) * tuftVis + tuftMicro * 0.055 * tuftMicroVis + tuftMacro * 0.042;
         // A field-anchored broken nap, faded before individual cells alias.
         vec2 grainUV = (groundXZ + grassVariation * 0.18) * vec2(34.,17.);
         float grainFootprint = max(fwidth(grainUV.x),fwidth(grainUV.y));
@@ -300,8 +302,8 @@ export function createPitchSurfaceMaterial(options: PitchSurfaceOptions) {
               float denom = ndh * ndh * (wetA2 - 1.0) + 1.0;
               floodSpec += wetA2 / (3.14159265 * denom * denom);
             }
-            floodSpec = min(floodSpec, 6.5) * dampFilm;
-            outgoingLight += vec3(0.88, 0.94, 1.0) * floodSpec * smoothstep(0.35, 0.85, pitchWet) * wetFresnel * pitchFloodlight * 0.031;
+            floodSpec = min(floodSpec, 8.2) * dampFilm;
+            outgoingLight += vec3(0.88, 0.95, 1.0) * floodSpec * smoothstep(0.32, 0.82, pitchWet) * wetFresnel * pitchFloodlight * 0.048;
           }
           `
               : ""

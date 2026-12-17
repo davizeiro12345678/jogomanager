@@ -51,19 +51,16 @@ function build() {
   ctx.lineJoin = "miter";
 
   const paint = (draw: () => void, width = 0.12) => {
-    // Passadas suaves em alfa substituem ctx.filter("blur(2px)") sem custo de filtro em CPU.
+    // Crisp stadium chalk line with restrained grass-edge feathering (no blurry glowing halo).
     ctx.save();
-    ctx.strokeStyle = "rgba(236,244,238,0.08)";
-    ctx.lineWidth = width * PX_PER_M * 2.5;
+    ctx.strokeStyle = "rgba(236,244,238,0.06)";
+    ctx.lineWidth = width * PX_PER_M * 1.55;
     draw();
-    ctx.strokeStyle = "rgba(236,244,238,0.14)";
-    ctx.lineWidth = width * PX_PER_M * 1.65;
+    ctx.strokeStyle = "rgba(240,248,242,0.52)";
+    ctx.lineWidth = width * PX_PER_M * 1.18;
     draw();
-    ctx.strokeStyle = "rgba(240,248,242,0.86)";
-    ctx.lineWidth = width * PX_PER_M * 1.15;
-    draw();
-    ctx.strokeStyle = "rgba(255,255,255,0.97)";
-    ctx.lineWidth = width * PX_PER_M;
+    ctx.strokeStyle = "rgba(255,255,255,0.98)";
+    ctx.lineWidth = width * PX_PER_M * 0.96;
     draw();
     ctx.restore();
   };

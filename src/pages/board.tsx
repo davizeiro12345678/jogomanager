@@ -126,7 +126,7 @@ export function BoardPage() {
                     </div>
                     <button
                       onClick={() => update(takeJob(career, j.id))}
-                      className="ml-auto rounded-md bg-primary px-3 py-1.5 text-xs uppercase tracking-wider text-primary-foreground"
+                      className="ml-auto shrink-0 whitespace-nowrap rounded-md bg-primary px-3 py-1.5 text-xs uppercase tracking-wider text-primary-foreground"
                     >
                       Assinar
                     </button>

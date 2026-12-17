@@ -1,6 +1,6 @@
 import { GameShell } from "@/components/game/GameShell";
 
-import { NoCareer, ScreenHeader, SkeletonRows, StatStrip } from "@/components/game/screen-kit";
+import { NoCareer, ScreenHeader, StatStrip } from "@/components/game/screen-kit";
 
 import { CLUBS } from "@/game/data/leagues";
 
@@ -22,14 +22,7 @@ import { computeTable } from "@/game/season";
 import { financeLedgerFor, financialChange } from "@/game/financial-inputs";
 
 export function FinancesPage() {
-  const { career, isLoading, update } = useCareer();
-  if (isLoading) {
-    return (
-      <GameShell career={career}>
-        <SkeletonRows />
-      </GameShell>
-    );
-  }
+  const { career, update } = useCareer();
   if (!career) return <NoCareer />;
 
   const club = CLUBS[career.clubId]!;

@@ -195,6 +195,36 @@ describe("complete public club catalog", () => {
     expect(request).toHaveBeenCalledTimes(8);
   });
 
+  it("reattaches a cached singleton club when its league gains a second club", async () => {
+    stored.set(
+      "db-catalog-v3",
+      JSON.stringify({
+        at: Date.now() - 2 * 24 * 60 * 60 * 1_000,
+        leagues: [["league-1", "League 1", "Brazil", "BR"]],
+        clubs: [["club-0", "league-1", "Club 0", "C0", "#123456", "#ffffff", 60]],
+      }),
+    );
+    await loadDbCatalog();
+    const league = catalog.LEAGUES.find((item) => item.id === "league-1");
+    expect(league?.clubs.map((club) => club.id)).toEqual(["club-0", "club-1"]);
+    expect(league?.clubs[0]).toBe(catalog.CLUBS["club-0"]);
+  });
+
+  it("rejects a successful but empty catalog without suppressing a later refresh", async () => {
+    request.mockResolvedValue(Response.json([]));
+    await loadDbCatalog();
+    expect(stored.has("db-catalog-v3")).toBe(false);
+    request.mockImplementation(async (input) => page(input));
+    await loadDbCatalog();
+    expect(Object.keys(catalog.CLUBS)).toHaveLength(4);
+  });
+
+  it("revalidates an empty cache even if its timestamp is fresh", async () => {
+    stored.set("db-catalog-v3", JSON.stringify({ at: Date.now(), leagues: [], clubs: [] }));
+    await loadDbCatalog();
+    expect(Object.keys(catalog.CLUBS)).toHaveLength(4);
+  });
+
   it("discards malformed cached rows and rebuilds them without crashing club selection", async () => {
     stored.set("db-catalog-v3", JSON.stringify({ at: Date.now(), leagues: [null], clubs: [] }));
     await loadDbCatalog();

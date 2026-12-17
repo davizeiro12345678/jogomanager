@@ -8,8 +8,8 @@
 }
 .prematch-eyebrow { display: flex; align-items: center; justify-content: center; gap: .5rem; font-size: .75rem; letter-spacing: .14em; text-transform: uppercase; color: var(--muted-foreground); }
 .prematch-versus { display: grid; grid-template-columns: 1fr auto 1fr; align-items: start; gap: .5rem; margin-top: 1rem; }
-.prematch-team { display: grid; justify-items: center; text-align: center; gap: .25rem; animation: prematch-in .6s cubic-bezier(.2,.8,.2,1) both; }
-.prematch-team.is-delayed { animation-delay: .15s; }
+.prematch-team { display: grid; justify-items: center; text-align: center; gap: .25rem; min-width: 0; animation: prematch-in .35s cubic-bezier(.2,.8,.2,1) both; }
+.prematch-team.is-delayed { animation-delay: .04s; }
 .prematch-team > :first-child { filter: drop-shadow(0 10px 18px oklch(0 0 0 / .5)); }
 .prematch-team h2 { font-family: var(--font-heading, inherit); font-size: clamp(1rem, 4vw, 1.5rem); font-weight: 800; line-height: 1.1; }
 .prematch-side { font-size: .6875rem; text-transform: uppercase; letter-spacing: .12em; color: var(--muted-foreground); }
@@ -37,8 +37,9 @@
 .prematch-ovr { font-weight: 800; text-align: right; }
 .prematch-star strong { display: block; font-family: var(--font-heading, inherit); font-size: 1.5rem; }
 .prematch-actions {
-  position: sticky; bottom: 0; z-index: 5; display: grid; grid-template-columns: 1fr 1fr; gap: .5rem;
-  padding: .75rem; border-radius: 1rem; background: color-mix(in oklch, var(--background) 88%, transparent); backdrop-filter: blur(10px); border: 1px solid var(--border);
+  position: sticky; bottom: calc(5.25rem + env(safe-area-inset-bottom)); z-index: 5; display: grid; grid-template-columns: 1fr 1fr; gap: .5rem;
+  padding: .75rem; border-radius: 1rem; background: color-mix(in oklch, var(--background) 92%, transparent); backdrop-filter: blur(12px); border: 1px solid var(--border);
+  box-shadow: 0 12px 30px oklch(0 0 0 / 0.32);
 }
 .prematch-actions a { min-height: 44px; justify-content: center; }
 .prematch-go { grid-column: 1 / -1; font-size: 1rem; min-height: 52px !important; }
@@ -48,5 +49,8 @@
   .prematch-actions { grid-template-columns: auto auto 1fr; }
   .prematch-go { grid-column: auto; }
 }
-@keyframes prematch-in { from { opacity: 0; transform: translateY(14px) scale(.96); } to { opacity: 1; transform: none; } }
+@media (min-width: 1180px) {
+  .prematch-actions { bottom: 0; }
+}
+@keyframes prematch-in { from { opacity: .94; transform: translateY(8px) scale(.985); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .prematch-team { animation: none; } }

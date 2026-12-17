@@ -439,7 +439,7 @@ html[dir="rtl"] .match-quick-transport {
   width: 4rem;
 }
 .match-quick-camera {
-  width: clamp(5rem, 12vw, 9rem);
+  width: clamp(6.5rem, 12vw, 9rem);
 }
 .match-quick-more {
   display: grid;
