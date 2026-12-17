@@ -373,7 +373,8 @@ export function buildRigSkin(
           const punchRibs =
             (1 - palm) *
             (1 - cuff) *
-            (0.5 + 0.5 * Math.sin((y / Math.max(0.01, ctx.handR)) * Math.PI * 5.5)) *
+            // Keep the flat panel between embossed ribs in the original club colour.
+            Math.max(0, Math.sin((y / Math.max(0.01, ctx.handR)) * Math.PI * 5.5)) *
             0.12;
           const shade = (1 - cuff * 0.72) * (1 - punchRibs);
           color[i * 3] =
