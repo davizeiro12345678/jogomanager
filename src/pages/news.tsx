@@ -26,8 +26,8 @@ const KIND_STYLE: Record<NewsKind, { label: string; cls: string }> = {
 };
 
 export function NewsPage() {
-  const { career } = useCareer();
-  if (!career) return <NoCareer />;
+  const { career, isLoading } = useCareer();
+  if (!career) return <NoCareer loading={isLoading} />;
 
   return (
     <GameShell career={career}>

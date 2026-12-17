@@ -26,10 +26,10 @@ import { spendScoutReportFn } from "@/lib/wallet-items.functions";
 import { PREMIUM_SCOUT_REPORT_SIZE } from "@/lib/wallet-rules";
 
 export function ScoutingPage() {
-  const { career, update } = useCareer();
+  const { career, update, isLoading } = useCareer();
   const spendReport = useServerFn(spendScoutReportFn);
   const [isUsingReport, setIsUsingReport] = useState(false);
-  if (!career) return <NoCareer />;
+  if (!career) return <NoCareer loading={isLoading} />;
 
   async function handlePremiumScouting() {
     if (!career || isUsingReport) return;

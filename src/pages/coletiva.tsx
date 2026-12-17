@@ -214,7 +214,7 @@ function buildDeck(career: CareerState, journos: [string, string, string]): Pres
 type Career = NonNullable<ReturnType<typeof useCareer>["career"]>;
 
 export function PressPage() {
-  const { career, update } = useCareer();
+  const { career, update, isLoading } = useCareer();
   const [step, setStep] = useState(0);
   const [picked, setPicked] = useState<number | null>(null);
   const [totals, setTotals] = useState({ morale: 0, approval: 0, fanApproval: 0, pressure: 0 });
@@ -231,7 +231,7 @@ export function PressPage() {
     return buildDeck(career, [cast.press.name, extra[0]!, extra[1]!]);
   }, [career, cast]);
 
-  if (!career) return <NoCareer />;
+  if (!career) return <NoCareer loading={isLoading} />;
   const alreadyInterviewed =
     career.pressRound === career.round ||
     worldFor(career).interviewedAt === `${career.clubId}:${career.season}:${career.round}`;

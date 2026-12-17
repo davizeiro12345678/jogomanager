@@ -59,10 +59,10 @@ import { careerAnalyticsId, claimCareerReturn } from "@/lib/career-analytics-id"
 import { recentCareerTitle, selectCareerCoverContext } from "@/game/cinematic-cover";
 
 export function Dashboard() {
-  const { career } = useCareer();
+  const { career, isLoading } = useCareer();
   if (!career)
     return (
-      <NoCareer hint="Escolha um clube, monte o elenco e comande a temporada inteira em 3D." />
+      <NoCareer loading={isLoading} hint="Escolha um clube, monte o elenco e comande a temporada inteira em 3D." />
     );
 
   return <TrainerDashboard key={`${career.clubId}:${career.season}`} career={career} />;

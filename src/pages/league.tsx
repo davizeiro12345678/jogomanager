@@ -22,8 +22,8 @@ import { useCareer } from "@/hooks/useCareer";
 import { Flag } from "@/components/game/Flag";
 
 export function LeaguePage() {
-  const { career } = useCareer();
-  if (!career) return <NoCareer />;
+  const { career, isLoading } = useCareer();
+  if (!career) return <NoCareer loading={isLoading} />;
 
   const league = getLeague(career.leagueId);
   const table = computeTable(career);

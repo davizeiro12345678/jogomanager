@@ -41,7 +41,7 @@ const INTENSITY: { key: 0 | 1 | 2; label: string; desc: string }[] = [
 ];
 
 export function TrainingPage() {
-  const { career, update } = useCareer();
+  const { career, update, isLoading } = useCareer();
   const [friendlyLeague, setFriendlyLeague] = useState(() => career?.leagueId ?? LEAGUES[0]!.id);
   const [friendlyOpp, setFriendlyOpp] = useState("");
   const [friendlyMsg, setFriendlyMsg] = useState("");
@@ -50,7 +50,7 @@ export function TrainingPage() {
     return league.clubs.filter((c) => c.id !== career?.clubId);
   }, [friendlyLeague, career?.clubId]);
 
-  if (!career) return <NoCareer />;
+  if (!career) return <NoCareer loading={isLoading} />;
 
   const doneDrill = drillDoneThisRound(career);
   const doneFriendly = friendlyDoneThisRound(career);

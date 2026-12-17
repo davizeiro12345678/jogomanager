@@ -33,12 +33,12 @@ function notifyNewAchievements(before: string[] | undefined, after: string[] | u
 }
 
 export function AutoSeasonPage() {
-  const { career, update } = useCareer();
+  const { career, update, isLoading } = useCareer();
   const [weeks, setWeeks] = useState<AutoWeek[]>([]);
   const [busy, setBusy] = useState(false);
   const calm = prefersReducedMotion();
 
-  if (!career) return <NoCareer />;
+  if (!career) return <NoCareer loading={isLoading} />;
 
   const runWeek = async () => {
     if (busy) return;

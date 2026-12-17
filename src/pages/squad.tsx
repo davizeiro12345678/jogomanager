@@ -62,14 +62,14 @@ const SORT_LABEL: Record<SortKey, string> = {
 };
 
 export function SquadPage() {
-  const { career, update } = useCareer();
+  const { career, update, isLoading } = useCareer();
   const [sheet, setSheet] = useState<Player | null>(null);
   const [query, setQuery] = useState("");
   const [sector, setSector] = useState<"ALL" | "GK" | "DF" | "MF" | "FW">("ALL");
   const [sortKey, setSortKey] = useState<SortKey>("ovr");
   const [sortDir, setSortDir] = useState<1 | -1>(-1);
   useMarkOnboardingVisit(career?.clubId, "squad");
-  if (!career) return <NoCareer />;
+  if (!career) return <NoCareer loading={isLoading} />;
 
   const players = Object.values(career.players)
     .filter((p) => p.clubId === career.clubId)

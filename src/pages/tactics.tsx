@@ -56,11 +56,11 @@ function fit(player: Player, slotPos: string) {
 }
 
 export function TacticsPage() {
-  const { career, update, saving, sync } = useCareer();
+  const { career, update, saving, sync, isLoading } = useCareer();
   const [picked, setPicked] = useState<number | null>(null);
   useMarkOnboardingVisit(career?.clubId, "tactics");
 
-  if (!career) return <NoCareer />;
+  if (!career) return <NoCareer loading={isLoading} />;
 
   const t = career.tactics;
   const slots = FORMATIONS[t.formation];

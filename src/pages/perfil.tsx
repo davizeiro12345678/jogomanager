@@ -348,7 +348,8 @@ export function Perfil() {
               ref={importRef}
               type="file"
               accept="application/json,.json"
-              className="sr-only"
+              aria-label="Selecionar arquivo de carreira"
+              hidden
               onChange={async (event) => {
                 const file = event.target.files?.[0];
                 if (!file) return;

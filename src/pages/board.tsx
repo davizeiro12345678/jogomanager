@@ -24,8 +24,8 @@ const STAFF_LABEL: Record<keyof Staff, string> = {
 };
 
 export function BoardPage() {
-  const { career, update } = useCareer();
-  if (!career) return <NoCareer />;
+  const { career, update, isLoading } = useCareer();
+  if (!career) return <NoCareer loading={isLoading} />;
 
   const club = CLUBS[career.clubId]!;
   const risk = career.pressure >= 80 ? "alto" : career.pressure >= 50 ? "médio" : "baixo";

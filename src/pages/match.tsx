@@ -163,13 +163,13 @@ function buildOpponent(clubId: string): TeamSetup {
 
 export function MatchPage() {
   useCinematicPreload();
-  const { career, update } = useCareer();
+  const { career, update, isLoading } = useCareer();
   const navigate = useNavigate();
 
   if (!career)
     return (
       <Suspense fallback={<p role="status">Carregando carreira…</p>}>
-        <NoCareer hint="Comece uma carreira para disputar os 90 minutos em 3D." />
+        <NoCareer loading={isLoading} hint="Comece uma carreira para disputar os 90 minutos em 3D." />
       </Suspense>
     );
 

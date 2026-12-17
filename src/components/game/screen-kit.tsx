@@ -36,8 +36,15 @@ const TOUCH = "min-h-11";
  * Estado padrão de "sem carreira": navegação do jogo + cartão com explicação
  * e caminho para começar. Substitui os 18 blocos artesanais espalhados.
  */
-export function NoCareer({ hint }: { hint?: string }) {
+export function NoCareer({ hint, loading = false }: { hint?: string; loading?: boolean }) {
   const { t } = useT();
+  if (loading) {
+    return (
+      <GameShell career={null}>
+        <SkeletonRows label="Carregando sua carreira" />
+      </GameShell>
+    );
+  }
   return (
     <GameShell career={null}>
       <div className="mx-auto flex min-h-[70vh] w-full max-w-md flex-col items-center justify-center px-6 text-center">

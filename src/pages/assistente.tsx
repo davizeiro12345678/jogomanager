@@ -158,8 +158,8 @@ function useCachedTool<TInput>(fn: (data: TInput) => Promise<string>, cacheKey: 
 /* ------------------------------------------------------------ página */
 
 export function AssistentePage() {
-  const { career } = useCareer();
-  if (!career) return <NoCareer />;
+  const { career, isLoading } = useCareer();
+  if (!career) return <NoCareer loading={isLoading} />;
   return (
     <GameShell career={career}>
       <AssistenteContent career={career} />

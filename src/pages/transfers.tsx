@@ -62,7 +62,7 @@ import { searchRealPlayers } from "@/lib/football.functions";
 const POS = ["ALL", "GK", "DF", "MF", "FW"];
 
 export function TransfersPage() {
-  const { career, update } = useCareer();
+  const { career, update, isLoading } = useCareer();
   const search = useServerFn(searchRealPlayers);
 
   const [q, setQ] = useState("");
@@ -80,7 +80,7 @@ export function TransfersPage() {
 
   const signed = useMemo(() => new Set(career?.transferredIn ?? []), [career]);
 
-  if (!career) return <NoCareer />;
+  if (!career) return <NoCareer loading={isLoading} />;
 
   const players = Object.values(career.players)
     .filter((p) => p.clubId === career.clubId)

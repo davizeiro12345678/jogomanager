@@ -28,7 +28,7 @@ import { useMarkOnboardingVisit } from "@/lib/onboarding-progress";
 import { OpponentReportCard } from "@/components/game/services/OpponentReportCard";
 
 export function PreMatchPage() {
-  const { career } = useCareer();
+  const { career, isLoading } = useCareer();
   useMarkOnboardingVisit(career?.clubId, "prematch");
   const season = career?.season;
   useEffect(() => {
@@ -43,7 +43,7 @@ export function PreMatchPage() {
       career_id: careerId,
     });
   }, [season]);
-  if (!career) return <NoCareer hint="Crie uma carreira para ver o pré-jogo." />;
+  if (!career) return <NoCareer loading={isLoading} hint="Crie uma carreira para ver o pré-jogo." />;
   return <PreMatch career={career} />;
 }
 

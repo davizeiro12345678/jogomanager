@@ -19,8 +19,8 @@ import { useCareer } from "@/hooks/useCareer";
 import type { CupState, CupTie } from "@/game/types";
 
 export function CupPage() {
-  const { career } = useCareer();
-  if (!career) return <NoCareer hint="Comece uma carreira para disputar as copas." />;
+  const { career, isLoading } = useCareer();
+  if (!career) return <NoCareer loading={isLoading} hint="Comece uma carreira para disputar as copas." />;
   const country = getLeague(career.leagueId).country;
   const confed = countryRegulation(country).confederation;
   const cups = (career.cups ?? []).filter(

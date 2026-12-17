@@ -27,11 +27,11 @@ const COLUMNS: { key: SortKey; label: string; get: (p: Player) => number }[] = [
 ];
 
 export function StatsPage() {
-  const { career } = useCareer();
+  const { career, isLoading } = useCareer();
   const [sort, setSort] = useState<SortKey>("goals");
   const [compare, setCompare] = useState<string[]>([]);
 
-  if (!career) return <NoCareer />;
+  if (!career) return <NoCareer loading={isLoading} />;
 
   const col = COLUMNS.find((c) => c.key === sort)!;
   const players = Object.values(career.players).sort((a, b) => col.get(b) - col.get(a));
