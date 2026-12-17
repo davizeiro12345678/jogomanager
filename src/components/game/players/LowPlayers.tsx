@@ -5,7 +5,7 @@ import {
   lerpPoseInto,
   type DistantPoseHistory,
 } from "@/game/distant-pose-interpolation";
-import { useFrame } from "@react-three/fiber";
+import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import type { MutableRefObject } from "react";
 import * as THREE from "three";
@@ -153,6 +153,7 @@ export function LowPlayers({
   webgl2 = true,
   shirtPrints = false,
 }: LowPlayersProps) {
+  const invalidate = useThree((state) => state.invalidate);
   const refs = useRef<Partial<Record<Batch, THREE.InstancedMesh>>>({});
   const palettes = useRef<Partial<Record<Batch, PlayerInstancePalette>>>({});
   const painted = useRef(false);
@@ -370,7 +371,7 @@ export function LowPlayers({
     },
     [geometries, materials, shortsAnimator, torsoAnimator],
   );
-  useEffect(() => {
+  useLayoutEffect(() => {
     const color = new THREE.Color();
     sim.players.slice(0, MAX_PLAYERS).forEach((player, index) => {
       const look = looks[index]!;
@@ -412,7 +413,11 @@ export function LowPlayers({
       mesh.frustumCulled = false;
     }
     painted.current = false;
+    // A paused studio uses demand rendering. The palette must exist before
+    // the first pose is sampled, including after an appearance change.
+    invalidate();
   }, [
+    invalidate,
     sim.players,
     looks,
     homeKit,
@@ -426,6 +431,7 @@ export function LowPlayers({
   useFrame(({ clock, camera }, rawDt) => {
     // A model mounted while paused still needs its first set of matrices.
     if (paused && painted.current && sampled.current === previewAt) return;
+    if (!palettes.current.torso) return;
     sampled.current = previewAt;
     painted.current = true;
     const dt = Math.min(rawDt, 0.1);

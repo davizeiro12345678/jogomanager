@@ -419,6 +419,7 @@ export function StudioScene({
         />
       ) : (
         <LowPlayers
+          shirtPrints
           sim={preview.view}
           homeKit={kit}
           awayKit={kit}
