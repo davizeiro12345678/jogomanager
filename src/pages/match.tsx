@@ -791,7 +791,7 @@ function LiveMatch({
           fallback={
             <p
               role="status"
-              className="absolute right-3 top-24 z-30 bg-card p-3 text-sm text-foreground"
+              className="absolute right-3 top-[6.75rem] z-30 rounded-xl border border-white/15 bg-card/95 p-3 text-sm text-foreground shadow-xl backdrop-blur-xl"
             >
               Carregando estatísticas…
             </p>

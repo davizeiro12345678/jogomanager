@@ -153,7 +153,7 @@ export function TransfersPage() {
             </span>
           </div>
           <p className="mt-1 text-xs text-muted-foreground">
-            Jogadores reais de todos os clubes importados. Folha atual: {formatWage(bill)}/semana.
+            Jogadores reais de todos os clubes importados. Folha atual: {formatWage(bill)}.
           </p>
 
           <div className="mt-3 flex flex-wrap items-center gap-2">

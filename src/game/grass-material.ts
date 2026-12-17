@@ -104,8 +104,8 @@ export function createGrassBladeMaterial(
           `#include <color_vertex>
         // Compute mow stripe before color modulation (#include <color_vertex> runs before <begin_vertex>).
         vGrassStripe = smoothstep(-0.14, 0.14, sin((instanceMatrix[3].x + 52.5) * 0.52359878));
-        vColor.rgb *= mix(vec3(0.64, 0.74, 0.56), vec3(1.08, 1.12, 0.91), clamp(position.y / 0.035, 0.0, 1.0));
-        vColor.rgb *= mix(vec3(0.92, 0.95, 0.93), vec3(1.08, 1.05, 1.03), vGrassStripe);`,
+        vColor.rgb *= mix(vec3(0.54, 0.66, 0.48), vec3(1.14, 1.18, 0.94), clamp(position.y / 0.035, 0.0, 1.0));
+        vColor.rgb *= mix(vec3(0.90, 0.94, 0.92), vec3(1.10, 1.07, 1.04), vGrassStripe);`,
         );
       shader.fragmentShader = shader.fragmentShader
         .replace(
@@ -115,10 +115,10 @@ export function createGrassBladeMaterial(
         .replace(
           "#include <emissivemap_fragment>",
           `#include <emissivemap_fragment>
-        float wetTipSpec = uWetness * pow(vGrassHeight, 2.0) * (0.34 + 0.66 * vGrassGrazing) * (0.72 + 0.28 * vGrassStripe);
-        float backlitTip = pow(vGrassHeight, 1.35) * (gl_FrontFacing ? 0.075 : 0.22);
+        float wetTipSpec = uWetness * pow(vGrassHeight, 1.8) * (0.42 + 0.58 * vGrassGrazing) * (0.72 + 0.28 * vGrassStripe);
+        float backlitTip = pow(vGrassHeight, 1.25) * (gl_FrontFacing ? 0.095 : 0.26);
         totalEmissiveRadiance += diffuseColor.rgb * backlitTip
-          + uLightTint * wetTipSpec * 0.185;`,
+          + uLightTint * wetTipSpec * 0.24;`,
         );
     };
   return { material, uniforms };

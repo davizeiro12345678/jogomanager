@@ -20,7 +20,7 @@ import type { Proportions, PlayerLook } from "./player-model";
 import type { PlayerMaterials } from "./player-materials";
 import { buildSculptedFace } from "./player-sculpt";
 import { footballShorts } from "./player-shorts";
-import { FINGER_CENTERS_Y, FINGER_LENGTHS, fingerX } from "./player-hands";
+import { FINGER_CENTERS_Y, FINGER_LENGTHS, FINGER_RADII, fingerX } from "./player-hands";
 import {
   armbandMaterial,
   studMaterial,
@@ -762,7 +762,8 @@ function buildRigBodyUnprepared(ctx: RigBodyContext): RigBody {
         palmSurface(
           anatomicalSection(
             [
-              { y: -handR * 1.46, width: handR * 0.66, depth: handR * 0.27 },
+              { y: -handR * 1.49, width: handR * 0.54, depth: handR * 0.16 },
+              { y: -handR * 1.36, width: handR * 0.68, depth: handR * 0.29 },
               { y: -handR * 0.85, width: handR * 0.74, depth: handR * 0.34 },
               { y: -handR * 0.32, width: handR * 0.56, depth: handR * 0.31 },
               {
@@ -826,7 +827,7 @@ function buildRigBodyUnprepared(ctx: RigBodyContext): RigBody {
       );
     }
     const thumbTransform = {
-      position: [side * handR * 0.06, -handR * 0.24, handR * 0.09] as const,
+      position: [side * handR * 0.02, -handR * 0.19, handR * 0.08] as const,
       rotation: [-0.22, -side * 0.42, side * 0.34] as const,
     };
     // The old capsule made every thumb look like a smooth peg beside the
@@ -849,13 +850,33 @@ function buildRigBodyUnprepared(ctx: RigBodyContext): RigBody {
           cast,
         ),
       );
+<<<<<<< Updated upstream
+    for (const i of [0, 1, 2, 3] as const) {
+      const radius = handR * FINGER_RADII[i];
+      const length = handR * FINGER_LENGTHS[i];
+      const transform = {
+        position: [fingerX(i, handR, side), -handR * FINGER_CENTERS_Y[i], handR * 0.05],
+        rotation: [0.28, 0, side * (i - 1.5) * 0.035],
+      } as const;
+      const addDigit = (geometry: THREE.BufferGeometry) => {
+        // Carry the authored identity through the material merge; nails and
+        // finger edges must follow their own digit, even past an X midpoint.
+        const count = geometry.getAttribute("position").count;
+        geometry.setAttribute(
+          "fingerOwner",
+          new THREE.Uint8BufferAttribute(new Uint8Array(count).fill(i), 1),
+=======
     for (let i = 0; i < 4; i++) {
       handDetail.push(
         rigPart(
           anatomicalFinger(handR * 0.168, handR * FINGER_LENGTHS[i]!, portrait ? 4 : 2),
           handMat,
           {
-            position: [fingerX(i, handR, side), -handR * FINGER_CENTERS_Y[i]!, handR * 0.05],
+            position: [
+              fingerX(i, handR, side),
+              -handR * (FINGER_CENTERS_Y[i]! - 0.04),
+              handR * 0.015,
+            ],
             rotation: [-0.08, 0, side * (1.5 - i) * 0.02],
           },
         ),
@@ -866,11 +887,20 @@ function buildRigBodyUnprepared(ctx: RigBodyContext): RigBody {
             anatomicalNail(handR * 0.168, handR * FINGER_LENGTHS[i]!, portrait ? 16 : 8),
             handMat,
             {
-              position: [fingerX(i, handR, side), -handR * FINGER_CENTERS_Y[i]!, handR * 0.05],
+              position: [
+                fingerX(i, handR, side),
+                -handR * (FINGER_CENTERS_Y[i]! - 0.04),
+                handR * 0.015,
+              ],
               rotation: [-0.08, 0, side * (1.5 - i) * 0.02],
             },
           ),
+>>>>>>> Stashed changes
         );
+        handDetail.push(rigPart(geometry, handMat, transform));
+      };
+      addDigit(anatomicalFinger(radius, length, portrait ? 4 : 2));
+      if (hi && !look.gloves) addDigit(anatomicalNail(radius, length, portrait ? 16 : 8));
     }
 
     // Retain the hidden upper thigh. Cutting it at 43% left an open window

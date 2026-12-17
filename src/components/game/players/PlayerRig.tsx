@@ -205,9 +205,10 @@ export const PlayerRig = memo(function PlayerRig({
   useLayoutEffect(() => {
     const object = root.current;
     if (!skin || !object) return;
-    if (isSceneArchetypeWarmed(gl, archetypeKey)) {
+    if (portrait || isSceneArchetypeWarmed(gl, archetypeKey)) {
       object.userData["skipSceneWarmup"] = false;
       object.visible = true;
+      markSceneArchetypeWarmed(gl, archetypeKey);
       setPreparedSkin(skin);
       readyCallback.current?.(true);
       return () => {

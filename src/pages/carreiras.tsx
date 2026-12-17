@@ -173,7 +173,9 @@ export function CareersHub() {
                         <ArrowRight className="size-4" />
                       </Link>
                     </Button>
-                    <span className="career-hub-club-name">{coach.clubName}</span>
+                    {coach.active ? (
+                      <span className="career-hub-club-name">{coach.clubName}</span>
+                    ) : null}
                   </div>
                 </article>
               ) : (

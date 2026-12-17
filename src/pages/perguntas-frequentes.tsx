@@ -32,15 +32,16 @@ export function Page() {
           <h2 id="faq-search-title" className="font-display text-lg">
             Buscar nas perguntas
           </h2>
-          <label className="mt-3 flex min-h-12 items-center gap-3 rounded-xl border border-border/60 surface-card px-4 focus-within:border-primary">
-            <Search size={18} aria-hidden className="text-muted-foreground" />
+          <label className="mt-3 flex min-h-12 items-center gap-3 overflow-hidden rounded-xl border border-border/60 surface-card px-4 transition-colors focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/60">
+            <Search size={18} aria-hidden className="shrink-0 text-muted-foreground" />
             <span className="sr-only">Digite uma palavra, como save, moedas ou celular</span>
             <input
               type="search"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               placeholder="Ex.: save, moedas, celular, formação"
-              className="w-full bg-transparent py-3 text-base outline-none placeholder:text-muted-foreground"
+              style={{ outline: "none" }}
+              className="min-w-0 w-full bg-transparent py-3 text-base outline-none focus:outline-none focus-visible:outline-none placeholder:text-muted-foreground"
             />
           </label>
           <p role="status" className="mt-2 text-xs text-muted-foreground">

@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 import * as THREE from "three";
-import { applyHandPose, handPoseAt, handBoneSpecs } from "./player-hands";
+import {
+  applyHandPose,
+  handPoseAt,
+  handBoneSpecs,
+  FINGER_LENGTHS,
+  FINGER_RADII,
+} from "./player-hands";
+import { anatomicalFinger, anatomicalNail } from "./rig-geometry";
+import { buildRigBody } from "./rig-body";
 import { buildRigSkin } from "./rig-skin";
 import { lookFor, proportionsFor } from "./player-model";
 import { playerMaterials } from "./player-materials";
@@ -53,6 +61,70 @@ describe("articulated athlete hands and shoulders", () => {
     }
     skin.dispose();
   });
+  it.each([false, true])(
+    "binds each finger and nail only to its authored digit (gloves: %s)",
+    (gloves) => {
+      const look = { ...lookFor("digit-ownership", "MF"), gloves };
+      const P = proportionsFor(look);
+      const mats = playerMaterials(look, kit, null, "alta");
+      const handR = P.handR * (gloves ? 1.25 : 1);
+      const ctx = {
+        P,
+        look,
+        mats,
+        hi: true,
+        portrait: false,
+        segs: { radial: 16, cap: 4 },
+        jerseyInk: "#fff",
+        handR,
+        handMat: gloves ? mats.glove : mats.skin,
+      };
+      const body = buildRigBody(ctx);
+      try {
+        for (const surfaces of [body.handDetailL, body.handDetailR]) {
+          expect(surfaces).toHaveLength(1);
+          const attr = surfaces[0]!.geometry.getAttribute("fingerOwner");
+          expect(attr?.count).toBe(surfaces[0]!.geometry.getAttribute("position").count);
+          expect(new Set(attr.array)).toEqual(new Set([0, 1, 2, 3]));
+        }
+      } finally {
+        for (const mesh of body.all) mesh.geometry.dispose();
+      }
+      const skin = buildRigSkin(ctx, [0, 0, 0]);
+      const counts = new Map<number, number>();
+      for (const group of skin.groups) {
+        const attr = group.geometry.getAttribute("skinIndex");
+        expect(group.geometry.hasAttribute("fingerOwner")).toBe(false);
+        for (let v = 0; v < attr.count; v++) {
+          const joint = attr.getX(v);
+          counts.set(joint, (counts.get(joint) ?? 0) + 1);
+        }
+      }
+      try {
+        for (const digit of [0, 1, 2, 3] as const) {
+          const hand = anatomicalFinger(
+            handR * FINGER_RADII[digit],
+            handR * FINGER_LENGTHS[digit],
+            2,
+          );
+          const nail = gloves
+            ? null
+            : anatomicalNail(handR * FINGER_RADII[digit], handR * FINGER_LENGTHS[digit], 8);
+          const count =
+            hand.getAttribute("position").count + (nail?.getAttribute("position").count ?? 0);
+          hand.dispose();
+          nail?.dispose();
+          for (const side of ["L", "R"] as const)
+            expect(counts.get(skin.bones.indexOf(skin.boneOf[`finger${side}${digit}`]))).toBe(
+              count,
+            );
+        }
+      } finally {
+        skin.dispose();
+      }
+    },
+  );
+
   it.each(["MF", "GK"])(
     "curls the actual %s finger vertices while keeping the palm anchored",
     (role) => {

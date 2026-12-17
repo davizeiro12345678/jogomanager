@@ -50,7 +50,7 @@ export function Weather({
   const partScale = useVisual().particles;
   const count = poolVisibleCount(
     Math.round(
-      (quality === "alta" ? (rain ? 2600 : 1500) : rain ? 1100 : 700) * partScale * density,
+      (quality === "alta" ? (rain ? 3400 : 1700) : rain ? 1400 : 800) * partScale * density,
     ),
     WEATHER_POOL_CAPACITY,
   );
@@ -154,7 +154,7 @@ function RainSplashes({ count, fixtureKey }: { count: number; fixtureKey: string
           float ring = smoothstep(0.16, 0.0, abs(r - ringPos));
           float crown = smoothstep(0.26, 0.0, r) * (1.0 - smoothstep(0.0, 0.32, vLife));
           float fade = sin(vLife * 3.14159265) * (1.0 - vLife * 0.55);
-          float alpha = (ring * 0.42 + crown * 0.58) * fade * vInside * 0.22;
+          float alpha = (ring * 0.48 + crown * 0.64) * fade * vInside * 0.34;
           if (alpha < 0.008) discard;
           gl_FragColor = vec4(uColor, alpha);
         }
@@ -200,9 +200,9 @@ function GpuWeather({ rain, windX, windZ, count, fixtureKey }: WeatherLayerProps
     const time = { value: 0 };
     const airflow = { value: new THREE.Vector2() };
     const material = new THREE.MeshBasicMaterial({
-      color: rain ? "#d8ecff" : "#ffffff",
+      color: rain ? "#e2f1ff" : "#ffffff",
       transparent: true,
-      opacity: rain ? 0.38 : 0.82,
+      opacity: rain ? 0.52 : 0.84,
       depthWrite: false,
     });
     material.customProgramCacheKey = () => (rain ? "stadium-rain-v4" : "stadium-snow-v2");
@@ -231,7 +231,7 @@ function GpuWeather({ rain, windX, windZ, count, fixtureKey }: WeatherLayerProps
         float depthLayer = fract(phase * 11.3);
         float gust = ${rain ? "1.0 + 0.36 * sin(precipitationTime * 0.7 + weatherStart.x * 0.08 + weatherStart.z * 0.045)" : "1.0 + 0.25 * sin(precipitationTime * 1.1 + weatherStart.x * 0.12)"};
         vec2 gustWind = precipitationWind * gust;
-        transformed.xy *= ${rain ? "vec2(0.72 + depthLayer * 0.2, 0.68 + depthLayer * 0.22) + shape * vec2(0.36, 0.52)" : "vec2(0.74, 0.32) + shape * vec2(0.52, 0.27)"};
+        transformed.xy *= ${rain ? "vec2(0.95 + depthLayer * 0.32, 0.92 + depthLayer * 0.36) + shape * vec2(0.45, 0.68)" : "vec2(0.74, 0.32) + shape * vec2(0.52, 0.27)"};
         float tilt = (shape - 0.5) * ${rain ? "0.14" : "0.16"};
         mat2 rotation = mat2(cos(tilt), sin(tilt), -sin(tilt), cos(tilt));
         transformed.xy = rotation * transformed.xy;
@@ -290,7 +290,7 @@ function GpuWeather({ rain, windX, windZ, count, fixtureKey }: WeatherLayerProps
   useFrame((_, rawDt) => {
     resources.time.value += Math.min(rawDt, 0.05);
   });
-  const splashCount = rain ? Math.min(320, Math.max(120, Math.round(count * 0.13))) : 0;
+  const splashCount = rain ? Math.min(320, Math.max(160, Math.round(count * 0.16))) : 0;
   return (
     <>
       <mesh geometry={resources.geometry} material={resources.material} frustumCulled={false} />

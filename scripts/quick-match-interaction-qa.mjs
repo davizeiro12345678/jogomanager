@@ -80,6 +80,24 @@ try {
           { timeout: 10_000 },
         );
       }
+      // Chromium reserves additional space for its native select chevron.
+      // A button can be tappable yet still hide the end of the camera label.
+      const camera = page.locator(".match-quick-camera");
+      await camera.selectOption("director");
+      for (const width of [320, 390]) {
+        await page.setViewportSize({ width, height: 844 });
+        const labelsFit = await camera.evaluate((select) => {
+          const style = getComputedStyle(select);
+          const canvas = document.createElement("canvas");
+          const ctx = canvas.getContext("2d");
+          ctx.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+          const padding = parseFloat(style.paddingLeft) + parseFloat(style.paddingRight);
+          return [...select.options].every(
+            (option) => ctx.measureText(option.label).width + padding + 24 <= select.clientWidth,
+          );
+        });
+        assert.equal(labelsFit, true, `camera labels must fit at ${width}px`);
+      }
       await page.setViewportSize({ width: 390, height: 844 });
       await page.getByRole("button", { name: "Opções da partida", exact: true }).click();
       await page.getByRole("button", { name: "Pular para o fim", exact: true }).click();
