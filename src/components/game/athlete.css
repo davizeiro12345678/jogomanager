@@ -443,6 +443,7 @@
 }
 .athlete-sticky > * {
   flex: 1;
+  min-width: 0;
   max-width: 22rem;
   min-height: 48px;
   height: auto;
@@ -459,7 +460,24 @@
 }
 .athlete-form {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
   gap: 1rem;
+}
+.athlete-form .athlete-chip {
+  min-width: 0;
+  max-width: 100%;
+  height: auto;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.athlete-form .athlete-chip:has(> .athlete-meta) {
+  display: block;
+}
+.athlete-form .athlete-field,
+.athlete-form .athlete-field > :is(select, input) {
+  min-width: 0;
+  max-width: 100%;
 }
 .athlete-field {
   display: grid;
