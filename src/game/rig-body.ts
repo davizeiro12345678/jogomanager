@@ -20,7 +20,7 @@ import type { Proportions, PlayerLook } from "./player-model";
 import type { PlayerMaterials } from "./player-materials";
 import { buildSculptedFace } from "./player-sculpt";
 import { footballShorts } from "./player-shorts";
-import { FINGER_CENTERS_Y, FINGER_LENGTHS, fingerX } from "./player-hands";
+import { FINGER_CENTERS_Y, FINGER_LENGTHS, FINGER_RADII, fingerX } from "./player-hands";
 import {
   armbandMaterial,
   studMaterial,
@@ -45,6 +45,8 @@ import {
   forearmTattooSurface,
   footballBoot,
   footballBootUpperY,
+  footballBootStuds,
+  footballBootTongue,
   mergeRigParts,
   rigPart,
   refreshSurfaceNormals,
@@ -358,25 +360,38 @@ function buildRigBodyUnprepared(ctx: RigBodyContext): RigBody {
               anatomicalSection(
                 [
                   { y: -P.hipH * 0.12, width: P.hipW * 0.59, depth: P.chestD * 0.85 },
-                  { y: P.spineLen * 0.4, width: P.chestW * 0.73, depth: P.chestD * 0.9 },
-                  { y: P.spineLen * 1.06, width: P.chestW * 0.98, depth: P.chestD * 1.025 },
+                  {
+                    y: P.spineLen * 0.4,
+                    width: P.chestW * 0.72,
+                    depth: P.chestD * 0.84,
+                    centerDepth: P.chestD * 0.07,
+                  },
+                  {
+                    y: P.spineLen * 1.06,
+                    width: P.chestW * 0.925,
+                    depth: P.chestD * 0.97,
+                    centerDepth: -P.chestD * 0.035,
+                  },
                   {
                     y: P.spineLen + P.chestLen * 0.4,
-                    width: P.chestW * 1.015,
-                    depth: P.chestD * 1.025,
+                    width: P.chestW * (look.bodyType === "strong" ? 1.055 : 1.021),
+                    depth: P.chestD * 1.035,
+                    centerDepth: -P.chestD * 0.025,
                   },
                   {
                     y: P.spineLen + P.chestLen * 0.73,
-                    width: P.shoulderW * 0.54,
-                    depth: P.chestD * 0.885,
+                    width: P.shoulderW * 0.525,
+                    depth: P.chestD * 0.84,
+                    centerDepth: -P.chestD * 0.046,
                   },
                   {
                     y: P.spineLen + P.chestLen * 0.87,
                     // Carry the clavicle towards the sleeve before turning
                     // into the neck. The former early taper left a visible
                     // hollow beside a separate rounded deltoid cap.
-                    width: P.shoulderW * 0.475,
-                    depth: P.chestD * 0.76,
+                    width: P.shoulderW * 0.435,
+                    depth: P.chestD * 0.68,
+                    centerDepth: -P.chestD * 0.024,
                   },
                   {
                     y: P.spineLen + P.chestLen * 0.96,
@@ -394,6 +409,7 @@ function buildRigBodyUnprepared(ctx: RigBodyContext): RigBody {
               ),
               P.chestW,
               torsoHeight,
+              portrait,
             ),
             P.chestW,
           ),
@@ -411,37 +427,72 @@ function buildRigBodyUnprepared(ctx: RigBodyContext): RigBody {
   // on every club kit.
   spine.push(
     rigPart(
-      ellipticalGarmentRing(
-        P.hipW * 0.605,
-        P.chestD * 0.865,
-        Math.max(P.hipH * 0.021, 0.0019),
-        Math.max(12, segs.radial),
-        hi ? 5 : 4,
+      shirtUv(
+        ellipticalGarmentRing(
+          P.hipW * 0.605,
+          P.chestD * 0.865,
+          Math.max(P.hipH * 0.021, 0.0019),
+          Math.max(12, segs.radial),
+          hi ? 5 : 4,
+        ).translate(0, torsoBottom + P.hipH * 0.012, 0),
       ),
       jersey,
-      { position: [0, torsoBottom + P.hipH * 0.012, 0] },
+      undefined,
       cast,
     ),
   );
   if (hi) {
+    // Follow the sewn shirt surface, not fixed coordinates that float when
+    // an athlete's chest or shoulder outline changes. Use the shirt atlas
+    // again so the thin stitch cannot pick up an unrelated crest or number.
+    const shirt = spine[0]!.geometry;
+    const position = shirt.getAttribute("position");
+    const rows = shirt.userData["surfaceSeams"] as readonly (readonly [number, number])[];
     for (const side of SIDES) {
+      const points: THREE.Vector3[] = [];
+      for (const v of [0.035, 0.22, 0.46, 0.62, 0.75, 0.85]) {
+        const y = torsoBottom + torsoHeight * v;
+        let r = 0;
+        while (r < rows.length - 2 && position.getY(rows[r + 1]![0]) < y) r++;
+        const [low, end] = rows[r]!;
+        const [high] = rows[r + 1]!;
+        const a = ((side === 1 ? 0.19 : 0.81) + side * v * 0.016) * (end - low);
+        const col = Math.floor(a);
+        const u = a - col;
+        const t = THREE.MathUtils.clamp(
+          (y - position.getY(low)) / (position.getY(high) - position.getY(low)),
+          0,
+          1,
+        );
+        const point = new THREE.Vector3();
+        for (const axis of [0, 2] as const)
+          point.setComponent(
+            axis,
+            THREE.MathUtils.lerp(
+              THREE.MathUtils.lerp(
+                position.getComponent(low + col, axis),
+                position.getComponent(low + col + 1, axis),
+                u,
+              ),
+              THREE.MathUtils.lerp(
+                position.getComponent(high + col, axis),
+                position.getComponent(high + col + 1, axis),
+                u,
+              ),
+              t,
+            ),
+          );
+        point.multiplyScalar(1.002).setY(y);
+        points.push(point);
+      }
       const seam = new THREE.TubeGeometry(
-        new THREE.CatmullRomCurve3([
-          new THREE.Vector3(side * P.hipW * 0.6, torsoBottom + P.hipH * 0.018, P.chestD * 0.33),
-          new THREE.Vector3(side * P.chestW * 0.76, P.spineLen * 0.4, P.chestD * 0.36),
-          new THREE.Vector3(side * P.chestW * 1.0, P.spineLen + P.chestLen * 0.3, P.chestD * 0.4),
-          new THREE.Vector3(
-            side * P.shoulderW * 0.58,
-            P.spineLen + P.chestLen * 0.72,
-            P.chestD * 0.31,
-          ),
-        ]),
+        new THREE.CatmullRomCurve3(points),
         8,
-        Math.max(P.hipH * 0.012, 0.0012),
+        Math.max(P.hipH * 0.009, 0.0011),
         3,
         false,
       );
-      spine.push(rigPart(garmentTopstitch(seam, 0.87), jersey, undefined, cast));
+      spine.push(rigPart(shirtUv(garmentTopstitch(seam, 0.87)), jersey, undefined, cast));
     }
   }
 
@@ -542,8 +593,18 @@ function buildRigBodyUnprepared(ctx: RigBodyContext): RigBody {
         anatomicalSection(
           [
             { y: -P.neckLen * 0.12, width: P.neckR * 1.3, depth: P.neckR * 1.12 },
-            { y: P.neckLen * 0.16, width: P.neckR * 1.11, depth: P.neckR * 0.98 },
-            { y: P.neckLen * 0.65, width: P.neckR * 0.87, depth: P.neckR * 0.82 },
+            {
+              y: P.neckLen * 0.16,
+              width: P.neckR * 1.16,
+              depth: P.neckR * 1.015,
+              centerDepth: -P.neckR * 0.05,
+            },
+            {
+              y: P.neckLen * 0.65,
+              width: P.neckR * 0.89,
+              depth: P.neckR * 0.78,
+              centerDepth: -P.neckR * 0.035,
+            },
             { y: P.neckLen * 1.25, width: P.neckR * 0.93, depth: P.neckR * 0.86 },
           ],
           segs.radial,
@@ -778,28 +839,25 @@ function buildRigBodyUnprepared(ctx: RigBodyContext): RigBody {
           cast,
         ),
       );
-    for (let i = 0; i < 4; i++) {
-      handDetail.push(
-        rigPart(
-          anatomicalFinger(handR * 0.15, handR * FINGER_LENGTHS[i]!, portrait ? 4 : 2),
-          handMat,
-          {
-            position: [fingerX(i, handR, side), -handR * FINGER_CENTERS_Y[i]!, handR * 0.05],
-            rotation: [0.28, 0, side * (i - 1.5) * 0.035],
-          },
-        ),
-      );
-      if (hi && !look.gloves)
-        handDetail.push(
-          rigPart(
-            anatomicalNail(handR * 0.15, handR * FINGER_LENGTHS[i]!, portrait ? 16 : 8),
-            handMat,
-            {
-              position: [fingerX(i, handR, side), -handR * FINGER_CENTERS_Y[i]!, handR * 0.05],
-              rotation: [0.28, 0, side * (i - 1.5) * 0.035],
-            },
-          ),
+    for (const i of [0, 1, 2, 3] as const) {
+      const radius = handR * FINGER_RADII[i];
+      const length = handR * FINGER_LENGTHS[i];
+      const transform = {
+        position: [fingerX(i, handR, side), -handR * FINGER_CENTERS_Y[i], handR * 0.05],
+        rotation: [0.28, 0, side * (i - 1.5) * 0.035],
+      } as const;
+      const addDigit = (geometry: THREE.BufferGeometry) => {
+        // Carry the authored identity through the material merge; nails and
+        // finger edges must follow their own digit, even past an X midpoint.
+        const count = geometry.getAttribute("position").count;
+        geometry.setAttribute(
+          "fingerOwner",
+          new THREE.Uint8BufferAttribute(new Uint8Array(count).fill(i), 1),
         );
+        handDetail.push(rigPart(geometry, handMat, transform));
+      };
+      addDigit(anatomicalFinger(radius, length, portrait ? 4 : 2));
+      if (hi && !look.gloves) addDigit(anatomicalNail(radius, length, portrait ? 16 : 8));
     }
 
     // Retain the hidden upper thigh. Cutting it at 43% left an open window
@@ -908,22 +966,7 @@ function buildRigBodyUnprepared(ctx: RigBodyContext): RigBody {
       // A padded tongue and an open heel-counter seam turn the sculpted last
       // into a recognisable football boot in close-ups.  Both use materials
       // the ankle already owns, keeping the visible draw count unchanged.
-      ankle.push(
-        rigPart(
-          new THREE.CapsuleGeometry(P.footH * 0.14, P.footLen * 0.22, 2, 6),
-          boot,
-          {
-            position: [
-              0,
-              footballBootUpperY(P.footLen, P.footH, 0, P.footLen * 0.16, side) - P.footH * 0.03,
-              P.footLen * 0.16,
-            ],
-            rotation: [Math.PI / 2, 0, 0],
-            scale: [1, 0.72, 1],
-          },
-          cast,
-        ),
-      );
+      ankle.push(rigPart(footballBootTongue(P.footLen, P.footH, side), boot, undefined, cast));
       ankle.push(
         rigPart(
           new THREE.TubeGeometry(
@@ -949,9 +992,11 @@ function buildRigBodyUnprepared(ctx: RigBodyContext): RigBody {
         uv: number[] = [],
         index: number[] = [];
       for (let row = 0; row <= 4; row++) {
-        const z = P.footLen * (0.03 + row * 0.065);
+        const z = P.footLen * (-0.035 + row * 0.088);
         for (const edge of [-1, 1]) {
-          const x = P.footH * (bootSide * (0.46 + row * 0.012) + edge * 0.018);
+          const taper = Math.sin((row / 4) * Math.PI);
+          const sweep = 0.42 + row * 0.034 - taper * 0.08;
+          const x = P.footH * (bootSide * sweep + edge * (0.013 + taper * 0.065));
           const point = upperPoint(x, z, P.footH * 0.01);
           positions.push(point.x, point.y, point.z);
           uv.push((edge + 1) / 2, row / 4);
@@ -1011,18 +1056,13 @@ function buildRigBodyUnprepared(ctx: RigBodyContext): RigBody {
         bootAccent,
       ),
     );
-    for (const [sx, sz] of [
-      [-0.3, 0.36],
-      [0.3, 0.36],
-      [-0.32, 0.02],
-      [0.32, 0.02],
-      [0, -0.28],
-    ] as const) {
+    for (const stud of footballBootStuds(P.footLen, P.footH, side)) {
       bootDetail.push(
-        rigPart(new THREE.ConeGeometry(0.011, 0.022, 5), studMaterial(), {
-          position: [sx * P.footH, -P.footH * 0.78, sz * P.footLen],
-          rotation: [Math.PI, 0, 0],
-        }),
+        rigPart(
+          new THREE.CylinderGeometry(stud.radius, stud.radius * 0.56, stud.height, 5),
+          studMaterial(),
+          { position: [stud.x, stud.y, stud.z] },
+        ),
       );
     }
   }

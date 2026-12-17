@@ -1,4 +1,6 @@
 import * as THREE from "three";
+import { OwnedTextureCache } from "@/game/owned-texture-cache";
+import { STADIUM_SEATS_PER_TILE, stadiumSeatPalette } from "@/game/stadium-seat-palette";
 
 /**
  * Concreto do estádio: painéis com juntas, manchas de chuva escorrida,
@@ -117,59 +119,81 @@ function buildSeats(a: string, b: string) {
   const ctx = c.getContext("2d");
   if (!ctx) return null;
   const rand = rng(0x5ea75);
-  const width = 64;
+  const width = c.width / STADIUM_SEATS_PER_TILE;
+  const inset = width / 64;
+  const palette = stadiumSeatPalette(a, b);
   const tread = ctx.createLinearGradient(0, 0, 0, c.height);
   tread.addColorStop(0, "#31383d");
   tread.addColorStop(0.35, "#41484b");
   tread.addColorStop(1, "#242a2d");
   ctx.fillStyle = tread;
   ctx.fillRect(0, 0, c.width, c.height);
-  for (let seat = 0; seat < 8; seat++) {
-    const x = seat * width + 7;
-    const w = width - 14;
+  for (let seat = 0; seat < STADIUM_SEATS_PER_TILE; seat++) {
+    const x = seat * width + 7 * inset;
+    const w = width - 14 * inset;
+    const color = palette[seat]!;
     // All colour variation is deterministic; club colours retain identity.
     ctx.fillStyle = "rgba(8,12,14,0.52)";
-    ctx.fillRect(x - 3, 16, w + 6, 95);
+    ctx.fillRect(x - 3 * inset, 16, w + 6 * inset, 95);
     ctx.save();
     ctx.beginPath();
-    ctx.moveTo(x, 77);
-    ctx.lineTo(x, 24);
-    ctx.quadraticCurveTo(x, 12, x + 12, 12);
-    ctx.lineTo(x + w - 12, 12);
-    ctx.quadraticCurveTo(x + w, 12, x + w, 24);
-    ctx.lineTo(x + w, 77);
+    // Taper the injection-moulded back toward its hinges. The old
+    // rectangular mask made rows read as coloured tiles instead of chairs.
+    ctx.moveTo(x + 4 * inset, 77);
+    ctx.lineTo(x, 31);
+    ctx.quadraticCurveTo(x - inset, 15, x + 13 * inset, 12);
+    ctx.quadraticCurveTo(x + w / 2, 8, x + w - 13 * inset, 12);
+    ctx.quadraticCurveTo(x + w + inset, 15, x + w, 31);
+    ctx.lineTo(x + w - 4 * inset, 77);
     ctx.closePath();
     ctx.clip();
-    ctx.fillStyle = seat === 2 || seat === 6 ? b : a;
-    ctx.fillRect(x, 12, w, 65);
+    ctx.fillStyle = color;
+    ctx.fillRect(x - inset, 8, w + 2 * inset, 69);
     const shell = ctx.createLinearGradient(x, 0, x + w, 0);
-    shell.addColorStop(0, "rgba(0,0,0,0.29)");
-    shell.addColorStop(0.18, "rgba(255,255,255,0.09)");
-    shell.addColorStop(0.52, "rgba(255,255,255,0.015)");
-    shell.addColorStop(1, "rgba(0,0,0,0.24)");
+    shell.addColorStop(0, "rgba(0,0,0,0.42)");
+    shell.addColorStop(0.14, "rgba(255,255,255,0.24)");
+    shell.addColorStop(0.31, "rgba(0,0,0,0.10)");
+    shell.addColorStop(0.51, "rgba(255,255,255,0.09)");
+    shell.addColorStop(0.74, "rgba(0,0,0,0.14)");
+    shell.addColorStop(1, "rgba(0,0,0,0.39)");
     ctx.fillStyle = shell;
-    ctx.fillRect(x, 12, w, 65);
-    const fade = ctx.createLinearGradient(0, 12, 0, 77);
-    fade.addColorStop(0, "rgba(255,255,255,0.16)");
-    fade.addColorStop(0.17, "rgba(255,255,255,0)");
-    fade.addColorStop(1, "rgba(0,0,0,0.28)");
+    ctx.fillRect(x - inset, 8, w + 2 * inset, 69);
+    const fade = ctx.createLinearGradient(0, 10, 0, 77);
+    fade.addColorStop(0, "rgba(255,255,255,0.28)");
+    fade.addColorStop(0.19, "rgba(255,255,255,0)");
+    fade.addColorStop(0.79, "rgba(0,0,0,0.13)");
+    fade.addColorStop(1, "rgba(0,0,0,0.43)");
     ctx.fillStyle = fade;
-    ctx.fillRect(x, 12, w, 65);
+    ctx.fillRect(x - inset, 8, w + 2 * inset, 69);
     ctx.fillStyle = `rgba(50,44,35,${0.025 + rand() * 0.07})`;
     ctx.fillRect(x, 12, w, 65);
     ctx.restore();
     // Two hinges and a folded seat pan, painted into the same opaque tile.
     ctx.fillStyle = "#24292b";
-    ctx.fillRect(x + 3, 73, 5, 22);
-    ctx.fillRect(x + w - 8, 73, 5, 22);
-    ctx.fillStyle = seat === 2 || seat === 6 ? b : a;
-    ctx.fillRect(x + 2, 81, w - 4, 13);
-    ctx.fillStyle = "rgba(255,255,255,0.13)";
-    ctx.fillRect(x + 3, 81, w - 6, 2);
-    ctx.fillStyle = "rgba(0,0,0,0.32)";
-    ctx.fillRect(x + 2, 92, w - 4, 4);
+    ctx.fillRect(x + 3 * inset, 73, 5 * inset, 22);
+    ctx.fillRect(x + w - 8 * inset, 73, 5 * inset, 22);
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(x + 6 * inset, 80);
+    ctx.lineTo(x + w - 6 * inset, 80);
+    ctx.quadraticCurveTo(x + w - inset, 81, x + w - inset, 86);
+    ctx.lineTo(x + w - 2 * inset, 91);
+    ctx.quadraticCurveTo(x + w - 4 * inset, 96, x + w - 10 * inset, 96);
+    ctx.lineTo(x + 10 * inset, 96);
+    ctx.quadraticCurveTo(x + 4 * inset, 96, x + 2 * inset, 91);
+    ctx.lineTo(x + inset, 86);
+    ctx.quadraticCurveTo(x + inset, 81, x + 6 * inset, 80);
+    ctx.closePath();
+    ctx.fill();
+    const lip = ctx.createLinearGradient(0, 81, 0, 95);
+    lip.addColorStop(0, "rgba(255,255,255,0.24)");
+    lip.addColorStop(0.26, "rgba(255,255,255,0)");
+    lip.addColorStop(0.73, "rgba(0,0,0,0.08)");
+    lip.addColorStop(1, "rgba(0,0,0,0.52)");
+    ctx.fillStyle = lip;
+    ctx.fill();
     ctx.fillStyle = "rgba(9,12,13,0.36)";
-    ctx.fillRect(x + 5, 103, w - 10, 4);
+    ctx.fillRect(x + 5 * inset, 103, w - 10 * inset, 4);
   }
   const tex = new THREE.CanvasTexture(c);
   tex.name = "stadium-seat-row";
@@ -184,7 +208,7 @@ function buildSeats(a: string, b: string) {
 
 let _albedo: THREE.Texture | null | undefined;
 let _rough: THREE.Texture | null | undefined;
-const _seats = new Map<string, THREE.Texture | null>();
+const _seats = new OwnedTextureCache<string>(6);
 
 export function concreteAlbedo() {
   if (_albedo === undefined) _albedo = buildAlbedo();
@@ -198,6 +222,10 @@ export function concreteRoughness() {
 
 export function seatsTexture(a: string, b: string) {
   const key = `${a}|${b}`;
-  if (!_seats.has(key)) _seats.set(key, buildSeats(a, b));
-  return _seats.get(key) ?? null;
+  return _seats.get(key, () => buildSeats(a, b));
+}
+
+/** Hold the reusable atlas while a mounted stand clones its UV transforms. */
+export function retainSeatsTexture(texture: THREE.Texture | null): () => void {
+  return _seats.retain(texture);
 }

@@ -33,12 +33,13 @@ test("Bun delays newly released npm dependencies for at least 7 days", () => {
   assert.match(source, /^minimumReleaseAge\s*=\s*604800$/m);
 });
 
-test("PR #132 workflows do not persist Git credentials after checkout", () => {
+test("PR #132 and #179 read-only workflows do not persist Git credentials after checkout", () => {
   for (const name of [
     "cinematic-recovery-qa.yml",
     "pr132-43-acceptance.yml",
     "pr132-independent-diff-review.yml",
     "pr132-nine-axis-qa.yml",
+    "pr179-readonly-qa.yml",
   ]) {
     const source = readFileSync(new URL(".github/workflows/" + name, root), "utf8");
     const checkouts = [...source.matchAll(/^\s*(?:-\s*)?uses:\s*actions\/checkout@[^\n]+/gm)];
@@ -56,4 +57,15 @@ test("PR #132 workflows do not persist Git credentials after checkout", () => {
       );
     }
   }
+});
+
+test("PR #179 workflow pins setup actions and disables npm lifecycle scripts on playwright-core", () => {
+  const source = readFileSync(new URL(".github/workflows/pr179-readonly-qa.yml", root), "utf8");
+  assert.doesNotMatch(source, /uses:\s+actions\/(?:checkout|setup-node)@v[0-9]+/);
+  assert.match(source, /npm install[^\n]*--ignore-scripts[^\n]*playwright-core@/);
+});
+
+test("Cloudflare production workflow bounds Cloudflare API curl calls with an explicit timeout", () => {
+  const source = readFileSync(new URL(".github/workflows/cloudflare-production.yml", root), "utf8");
+  assert.match(source, /curl\b[^\n]*--max-time\s+30\b/);
 });

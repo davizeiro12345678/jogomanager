@@ -1,7 +1,8 @@
 import { lazy, Suspense, type ComponentProps } from "react";
 import type { PostFX as PostEffectsComponent } from "./PostFX";
+import { loadPostEffects } from "./preload-postfx";
 
-const PostEffects = lazy(() => import("./PostFX").then((module) => ({ default: module.PostFX })));
+const PostEffects = lazy(() => loadPostEffects().then((module) => ({ default: module.PostFX })));
 
 export type { PostMoment, PostQuality, PostTime } from "./PostFX";
 

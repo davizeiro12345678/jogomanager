@@ -17,6 +17,7 @@ import { pitchCondition } from "./ball-climate";
 import { quadraticDragDeceleration } from "./match-physics-extras";
 import { highFidelitySubsteps } from "./physics-quality";
 import type { WeatherKind } from "./sim-rules";
+import type { Side } from "./sim-contracts";
 
 export const BALL_PHYSICS_RADIUS = 0.12;
 
@@ -42,6 +43,7 @@ export interface RapierBallState {
 
 export interface RapierBallHolder {
   id: string;
+  side?: Side;
   x: number;
   z: number;
   vx: number;
@@ -269,9 +271,10 @@ export class RapierBallAuthority implements BallPhysicsAuthority {
 
     // A curva entra como impulso externo no mundo Rapier. Gravidade, atrito,
     // colisões e o resultado da integração seguem exclusivamente no solver.
-    const strength = Math.max(-0.16, Math.min(0.16, finite(spin) * finite(dt, 1 / 30) * 0.045));
+    const dv = Math.max(-0.16, Math.min(0.16, finite(spin) * finite(dt, 1 / 30) * 0.045));
+    const impulse = dv * this.ballBody.mass();
     this.ballBody.applyImpulse(
-      { x: -(velocity.z / speed) * strength, y: 0, z: (velocity.x / speed) * strength },
+      { x: -(velocity.z / speed) * impulse, y: 0, z: (velocity.x / speed) * impulse },
       true,
     );
   }
@@ -292,9 +295,14 @@ export class RapierBallAuthority implements BallPhysicsAuthority {
     const translation = this.ballBody.translation();
     if (translation.y < BALL_PHYSICS_RADIUS * 2.5) return; // no chão o vento não pega
     const step = finite(dt, 1 / 30);
+    const mass = this.ballBody.mass();
     const clamp = (v: number) => Math.max(-0.16, Math.min(0.16, v));
     this.ballBody.applyImpulse(
-      { x: clamp(this.wind.x * step * 0.045), y: 0, z: clamp(this.wind.z * step * 0.045) },
+      {
+        x: clamp(this.wind.x * step * 0.045) * mass,
+        y: 0,
+        z: clamp(this.wind.z * step * 0.045) * mass,
+      },
       true,
     );
   }
@@ -323,7 +331,8 @@ export class RapierBallAuthority implements BallPhysicsAuthority {
 
   private holderTarget(holder: RapierBallHolder) {
     const speed = Math.hypot(holder.vx, holder.vz);
-    const directionX = speed > 0.01 ? holder.vx / speed : 1;
+    const restingSide = holder.side ?? (holder.id.startsWith("away-") ? "away" : "home");
+    const directionX = speed > 0.01 ? holder.vx / speed : restingSide === "away" ? -1 : 1;
     const directionZ = speed > 0.01 ? holder.vz / speed : 0;
     return {
       x: finite(holder.x) + directionX * 0.9,

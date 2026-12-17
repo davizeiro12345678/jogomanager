@@ -12,9 +12,8 @@ export type MatchRigPool = ReturnType<typeof createDormantResourcePool<string, P
  * stay with each PlayerRig. Two full promotion cycles bound their lifetime. */
 export function createMatchRigPool(): MatchRigPool {
   return createDormantResourcePool<string, PooledMatchRig>({
-    // At most six dormant hero atlases, beside the existing six/eight active
-    // hero limit, keep the original 16 MiB high-quality kit cache viable.
-    maxDormantEntries: 6,
+    // Two broadcast promotion cycles, still bounded by the retained byte ceiling.
+    maxDormantEntries: 12,
     maxDormantBytes: 16 * 1024 * 1024,
     maxIdleCycles: 2,
   });

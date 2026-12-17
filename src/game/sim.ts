@@ -8,8 +8,10 @@ import {
 } from "./wasm/match-perception";
 import {
   MATCH_EXECUTION_REVISION,
+  validContactPhysicsRevision,
   validMatchRulesRevision,
   validExecutionContract,
+  type ContactPhysicsRevision,
   type MatchExecutionContract,
   type MatchRulesRevision,
 } from "./match-execution-contract";
@@ -27,11 +29,13 @@ import { calculatePlayerRatings } from "./sim-ratings";
 import { makeRng } from "./rng";
 import { physiqueFor } from "./player-physique";
 import { matchAttributes } from "./match-readiness";
+import { teamDay } from "./match-probability";
 
 import {
   BOX_DEPTH,
   BOX_HALF,
   PENALTY_DIST,
+  THROW_IN_BOUNDARY_Z,
   clockText,
   type MatchPhase,
   passErrMult,
@@ -45,6 +49,7 @@ import {
   xgForShot,
 } from "./sim-rules";
 import { pitchCondition, windFor, type WindVector } from "./ball-climate";
+import { planGroundPass } from "./v3-pass-trajectory";
 import { athleteContact, athleteRemainder, restoreAthleteRemainder } from "./athlete-dynamics";
 import { HIGH_FIDELITY_PHYSICS_STEP } from "./physics-quality";
 import type { Player, MatchEventLog } from "./types";
@@ -63,9 +68,16 @@ import { emptyStats } from "./sim-contracts";
 
 import * as setPieces from "./sim-set-pieces";
 import * as discipline from "./sim-discipline";
+import { buildPassPriorities, scorePassChoice } from "./tactical-ai-v3";
 import * as teamAi from "./sim-team-ai";
 import * as ballDuels from "./sim-ball-duels";
-import { bodyContactShare, quadraticDragDeceleration, settlesOnTurf } from "./match-physics-extras";
+import {
+  bodyContactShare,
+  quadraticDragDeceleration,
+  settlesOnTurf,
+  turfBounceResponse,
+  wetPassArrivalSpeed,
+} from "./match-physics-extras";
 import type {
   Side,
   TeamTalkKind,
@@ -88,6 +100,7 @@ function clampFinite(value: number, lower: number, upper: number, fallback: numb
 
 export class MatchSim {
   readonly #visualContextComputer = new MatchVisualContextComputer();
+  readonly #previousBall = { x: 0, z: 0, height: 0 };
   // Native private fields are excluded from checkpoint enumeration and saves.
   readonly #passLaneReceivers = new PassLaneBuffers();
   readonly #passLaneDefenders = new PassLaneBuffers();
@@ -96,7 +109,7 @@ export class MatchSim {
   #perceptionBackend: "compat" | "wasm" = "compat";
   #execution: MatchExecutionContract | null = null;
   #rulesRevision: MatchRulesRevision = 1;
-  #contactPhysicsRevision: 2 | null = null;
+  #contactPhysicsRevision: ContactPhysicsRevision | null = null;
   #rulesState: MatchRulesStateV2 | null = null;
   #physicsFault = false;
   private passLaneKernel: PassLaneKernel = evaluatePassLanesFallback;
@@ -121,7 +134,9 @@ export class MatchSim {
       physics: this.ballPhysics ? "rapier" : "compat",
       perception: this.#perceptionBackend,
       ...(this.#rulesRevision === 2 ? { rulesRevision: 2 as const } : {}),
-      ...(this.#contactPhysicsRevision === 2 ? { contactPhysicsRevision: 2 as const } : {}),
+      ...(this.#contactPhysicsRevision !== null
+        ? { contactPhysicsRevision: this.#contactPhysicsRevision }
+        : {}),
     };
   }
 
@@ -131,7 +146,7 @@ export class MatchSim {
   }
 
   /** Movement/possession contact model pinned before kick-off. */
-  get contactPhysicsRevision(): 2 | null {
+  get contactPhysicsRevision(): ContactPhysicsRevision | null {
     return this.#contactPhysicsRevision;
   }
 
@@ -195,12 +210,21 @@ export class MatchSim {
     return this.#rulesState?.restart?.takerId === player.id;
   }
 
+  private hasShootoutFlightWindow(): boolean {
+    return this.#rulesRevision === 2 || (this.#contactPhysicsRevision ?? 0) >= 9;
+  }
+
   /** Internal recovery snapshot, never a career save or authority attestation. */
   checkpoint(): MatchCheckpoint {
     if (this.#physicsFault) throw new Error("Physics recovery is required");
+    const includeFlight = this.hasShootoutFlightWindow();
     const state: Record<string, unknown> = {};
     for (const [key, value] of Object.entries(this))
-      if (!CHECKPOINT_EXTERNAL.has(key)) state[key] = value;
+      if (
+        !CHECKPOINT_EXTERNAL.has(key) &&
+        (includeFlight || (key !== "shootoutFlightT" && key !== "shootoutHoldOutcome"))
+      )
+        state[key] = value;
     if (this.ballPhysics && !this.ballPhysics.checkpoint)
       throw new Error("Physics backend cannot checkpoint");
     return {
@@ -237,7 +261,12 @@ export class MatchSim {
       !["compat", "wasm"].includes(checkpoint.perception)
     )
       throw new Error("Invalid match checkpoint");
-    const keys = Object.keys(this).filter((key) => !CHECKPOINT_EXTERNAL.has(key));
+    const includeFlight = this.hasShootoutFlightWindow();
+    const keys = Object.keys(this).filter(
+      (key) =>
+        !CHECKPOINT_EXTERNAL.has(key) &&
+        (includeFlight || (key !== "shootoutFlightT" && key !== "shootoutHoldOutcome")),
+    );
     if (
       keys.length !== Object.keys(checkpoint.state).length ||
       keys.some((key) => !Object.hasOwn(checkpoint.state, key))
@@ -265,6 +294,38 @@ export class MatchSim {
       )
     )
       throw new Error("Invalid player checkpoint");
+    const ball = checkpoint.state["ball"] as MatchSim["ball"] | null;
+    if (
+      !ball ||
+      ![
+        ball.x,
+        ball.z,
+        ball.vx,
+        ball.vz,
+        ball.height,
+        checkpoint.state["ballVy"],
+        checkpoint.state["ballSpin"],
+        checkpoint.state["restartTimer"],
+      ].every(Number.isFinite) ||
+      ball.height < 0 ||
+      (ball.holder !== null && !players.some((p) => p.id === ball.holder && !p.sentOff))
+    )
+      throw new Error("Invalid ball checkpoint");
+    if (
+      typeof checkpoint.state["shootoutTimer"] !== "number" ||
+      !Number.isFinite(checkpoint.state["shootoutTimer"])
+    )
+      throw new Error("Invalid shootout checkpoint");
+    if (
+      includeFlight &&
+      (typeof checkpoint.state["shootoutFlightT"] !== "number" ||
+        !Number.isFinite(checkpoint.state["shootoutFlightT"]) ||
+        checkpoint.state["shootoutFlightT"] < 0 ||
+        checkpoint.state["shootoutFlightT"] > 5 ||
+        typeof checkpoint.state["shootoutHoldOutcome"] !== "boolean" ||
+        (checkpoint.state["shootoutHoldOutcome"] && checkpoint.state["shootoutFlightT"] === 0))
+    )
+      throw new Error("Invalid shootout checkpoint");
     const rulesRevision = checkpoint.version === 2 ? (checkpoint.execution!.rulesRevision ?? 1) : 1;
     if (rulesRevision === 1 && checkpoint.rulesState !== undefined)
       throw new Error("Invalid match rules state for legacy checkpoint");
@@ -409,6 +470,8 @@ export class MatchSim {
   shootout: ShootoutKick[] = [];
   private shootoutTimer = 0;
   private shootoutTurn: Side = "home";
+  private shootoutFlightT = 0;
+  private shootoutHoldOutcome = false;
   /** última checagem da IA (subs + ajustes táticos), em segundos de jogo */
   private aiLastCheck = 0;
   /** minuto do último ajuste de postura de cada lado */
@@ -424,12 +487,15 @@ export class MatchSim {
       knockout?: boolean | undefined;
       weather?: WeatherKind | undefined;
       rulesRevision?: MatchRulesRevision | undefined;
-      contactPhysicsRevision?: 2 | undefined;
+      contactPhysicsRevision?: ContactPhysicsRevision | undefined;
     },
   ) {
     if (opts?.rulesRevision !== undefined && !validMatchRulesRevision(opts.rulesRevision))
       throw new RangeError("Unknown match rules revision");
-    if (opts?.contactPhysicsRevision !== undefined && opts.contactPhysicsRevision !== 2)
+    if (
+      opts?.contactPhysicsRevision !== undefined &&
+      !validContactPhysicsRevision(opts.contactPhysicsRevision)
+    )
       throw new RangeError("Unknown contact physics revision");
     this.#rulesRevision = opts?.rulesRevision ?? 1;
     this.#contactPhysicsRevision = opts?.contactPhysicsRevision ?? null;
@@ -444,12 +510,16 @@ export class MatchSim {
     this.addedET = Math.floor(this.rnd() * 2);
     this.ref = refFor(this.rnd);
     this.reset();
-    this.events.push({
+    const opening: MatchEventLog = {
       minute: 0,
       type: "kickoff",
       side: "neutral",
       text: `Bola rolando no duelo entre ${home.name} e ${away.name}. Apita ${this.ref.name}.`,
-    });
+    };
+    // Revision 3 publishes kickoff with the same event sequence as all later
+    // referee signals. Legacy replay numbering is preserved.
+    if ((this.#contactPhysicsRevision ?? 0) >= 3) this.pushEvent(opening);
+    else this.events.push(opening);
   }
 
   /** Entrega uma cópia serializável da bola para apresentação ou física ao vivo. */
@@ -518,13 +588,21 @@ export class MatchSim {
     };
   }
 
+  private findPlayer(id: string | null): SimPlayer | null {
+    if (!id) return null;
+    for (let i = 0; i < this.players.length; i++) {
+      const player = this.players[i]!;
+      if (player.id === id) return player;
+    }
+    return null;
+  }
+
   private ballPhysicsHolder(): RapierBallHolder | null {
-    const holderId = this.ball.holder;
-    if (!holderId) return null;
-    const holder = this.players.find((player) => player.id === holderId);
+    const holder = this.findPlayer(this.ball.holder);
     if (!holder) return null;
     return {
       id: holder.id,
+      side: holder.side,
       x: holder.x,
       z: holder.z,
       vx: holder.vx,
@@ -548,7 +626,14 @@ export class MatchSim {
     try {
       const state = this.mutableBallPhysicsState();
       const holderState = holder
-        ? { id: holder.id, x: holder.x, z: holder.z, vx: holder.vx, vz: holder.vz }
+        ? {
+            id: holder.id,
+            side: holder.side,
+            x: holder.x,
+            z: holder.z,
+            vx: holder.vx,
+            vz: holder.vz,
+          }
         : null;
       physics.step(dt, state, holderState);
       this.applyMutableBallPhysicsState(state);
@@ -564,6 +649,7 @@ export class MatchSim {
   private buildTeam(setup: TeamSetup, side: Side): SimPlayer[] {
     const slots = FORMATIONS[setup.tactics.formation];
     const dir = side === "home" ? 1 : -1;
+    const sharedTeamDay = teamDay(this.matchSeed, side);
     return setup.players.slice(0, 11).map((p, i) => {
       const slot = slots[Math.min(i, slots.length - 1)]!;
       const physique = physiqueFor(p);
@@ -583,7 +669,7 @@ export class MatchSim {
         vz: 0,
         slotX: slot.x * dir,
         slotZ: slot.z * dir,
-        ...matchAttributes(p, this.matchSeed, side),
+        ...matchAttributes(p, this.matchSeed, side, undefined, sharedTeamDay),
         action: null,
         actionT: 0,
         actionDur: 0,
@@ -837,7 +923,7 @@ export class MatchSim {
   private readyToWhistle(): boolean {
     if (this.setPiece) return false;
     if (this.pendingShot) return this.time > this.graceUntil;
-    const holder = this.ball.holder ? this.players.find((p) => p.id === this.ball.holder) : null;
+    const holder = this.findPlayer(this.ball.holder);
     if (holder) {
       const goalX = this.attackDir(holder.side) * FIELD_X;
       if (Math.hypot(goalX - holder.x, holder.z) < 18) return this.time > this.graceUntil;
@@ -925,6 +1011,8 @@ export class MatchSim {
       this.shootoutTimer = 1.5;
       // mando decide: quem joga em casa começa cobrando
       this.shootoutTurn = "home";
+      this.shootoutFlightT = 0;
+      this.shootoutHoldOutcome = false;
       this.pushEvent({
         minute: 120,
         type: "shootout",
@@ -1049,10 +1137,52 @@ export class MatchSim {
     this.pendingShot = null;
     this.pass = null;
     this.shootoutTimer = 1.8;
+    this.shootoutFlightT = 0;
+    this.shootoutHoldOutcome = false;
     this.synchronizeBallPhysics();
   }
 
   private tickShootout(dt: number) {
+    const useFlightWindow = this.#rulesRevision === 2 || (this.#contactPhysicsRevision ?? 0) >= 9;
+    if (useFlightWindow && this.shootoutFlightT > 0) {
+      this.shootoutFlightT -= dt;
+      this.integrateFreeBall(dt);
+      const gk = this.goalkeeper(this.shootoutTurn === "home" ? "away" : "home");
+      if (gk) {
+        const diveDir = gk.action === "diveRight" ? 1 : gk.action === "diveLeft" ? -1 : 0;
+        const targetZ = diveDir * GOAL_Z * 0.58;
+        gk.z += (targetZ - gk.z) * Math.min(1, dt * 8);
+      }
+      const lastKick = this.shootout[this.shootout.length - 1];
+      if (lastKick) {
+        if (
+          !lastKick.scored &&
+          this.ball.height < 2.6 &&
+          Math.abs(this.ball.z) < GOAL_Z + 0.5 &&
+          this.ball.x >= FIELD_X - 1.4 &&
+          this.ball.vx > 0
+        ) {
+          this.ball.vx = -Math.abs(this.ball.vx) * 0.28;
+          this.ball.vz *= 0.45;
+          this.ballVy = Math.max(this.ballVy, 1.4);
+          this.synchronizeBallPhysics();
+        } else if (lastKick.scored && this.ball.x >= FIELD_X + 1.1 && this.ball.vx > 0) {
+          this.ball.vx *= 0.22;
+          this.ball.vz *= 0.35;
+        }
+      }
+      if (this.shootoutFlightT <= 0) {
+        this.shootoutFlightT = 0;
+        if (this.shootoutHoldOutcome) {
+          this.shootoutHoldOutcome = false;
+          this.finishMatch();
+        } else {
+          this.shootoutTurn = this.shootoutTurn === "home" ? "away" : "home";
+          this.setupShootoutKick();
+        }
+      }
+      return;
+    }
     this.shootoutTimer -= dt;
     if (this.shootoutTimer > 0) return;
     const side = this.shootoutTurn;
@@ -1104,7 +1234,19 @@ export class MatchSim {
         side: winner,
         text: `${this.setup(winner).name} vence nos pênaltis por ${winner === "home" ? hs : as} x ${winner === "home" ? as : hs}!`,
       });
+      if (useFlightWindow) {
+        this.shootoutHoldOutcome = true;
+        this.shootoutFlightT = 0.9;
+        this.synchronizeBallPhysics();
+        return;
+      }
       this.finishMatch();
+      return;
+    }
+    if (useFlightWindow) {
+      this.shootoutHoldOutcome = false;
+      this.shootoutFlightT = 0.9;
+      this.synchronizeBallPhysics();
       return;
     }
     this.shootoutTurn = side === "home" ? "away" : "home";
@@ -1242,12 +1384,16 @@ export class MatchSim {
     this.moveBall(dt);
     this.sanitize();
 
-    const holder = this.ball.holder ? this.players.find((p) => p.id === this.ball.holder) : null;
+    const holder = this.findPlayer(this.ball.holder);
     if (holder) {
       this.dribble(holder, dt);
       this.pressure(holder, dt);
       this.decisionTimer -= dt;
-      if (this.decisionTimer <= 0 && this.restartTimer <= 0) {
+      if (
+        this.decisionTimer <= 0 &&
+        this.restartTimer <= 0 &&
+        ((this.#contactPhysicsRevision ?? 0) < 7 || this.ball.holder === holder.id)
+      ) {
         this.decide(holder);
         const tempo = this.setup(holder.side).tactics.tempo;
         this.decisionTimer = 1.5 - tempo * 0.35 + this.rnd() * 0.6;
@@ -1301,12 +1447,15 @@ export class MatchSim {
     const R = 0.85; // raio do corpo
     const list = this.players;
     // Fixed during a step: read once instead of on every potential contact.
-    const boundedContact = this.#contactPhysicsRevision === 2;
+    const boundedContact = this.#contactPhysicsRevision !== null;
     const holderId = this.ball.holder;
+    const ignoreDismissed = (this.#contactPhysicsRevision ?? 0) >= 3;
     for (let i = 0; i < list.length; i++) {
       const a = list[i]!;
+      if (ignoreDismissed && a.sentOff) continue;
       for (let j = i + 1; j < list.length; j++) {
         const b = list[j]!;
+        if (ignoreDismissed && b.sentOff) continue;
         let dx = b.x - a.x;
         let dz = b.z - a.z;
         // Reject only provably separated axes before multiplication/square root.
@@ -1347,6 +1496,7 @@ export class MatchSim {
     const POST_CLEAR = 0.46; // body radius at the hips + post radius
     const NET_CLEAR = 0.38; // body radius beside the side netting
     for (const p of list) {
+      if (ignoreDismissed && p.sentOff) continue;
       p.x = Math.max(-FIELD_X - 1, Math.min(FIELD_X + 1, p.x));
       p.z = Math.max(-FIELD_Z - 1, Math.min(FIELD_Z + 1, p.z));
       // Side netting behind the goal line is a wall: nobody walks through it.
@@ -1401,25 +1551,7 @@ export class MatchSim {
     this.ballSpin = clampFinite(this.ballSpin, -12, 12, 0);
   }
 
-  private moveBall(dt: number, useBallPhysics = true) {
-    const holder = this.ball.holder ? this.players.find((p) => p.id === this.ball.holder) : null;
-    if (holder) {
-      this.looseTime = 0;
-      this.ballVy = 0;
-      this.ballSpin = 0;
-      this.pendingShot = null;
-      this.pass = null;
-      if (useBallPhysics && this.stepAuthoritativeBall(dt, holder)) return;
-      const hs = Math.hypot(holder.vx, holder.vz) || 1;
-      this.ball.x = holder.x + (holder.vx / hs) * 0.9;
-      this.ball.z = holder.z + (holder.vz / hs) * 0.9;
-      this.ball.height = 0.12;
-      return;
-    }
-
-    this.looseTime += dt;
-    const previousBall = { x: this.ball.x, z: this.ball.z, height: this.ball.height };
-
+  private integrateFreeBall(dt: number, useBallPhysics = true) {
     this.lastAuthoritative = useBallPhysics && this.stepAuthoritativeBall(dt, null);
     if (!this.lastAuthoritative) {
       // Compatibilidade para replays legados, simulação rápida e navegadores
@@ -1461,14 +1593,61 @@ export class MatchSim {
       if (this.ball.height <= 0.12) {
         this.ball.height = 0.12;
         if (this.ballVy < -0.6) {
-          this.ballVy = -this.ballVy * cond.bounce;
-          this.ball.vx *= cond.skid;
-          this.ball.vz *= cond.skid;
+          if ((this.#contactPhysicsRevision ?? 0) >= 9) {
+            const bounced = turfBounceResponse(
+              this.ball.vx,
+              this.ball.vz,
+              this.ballVy,
+              this.weather,
+              cond.bounce,
+              cond.skid,
+            );
+            this.ball.vx = bounced.vx;
+            this.ball.vz = bounced.vz;
+            this.ballVy = bounced.vy;
+          } else {
+            this.ballVy = -this.ballVy * cond.bounce;
+            this.ball.vx *= cond.skid;
+            this.ball.vz *= cond.skid;
+          }
         } else {
           this.ballVy = 0;
         }
       }
     }
+  }
+
+  private moveBall(dt: number, useBallPhysics = true) {
+    const holder = this.findPlayer(this.ball.holder);
+    if (holder) {
+      this.looseTime = 0;
+      this.ballVy = 0;
+      this.ballSpin = 0;
+      this.pendingShot = null;
+      this.pass = null;
+      if (useBallPhysics && this.stepAuthoritativeBall(dt, holder)) return;
+      const hs = Math.hypot(holder.vx, holder.vz);
+      if ((this.#contactPhysicsRevision ?? 0) >= 9) {
+        const dirX = hs > 0.01 ? holder.vx / hs : holder.side === "away" ? -1 : 1;
+        const dirZ = hs > 0.01 ? holder.vz / hs : 0;
+        this.ball.x = holder.x + dirX * 0.9;
+        this.ball.z = holder.z + dirZ * 0.9;
+      } else {
+        const divisor = hs || 1;
+        this.ball.x = holder.x + (holder.vx / divisor) * 0.9;
+        this.ball.z = holder.z + (holder.vz / divisor) * 0.9;
+      }
+      this.ball.height = 0.12;
+      return;
+    }
+
+    this.looseTime += dt;
+    const previousBall = this.#previousBall;
+    previousBall.x = this.ball.x;
+    previousBall.z = this.ball.z;
+    previousBall.height = this.ball.height;
+
+    this.integrateFreeBall(dt, useBallPhysics);
 
     // --- bloqueio da defesa e interceptação no caminho da bola ---
     if (this.tryBlock(dt, previousBall)) return;
@@ -1477,7 +1656,7 @@ export class MatchSim {
     if (this.pendingShot && this.resolveShot(previousBall)) return;
 
     // lateral: sai pela linha lateral, reposição do time que não tocou por último
-    if (Math.abs(this.ball.z) > FIELD_Z - 0.5) {
+    if (Math.abs(this.ball.z) > THROW_IN_BOUNDARY_Z) {
       this.ball.z = Math.sign(this.ball.z) * (FIELD_Z - 1);
       this.ball.vz = 0;
       this.ball.height = 0.12;
@@ -1504,6 +1683,9 @@ export class MatchSim {
       return;
     }
 
+    // A tackle release allows boundary calls immediately but no instant recapture.
+    if ((this.#contactPhysicsRevision ?? 0) >= 7 && this.looseTime < 0) return;
+
     // --- domínio: quem chega perto tenta o primeiro toque ---
     let closest: SimPlayer | null = null;
     let bestD = Infinity;
@@ -1520,7 +1702,7 @@ export class MatchSim {
     const h = this.ball.height;
     // bola muito alta não pode ser dominada; entre 0.9 e 2.4 é cabeceio
     const reachable = h <= 2.4;
-    const contactRadius = this.#contactPhysicsRevision === 2 ? (h > 0.9 ? 1.3 : 1.05) : 1.9;
+    const contactRadius = this.#contactPhysicsRevision !== null ? (h > 0.9 ? 1.3 : 1.05) : 1.9;
     if (closest && bestD < contactRadius && ballSpeed < 30 && reachable) {
       this.controlBall(closest, ballSpeed, h);
       return;
@@ -1530,7 +1712,7 @@ export class MatchSim {
       // Old replays used a rescue teleport here. New contact physics lets the
       // existing chasers reach the stationary ball under normal acceleration.
       // No player may jump to the ball merely because the timer expired.
-      if (this.#contactPhysicsRevision === 2) return;
+      if (this.#contactPhysicsRevision !== null) return;
       if (this.offsideAtContact(closest)) {
         this.controlBall(closest, ballSpeed, h);
         return;
@@ -1701,7 +1883,8 @@ export class MatchSim {
     const goalX = dir * FIELD_X;
     const distGoal = Math.hypot(goalX - holder.x, holder.z);
     const { dist: pressDist } = this.nearestOpponent(holder);
-    const mentality = this.setup(holder.side).tactics.mentality;
+    const setup = this.setup(holder.side);
+    const mentality = setup.tactics.mentality;
 
     // Take an open chance before dribbling into the keeper and a crowded goalmouth.
     const chance = xgForShot({
@@ -1760,14 +1943,52 @@ export class MatchSim {
       );
       lanes = this.#passLaneOutput;
     }
+    const revisedPassing = (this.#contactPhysicsRevision ?? 0) >= 3;
+    const illegalReceivers =
+      revisedPassing && !this.holdsExemptRestart(holder)
+        ? new Set(captureOffsidePhase(this.players, holder, this.time, this.ball.x).offsideIds)
+        : null;
+    const foe: Side = holder.side === "home" ? "away" : "home";
+    const priorities =
+      (setup.tacticalAiRevision ?? 0) >= 3 && setup.cpu !== false
+        ? buildPassPriorities({
+            pressingDistance: pressDist,
+            ownDepth: holder.x * dir,
+            mentality,
+            minute: this.minute(),
+            goalDifference: this.stats[holder.side].goals - this.stats[foe].goals,
+            holderZ: holder.z,
+            revision: setup.tacticalAiRevision === 4 ? 4 : 3,
+          })
+        : undefined;
     for (const [index, m] of mates.entries()) {
+      if (illegalReceivers?.has(m.id)) continue;
       const dist = lanes[index * 3]!;
       if (dist < 4 || dist > 42) continue;
       const forward = (m.x - holder.x) * dir;
       const cover = lanes[index * 3 + 1]!;
       const laneRisk = lanes[index * 3 + 2]!;
-      const score =
-        forward * (0.7 + mentality * 0.12) + cover * 1.7 - dist * 0.32 - laneRisk + this.rnd() * 8;
+      const score = priorities
+        ? scorePassChoice(priorities, {
+            forward,
+            receiverZ: m.z,
+            forwardVelocity: m.vx * dir,
+            cover,
+            risk: laneRisk,
+            distance: dist,
+          }) +
+          this.rnd() * 2
+        : revisedPassing
+          ? forward * (0.32 + mentality * 0.06) +
+            Math.min(cover, 10) * 1.5 -
+            dist * 0.65 -
+            laneRisk * 2.5 +
+            this.rnd() * 3
+          : forward * (0.7 + mentality * 0.12) +
+            cover * 1.7 -
+            dist * 0.32 -
+            laneRisk +
+            this.rnd() * 8;
       if (score > bestScore) {
         bestScore = score;
         best = m;
@@ -1781,20 +2002,29 @@ export class MatchSim {
       const pressingSide: Side = holder.side === "home" ? "away" : "home";
       this.pressSurge[pressingSide] = Math.max(this.pressSurge[pressingSide], 1.6);
     }
-    const power = Math.min(31, 10 + rawDist * 0.8);
+    const legacyPower = Math.min(31, 10 + rawDist * 0.8);
+    const usesInternalBallIntegrator = this.ballPhysics === null;
+    const passArrivalSpeed =
+      (this.#contactPhysicsRevision ?? 0) >= 9 ? wetPassArrivalSpeed(this.weather, rawDist) : 6;
+    const groundPlan =
+      revisedPassing && usesInternalBallIntegrator
+        ? planGroundPass(rawDist, pitchCondition(this.weather).rollDrag, passArrivalSpeed)
+        : null;
+    const power = groundPlan?.reachable && rawDist <= 22 ? groundPlan.power : legacyPower;
     // passe na frente: mira onde o companheiro estará quando a bola chegar
-    const flight = rawDist / power;
+    const flight =
+      groundPlan?.reachable && rawDist <= 22 ? Math.min(1.8, groundPlan.flight) : rawDist / power;
     const aimX = best.x + best.vx * flight * 0.8;
     const aimZ = best.z + best.vz * flight * 0.8;
 
     const success = Math.min(0.96, (holder.passing / 100) * (1 - rawDist / 90) + 0.25);
     const errRoll = this.rnd() * passErrMult(this.weather);
     const err = success > errRoll ? 0 : (this.rnd() - 0.5) * 12;
-    const dx = aimX - holder.x;
-    const dz = aimZ - holder.z;
+    const dx = aimX - (revisedPassing ? this.ball.x : holder.x);
+    const dz = aimZ - (revisedPassing ? this.ball.z : holder.z);
     const d = Math.hypot(dx, dz) || 1;
     const wide = Math.abs(holder.z) > FIELD_Z * 0.55 && Math.abs(best.x - dir * FIELD_X) < 30;
-    const lofted = wide || rawDist > 22;
+    const lofted = wide || rawDist > 22 || (groundPlan !== null && !groundPlan.reachable);
     this.trigger(
       holder,
       wide ? "cross" : rawDist > 24 ? "passLong" : "pass",
@@ -1809,7 +2039,7 @@ export class MatchSim {
     this.pass = {
       to: best.id,
       from: holder.id,
-      until: this.time + 0.45,
+      until: this.time + (revisedPassing ? 2.7 : 0.45),
       fromX: holder.x,
       dir,
       side: holder.side,

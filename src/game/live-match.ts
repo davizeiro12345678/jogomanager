@@ -16,7 +16,11 @@ import type {
 import type { WindVector } from "./ball-climate";
 import type { VisualBallState } from "./visual-ball";
 import type { MatchPhase, ShootoutKick, WeatherKind } from "./sim-rules";
-import type { MatchExecutionContract, MatchRulesRevision } from "./match-execution-contract";
+import type {
+  ContactPhysicsRevision,
+  MatchExecutionContract,
+  MatchRulesRevision,
+} from "./match-execution-contract";
 import type { PackedLiveSnapshot } from "./live-transport";
 import {
   applyLivePlayerBuffer,
@@ -76,7 +80,7 @@ export type LiveWorkerRequest =
       away: TeamSetup;
       seed: string;
       rulesRevision?: MatchRulesRevision | undefined;
-      contactPhysicsRevision?: 2 | undefined;
+      contactPhysicsRevision?: ContactPhysicsRevision | undefined;
       knockout?: boolean | undefined;
       weather?: WeatherKind | undefined;
       compact?: boolean;
@@ -104,7 +108,7 @@ export type LiveWorkerRequest =
       away: TeamSetup;
       seed: string;
       rulesRevision?: MatchRulesRevision | undefined;
-      contactPhysicsRevision?: 2 | undefined;
+      contactPhysicsRevision?: ContactPhysicsRevision | undefined;
       knockout?: boolean | undefined;
       weather?: WeatherKind | undefined;
     }
@@ -202,6 +206,123 @@ function cloneSnapshotPlayer(p: SimPlayer): SimPlayer {
   return copy;
 }
 
+function copySimPlayer(current: SimPlayer, target: SimPlayer): void {
+  current.id = target.id;
+  current.side = target.side;
+  current.name = target.name;
+  current.number = target.number;
+  current.pos = target.pos;
+  current.x = target.x;
+  current.z = target.z;
+  current.vx = target.vx;
+  current.vz = target.vz;
+  current.slotX = target.slotX;
+  current.slotZ = target.slotZ;
+  current.pace = target.pace;
+  current.shooting = target.shooting;
+  current.passing = target.passing;
+  current.defending = target.defending;
+  current.physical = target.physical;
+  current.stamina = target.stamina;
+  current.action = target.action;
+  current.actionT = target.actionT;
+  current.actionDur = target.actionDur;
+  current.pid = target.pid;
+  current.goals = target.goals;
+  current.assists = target.assists;
+  current.shots = target.shots;
+  current.passes = target.passes;
+  current.tackles = target.tackles;
+  current.saves = target.saves;
+  current.onSince = target.onSince;
+  current.minutes = target.minutes;
+  current.yellows = target.yellows;
+  current.sentOff = target.sentOff;
+  current.injuryWeeks = target.injuryWeeks;
+  current.interceptions = target.interceptions;
+  current.offsides = target.offsides;
+  current.foulsWon = target.foulsWon;
+  current.pensScored = target.pensScored;
+  current.pensMissed = target.pensMissed;
+  current.xg = target.xg;
+  if ("heightCm" in target) current.heightCm = target.heightCm;
+  else if ("heightCm" in current) delete current.heightCm;
+  if ("weightKg" in target) current.weightKg = target.weightKg;
+  else if ("weightKg" in current) delete current.weightKg;
+}
+
+function copyMatchStats(target: MatchStats, source: MatchStats): void {
+  target.goals = source.goals;
+  target.shots = source.shots;
+  target.onTarget = source.onTarget;
+  target.possessionTicks = source.possessionTicks;
+  target.fouls = source.fouls;
+  target.passes = source.passes;
+  target.passesOk = source.passesOk;
+  target.corners = source.corners;
+  target.yellow = source.yellow;
+  target.red = source.red;
+  target.xg = source.xg;
+  target.offsides = source.offsides;
+  target.interceptions = source.interceptions;
+  target.saves = source.saves;
+  target.pens = source.pens;
+}
+
+function cloneMatchStats(source: MatchStats): MatchStats {
+  return {
+    goals: source.goals,
+    shots: source.shots,
+    onTarget: source.onTarget,
+    possessionTicks: source.possessionTicks,
+    fouls: source.fouls,
+    passes: source.passes,
+    passesOk: source.passesOk,
+    corners: source.corners,
+    yellow: source.yellow,
+    red: source.red,
+    xg: source.xg,
+    offsides: source.offsides,
+    interceptions: source.interceptions,
+    saves: source.saves,
+    pens: source.pens,
+  };
+}
+
+function copyVisualBall(target: VisualBallState, source: VisualBallState): void {
+  target.x = source.x;
+  target.z = source.z;
+  target.height = source.height;
+  target.vx = source.vx;
+  target.vy = source.vy;
+  target.vz = source.vz;
+  target.spin = source.spin;
+}
+
+function cloneVisualBall(source: VisualBallState): VisualBallState {
+  return {
+    x: source.x,
+    z: source.z,
+    height: source.height,
+    vx: source.vx,
+    vy: source.vy,
+    vz: source.vz,
+    spin: source.spin,
+  };
+}
+
+function cloneExecutionContract(source: MatchExecutionContract): MatchExecutionContract {
+  const copy: MatchExecutionContract = {
+    revision: source.revision,
+    physics: source.physics,
+    perception: source.perception,
+  };
+  if (source.rulesRevision !== undefined) copy.rulesRevision = source.rulesRevision;
+  if (source.contactPhysicsRevision !== undefined)
+    copy.contactPhysicsRevision = source.contactPhysicsRevision;
+  return copy;
+}
+
 export function snapshotMatch(
   sim: MatchSim,
   seq: number,
@@ -234,6 +355,12 @@ function snapshotWithPlayers(
       eventCache.set(sim, { seq: eventId, events });
     }
   }
+  const shootoutLen = sim.shootout.length;
+  const shootout = new Array<ShootoutKick>(shootoutLen);
+  for (let i = 0; i < shootoutLen; i += 1) {
+    const kick = sim.shootout[i]!;
+    shootout[i] = { side: kick.side, name: kick.name, scored: kick.scored };
+  }
   const snapshot: LiveSnapshot = {
     seq,
     execution: sim.executionContract(),
@@ -241,19 +368,26 @@ function snapshotWithPlayers(
     time: sim.time,
     clock: sim.clock(),
     phase: sim.phase,
-    shootout: sim.shootout.map((kick) => ({ ...kick })),
+    shootout,
     weather: sim.weather,
-    wind: { ...sim.wind },
+    wind: { x: sim.wind.x, z: sim.wind.z, strength01: sim.wind.strength01 },
     refName: sim.ref.name,
     players,
-    ball: { ...sim.ball },
+    ball: {
+      x: sim.ball.x,
+      z: sim.ball.z,
+      vx: sim.ball.vx,
+      vz: sim.ball.vz,
+      holder: sim.ball.holder,
+      height: sim.ball.height,
+    },
     possession: sim.possession,
-    stats: { home: { ...sim.stats.home }, away: { ...sim.stats.away } },
+    stats: { home: cloneMatchStats(sim.stats.home), away: cloneMatchStats(sim.stats.away) },
     eventSeq: eventId,
     finished: sim.finished,
-    subsUsed: { ...sim.subsUsed },
+    subsUsed: { home: sim.subsUsed.home, away: sim.subsUsed.away },
   };
-  if (visualBall) snapshot.visualBall = { ...visualBall };
+  if (visualBall) snapshot.visualBall = cloneVisualBall(visualBall);
   if (events) snapshot.events = events;
   return snapshot;
 }
@@ -307,6 +441,63 @@ export function snapshotMatchPacket(
   };
 }
 
+/**
+ * A dead-ball setup replaces the old scene composition. Blending across that
+ * boundary makes immobile athletes skate and can move the ball through them.
+ * Use fields already sent in compact snapshots; event history is optional.
+ */
+function beginsStagedRestart(
+  next: LiveSnapshot,
+  previous: WorkerMatchView,
+  previousTargets: Float64Array,
+) {
+  const ball = next.ball;
+  if (next.finished || ball.height > 0.24 || Math.hypot(ball.vx, ball.vz) > 0.25) return false;
+  if (
+    next.stats.home.corners > previous.stats.home.corners ||
+    next.stats.away.corners > previous.stats.away.corners
+  ) {
+    return true;
+  }
+  for (const player of next.players) {
+    const action = player.action;
+    if (
+      player.sentOff ||
+      player.actionT <= 0 ||
+      (action !== "freeKick" &&
+        action !== "throwIn" &&
+        action !== "penalty" &&
+        action !== "goalKick" &&
+        action !== "distribute") ||
+      (player.x - ball.x) ** 2 + (player.z - ball.z) ** 2 > 4
+    ) {
+      continue;
+    }
+    const index = previous.players.findIndex((item) => item.id === player.id);
+    if (index < 0) continue;
+    const last = previous.players[index]!;
+    // Quantized compact action timers can vary by a few milliseconds.
+    if (last.action === action && player.actionT <= last.actionT + 0.1) continue;
+    if (action === "goalKick" || action === "distribute") {
+      // Collection from live play can use the same animation. Only a keeper
+      // actually staged onto a stationary goal-kick spot should force a cut.
+      const dx = player.x - previousTargets[index * 4 + 2]!;
+      const dz = player.z - previousTargets[index * 4 + 3]!;
+      if (
+        player.pos !== "GK" ||
+        ball.holder !== player.id ||
+        Math.abs(ball.x) < 42 ||
+        Math.abs(ball.z) > 9.2 ||
+        dx * dx + dz * dz < 4
+      ) {
+        continue;
+      }
+    }
+    return true;
+  }
+  return false;
+}
+
 export class WorkerMatchView implements MatchRuntime {
   time = 0;
   clock = "0'";
@@ -326,6 +517,7 @@ export class WorkerMatchView implements MatchRuntime {
   subsUsed: Record<Side, number> = { home: 0, away: 0 };
   finished = false;
   eventSeq = 0;
+  restartCameraCut = 0;
   private ratings: PlayerRating[] = [];
   // x/z at receipt and x/z at target, reused until the roster size changes.
   private positions = new Float64Array(0);
@@ -335,6 +527,7 @@ export class WorkerMatchView implements MatchRuntime {
   private targetVisualBall: VisualBallState | null = null;
   private receivedAt = 0;
   private intervalMs = 100;
+  private renderedAlpha = -1;
   private legacyMetadata: readonly LivePlayerMeta[] = [];
   private legacyPlayers: SimPlayer[] = [];
   private legacyBuffers: LiveSnapshotPacket["players"][] = [];
@@ -373,60 +566,99 @@ export class WorkerMatchView implements MatchRuntime {
       return recyclable ? [recyclable.positions, recyclable.velocities, recyclable.states] : [];
     }
     const now = performance.now();
-    if (this.receivedAt) this.intervalMs = Math.max(50, Math.min(250, now - this.receivedAt));
+    const firstSnapshot = this.receivedAt === 0;
+    if (!firstSnapshot) this.intervalMs = Math.max(50, Math.min(250, now - this.receivedAt));
     this.receivedAt = now;
+    this.renderedAlpha = -1;
+    // Scoring moves the ball and the new kickoff taker together. The score
+    // travels with every frame, including snapshots without event history.
+    const kickoff =
+      next.stats.home.goals > this.stats.home.goals ||
+      next.stats.away.goals > this.stats.away.goals ||
+      (next.phase !== this.phase &&
+        (next.phase === "second" || next.phase === "et1" || next.phase === "et2"));
+    const stagedRestart =
+      !firstSnapshot && !kickoff && beginsStagedRestart(next, this, this.positions);
+    if (stagedRestart) this.restartCameraCut += 1;
+    const snapBall = firstSnapshot || kickoff || stagedRestart;
+    const kickoffTaker = kickoff ? next.ball.holder : null;
     const previousPlayers = this.players;
     const nextPlayers = next.players;
-    const rosterChanged =
-      previousPlayers.length !== nextPlayers.length ||
-      previousPlayers.some((player, index) => player.id !== nextPlayers[index]?.id);
+    let rosterChanged = previousPlayers.length !== nextPlayers.length;
+    if (!rosterChanged) {
+      for (let index = 0; index < previousPlayers.length; index += 1) {
+        if (previousPlayers[index]!.id !== nextPlayers[index]?.id) {
+          rosterChanged = true;
+          break;
+        }
+      }
+    }
     if (this.positions.length !== nextPlayers.length * 4)
       this.positions = new Float64Array(nextPlayers.length * 4);
     const positions = this.positions;
     if (rosterChanged) {
-      this.players = nextPlayers.map((target, index) => {
-        const previous = previousPlayers.find((player) => player.id === target.id);
+      const players = new Array<SimPlayer>(nextPlayers.length);
+      for (let index = 0; index < nextPlayers.length; index += 1) {
+        const target = nextPlayers[index]!;
+        let previous: SimPlayer | undefined;
+        if (!stagedRestart && target.id !== kickoffTaker) {
+          for (let j = 0; j < previousPlayers.length; j += 1) {
+            if (previousPlayers[j]!.id === target.id) {
+              previous = previousPlayers[j]!;
+              break;
+            }
+          }
+        }
         const offset = index * 4;
         positions[offset] = previous?.x ?? target.x;
         positions[offset + 1] = previous?.z ?? target.z;
         positions[offset + 2] = target.x;
         positions[offset + 3] = target.z;
-        return { ...target };
-      });
+        players[index] = cloneSnapshotPlayer(target);
+      }
+      this.players = players;
     } else {
       for (let index = 0; index < nextPlayers.length; index += 1) {
         const target = nextPlayers[index]!;
         const current = previousPlayers[index]!;
-        const x = current.x;
-        const z = current.z;
+        const snapPlayer = stagedRestart || target.id === kickoffTaker;
+        const x = snapPlayer ? target.x : current.x;
+        const z = snapPlayer ? target.z : current.z;
         const offset = index * 4;
         positions[offset] = x;
         positions[offset + 1] = z;
         positions[offset + 2] = target.x;
         positions[offset + 3] = target.z;
-        Object.assign(current, target);
+        copySimPlayer(current, target);
         current.x = x;
         current.z = z;
       }
     }
-    this.previousBall.x = this.ball.x;
-    this.previousBall.z = this.ball.z;
-    this.previousBall.height = this.ball.height;
+    const previousBall = snapBall ? next.ball : this.ball;
+    this.previousBall.x = previousBall.x;
+    this.previousBall.z = previousBall.z;
+    this.previousBall.height = previousBall.height;
     this.targetBall.x = next.ball.x;
     this.targetBall.z = next.ball.z;
     this.targetBall.height = next.ball.height;
-    Object.assign(this.ball, next.ball, this.previousBall);
+    this.ball.x = this.previousBall.x;
+    this.ball.z = this.previousBall.z;
+    this.ball.vx = next.ball.vx;
+    this.ball.vz = next.ball.vz;
+    this.ball.holder = next.ball.holder;
+    this.ball.height = this.previousBall.height;
     if (next.visualBall) {
       // Three stable poses instead of three temporary objects per delivery.
-      this.previousVisualBall ??= { ...next.visualBall };
-      Object.assign(this.previousVisualBall, this.visualBall ?? next.visualBall);
-      this.targetVisualBall ??= { ...next.visualBall };
-      Object.assign(this.targetVisualBall, next.visualBall);
+      const previousVisualBall = snapBall ? next.visualBall : (this.visualBall ?? next.visualBall);
+      if (this.previousVisualBall) copyVisualBall(this.previousVisualBall, previousVisualBall);
+      else this.previousVisualBall = cloneVisualBall(previousVisualBall);
+      if (this.targetVisualBall) copyVisualBall(this.targetVisualBall, next.visualBall);
+      else this.targetVisualBall = cloneVisualBall(next.visualBall);
       // Mantém referências que uma cena R3F já recebeu apontando para a pose
       // atual. A cena também lê SimView por frame, mas esta estabilidade evita
       // uma câmera ou prop ficar preso no snapshot anterior.
-      this.visualBall ??= { ...next.visualBall };
-      Object.assign(this.visualBall, next.visualBall);
+      if (this.visualBall) copyVisualBall(this.visualBall, next.visualBall);
+      else this.visualBall = cloneVisualBall(next.visualBall);
       this.visualBall.x = this.previousVisualBall.x;
       this.visualBall.z = this.previousVisualBall.z;
       this.visualBall.height = this.previousVisualBall.height;
@@ -436,22 +668,34 @@ export class WorkerMatchView implements MatchRuntime {
       this.targetVisualBall = null;
     }
     this.time = next.time;
-    if (next.execution) this.execution = { ...next.execution };
+    if (next.execution) this.execution = cloneExecutionContract(next.execution);
     this.clock = next.clock;
     this.phase = next.phase;
-    this.shootout = next.shootout.map((kick) => ({ ...kick }));
+    if (next.shootout.length > 0 || this.shootout.length > 0) {
+      const shootoutLen = next.shootout.length;
+      const shootout = new Array<ShootoutKick>(shootoutLen);
+      for (let i = 0; i < shootoutLen; i += 1) {
+        const kick = next.shootout[i]!;
+        shootout[i] = { side: kick.side, name: kick.name, scored: kick.scored };
+      }
+      this.shootout = shootout;
+    }
     this.weather = next.weather;
-    Object.assign(this.wind, next.wind);
+    this.wind.x = next.wind.x;
+    this.wind.z = next.wind.z;
+    this.wind.strength01 = next.wind.strength01;
     this.refName = next.refName;
     this.possession = next.possession;
-    this.stats = { home: { ...next.stats.home }, away: { ...next.stats.away } };
+    copyMatchStats(this.stats.home, next.stats.home);
+    copyMatchStats(this.stats.away, next.stats.away);
     if (next.events && (!this.hasEventSnapshot || next.eventSeq !== this.eventSeq)) {
       this.events = next.events.map((event) => ({ ...event }));
       this.hasEventSnapshot = true;
     }
     this.eventSeq = next.eventSeq;
     this.finished = next.finished;
-    Object.assign(this.subsUsed, next.subsUsed);
+    this.subsUsed.home = next.subsUsed.home;
+    this.subsUsed.away = next.subsUsed.away;
     if ("ratings" in next) {
       this.ratings = next.ratings.map((rating) => ({ ...rating }));
       this.scorers = next.scorers.map((item) => ({ ...item }));
@@ -461,7 +705,12 @@ export class WorkerMatchView implements MatchRuntime {
   }
 
   renderTick(now = performance.now()) {
+    if (!Number.isFinite(now)) return;
     const alpha = Math.max(0, Math.min(1, (now - this.receivedAt) / this.intervalMs));
+    // Repeated rendering of an identical interpolation pose is unnecessary.
+    // A new snapshot always invalidates this cache, including roster changes.
+    if (alpha === this.renderedAlpha) return;
+    this.renderedAlpha = alpha;
     for (let index = 0; index < this.players.length; index += 1) {
       const player = this.players[index]!;
       const offset = index * 4;

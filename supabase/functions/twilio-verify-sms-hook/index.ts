@@ -56,8 +56,12 @@ async function checkSignature(
         ["verify"],
       );
       for (const signature of provided) {
-        const hash = Uint8Array.from(atob(signature.slice(3)), (x) => x.charCodeAt(0));
-        if (await crypto.subtle.verify("HMAC", key, hash, signed)) return true;
+        try {
+          const hash = Uint8Array.from(atob(signature.slice(3)), (x) => x.charCodeAt(0));
+          if (await crypto.subtle.verify("HMAC", key, hash, signed)) return true;
+        } catch {
+          // Skip malformed individual signatures so rotated keys remain verifiable.
+        }
       }
     } catch {
       // Invalid encoding or signature is never considered authenticated.

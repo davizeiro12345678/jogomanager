@@ -58,11 +58,11 @@ jobs:
         run: |
           git worktree add --detach "$RUNNER_TEMP/codspeed-base" "$BASE_SHA"
           ln -s "$GITHUB_WORKSPACE/node_modules" "$RUNNER_TEMP/codspeed-base/node_modules"
+      # This ABBA test is an independent same-runner gate. Reporting its WallTime
+      # samples through CodSpeed on a shared runner creates unreliable history;
+      # only the separate Simulation job publishes CodSpeed measurements.
       - name: Measure base, candidate, candidate and base
-        uses: CodSpeedHQ/action@af75f77f17a054769abefaa42fe8dc2975469b5f # v5
-        with:
-          mode: walltime
-          run: node --import tsx scripts/codspeed-paired-walltime.mjs "$RUNNER_TEMP/codspeed-base" "$GITHUB_WORKSPACE" "$RUNNER_TEMP/codspeed-paired.json"
+        run: node --import tsx scripts/codspeed-paired-walltime.mjs "$RUNNER_TEMP/codspeed-base" "$GITHUB_WORKSPACE" "$RUNNER_TEMP/codspeed-paired.json"
       - name: Check whether this change can reach the benchmarks
         id: scope
         run: |
@@ -81,7 +81,7 @@ jobs:
           # gate fully blocking.
           CODSPEED_UNATTRIBUTED: ${{ steps.scope.outputs.unattributed }}
         run: |
-          node --test scripts/codspeed-paired-gate.test.mjs
+          node --test scripts/codspeed-paired-gate.test.mjs scripts/codspeed-paired-protocol.test.mjs
           node scripts/codspeed-paired-gate.mjs "$RUNNER_TEMP/codspeed-paired.json"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()

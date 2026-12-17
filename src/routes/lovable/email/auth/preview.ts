@@ -1,5 +1,6 @@
 import * as React from "react";
 import { createFileRoute } from "@tanstack/react-router";
+import { constantTimeSecretMatch, extractBearerToken } from "@/lib/constant-time-secret";
 
 type EmailTemplatePreview = (props: Record<string, string>) => React.ReactElement;
 
@@ -74,15 +75,16 @@ export const Route = createFileRoute("/lovable/email/auth/preview")({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        const apiKey = process.env["LOVABLE_API_KEY"];
+        const { getServerEnv } = await import("@/lib/cloudflare-env.server");
+        const apiKey = getServerEnv("LOVABLE_API_KEY", request);
 
         if (!apiKey) {
           return Response.json({ error: "Server configuration error" }, { status: 500 });
         }
 
         // Verify the caller is authorized with LOVABLE_API_KEY
-        const authHeader = request.headers.get("Authorization");
-        if (!authHeader || authHeader !== `Bearer ${apiKey}`) {
+        const token = extractBearerToken(request.headers.get("Authorization"));
+        if (!(await constantTimeSecretMatch(token, apiKey))) {
           return Response.json({ error: "Unauthorized" }, { status: 401 });
         }
 
@@ -122,7 +124,7 @@ export const Route = createFileRoute("/lovable/email/auth/preview")({
 
         return new Response(html, {
           status: 200,
-          headers: { "Content-Type": "text/html; charset=utf-8" },
+          headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" },
         });
       },
     },

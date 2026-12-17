@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 import * as THREE from "three";
 import { createLowPlayerGeometries } from "./player-lod-geometry";
 import { LowShortsAnimator } from "./player-lod-shorts";
-import { lookFor, lookWithPhysique, proportionsFor } from "./player-model";
+import { lookFor, lookWithPhysique, lowDetailBodyFor, proportionsFor } from "./player-model";
 import { getClip, type ClipName, type PlayerAction } from "./animation";
 import { refineFootballAction } from "./football-action";
 import { placeScaledInstancePart } from "./instance-transform";
@@ -27,6 +27,46 @@ it.each([false, true])(
     }
   },
 );
+
+it("keeps distant torso shoulder contour tucked below the collar band and clear of sleeves", () => {
+  const geometries = createLowPlayerGeometries(false);
+  try {
+    const torso = geometries["torso"]!;
+    const sleeves = geometries["sleeves"]!;
+    const torsoPos = torso.getAttribute("position");
+    const torsoUv = torso.getAttribute("uv");
+    torso.computeBoundingBox();
+    sleeves.computeBoundingBox();
+    // Lateral shoulder vertices around y = 0.38 in normalized torso coordinates
+    // must keep UV.y strictly below the collar smoothstep (0.945..0.985) so
+    // distant players never show white triangular patches on their shoulders.
+    let shoulderSamples = 0;
+    for (let i = 0; i < torsoPos.count; i++) {
+      const y = torsoPos.getY(i);
+      if (y >= 0.35 && y <= 0.41 && Math.abs(torsoPos.getX(i)) > 0.25) {
+        shoulderSamples++;
+        expect(torsoUv.getY(i)).toBeLessThan(0.94);
+      }
+    }
+    expect(shoulderSamples).toBeGreaterThan(0);
+
+    // Compare posed lateral torso reach vs outer sleeve cap envelope in chest space.
+    for (const id of [0, 3, 7]) {
+      const p = proportionsFor(lookFor(`lod-shoulder-${id}`, "MF", false));
+      const shape = lowDetailBodyFor(p);
+      const maxTorsoLateralShoulderX = Math.max(
+        ...Array.from({ length: torsoPos.count }, (_, i) => {
+          const y = torsoPos.getY(i);
+          return y >= 0.35 && y <= 0.41 ? Math.abs(torsoPos.getX(i)) * shape.torsoWidth : 0;
+        }),
+      );
+      const sleeveOuterX = p.shoulderW * 0.52 + sleeves.boundingBox!.max.x * p.armR * 2.44;
+      expect(maxTorsoLateralShoulderX).toBeLessThan(sleeveOuterX);
+    }
+  } finally {
+    for (const geometry of Object.values(geometries)) geometry.dispose();
+  }
+});
 
 // Evaluate the actual native instanced morph texture and instance matrices.
 // This tests the low-LOD geometry/upload contract, not React or GPU playback.

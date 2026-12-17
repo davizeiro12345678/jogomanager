@@ -9,6 +9,7 @@ import {
   DEFAULT_QUICK_MATCH_LEAGUE,
   preloadQuickMatchCatalog,
   quickMatchLeagueGroups,
+  quickMatchLeagueOptionLabel,
 } from "./quick-match-catalog";
 import { RUNTIME_APPROVED_LOCALES } from "@/i18n/locale-runtime-manifest";
 import type { QuickMatchLeagueSummary } from "./data/quick-match-catalog";
@@ -54,6 +55,14 @@ it("shares the same option-group references across identical locale order varian
     else uniqueOrders.set(key, groups);
   }
   expect(uniqueOrders.size).toBe(QUICK_MATCH_COUNTRY_ORDER_VARIANTS.length);
+});
+
+it("keeps option labels distinct even when leagues in different countries share a name", () => {
+  const labels = QUICK_MATCH_LEAGUE_DIRECTORY.map(quickMatchLeagueOptionLabel);
+  expect(new Set(labels.map((label) => label.toLowerCase())).size).toBe(labels.length);
+  expect(labels).toContain("Premier League · Inglaterra");
+  expect(labels).toContain("Premier League · Canadá");
+  expect(labels).toContain("LaLiga");
 });
 
 it("needs no runtime ICU collation and uses the existing default order for an unpublished locale", () => {

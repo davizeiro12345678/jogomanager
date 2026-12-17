@@ -41,3 +41,28 @@ describe("athlete inertia", () => {
     expect(reset.turnRate).toBe(0);
   });
 });
+
+it("does not poison the shared animation pose when a frame clock or velocity is non-finite", () => {
+  const owner = {};
+  const p = { id: "recovered", x: 0, z: 0, vx: 2, vz: 4 };
+  const ball = { x: 4, z: 3 };
+  const prior = { ...visualMotionFor(owner, p, ball, 12, 0.86, 1) };
+  const badClock = visualMotionFor(owner, p, ball, 12, 0.86, NaN);
+  expect(badClock).toEqual(prior);
+  const badVelocity = visualMotionFor(owner, { ...p, vx: Infinity }, ball, 12, 0.86, 1.1);
+  expect(Object.values(badVelocity).every(Number.isFinite)).toBe(true);
+  const recovered = visualMotionFor(owner, p, ball, 12, 0.86, 1.2);
+  expect(Object.values(recovered).every(Number.isFinite)).toBe(true);
+});
+
+it("initializes a finite pose before the first valid snapshot arrives", () => {
+  const motion = visualMotionFor(
+    {},
+    { id: "first", x: NaN, z: 0, vx: NaN, vz: 0 },
+    { x: Infinity, z: 0 },
+    12,
+    0.86,
+    NaN,
+  );
+  expect(Object.values(motion).every(Number.isFinite)).toBe(true);
+});

@@ -21,8 +21,8 @@ export function motionMetadata(name: string, family: AnimationFamily): Partial<C
   const tags = new Set([family, support, "procedural", "anatomical-limits"]);
   if (locomotion) tags.add("speed-driven");
   if (/pass|shot|kick|cross|chip|volley|trap|dribble/i.test(name)) tags.add("ball-contact");
-  if (/left|L$/i.test(name)) tags.add("left");
-  if (/right|R$/i.test(name)) tags.add("right");
+  if (/left/i.test(name) || /L$/i.test(name)) tags.add("left");
+  if (/right/i.test(name) || /R$/i.test(name)) tags.add("right");
   if (/tired|exhaust|breath|limp/i.test(name)) tags.add("fatigue");
   if (/power|sprint|explosive|burst/i.test(name)) tags.add("explosive");
   if (/turn|pivot|curve|shuffle|backpedal/i.test(name)) tags.add("direction-change");

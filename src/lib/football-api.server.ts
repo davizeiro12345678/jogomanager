@@ -11,6 +11,7 @@
  */
 
 import { admin } from "./apifootball-client.server";
+import { getServerEnv } from "./cloudflare-env.server";
 
 export interface RemoteTeam {
   source: string;
@@ -90,7 +91,11 @@ async function getJson<T>(
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
       if (reserve && !(await reserve())) return null;
-      const res = await fetch(url, { headers: { ...UA, ...headers } });
+      const res = await fetch(url, {
+        headers: { ...UA, ...headers },
+        redirect: "manual",
+        signal: AbortSignal.timeout(15_000),
+      });
       if (res.ok) return (await res.json()) as T;
       // Free tiers throttle aggressively; back off and try again.
       if (res.status === 429 || res.status >= 500) {
@@ -207,14 +212,14 @@ function nameVariants(name: string): string[] {
 }
 
 async function sdbQuery(key: string, query: string): Promise<SdbTeam[]> {
-  const url = `https://www.thesportsdb.com/api/v1/json/${key}/searchteams.php?t=${encodeURIComponent(query)}`;
+  const url = `https://www.thesportsdb.com/api/v1/json/${encodeURIComponent(key)}/searchteams.php?t=${encodeURIComponent(query)}`;
   const json = await getJson<{ teams: SdbTeam[] | null }>(url);
   return json?.teams ?? [];
 }
 
 /** Search a club on TheSportsDB by name, optionally constrained to a country. */
 export async function sdbSearchTeam(name: string, country?: string): Promise<RemoteTeam | null> {
-  const key = process.env["THESPORTSDB_API_KEY"] ?? "123";
+  const key = getServerEnv("THESPORTSDB_API_KEY") ?? "123";
   const wanted = normalise(name);
   let loose: SdbTeam | null = null;
 
@@ -253,9 +258,9 @@ export async function sdbSearchTeam(name: string, country?: string): Promise<Rem
 export async function sdbAllTeams(
   league: string,
 ): Promise<(RemoteTeam & { alternate?: string | undefined })[]> {
-  const key = process.env["THESPORTSDB_API_KEY"] ?? "123";
+  const key = getServerEnv("THESPORTSDB_API_KEY") ?? "123";
   const json = await getJson<{ teams: (SdbTeam & { strTeamAlternate?: string })[] | null }>(
-    `https://www.thesportsdb.com/api/v1/json/${key}/search_all_teams.php?l=${encodeURIComponent(league)}`,
+    `https://www.thesportsdb.com/api/v1/json/${encodeURIComponent(key)}/search_all_teams.php?l=${encodeURIComponent(league)}`,
   );
   return (json?.teams ?? []).map((t) => ({
     ...mapSdb(t),
@@ -277,9 +282,9 @@ export interface RemoteKit {
 
 /** Uniformes oficiais disponíveis para o clube, incluindo visitante e terceiro. */
 export async function sdbTeamKits(teamId: string): Promise<RemoteKit[]> {
-  const key = process.env["THESPORTSDB_API_KEY"] ?? "123";
+  const key = getServerEnv("THESPORTSDB_API_KEY") ?? "123";
   const json = await getJson<{ equipment?: SdbEquipment[] | null }>(
-    `https://www.thesportsdb.com/api/v1/json/${key}/lookupequipment.php?id=${encodeURIComponent(teamId)}`,
+    `https://www.thesportsdb.com/api/v1/json/${encodeURIComponent(key)}/lookupequipment.php?id=${encodeURIComponent(teamId)}`,
   );
   return (json?.equipment ?? []).flatMap((item) => {
     if (!item.strEquipment) return [];
@@ -303,9 +308,9 @@ interface SdbHonour {
 
 /** Honrarias históricas declaradas pela fonte, agrupadas por competição. */
 export async function sdbTeamHonours(teamId: string): Promise<RemoteHonour[]> {
-  const key = process.env["THESPORTSDB_API_KEY"] ?? "123";
+  const key = getServerEnv("THESPORTSDB_API_KEY") ?? "123";
   const json = await getJson<{ honours?: SdbHonour[] | null }>(
-    `https://www.thesportsdb.com/api/v1/json/${key}/lookuphonours.php?id=${encodeURIComponent(teamId)}`,
+    `https://www.thesportsdb.com/api/v1/json/${encodeURIComponent(key)}/lookuphonours.php?id=${encodeURIComponent(teamId)}`,
   );
   const grouped = new Map<string, RemoteHonour>();
   for (const item of json?.honours ?? []) {
@@ -340,10 +345,10 @@ interface FdSquadMember {
 }
 
 export async function footballDataSquad(teamId: string): Promise<RemotePlayer[]> {
-  const key = process.env["FOOTBALL_DATA_API_KEY"];
+  const key = getServerEnv("FOOTBALL_DATA_API_KEY");
   if (!key) return [];
   const json = await getJson<{ squad?: FdSquadMember[] }>(
-    `https://api.football-data.org/v4/teams/${teamId}`,
+    `https://api.football-data.org/v4/teams/${encodeURIComponent(teamId)}`,
     { "X-Auth-Token": key },
   );
   const squad = json?.squad ?? [];
@@ -377,7 +382,7 @@ async function reserveApiFootballLookup(): Promise<boolean> {
 }
 
 export async function apiFootballSquad(teamId: string): Promise<RemotePlayer[]> {
-  const key = process.env["APIFOOTBALL_API_KEY"];
+  const key = getServerEnv("APIFOOTBALL_API_KEY");
   if (!key) return [];
   const json = await getJson<{ response?: { players?: AfPlayer[] }[] }>(
     `https://v3.football.api-sports.io/players/squads?team=${encodeURIComponent(teamId)}`,
@@ -398,7 +403,7 @@ export async function apiFootballSquad(teamId: string): Promise<RemotePlayer[]> 
 
 /** Find the API-Football team id by name (needed before fetching a squad). */
 export async function apiFootballTeamId(name: string, country?: string): Promise<string | null> {
-  const key = process.env["APIFOOTBALL_API_KEY"];
+  const key = getServerEnv("APIFOOTBALL_API_KEY");
   if (!key) return null;
   const json = await getJson<{
     response?: { team?: { id?: number; name?: string; country?: string } }[];
@@ -459,9 +464,9 @@ interface SdbPlayer {
 
 /** Full squad for a TheSportsDB team id, including player photos. */
 export async function sdbSquad(teamId: string): Promise<RemotePlayer[]> {
-  const key = process.env["THESPORTSDB_API_KEY"] ?? "123";
+  const key = getServerEnv("THESPORTSDB_API_KEY") ?? "123";
   const json = await getJson<{ player: SdbPlayer[] | null }>(
-    `https://www.thesportsdb.com/api/v1/json/${key}/lookup_all_players.php?id=${encodeURIComponent(teamId)}`,
+    `https://www.thesportsdb.com/api/v1/json/${encodeURIComponent(key)}/lookup_all_players.php?id=${encodeURIComponent(teamId)}`,
   );
   const list = json?.player ?? [];
   return list
@@ -480,8 +485,8 @@ export async function sdbSquad(teamId: string): Promise<RemotePlayer[]> {
 }
 
 export async function sdbSearchLeague(name: string): Promise<string | null> {
-  const key = process.env["THESPORTSDB_API_KEY"] ?? "123";
-  const url = `https://www.thesportsdb.com/api/v1/json/${key}/searchleagues.php?l=${encodeURIComponent(name)}`;
+  const key = getServerEnv("THESPORTSDB_API_KEY") ?? "123";
+  const url = `https://www.thesportsdb.com/api/v1/json/${encodeURIComponent(key)}/searchleagues.php?l=${encodeURIComponent(name)}`;
   const json = await getJson<{ countrys: { strBadge?: string; strLogo?: string }[] | null }>(url);
   const hit = json?.countrys?.[0];
   return hit?.strBadge ?? hit?.strLogo ?? null;
@@ -527,14 +532,13 @@ let smIndex: Map<string, string> | null = null;
  */
 async function sportmonksIndex(): Promise<Map<string, string>> {
   if (smIndex) return smIndex;
-  const token = process.env["SPORTMONKS_API_KEY"];
+  const token = getServerEnv("SPORTMONKS_API_KEY");
   const map = new Map<string, string>();
-  smIndex = map;
   if (!token) return map;
   let page = 1;
   while (page <= 12) {
     const json = await getJson<{ data?: SmTeam[]; pagination?: { has_more?: boolean } }>(
-      `https://api.sportmonks.com/v3/football/teams?api_token=${token}&per_page=50&page=${page}`,
+      `https://api.sportmonks.com/v3/football/teams?api_token=${encodeURIComponent(token)}&per_page=50&page=${page}`,
     );
     const list = json?.data ?? [];
     for (const t of list) {
@@ -543,6 +547,7 @@ async function sportmonksIndex(): Promise<Map<string, string>> {
     if (!json?.pagination?.has_more || !list.length) break;
     page += 1;
   }
+  if (map.size > 0) smIndex = map;
   return map;
 }
 
@@ -558,10 +563,10 @@ export async function sportmonksTeamId(name: string): Promise<string | null> {
 }
 
 export async function sportmonksSquad(teamId: string): Promise<RemotePlayer[]> {
-  const token = process.env["SPORTMONKS_API_KEY"];
+  const token = getServerEnv("SPORTMONKS_API_KEY");
   if (!token) return [];
   const json = await getJson<{ data?: SmSquadRow[] }>(
-    `https://api.sportmonks.com/v3/football/squads/teams/${encodeURIComponent(teamId)}?api_token=${token}&include=player`,
+    `https://api.sportmonks.com/v3/football/squads/teams/${encodeURIComponent(teamId)}?api_token=${encodeURIComponent(token)}&include=player`,
   );
   const rows = json?.data ?? [];
   return rows

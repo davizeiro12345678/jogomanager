@@ -29,6 +29,30 @@ function futureTimestamp(value: string | null): number | null {
   return Number.isFinite(parsed) && parsed > Date.now() ? parsed : null;
 }
 
+function readSessionStorage(key: string): string | null {
+  try {
+    return window.sessionStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function writeSessionStorage(key: string, value: string): void {
+  try {
+    window.sessionStorage.setItem(key, value);
+  } catch {
+    // Storage unavailable or blocked in private browsing.
+  }
+}
+
+function removeSessionStorage(key: string): void {
+  try {
+    window.sessionStorage.removeItem(key);
+  } catch {
+    // Storage unavailable or blocked in private browsing.
+  }
+}
+
 export function GuestCheckoutReturn() {
   const { intent, session_id: sessionId } = Route.useSearch();
   const getStatus = useServerFn(getGuestCheckoutStatus);
@@ -88,18 +112,16 @@ export function GuestCheckoutReturn() {
       return;
     }
 
-    const remembered = window.sessionStorage.getItem(guestCheckoutStorageKey(intent, "email"));
+    const remembered = readSessionStorage(guestCheckoutStorageKey(intent, "email"));
     setEmail(remembered ?? "");
 
     const cooldownKey = guestCheckoutStorageKey(intent, "magic-link-cooldown");
-    const restoredCooldown = sessionId
-      ? futureTimestamp(window.sessionStorage.getItem(cooldownKey))
-      : null;
+    const restoredCooldown = sessionId ? futureTimestamp(readSessionStorage(cooldownKey)) : null;
     if (restoredCooldown) {
       setSent(true);
       setResendCooldownEndsAt(restoredCooldown);
     } else {
-      window.sessionStorage.removeItem(cooldownKey);
+      removeSessionStorage(cooldownKey);
     }
   }, [intent, sessionId]);
 
@@ -114,7 +136,7 @@ export function GuestCheckoutReturn() {
       setResendCooldownSeconds(remaining);
       if (remaining === 0) {
         if (intent) {
-          window.sessionStorage.removeItem(guestCheckoutStorageKey(intent, "magic-link-cooldown"));
+          removeSessionStorage(guestCheckoutStorageKey(intent, "magic-link-cooldown"));
         }
         setResendCooldownEndsAt(null);
       }
@@ -154,8 +176,8 @@ export function GuestCheckoutReturn() {
       }
 
       const cooldownEndsAt = Date.now() + MAGIC_LINK_RESEND_COOLDOWN_SECONDS * 1_000;
-      window.sessionStorage.setItem(guestCheckoutStorageKey(intent, "email"), normalizedEmail);
-      window.sessionStorage.setItem(
+      writeSessionStorage(guestCheckoutStorageKey(intent, "email"), normalizedEmail);
+      writeSessionStorage(
         guestCheckoutStorageKey(intent, "magic-link-cooldown"),
         String(cooldownEndsAt),
       );
@@ -173,7 +195,7 @@ export function GuestCheckoutReturn() {
       <section className="w-full max-w-lg rounded-3xl border border-border/60 bg-card/95 p-6 shadow-2xl backdrop-blur-xl sm:p-8">
         {status === "loading" ? (
           <div className="text-center">
-            <Loader2 className="mx-auto h-10 w-10 animate-spin text-primary" />
+            <Loader2 className="mx-auto h-10 w-10 motion-safe:animate-spin text-primary" />
             <h1 className="mt-4 font-display text-2xl uppercase">Confirmando pagamento</h1>
             <p className="mt-2 text-sm text-muted-foreground">Isso pode levar alguns segundos.</p>
           </div>
@@ -181,7 +203,7 @@ export function GuestCheckoutReturn() {
 
         {status === "pending" ? (
           <div className="text-center">
-            <Loader2 className="mx-auto h-10 w-10 animate-spin text-primary" />
+            <Loader2 className="mx-auto h-10 w-10 motion-safe:animate-spin text-primary" />
             <h1 className="mt-4 font-display text-2xl uppercase">Pagamento em confirmação</h1>
             <p className="mt-2 text-sm text-muted-foreground">
               Assim que o banco confirmar, volte aqui para receber o link de acesso.
@@ -272,7 +294,7 @@ export function GuestCheckoutReturn() {
                     setMessage("");
                   }}
                   placeholder="voce@email.com"
-                  className="w-full rounded-lg border border-input bg-background/60 px-3 py-2 text-sm outline-none focus:border-primary"
+                  className="w-full rounded-lg border border-input bg-background/60 px-3 py-2 text-sm focus:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                 />
                 {message ? (
                   <p role="alert" className="text-sm text-destructive">

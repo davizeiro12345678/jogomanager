@@ -9,8 +9,9 @@ export const submitSupportTicket = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((input: unknown) => SupportTicketInput.parse(input))
   .handler(async ({ data, context }): Promise<SubmitSupportTicketResult> => {
-    const { supportWebhookConfig, enqueueSupportTicket } = await import("./support.server");
-    const config = supportWebhookConfig(process.env);
+    const [{ supportWebhookConfig, enqueueSupportTicket }, { getServerEnvObject }] =
+      await Promise.all([import("./support.server"), import("./cloudflare-env.server")]);
+    const config = supportWebhookConfig(getServerEnvObject());
     if (!config) return { ok: false, reason: "unavailable" };
     const { verifiedAccount } = await import("./verified-identity.server");
     const account = await verifiedAccount(context.supabase, context.userId);

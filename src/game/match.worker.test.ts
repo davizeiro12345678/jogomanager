@@ -193,4 +193,41 @@ describe("match worker sender origin", () => {
       expect(responseMessages(worker).some((message) => message.id === id)).toBe(true),
     );
   });
+  it("drops synthetic commands with isTrusted: false even from the owning origin", async () => {
+    scoped.location = { origin: "https://jogomanager.com" };
+    const id = 9_102;
+    onmessage?.({
+      data: { id, type: "start", payload: { home: "A", away: "B" } },
+      origin: "https://jogomanager.com",
+      isTrusted: false,
+    } as unknown as MessageEvent<unknown>);
+    onmessage?.({
+      data: { id: id + 1, type: "start", payload: { home: "A", away: "B" } },
+      origin: "",
+      isTrusted: false,
+    } as unknown as MessageEvent<unknown>);
+    await flushMicrotasks();
+    expect(
+      responseMessages(worker).filter((message) => message.id === id || message.id === id + 1),
+    ).toEqual([]);
+  });
+  it("fails closed when sender origin is non-empty and worker location origin is missing or empty", async () => {
+    const id = 9_104;
+    delete scoped.location;
+    onmessage?.({
+      data: { id, type: "start", payload: { home: "A", away: "B" } },
+      origin: "https://evil.example",
+      isTrusted: true,
+    } as unknown as MessageEvent<unknown>);
+    scoped.location = { origin: "" };
+    onmessage?.({
+      data: { id: id + 1, type: "start", payload: { home: "A", away: "B" } },
+      origin: "https://evil.example",
+      isTrusted: true,
+    } as unknown as MessageEvent<unknown>);
+    await flushMicrotasks();
+    expect(
+      responseMessages(worker).filter((message) => message.id === id || message.id === id + 1),
+    ).toEqual([]);
+  });
 });

@@ -15,11 +15,6 @@ export interface AssetManifestEntry {
   offline: "precache" | "runtime";
 }
 
-import grassAsset from "@/assets/textures/grass_albedo.ktx2.asset.json";
-import grassNormalAsset from "@/assets/textures/grass_normal.ktx2.asset.json";
-import concreteAsset from "@/assets/textures/concrete_albedo.ktx2.asset.json";
-import netAsset from "@/assets/textures/net_mask.ktx2.asset.json";
-
 export const ASSET_MANIFEST: AssetManifestEntry[] = [
   {
     id: "display-font",
@@ -44,8 +39,8 @@ export const ASSET_MANIFEST: AssetManifestEntry[] = [
   {
     id: "pitch-ktx2",
     kind: "texture",
-    uri: grassAsset.url,
-    bytes: grassAsset.size,
+    uri: "/textures/match-v2/pitch-stripes.ktx2",
+    bytes: 132041,
     lod: "lod0",
     license: "project-original",
     source: "Procedural grass converted to KTX2 ETC1S",
@@ -54,8 +49,8 @@ export const ASSET_MANIFEST: AssetManifestEntry[] = [
   {
     id: "pitch-normal-ktx2",
     kind: "texture",
-    uri: grassNormalAsset.url,
-    bytes: grassNormalAsset.size,
+    uri: "/textures/studio-v1/grass_normal.ktx2",
+    bytes: 92794,
     lod: "lod0",
     license: "project-original",
     source: "Procedural grass normal converted to KTX2 ETC1S",
@@ -64,8 +59,8 @@ export const ASSET_MANIFEST: AssetManifestEntry[] = [
   {
     id: "stadium-concrete-ktx2",
     kind: "texture",
-    uri: concreteAsset.url,
-    bytes: concreteAsset.size,
+    uri: "/textures/match-v2/concrete-albedo.ktx2",
+    bytes: 50897,
     lod: "lod0",
     license: "project-original",
     source: "Procedural concrete converted to KTX2 ETC1S",
@@ -74,8 +69,8 @@ export const ASSET_MANIFEST: AssetManifestEntry[] = [
   {
     id: "goal-net-ktx2",
     kind: "texture",
-    uri: netAsset.url,
-    bytes: netAsset.size,
+    uri: "/textures/studio-v1/net_mask.ktx2",
+    bytes: 11645,
     lod: "lod0",
     license: "project-original",
     source: "Procedural net mask converted to KTX2 ETC1S",

@@ -23,3 +23,13 @@ it("keeps all supporters in one draw with distinct skin, hair and shirt regions"
   near.dispose();
   far.dispose();
 });
+
+it("keeps the detailed silhouette within the Wave 6 triangle budget", () => {
+  const geometry = supporterGeometry(true);
+  expect(geometry.index!.count / 3).toBeGreaterThanOrEqual(260);
+  expect(geometry.index!.count / 3).toBeLessThanOrEqual(300);
+  geometry.computeBoundingBox();
+  expect(geometry.boundingBox!.max.y).toBeGreaterThan(0.6);
+  expect(geometry.boundingBox!.min.y).toBeLessThan(-0.8);
+  geometry.dispose();
+});

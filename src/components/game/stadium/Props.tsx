@@ -7,6 +7,7 @@ import * as THREE from "three";
 import { censusRef } from "@/game/scene-census";
 import { FIELD_X, FIELD_Z, type SimView } from "@/game/sim";
 import { metalAlbedo, metalRoughness, grilleTexture } from "./textures/metal";
+import { lightGlowTexture } from "./textures/light-glow";
 
 /**
  * Adereços do estádio: o que dá escala e "vida" à arena e que o jogador
@@ -55,20 +56,20 @@ function Dugout({ x, color }: { x: number; color: string }) {
     return out;
   }, []);
   return (
-    <group position={[x, 0, -(FIELD_Z + 7.2)]}>
+    <group position={[x, 0, -(FIELD_Z + 3.5)]}>
       {/* base */}
       <mesh position={[0, 0.25, 0]} receiveShadow>
-        <boxGeometry args={[11.4, 0.5, 3.4]} />
+        <boxGeometry args={[11.4, 0.5, 2.4]} />
         <meshStandardMaterial color="#20262c" roughness={0.95} />
       </mesh>
       {/* assentos individuais na cor do clube */}
       {seats.map((z, i) => (
-        <group key={i} position={[z, 0.75, -0.4]}>
+        <group key={i} position={[z, 0.75, -0.35]}>
           <mesh castShadow>
-            <boxGeometry args={[0.9, 0.14, 0.85]} />
+            <boxGeometry args={[0.9, 0.14, 0.75]} />
             <meshStandardMaterial color={color} roughness={0.7} />
           </mesh>
-          <mesh position={[0, 0.42, -0.4]}>
+          <mesh position={[0, 0.42, -0.35]}>
             <boxGeometry args={[0.9, 0.8, 0.12]} />
             <meshStandardMaterial color={color} roughness={0.7} />
           </mesh>
@@ -76,14 +77,14 @@ function Dugout({ x, color }: { x: number; color: string }) {
       ))}
       {/* estrutura + cobertura acrílica */}
       {[-5.6, 5.6].map((sx) => (
-        <mesh key={sx} position={[sx, 1.3, 1.5]} material={metal}>
+        <mesh key={sx} position={[sx, 1.3, 1.05]} material={metal}>
           <cylinderGeometry args={[0.09, 0.09, 2.6, 8]} />
         </mesh>
       ))}
-      <mesh position={[0, 2.55, 0.2]} rotation={[-0.1, 0, 0]} castShadow material={metal}>
-        <boxGeometry args={[11.6, 0.14, 4]} />
+      <mesh position={[0, 2.55, 0.1]} rotation={[-0.1, 0, 0]} castShadow material={metal}>
+        <boxGeometry args={[11.6, 0.14, 2.8]} />
       </mesh>
-      <mesh position={[0, 1.7, 1.75]}>
+      <mesh position={[0, 1.7, 1.18]}>
         <planeGeometry args={[11.4, 1.9]} />
         <meshStandardMaterial
           color="#8fb6cf"
@@ -95,10 +96,41 @@ function Dugout({ x, color }: { x: number; color: string }) {
           forceSinglePass
         />
       </mesh>
-      <mesh position={[0, 1.7, -1.75]}>
+      <mesh position={[0, 1.7, -1.18]}>
         <planeGeometry args={[11.4, 2.2]} />
         <meshStandardMaterial color="#151a1f" roughness={0.95} side={THREE.DoubleSide} />
       </mesh>
+      {/* Technical area equipment reuses the base and seat material buckets. */}
+      <mesh position={[-6.65, 0.43, 0.35]} receiveShadow>
+        <boxGeometry args={[0.8, 0.86, 0.72]} />
+        <meshStandardMaterial color={color} roughness={0.95} />
+      </mesh>
+      <mesh position={[-6.65, 0.88, 0.35]} castShadow>
+        <boxGeometry args={[0.86, 0.1, 0.78]} />
+        <meshStandardMaterial color="#eeeeea" roughness={0.7} />
+      </mesh>
+      {[0.28, 0.64].map((y) => (
+        <mesh key={y} position={[6.65, y, 0.2]} receiveShadow>
+          <boxGeometry args={[1.45, 0.055, 0.42]} />
+          <meshStandardMaterial color="#20262c" roughness={0.95} />
+        </mesh>
+      ))}
+      {[6.05, 7.25].map((sx) => (
+        <mesh key={sx} position={[sx, 0.4, 0.2]} receiveShadow>
+          <boxGeometry args={[0.05, 0.8, 0.42]} />
+          <meshStandardMaterial color="#20262c" roughness={0.95} />
+        </mesh>
+      ))}
+      {[0, 1, 2, 3, 4, 5].map((i) => (
+        <mesh
+          key={`spare-${i}`}
+          position={[6.2 + (i % 3) * 0.44, 0.42 + Math.floor(i / 3) * 0.36, 0.2]}
+          castShadow
+        >
+          <sphereGeometry args={[0.12, 8, 6]} />
+          <meshStandardMaterial color="#e6e8e4" roughness={0.7} />
+        </mesh>
+      ))}
     </group>
   );
 }
@@ -106,23 +138,57 @@ function Dugout({ x, color }: { x: number; color: string }) {
 /* ---------------------------------------------------------------- túnel */
 
 function Tunnel() {
+  const glow = useMemo(() => lightGlowTexture(), []);
   return (
     <group position={[0, 0, -(FIELD_Z + 9.5)]}>
-      <mesh position={[0, 1.9, 0]}>
-        <boxGeometry args={[7.4, 3.8, 7]} />
-        <meshStandardMaterial color="#12161b" roughness={1} />
-      </mesh>
-      {/* boca do túnel, com luz quente vindo de dentro */}
-      <mesh position={[0, 1.6, 3.55]}>
-        <planeGeometry args={[5, 3.2]} />
-        <meshStandardMaterial
-          color="#0a0d10"
-          emissive="#ffcf94"
-          emissiveIntensity={0.35}
-          roughness={1}
-        />
-      </mesh>
-      <pointLight position={[0, 2, 2.4]} intensity={30} distance={16} color="#ffd6a2" />
+      <group>
+        {/* Emissive recessed interior replaces the scene-wide dynamic pointLight. */}
+        <mesh position={[0, 1.9, -2]} receiveShadow>
+          <boxGeometry args={[7.4, 3.8, 3]} />
+          <meshStandardMaterial
+            color="#26211c"
+            emissive="#ffcf96"
+            emissiveIntensity={0.38}
+            roughness={0.86}
+          />
+        </mesh>
+        {[-3.08, 3.08].map((x) => (
+          <mesh key={x} position={[x, 1.65, 1.5]} receiveShadow>
+            <boxGeometry args={[1.24, 3.3, 4]} />
+            <meshStandardMaterial
+              color="#1c2228"
+              emissive="#8a5c30"
+              emissiveIntensity={0.14}
+              roughness={0.9}
+            />
+          </mesh>
+        ))}
+        <mesh position={[0, 3.55, 1.5]} receiveShadow>
+          <boxGeometry args={[7.4, 0.5, 4]} />
+          <meshStandardMaterial color="#182028" roughness={0.92} />
+        </mesh>
+        <mesh position={[0, 0.035, 1.5]} receiveShadow>
+          <boxGeometry args={[4.92, 0.07, 4]} />
+          <meshStandardMaterial color="#3b4145" roughness={0.94} />
+        </mesh>
+        <mesh position={[0, 3.25, 0.75]} rotation={[Math.PI / 2, 0, 0]}>
+          <planeGeometry args={[2.8, 0.22]} />
+          <meshBasicMaterial color="#ffdda8" toneMapped={false} />
+        </mesh>
+        {/* Soft additive floor spill replacing dynamic tunnel pointLight */}
+        <mesh position={[0, 0.04, 2.2]} rotation={[-Math.PI / 2, 0, 0]}>
+          <planeGeometry args={[5.4, 4.4]} />
+          <meshBasicMaterial
+            map={glow}
+            color="#ffd6a2"
+            transparent
+            opacity={0.18}
+            blending={THREE.AdditiveBlending}
+            depthWrite={false}
+            toneMapped={false}
+          />
+        </mesh>
+      </group>
     </group>
   );
 }
@@ -234,7 +300,7 @@ function TvCameras({ sim }: { sim: SimView }) {
             }}
             position={[0, 1.75, 0]}
           >
-            <mesh castShadow>
+            <mesh>
               <boxGeometry args={[0.5, 0.42, 1.1]} />
               <meshStandardMaterial color="#101418" roughness={0.7} metalness={0.2} />
             </mesh>
@@ -264,7 +330,7 @@ function TvCameras({ sim }: { sim: SimView }) {
 
 /* -------------------------------------------------- imprensa e camarotes */
 
-function PressBoxes({ rings }: { rings: number }) {
+function PressBoxes({ rings, night }: { rings: number; night: boolean }) {
   const top = 2.0 + rings * 1.45;
   const glass = useDisposable(
     () =>
@@ -285,6 +351,19 @@ function PressBoxes({ rings }: { rings: number }) {
             <boxGeometry args={[FIELD_X * 1.5, 3, 3.2]} />
             <meshStandardMaterial color="#2b333b" roughness={0.9} />
           </mesh>
+          {/* Recessed panels sit between the opaque frame and glass. At night
+              they merge with the existing warm tunnel interior bucket. */}
+          {[-3, -2, -1, 0, 1, 2, 3].map((bay) => (
+            <mesh key={bay} position={[bay * 10, 0.35, z * 1.63]} receiveShadow={night}>
+              <boxGeometry args={[8.7, 1.68, 0.035]} />
+              <meshStandardMaterial
+                color={night ? "#26211c" : "#2b333b"}
+                emissive={night ? "#ffcf96" : "#000000"}
+                emissiveIntensity={night ? 0.38 : 1}
+                roughness={night ? 0.86 : 0.9}
+              />
+            </mesh>
+          ))}
           <mesh position={[0, 0.35, z * 1.68]} material={glass}>
             <planeGeometry args={[FIELD_X * 1.5 - 2, 1.9]} />
           </mesh>
@@ -321,6 +400,45 @@ function Gates({ rings, color }: { rings: number; color: string }) {
     }
   }
   return <group>{out}</group>;
+}
+
+/** Behind-goal broadcast jibs: immutable geometry in the existing dark base
+ * bucket, with no moving actor, new material finish or shadow pass. */
+function BroadcastJibs() {
+  return (
+    <group>
+      {[-1, 1].map((side) => (
+        <group key={side} position={[side * (FIELD_X + 10.2), 0, 15.5]}>
+          {[
+            { p: [0, 0.14, 0], s: [1.1, 0.28, 0.9] },
+            { p: [0, 0.95, 0], s: [0.16, 1.6, 0.16] },
+            { p: [side * 0.9, 1.7, 0], s: [0.65, 0.45, 0.45] },
+          ].map((part, i) => (
+            <mesh key={i} position={part.p as [number, number, number]} receiveShadow>
+              <boxGeometry args={part.s as [number, number, number]} />
+              <meshStandardMaterial color="#20262c" roughness={0.95} />
+            </mesh>
+          ))}
+          <group position={[0, 1.7, 0]} rotation={[0, 0, -side * 0.2]}>
+            {[-0.1, 0.1].map((z) => (
+              <mesh key={z} position={[-side * 1.1, 0, z]} receiveShadow>
+                <boxGeometry args={[3.6, 0.08, 0.06]} />
+                <meshStandardMaterial color="#20262c" roughness={0.95} />
+              </mesh>
+            ))}
+            <mesh position={[-side * 2.8, -0.16, 0]} receiveShadow>
+              <boxGeometry args={[0.46, 0.32, 0.42]} />
+              <meshStandardMaterial color="#101418" roughness={0.95} />
+            </mesh>
+            <mesh position={[-side * 3.05, -0.16, 0]} receiveShadow>
+              <boxGeometry args={[0.2, 0.18, 0.2]} />
+              <meshStandardMaterial color="#080c10" roughness={0.95} />
+            </mesh>
+          </group>
+        </group>
+      ))}
+    </group>
+  );
 }
 
 function RoofCanopy({ rings, color }: { rings: number; color: string }) {
@@ -364,12 +482,14 @@ export function StadiumProps({
   homeColor,
   awayColor,
   sim,
+  night = false,
 }: {
   rings: number;
   quality: PropsQuality;
   homeColor: string;
   awayColor: string;
   sim: SimView;
+  night?: boolean | undefined;
 }) {
   return (
     <group ref={censusRef("props")}>
@@ -378,12 +498,16 @@ export function StadiumProps({
         cobertura era um desenho separado. Com anéis em 11, eram mais de cem
         chamadas só de cenário. O `TvCameras` fica fora porque gira com a bola.
       */}
-      <StaticBatch signature={`props:${rings}:${homeColor}:${awayColor}:${quality}`}>
+      <StaticBatch
+        immutable
+        signature={`props:${rings}:${homeColor}:${awayColor}:${quality}:${night}`}
+      >
         <Dugout x={-14} color={homeColor} />
         <Dugout x={14} color={awayColor} />
         <Tunnel />
         {quality !== "baixa" && <SectorGrilles rings={rings} />}
-        {quality === "alta" && <PressBoxes rings={rings} />}
+        {quality !== "baixa" && <BroadcastJibs />}
+        {quality === "alta" && <PressBoxes rings={rings} night={night} />}
         {quality === "alta" && <Gates rings={rings} color={homeColor} />}
         {quality === "alta" && <RoofCanopy rings={rings} color={homeColor} />}
       </StaticBatch>

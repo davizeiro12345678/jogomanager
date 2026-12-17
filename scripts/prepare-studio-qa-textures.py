@@ -57,7 +57,7 @@ def download_texture(filename, path, size):
             sleep(attempt + 1)
 
 
-def prepare_texture(entry, *, checksums=None, from_git=False):
+def prepare_texture(entry, *, checksums=None, from_git=False, output_root="dist-benchmark"):
     mode, kind, oid, manifest = entry.split()
     valid_name = re.fullmatch(r"[a-z0-9_-]+\.ktx2\.asset\.json", manifest)
     if (
@@ -93,7 +93,9 @@ def prepare_texture(entry, *, checksums=None, from_git=False):
         raise ValueError(f"Studio texture SHA-256 mismatch for {filename}")
     if not payload.startswith(KTX2) or len(payload) != size:
         raise ValueError(f"KTX2 signature or size mismatch for {filename}")
-    target = Path.cwd() / "dist-benchmark" / path.lstrip("/")
+    if output_root not in {"dist-benchmark", "public"}:
+        raise ValueError("Unsupported Studio output root")
+    target = Path.cwd() / output_root / path.lstrip("/")
     if target.resolve() != target:
         raise ValueError("Studio texture destination contains a symbolic link")
     target.parent.mkdir(parents=True, exist_ok=True)
@@ -126,6 +128,10 @@ def read_checksums():
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--from-git", action="store_true", help="Use the versioned CI fixtures")
+    parser.add_argument(
+        "--output-root", choices=("dist-benchmark", "public"),
+        default="dist-benchmark", help="Stage verified assets for graphics benchmark or Vite public preview",
+    )
     args = parser.parse_args()
     entries = subprocess.check_output(
         ["git", "ls-tree", "HEAD:src/assets/textures"], text=True
@@ -136,7 +142,10 @@ if __name__ == "__main__":
     hashes = read_checksums()
     if len(hashes) != len(manifests):
         raise ValueError("The Studio checksum inventory and texture manifests differ")
-    prepare = partial(prepare_texture, checksums=hashes, from_git=args.from_git)
+    prepare = partial(
+        prepare_texture, checksums=hashes, from_git=args.from_git,
+        output_root=args.output_root,
+    )
     with ThreadPoolExecutor(max_workers=6) as pool:
         sizes = list(pool.map(prepare, manifests))
     source = "versioned Git fixtures" if args.from_git else "public CDN"

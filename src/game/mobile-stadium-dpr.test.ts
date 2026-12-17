@@ -54,7 +54,24 @@ it.each(["baixa", "media"] as const)(
       budget = tree.find((element) => element.type === MobileFramebufferBudget)!;
     expect(canvas, "ready Canvas").toBeDefined();
     expect(budget, "mobile framebuffer governor").toBeDefined();
-    expect(canvas.props["dpr"]).toBe(Math.min(1, GRAPHICS_PROFILES[quality].maxPixelRatio));
+    expect(canvas.props["dpr"]).toBe(1);
     expect(budget.props["requested"]).toBe(canvas.props["dpr"]);
   },
 );
+
+it("retains the quality cap during a regular match without an explicit DPR", () => {
+  vi.stubGlobal("matchMedia", () => ({ matches: true }));
+  vi.stubGlobal("navigator", { hardwareConcurrency: 4, deviceMemory: 3 });
+  const sim = new MatchSim(benchmarkTeam("fla"), benchmarkTeam("pal"), "dpr-default");
+  const render = (
+    Stadium3D as unknown as { type: (props: ComponentProps<typeof Stadium3D>) => ReactElement }
+  ).type;
+  const tree = elements(render({ sim, quality: "baixa", mode: "broadcast" }));
+  const canvas = tree.find((element) => element.type === Canvas)!;
+  expect(canvas, "ready Canvas").toBeDefined();
+  const dpr = canvas.props["dpr"];
+  const values = Array.isArray(dpr) ? dpr : [dpr];
+  for (const value of values) {
+    expect(value).toBeLessThanOrEqual(GRAPHICS_PROFILES.baixa.maxPixelRatio);
+  }
+});

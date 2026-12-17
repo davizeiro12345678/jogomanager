@@ -2,6 +2,18 @@ import { describe, expect, it } from "vitest";
 import { mobileFramebufferRatio, mobileRenderBudget } from "./mobile-render-budget";
 
 describe("mobile framebuffer budget", () => {
+  it.each([
+    ["baixa", 960, 540],
+    ["media", 1280, 720],
+  ] as const)(
+    "keeps the fixed graphics benchmark framebuffer at explicit DPR 1 in %s",
+    (tier, width, height) => {
+      const budget = mobileRenderBudget(tier, true)!;
+      expect(budget.longEdge).toBe(width);
+      expect(budget.shortEdge).toBe(height);
+      expect(mobileFramebufferRatio(width, height, 1, budget)).toBe(1);
+    },
+  );
   it("caps both axes after rotation, resize and a high requested DPR", () => {
     for (const tier of ["baixa", "media", "alta", "cinema"] as const) {
       const budget = mobileRenderBudget(tier, true)!;

@@ -2,6 +2,7 @@ import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { CROWD_MOTION_GLSL } from "@/game/crowd-motion";
+import { CROWD_CARD_VARIANTS, injectCrowdCardAtlasUv } from "@/game/crowd-card-variants";
 import { supporterGeometry } from "@/game/crowd-geometry";
 import { crowdLodMaterial } from "@/game/crowd-lod-material";
 
@@ -17,6 +18,7 @@ import { presentationWorkerCount } from "@/game/device-workload";
 import { prepareCrowdSeatUpload } from "@/game/prepare-crowd-seat-upload";
 import { acquirePresentationLanes } from "@/game/presentation-lanes";
 
+import type { CrowdReactionState } from "./crowd-reaction-context";
 type CrowdData = { positions: THREE.Vector3[]; colors: THREE.Color[]; skins: THREE.Color[] };
 type CrowdTile = { indices: number[]; sphere: THREE.Sphere; distance: number };
 type CrowdSeatUpload = Readonly<{
@@ -73,31 +75,72 @@ function copySeatToInstance(
   );
 }
 
-function crowdCard() {
+function crowdCard(atlas: boolean) {
   if (typeof document === "undefined") return new THREE.Texture();
   const canvas = document.createElement("canvas");
-  canvas.width = 64;
+  canvas.width = 64 * (atlas ? CROWD_CARD_VARIANTS : 1);
   canvas.height = 128;
-  const c = canvas.getContext("2d")!;
-  c.fillStyle = "#ffffff";
-  c.beginPath();
-  c.ellipse(32, 20, 11, 14, 0, 0, Math.PI * 2);
-  c.fill();
-  c.fillStyle = "#ffffff";
-  c.beginPath();
-  c.ellipse(32, 12, 11, 7, 0, 0, Math.PI * 2);
-  c.fill();
-  c.fillStyle = "#ffffff";
-  c.beginPath();
-  c.moveTo(17, 37);
-  c.lineTo(47, 37);
-  c.lineTo(55, 81);
-  c.lineTo(10, 81);
-  c.closePath();
-  c.fill();
-  c.fillStyle = "#ffffff";
-  c.fillRect(18, 81, 12, 42);
-  c.fillRect(34, 81, 12, 42);
+  const c = canvas.getContext("2d");
+  if (!c) return new THREE.Texture();
+
+  // Draw four silhouettes into one cached, alpha-tested GPU texture.
+  // Variation is purely cosmetic: no extra CPU animation or draw calls.
+  for (let pose = 0; pose < (atlas ? CROWD_CARD_VARIANTS : 1); pose++) {
+    c.save();
+    c.translate(pose * 64, 0);
+    c.fillStyle = "#ffffff";
+    c.strokeStyle = "#ffffff";
+    c.lineCap = "round";
+    c.lineJoin = "round";
+    c.lineWidth = 9;
+
+    // Arms are behind the body, with rest/cheer/wave/scarf poses.
+    c.beginPath();
+    if (pose === 0) {
+      c.moveTo(18, 43);
+      c.lineTo(10, 77);
+      c.moveTo(46, 43);
+      c.lineTo(55, 78);
+    } else if (pose === 1) {
+      c.moveTo(18, 42);
+      c.lineTo(10, 64);
+      c.moveTo(46, 43);
+      c.lineTo(53, 23);
+      c.lineTo(46, 8);
+    } else if (pose === 2) {
+      c.moveTo(18, 43);
+      c.lineTo(11, 22);
+      c.lineTo(7, 9);
+      c.moveTo(46, 43);
+      c.lineTo(53, 21);
+      c.lineTo(57, 9);
+    } else {
+      c.moveTo(18, 43);
+      c.lineTo(13, 17);
+      c.lineTo(10, 8);
+      c.moveTo(46, 43);
+      c.lineTo(52, 16);
+      c.lineTo(54, 8);
+      c.moveTo(12, 7);
+      c.lineTo(52, 7);
+    }
+    c.stroke();
+
+    c.fillRect(18, 79, 12, 44);
+    c.fillRect(34, 79, 12, 44);
+    c.beginPath();
+    c.moveTo(18, 36);
+    c.lineTo(46, 36);
+    c.lineTo(pose === 3 ? 51 : 53, 81);
+    c.lineTo(pose === 1 ? 13 : 11, 81);
+    c.closePath();
+    c.fill();
+    c.fillRect(28, 29, 8, 13);
+    c.beginPath();
+    c.ellipse(32, pose === 3 ? 22 : 20, pose === 2 ? 10 : 11, 14, 0, 0, Math.PI * 2);
+    c.fill();
+    c.restore();
+  }
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   return texture;
@@ -228,12 +271,13 @@ export function CrowdLod({
     };
   }, [layout, seatUpload]);
   const data = useMemo(() => {
-    const card = crowdCard();
+    const card = crowdCard(webgl2);
     const uniforms = {
       time: { value: 0 },
       pulse: { value: 0 },
       wave: { value: 0 },
       agitation: { value: 0 },
+      night: { value: 0 },
     };
     const materials = [0, 1, 2].map((tier) => {
       const legacy =
@@ -241,12 +285,14 @@ export function CrowdLod({
         location.pathname.endsWith("/graphics-benchmark.html") &&
         new URLSearchParams(location.search).get("crowdLighting") === "legacy";
       const material = crowdLodMaterial(tier, card, legacy);
-      if (webgl2)
+      if (webgl2) {
+        material.customProgramCacheKey = () => `crowd-lod-v6:${tier}:${legacy ? "phys" : "lam"}`;
         material.onBeforeCompile = (shader) => {
           shader.uniforms["crowdTime"] = uniforms.time;
           shader.uniforms["crowdPulse"] = uniforms.pulse;
           shader.uniforms["crowdWave"] = uniforms.wave;
           shader.uniforms["crowdAgitation"] = uniforms.agitation;
+          shader.uniforms["crowdNight"] = uniforms.night;
           shader.vertexShader = shader.vertexShader
             .replace(
               "#include <common>",
@@ -262,15 +308,46 @@ export function CrowdLod({
               `#include <begin_vertex>
               float phase = instanceMatrix[3].x * 0.71 + instanceMatrix[3].z * 0.37;
               ${tier < 2 ? "transformed = crowdArticulate(transformed, false);" : ""}
-              transformed.x += sin(crowdTime * 1.7 + phase) * 0.035 * max(0.0, position.y + 0.6);
-              transformed.z += sin(crowdTime * 5.2 + phase) * crowdAgitation * 0.05 * max(0.0, position.y + 0.6);
-              transformed.y += abs(sin(crowdTime * (5.8 + crowdStyle.x) + phase)) * crowdPulse * 0.24;
+              transformed.x += sin(crowdTime * 1.85 + phase) * 0.042 * max(0.0, position.y + 0.6);
+              transformed.z += sin(crowdTime * 5.4 + phase) * crowdAgitation * 0.058 * max(0.0, position.y + 0.6);
+              transformed.y += abs(sin(crowdTime * (6.0 + crowdStyle.x) + phase)) * crowdPulse * 0.28;
               // ola mexicana: corcova que viaja ao redor do anel (uma volta a
               // cada ~28 s); sutil no jogo corrido, erupção quando sai o gol
               float ang = atan(instanceMatrix[3].z, instanceMatrix[3].x);
               float dw = abs(mod(ang - crowdWave + 3.14159265, 6.2831853) - 3.14159265);
-              transformed.y += exp(-dw * dw * 5.0) * (0.1 + crowdPulse * 0.6);`,
+              transformed.y += exp(-dw * dw * 5.0) * (0.12 + crowdPulse * 0.72);`,
             );
+          if (tier === 2) {
+            shader.vertexShader = injectCrowdCardAtlasUv(shader.vertexShader)
+              .replace(
+                "#include <common>",
+                "#include <common>\nvarying vec2 crowdLocalUv; varying float crowdSeatPhase; varying float crowdUpperRim;",
+              )
+              .replace(
+                "#include <begin_vertex>",
+                `#include <begin_vertex>
+                crowdLocalUv = uv;
+                crowdSeatPhase = instanceMatrix[3].x * 0.71 + instanceMatrix[3].z * 0.37;
+                crowdUpperRim = smoothstep(10.0, 22.0, instanceMatrix[3].y);`,
+              );
+            shader.fragmentShader = shader.fragmentShader
+              .replace(
+                "#include <common>",
+                "#include <common>\nuniform float crowdTime; uniform float crowdNight; varying vec2 crowdLocalUv; varying float crowdSeatPhase; varying float crowdUpperRim;",
+              )
+              .replace(
+                "#include <opaque_fragment>",
+                `
+                // Sparse, soft smartphone glints within existing alpha-tested cards.
+                float phoneSeat = step(0.93, fract(sin(crowdSeatPhase * 31.7) * 43758.5453));
+                float phone = 1.0 - smoothstep(0.012, 0.045, length(crowdLocalUv - vec2(0.7, 0.57)));
+                float twinkle = pow(max(0.0, sin(crowdTime * 1.3 + crowdSeatPhase)), 12.0);
+                outgoingLight += crowdNight * phoneSeat * phone * twinkle * vec3(0.36, 0.48, 0.66);
+                float rim = smoothstep(0.88, 0.99, crowdLocalUv.y) * crowdUpperRim;
+                outgoingLight += crowdNight * rim * vec3(0.032, 0.05, 0.08);
+                #include <opaque_fragment>`,
+              );
+          }
           if (tier < 2)
             // color_vertex includes the instance tint when available; its vColor
             // is also valid during the first render before setColorAt allocates it.
@@ -280,16 +357,30 @@ export function CrowdLod({
            if (crowdRegion > 0.5 && crowdRegion < 1.5) vColor.rgb = crowdSkin;
            else if (crowdRegion > 1.5 && crowdRegion < 2.5) vColor.rgb = mix(vec3(0.021, 0.035, 0.049), vec3(0.15, 0.18, 0.22), crowdStyle.x);
            else if (crowdRegion > 2.5 && crowdRegion < 3.5) vColor.rgb = mix(vec3(0.012, 0.009, 0.007), vec3(0.23, 0.12, 0.047), crowdStyle.y);
-           else if (crowdRegion > 3.5) vColor.rgb = mix(vColor.rgb, vec3(0.75), step(0.6, crowdStyle.x));`,
+           else if (crowdRegion > 3.5) {
+             vec3 knit = vColor.rgb * mix(0.68, 1.12, crowdStyle.x);
+             float bands = step(0.54, fract(position.x * 21.0 + crowdStyle.y * 2.0));
+             vColor.rgb = mix(knit, mix(knit, vec3(0.76, 0.72, 0.65), 0.56), bands);
+           }
+           float seatAo = mix(0.68, 1.0, smoothstep(-0.75, 0.35, position.y));
+           float roofAo = mix(1.0, 0.78, smoothstep(10.0, 22.0, instanceMatrix[3].y));
+           vColor.rgb *= seatAo * roofAo;`,
             );
           else
             shader.vertexShader = shader.vertexShader.replace(
               "#include <color_vertex>",
               `#include <color_vertex>
-           if (uv.y > 0.70) vColor.rgb = mix(crowdSkin, vec3(0.024, 0.014, 0.009), step(0.89, uv.y));
-           else if (uv.y < 0.37) vColor.rgb = vec3(0.028, 0.043, 0.06);`,
+           if (uv.y > 0.70) {
+             vec3 hair = mix(vec3(0.024, 0.014, 0.009), vec3(0.19, 0.095, 0.042), crowdStyle.y);
+             vColor.rgb = mix(crowdSkin, hair, step(mix(0.86, 0.93, crowdStyle.x), uv.y));
+           }
+           else if (uv.y < 0.37) vColor.rgb = vec3(0.028, 0.043, 0.06);
+           float seatAo = mix(0.68, 1.0, smoothstep(-0.75, 0.35, position.y));
+           float roofAo = mix(1.0, 0.78, smoothstep(10.0, 22.0, instanceMatrix[3].y));
+           vColor.rgb *= seatAo * roofAo;`,
             );
         };
+      }
       return material;
     });
     const geometries = [
@@ -331,10 +422,11 @@ export function CrowdLod({
       projection: new THREE.Matrix4(),
       frustum: new THREE.Frustum(),
       counts: [0, 0, 0],
-      seats: [0, 1, 2].map(() => new Int32Array(capacity).fill(-1)),
+      slotToSeat: [0, 1, 2].map(() => new Int32Array(capacity).fill(-1)),
+      seatToSlot: [0, 1, 2].map(() => new Map<number, number>()),
+      desiredTier: new Map<number, number>(),
+      dirtySlots: [0, 1, 2].map(() => [] as number[]),
       changed: [false, false, false],
-      firstChanged: [0, 0, 0],
-      lastChanged: [0, 0, 0],
     };
   }, [webgl2, capacity]);
   useEffect(
@@ -350,29 +442,43 @@ export function CrowdLod({
   useEffect(() => {
     // Another match can reuse the same seat numbers with different club colours.
     // Reset the cached uploads while retaining geometry and material pools.
-    data.seats.forEach((seats) => seats.fill(-1));
+    data.slotToSeat.forEach((seats) => seats.fill(-1));
+    data.seatToSlot.forEach((slots) => slots.clear());
+    data.counts.fill(0);
     elapsed.current = Number.POSITIVE_INFINITY;
   }, [crowd, data]);
-  useFrame(({ camera, clock, size }, dt) => {
+  useFrame(({ camera, clock, size, scene }, dt) => {
     if (!seatUpload) return;
     data.uniforms.time.value = clock.elapsedTime;
-    data.uniforms.pulse.value = pulse.current;
+    const reaction = scene.userData["crowdReactionState"] as
+      { reaction: React.MutableRefObject<CrowdReactionState>; night: boolean } | undefined;
+    const mood = reaction?.reaction.current;
+    const intensity = mood?.intensity ?? 0;
+    const surge =
+      mood?.mood === "erupt" ? 1 : mood?.mood === "chance" ? 0.8 : mood?.mood === "buzz" ? 0.18 : 0;
+    data.uniforms.night.value = reaction?.night ? 1 : 0;
+    data.uniforms.pulse.value = Math.max(pulse.current, intensity * surge);
     data.uniforms.agitation.value =
       supporters?.climate === "protesto"
         ? supporters.intensity
         : supporters?.climate === "cobrança"
           ? supporters.intensity * 0.4
           : 0;
+    data.uniforms.agitation.value = Math.max(
+      data.uniforms.agitation.value,
+      intensity * (mood?.mood === "protest" ? 1 : mood?.mood === "chance" ? 0.55 : 0.22),
+    );
     data.uniforms.wave.value = (clock.elapsedTime * 0.22) % (Math.PI * 2);
     elapsed.current += dt;
     if (elapsed.current < budget.crowdUpdateSeconds) return;
     elapsed.current = 0;
 
-    data.counts.fill(0);
     const changed = data.changed;
     changed.fill(false);
-    data.firstChanged.fill(capacity);
-    data.lastChanged.fill(0);
+    data.desiredTier.clear();
+    data.dirtySlots.forEach((slots) => {
+      slots.length = 0;
+    });
     if (budget.crowdInstances > 0) {
       camera.updateMatrixWorld();
       data.projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
@@ -381,8 +487,8 @@ export function CrowdLod({
       // Distance alone kept hundreds of 10–20 px spectators in a mesh LOD.
       const projectedScale = size.height * Math.abs(camera.projectionMatrix.elements[5]!) * 0.675;
       const perspective = camera instanceof THREE.PerspectiveCamera;
-      const detailedPixels = budget.stage >= 5 ? 52 : 42;
-      const meshPixels = budget.stage >= 5 ? 34 : 28;
+      const detailedPixels = budget.stage >= 5 ? 78 : 68;
+      const meshPixels = budget.stage >= 5 ? 46 : 38;
 
       data.frustum.planes.forEach((plane, index) => {
         const offset = index * 4;
@@ -409,45 +515,81 @@ export function CrowdLod({
       if (!selected && client && !client.failed && hasSelection.current) return;
       selected ??= selectCrowdFallback(input, fallbackBuffers);
       hasSelection.current = true;
+      let detailed = 0;
       for (let offset = 0; offset < selected.indices.length; offset += 1) {
         const index = selected.indices[offset]!;
-        const tier: number = selected.tiers[offset]!;
-        const mesh = refs.current[tier];
-        if (!mesh || data.counts[tier]! >= capacity) continue;
-        const instance = data.counts[tier]!++;
-        if (data.seats[tier]![instance] === index) continue;
-        data.seats[tier]![instance] = index;
-        copySeatToInstance(mesh, index, instance, seatUpload);
-        changed[tier] = true;
-        data.firstChanged[tier] = Math.min(data.firstChanged[tier]!, instance);
-        data.lastChanged[tier] = instance + 1;
+        let tier: number = selected.tiers[offset]!;
+        if (tier === 0 && detailed++ >= 384) tier = 1;
+        data.desiredTier.set(index, tier);
       }
     }
-
+    // Persistent dense slots: removing one seat copies only the last live slot.
+    // All retained seats keep their GPU address regardless of selection order.
+    refs.current.forEach((mesh, tier) => {
+      if (!mesh) return;
+      const slots = data.seatToSlot[tier]!;
+      const seats = data.slotToSeat[tier]!;
+      const dirty = data.dirtySlots[tier]!;
+      for (let slot = 0; slot < data.counts[tier]!;) {
+        const seat = seats[slot]!;
+        if (data.desiredTier.get(seat) === tier) {
+          slot++;
+          continue;
+        }
+        slots.delete(seat);
+        while (data.counts[tier]! - 1 > slot) {
+          const tail = seats[data.counts[tier]! - 1]!;
+          if (data.desiredTier.get(tail) === tier) break;
+          slots.delete(tail);
+          seats[data.counts[tier]! - 1] = -1;
+          data.counts[tier]!--;
+        }
+        const last = --data.counts[tier]!;
+        if (slot !== last) {
+          const moved = seats[last]!;
+          seats[slot] = moved;
+          slots.set(moved, slot);
+          copySeatToInstance(mesh, moved, slot, seatUpload);
+          dirty.push(slot);
+        }
+        seats[last] = -1;
+      }
+      for (const [seat, desiredTier] of data.desiredTier) {
+        if (desiredTier !== tier || slots.has(seat) || data.counts[tier]! >= capacity) continue;
+        const slot = data.counts[tier]!++;
+        seats[slot] = seat;
+        slots.set(seat, slot);
+        copySeatToInstance(mesh, seat, slot, seatUpload);
+        dirty.push(slot);
+      }
+      changed[tier] = dirty.length > 0;
+    });
     refs.current.forEach((mesh, tier) => {
       if (!mesh) return;
       mesh.count = data.counts[tier]!;
       // Typed GPU attributes only upload when a different seat occupies an
       // instance slot. No temporary selection strings are created per tick.
       if (changed[tier]) {
-        const first = data.firstChanged[tier]!;
-        const count = data.lastChanged[tier]! - first;
-        mesh.instanceMatrix.addUpdateRange(first * 16, count * 16);
-        mesh.instanceColor?.addUpdateRange(first * 3, count * 3);
-        (mesh.geometry.getAttribute("crowdSkin") as THREE.InstancedBufferAttribute).addUpdateRange(
-          first * 3,
-          count * 3,
-        );
-        (mesh.geometry.getAttribute("crowdStyle") as THREE.InstancedBufferAttribute).addUpdateRange(
-          first * 2,
-          count * 2,
-        );
+        const skinAttr = mesh.geometry.getAttribute("crowdSkin") as THREE.InstancedBufferAttribute;
+        const styleAttr = mesh.geometry.getAttribute(
+          "crowdStyle",
+        ) as THREE.InstancedBufferAttribute;
+        mesh.instanceMatrix.clearUpdateRanges();
+        mesh.instanceColor?.clearUpdateRanges();
+        skinAttr.clearUpdateRanges();
+        styleAttr.clearUpdateRanges();
+        const activeCount = data.counts[tier]!;
+        for (const slot of data.dirtySlots[tier]!) {
+          if (slot >= activeCount) continue;
+          mesh.instanceMatrix.addUpdateRange(slot * 16, 16);
+          mesh.instanceColor?.addUpdateRange(slot * 3, 3);
+          skinAttr.addUpdateRange(slot * 3, 3);
+          styleAttr.addUpdateRange(slot * 2, 2);
+        }
         mesh.instanceMatrix.needsUpdate = true;
         if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-        (mesh.geometry.getAttribute("crowdSkin") as THREE.InstancedBufferAttribute).needsUpdate =
-          true;
-        (mesh.geometry.getAttribute("crowdStyle") as THREE.InstancedBufferAttribute).needsUpdate =
-          true;
+        skinAttr.needsUpdate = true;
+        styleAttr.needsUpdate = true;
       }
       // Fixed pools intentionally skip computeBoundingSphere(), which was a
       // periodic CPU spike in the original global crowd pass.

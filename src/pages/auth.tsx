@@ -13,7 +13,9 @@ import {
   ShieldCheck,
 } from "lucide-react";
 
-import { lazy, Suspense, useCallback, useEffect, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { AuthCaptcha } from "@/components/security/AuthCaptcha";
+import { needsAuthCaptcha, takeCaptchaOptions } from "@/integrations/supabase/auth-captcha";
 import { needsMfaChallenge } from "@/lib/mfa-session";
 
 import { Button } from "@/components/ui/button";
@@ -62,12 +64,20 @@ export function AuthPage() {
             {copy.unavailableTitle}
           </h1>
           <p className="mt-3 text-sm text-muted-foreground">{copy.unavailableHint}</p>
-          <a
-            href={search.next ?? "/"}
-            className="mt-4 inline-flex min-h-11 items-center text-sm font-medium text-primary underline"
-          >
-            {copy.backToGame}
-          </a>
+          <div className="mt-4 flex flex-wrap gap-x-4">
+            <Link
+              to="/new"
+              className="inline-flex min-h-11 items-center text-sm font-medium text-primary underline"
+            >
+              {copy.playAsGuest}
+            </Link>
+            <a
+              href={search.next ?? "/"}
+              className="inline-flex min-h-11 items-center text-sm text-muted-foreground underline"
+            >
+              {copy.backToGame}
+            </a>
+          </div>
         </section>
       </main>
     );
@@ -102,6 +112,24 @@ function ConfiguredAuthPage({ search }: { search: ReturnType<typeof Route.useSea
   const [mfaRequired, setMfaRequired] = useState(false);
   const [signedInAs, setSignedInAs] = useState<string | null>(null);
   const passkeysSupported = supportsPasskeys();
+  const captchaSiteKey = import.meta.env.VITE_AUTH_TURNSTILE_SITE_KEY?.trim() ?? "";
+  const captchaToken = useRef<string | null>(null);
+  const [captchaReady, setCaptchaReady] = useState(false);
+  const [captchaGeneration, setCaptchaGeneration] = useState(0);
+  const receiveCaptcha = useCallback((token: string | null) => {
+    captchaToken.current = token;
+    setCaptchaReady(Boolean(token?.trim()));
+  }, []);
+  const resetCaptcha = useCallback(() => {
+    receiveCaptcha(null);
+    setCaptchaGeneration((value) => value + 1);
+  }, [receiveCaptcha]);
+  const takeCaptcha = () => {
+    const options = takeCaptchaOptions(Boolean(captchaSiteKey), captchaToken);
+    if (captchaSiteKey) resetCaptcha();
+    return options;
+  };
+  const captchaBlocked = Boolean(captchaSiteKey) && !captchaReady;
 
   const checkMfa = useCallback(async () => {
     const { data, error: assuranceError } =
@@ -197,6 +225,7 @@ function ConfiguredAuthPage({ search }: { search: ReturnType<typeof Route.useSea
   const callback = (recovery = false) =>
     `${window.location.origin}/auth?next=${encodeURIComponent(destination)}${recovery ? "&recovery=1" : ""}`;
   function switchMode(nextMode: AuthMode) {
+    resetCaptcha();
     setMode(nextMode);
     setError(null);
     setNotice(null);
@@ -240,6 +269,7 @@ function ConfiguredAuthPage({ search }: { search: ReturnType<typeof Route.useSea
             options: {
               emailRedirectTo: callback(),
               shouldCreateUser: false,
+              ...takeCaptcha(),
             },
           });
           if (result.error) throw result.error;
@@ -252,6 +282,7 @@ function ConfiguredAuthPage({ search }: { search: ReturnType<typeof Route.useSea
       } else if (mode === "reset") {
         const result = await supabase.auth.resetPasswordForEmail(email.trim(), {
           redirectTo: callback(true),
+          ...takeCaptcha(),
         });
         if (result.error) throw result.error;
         setNotice(
@@ -271,6 +302,7 @@ function ConfiguredAuthPage({ search }: { search: ReturnType<typeof Route.useSea
             ? await supabase.auth.signInWithPassword({
                 email: email.trim(),
                 password,
+                options: takeCaptcha(),
               })
             : await supabase.auth.signUp({
                 email: email.trim(),
@@ -278,6 +310,7 @@ function ConfiguredAuthPage({ search }: { search: ReturnType<typeof Route.useSea
                 options: {
                   emailRedirectTo: callback(),
                   data: { display_name: name.trim() },
+                  ...takeCaptcha(),
                 },
               });
         if (result.error) throw result.error;
@@ -332,7 +365,7 @@ function ConfiguredAuthPage({ search }: { search: ReturnType<typeof Route.useSea
     setError(null);
     setNotice(null);
     try {
-      const result = await supabase.auth.signInWithPasskey();
+      const result = await supabase.auth.signInWithPasskey({ options: takeCaptcha() });
       if (result.error) throw result.error;
       if (!result.data?.session) throw new Error("No passkey session");
       window.__lovableEvents?.track?.("project.account_signed_in", {
@@ -357,6 +390,7 @@ function ConfiguredAuthPage({ search }: { search: ReturnType<typeof Route.useSea
         email: email.trim(),
         options: {
           emailRedirectTo: callback(),
+          ...takeCaptcha(),
         },
       });
       if (result.error) throw result.error;
@@ -378,7 +412,7 @@ function ConfiguredAuthPage({ search }: { search: ReturnType<typeof Route.useSea
     magic: "Entrar sem senha",
   }[mode];
   const inputClass =
-    "min-h-11 w-full rounded-lg border border-input bg-background/60 px-3 py-2 text-sm outline-none focus:border-primary";
+    "min-h-11 w-full rounded-lg border border-input bg-background/60 px-3 py-2 text-sm focus:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary";
   if (mfaRequired)
     return (
       <main className="auth-stage grid min-h-dvh place-items-center px-4 py-10">
@@ -399,13 +433,26 @@ function ConfiguredAuthPage({ search }: { search: ReturnType<typeof Route.useSea
           <h1 className="font-display text-2xl font-bold">Você já está conectado</h1>
           <p className="mt-2 text-sm text-muted-foreground">{signedInAs}</p>
           <div className="mt-6 grid gap-3">
-            <Button size="lg" onClick={() => void continueSession()}>
+            <Button
+              size="lg"
+              onClick={async () => {
+                setError(null);
+                try {
+                  await continueSession();
+                } catch (err) {
+                  setError(
+                    err instanceof Error ? err.message : "Não foi possível continuar sua sessão.",
+                  );
+                }
+              }}
+            >
               Continuar para o jogo
             </Button>
             <Button
               size="lg"
               variant="outline"
               onClick={async () => {
+                setError(null);
                 const result = await (await import("@/lib/logout")).signOutAndCleanDevice();
                 if (result.error) {
                   setError(result.error.message);
@@ -417,6 +464,11 @@ function ConfiguredAuthPage({ search }: { search: ReturnType<typeof Route.useSea
               Sair e entrar com outra conta
             </Button>
           </div>
+          {error ? (
+            <p role="alert" className="mt-4 text-sm text-destructive">
+              {error}
+            </p>
+          ) : null}
         </div>
       </main>
     );
@@ -537,13 +589,21 @@ function ConfiguredAuthPage({ search }: { search: ReturnType<typeof Route.useSea
               )}
             </div>
           )}
+          {captchaSiteKey && (confirmationSent || needsAuthCaptcha(mode, otpSent)) && (
+            <AuthCaptcha
+              key={captchaGeneration}
+              siteKey={captchaSiteKey}
+              onToken={receiveCaptcha}
+              onRetry={resetCaptcha}
+            />
+          )}
           {(mode === "in" || mode === "up") && methods?.passkeys && (
             <div className="mt-4">
               <Button
                 type="button"
                 variant="outline"
                 className="min-h-11 w-full"
-                disabled={busy || !passkeysSupported}
+                disabled={busy || !passkeysSupported || captchaBlocked}
                 onClick={signInWithPasskey}
               >
                 <Fingerprint size={18} /> Entrar com chave de acesso
@@ -578,7 +638,7 @@ function ConfiguredAuthPage({ search }: { search: ReturnType<typeof Route.useSea
             <Button
               type="button"
               variant="outline"
-              disabled={busy}
+              disabled={busy || captchaBlocked}
               onClick={resend}
               className="mt-4 min-h-11 w-full"
             >
@@ -706,7 +766,11 @@ function ConfiguredAuthPage({ search }: { search: ReturnType<typeof Route.useSea
                 )}
                 <Button
                   type="submit"
-                  disabled={busy || (mode === "update" && !recoveryReady)}
+                  disabled={
+                    busy ||
+                    (mode === "update" && !recoveryReady) ||
+                    (needsAuthCaptcha(mode, otpSent) && captchaBlocked)
+                  }
                   className="min-h-11 w-full"
                 >
                   <Mail size={18} />
@@ -750,6 +814,8 @@ function ConfiguredAuthPage({ search }: { search: ReturnType<typeof Route.useSea
             import.meta.env.VITE_PHONE_AUTH_ENABLED === "true" && (
               <Suspense fallback={null}>
                 <PhoneAuthPanel
+                  captchaOptions={takeCaptcha}
+                  captchaBlocked={captchaBlocked}
                   onSignedIn={async () => {
                     window.__lovableEvents?.track?.("project.account_signed_in", {
                       method: "phone",
@@ -762,7 +828,7 @@ function ConfiguredAuthPage({ search }: { search: ReturnType<typeof Route.useSea
             )}
           {mode === "update" && notice ? (
             <Button asChild className="mt-4 w-full">
-              <Link to={destination}>Continuar minha carreira</Link>
+              <a href={destination}>Continuar minha carreira</a>
             </Button>
           ) : (
             (mode !== "in" || (methods?.email && methods.signup)) && (

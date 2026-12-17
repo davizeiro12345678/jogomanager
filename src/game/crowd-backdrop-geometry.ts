@@ -2,8 +2,8 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { FIELD_X, FIELD_Z } from "./sim-rules";
 
-/** The four original raked panels, with their original repeated UVs, share
- * one immutable surface. No spectators, sectors or texture pixels are removed. */
+/** Four raked panels share one surface. Each maps the whole supporter atlas
+ * so home/away sections do not appear as identical repeating blocks. */
 export function crowdBackdropRing(rings: number) {
   const height = Math.max(9, rings * 1.45 + 0.6),
     depth = rings * 1.5;
@@ -19,8 +19,7 @@ export function crowdBackdropRing(rings: number) {
         position.setZ(i, (position.getY(i) * depth) / height);
       panel.computeVertexNormals();
       const uv = panel.getAttribute("uv") as THREE.BufferAttribute;
-      const repeat = Math.max(1, Math.round(width / height / (1024 / 320)));
-      for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * repeat);
+      if (side > 0) for (let i = 0; i < uv.count; i++) uv.setX(i, 1 - uv.getX(i));
       panel.rotateY(axis === "z" ? (side > 0 ? 0 : Math.PI) : (side * Math.PI) / 2);
       panel.translate(axis === "x" ? side * edge : 0, y, axis === "z" ? side * edge : 0);
       panels.push(panel);

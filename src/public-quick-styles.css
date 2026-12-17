@@ -1,6 +1,7 @@
 @import "tailwindcss" source(none);
 @import "./public-style-sources.css";
 @import "./design-system.css";
+@import "./components/game/match-loading.css";
 @source "./components/game/QuickMatchPage.tsx";
 @source "./components/game/MatchLoading.tsx";
 @source "./components/game/Crest.tsx";

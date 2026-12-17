@@ -157,6 +157,8 @@ describe("anonymous SSR edge cache safety", () => {
   });
 
   it("rewrites every cached nonce for each hit, without invoking SSR", async () => {
+    const firstNonce = "A".repeat(32);
+    const secondNonce = "B".repeat(32);
     const values = new Map<string, Response>();
     const cache = {
       match: vi.fn(async (key: Request) => values.get(key.url)?.clone()),
@@ -174,18 +176,18 @@ describe("anonymous SSR edge cache safety", () => {
     const source = secureResponse(
       new Response(html, { headers: { "content-type": "text/html" } }),
       request(),
-      "first",
+      firstNonce,
     );
-    expect(await edge.read("second")).toBeNull();
+    expect(await edge.read(secondNonce)).toBeNull();
     edge.store(source);
     await Promise.all(fills);
-    const cached = (await edge.read("second"))!;
-    const serving = secureResponse(cached, request(), "second");
+    const cached = (await edge.read(secondNonce))!;
+    const serving = secureResponse(cached, request(), secondNonce);
     const body = await serving.text();
-    expect(body).toContain('nonce="second"');
-    expect(body).toContain('property="csp-nonce" content="second"');
+    expect(body).toContain(`nonce="${secondNonce}"`);
+    expect(body).toContain(`property="csp-nonce" content="${secondNonce}"`);
     expect(body).not.toContain('content="old"');
-    expect(serving.headers.get("content-security-policy-report-only")).toContain("'nonce-second'");
+    expect(serving.headers.get("content-security-policy")).toContain(`'nonce-${secondNonce}'`);
     expect(serving.headers.get("cache-control")).toContain("max-age=0");
     expect(serving.headers.get("cloudflare-cdn-cache-control")).toBe("no-store");
     expect(serving.headers.get("cdn-cache-control")).toBe("no-store");
@@ -193,8 +195,32 @@ describe("anonymous SSR edge cache safety", () => {
     expect(internal.headers.get("cache-control")).toContain("max-age=180");
     expect(internal.headers.has("cdn-cache-control")).toBe(false);
     expect(internal.headers.has("cloudflare-cdn-cache-control")).toBe(false);
+    expect(internal.headers.has("content-security-policy")).toBe(false);
+    expect(internal.headers.has("content-security-policy-report-only")).toBe(false);
     expect(cache.match).toHaveBeenCalledTimes(2);
     expect(cache.put).toHaveBeenCalledTimes(1);
+
+    // Malformed nonces fail closed without consulting Cache API.
+    for (const badNonce of ["", "old", "A".repeat(31), "A".repeat(31) + "!"]) {
+      expect(await edge.read(badNonce)).toBeNull();
+    }
+    expect(cache.match).toHaveBeenCalledTimes(2);
+
+    // Even if an older cache entry still carries a CSP header, read() strips it.
+    const thirdNonce = "C".repeat(32);
+    const keyUrl = [...values.keys()][0]!;
+    values.set(
+      keyUrl,
+      new Response(html, {
+        headers: {
+          "content-type": "text/html",
+          "cache-control": "public, max-age=180",
+          "content-security-policy": "script-src 'nonce-stale'",
+        },
+      }),
+    );
+    const sanitizedHit = (await edge.read(thirdNonce))!;
+    expect(sanitizedHit.headers.has("content-security-policy")).toBe(false);
 
     // Authored editorial content changes only when the git-pinned release
     // changes, unlike the home page's live league pulse.

@@ -17,4 +17,13 @@ const runtime = new CrowdWorkerRuntime(
   (message, transfer = []) => self.postMessage(message, transfer),
 );
 
-self.onmessage = ({ data }: MessageEvent<CrowdWorkerRequest>) => runtime.handle(data);
+self.onmessage = (event: MessageEvent<CrowdWorkerRequest>) => {
+  if (
+    event.isTrusted === false ||
+    (typeof event.origin === "string" &&
+      event.origin !== "" &&
+      event.origin !== self.location?.origin)
+  )
+    return;
+  runtime.handle(event.data);
+};

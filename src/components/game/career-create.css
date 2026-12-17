@@ -21,7 +21,7 @@
 .career-create input[type="range"] {
   accent-color: var(--career-accent);
   width: 100%;
-  min-height: 35px;
+  min-height: 44px;
   cursor: pointer;
 }
 .career-create fieldset {
@@ -75,29 +75,30 @@
 }
 .career-intro h1 {
   font-family: var(--font-display);
-  font-size: 38px;
+  font-size: clamp(1.65rem, 3vw, 2.4rem);
+  font-weight: 800;
   letter-spacing: -0.035em;
   line-height: 1.15;
   margin: 7px 0 8px;
 }
 .career-intro > div > p:last-child {
   font-size: 14px;
-  color: #93a695;
+  color: #adbfad;
 }
-.career-save-note {
+.career-create-save-note {
   font-size: 11px;
   line-height: 1.6;
   position: relative;
   padding-left: 26px;
   color: #a1b6a2;
 }
-.career-save-note svg {
+.career-create-save-note svg {
   position: absolute;
   left: 0;
   top: 3px;
   color: var(--career-accent);
 }
-.career-save-note small {
+.career-create-save-note small {
   color: #718574;
   font-size: 10px;
 }
@@ -305,6 +306,10 @@
   color: #e4eddd;
   font-size: 14px !important;
 }
+.career-create .career-input[aria-invalid="true"] {
+  border-color: #ff9b9b;
+  border-style: dashed;
+}
 .career-input::placeholder,
 .career-search input::placeholder {
   color: #6f8368;
@@ -349,7 +354,7 @@
 }
 .career-search button {
   min-height: 44px;
-  min-width: 34px;
+  min-width: 44px;
   font-size: 22px;
 }
 .career-country-list {
@@ -367,7 +372,7 @@
   align-items: center;
   justify-content: center;
   gap: 7px;
-  min-height: 42px;
+  min-height: 44px;
   padding: 9px 13px;
   border: 1px solid #9fba9233;
   border-radius: 7px;
@@ -752,7 +757,7 @@
   .career-intro h1 {
     font-size: 30px;
   }
-  .career-save-note {
+  .career-create-save-note {
     display: none;
   }
   .career-steps {
@@ -956,4 +961,15 @@
   .career-identity h2 {
     font-size: 22px;
   }
+}
+
+.career-create .career-top,
+.career-create .career-container {
+  min-inline-size: 0;
+}
+.career-create :where(h1, h2, p, label, small, .career-chip) {
+  overflow-wrap: anywhere;
+}
+.career-create .career-step-heading h2 {
+  scroll-margin-block-start: 1.5rem;
 }

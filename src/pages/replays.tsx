@@ -7,11 +7,11 @@ import {
   SkeletonRows,
 } from "@/components/game/screen-kit";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { GameShell } from "@/components/game/GameShell";
 
-import { Stadium3D, type CameraMode, type Quality } from "@/components/game/Stadium3D";
+import { Stadium3D, type CameraMode, type Quality } from "@/components/game/LazyStadium";
 
 import { detectQuality } from "@/game/device";
 
@@ -39,7 +39,18 @@ export function ReplaysPage() {
   const [list, setList] = useState<Replay[] | null>(null);
   const [current, setCurrent] = useState<Replay | null>(null);
   const [loadError, setLoadError] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
   const [refresh, setRefresh] = useState(0);
+  const lastOpened = useRef<string | null>(null);
+  const watchButtons = useRef(new Map<string, HTMLButtonElement>());
+  useLayoutEffect(() => {
+    if (current || !lastOpened.current) return;
+    const trigger = watchButtons.current.get(lastOpened.current);
+    if (trigger) {
+      lastOpened.current = null;
+      trigger.focus();
+    }
+  }, [current]);
 
   useEffect(() => {
     let active = true;
@@ -58,9 +69,14 @@ export function ReplaysPage() {
   }, [refresh]);
 
   const remove = useCallback(async (id: string) => {
-    await deleteReplay(id);
-    setList(await listReplays());
-    setCurrent((c) => (c?.id === id ? null : c));
+    setActionError(null);
+    try {
+      await deleteReplay(id);
+      setList(await listReplays());
+      setCurrent((c) => (c?.id === id ? null : c));
+    } catch {
+      setActionError("Não foi possível apagar o replay neste aparelho.");
+    }
   }, []);
 
   const body = (
@@ -68,10 +84,16 @@ export function ReplaysPage() {
       <div>
         <ScreenHeader title="Galeria de replays" />
         <p className="text-sm text-muted-foreground">
-          As últimas 20 partidas ficam guardadas no aparelho. Reveja em 3D, troque a câmera e
+          Até 20 partidas da carreira são guardadas no aparelho. Reveja em 3D, troque a câmera e
           exporte o vídeo.
         </p>
       </div>
+
+      {actionError ? (
+        <p role="alert" className="text-sm text-destructive">
+          {actionError}
+        </p>
+      ) : null}
 
       {current ? (
         <ReplayPlayer replay={current} onClose={() => setCurrent(null)} />
@@ -85,8 +107,14 @@ export function ReplaysPage() {
       ) : list.length === 0 ? (
         <EmptyState
           title="Nenhum replay salvo"
-          hint="Jogue uma partida e reveja seus lances aqui."
-          action={<PrimaryLink to="/partida-rapida">Jogar partida rápida</PrimaryLink>}
+          hint="Termine uma partida da carreira para rever seus lances aqui."
+          action={
+            career ? (
+              <PrimaryLink to="/match">Jogar partida da carreira</PrimaryLink>
+            ) : (
+              <PrimaryLink to="/new">Criar carreira</PrimaryLink>
+            )
+          }
         />
       ) : (
         <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -100,7 +128,14 @@ export function ReplaysPage() {
               <div className="mt-3 flex gap-2">
                 <button
                   type="button"
-                  onClick={() => setCurrent(r)}
+                  ref={(node) => {
+                    if (node) watchButtons.current.set(r.id, node);
+                    else watchButtons.current.delete(r.id);
+                  }}
+                  onClick={() => {
+                    lastOpened.current = r.id;
+                    setCurrent(r);
+                  }}
                   className="rounded-lg bg-primary px-3 py-1.5 font-display text-xs uppercase tracking-wider text-primary-foreground"
                 >
                   Assistir
@@ -123,9 +158,9 @@ export function ReplaysPage() {
   return career ? (
     <GameShell career={career}>{body}</GameShell>
   ) : (
-    <div className="pitch-bg min-h-dvh px-4 py-14">
+    <main className="pitch-bg min-h-dvh px-4 py-14">
       <div className="mx-auto max-w-5xl">{body}</div>
-    </div>
+    </main>
   );
 }
 
@@ -137,8 +172,21 @@ function ReplayPlayer({ replay, onClose }: { replay: Replay; onClose: () => void
   const [speed, setSpeed] = useState(1);
   const [t, setT] = useState(0);
   const [recording, setRecording] = useState(false);
+  const [exportError, setExportError] = useState<string | null>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  useLayoutEffect(() => {
+    titleRef.current?.focus();
+  }, []);
   const stopRef = useRef<null | (() => Promise<Blob>)>(null);
+
+  useEffect(() => {
+    return () => {
+      const stop = stopRef.current;
+      stopRef.current = null;
+      if (stop) void stop().catch(() => undefined);
+    };
+  }, []);
 
   sim.speed = speed;
 
@@ -159,23 +207,34 @@ function ReplayPlayer({ replay, onClose }: { replay: Replay; onClose: () => void
   }, [sim, playing]);
 
   const exportVideo = useCallback(async () => {
+    setExportError(null);
     const canvas = wrapRef.current?.querySelector("canvas");
-    if (!canvas) return;
-    if (recording && stopRef.current) {
-      const blob = await stopRef.current();
-      stopRef.current = null;
-      setRecording(false);
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `${replay.title.replace(/\s+/g, "-").toLowerCase()}.webm`;
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(url), 4000);
+    if (!canvas) {
+      setExportError("O campo ainda não está pronto para gravação de vídeo.");
       return;
     }
-    const rec = recordCanvas(canvas);
-    stopRef.current = rec.stop;
-    setRecording(true);
+    try {
+      if (recording && stopRef.current) {
+        const stop = stopRef.current;
+        stopRef.current = null;
+        const blob = await stop();
+        setRecording(false);
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `${replay.title.replace(/\s+/g, "-").toLowerCase()}.webm`;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 4000);
+        return;
+      }
+      const rec = recordCanvas(canvas);
+      stopRef.current = rec.stop;
+      setRecording(true);
+    } catch {
+      stopRef.current = null;
+      setRecording(false);
+      setExportError("Não foi possível exportar o vídeo neste navegador.");
+    }
   }, [recording, replay.title]);
 
   const dur = sim.duration || 1;
@@ -183,7 +242,9 @@ function ReplayPlayer({ replay, onClose }: { replay: Replay; onClose: () => void
   return (
     <SectionCard className="rounded-2xl border border-border/60 surface-card p-4">
       <div className="flex flex-wrap items-center gap-2">
-        <h2 className="font-display text-lg uppercase tracking-wide">{replay.title}</h2>
+        <h2 ref={titleRef} tabIndex={-1} className="font-display text-lg uppercase tracking-wide">
+          {replay.title}
+        </h2>
         <button
           type="button"
           onClick={onClose}
@@ -194,14 +255,23 @@ function ReplayPlayer({ replay, onClose }: { replay: Replay; onClose: () => void
       </div>
 
       <div ref={wrapRef} className="mt-3 h-[420px] overflow-hidden rounded-xl">
-        <Stadium3D sim={sim} mode={camera} quality={quality} />
+        <Stadium3D sim={sim} mode={camera} quality={quality} paused={!playing} frameTick={t} />
       </div>
+
+      {exportError ? (
+        <p role="alert" className="mt-2 text-sm text-destructive">
+          {exportError}
+        </p>
+      ) : null}
 
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <button
           type="button"
           onClick={() => {
-            if (sim.finished) sim.seek(0);
+            if (sim.finished) {
+              sim.seek(0);
+              setT(0);
+            }
             setPlaying((p) => !p);
           }}
           className="rounded-lg bg-primary px-3 py-1.5 font-display text-xs uppercase tracking-wider text-primary-foreground"
@@ -252,7 +322,8 @@ function ReplayPlayer({ replay, onClose }: { replay: Replay; onClose: () => void
         max={Math.round(dur)}
         value={Math.round(t)}
         onChange={(e) => {
-          sim.seek(Number(e.target.value));
+          const position = Number(e.target.value);
+          sim.seek(position === Math.round(dur) ? dur : position);
           setT(sim.time);
         }}
         aria-label="Linha do tempo"

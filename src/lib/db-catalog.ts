@@ -63,9 +63,21 @@ function apply(cache: Cache) {
       founded:
         typeof founded === "number" && founded >= 1800 && founded <= 2100 ? founded : undefined,
     };
-    if (CLUBS[id]) Object.assign(CLUBS[id]!, metadata);
-    if (CLUBS[id]) continue;
+    const existingClub = CLUBS[id];
     const league = byId.get(leagueId);
+    if (existingClub) {
+      Object.assign(existingClub, metadata);
+      // A one-club imported league may have been hidden on the previous load.
+      // Reattach only to the club’s own league; preserve bundled/custom identity.
+      if (
+        league &&
+        existingClub.league === leagueId &&
+        !league.clubs.some((club) => club.id === id)
+      ) {
+        league.clubs.push(existingClub);
+      }
+      continue;
+    }
     if (!league) continue;
     const club: Club = {
       id,
@@ -93,7 +105,10 @@ function readCache(): Cache | null {
     if (!raw) return null;
     const cache = JSON.parse(raw) as Cache;
     return Number.isFinite(cache.at) &&
+      cache.at > 0 &&
+      cache.at <= Date.now() &&
       Array.isArray(cache.leagues) &&
+      cache.leagues.length > 0 &&
       cache.leagues.every(
         (row) =>
           Array.isArray(row) &&
@@ -101,6 +116,7 @@ function readCache(): Cache | null {
           row.every((value) => typeof value === "string"),
       ) &&
       Array.isArray(cache.clubs) &&
+      cache.clubs.length > 0 &&
       cache.clubs.every(
         (row) =>
           Array.isArray(row) &&
@@ -132,9 +148,13 @@ type ClubSelect = {
   founded?: number | null;
 };
 
-async function fetchAll(): Promise<Cache> {
+async function fetchAll(): Promise<Cache | null> {
   // A fresh public cache needs neither auth SDK initialization nor another download.
-  const { supabase } = await import("@/integrations/supabase/client");
+  const mod = await import("@/integrations/supabase/client");
+  const client = Object.hasOwn(mod, "getConfiguredSupabaseClient")
+    ? mod.getConfiguredSupabaseClient()
+    : mod.supabase;
+  if (!client) return null;
   // Only an empty page proves exhaustion: an operator may configure a row cap
   // below PAGE. Independent competition/club keysets walk their primary keys.
   async function pages<T extends { id: string }>(
@@ -158,7 +178,7 @@ async function fetchAll(): Promise<Cache> {
   }
   const [comps, fetchedClubs] = await Promise.all([
     pages((after) => {
-      const query = supabase
+      const query = client
         .from("competitions")
         .select("id,name,country,flag,logo_url")
         .order("id")
@@ -166,7 +186,7 @@ async function fetchAll(): Promise<Cache> {
       return after ? query.gt("id", after) : query;
     }),
     pages<ClubSelect>((after) => {
-      const query = supabase
+      const query = client
         .from("clubs")
         .select(
           "id,competition_id,name,short_name,primary_color,secondary_color,strength,crest_url,city,country,founded",
@@ -201,6 +221,7 @@ async function fetchAll(): Promise<Cache> {
     c.flag ?? "",
     catalogImageUrl(c.logo_url) ?? "",
   ]);
+  if (!leagues.length || !clubs.length) throw new Error("Catálogo retornou vazio.");
   return { at: Date.now(), leagues, clubs };
 }
 
@@ -225,6 +246,7 @@ export function loadDbCatalog(): Promise<void> {
   refreshing ??= afterFirstPaint()
     .then(fetchAll)
     .then((fresh) => {
+      if (!fresh) return;
       try {
         localStorage.setItem(CACHE_KEY, JSON.stringify(fresh));
       } catch {

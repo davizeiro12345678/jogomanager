@@ -1,13 +1,57 @@
 // Public league membership snapshots. Sequential, bounded and resumable;
 // API keys, private responses and artwork are never written to the catalog.
 import { readFile, writeFile, mkdir } from "node:fs/promises";
+import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { decodeHTML } from "entities";
 import { BASE_SOURCES } from "./catalog-sources.mjs";
-const dir = "verification/catalog-2026-10-02/sources";
+const dir = path.resolve("verification/catalog-2026-10-02/sources");
 await mkdir(dir, { recursive: true });
-const clean = (s) => decodeHTML(s.replace(/<[^>]*>/g, "").trim());
-const indexPath = `${dir}/index.json`;
+const SOURCE_ORIGIN = "https://www.thesportsdb.com";
+const SAFE_LEAGUE_ID = /^\d+$/;
+const SAFE_LEAGUE_PATH = /^\/league\/\d+-[A-Za-z0-9._%-]+$/;
+
+function stripTags(input) {
+  let out = "";
+  let inTag = false;
+  for (let i = 0; i < input.length; i++) {
+    const ch = input[i];
+    if (ch === "<") {
+      inTag = true;
+    } else if (ch === ">") {
+      inTag = false;
+    } else if (!inTag) {
+      out += ch;
+    }
+  }
+  return out;
+}
+
+const clean = (s) => decodeHTML(stripTags(s).trim());
+
+function safeLeagueFile(id) {
+  if (typeof id !== "string" || !SAFE_LEAGUE_ID.test(id)) {
+    throw new Error(`Invalid league id: ${String(id)}`);
+  }
+  const target = path.resolve(dir, `${id}.json`);
+  if (!target.startsWith(`${dir}${path.sep}`)) {
+    throw new Error(`Refused path outside catalog sources directory: ${target}`);
+  }
+  return target;
+}
+
+function safeLeagueUrl(leaguePath) {
+  if (typeof leaguePath !== "string" || !SAFE_LEAGUE_PATH.test(leaguePath)) {
+    throw new Error(`Invalid league path: ${String(leaguePath)}`);
+  }
+  const url = new URL(leaguePath, SOURCE_ORIGIN);
+  if (url.origin !== SOURCE_ORIGIN || url.pathname !== leaguePath) {
+    throw new Error(`Unexpected league URL origin or path: ${url.href}`);
+  }
+  return url.href;
+}
+
+const indexPath = path.resolve(dir, "index.json");
 let index;
 try {
   index = JSON.parse(await readFile(indexPath, "utf8"));
@@ -36,13 +80,21 @@ const limit = Number(process.argv[2] ?? queue.length);
 let fetched = 0,
   failures = 0;
 for (const x of queue) {
+  let outFile;
   try {
-    const cached = JSON.parse(await readFile(`${dir}/${x.id}.json`, "utf8"));
+    outFile = safeLeagueFile(x.id);
+  } catch (e) {
+    failures++;
+    console.log(`${String(x.id)}: ${e.message}`);
+    continue;
+  }
+  try {
+    const cached = JSON.parse(await readFile(outFile, "utf8"));
     if (!cached.teams.length || cached.teams[0].slug) continue;
   } catch {}
   if (fetched >= limit) break;
   try {
-    const response = await fetch(`https://www.thesportsdb.com${x.path}`, {
+    const response = await fetch(safeLeagueUrl(x.path), {
       signal: AbortSignal.timeout(20000),
     });
     if (!response.ok) throw Error(`HTTP ${response.status}`);
@@ -64,7 +116,7 @@ for (const x of queue) {
       country: field("Country"),
       teams: [...new Map(teams.map((t) => [t.id, t])).values()],
     };
-    await writeFile(`${dir}/${x.id}.json`, JSON.stringify(record, null, 2) + "\n");
+    await writeFile(outFile, JSON.stringify(record, null, 2) + "\n");
     fetched++;
     console.log(`${x.id} ${x.name}: ${record.teams.length} (${record.season}; ${record.gender})`);
   } catch (e) {

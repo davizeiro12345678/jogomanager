@@ -111,12 +111,27 @@ export const Scoreboard = memo(function Scoreboard({
     return () => clearTimeout(t);
   }, [total]);
 
+  const dangerActive = !paused && (snap.danger > 0.62 || snap.counter || snap.shotPower > 0.58);
+  const broadcastCue = flash
+    ? "Gol!"
+    : !paused && snap.shotPower > 0.65
+      ? "Chute forte"
+      : !paused && snap.counter
+        ? "Contra-ataque"
+        : !paused && snap.danger > 0.62
+          ? "Pressão"
+          : null;
+
   return (
     <div className="pointer-events-none absolute inset-x-0 top-3 z-10 flex flex-col items-center px-3">
       <p className="sr-only" role="status" aria-live="polite" aria-atomic="true">
         {`${home.name} ${snap.hg}, ${away.name} ${snap.ag}. ${paused ? "Partida pausada" : `${snap.minute} minutos`}.`}
       </p>
-      <div className="match-scoreboard" data-goal={flash || undefined}>
+      <div
+        className="match-scoreboard"
+        data-goal={flash || undefined}
+        data-danger={dangerActive || undefined}
+      >
         <div className="flex h-1 w-full">
           <div className="flex-1" style={{ background: home.primary }} />
           <div className="flex-1" style={{ background: away.primary }} />
@@ -128,6 +143,11 @@ export const Scoreboard = memo(function Scoreboard({
               className={`h-1.5 w-1.5 rounded-full ${paused ? "bg-amber-300" : "bg-red-400"}`}
             />
             {paused ? "Pausado" : "Ao vivo"}
+            {broadcastCue ? (
+              <span className="rounded bg-amber-400/15 px-1.5 py-0.5 text-[10px] uppercase tracking-wider text-amber-300">
+                {broadcastCue}
+              </span>
+            ) : null}
           </span>
           <span>
             {snap.phase === "first"

@@ -126,11 +126,11 @@ export function gaitPoseAt(
   const left = foot(0);
   const right = foot(0.5);
   out.hipY = -drop + bob;
-  out.hipRoll = Math.sin(phase) * 0.022 * active;
-  out.hipYaw = -Math.sin(phase) * (0.035 + amount * 0.055) * active;
-  out.spine = (0.025 + amount * 0.055) * forward + fatigue * 0.065;
-  out.chest = -out.hipYaw * 0.2;
-  out.headPitch = -amount * 0.055;
+  out.hipRoll = Math.sin(phase) * 0.026 * active;
+  out.hipYaw = -Math.sin(phase) * (0.04 + amount * 0.065) * active;
+  out.spine = (0.03 + amount * 0.072) * forward + fatigue * 0.072;
+  out.chest = -out.hipYaw * 0.28;
+  out.headPitch = -amount * 0.065;
   out.legLPitch = left.pitch;
   out.legRPitch = right.pitch;
   out.legLRoll = left.roll;
@@ -143,20 +143,20 @@ export function gaitPoseAt(
   // wave. The two arms need not be exact opposites during double support.
   const style = direction?.style;
   const individual = style !== undefined && Number.isFinite(style) ? (style % 101) / 100 - 0.5 : 0;
-  const armAmplitude = (0.14 + amount * 0.62) * active * (1 + individual * 0.12);
+  const armAmplitude = (0.16 + amount * 0.68) * active * (1 + individual * 0.12);
   out.armLPitch = halfStride > 0.001 ? (left.travel / halfStride) * armAmplitude : 0.04;
   out.armRPitch = halfStride > 0.001 ? (right.travel / halfStride) * armAmplitude : 0.04;
-  out.armLRoll = 0.13;
-  out.armRRoll = -0.13;
-  out.elbowL = -0.26 - amount * 0.74 - Math.max(0, -out.armLPitch) * 0.22;
-  out.elbowR = -0.26 - amount * 0.74 - Math.max(0, -out.armRPitch) * 0.22;
+  out.armLRoll = 0.14;
+  out.armRRoll = -0.14;
+  out.elbowL = -0.28 - amount * 0.78 - Math.max(0, -out.armLPitch) * 0.24;
+  out.elbowR = -0.28 - amount * 0.78 - Math.max(0, -out.armRPitch) * 0.24;
   out.elbowL -= individual * 0.08 * active;
   out.elbowR -= individual * 0.08 * active;
   if (direction) {
-    const turning = clamp(direction.turnRate, -3, 3) * 0.045 * active;
-    out.armLRoll += Math.max(0, -turning) + Math.abs(lateral) * 0.13;
-    out.armRRoll -= Math.max(0, turning) + Math.abs(lateral) * 0.13;
-    out.hipRoll += turning * 0.35;
+    const turning = clamp(direction.turnRate, -3, 3) * 0.05 * active;
+    out.armLRoll += Math.max(0, -turning) + Math.abs(lateral) * 0.14;
+    out.armRRoll -= Math.max(0, turning) + Math.abs(lateral) * 0.14;
+    out.hipRoll += turning * 0.45;
     // Dribbling leaves one arm open to protect space, while the opposite arm
     // follows the gait. Pelvis and torso counter-rotate independently.
     if (direction.hasBall) {

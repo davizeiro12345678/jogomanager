@@ -1,0 +1,421 @@
+[
+  {
+    "path": "/auth",
+    "width": 390,
+    "tab": 3,
+    "errors": [],
+    "http": 200,
+    "data": {
+      "title": "Entrar ou criar conta · Pro Football Manager 3D",
+      "main": 0,
+      "skip": 1,
+      "canvas": 0,
+      "overflow": false,
+      "loading": "Pular para o conteúdo\nCarregando página\n\nUsamos só o essencial para salvar seu jogo. Quer ajudar a melhorar o desempenho com dados anônimos? Saiba mais\n\nAceitar\nSó o essencial",
+      "h1": []
+    },
+    "capture": true
+  },
+  {
+    "path": "/loja",
+    "width": 390,
+    "tab": 4,
+    "errors": [],
+    "http": 200,
+    "data": {
+      "title": "Loja · Pro Football Manager 3D",
+      "main": 0,
+      "skip": 1,
+      "canvas": 0,
+      "overflow": false,
+      "loading": "Pular para o conteúdo\nCarregando página\n\nUsamos só o essencial para salvar seu jogo. Quer ajudar a melhorar o desempenho com dados anônimos? Saiba mais\n\nAceitar\nSó o essencial",
+      "h1": []
+    },
+    "capture": true
+  },
+  {
+    "path": "/dashboard",
+    "width": 390,
+    "tab": 2,
+    "errors": [],
+    "http": 200,
+    "data": {
+      "title": "Painel · Pro Football Manager 3D",
+      "main": 0,
+      "skip": 1,
+      "canvas": 0,
+      "overflow": false,
+      "loading": "Pular para o conteúdo\nCarregando página\n\nUsamos só o essencial para salvar seu jogo. Quer ajudar a melhorar o desempenho com dados anônimos? Saiba mais\n\nAceitar\nSó o essencial",
+      "h1": []
+    },
+    "capture": true
+  },
+  {
+    "path": "/",
+    "width": 390,
+    "tab": 1,
+    "errors": [],
+    "http": 200,
+    "data": {
+      "title": "Jogo de Técnico de Futebol Grátis em 3D | jogomanager",
+      "main": 1,
+      "skip": 1,
+      "canvas": 0,
+      "overflow": false,
+      "loading": "Pular para o conteúdo\nComeçar a jogar\nPro Football Manager 3D: jogo de gestão de futebol.\nSEU CLUBE.\nSUA HISTÓRIA.\n\nDo primeiro treino ao último apito, você está no comando. Monte o time, viva a temporada e veja suas decisões ganharem vida em 3D.\n\nCriar minha carreira\nExperimentar uma partida\n\nGrátis para começar\n·\nDireto no navegador\n·\nSem cadastro inicial\n\nCLUBES\n24 mil+\nJOGADORES REAIS\n200 mil\nLIGAS\n1.900\nEncontre seu jogo\nUma carreira para construir\nPartidas em 3D para acompanhar\nProgresso s",
+      "h1": [
+        "Pro Football Manager 3D: jogo de gestão de futebol.\nSEU CLUBE.\nSUA HISTÓRIA."
+      ]
+    },
+    "capture": true
+  },
+  {
+    "path": "/carreira",
+    "width": 390,
+    "tab": 3,
+    "errors": [],
+    "http": 200,
+    "data": {
+      "title": "Carreira do treinador · Pro Football Manager 3D",
+      "main": 0,
+      "skip": 1,
+      "canvas": 0,
+      "overflow": false,
+      "loading": "Pular para o conteúdo\nCarregando página\n\nUsamos só o essencial para salvar seu jogo. Quer ajudar a melhorar o desempenho com dados anônimos? Saiba mais\n\nAceitar\nSó o essencial",
+      "h1": []
+    },
+    "capture": true
+  },
+  {
+    "path": "/match",
+    "width": 390,
+    "tab": 2,
+    "errors": [],
+    "http": 200,
+    "data": {
+      "title": "Jogar · Pro Football Manager 3D",
+      "main": 0,
+      "skip": 1,
+      "canvas": 0,
+      "overflow": false,
+      "loading": "Pular para o conteúdo\nCarregando página\n\nUsamos só o essencial para salvar seu jogo. Quer ajudar a melhorar o desempenho com dados anônimos? Saiba mais\n\nAceitar\nSó o essencial",
+      "h1": []
+    },
+    "capture": true
+  },
+  {
+    "path": "/new",
+    "width": 390,
+    "tab": 4,
+    "errors": [],
+    "http": 200,
+    "data": {
+      "title": "Crie seu treinador e escolha seu clube · Pro Football Manager 3D",
+      "main": 0,
+      "skip": 1,
+      "canvas": 0,
+      "overflow": false,
+      "loading": "Pular para o conteúdo\nCarregando página\n\nUsamos só o essencial para salvar seu jogo. Quer ajudar a melhorar o desempenho com dados anônimos? Saiba mais\n\nAceitar\nSó o essencial",
+      "h1": []
+    },
+    "capture": true
+  },
+  {
+    "path": "/partida-rapida",
+    "width": 390,
+    "tab": 1,
+    "errors": [],
+    "http": 200,
+    "failure": "Error: page.evaluate: TypeError: Cannot read properties of null (reading 'innerText')\n    at eval (eval at evaluate (:370:30), <anonymous>:1:331)\n    at UtilityScript.evaluate (<anonymous>:372:16)\n    at UtilityScript.<anonymous> (<anonymous>:1:44)"
+  },
+  {
+    "path": "/perfil",
+    "width": 390,
+    "tab": 3,
+    "errors": [],
+    "http": 200,
+    "data": {
+      "title": "Perfil · Pro Football Manager 3D",
+      "main": 0,
+      "skip": 1,
+      "canvas": 0,
+      "overflow": false,
+      "loading": "Pular para o conteúdo\nCarregando página\n\nUsamos só o essencial para salvar seu jogo. Quer ajudar a melhorar o desempenho com dados anônimos? Saiba mais\n\nAceitar\nSó o essencial",
+      "h1": []
+    },
+    "capture": true
+  },
+  {
+    "path": "/multiplayer",
+    "width": 390,
+    "tab": 2,
+    "errors": [],
+    "http": 200,
+    "data": {
+      "title": "Multiplayer · Pro Football Manager 3D",
+      "main": 0,
+      "skip": 1,
+      "canvas": 0,
+      "overflow": false,
+      "loading": "Pular para o conteúdo\nCarregando página\n\nUsamos só o essencial para salvar seu jogo. Quer ajudar a melhorar o desempenho com dados anônimos? Saiba mais\n\nAceitar\nSó o essencial",
+      "h1": []
+    },
+    "capture": true
+  },
+  {
+    "path": "/board",
+    "width": 390,
+    "tab": 4,
+    "errors": [],
+    "http": 200,
+    "data": {
+      "title": "Diretoria · Pro Football Manager 3D",
+      "main": 0,
+      "skip": 1,
+      "canvas": 0,
+      "overflow": false,
+      "loading": "Pular para o conteúdo\nCarregando página\n\nUsamos só o essencial para salvar seu jogo. Quer ajudar a melhorar o desempenho com dados anônimos? Saiba mais\n\nAceitar\nSó o essencial",
+      "h1": []
+    },
+    "capture": true
+  },
+  {
+    "path": "/tabelas/",
+    "width": 390,
+    "tab": 1,
+    "errors": [],
+    "http": 200,
+    "data": {
+      "title": "Tabelas de 12 ligas: Brasileirão, Premier League, La Liga e mais | jogomanager",
+      "main": 1,
+      "skip": 1,
+      "canvas": 0,
+      "overflow": false,
+      "loading": "Pular para o conteúdo\n\nFUTEBOL REAL\n\nTabelas das principais ligas\n\nCada página traz a classificação da temporada atual, quem rende melhor em casa e fora, o melhor ataque, a defesa mais sólida, a forma das últimas cinco rodadas e os jogadores lesionados. Use essas informações para escolher o clube da sua carreira de técnico.\n\nBrasileirão Série A\nBrasil\nBrasileirão Série B\nBrasil\nPremier League\nInglaterra\nLa Liga\nEspanha\nSerie A\nItália\nBundesliga\nAlemanha\nLigue 1\nFrança\nLiga Portugal\nPortugal\nEred",
+      "h1": [
+        "Tabelas das principais ligas"
+      ]
+    },
+    "capture": true
+  },
+  {
+    "path": "/loja",
+    "width": 1440,
+    "tab": 4,
+    "errors": [],
+    "http": 200,
+    "data": {
+      "title": "Loja · Pro Football Manager 3D",
+      "main": 0,
+      "skip": 1,
+      "canvas": 0,
+      "overflow": false,
+      "loading": "Pular para o conteúdo\nCarregando página\n\nUsamos só o essencial para salvar seu jogo. Quer ajudar a melhorar o desempenho com dados anônimos? Saiba mais\n\nAceitar\nSó o essencial",
+      "h1": []
+    },
+    "capture": true
+  },
+  {
+    "path": "/dashboard",
+    "width": 1440,
+    "tab": 2,
+    "errors": [],
+    "http": 200,
+    "data": {
+      "title": "Painel · Pro Football Manager 3D",
+      "main": 0,
+      "skip": 1,
+      "canvas": 0,
+      "overflow": false,
+      "loading": "Pular para o conteúdo\nCarregando página\n\nUsamos só o essencial para salvar seu jogo. Quer ajudar a melhorar o desempenho com dados anônimos? Saiba mais\n\nAceitar\nSó o essencial",
+      "h1": []
+    },
+    "capture": true
+  },
+  {
+    "path": "/",
+    "width": 1440,
+    "tab": 1,
+    "errors": [],
+    "http": 200,
+    "data": {
+      "title": "Jogo de Técnico de Futebol Grátis em 3D | jogomanager",
+      "main": 1,
+      "skip": 1,
+      "canvas": 0,
+      "overflow": false,
+      "loading": "Pular para o conteúdo\nLeitura e acessibilidade\nModos de jogo\nMinhas carreiras\nGuias\nComunidade\nEntrar\nComeçar a jogar\nPro Football Manager 3D: jogo de gestão de futebol.\nSEU CLUBE.\nSUA HISTÓRIA.\n\nDo primeiro treino ao último apito, você está no comando. Monte o time, viva a temporada e veja suas decisões ganharem vida em 3D.\n\nCriar minha carreira\nExperimentar uma partida\n\nGrátis para começar\n·\nDireto no navegador\n·\nSem cadastro inicial\n\nCLUBES\n24 mil+\nJOGADORES REAIS\n200 mil\nLIGAS\n1.900\nEncontre",
+      "h1": [
+        "Pro Football Manager 3D: jogo de gestão de futebol.\nSEU CLUBE.\nSUA HISTÓRIA."
+      ]
+    },
+    "capture": true
+  },
+  {
+    "path": "/auth",
+    "width": 1440,
+    "tab": 3,
+    "errors": [],
+    "http": 200,
+    "data": {
+      "title": "Entrar ou criar conta · Pro Football Manager 3D",
+      "main": 0,
+      "skip": 1,
+      "canvas": 0,
+      "overflow": false,
+      "loading": "Pular para o conteúdo\nCarregando página\n\nUsamos só o essencial para salvar seu jogo. Quer ajudar a melhorar o desempenho com dados anônimos? Saiba mais\n\nAceitar\nSó o essencial",
+      "h1": []
+    },
+    "capture": true
+  },
+  {
+    "path": "/partida-rapida",
+    "width": 1440,
+    "tab": 1,
+    "errors": [],
+    "http": 200,
+    "data": {
+      "title": "Partida rápida · Pro Football Manager 3D",
+      "main": 1,
+      "skip": 1,
+      "canvas": 0,
+      "overflow": false,
+      "loading": "Pular para o conteúdo\nPARTIDA RÁPIDA\nLeitura e acessibilidade\n\nEscolha seu time e o adversário. O computador comanda o outro lado. Sua carreira não é afetada.\n\nLiga\nBrasileirão Série A\nBrasileirão Série B\nBrasileirão Série C\nCampeonato Acreano\nCampeonato Amapaense\nCampeonato Brasiliense\nCampeonato Baiano\nCampeonato Capixaba\nCampeonato Mato-Grossense\nCampeonato Paraibano\nCampeonato Paraense\nCampeonato Paranaense\nCampeonato Piauiense\nCampeonato Sergipano\nCampeonato Roraimense\nCampeonato Sul-Mato-G",
+      "h1": [
+        "PARTIDA RÁPIDA"
+      ]
+    },
+    "capture": true
+  },
+  {
+    "path": "/match",
+    "width": 1440,
+    "tab": 2,
+    "errors": [],
+    "http": 200,
+    "data": {
+      "title": "Jogar · Pro Football Manager 3D",
+      "main": 0,
+      "skip": 1,
+      "canvas": 0,
+      "overflow": false,
+      "loading": "Pular para o conteúdo\n\nCarregando carreira…\n\nUsamos só o essencial para salvar seu jogo. Quer ajudar a melhorar o desempenho com dados anônimos? Saiba mais\n\nAceitar\nSó o essencial",
+      "h1": []
+    },
+    "capture": true
+  },
+  {
+    "path": "/new",
+    "width": 1440,
+    "tab": 4,
+    "errors": [],
+    "http": 200,
+    "data": {
+      "title": "Crie seu treinador e escolha seu clube · Pro Football Manager 3D",
+      "main": 1,
+      "skip": 1,
+      "canvas": 0,
+      "overflow": false,
+      "loading": "Pular para o conteúdo\nInício\nPRO FOOTBALL MANAGER 3D\nEntrar na conta\n\nUM NOVO CAPÍTULO\n\nNovo treinador\n\nO próximo clube vai conhecer o seu nome.\n\nQuer viver a carreira dentro de campo? Criar carreira de jogador.\n\nComece como convidado\nSua carreira fica neste aparelho\n1\nIdentidade\n2\nAparência\n3\nPerfil\n4\nClube\nMANAGER\n\nSEU TREINADOR\n\nTécnico\n\nBrasil · 38 anos\n\nMotivador\n\nPronto para um novo projeto.\n\nPASSO 1 DE 4 · Identidade\n\nSua história começa com você.\n\nComo a torcida vai chamar o novo treinad",
+      "h1": [
+        "Novo treinador"
+      ]
+    },
+    "capture": true
+  },
+  {
+    "path": "/carreira",
+    "width": 1440,
+    "tab": 3,
+    "errors": [],
+    "http": 200,
+    "data": {
+      "title": "Carreira do treinador · Pro Football Manager 3D",
+      "main": 1,
+      "skip": 1,
+      "canvas": 0,
+      "overflow": false,
+      "loading": "Pular para o conteúdo\n\nManager 3D\n\nCarreira\n\nCarreira\nCarreira do treinador\nBuscar área\nCtrl K\nPainel\nEQUIPE\nElenco\nTáticas\nTreino\nCOMPETIÇÃO\nLiga\nCopas\nEstatísticas\nNotícias\nResultados\nMERCADO\nMercado\nOlheiros\nCLUBE\nCentral do clube\nFinanças\nDiretoria\nCARREIRA\nCarreira do treinador\nSimular temporada\nConquistas\nPerfil\nMAIS RECURSOS\n\nSeu treinador\n\nSua próxima conquista começa aqui\nSua carreira é salva neste aparelho.\nSalvar na nuvem\n\n⚽\n\nNENHUMA CARREIRA ATIVA\n\nEscolha um clube para montar o elen",
+      "h1": [
+        "NENHUMA CARREIRA ATIVA"
+      ]
+    },
+    "capture": true
+  },
+  {
+    "path": "/board",
+    "width": 1440,
+    "tab": 4,
+    "errors": [],
+    "http": 200,
+    "data": {
+      "title": "Diretoria · Pro Football Manager 3D",
+      "main": 1,
+      "skip": 1,
+      "canvas": 0,
+      "overflow": false,
+      "loading": "Pular para o conteúdo\n\nManager 3D\n\nCarreira\n\nClube\nDiretoria\nBuscar área\nCtrl K\nPainel\nEQUIPE\nElenco\nTáticas\nTreino\nCOMPETIÇÃO\nLiga\nCopas\nEstatísticas\nNotícias\nResultados\nMERCADO\nMercado\nOlheiros\nCLUBE\nCentral do clube\nFinanças\nDiretoria\nCARREIRA\nCarreira do treinador\nSimular temporada\nConquistas\nPerfil\nMAIS RECURSOS\n\nSeu treinador\n\nSua próxima conquista começa aqui\nSua carreira é salva neste aparelho.\nSalvar na nuvem\n\n⚽\n\nNENHUMA CARREIRA ATIVA\n\nEscolha um clube para montar o elenco, definir a e",
+      "h1": [
+        "NENHUMA CARREIRA ATIVA"
+      ]
+    },
+    "capture": true
+  },
+  {
+    "path": "/multiplayer",
+    "width": 1440,
+    "tab": 2,
+    "errors": [],
+    "http": 200,
+    "data": {
+      "title": "Multiplayer · Pro Football Manager 3D",
+      "main": 1,
+      "skip": 1,
+      "canvas": 0,
+      "overflow": false,
+      "loading": "Pular para o conteúdo\nMultiplayer online\n\nCrie uma sala, mande o código e joguem a mesma partida ao vivo, cada um no seu aparelho.\n\n1×1 temporariamente indisponível\n\nUm jogador por equipe.\n\n2×2 em validação\n\nAinda indisponível.\n\nO login está indisponível. Você pode jogar uma partida rápida neste aparelho.\n\nJOGAR PARTIDA RÁPIDA\nVoltar ao painel\n\nUsamos só o essencial para salvar seu jogo. Quer ajudar a melhorar o desempenho com dados anônimos? Saiba mais\n\nAceitar\nSó o essencial",
+      "h1": [
+        "Multiplayer online"
+      ]
+    },
+    "capture": true
+  },
+  {
+    "path": "/tabelas/",
+    "width": 1440,
+    "tab": 1,
+    "errors": [],
+    "http": 200,
+    "data": {
+      "title": "Tabelas de 12 ligas: Brasileirão, Premier League, La Liga e mais | jogomanager",
+      "main": 1,
+      "skip": 1,
+      "canvas": 0,
+      "overflow": false,
+      "loading": "Pular para o conteúdo\n\nFUTEBOL REAL\n\nTabelas das principais ligas\n\nCada página traz a classificação da temporada atual, quem rende melhor em casa e fora, o melhor ataque, a defesa mais sólida, a forma das últimas cinco rodadas e os jogadores lesionados. Use essas informações para escolher o clube da sua carreira de técnico.\n\nBrasileirão Série A\nBrasil\nBrasileirão Série B\nBrasil\nPremier League\nInglaterra\nLa Liga\nEspanha\nSerie A\nItália\nBundesliga\nAlemanha\nLigue 1\nFrança\nLiga Portugal\nPortugal\nEred",
+      "h1": [
+        "Tabelas das principais ligas"
+      ]
+    },
+    "capture": true
+  },
+  {
+    "path": "/perfil",
+    "width": 1440,
+    "tab": 3,
+    "errors": [],
+    "http": 200,
+    "data": {
+      "title": "Perfil · Pro Football Manager 3D",
+      "main": 0,
+      "skip": 1,
+      "canvas": 0,
+      "overflow": false,
+      "loading": "Pular para o conteúdo\nPerfil vazio\n\nCrie um treinador para começar a somar jogos, títulos e conquistas.\n\nCRIAR TREINADOR\n\nUsamos só o essencial para salvar seu jogo. Quer ajudar a melhorar o desempenho com dados anônimos? Saiba mais\n\nAceitar\nSó o essencial",
+      "h1": [
+        "Perfil vazio"
+      ]
+    },
+    "capture": true
+  }
+]

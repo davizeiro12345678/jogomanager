@@ -2,7 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
-import { supabase } from "@/integrations/supabase/client";
+import * as supabaseClientModule from "@/integrations/supabase/client";
 import { useT } from "@/i18n/provider";
 import { useSignedIn } from "@/hooks/useCareer";
 import { sendChatMessage } from "@/lib/chat.functions";
@@ -112,16 +112,27 @@ export function ChatPanel({ next = "/chat" }: { next?: string }) {
   }, []);
 
   useEffect(() => {
-    if (!signedIn) return;
-    void supabase.auth.getSession().then(({ data }) => {
+    const client = Object.hasOwn(supabaseClientModule, "getConfiguredSupabaseClient")
+      ? supabaseClientModule.getConfiguredSupabaseClient()
+      : supabaseClientModule.supabase;
+    if (!signedIn || !client) return;
+    void client.auth.getSession().then(({ data }) => {
       const user = data.session?.user;
       if (user) setUserId(user.id);
     });
   }, [signedIn]);
 
   const loadMessages = useCallback(async () => {
+    const client = Object.hasOwn(supabaseClientModule, "getConfiguredSupabaseClient")
+      ? supabaseClientModule.getConfiguredSupabaseClient()
+      : supabaseClientModule.supabase;
+    if (!client) {
+      setLoadError(false);
+      setLoading(false);
+      return;
+    }
     try {
-      const { data, error } = await supabase
+      const { data, error } = await client
         .from("chat_messages")
         .select("id, user_id, display_name, body, hidden, created_at")
         .eq("hidden", false)
@@ -142,14 +153,21 @@ export function ChatPanel({ next = "/chat" }: { next?: string }) {
   }, []);
 
   useEffect(() => {
-    if (!signedIn) return;
+    const client = Object.hasOwn(supabaseClientModule, "getConfiguredSupabaseClient")
+      ? supabaseClientModule.getConfiguredSupabaseClient()
+      : supabaseClientModule.supabase;
+    if (!signedIn || !client) {
+      setLoading(false);
+      setConnectionStatus("disconnected");
+      return;
+    }
     let alive = true;
     setLoading(true);
     setLoadError(false);
     setConnectionStatus("connecting");
     void loadMessages();
 
-    const channel = supabase
+    const channel = client
       .channel("chat_messages_room")
       .on(
         "postgres_changes",
@@ -169,7 +187,7 @@ export function ChatPanel({ next = "/chat" }: { next?: string }) {
 
     return () => {
       alive = false;
-      void supabase.removeChannel(channel);
+      void client.removeChannel(channel);
     };
   }, [signedIn, refresh, loadMessages]);
 
@@ -208,7 +226,10 @@ export function ChatPanel({ next = "/chat" }: { next?: string }) {
   }, [draft, sending, loadMessages]);
 
   const deleteMessage = useCallback(async (id: string) => {
-    const { error } = await supabase.from("chat_messages").delete().eq("id", id);
+    const { error } = await supabaseClientModule.supabase
+      .from("chat_messages")
+      .delete()
+      .eq("id", id);
     if (error) {
       setFeedback({ kind: "error", message: "Não foi possível apagar a mensagem." });
       toast.error("Não foi possível apagar a mensagem.");

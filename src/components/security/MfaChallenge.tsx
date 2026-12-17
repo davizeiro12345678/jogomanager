@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { supabase } from "@/integrations/supabase/client";
+import { getConfiguredSupabaseClient, supabase } from "@/integrations/supabase/client";
 import { needsMfaChallenge } from "@/lib/mfa-session";
 
 type Factor = { id: string; factor_type: string; friendly_name?: string; status: string };
@@ -14,8 +14,13 @@ export function MfaChallenge({ onVerified }: { onVerified: () => void | Promise<
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("Carregando seus fatores de segurança…");
   useEffect(() => {
+    const client = getConfiguredSupabaseClient();
+    if (!client) {
+      setNotice("Não foi possível consultar seus fatores de segurança.");
+      return;
+    }
     let active = true;
-    void supabase.auth.mfa
+    void client.auth.mfa
       .listFactors()
       .then(({ data, error }) => {
         if (!active) return;

@@ -30,7 +30,7 @@ export class AthletePoseBlender {
         this.pose[joint] = Number.isFinite(target[joint]) ? target[joint] : 0;
       this.ready = true;
       this.clip = input.clip;
-      this.progress = input.progress;
+      this.progress = Number.isFinite(input.progress) ? input.progress : 0;
       this.elapsed = 1;
       return this.pose;
     }
@@ -42,7 +42,7 @@ export class AthletePoseBlender {
       this.duration = input.action ? 0.14 : 0.22;
       this.clip = input.clip;
     } else this.elapsed += Number.isFinite(dt) ? Math.max(0, Math.min(0.5, dt)) : 0;
-    this.progress = input.progress;
+    if (Number.isFinite(input.progress)) this.progress = input.progress;
     let weight = smooth(this.elapsed / this.duration);
     if (input.action && Math.abs(input.progress - footballContactAt(input.action)) < 0.075) {
       weight = 1;

@@ -5,6 +5,26 @@ import { getRouteApi } from "@tanstack/react-router";
 import { useState } from "react";
 const Route = getRouteApi("/.lovable/oauth/consent");
 
+function validateOAuthRedirectUrl(target: string | undefined): string | null {
+  if (!target) return null;
+  try {
+    const parsed = new URL(target);
+    if (parsed.username || parsed.password) return null;
+    if (parsed.protocol === "https:") return parsed.href;
+    if (
+      parsed.protocol === "http:" &&
+      (parsed.hostname === "localhost" ||
+        parsed.hostname === "127.0.0.1" ||
+        parsed.hostname === "[::1]")
+    ) {
+      return parsed.href;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 export function Consent() {
   const details = Route.useLoaderData();
   const { authorization_id } = Route.useSearch();
@@ -26,12 +46,17 @@ export function Consent() {
     }
     const result = data as { redirect_url?: string; redirect_to?: string } | null;
     const target = result?.redirect_url ?? result?.redirect_to;
-    if (!target) {
+    const safeTarget = validateOAuthRedirectUrl(target);
+    if (!safeTarget) {
       setBusy(false);
-      setError("O servidor de autorização não retornou um redirecionamento.");
+      setError(
+        target
+          ? "O servidor de autorização retornou um redirecionamento inválido."
+          : "O servidor de autorização não retornou um redirecionamento.",
+      );
       return;
     }
-    window.location.href = target;
+    window.location.href = safeTarget;
   }
 
   return (

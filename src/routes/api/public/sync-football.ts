@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { isApiFootballPhase } from "@/lib/apifootball-phases";
+import { constantTimeSecretMatch } from "@/lib/constant-time-secret";
 
 /**
  * Manual / scheduled importer trigger.
@@ -12,10 +13,17 @@ export const Route = createFileRoute("/api/public/sync-football")({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        const secret = process.env["FOOTBALL_SYNC_SECRET"] || process.env["LOVABLE_CRON_SECRET"];
+        const noStoreHeaders = { "cache-control": "no-store" };
+        const { getServerEnv } = await import("@/lib/cloudflare-env.server");
+        const secret =
+          getServerEnv("FOOTBALL_SYNC_SECRET", request) ||
+          getServerEnv("LOVABLE_CRON_SECRET", request);
         const provided = request.headers.get("x-sync-secret");
-        if (!secret || provided !== secret) {
-          return new Response("Unauthorized", { status: 401 });
+        if (!secret || !(await constantTimeSecretMatch(provided, secret))) {
+          return new Response("Unauthorized", {
+            status: 401,
+            headers: noStoreHeaders,
+          });
         }
         const url = new URL(request.url);
         const scope = url.searchParams.get("scope") ?? "clubs";
@@ -25,12 +33,15 @@ export const Route = createFileRoute("/api/public/sync-football")({
           const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
           const claim = await supabaseAdmin.rpc("claim_api_football_import_phase");
           if (claim.error)
-            return Response.json({ ok: false, error: "Job claim failed" }, { status: 500 });
+            return Response.json(
+              { ok: false, error: "Job claim failed" },
+              { status: 500, headers: noStoreHeaders },
+            );
           const lease = claim.data?.[0];
           if (!lease)
             return Response.json(
               { ok: true, scheduled: false, reason: "No queued API-Football phases" },
-              { headers: { "cache-control": "no-store" } },
+              { headers: noStoreHeaders },
             );
           const offset = lease.out_offset;
           const token = lease.out_token;
@@ -42,7 +53,10 @@ export const Route = createFileRoute("/api/public/sync-football")({
             typeof token !== "string" ||
             token.length < 1
           ) {
-            return Response.json({ ok: false, error: "Invalid import lease" }, { status: 409 });
+            return Response.json(
+              { ok: false, error: "Invalid import lease" },
+              { status: 409, headers: noStoreHeaders },
+            );
           }
           const { runApiFootballImport } = await import("@/lib/apifootball-import.server");
           // Phase values are constrained by the database CHECK constraint.
@@ -61,17 +75,20 @@ export const Route = createFileRoute("/api/public/sync-football")({
             p_error: result.ok ? null : (result.error ?? "Unknown import failure"),
           });
           if (finish.error || finish.data !== true) {
-            return Response.json({ ok: false, error: "Job completion conflict" }, { status: 409 });
+            return Response.json(
+              { ok: false, error: "Job completion conflict" },
+              { status: 409, headers: noStoreHeaders },
+            );
           }
           return Response.json(
             { ...result, scheduled: true },
-            { status: result.ok ? 200 : 503, headers: { "cache-control": "no-store" } },
+            { status: result.ok ? 200 : 503, headers: noStoreHeaders },
           );
         }
         if (scope === "apifootball") {
           const p = url.searchParams.get("phase");
           if (!isApiFootballPhase(p)) {
-            return new Response("Invalid phase", { status: 400 });
+            return new Response("Invalid phase", { status: 400, headers: noStoreHeaders });
           }
           const phase = p;
           const n = (k: string, d: number, max: number) => {
@@ -85,7 +102,10 @@ export const Route = createFileRoute("/api/public/sync-football")({
             limit: Math.max(1, n("limit", 60, 500)),
             budgetMs: Math.max(5_000, n("budgetMs", 50_000, 90_000)),
           });
-          return Response.json(r, { status: r.ok ? 200 : 500 });
+          return Response.json(r, {
+            status: r.ok ? 200 : 500,
+            headers: { "cache-control": "no-store" },
+          });
         }
         if (
           ![
@@ -100,7 +120,7 @@ export const Route = createFileRoute("/api/public/sync-football")({
             "premium-chain",
           ].includes(scope)
         ) {
-          return new Response("Invalid scope", { status: 400 });
+          return new Response("Invalid scope", { status: 400, headers: noStoreHeaders });
         }
         const phase = url.searchParams.get("phase");
         const phases = [
@@ -113,7 +133,7 @@ export const Route = createFileRoute("/api/public/sync-football")({
           "details",
         ] as const;
         if (scope === "premium-chain" && (!phase || !phases.some((item) => item === phase))) {
-          return new Response("Invalid premium phase", { status: 400 });
+          return new Response("Invalid premium phase", { status: 400, headers: noStoreHeaders });
         }
         const leagueId = url.searchParams.get("leagueId") ?? undefined;
         const season = url.searchParams.get("season") ?? undefined;
@@ -125,7 +145,7 @@ export const Route = createFileRoute("/api/public/sync-football")({
             !season ||
             !/^\d{4}(?:-\d{4})?$/.test(season))
         ) {
-          return new Response("Invalid league or season", { status: 400 });
+          return new Response("Invalid league or season", { status: 400, headers: noStoreHeaders });
         }
         const num = (k: string, d: number, min: number, max: number) => {
           const raw = url.searchParams.get(k);
@@ -137,7 +157,10 @@ export const Route = createFileRoute("/api/public/sync-football")({
         const concurrency = num("concurrency", 4, 1, 8);
         const budgetMs = num("budgetMs", 45_000, 5_000, 90_000);
         if (limit === null || offset === null || concurrency === null || budgetMs === null) {
-          return new Response("Invalid pagination or budget", { status: 400 });
+          return new Response("Invalid pagination or budget", {
+            status: 400,
+            headers: noStoreHeaders,
+          });
         }
 
         const { runSync } = await import("@/lib/football-sync.server");
@@ -152,7 +175,11 @@ export const Route = createFileRoute("/api/public/sync-football")({
           ...(scope === "premium-chain" ? { phase: phases.find((item) => item === phase) } : {}),
         });
 
-        return new Response(JSON.stringify(result), {
+        const body = result.ok
+          ? { ok: true, scope: result.scope, items: result.items, detail: result.detail }
+          : { ok: false, scope: result.scope, error: "Football sync failed" };
+
+        return new Response(JSON.stringify(body), {
           status: result.ok ? 200 : 500,
           headers: { "content-type": "application/json", "cache-control": "no-store" },
         });

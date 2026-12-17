@@ -14,6 +14,7 @@ import { protectThreeSourceTags } from "./scripts/r3f-source-compat.ts";
 import { rapierWasmAsset } from "./scripts/rapier-wasm-asset.ts";
 import { bundleModuleAudit } from "./scripts/bundle-module-audit.ts";
 import { postfxLookupAssets } from "./scripts/postfx-lookup-assets.ts";
+import { localStudioQaTextures } from "./scripts/local-studio-qa-textures.ts";
 import { modulePreloadPlan } from "./scripts/module-preload-plan.ts";
 import { compactShaderSource } from "./scripts/compact-shader-source.ts";
 import { resolveBuildCommit } from "./src/lib/release-identity.ts";
@@ -51,8 +52,10 @@ const buildCommit = resolveBuildCommit(process.env["PFM_BUILD_SHA"], gitCommit, 
 // while validating a future plugin version on Windows.
 const enableMcpRouteGenerator =
   process.platform !== "win32" || process.env["PFM_ENABLE_MCP_GENERATOR"] === "1";
-const verificationOutput =
-  process.env["PFM_ATHLETE_PHYSICS_VERIFY"] === "1"
+const stagingBuild = process.env["PFM_CLOUDFLARE_STAGING_BUILD"] === "1";
+const verificationOutput = stagingBuild
+  ? ".cloudflare/staging"
+  : process.env["PFM_ATHLETE_PHYSICS_VERIFY"] === "1"
     ? "verification/athlete-physics-2026-10-03/production"
     : process.env["PFM_REALISM_VERIFY"] === "1"
       ? "verification/realism-2026-10-02/production"
@@ -90,30 +93,43 @@ const projectConfig = defineConfig({
       // only declares nodeCompat and deployConfig. Keep the supported settings.
       ...{
         wrangler: {
-          name: "jogomanager-web",
-          compatibility_date: "2026-10-02",
-          workers_dev: true,
-          keep_vars: true,
-          observability: { enabled: true, redact_query_string: true },
-          // Keep Worker Previews isolated from the production D1 database.
-          previews: {
-            // This flag is scoped to isolated Workers Previews. The top-level
-            // production Worker never receives it by default.
-            vars: { PUBLIC_HTML_EDGE_CACHE_ENABLED: "1" },
-            d1_databases: [
-              {
-                binding: "SPORTS_DB",
-                database_name: "jogomanager-preview",
-                database_id: "63ba0032-507e-4efc-9f8f-54f4b1b00830",
-              },
-            ],
+          name: stagingBuild ? "jogomanager-web-staging" : "jogomanager-web",
+          compatibility_date: "2026-11-11",
+          workers_dev: !stagingBuild,
+          keep_vars: !stagingBuild,
+          ...(stagingBuild ? { preview_urls: false, routes: [] } : {}),
+          observability: {
+            enabled: true,
+            redact_query_string: true,
+            logs: { enabled: true, head_sampling_rate: 1, invocation_logs: true },
+            traces: { enabled: true, head_sampling_rate: 0.05 },
           },
+          // Keep Worker Previews isolated from the production D1 database.
+          ...(!stagingBuild
+            ? {
+                previews: {
+                  // This flag is scoped to isolated Workers Previews. The top-level
+                  // production Worker never receives it by default.
+                  vars: { PUBLIC_HTML_EDGE_CACHE_ENABLED: "1" },
+                  d1_databases: [
+                    {
+                      binding: "SPORTS_DB",
+                      database_name: "jogomanager-preview",
+                      database_id: "63ba0032-507e-4efc-9f8f-54f4b1b00830",
+                    },
+                  ],
+                },
+              }
+            : {}),
         },
       },
     },
   },
   vite: {
     define: { __JOGOMANAGER_BUILD_COMMIT__: JSON.stringify(buildCommit) },
+    // Native Workers bindings resolve only in the server runtime. The Node dev
+    // scanner must not pre-bundle them or restart hydration on demand.
+    optimizeDeps: { exclude: ["cloudflare:workers"] },
     build: {
       modulePreload: { resolveDependencies: preloadPlan.resolveDependencies },
       rolldownOptions: {
@@ -160,6 +176,10 @@ const projectConfig = defineConfig({
     // excludes server environments so SSR retains the official initialization.
     plugins: [
       ...(enableMcpRouteGenerator ? [mcpPlugin()] : []),
+      ...(process.env["NODE_ENV"] !== "production" &&
+      process.env["PFM_LOCAL_STUDIO_FIXTURES"] === "1"
+        ? [localStudioQaTextures()]
+        : []),
       imagetools(),
       compactShaderSource(),
       postfxLookupAssets(),

@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { snapshotMatch, WorkerMatchView } from "./live-match";
 import { buildTeamSetup } from "./quickMatch";
 import { MatchSim } from "./sim";
-import type { VisualBallState } from "./visual-ball";
+import { visualBallFromCanonical, type VisualBallState } from "./visual-ball";
 
 function fixture() {
   const home = buildTeamSetup("fla");
@@ -12,6 +12,81 @@ function fixture() {
 }
 
 describe("live visual-ball snapshots", () => {
+  it("starts a recovered canonical-only view at the current ball pose", () => {
+    const { home, away, sim } = fixture();
+    try {
+      const view = new WorkerMatchView(home, away);
+      sim.ball = { x: 38, z: -14, vx: -20, vz: 2, height: 2.6, holder: null };
+      const recovered = snapshotMatch(sim, 14);
+      view.apply(recovered);
+      expect(view.ball).toEqual(recovered.ball);
+      view.renderTick(0);
+      expect(view.ball).toEqual(recovered.ball);
+    } finally {
+      sim.dispose();
+    }
+  });
+
+  it.each([3, 4] as const)(
+    "places revision %i's ball and kickoff taker at the restart as soon as a goal arrives",
+    (contactPhysicsRevision) => {
+      const home = buildTeamSetup("fla");
+      const away = buildTeamSetup("pal");
+      const sim = new MatchSim(home, away, "visual-goal-restart", {
+        rulesRevision: 2,
+        contactPhysicsRevision,
+      });
+      try {
+        const view = new WorkerMatchView(home, away);
+        sim.ball = { x: 50, z: 2, vx: 19, vz: 0, height: 1.5, holder: null };
+        view.apply(snapshotMatch(sim, 1, visualBallFromCanonical(sim.physicsBallState())));
+        view.renderTick(performance.now() + 300);
+        const visualPose = view.visualBall;
+
+        sim.scoreGoal("home", null, 40, 2);
+        // The event stream can arrive separately from ball and score updates.
+        const restart = snapshotMatch(
+          sim,
+          2,
+          visualBallFromCanonical(sim.physicsBallState()),
+          false,
+        );
+        const taker = restart.players.find((player) => player.id === restart.ball.holder)!;
+        view.apply(restart);
+        view.renderTick(0);
+
+        expect(view.ball).toEqual(restart.ball);
+        expect(view.visualBall).toBe(visualPose);
+        expect(view.visualBall).toEqual(restart.visualBall);
+        expect(view.players.find((player) => player.id === taker.id)).toMatchObject({
+          x: taker.x,
+          z: taker.z,
+        });
+      } finally {
+        sim.dispose();
+      }
+    },
+  );
+
+  it("recognizes a halftime kickoff without a change in the score", () => {
+    const { home, away, sim } = fixture();
+    try {
+      const view = new WorkerMatchView(home, away);
+      sim.phase = "half";
+      sim.ball = { x: -31, z: 7, vx: 0, vz: 0, height: 0.12, holder: null };
+      view.apply(snapshotMatch(sim, 1));
+      view.renderTick(performance.now() + 300);
+      sim.step(1 / 30);
+      expect(sim.phase).toBe("second");
+      const restart = snapshotMatch(sim, 2);
+      view.apply(restart);
+      view.renderTick(0);
+      expect(view.ball).toEqual(restart.ball);
+    } finally {
+      sim.dispose();
+    }
+  });
+
   it("serializes an optional visual pose without mutating the canonical match ball", () => {
     const { sim } = fixture();
     const canonicalBefore = { ...sim.ball };
@@ -139,5 +214,101 @@ describe("live visual-ball snapshots", () => {
     view.renderTick(performance.now() + 300);
     expect(view.visualBall).toMatchObject({ x: 4, z: -2, height: 0.75, vx: 6, vy: 1.2, spin: 2.5 });
     expect(view.visualBall?.vz).toBeCloseTo(0.4, 8);
+  });
+});
+
+it("ignores a non-finite render clock and resumes with finite poses", () => {
+  const { home, away, sim } = fixture();
+  const view = new WorkerMatchView(home, away);
+  try {
+    view.apply(snapshotMatch(sim, 1));
+    view.renderTick(performance.now() + 300);
+    const before = view.players.map((p) => [p.x, p.z]);
+    const ball = { ...view.ball };
+    view.renderTick(NaN);
+    expect(view.players.map((p) => [p.x, p.z])).toEqual(before);
+    expect(view.ball).toEqual(ball);
+    view.renderTick(performance.now() + 300);
+    expect(view.players.map((p) => [p.x, p.z])).toEqual(before);
+  } finally {
+    sim.dispose();
+  }
+});
+
+describe("set-piece presentation cut", () => {
+  it.each(["corner", "goalKick", "directFK", "indirectFK", "throwIn", "penalty"] as const)(
+    "presents %s at its staged placement, not halfway across the old field pose",
+    (kind) => {
+      const home = buildTeamSetup("fla");
+      const away = buildTeamSetup("pal");
+      const sim = new MatchSim(home, away, "visual-set-piece", { rulesRevision: 2 });
+      try {
+        const view = new WorkerMatchView(home, away);
+        const source = { x: 18, z: -12, vx: 7, vz: 2, height: 0.9, holder: null };
+        sim.ball = { ...source };
+        if (kind === "goalKick") {
+          const goalkeeper = sim.players.find((p) => p.side === "home" && p.pos === "GK")!;
+          goalkeeper.x = -38;
+          goalkeeper.z = 6;
+        }
+        view.apply(snapshotMatch(sim, 1, visualBallFromCanonical(sim.physicsBallState()), false));
+        view.renderTick(performance.now() + 300);
+
+        if (kind === "corner") sim.setupCorner("home");
+        else if (kind === "goalKick") sim.scheduleRestart("home");
+        else if (kind === "directFK") sim.setupDirectFK("home", 34, -9);
+        else if (kind === "penalty") sim.setupPenalty("home");
+        else {
+          sim.ball.height = 0.12;
+          if (kind === "throwIn") sim.ball.z = 33;
+          sim.restartFor("home", kind);
+        }
+        const next = snapshotMatch(sim, 2, visualBallFromCanonical(sim.physicsBallState()), false);
+        expect(next.events).toBeUndefined();
+
+        view.apply(next);
+        view.renderTick(0);
+        expect(view.restartCameraCut).toBe(1);
+        expect(view.ball).toEqual(next.ball);
+        expect(view.visualBall).toEqual(next.visualBall);
+        next.players.forEach(({ x, z }, index) => {
+          expect(view.players[index]!.x).toBeCloseTo(x, 10);
+          expect(view.players[index]!.z).toBeCloseTo(z, 10);
+        });
+
+        // The same ground pose is a held set piece, not another relocation.
+        view.apply({ ...next, seq: 3 });
+        expect(view.restartCameraCut).toBe(1);
+        const play = snapshotMatch(sim, 4, undefined, false);
+        play.ball.x += 2;
+        play.ball.vx = 22;
+        play.players[1]!.x += 1;
+        view.apply(play);
+        view.renderTick(0);
+        expect(view.restartCameraCut).toBe(1);
+        expect(view.ball.x).toBe(next.ball.x);
+        expect(view.players[1]!.x).toBe(next.players[1]!.x);
+        view.renderTick(performance.now() + 300);
+        expect(view.ball.x).toBe(play.ball.x);
+        expect(view.players[1]!.x).toBe(play.players[1]!.x);
+      } finally {
+        sim.dispose();
+      }
+    },
+  );
+
+  it("does not treat live keeper collection as a goal-kick cut", () => {
+    const home = buildTeamSetup("fla");
+    const away = buildTeamSetup("pal");
+    const sim = new MatchSim(home, away, "collector", { rulesRevision: 2 });
+    try {
+      const view = new WorkerMatchView(home, away);
+      view.apply(snapshotMatch(sim, 1, undefined, false));
+      sim.scheduleRestart("home", "keeperControl");
+      view.apply(snapshotMatch(sim, 2, undefined, false));
+      expect(view.restartCameraCut).toBe(0);
+    } finally {
+      sim.dispose();
+    }
   });
 });

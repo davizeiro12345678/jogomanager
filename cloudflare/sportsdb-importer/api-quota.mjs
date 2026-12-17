@@ -6,6 +6,26 @@ export const SPORTSDB_API_LIMITS = Object.freeze({
 const MINUTE_MS = 60_000;
 const DAY_MS = 24 * 60 * MINUTE_MS;
 
+/**
+ * Preserve provider credential cooldown even if an unrelated D1 failure
+ * overwrites the separate __paused__ row. The request ledger is the source
+ * of truth for recent upstream 401/403 responses.
+ */
+export async function readSportsDbCredentialCooldown(db, now = Date.now()) {
+  const windowMs = 60 * MINUTE_MS;
+  const row = await db
+    .prepare(
+      "SELECT requested_at_ms FROM sportsdb_api_request_log " +
+        "WHERE requested_at_ms > ? AND response_status IN (401, 403) " +
+        "ORDER BY requested_at_ms DESC LIMIT 1",
+    )
+    .bind(now - windowMs)
+    .first();
+  const lastRejected = Number(row?.requested_at_ms);
+  if (!Number.isFinite(lastRejected) || lastRejected <= 0) return null;
+  const retryAt = lastRejected + windowMs;
+  return retryAt > now ? { retryAt } : null;
+}
 /** Reserve the next provider request atomically in D1 before calling TheSportsDB. */
 export async function reserveSportsDbApiRequest(db, now = Date.now()) {
   const insert = await db

@@ -495,6 +495,7 @@ function addSkinning(
   const otherIndex = band ? indexOf[band[0]] : boneIndex;
   const positions = geometry.getAttribute("position");
   const openingLeg = geometry.getAttribute("openingLeg");
+  const fingerOwner = geometry.getAttribute("fingerOwner");
   const count = positions.count;
   const skinIndex = new Uint16Array(count * 4);
   const skinWeight = new Float32Array(count * 4);
@@ -596,8 +597,18 @@ function addSkinning(
     if (part === "spine") {
       // One continuous shirt spans the lumbar and chest bones. Its upper
       // rows must follow the chest, including arm raises and torso twists.
+      const y = positions.getY(i);
+      // The tucked hem follows the same hips as the shorts waistband. Blend
+      // back to the lumbar motion above the waist so a kick can still bend
+      // the shirt without lifting the tucked fabric through the waistband.
+      const hemBlendEnd = p.spineLen * 0.28;
+      if (!ctx.trousers && y < hemBlendEnd) {
+        const lumbarWeight = (1 - weight) * THREE.MathUtils.smoothstep(y, 0, hemBlendEnd);
+        skinWeight[slot] = lumbarWeight;
+        skinWeight[slot + 1] = 1 - lumbarWeight;
+      }
       const chestBlend = THREE.MathUtils.smoothstep(
-        positions.getY(i),
+        y,
         p.spineLen * 0.6,
         p.spineLen + p.chestLen * 0.2,
       );
@@ -607,7 +618,7 @@ function addSkinning(
       skinWeight[i * 4 + 2] = chestBlend;
       const shoulderBlend =
         THREE.MathUtils.smoothstep(
-          positions.getY(i),
+          y,
           p.spineLen + p.chestLen * 0.3,
           p.spineLen + p.chestLen * 0.8,
         ) *
@@ -667,13 +678,7 @@ function addSkinning(
     }
     if (part === "handDetailL" || part === "handDetailR") {
       const side = part === "handDetailL" ? "L" : "R";
-      const finger = Math.max(
-        0,
-        Math.min(
-          3,
-          Math.round(((side === "L" ? 1 : -1) * positions.getX(i)) / (ctx.handR * 0.36) + 1.5),
-        ),
-      ) as 0 | 1 | 2 | 3;
+      const finger = fingerOwner.getX(i) as 0 | 1 | 2 | 3;
       const knuckleY = -ctx.handR * 1.29;
       const tipY = knuckleY - ctx.handR * (0.25 + FINGER_LENGTHS[finger] * 0.32);
       const tipWeight =
@@ -702,6 +707,7 @@ function addSkinning(
   // Authoring metadata is consumed above. Every sibling surface must expose
   // the same attribute layout before the material/LOD geometry merge.
   geometry.deleteAttribute("waistBand");
+  geometry.deleteAttribute("fingerOwner");
 }
 
 /**

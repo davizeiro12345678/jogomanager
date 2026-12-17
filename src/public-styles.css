@@ -1,6 +1,11 @@
 @import "tailwindcss" source(none);
 @import "./public-style-sources.css";
 @import "./design-system.css";
+@source "./components/ArticleShell.tsx";
+@source "./components/PublicLinks.tsx";
+@source "./components/StickyPlayCta.tsx";
+@source "./components/privacy/ConsentCenter.tsx";
+@source "./components/privacy/FirebasePushControl.tsx";
 @source "./pages/guias.tsx";
 @source "./pages/guia-de-scouting.tsx";
 @source "./pages/melhores-formacoes.tsx";
@@ -21,6 +26,9 @@
 @source "./pages/sobre.tsx";
 @source "./pages/criador.tsx";
 @source "./components/creator/CreatorStory.tsx";
+@source "./components/creator/CreatorDetails.tsx";
+@source "./components/support/SupportTicketForm.tsx";
+@source "./components/support/ModerationReviewCenter.tsx";
 
 /* Long guides retain searchable, accessible content while the browser skips
    layout/paint of sections outside the viewport. Unsupported browsers render

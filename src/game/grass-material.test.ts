@@ -23,6 +23,24 @@ describe("createGrassBladeMaterial", () => {
       material.dispose();
     }
   });
+
+  it.each([true, false])("uses darker, smoother grass when wet (WebGL2=%s)", (webgl2) => {
+    const dry = createGrassBladeMaterial("#46824b", { webgl2 }).material;
+    const rain = createGrassBladeMaterial("#46824b", { webgl2, wet: 0.85 }).material;
+    const invalid = createGrassBladeMaterial("#46824b", { webgl2, wet: NaN }).material;
+    try {
+      expect(rain.color.g).toBeLessThan(dry.color.g);
+      expect(rain.roughness).toBeLessThan(dry.roughness);
+      expect(rain.roughness).toBeGreaterThan(0.7);
+      expect(rain.transparent).toBe(false);
+      expect(invalid.color.equals(dry.color)).toBe(true);
+      expect(invalid.roughness).toBe(dry.roughness);
+    } finally {
+      dry.dispose();
+      rain.dispose();
+      invalid.dispose();
+    }
+  });
 });
 
 it("rejects grass contacts outside the influence radius before normalization", () => {

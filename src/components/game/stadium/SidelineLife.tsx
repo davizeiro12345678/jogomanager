@@ -117,7 +117,7 @@ export const SidelineLife = memo(function SidelineLife({
   goalPulse: React.MutableRefObject<number>;
   fixtureKey?: string;
 }) {
-  const photographers = useMemo(() => {
+  const figures = useMemo(() => {
     const geos: THREE.BufferGeometry[] = [];
     for (const side of [-1, 1]) {
       for (const z of [-4.2, 0, 4.2]) {
@@ -130,11 +130,6 @@ export const SidelineLife = memo(function SidelineLife({
         });
       }
     }
-    return mergeFigures(geos);
-  }, []);
-
-  const ballBoys = useMemo(() => {
-    const geos: THREE.BufferGeometry[] = [];
     const spots: [number, number, number][] = [
       [FIELD_X + 2.6, FIELD_Z * 0.55, -Math.PI / 2],
       [-(FIELD_X + 2.6), -FIELD_Z * 0.55, Math.PI / 2],
@@ -146,11 +141,6 @@ export const SidelineLife = memo(function SidelineLife({
     for (const [x, z, ry] of spots) {
       pushFigure(geos, x, z, ry, { h: 1.35, torso: "#f2c20d", legs: "#23262b" });
     }
-    return mergeFigures(geos);
-  }, []);
-
-  const stewards = useMemo(() => {
-    const geos: THREE.BufferGeometry[] = [];
     // anel de seguranças entre o gramado e a arquibancada
     for (let i = 0; i < 6; i++) {
       const t = -0.8 + (i / 5) * 1.6;
@@ -179,19 +169,16 @@ export const SidelineLife = memo(function SidelineLife({
 
   const board = useMemo(() => subBoardTexture(), []);
   const cloth = useMemo(() => skinMaterial(), []);
-  useEffect(
-    () => () => {
-      photographers.dispose();
-      ballBoys.dispose();
-      stewards.dispose();
+  const flashes = useRef<THREE.InstancedMesh>(null);
+  useEffect(() => {
+    const flashMesh = flashes.current;
+    return () => {
+      figures.dispose();
       board.dispose();
       cloth.dispose();
-    },
-    [photographers, ballBoys, stewards, board, cloth],
-  );
-
-  // ---- flashes: 6 fotógrafos, cada um com ciclo próprio; no gol, rajada
-  const flashes = useRef<THREE.InstancedMesh>(null);
+      flashMesh?.dispose();
+    };
+  }, [figures, board, cloth]);
   const flashState = useMemo(
     () =>
       Array.from({ length: 6 }, (_, i) => {
@@ -228,9 +215,7 @@ export const SidelineLife = memo(function SidelineLife({
 
   return (
     <group ref={censusRef("props")} name="sideline-life">
-      <mesh geometry={photographers} material={cloth} />
-      <mesh geometry={ballBoys} material={cloth} />
-      <mesh geometry={stewards} material={cloth} />
+      <mesh geometry={figures} material={cloth} />
       {/* placa de substituição na mão do 4º árbitro */}
       <mesh position={[2.2, 1.75, FIELD_Z + 2.85]} rotation={[0, Math.PI, 0]}>
         <planeGeometry args={[0.52, 0.65]} />

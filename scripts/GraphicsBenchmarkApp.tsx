@@ -156,8 +156,17 @@ export function Benchmark() {
   }, [controller, manual, mode, sample]);
   const selectedCamera = CAMERA_OPTIONS.find((option) => option.id === mode)!;
   return (
-    <main>
-      <div style={{ display: "flex", gap: 16, alignItems: "center", padding: 12 }}>
+    <main style={{ minWidth: 0, maxWidth: "100%" }}>
+      <div
+        style={{
+          display: "flex",
+          flexWrap: "wrap",
+          gap: 16,
+          alignItems: "center",
+          padding: 12,
+          minWidth: 0,
+        }}
+      >
         <strong>
           {benchmark.quality.toUpperCase()} • {benchmark.fixture.label} • {benchmark.label} • seed{" "}
           {benchmark.seed}
@@ -184,7 +193,13 @@ export function Benchmark() {
         </button>
         <span>Worker: {String(controller?.isWorker ?? false)}</span>
       </div>
-      <div style={{ width: benchmark.viewport.width, height: benchmark.viewport.height }}>
+      <div
+        style={{
+          width: benchmark.viewport.width,
+          maxWidth: "100%",
+          height: benchmark.viewport.height,
+        }}
+      >
         {controller && (
           <Stadium3D
             key={run}
@@ -195,7 +210,16 @@ export function Benchmark() {
           />
         )}
       </div>
-      <pre id="metrics" style={{ padding: 16 }}>
+      <pre
+        id="metrics"
+        style={{
+          padding: 16,
+          whiteSpace: "pre-wrap",
+          overflowWrap: "anywhere",
+          maxWidth: "100%",
+          boxSizing: "border-box",
+        }}
+      >
         {JSON.stringify(sample, null, 2)}
       </pre>
     </main>

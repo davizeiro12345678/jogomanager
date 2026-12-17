@@ -1,7 +1,9 @@
 import { buildTurfDetail } from "./turf-detail";
 import { loadGameWasm, WASM_CAPABILITY } from "./wasm/runtime";
 
-self.onmessage = async ({ data }: MessageEvent<{ size: number; seed: number }>) => {
+self.onmessage = async (event: MessageEvent<{ size: number; seed: number }>) => {
+  if (!event.isTrusted || (event.origin && event.origin !== self.location.origin)) return;
+  const { data } = event;
   let bytes: Uint8Array;
   let backend = "typescript";
   try {

@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 import { crowdBackdropRing } from "./crowd-backdrop-geometry";
 
 it.each([3, 5])(
-  "preserves four raked panels, UV density and eight triangles in one %s-ring surface",
+  "preserves four raked panels, a non-repeating atlas and eight triangles in one %s-ring surface",
   (rings) => {
     const geometry = crowdBackdropRing(rings);
     try {
@@ -17,8 +17,8 @@ it.each([3, 5])(
       expect(bounds.max.z).toBeCloseTo(40.5 + rings * 1.5, 5);
       expect(bounds.min.z).toBeCloseTo(-bounds.max.z, 5);
       const uv = geometry.getAttribute("uv");
-      expect(Math.max(...Array.from({ length: 8 }, (_, i) => uv.getX(i)))).toBe(4);
-      expect(Math.max(...Array.from({ length: 8 }, (_, i) => uv.getX(i + 8)))).toBe(3);
+      expect(Math.max(...Array.from({ length: 8 }, (_, i) => uv.getX(i)))).toBe(1);
+      expect(Math.max(...Array.from({ length: 8 }, (_, i) => uv.getX(i + 8)))).toBe(1);
     } finally {
       geometry.dispose();
     }

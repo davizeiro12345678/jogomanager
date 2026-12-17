@@ -44,3 +44,11 @@ it("uses a cooler reflected ground fill in snow without adding light sources", (
     expect(snow.fogFar).toBeLessThan(rain.fogFar);
   }
 });
+
+it("keeps daylight IBL restrained and preserves diffuse shadow fill", () => {
+  const day = matchLighting("dia", "seco", false);
+  expect(day.environmentKey).toBeLessThanOrEqual(1.65);
+  expect(day.fillIntensity).toBeGreaterThanOrEqual(0.43);
+  expect(day.groundColor).not.toBe("#102c1d");
+  expect(day.keyIntensity).toBeGreaterThan(day.fillIntensity);
+});

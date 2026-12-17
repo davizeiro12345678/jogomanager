@@ -203,11 +203,10 @@ export function OfficialRig({
         if (mesh.name === "official-near") mesh.visible = near;
       });
     }
-    const cast = quality === "alta" && cameraDistance < 34;
-    if (cast !== data.cast) {
-      data.cast = cast;
+    if (data.cast) {
+      data.cast = false;
       data.meshes.forEach((mesh) => {
-        mesh.castShadow = cast;
+        mesh.castShadow = false;
       });
     }
   });

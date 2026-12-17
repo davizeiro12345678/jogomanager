@@ -4,11 +4,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import os from "node:os";
-import { getCodspeedRunnerMode } from "@codspeed/core";
-import { withCodSpeed } from "@codspeed/tinybench-plugin";
 import { Bench } from "tinybench";
-
-assert.equal(getCodspeedRunnerMode(), "walltime", "Run through the CodSpeed Walltime instrument");
 
 const workloads = {
   match: ["registerMatchBenchmarks", 8],
@@ -48,9 +44,11 @@ function burnCpu(milliseconds) {
 async function measureSuite(directory, label, file, output) {
   assert.ok(Object.hasOwn(workloads, file), `Unknown benchmark suite: ${file}`);
   const [register, expectedCount] = workloads[file];
-  const bench = withCodSpeed(
-    new Bench({ time: measurementTimeMs, warmupTime: warmupTimeMs, iterations: minimumSamples }),
-  );
+  const bench = new Bench({
+    time: measurementTimeMs,
+    warmupTime: warmupTimeMs,
+    iterations: minimumSamples,
+  });
   const namespaced = {
     add(name, fn, options) {
       bench.add(label + "/" + name, fn, options);
@@ -65,12 +63,12 @@ async function measureSuite(directory, label, file, output) {
   const rows = bench.tasks.map(({ name, result }) => {
     assert.ok(result && !result.error && !result.aborted, name);
     assert.ok(Number.isFinite(result.latency.p50) && result.latency.p50 > 0, name);
-    assert.ok(result.latency.samples.length >= minimumSamples, `Too few samples for ${name}`);
+    assert.ok(result.latency.samplesCount >= minimumSamples, `Too few samples for ${name}`);
     return {
       name: name.slice(label.length + 1),
       medianMs: result.latency.p50,
       p99Ms: result.latency.p99,
-      samples: result.latency.samples.length,
+      samples: result.latency.samplesCount,
     };
   });
   await writeFile(output, JSON.stringify(rows));
@@ -130,7 +128,7 @@ const commit = (cwd) =>
   execFileSync("git", ["rev-parse", "HEAD"], { cwd, encoding: "utf8" }).trim();
 const report = {
   protocol:
-    "CodSpeed Walltime, ABBA, one runner, same Node and shared node_modules, fresh process per suite, mirrored suite order, equalised burn and warm-up per slot",
+    "Standalone Walltime, ABBA, one runner, same Node and shared node_modules, fresh process per suite, mirrored suite order, equalised burn and warm-up per slot",
   minimumSamples,
   measurement: {
     timeMs: measurementTimeMs,

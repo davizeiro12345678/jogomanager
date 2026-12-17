@@ -1,0 +1,194 @@
+[
+  {
+    "name": "setup",
+    "path": "/pre-jogo",
+    "errors": [],
+    "badResponses": [],
+    "console": [],
+    "initial": {
+      "url": "/pre-jogo",
+      "buttons": [
+        {
+          "label": "Abrir todas as áreas",
+          "disabled": false
+        },
+        {
+          "label": "Buscar área\nCtrl K",
+          "disabled": false
+        },
+        {
+          "label": "Atalhos de teclado",
+          "disabled": false
+        },
+        {
+          "label": "Leitura e acessibilidade",
+          "disabled": false
+        },
+        {
+          "label": "Abrir tutorial da carreira",
+          "disabled": true
+        },
+        {
+          "label": "Preferências e conta",
+          "disabled": false
+        },
+        {
+          "label": "Menu",
+          "disabled": false
+        }
+      ],
+      "canvas": 0,
+      "body": "Pular para o conteúdo\nPular para o conteúdo\n\nManager 3D\n\nCarreira\n\nCarreira\nManager 3D\nBuscar área\nCtrl K\nPainel\nEQUIPE\nElenco\nTáticas\nTreino\nCOMPETIÇÃO\nLiga\nCopas\nEstatísticas\nNotícias\nResultados\nMERCADO\nMercado\nOlheiros\nCLUBE\nCentral do clube\nFinanças\nDiretoria\nCARREIRA\nCarreira do treinador\nSimular temporada\nConquistas\nPerfil\nMAIS RECURSOS\n\nSeu treinador\n\nSua próxima conquista começa aqui\nSua carreira é salva neste aparelho.\nSalvar na nuvem\n\n⚽\n\nNENHUMA CARREIRA ATIVA\n\nCrie uma carreira para ver o pré-jogo.\n\nCOMEÇAR CARREIRA\nJogue uma partida rápida sem salvar"
+    },
+    "final": {
+      "url": "/pre-jogo",
+      "canvas": 0,
+      "main": 1,
+      "h1": [
+        "NENHUMA CARREIRA ATIVA"
+      ],
+      "buttons": [
+        "Abrir todas as áreas",
+        "Buscar área\nCtrl K",
+        "Atalhos de teclado",
+        "Leitura e acessibilidade",
+        "Abrir tutorial da carreira",
+        "Preferências e conta",
+        "Menu"
+      ],
+      "body": "Pular para o conteúdo\nPular para o conteúdo\n\nManager 3D\n\nCarreira\n\nCarreira\nManager 3D\nBuscar área\nCtrl K\nPainel\nEQUIPE\nElenco\nTáticas\nTreino\nCOMPETIÇÃO\nLiga\nCopas\nEstatísticas\nNotícias\nResultados\nMERCADO\nMercado\nOlheiros\nCLUBE\nCentral do clube\nFinanças\nDiretoria\nCARREIRA\nCarreira do treinador\nSimular temporada\nConquistas\nPerfil\nMAIS RECURSOS\n\nSeu treinador\n\nSua próxima conquista começa aqui\nSua carreira é salva neste aparelho.\nSalvar na nuvem\n\n⚽\n\nNENHUMA CARREIRA ATIVA\n\nCrie uma carreira para ver o pré-jogo.\n\nCOMEÇAR CARREIRA\nJogue uma partida rápida sem salvar",
+      "webgl": null
+    }
+  },
+  {
+    "name": "multiplayer",
+    "path": "/multiplayer",
+    "errors": [],
+    "badResponses": [],
+    "console": [],
+    "initial": {
+      "url": "/multiplayer",
+      "buttons": [],
+      "canvas": 0,
+      "body": "Pular para o conteúdo\nMultiplayer 1x1\n\nCrie uma sala, mande o código e joguem a mesma partida ao vivo, cada um no seu aparelho.\n\nO multiplayer precisa de uma conta para identificar os dois jogadores.\n\nENTRAR OU CRIAR CONTA\nVoltar ao painel"
+    },
+    "final": {
+      "url": "/multiplayer",
+      "canvas": 0,
+      "main": 1,
+      "h1": [
+        "Multiplayer 1x1"
+      ],
+      "buttons": [],
+      "body": "Pular para o conteúdo\nMultiplayer 1x1\n\nCrie uma sala, mande o código e joguem a mesma partida ao vivo, cada um no seu aparelho.\n\nO multiplayer precisa de uma conta para identificar os dois jogadores.\n\nENTRAR OU CRIAR CONTA\nVoltar ao painel",
+      "webgl": null
+    }
+  },
+  {
+    "name": "dashboard",
+    "path": "/dashboard",
+    "errors": [],
+    "badResponses": [],
+    "console": [],
+    "initial": {
+      "url": "/dashboard",
+      "buttons": [
+        {
+          "label": "Abrir todas as áreas",
+          "disabled": false
+        },
+        {
+          "label": "Buscar área\nCtrl K",
+          "disabled": false
+        },
+        {
+          "label": "Atalhos de teclado",
+          "disabled": false
+        },
+        {
+          "label": "Leitura e acessibilidade",
+          "disabled": false
+        },
+        {
+          "label": "Abrir tutorial da carreira",
+          "disabled": true
+        },
+        {
+          "label": "Preferências e conta",
+          "disabled": false
+        },
+        {
+          "label": "Menu",
+          "disabled": false
+        }
+      ],
+      "canvas": 0,
+      "body": "Pular para o conteúdo\nPular para o conteúdo\n\nManager 3D\n\nCarreira\n\nClube\nPainel\nBuscar área\nCtrl K\nPainel\nEQUIPE\nElenco\nTáticas\nTreino\nCOMPETIÇÃO\nLiga\nCopas\nEstatísticas\nNotícias\nResultados\nMERCADO\nMercado\nOlheiros\nCLUBE\nCentral do clube\nFinanças\nDiretoria\nCARREIRA\nCarreira do treinador\nSimular temporada\nConquistas\nPerfil\nMAIS RECURSOS\n\nSeu treinador\n\nSua próxima conquista começa aqui\nSua carreira é salva neste aparelho.\nSalvar na nuvem\n\n⚽\n\nNENHUMA CARREIRA ATIVA\n\nEscolha um clube, monte o elenco e comande a temporada inteira em 3D.\n\nCOMEÇAR CARREIRA\nJogue uma partida rápida sem salvar"
+    },
+    "final": {
+      "url": "/dashboard",
+      "canvas": 0,
+      "main": 1,
+      "h1": [
+        "NENHUMA CARREIRA ATIVA"
+      ],
+      "buttons": [
+        "Abrir todas as áreas",
+        "Buscar área\nCtrl K",
+        "Atalhos de teclado",
+        "Leitura e acessibilidade",
+        "Abrir tutorial da carreira",
+        "Preferências e conta",
+        "Menu"
+      ],
+      "body": "Pular para o conteúdo\nPular para o conteúdo\n\nManager 3D\n\nCarreira\n\nClube\nPainel\nBuscar área\nCtrl K\nPainel\nEQUIPE\nElenco\nTáticas\nTreino\nCOMPETIÇÃO\nLiga\nCopas\nEstatísticas\nNotícias\nResultados\nMERCADO\nMercado\nOlheiros\nCLUBE\nCentral do clube\nFinanças\nDiretoria\nCARREIRA\nCarreira do treinador\nSimular temporada\nConquistas\nPerfil\nMAIS RECURSOS\n\nSeu treinador\n\nSua próxima conquista começa aqui\nSua carreira é salva neste aparelho.\nSalvar na nuvem\n\n⚽\n\nNENHUMA CARREIRA ATIVA\n\nEscolha um clube, monte o elenco e comande a temporada inteira em 3D.\n\nCOMEÇAR CARREIRA\nJogue uma partida rápida sem salvar",
+      "webgl": null
+    }
+  },
+  {
+    "name": "quick",
+    "path": "/partida-rapida",
+    "errors": [],
+    "badResponses": [],
+    "console": [],
+    "initial": {
+      "url": "/partida-rapida",
+      "buttons": [
+        {
+          "label": "Leitura e acessibilidade",
+          "disabled": false
+        },
+        {
+          "label": "FÁCIL",
+          "disabled": false
+        },
+        {
+          "label": "NORMAL",
+          "disabled": false
+        },
+        {
+          "label": "DIFÍCIL",
+          "disabled": false
+        },
+        {
+          "label": "SORTEAR CONFRONTO",
+          "disabled": false
+        },
+        {
+          "label": "JOGAR",
+          "disabled": false
+        }
+      ],
+      "canvas": 0,
+      "body": "Pular para o conteúdo\nPARTIDA RÁPIDA\nLeitura e acessibilidade\n\nEscolha seu time e o adversário. O computador comanda o outro lado. Sua carreira não é afetada.\n\nLiga\nBrasileirão Série A\nBrasileirão Série B\nBrasileirão Série C\nCampeonato Acreano\nCampeonato Amapaense\nCampeonato Brasiliense\nCampeonato Baiano\nCampeonato Capixaba\nCampeonato Mato-Grossense\nCampeonato Paraibano\nCampeonato Paraense\nCampeonato Paranaense\nCampeonato Piauiense\nCampeonato Sergipano\nCampeonato Roraimense\nCampeonato Sul-Mato-Grossense\nCampeonato Tocantinense\nBrasileirão Série D · Grupo A1\nBrasileirão Série D · Grupo A2\nBrasileirão Série D · Grupo A3\nBrasileirão Série D · Grupo A4\nBrasileirão Série D · Grupo A5\nBrasileirão Série D · Grupo A6\nBrasileirão Série D · Grupo A7\nBrasileirão Série D · Grupo A8\nBrasileirão Série D · Grupo A9\nBrasileirão Série D · Grupo A10\nBrasileirão Série D · Grupo A11\nBrasileirão Série D · Grupo A12\nBrasileirão Série D · Grupo A13\nBrasileirão Série D · Grupo A14\nBrasileirão Série D · Grupo A15\nBrasileirão Série D · Grupo A16\nBetway Premiership\nKategoria Superiore\nBundesliga\n2. Bundesliga\n"
+    },
+    "clicked": "JOGAR",
+    "mid": {
+      "url": "/partida-rapida",
+      "canvas": 1,
+      "body": "Pular para o conteúdo\n\nPartida rápida: Athletico Paranaense x Atlético Mineiro\nCAP\nCAP\n0 – 0\nCAM\nCAM\n0'\nPosse 50%\nChutes 0 – 0\nPosse 50%\n1×\n2×\n4×\n8×\nTV\nDiretor\nCinema\nTrilho\nJogador\nGol\nTática\nSkycam\nLateral\nAtrás\nTorcida",
+      "title": "Partida rápida · Pro Football Manager 3D"
+    },
+    "failure": "TimeoutError: page.screenshot: Timeout 10000ms exceeded.\nCall log:\n  - taking page screenshot\n  - waiting for fonts to load...\n  - fonts loaded\n"
+  }
+]

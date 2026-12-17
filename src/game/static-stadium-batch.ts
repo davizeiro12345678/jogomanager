@@ -347,7 +347,11 @@ function hasDynamicAncestor(object: THREE.Object3D): boolean {
   return false;
 }
 
-function eligibleMesh(mesh: THREE.Mesh, exclude?: ReadonlySet<THREE.Mesh>): boolean {
+function eligibleMesh(
+  mesh: THREE.Mesh,
+  exclude?: ReadonlySet<THREE.Mesh>,
+  knownStatic = false,
+): boolean {
   if (exclude?.has(mesh)) return false;
   if (
     !mesh.isMesh ||
@@ -361,7 +365,7 @@ function eligibleMesh(mesh: THREE.Mesh, exclude?: ReadonlySet<THREE.Mesh>): bool
     callbacksAreCustom(mesh) ||
     Boolean(mesh.customDepthMaterial) ||
     Boolean(mesh.customDistanceMaterial) ||
-    hasDynamicAncestor(mesh)
+    (!knownStatic && hasDynamicAncestor(mesh))
   )
     return false;
   return Boolean(mesh.geometry?.getAttribute("position"));
@@ -598,15 +602,21 @@ export function createStaticStadiumObserver(group: THREE.Group, onHierarchyChang
     raw.put(Boolean(mesh.customDistanceMaterial));
   };
   let exclude: ReadonlySet<THREE.Mesh> | undefined;
-  const visit = (object: THREE.Object3D) => {
-    if (generatedBatch(object) || (object !== group && hasDynamicAncestor(object))) return;
+  const visit = (object: THREE.Object3D, inheritedDynamic = false) => {
+    if (generatedBatch(object)) return;
+    // Parent state is known from the DFS: avoid rescanning its ancestry for
+    // every child on every frame, while still observing direct tag changes.
+    const isDynamic =
+      inheritedDynamic ||
+      object.userData["cinematicDynamic"] === true ||
+      object.userData["staticBatchDynamic"] === true;
+    if (object !== group && isDynamic) return;
     const mesh = object as THREE.Mesh;
     if (mesh.isMesh && exclude?.has(mesh)) {
-      for (const child of object.children) visit(child);
+      for (const child of object.children) visit(child, isDynamic);
       return;
     }
-    const includeTransform =
-      !hasDynamicAncestor(object) && (!mesh.isMesh || eligibleMesh(mesh, exclude));
+    const includeTransform = !isDynamic && (!mesh.isMesh || eligibleMesh(mesh, exclude, true));
     raw.put(object.uuid);
     raw.put(object.type);
     raw.put(hiddenSources.has(object) || object.visible);
@@ -637,7 +647,7 @@ export function createStaticStadiumObserver(group: THREE.Group, onHierarchyChang
     }
     raw.put(object.userData["cinematicDynamic"] === true);
     raw.put(object.userData["staticBatchDynamic"] === true);
-    for (const child of object.children) visit(child);
+    for (const child of object.children) visit(child, isDynamic);
   };
   return {
     get hierarchyRevision() {
@@ -657,7 +667,7 @@ export function createStaticStadiumObserver(group: THREE.Group, onHierarchyChang
       materials.clear();
       geometries.clear();
       raw.begin();
-      visit(group);
+      visit(group, group.parent ? hasDynamicAncestor(group.parent) : false);
       const changed = raw.finish();
       if (!state || changed) state = captureStaticStadiumState(group, policy);
       return state;

@@ -9,7 +9,9 @@ import {
   X,
 } from "lucide-react";
 import {
+  lazy,
   type KeyboardEvent as ReactKeyboardEvent,
+  Suspense,
   useEffect,
   useId,
   useRef,
@@ -25,6 +27,7 @@ import {
   type CameraCategory,
   type CameraMode,
 } from "@/game/camera-modes";
+import type { SimView } from "@/game/sim-contracts";
 import {
   setBroadcastPreferences,
   setVisual,
@@ -32,6 +35,12 @@ import {
   useVisual,
   type QualityPref,
 } from "@/game/visual-settings";
+
+const BroadcastCameraControls = lazy(() =>
+  import("@/features/match/BroadcastCameraControls").then((module) => ({
+    default: module.BroadcastCameraControls,
+  })),
+);
 
 export type DeviceQuality = "baixa" | "media" | "alta";
 export type BroadcastCockpitContext = "match" | "replay";
@@ -42,6 +51,7 @@ interface BroadcastCockpitProps {
   onCameraChange: (camera: CameraMode) => void;
   onQualityPreferenceChange?: (quality: QualityPref) => void;
   context?: BroadcastCockpitContext;
+  sim?: SimView;
   className?: string;
 }
 
@@ -68,6 +78,7 @@ export function BroadcastCockpit({
   onCameraChange,
   onQualityPreferenceChange,
   context = "match",
+  sim,
   className = "",
 }: BroadcastCockpitProps) {
   const [open, setOpen] = useState(false);
@@ -75,6 +86,24 @@ export function BroadcastCockpit({
   const panelId = useId();
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const visual = useVisual();
+  const [hasCustomFraming, setHasCustomFraming] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    let unsubscribe: (() => void) | undefined;
+    void import("@/game/camera-interaction").then((mod) => {
+      if (!active) return;
+      const sync = () => {
+        setHasCustomFraming(!mod.isCameraInteractionUntouched(mod.getCameraInteraction()));
+      };
+      sync();
+      unsubscribe = mod.subscribeCameraInteraction(sync);
+    });
+    return () => {
+      active = false;
+      unsubscribe?.();
+    };
+  }, []);
   const broadcast = visual.broadcast;
   const activeOption = cameraOption(camera);
   const isReplay = context === "replay";
@@ -173,6 +202,9 @@ export function BroadcastCockpit({
             <span className="font-display text-[11px] uppercase tracking-wide">
               {activeOption.shortLabel}
             </span>
+            {hasCustomFraming ? (
+              <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-sky-400" />
+            ) : null}
             <ChevronDown
               size={14}
               className={
@@ -448,6 +480,12 @@ export function BroadcastCockpit({
                 })}
               </div>
             </div>
+          ) : null}
+
+          {open ? (
+            <Suspense fallback={null}>
+              <BroadcastCameraControls sim={sim} />
+            </Suspense>
           ) : null}
         </PopoverContent>
       </div>

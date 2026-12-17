@@ -12,6 +12,23 @@ describe("untrusted match command boundary", () => {
     expect(start).toEqual(before);
     expect(validMatchCommand({ ...start, weather: "heat", compact: true })).toBe(true);
   });
+  it("pins legacy and versioned contact revisions at the worker message boundary", () => {
+    for (const type of ["startLive", "simulate"] as const) {
+      for (const revision of [2, 3, 4, 5, 6, 7, 8, 9]) {
+        expect(validMatchCommand({ ...start, type, contactPhysicsRevision: revision })).toBe(true);
+      }
+      for (const invalid of [null, 1, 10, "7", NaN, Infinity]) {
+        expect(validMatchCommand({ ...start, type, contactPhysicsRevision: invalid })).toBe(false);
+      }
+    }
+  });
+  it("accepts the new Quick Match opponent revision without upgrading legacy lineups", () => {
+    const modern = buildTeamSetup("pal", "4-4-2", 2, 1, { tacticalAiRevision: 4 });
+    expect(away).not.toHaveProperty("tacticalAiRevision");
+    expect(modern.tacticalAiRevision).toBe(4);
+    expect(validMatchCommand({ ...start, away: modern, contactPhysicsRevision: 9 })).toBe(true);
+    expect(validMatchCommand({ ...start, away: { ...modern, tacticalAiRevision: 5 } })).toBe(false);
+  });
   it("rejects an ineligible startLive lineup at the worker command boundary", () => {
     const noGoalkeeper = {
       ...home,

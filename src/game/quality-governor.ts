@@ -24,6 +24,10 @@ export class QualityGovernor {
     this.window.add(dt * 1000);
     if (this.elapsed < 1.5) return this.stage;
     const { p50, p95, frames } = this.window.summary();
+    // At very low FPS, a time window may contain only one or two frames.
+    // Retain those observations until a third arrives, but only if their
+    // median is already severely slow. A mixed/healthy window still expires.
+    if (frames < 3 && this.budgetMs > 0 && p50 >= this.budgetMs * 3) return this.stage;
     this.window.reset();
     this.elapsed = 0;
     // At <5 FPS an entire decision window can contain fewer than eight

@@ -5,6 +5,8 @@
  * The caller MUST preserve the existing direct Supabase query as a fallback.
  * Rollout is controlled solely by private server environment variables.
  */
+import { getServerEnv } from "./cloudflare-env.server";
+
 export type PublicCrest = { id: string; crest_url: string | null };
 
 export interface VpsCatalogOptions {
@@ -48,9 +50,9 @@ function safeOrigin(input: string | undefined): URL | null {
 export async function fetchVpsPublicCrests(
   options: VpsCatalogOptions = {},
 ): Promise<PublicCrest[] | null> {
-  const enabled = options.enabled ?? process.env["VPS_CATALOG_ENABLED"] === "1";
+  const enabled = options.enabled ?? getServerEnv("VPS_CATALOG_ENABLED") === "1";
   if (!enabled) return null;
-  const origin = safeOrigin(options.origin ?? process.env["VPS_CATALOG_URL"]);
+  const origin = safeOrigin(options.origin ?? getServerEnv("VPS_CATALOG_URL"));
   if (!origin) return null;
 
   const fetchImpl = options.fetchImpl ?? fetch;

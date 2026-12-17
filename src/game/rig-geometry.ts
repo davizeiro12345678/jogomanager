@@ -281,6 +281,7 @@ export function palmSurface(geometry: THREE.BufferGeometry, radius: number, side
 export function clothSurface(geometry: THREE.BufferGeometry, amplitude = 0.002) {
   const position = geometry.getAttribute("position");
   const uv = geometry.getAttribute("uv");
+  const panel = geometry.getAttribute("color");
   const colors = new Float32Array(position.count * 3);
   for (let i = 0; i < position.count; i++) {
     const u = uv.getX(i),
@@ -288,8 +289,8 @@ export function clothSurface(geometry: THREE.BufferGeometry, amplitude = 0.002) 
     const angle = u * Math.PI * 2;
     const hem = Math.exp(-(((v - 0.022) / 0.022) ** 2)) * 0.12;
     const seam = Math.exp(-((Math.cos(angle) / 0.075) ** 2)) * 0.065;
-    const thread = Math.sin(u * 240) * Math.sin(v * 180) * 0.006;
-    const shade = 1 - hem - seam + thread;
+    const thread = Math.sin(angle * 38) * Math.sin(v * 180) * 0.006;
+    const shade = (1 - hem - seam + thread) * (panel?.getX(i) ?? 1);
     colors.set([shade, shade, shade], i * 3);
     const fold =
       Math.sin(angle * 6 + v * 11) * Math.sin(v * Math.PI) * 0.45 +
@@ -320,6 +321,7 @@ export function athleticTorsoSurface(
   geometry: THREE.BufferGeometry,
   width: number,
   height: number,
+  blendFlanks = false,
 ) {
   const positions = geometry.getAttribute("position");
   for (let i = 0; i < positions.count; i++) {
@@ -348,23 +350,38 @@ export function athleticTorsoSurface(
     positions.setX(
       i,
       positions.getX(i) +
-        Math.sign(x) * width * envelope * (deltoid * 0.034 + lat * 0.02 + serratus * 0.008),
-    );
-    positions.setZ(
-      i,
-      z +
-        width *
+        Math.sign(x) *
+          width *
           envelope *
-          (z > 0
-            ? pectoral * 0.057 +
-              lowerPec * 0.018 +
-              clavicle * 0.024 -
-              sternum * 0.016 -
-              oblique * 0.016 +
-              abdomen * 0.013 +
-              drape
-            : -scapula * 0.042 - lat * 0.016 + lumbar * 0.015 - drape),
+          (deltoid * 0.045 + lat * 0.034 + serratus * 0.008 - oblique * 0.025),
     );
+    const front =
+      pectoral * 0.064 +
+      lowerPec * 0.022 +
+      clavicle * 0.027 -
+      sternum * 0.02 -
+      oblique * 0.019 +
+      abdomen * 0.015 +
+      drape;
+    // A fuller upper back and tapered waist read from the broadcast camera.
+    // The spine groove is a shallow relief, not a seam or separate mesh.
+    const spinalFurrow = Math.exp(-((x / 0.095) ** 2) - ((y - 0.65) / 0.22) ** 2);
+    const lowerTrap = Math.exp(-(((Math.abs(x) - 0.27) / 0.28) ** 2) - ((y - 0.76) / 0.16) ** 2);
+    const back =
+      -scapula * 0.064 -
+      lat * 0.029 -
+      lowerTrap * 0.019 +
+      spinalFurrow * 0.024 +
+      lumbar * 0.03 -
+      drape;
+    // Let the chest flow into the back across the flank instead of changing
+    // depth abruptly at the seam in the high-resolution portrait.
+    const relief = blendFlanks
+      ? THREE.MathUtils.lerp(back, front, THREE.MathUtils.smoothstep(z / width, -0.18, 0.18))
+      : z > 0
+        ? front
+        : back;
+    positions.setZ(i, z + width * envelope * relief);
   }
   refreshSurfaceNormals(geometry);
   return geometry;
@@ -376,6 +393,7 @@ export function athleticTorsoSurface(
 export function tailoredJerseySurface(geometry: THREE.BufferGeometry, width: number) {
   const position = geometry.getAttribute("position");
   const uv = geometry.getAttribute("uv");
+  const panels = new Float32Array(position.count * 3).fill(1);
   for (let i = 0; i < position.count; i++) {
     const v = THREE.MathUtils.clamp(uv.getY(i), 0, 1);
     const angle = uv.getX(i) * Math.PI * 2;
@@ -388,6 +406,13 @@ export function tailoredJerseySurface(geometry: THREE.BufferGeometry, width: num
     const front = Math.max(0, Math.cos(angle));
     const back = Math.max(0, -Math.cos(angle));
     const lateral = Math.abs(Math.sin(angle));
+    // Knitted side inserts and their raised binding follow the underarm.
+    // Bake them in original section UVs, before club graphics remap the shirt.
+    const panel = THREE.MathUtils.smoothstep(lateral, 0.78, 0.94);
+    const binding = Math.exp(-(((lateral - 0.79) / 0.07) ** 2));
+    const knit = Math.cos(angle * 16) * Math.sin(v * 44) * 0.008;
+    const tint = 1 - envelope * (panel * (0.1 + knit) - binding * 0.035);
+    panels.set([tint, tint, tint], i * 3);
     const belly = Math.exp(-(((v - 0.27) / 0.23) ** 2));
     const gather = Math.exp(-(((v - 0.12) / 0.13) ** 2));
     const underarm = Math.exp(-(((v - 0.7) / 0.17) ** 2)) * lateral ** 3;
@@ -397,11 +422,14 @@ export function tailoredJerseySurface(geometry: THREE.BufferGeometry, width: num
     const relief =
       width *
       envelope *
-      (belly * (front * 0.032 + back * 0.009) +
-        pleat * (belly * 0.012 + gather * 0.021) +
-        underarm * tension * 0.024);
+      (belly * (front * 0.036 + back * 0.011) +
+        pleat * (belly * 0.015 + gather * 0.025) +
+        underarm * tension * 0.022 +
+        binding * 0.006 -
+        panel * 0.004);
     position.setXYZ(i, x + (x / radius) * relief, position.getY(i), z + (z / radius) * relief);
   }
+  geometry.setAttribute("color", new THREE.BufferAttribute(panels, 3));
   refreshSurfaceNormals(geometry);
   return geometry;
 }
@@ -524,9 +552,9 @@ export function shoulderSleeve(length: number, radius: number, radial: number, s
       // the hard pinched transition visible in the profile studio camera.
       { y: -length * 0.48, width: radius * 1.05, depth: radius * 1.05 },
       { y: -length * 0.3, width: radius * 1.1, depth: radius * 1.09 },
-      { y: -length * 0.11, width: radius * 1.04, depth: radius * 1.02 },
-      { y: length * 0.01, width: radius * 0.88, depth: radius * 0.84 },
-      { y: length * 0.045, width: radius * 0.5, depth: radius * 0.45 },
+      { y: -length * 0.11, width: radius * 1.06, depth: radius * 1.04 },
+      { y: length * 0.01, width: radius * 0.96, depth: radius * 0.94 },
+      { y: length * 0.045, width: radius * 0.62, depth: radius * 0.58 },
       { y: length * 0.07, width: radius * 0.12, depth: radius * 0.12 },
     ],
     radial,
@@ -607,6 +635,67 @@ export function footballBoot(
     refreshSurfaceNormals(geometry);
   }
   return geometry;
+}
+
+/** A continuous padded tongue lies between the lacing rails, tracking the
+ * actual instep down to the toe panel rather than reading as a bulging pill. */
+export function footballBootTongue(length: number, height: number, side: -1 | 1) {
+  const positions: number[] = [],
+    uv: number[] = [],
+    indices: number[] = [];
+  const sections = [
+    [-0.105, 0.15, 0.042],
+    [-0.035, 0.23, 0.047],
+    [0.07, 0.225, 0.041],
+    [0.18, 0.2, 0.029],
+    [0.29, 0.13, 0.016],
+    [0.34, 0.065, 0.003],
+  ] as const;
+  for (let row = 0; row < sections.length; row++) {
+    const [along, width, lift] = sections[row]!;
+    const z = along * length;
+    for (const flank of [-1, 0, 1]) {
+      const x = width * flank * height;
+      positions.push(
+        x,
+        footballBootUpperY(length, height, x, z, side) + height * (flank ? 0.005 : lift),
+        z,
+      );
+      uv.push(0.5 + flank * width * 0.3, (along + 0.3) / 0.91);
+    }
+    if (row === 0) continue;
+    const prev = (row - 1) * 3;
+    for (const a of [prev, prev + 1]) indices.push(a, a + 3, a + 1, a + 1, a + 3, a + 4);
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
+/** Mirrored moulded studs. Axial offsets follow a boot last, not a rectangular
+ * grid. Their bases intersect the sole and tips fit inside its turf clearance. */
+export function footballBootStuds(length: number, height: number, side: -1 | 1) {
+  const lowerPlate = -height * 0.685;
+  const depth = Math.min(0.006, height * 0.07);
+  const inset = height * 0.08;
+  return (
+    [
+      [-0.36, 0.43, 0.115, 0.82],
+      [0.37, 0.34, 0.102, 0.68],
+      [-0.41, 0.16, 0.093, 0.78],
+      [0.4, 0.06, 0.086, 0.68],
+      [0.08, -0.21, 0.12, 1],
+    ] as const
+  ).map(([x, z, radius, projection]) => ({
+    x: x * height * side,
+    y: lowerPlate + (inset - depth * projection) / 2,
+    z: z * length,
+    radius: radius * height,
+    height: inset + depth * projection,
+  }));
 }
 
 /** Scalp follows the forehead, temples and nape instead of a uniform cap
@@ -756,7 +845,7 @@ export function anatomicalLimb(
       position.setZ(
         i,
         position.getZ(i) +
-          radius * envelope * (front > 0 ? shin * 0.034 : -heads * 0.041 - soleus * 0.012) +
+          radius * envelope * (front > 0 ? shin * 0.04 : -heads * 0.048 - soleus * 0.016) +
           (front > 0
             ? radius *
               0.125 *
@@ -766,7 +855,10 @@ export function anatomicalLimb(
             : 0),
       );
     } else if (kind === "forearm") {
-      position.setX(i, x * (1 + envelope * lateral * 0.055 * Math.exp(-(((u - 0.3) / 0.23) ** 2))));
+      position.setX(
+        i,
+        x * (1 + envelope * lateral * 0.068 * Math.exp(-(((u - 0.29) / 0.22) ** 2))),
+      );
     } else if (kind === "thigh" && front > 0) {
       const teardrop = Math.exp(-(((u - 0.79) / 0.12) ** 2)) * lateral;
       const rectus = Math.exp(-(((u - 0.48) / 0.26) ** 2)) * (1 - lateral) ** 2;
@@ -780,11 +872,11 @@ export function anatomicalLimb(
           radius *
             envelope *
             angular *
-            (teardrop * 0.105 + rectus * 0.055 + quadricepsTendon * 0.018 - separation * 0.034),
+            (teardrop * 0.112 + rectus * 0.062 + quadricepsTendon * 0.02 - separation * 0.038),
       );
     } else if (kind === "upperArm") {
       const deltoid = Math.exp(-(((u - 0.2) / 0.17) ** 2));
-      position.setX(i, x * (1 + envelope * lateral * deltoid * 0.065));
+      position.setX(i, x * (1 + envelope * lateral * deltoid * 0.075));
     }
     // Medial quadriceps/calf heads and the forearm flexors mirror across the
     // body. Their envelope vanishes at both joints, preserving bind seams.

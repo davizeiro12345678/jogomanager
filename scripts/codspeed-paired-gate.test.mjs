@@ -5,7 +5,7 @@ import { applyAttribution, evaluatePairedReport } from "./codspeed-paired-gate.m
 function pairedReport() {
   const sample = (medianMs, p99Ms = 3, samples = 512) => ({ medianMs, p99Ms, samples });
   return {
-    protocol: "CodSpeed Walltime, ABBA, one runner, same Node and shared node_modules",
+    protocol: "Standalone Walltime, ABBA, one runner, same Node and shared node_modules",
     base: "a".repeat(40),
     head: "b".repeat(40),
     node: "v24.22.0",
@@ -32,7 +32,7 @@ describe("same-runner paired-walltime release gate", () => {
   it("accepts the provenance string of the stabilised harness", () => {
     const report = pairedReport();
     report.protocol =
-      "CodSpeed Walltime, ABBA, one runner, same Node and shared node_modules, fresh process per suite, mirrored suite order, equalised burn and warm-up per slot";
+      "Standalone Walltime, ABBA, one runner, same Node and shared node_modules, fresh process per suite, mirrored suite order, equalised burn and warm-up per slot";
     report.measurement = {
       timeMs: 400,
       warmupTimeMs: 600,
