@@ -4,6 +4,26 @@ import { createMatchRigPool, rigRetainedBytes, type PooledMatchRig } from "./mat
 import type { RigSkin } from "./rig-skin";
 
 describe("match-owned dormant rig budget", () => {
+  it("reuses the desktop roster across cuts but still caps memory and releases every slot", () => {
+    const pool = createMatchRigPool(true);
+    let disposed = 0;
+    const rig = (mb: number) => ({
+      value: { skin: {}, retainMaterials() {} } as unknown as PooledMatchRig,
+      estimatedBytes: mb * 1024 * 1024,
+      dispose() {
+        disposed++;
+      },
+    });
+    for (let i = 0; i < 22; i++) pool.acquire(String(i), () => rig(3)).release();
+    for (let i = 0; i < 36; i++) pool.advanceCycle();
+    for (let i = 0; i < 22; i++) pool.acquire(String(i), () => rig(3)).release();
+    expect(pool.stats).toMatchObject({ created: 22, reused: 22, dormantEntries: 22 });
+    pool.acquire("sub", () => rig(12)).release();
+    expect(pool.stats.dormantBytes).toBeLessThanOrEqual(72 * 1024 * 1024);
+    expect(pool.stats.dormantEntries).toBeLessThanOrEqual(22);
+    pool.dispose();
+    expect(disposed).toBe(23);
+  });
   it("counts shared backing buffers once and includes retained garment morphs and bone matrices", () => {
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute("position", new THREE.Float32BufferAttribute(new Float32Array(9), 3));

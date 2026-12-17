@@ -60,7 +60,13 @@ export const PlayerRig = memo(function PlayerRig({
   previewAt,
   onPoseReady,
   onReady,
-}: RigProps & { onReady?: ((ready: boolean) => void) | undefined }) {
+  prepareOnly = false,
+  onPrepared,
+}: RigProps & {
+  onReady?: ((ready: boolean) => void) | undefined;
+  prepareOnly?: boolean;
+  onPrepared?: ((id: string) => void) | undefined;
+}) {
   // O usuário pode forçar mais ou menos detalhe na página /visual.
   const detail = useVisual().playerDetail;
   const quality: Quality = !respectVisualSettings
@@ -200,11 +206,17 @@ export const PlayerRig = memo(function PlayerRig({
     skinnedMeshes,
   });
 
+  // An idle preparation owns the same lease as a promoted player, but never
+  // joins the scene or signals visibility. Promotion can reuse it in place.
+  useEffect(() => {
+    if (skin) onPrepared?.(player.id);
+  }, [skin, player.id, onPrepared]);
+
   // Keep the low batch visible until the new skeleton's programs are ready.
   const archetypeKey = `${quality}:${hi ? 1 : 0}:${shadows ? 1 : 0}:${portrait ? 1 : 0}:${clothPhysics ? 1 : 0}:${look.gloves ? 1 : 0}:${look.beard !== "none" ? 1 : 0}:${look.hairStyle !== "bald" ? 1 : 0}:${look.captain ? 1 : 0}:${look.wristTape !== "none" ? 1 : 0}:${look.tattoo !== "none" ? 1 : 0}:${look.sleeves === "short" && look.undershirt ? 1 : 0}`;
   useLayoutEffect(() => {
     const object = root.current;
-    if (!skin || !object) return;
+    if (prepareOnly || !skin || !object) return;
     if (isSceneArchetypeWarmed(gl, archetypeKey)) {
       object.userData["skipSceneWarmup"] = false;
       object.visible = true;
@@ -231,7 +243,7 @@ export const PlayerRig = memo(function PlayerRig({
       abort.abort();
       readyCallback.current?.(false);
     };
-  }, [gl, camera, scene, skin, archetypeKey, invalidate]);
+  }, [gl, camera, scene, skin, archetypeKey, invalidate, prepareOnly]);
 
   // The small map establishes a stable material/cache identity. Paint 1024²
   // after the first render and swap maps in-place, not on dense-LOD changes.
@@ -353,7 +365,7 @@ export const PlayerRig = memo(function PlayerRig({
 
   /* ------------------------------------------------------------- render */
 
-  return skin ? (
+  return skin && !prepareOnly ? (
     <group
       ref={(el) => {
         root.current = el;

@@ -8,14 +8,13 @@ export interface PooledMatchRig {
 }
 export type MatchRigPool = ReturnType<typeof createDormantResourcePool<string, PooledMatchRig>>;
 
-/** Only inactive rigs are retained; active ownership and the drawing budget
- * stay with each PlayerRig. Two full promotion cycles bound their lifetime. */
-export function createMatchRigPool(): MatchRigPool {
+/** The desktop 120 profile may revisit both teams in a few seconds.
+ * Retain at most one roster there, without increasing the visible draw budget. */
+export function createMatchRigPool(highRefresh = false): MatchRigPool {
   return createDormantResourcePool<string, PooledMatchRig>({
-    // Two broadcast promotion cycles, still bounded by the retained byte ceiling.
-    maxDormantEntries: 12,
-    maxDormantBytes: 16 * 1024 * 1024,
-    maxIdleCycles: 2,
+    maxDormantEntries: highRefresh ? 22 : 12,
+    maxDormantBytes: (highRefresh ? 72 : 16) * 1024 * 1024,
+    maxIdleCycles: highRefresh ? 96 : 2,
   });
 }
 

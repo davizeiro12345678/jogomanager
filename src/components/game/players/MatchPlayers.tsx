@@ -71,8 +71,17 @@ export function MatchPlayers({
     return callback;
   };
   const [dense, setDense] = useState<ReadonlySet<string>>(new Set());
-  const rigPool = useMemo(createMatchRigPool, []);
-  const poolLifecycle = useMemo(() => ({ cycle: 0 }), []);
+  const poolLifecycle = useMemo(
+    () => ({ cycle: 0, pool: createMatchRigPool(highRefresh) }),
+    [highRefresh],
+  );
+  const rigPool = poolLifecycle.pool;
+  const [prepared, setPrepared] = useState<ReadonlySet<string>>(new Set());
+  const rememberRig = useMemo(
+    () => (id: string) =>
+      setPrepared((previous) => (previous.has(id) ? previous : new Set(previous).add(id))),
+    [],
+  );
   const promotions = useRef(0);
   useEffect(() => {
     const cycle = ++poolLifecycle.cycle;
@@ -94,6 +103,20 @@ export function MatchPlayers({
     quality !== "baixa" &&
     !wideCamera &&
     (replay ? budget.replayHeroPlayers : budget.heroPlayers) > 0;
+  // Prepare a single off-scene skeleton per idle acquisition while the scene
+  // starts. Do not start a roster rebuild after a mid-match camera change.
+  const [startup, setStartup] = useState(true);
+  useEffect(() => {
+    const timeout = setTimeout(() => {
+      setStartup(false);
+    }, 6500);
+    return () => clearTimeout(timeout);
+  }, []);
+  const preloading = highRefresh && quality === "alta" && heroesEnabled && !replay;
+  const standby =
+    preloading && startup
+      ? sim.players.find((p) => !p.sentOff && !near.has(p.id) && !prepared.has(p.id))
+      : undefined;
   useEffect(() => {
     if ((!heroesEnabled && near.size === 0) || quality === "baixa" || DetailedRig) return;
     let mounted = true;
@@ -316,7 +339,10 @@ export function MatchPlayers({
       />
       {DetailedRig &&
         sim.players
-          .filter((player) => !player.sentOff && quality !== "baixa" && near.has(player.id))
+          .filter(
+            (player) =>
+              !player.sentOff && quality !== "baixa" && (near.has(player.id) || player === standby),
+          )
           .map((player) => (
             <DetailedRig
               key={player.id}
@@ -337,6 +363,8 @@ export function MatchPlayers({
               denseGeometry={legacyTopology || dense.has(player.id)}
               matchTopology={!legacyTopology}
               rigPool={rigPool}
+              prepareOnly={player === standby}
+              onPrepared={preloading ? rememberRig : undefined}
               onReady={onReadyFor(player.id)}
             />
           ))}
