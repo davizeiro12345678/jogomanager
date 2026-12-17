@@ -17,8 +17,10 @@ function lowSleeve(radial: number): THREE.BufferGeometry {
   // contour. The inset top enters the deltoid; the cuff stays open.
   return anatomicalSection(
     [
-      { y: -0.5, width: 0.48, depth: 0.46, centerDepth: 0.02 },
-      { y: 0.5, width: 0.43, depth: 0.44, centerDepth: -0.035 },
+      { y: -0.5, width: 0.45, depth: 0.46, centerDepth: 0.01 },
+      { y: 0.2, width: 0.49, depth: 0.47 },
+      { y: 0.42, width: 0.36, depth: 0.345 },
+      { y: 0.5, width: 0.13, depth: 0.135 },
     ],
     radial,
     1,
@@ -55,8 +57,9 @@ export function createLowPlayerGeometries(compact = false): Record<string, THREE
             { y: -0.5, width: 0.385, depth: 0.37, centerDepth: 0.015 },
             { y: -0.15, width: 0.415, depth: 0.443, centerDepth: -0.02 },
             { y: 0.22, width: 0.475, depth: 0.5, centerDepth: -0.025 },
-            { y: 0.38, width: 0.465, depth: 0.405, centerDepth: -0.024 },
-            { y: 0.5, width: 0.235, depth: 0.25 },
+            { y: 0.383, width: 0.495, depth: 0.433, centerDepth: -0.024 },
+            { y: 0.45, width: 0.407, depth: 0.35, centerDepth: -0.018 },
+            { y: 0.5, width: 0.18, depth: 0.263 },
           ],
           compact ? 8 : 10,
           1,
@@ -79,9 +82,12 @@ export function createLowPlayerGeometries(compact = false): Record<string, THREE
     // remaining well below the high LOD triangle budget.
     thighs: footballThigh(1, 0.5, radial, 2).translate(0, 0.5, 0),
     shins: anatomicalLimb("calf", 1, 0.5, radial, true, 1).translate(0, 0.5, 0),
-    hands: lowHand(radial, compact ? 4 : 6),
+    // The palm is much smaller on screen than the shoulder. Reassign its
+    // redundant polar rows to the shoulder cap within the 22-player limit.
+    hands: lowHand(compact ? 5 : 6, compact ? 3 : 4),
     sleeves: lowSleeve(radial),
-    neck: new THREE.CylinderGeometry(0.4, 0.5, 1, radial),
+    // Both ends sit inside the head and jersey on the compact mesh.
+    neck: new THREE.CylinderGeometry(0.4, 0.5, 1, radial, 1, compact),
     shadow: new THREE.CircleGeometry(1, 12),
   };
   for (const family of LOW_HAIR_FAMILIES) geometries[family] = lowHairGeometry(family);

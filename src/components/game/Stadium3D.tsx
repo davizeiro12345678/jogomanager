@@ -157,9 +157,9 @@ function Stadium3DImpl({
   const sceneBudget = useMemo(
     () =>
       isPerf120
-        ? highRefreshBudget(perf120State)
+        ? highRefreshBudget(perf120State, mode)
         : resolveRuntimeSceneBudget(sceneTier, pressure, isCoarsePointer()),
-    [sceneTier, pressure, isPerf120, perf120State],
+    [sceneTier, pressure, isPerf120, perf120State, mode],
   );
 
   // Sombras: preferência explícita do jogador vence a decisão automática.

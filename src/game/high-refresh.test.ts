@@ -60,6 +60,14 @@ describe("120 Hz presentation", () => {
     expect(budget.heroPlayers).toBe(0);
     expect(budget.replayHeroPlayers).toBeGreaterThan(0);
   });
+  it("reserves close-up detail without making the tactical or broadcast view build rigs", () => {
+    const state = new HighRefreshGovernor().state();
+    expect(highRefreshBudget(state, "player").heroPlayers).toBe(2);
+    for (const mode of ["director", "goal", "cinematic", "rail", "behind", "sideline"] as const)
+      expect(highRefreshBudget(state, mode).heroPlayers).toBe(1);
+    for (const mode of ["tactical", "skycam", "fan", "broadcast"] as const)
+      expect(highRefreshBudget(state, mode).heroPlayers).toBe(0);
+  });
   it("restores the native pitch when a bottleneck switches from GPU to CPU at the floor", () => {
     const g = new HighRefreshGovernor();
     expect(run(g, 12, 50, 11).stage).toBe(6);

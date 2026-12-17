@@ -227,7 +227,7 @@ export function MatchPlayers({
           highRefresh &&
           !replay &&
           goalPulse.current <= 0.01 &&
-          coverage < (near.has(player.id) ? 0.085 : 0.135)
+          coverage < (near.has(player.id) ? 0.16 : mode === "player" ? 0.22 : 0.32)
         )
           continue;
         if (denseMatchRig(coverage, dense.has(player.id))) denseCandidates.add(player.id);
@@ -295,7 +295,8 @@ export function MatchPlayers({
   return (
     <group userData={{ matchRigPool: rigPool }}>
       <LowPlayers
-        shirtPrints={highRefresh}
+        shirtPrints={quality !== "baixa"}
+        compactGeometry={quality !== "alta"}
         sim={sim}
         homeKit={homeKit}
         awayKit={awayKit}

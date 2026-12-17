@@ -4,6 +4,7 @@ import {
   type Performance120State,
 } from "./performance-120-governor";
 import { resolveRuntimeSceneBudget, type RuntimeSceneBudget } from "./runtime-scene-budget";
+import type { CameraMode } from "./camera-modes";
 
 export const MATCH_SCALES = PERFORMANCE_120_SCALES;
 export { Performance120Governor as HighRefreshGovernor };
@@ -16,11 +17,10 @@ export function matchPixelRatio(width: number, height: number, dpr: number, scal
 
 export function highRefreshBudget({
   cpuPressure: stage,
-
   scale3d,
   particlesScale,
   shadows,
-}: Performance120State): RuntimeSceneBudget {
+}: Performance120State, camera?: CameraMode): RuntimeSceneBudget {
   const b = resolveRuntimeSceneBudget("alta", stage, false);
   return {
     ...b,
@@ -31,10 +31,11 @@ export function highRefreshBudget({
     flagCount: 14,
     post: stage >= 1 ? "off" : "balanced",
     shadows,
-    // Dynamic skinning can block multiple display frames on a possession change.
-    // Use the full animated instanced squad during live 120 Hz play. Replay
-    // and the other profiles keep their independent close-up rigs.
-    heroPlayers: 0,
+    // Reserve a pair for the close duel. MatchPlayers still tests projected
+    // size, visibility and actual draw headroom before promoting either rig.
+    heroPlayers: camera === "player" ? 2
+      : camera === "cinematic" || camera === "sideline" || camera === "goal" ||
+        camera === "behind" || camera === "rail" || camera === "director" ? 1 : 0,
     replayHeroPlayers: Math.min(4, b.replayHeroPlayers),
     weatherDensity: b.weatherDensity * particlesScale * 0.8,
     crowdInstances: Math.round(b.crowdInstances * (stage ? 0.62 : 0.78)),

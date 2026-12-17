@@ -67,6 +67,7 @@ type LowPlayersProps = {
   goalFocus?: GoalFocusRef | undefined;
   excluded?: ReadonlySet<string>;
   simplified?: boolean;
+  compactGeometry?: boolean;
   paused?: boolean;
   previewAt?: number | undefined;
   lookOverrides?: ReadonlyMap<string, PlayerLook> | undefined;
@@ -140,6 +141,7 @@ export function LowPlayers({
   lookOverrides,
   previewClip,
   simplified = false,
+  compactGeometry = simplified,
   lightPosition,
   webgl2 = true,
   shirtPrints = false,
@@ -220,7 +222,8 @@ export function LowPlayers({
   );
   const surface = useMatchSurface();
   const wetAmount = surface.wet > 0 ? 1 : 0;
-  const geometries = useMemo(() => createLowPlayerGeometries(simplified), [simplified]);
+  // Culling and pose cadence are independent of the silhouette resolution.
+  const geometries = useMemo(() => createLowPlayerGeometries(compactGeometry), [compactGeometry]);
   const shadowTexture = useMemo(softShadowTexture, []);
   const prints = useMemo(
     () => (webgl2 && shirtPrints ? createShirtPrintAtlas() : null),
@@ -319,7 +322,7 @@ export function LowPlayers({
     materials.cloth.roughness = 0.88 - wetAmount * 0.16;
     materials.skin.roughness = 0.86 - wetAmount * 0.12;
     materials.boots.roughness = 0.38 - wetAmount * 0.12;
-    materials.shadow.opacity = 0.68 - wetAmount * 0.08;
+    materials.shadow.opacity = 0.49 - wetAmount * 0.06;
   }, [materials, wetAmount]);
   useLayoutEffect(() => {
     painted.current = false;
@@ -823,16 +826,16 @@ export function LowPlayers({
         draw("arms", i, arm, 0, -p.upperArm * 0.5, 0, p.armR * 2, p.upperArm, p.armR * 2);
         // Keep enough room for the upper arm at the widest biceps ring
         // when the 120 Hz camera follows the instanced athlete up close.
-        const sleeveWidth = p.armR * (shirtPrints ? 2.76 : 2.44);
+        const sleeveWidth = p.armR * 2.66;
         draw(
           "sleeves",
           i,
           arm,
           0,
-          -p.upperArm * (shirtPrints ? 0.21 : 0.24),
+          -p.upperArm * 0.18,
           0,
           sleeveWidth,
-          p.upperArm * (shirtPrints ? 0.64 : 0.56),
+          p.upperArm * 0.73,
           sleeveWidth,
         );
         joint(fore, arm, 0, -p.upperArm, 0, left ? pose.elbowL : pose.elbowR);
