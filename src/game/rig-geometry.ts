@@ -540,7 +540,7 @@ export function shoulderSleeve(length: number, radius: number, radial: number, s
       { y: -length * 0.11, width: radius * 1.11, depth: radius * 1.1 },
       { y: length * 0.01, width: radius * 0.98, depth: radius * 0.96 },
       { y: length * 0.04, width: radius * 0.68, depth: radius * 0.64 },
-      { y: length * 0.06, width: radius * 0.32, depth: radius * 0.32 },
+      { y: length * 0.06, width: radius * 0.12, depth: radius * 0.12 },
     ],
     radial,
   );
@@ -549,7 +549,7 @@ export function shoulderSleeve(length: number, radius: number, radial: number, s
     // Bury the upper seam inside the torso instead of closing a rounded cap
     // directly above the arm pivot. The cuff and skinning pivots stay fixed.
     const cap = THREE.MathUtils.smoothstep(positions.getY(i) / length, -0.22, 0.06);
-    positions.setX(i, positions.getX(i) - side * radius * 0.65 * cap ** 2.4);
+    positions.setX(i, positions.getX(i) - side * radius * 1.55 * cap ** 3);
   }
   refreshSurfaceNormals(geometry);
   return geometry;
