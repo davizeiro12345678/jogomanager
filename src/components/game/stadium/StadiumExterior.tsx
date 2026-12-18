@@ -7,11 +7,12 @@
 //  ônibus (1 grupo) e torcedores (1 InstancedMesh).
 // ============================================================================
 
-import { memo, useMemo, useRef } from "react";
+import { memo, useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
+import { sidelineFigureParts } from "@/game/sideline-figure";
 import type { ClubColors } from "./ClubIdentity";
 
 function paint(g: THREE.BufferGeometry, c: string, emissive = 0): THREE.BufferGeometry {
@@ -29,20 +30,38 @@ function paint(g: THREE.BufferGeometry, c: string, emissive = 0): THREE.BufferGe
 }
 
 /** Torcedores caminhando até os portões: instância única, vai-e-vem em loop. */
-const Fans = memo(function Fans({ count = 42 }: { count?: number }) {
+const Fans = memo(function Fans({ club, count = 60 }: { club: ClubColors; count?: number }) {
+  const geometry = useMemo(
+    () =>
+      mergeGeometries(
+        sidelineFigureParts({
+          h: 1.76,
+          torso: "#ffffff",
+          legs: "#3c4756",
+        }),
+        false,
+      )!,
+    [],
+  );
   const ref = useRef<THREE.InstancedMesh>(null);
   const seeds = useMemo(
     () =>
       Array.from({ length: count }, (_, k) => ({
-        lane: (k % 7) - 3,
+        lane: (k % 5) - 2,
         speed: 0.5 + ((k * 37) % 10) / 14,
         offset: ((k * 61) % 100) / 100,
-        hue: ["#d94f3d", "#e8e8e8", "#3d6ed9", "#e8b93c", "#22262c"][(k * 13) % 5]!,
+        hue: [club.primary, "#f4f4ea", club.secondary, "#e8b93c", "#88a2bd"][(k * 13) % 5]!,
       })),
-    [count],
+    [count, club.primary, club.secondary],
   );
   const dummy = useMemo(() => new THREE.Object3D(), []);
-  const color = useMemo(() => new THREE.Color(), []);
+  useEffect(() => {
+    const m = ref.current;
+    if (!m) return;
+    const color = new THREE.Color();
+    seeds.forEach((seed, index) => m.setColorAt(index, color.set(seed.hue)));
+    if (m.instanceColor) m.instanceColor.needsUpdate = true;
+  }, [seeds]);
   useFrame(({ clock }) => {
     const m = ref.current;
     if (!m) return;
@@ -51,24 +70,20 @@ const Fans = memo(function Fans({ count = 42 }: { count?: number }) {
       const s = seeds[k]!;
       const p = (s.offset + t * s.speed * 0.03) % 1;
       dummy.position.set(
-        s.lane * 3.4 + Math.sin(k * 2.3) * 0.8,
-        0.55 + Math.abs(Math.sin(t * 6 + k)) * 0.06,
-        26 - p * 34,
+        s.lane * 7 + Math.sin(k * 2.3) * (1.85 - p),
+        0.035 + Math.abs(Math.sin(t * 6 + k)) * 0.045,
+        s.lane < 0 ? 36 - p * 11 : 35 - p * 19,
       );
-      dummy.rotation.y = Math.PI;
+      dummy.rotation.set(0, Math.sin(k) * 0.11, Math.sin(t * 5 + k) * 0.034);
+      dummy.scale.setScalar(0.89 + (k % 6) * 0.035);
       dummy.updateMatrix();
       m.setMatrixAt(k, dummy.matrix);
-      if (p < 0.02) {
-        m.setColorAt(k, color.set(s.hue));
-        if (m.instanceColor) m.instanceColor.needsUpdate = true;
-      }
     }
     m.instanceMatrix.needsUpdate = true;
   });
   return (
-    <instancedMesh ref={ref} args={[undefined, undefined, count]} frustumCulled={false}>
-      <capsuleGeometry args={[0.22, 0.7, 3, 6]} />
-      <meshStandardMaterial roughness={0.9} />
+    <instancedMesh ref={ref} args={[geometry, undefined, count]} frustumCulled={false}>
+      <meshStandardMaterial vertexColors roughness={0.9} />
     </instancedMesh>
   );
 });
@@ -80,10 +95,10 @@ function TeamBus({ color }: { color: string }) {
     if (!g.current) return;
     const t = Math.min(1, clock.elapsedTime / 6);
     const e = 1 - Math.pow(1 - t, 3);
-    g.current.position.x = -34 + e * 26;
+    g.current.position.x = -24 + e * 17;
   });
   return (
-    <group ref={g} position={[-34, 0, 20]}>
+    <group ref={g} position={[-24, 0, 21.9]}>
       <mesh position={[0, 1.35, 0]}>
         <boxGeometry args={[10, 2.3, 2.6]} />
         <meshStandardMaterial color={color} roughness={0.35} metalness={0.25} />
@@ -92,6 +107,10 @@ function TeamBus({ color }: { color: string }) {
       <mesh position={[0, 1.65, 1.31]}>
         <planeGeometry args={[9.2, 0.9]} />
         <meshBasicMaterial color="#ffe9a8" />
+      </mesh>
+      <mesh position={[5.02, 1.72, 0]} rotation={[0, Math.PI / 2, 0]}>
+        <planeGeometry args={[2.38, 1.16]} />
+        <meshBasicMaterial color="#304966" />
       </mesh>
       <mesh position={[0, 1.65, -1.31]} rotation={[0, Math.PI, 0]}>
         <planeGeometry args={[9.2, 0.9]} />
@@ -132,7 +151,7 @@ export const StadiumExterior = memo(function StadiumExterior({
     // tigela do estádio: anel externo + cobertura
     const bowl = new THREE.CylinderGeometry(30, 33, 12, 40, 1, true);
     bowl.translate(0, 6, -18);
-    geos.push(paint(bowl, night ? "#1a2230" : "#39435a"));
+    geos.push(paint(bowl, night ? "#46617b" : "#52637d"));
     const roof = new THREE.CylinderGeometry(24, 30, 1.4, 40, 1, true);
     roof.translate(0, 12.4, -18);
     geos.push(paint(roof, "#0e141d"));
@@ -142,14 +161,85 @@ export const StadiumExterior = memo(function StadiumExterior({
     geos.push(paint(glow, "#eaf6ff"));
     // portões
     for (let k = -2; k <= 2; k++) {
-      put(new THREE.BoxGeometry(2.6, 3.4, 1), k * 7, 1.7, 14.5, "#0d1218");
-      put(new THREE.BoxGeometry(3.2, 0.5, 1.2), k * 7, 3.7, 14.5, club.primary);
+      put(new THREE.BoxGeometry(4, 3.4, 2.2), k * 7, 1.7, 14.5, "#283546");
+      put(new THREE.BoxGeometry(4.5, 0.48, 3), k * 7, 3.7, 14.5, club.primary);
     }
     // praça + rua
-    put(new THREE.BoxGeometry(90, 0.2, 60), 0, -0.1, 8, night ? "#11161f" : "#2a3342");
-    put(new THREE.BoxGeometry(90, 0.22, 7), 0, -0.09, 24, "#0a0e14");
+    put(new THREE.BoxGeometry(90, 0.2, 60), 0, -0.1, 8, night ? "#44526b" : "#5d7086");
+    put(new THREE.BoxGeometry(90, 0.22, 7), 0, -0.09, 22, "#243247");
     return mergeGeometries(geos, false)!;
   }, [club.primary, night]);
+
+  // Keep the gates, clerestory and strips in one unlit batch. Their
+  // visibility is independent of the light rig used by the next shot.
+  const lights = useMemo(() => {
+    const panels: THREE.BufferGeometry[] = [];
+    const panel = (
+      w: number,
+      h: number,
+      x: number,
+      y: number,
+      z: number,
+      tint: string,
+      angle = 0,
+    ) => panels.push(paint(new THREE.PlaneGeometry(w, h).rotateY(angle).translate(x, y, z), tint));
+    for (let i = -18; i <= 18; i++) {
+      const a = (i * Math.PI) / 40;
+      const x = Math.sin(a),
+        z = Math.cos(a);
+      panel(2.35, 1.65, x * 31.23, 9.1, z * 31.23 - 18, "#162a42", a);
+      for (let j = -1; j <= 1; j++) {
+        const offset = j * 0.723;
+        panel(
+          0.63,
+          1.26,
+          x * 31.28 + offset * z,
+          9.1,
+          z * 31.28 - 18 - offset * x,
+          (i * 3 + j) % 5 === 0 ? "#6f879d" : i % 3 === 0 ? "#fff2cd" : "#c3e0fa",
+          a,
+        );
+      }
+      panel(2.56, 0.114, x * 31.6, 7.89, z * 31.6 - 18, "#d4efff", a);
+      panel(2.48, 0.18, x * 30.46, 11.76, z * 30.46 - 18, "#d9f1ff", a);
+      panel(0.145, 3.35, x * 32.43, 5.85, z * 32.43 - 18, i % 2 === 0 ? "#7499b8" : "#3c5775", a);
+    }
+    for (let i = -2; i <= 2; i++) {
+      panel(4.4, 0.12, i * 7, 3.44, 16.04, "#ffefd1");
+      for (let j = -1; j <= 1; j++) {
+        panel(1.04, 2.68, i * 7 + j * 1.16, 1.4, 15.65, "#f3cc91");
+        panel(0.93, 1.55, i * 7 + j * 1.16, 0.82, 15.68, "#966b49");
+      }
+    }
+    for (const x of [-30, 30])
+      for (const z of [-38, 2]) {
+        for (let i = -3; i <= 3; i++)
+          for (let j = -1; j <= 1; j++) {
+            panel(0.67, 0.62, x + i * 0.815, 26.5 + 0.79 * j, z + 0.39, "#f8fcff");
+          }
+      }
+    return mergeGeometries(panels, false)!;
+  }, []);
+  const marquee = useMemo(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 1024;
+    canvas.height = 160;
+    const ctx = canvas.getContext("2d")!;
+    ctx.fillStyle = "#0a1a2c";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = club.primary;
+    ctx.fillRect(0, 0, canvas.width, 12);
+    ctx.fillRect(0, 148, canvas.width, 12);
+    ctx.font = "900 95px system-ui";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = "#fff5db";
+    ctx.fillText(club.name.toUpperCase() || club.short, 512, 78, 952);
+    const map = new THREE.CanvasTexture(canvas);
+    map.colorSpace = THREE.SRGBColorSpace;
+    return map;
+  }, [club.name, club.short, club.primary]);
+  useEffect(() => () => marquee.dispose(), [marquee]);
 
   const pylons = useMemo(() => {
     const geos: THREE.BufferGeometry[] = [];
@@ -164,7 +254,7 @@ export const StadiumExterior = memo(function StadiumExterior({
       geos.push(paint(post, "#232b38"));
       const head = new THREE.BoxGeometry(6, 2.6, 0.7);
       head.translate(x, 26.5, z);
-      geos.push(paint(head, "#f4f8ff"));
+      geos.push(paint(head, "#314661"));
     }
     return mergeGeometries(geos, false)!;
   }, []);
@@ -178,9 +268,12 @@ export const StadiumExterior = memo(function StadiumExterior({
     <group name="stadium-exterior">
       <mesh geometry={shell} material={cloth} />
       <mesh geometry={pylons} material={cloth} />
+      <mesh geometry={lights}>
+        <meshBasicMaterial vertexColors toneMapped={false} />
+      </mesh>
       {/* anel de LED na cor do clube */}
       <mesh position={[0, 12.4, -18]} rotation={[Math.PI / 2, 0, 0]}>
-        <torusGeometry args={[27.2, 0.22, 8, 64]} />
+        <torusGeometry args={[29.94, 0.32, 8, 64]} />
         <meshBasicMaterial color={club.primary} />
       </mesh>
       {/* fachos dos refletores */}
@@ -204,11 +297,11 @@ export const StadiumExterior = memo(function StadiumExterior({
         </mesh>
       ))}
       <TeamBus color={club.secondary} />
-      <Fans />
+      <Fans club={club} />
       {/* letreiro do jogo */}
-      <mesh position={[0, 6.4, 14.6]}>
-        <planeGeometry args={[10, 1.6]} />
-        <meshBasicMaterial color="#05080c" />
+      <mesh position={[0, 5.96, 15.35]}>
+        <planeGeometry args={[12.8, 2]} />
+        <meshBasicMaterial map={marquee} toneMapped={false} />
       </mesh>
     </group>
   );

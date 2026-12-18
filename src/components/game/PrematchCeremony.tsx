@@ -47,9 +47,9 @@ function beatAt(time: number, lengths = BEAT_LEN): { index: number; progress: nu
 const CAMS: Array<[[number, number, number], [number, number, number], [number, number, number]]> =
   [
     [
-      [-27, 7, 35],
-      [-17, 9.5, 31],
-      [0, 8, -18],
+      [-24, 10, 57],
+      [-13, 8, 49],
+      [-2, 7, 11],
     ],
     [
       [-0.28, 1.8, -7.4],
@@ -99,7 +99,7 @@ function Director({
   const look = useMemo(() => new THREE.Vector3(), []);
 
   const story = useRef(0);
-  useFrame(({ clock, camera }, dt) => {
+  useFrame(({ clock, camera, size }, dt) => {
     if (!document.hidden) story.current += Math.min(dt, 0.08);
     const time = (short ? story.current : clock.elapsedTime) * (fast ? 2.6 : 1);
     if (time >= (short ? 6.5 : TOTAL)) {
@@ -120,7 +120,17 @@ function Director({
       a[1] + (b[1] - a[1]) * p,
       a[2] + (b[2] - a[2]) * p,
     );
-    camera.lookAt(look.set(l[0], l[1], l[2]));
+    look.set(l[0], l[1], l[2]);
+    if (index === 0) {
+      // The portrait crop needs space for the gates, marquee and bus lane.
+      // Keep the camera on the same side of the road throughout the dolly.
+      const portrait =
+        1 - THREE.MathUtils.smoothstep(size.width / Math.max(1, size.height), 0.48, 1.32);
+      camera.position.x += portrait * (10 - 4 * p);
+      camera.position.z += portrait * (8 + 2 * p);
+      look.x -= portrait * (2.8 - p * 3);
+    }
+    camera.lookAt(look);
   });
   return null;
 }
@@ -752,11 +762,11 @@ export function PrematchCeremony({
       <Canvas
         dpr={[1, 1.75]}
         gl={{ antialias: true }}
-        camera={{ fov: 55, near: 0.1, far: 220, position: [-27, 7, 35] }}
+        camera={{ fov: 55, near: 0.1, far: 220, position: [-24, 10, 57] }}
       >
-        <color attach="background" args={["#04070c"]} />
-        <fog attach="fog" args={["#04070c", 55, 160]} />
-        <hemisphereLight args={["#8fb4ff", "#0a0f0a", 0.65]} />
+        <color attach="background" args={[beat === 0 ? "#172b49" : "#04070c"]} />
+        <fog attach="fog" args={[beat === 0 ? "#314a68" : "#04070c", 55, 160]} />
+        <hemisphereLight args={["#8fb4ff", "#0a0f0a", beat === 0 ? 1.6 : 0.65]} />
         <directionalLight position={[18, 30, 14]} intensity={1.6} color="#fff2d9" />
         <directionalLight position={[-14, 22, -10]} intensity={0.5} color="#9fc0ff" />
         {beat === 5 ? <TeamRoom home={home} /> : null}
