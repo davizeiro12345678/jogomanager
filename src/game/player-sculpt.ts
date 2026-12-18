@@ -23,9 +23,9 @@ const HEAD_PROFILE = [
   // silhouette from becoming a round toy head while retaining enough volume
   // for strong and wide athlete variants.
   [-1.08, 0.31, 0.36, 0.17],
-  [-0.96, 0.57, 0.54, 0.12],
-  [-0.78, 0.72, 0.67, 0.075],
-  [-0.52, 0.78, 0.74, 0.035],
+  [-0.96, 0.506, 0.53, 0.122],
+  [-0.78, 0.676, 0.654, 0.074],
+  [-0.52, 0.767, 0.756, 0.035],
   [-0.25, 0.85, 0.86, -0.005],
   [0, 0.9, 0.92, -0.045],
   [0.24, 0.87, 0.9, -0.038],
@@ -77,7 +77,7 @@ function fittedHairlineY(angle: number, face: ReturnType<typeof faceMorphology>,
   const back = Math.max(0, -Math.cos(angle));
   const temples = Math.abs(Math.sin(angle));
   const edgeNoise = detail
-    ? 0.012 * Math.sin(angle * 11 + face.parting * 2.7) +
+    ? 0.021 * Math.sin(angle * 11 + face.parting * 2.7) +
       0.004 * Math.sin(angle * 23 - face.parting * 4.1)
     : 0;
   return (
@@ -93,8 +93,8 @@ function fittedHairlineY(angle: number, face: ReturnType<typeof faceMorphology>,
     // frontal-to-nape interpolation made one dark diagonal slab cover the
     // entire temporal plane, even for a short haircut. Preserve the seeded
     // centre hairline while revealing this anatomical transition.
-    0.3 * temples ** 4 +
-    0.09 * temples ** 2 * front ** 0.7 -
+    0.44 * temples ** 4 +
+    0.14 * temples ** 2 * front ** 0.7 -
     0.022 * Math.cos(angle * 3 + face.parting) +
     edgeNoise * front ** 3
   );
@@ -172,19 +172,19 @@ function headPointOnRing(
   const columella = 0.019 * gauss(noseX, y, 0, -0.32, f.noseWidth * 0.4, 0.065);
   const nose = noseBridge + noseTip + alar + nasalRoot + columella;
   const sockets =
-    -0.074 *
+    -0.056 *
     (gauss(x, y, f.eyeSpacing, 0.14, 0.245, 0.185) +
       gauss(x, y, -f.eyeSpacing, 0.14, 0.245, 0.185));
   const brows =
-    0.066 *
+    0.048 *
     (gauss(x, y, f.eyeSpacing, 0.315, 0.25, 0.088) +
       gauss(x, y, -f.eyeSpacing, 0.315, 0.25, 0.088));
-  const browRidge = 0.028 * gauss(Math.abs(x), y, 0.15, 0.295, 0.135, 0.078);
+  const browRidge = 0.021 * gauss(Math.abs(x), y, 0.15, 0.295, 0.135, 0.078);
   const cheeks =
     0.044 *
     (gauss(x, y, 0.5, -0.13, 0.3, 0.23) * (1 + f.cheekAsymmetry) +
       gauss(x, y, -0.5, -0.13, 0.3, 0.23) * (1 - f.cheekAsymmetry));
-  const zygoma = 0.027 * gauss(Math.abs(x), y, 0.62, -0.06, 0.16, 0.12);
+  const zygoma = 0.02 * gauss(Math.abs(x), y, 0.62, -0.06, 0.16, 0.12);
   const buccalHollow = -0.014 * gauss(Math.abs(x), y, 0.54, -0.42, 0.15, 0.17);
   const muzzle = 0.021 * gauss(x, y, 0, -0.49, 0.3, 0.13);
   const philtrum = -0.024 * gauss(x, y, 0, -0.365, 0.042, 0.065);
@@ -437,7 +437,8 @@ export function sculptedHair(
             (1 - temples ** 1.6 * (1 - crown) * (style === "medium" ? 0.35 : 0.62));
       const quiff =
         !textured && (style === "short" || style === "medium")
-          ? (style === "medium" ? 0.055 : 0.038) *
+          ? (style === "medium" ? 0.092 : 0.062) *
+            (0.82 + 0.42 * Math.sin(angle * 2 + f.parting * 1.4 + v)) *
             front ** 1.6 *
             Math.exp(-(((v - 0.54) / 0.28) ** 2))
           : 0;
@@ -489,7 +490,7 @@ export function sculptedHair(
         ((textured ? texturedLift : ordinaryLift) +
           (style === "short" || style === "medium" ? 0.022 * front * v * (1 - v) * 4 : 0));
       p.x +=
-        P.headR * (0.022 + f.parting * 0.034) * Math.sin(v * Math.PI) * front * fade * templeTaper;
+        P.headR * (0.044 + f.parting * 0.058) * Math.sin(v * Math.PI) * front * fade * templeTaper;
       const radius = Math.hypot(p.x, p.z);
       if (radius < minimumRadius && radius > 1e-6) {
         p.x *= minimumRadius / radius;
@@ -659,7 +660,7 @@ export function sculptedEar(P: Proportions, side: number, detail: boolean) {
     const tiltedZ = localY * Math.sin(tilt) + localZ * Math.cos(tilt);
     return new THREE.Vector3(
       // The concha must stay near the skull surface even on narrow heads.
-      side * (P.headW * 0.97 + R * depth),
+      side * (P.headW * 0.918 + R * depth),
       R * (-0.06 + tiltedY),
       R * (-0.045 + tiltedZ),
     );
@@ -703,8 +704,8 @@ export function lipPatch(P: Proportions, seed: number, lower: boolean) {
     const x = t * P.headR * f.mouthWidth;
     const arch = Math.sin(u * Math.PI);
     const seam = -0.498 + 0.01 * (1 - t * t) + t * f.mouthTilt;
-    const cupid = 0.026 * Math.exp(-(((Math.abs(t) - 0.28) / 0.17) ** 2));
-    const cornerDip = 0.012 * THREE.MathUtils.smoothstep(Math.abs(t), 0.68, 1);
+    const cupid = 0.018 * Math.exp(-(((Math.abs(t) - 0.28) / 0.17) ** 2));
+    const cornerDip = 0.003 * THREE.MathUtils.smoothstep(Math.abs(t), 0.68, 1);
     const lipHeight = lower ? 0.064 : 0.027 + cupid;
     const y =
       P.headR * (seam + (lower ? -1 : 1) * arch * v * lipHeight - (lower ? 1 : -1) * cornerDip * v);
@@ -718,7 +719,7 @@ export function lipPatch(P: Proportions, seed: number, lower: boolean) {
         P.headR *
           (0.0008 +
             arch *
-              (0.007 * (1 - v) ** 2 +
+              (0.008 * (1 - v) ** 2 +
                 f.lipVolume * (lower ? 0.6 : 0.5) * Math.sin(v * Math.PI) * (1 - v))),
     );
   });
@@ -942,9 +943,9 @@ export function eyelidSurface(P: Proportions, side: number, seed: number, upper:
       faceSurfaceZ(P, x, y, seed) +
         P.headR *
           (THREE.MathUtils.lerp(
-            0.011 + arch * (0.017 + (1 - v) ** 2 * 0.02),
+            0.007 + arch * (0.021 + (1 - v) ** 2 * 0.018),
             0.0008,
-            THREE.MathUtils.smoothstep(v, 0.65, 1),
+            THREE.MathUtils.smoothstep(v, 0.64, 1),
           ) +
             tarsalCrease),
     );
@@ -1078,7 +1079,7 @@ export function buildSculptedFace(
     // cornea underneath the lids, rather than shrinking the iris until the
     // upper/lower lid has nothing to occlude. The recessed rim leaves a
     // compact visible aperture in the studio instead of a toy-like disk.
-    const irisRadius = R * 0.064;
+    const irisRadius = R * 0.061;
     const irisGeometry = irisDome(P, x, y, look.seed, irisRadius);
     irisGeometry.translate(0, 0, -R * 0.014);
     const limbus = new THREE.TorusGeometry(irisRadius, R * 0.0011, hi ? 5 : 4, hi ? 18 : 12);
@@ -1117,7 +1118,7 @@ export function buildSculptedFace(
       // A small physical catchlight is intentionally geometry instead of a
       // painted texture: it follows the animated eye bone and works with all
       // skin/eye combinations, including the medium detail model.
-      rigPart(new THREE.SphereGeometry(R * 0.0019, hi ? 8 : 6, hi ? 6 : 5), eyeWhite, {
+      rigPart(new THREE.SphereGeometry(R * 0.0054, hi ? 8 : 6, hi ? 6 : 5), eyeWhite, {
         position: [x - side * R * 0.011, y + R * 0.011, socketZ + R * 0.052],
         scale: [1, 1, 0.36],
       }),

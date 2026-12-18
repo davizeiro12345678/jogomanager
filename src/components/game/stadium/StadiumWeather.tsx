@@ -249,6 +249,11 @@ function GpuWeather({ rain, windX, windZ, count, fixtureKey }: WeatherLayerProps
             ? `vec2 corner = vec2(${(FIELD_X + 20).toFixed(1)}, ${(FIELD_Z + 22).toFixed(1)}); float dFlood = length(abs(center) - corner); vRainGlint = exp(-dFlood * 0.042) * smoothstep(1.5, 21.0, height) * (0.48 + 0.52 * fract(phase * 9.3)); vCamGuard = camGuard * (0.58 + 0.42 * depthLayer) * (1.0 - 0.56 * smoothstep(28.0,82.0,camDist));`
             : "vSnowFade = camGuard * (0.65 + 0.35 * depthLayer);"
         }
+        // Face the ribbon towards the lens even behind the goal, where
+        // world-XY rain was nearly invisible. Keep the wind in world space.
+        vec2 toEye = cameraPosition.xz - center;
+        vec2 across = vec2(toEye.y, -toEye.x) / max(length(toEye), 0.01);
+        transformed.xz += (across - vec2(1.0,0.0)) * (transformed.x + gustWind.x * transformed.y * ${rain ? "0.31" : "0.0"});
         transformed += vec3(center.x, height, center.y);`,
         );
       if (rain) {
@@ -262,7 +267,8 @@ function GpuWeather({ rain, windX, windZ, count, fixtureKey }: WeatherLayerProps
             `#include <map_fragment>
             float streakY = sin(clamp(vRainUv.y, 0.0, 1.0) * 3.14159265);
             float streakX = 1.0 - smoothstep(0.15, 0.5, abs(vRainUv.x - 0.5));
-            diffuseColor.a *= streakY * streakY * streakX * vCamGuard;
+            float dropHead = 1.0 - smoothstep(0.045, 0.24, abs(vRainUv.y - 0.21));
+            diffuseColor.a *= (streakY * streakY * 0.91 + dropHead * 0.38) * streakX * vCamGuard;
             diffuseColor.rgb *= 1.0 + vRainGlint * 1.45;
             diffuseColor.a *= 0.86 + vRainGlint * 0.98;`,
           );

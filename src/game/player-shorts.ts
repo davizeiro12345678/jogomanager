@@ -82,7 +82,8 @@ export function footballShorts(
         const phase = i * angleStep + turn;
         const panel = Math.cos(phase * 2) * fold * 0.001;
         const seam = Math.exp(-(((Math.cos(phase) + 1) / 0.18) ** 2)) * fold * 0.002;
-        const drape = Math.sin(phase * 3 - t * 3) * fold * 0.0024;
+        const tension = Math.cos(phase * 7 + sign * t * 2.5 + 0.45 * Math.sin(phase * 2));
+        const drape = (Math.sin(phase * 3 - t * 3) * 0.0024 + (1 + tension) * 0.0014) * fold;
         const crease = Math.sin(phase * 5 + t * 4) * fold * 0.0025 + hemRoll + panel + seam + drape;
         append(
           sign * (center - Math.cos(phase) * (width + crease)),
@@ -134,8 +135,11 @@ export function footballShorts(
   for (let i = 0; i < attributes.count; i++) {
     const v = attributes.getY(i);
     const waistband = Math.exp(-(((v - 0.96) / 0.028) ** 2)) * 0.1;
-    const hemShade = Math.exp(-(((v - 0.015) / 0.025) ** 2)) * 0.11;
-    const panel = Math.exp(-((Math.cos(attributes.getX(i) * Math.PI * 4) / 0.08) ** 2)) * 0.028;
+    const hemShade = Math.exp(-(((v - 0.015) / 0.036) ** 2)) * 0.225;
+    const lateral = Math.abs(positions[i * 3]!) / (p.hipW * 0.36 + p.legR * 1.16 + 0.007);
+    const panel =
+      THREE.MathUtils.smoothstep(lateral, 0.89, 0.995) * 0.17 +
+      0.068 * Math.exp(-(((v - 0.81) / 0.092) ** 2));
     color.set(
       [
         1 - waistband - hemShade - panel,

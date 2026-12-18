@@ -372,7 +372,8 @@ export function CrowdLod({
               }`
                   : "transformed = crowdArticulate(transformed, false);"
               }
-              transformed.x += sin(crowdTime * 1.85 + phase) * 0.042 * max(0.0, position.y + 0.6);
+              transformed.y += (crowdStyle.y - 0.5) * 0.21 * max(0.,position.y + 0.62);
+              transformed.x += sin(crowdTime * (1.46 + 0.78*crowdStyle.x) + phase) * 0.042 * max(0.0, position.y + 0.6);
               transformed.z += sin(crowdTime * 5.4 + phase) * crowdAgitation * 0.058 * max(0.0, position.y + 0.6);
               float ang = atan(instanceMatrix[3].z, instanceMatrix[3].x);
               float sectorDist = abs(mod(ang - crowdReactionOrigin + 3.14159265, 6.2831853) - 3.14159265);
@@ -430,7 +431,13 @@ export function CrowdLod({
            }
            float seatAo = mix(0.68, 1.0, smoothstep(-0.75, 0.35, position.y));
            float roofAo = mix(1.0, 0.78, smoothstep(10.0, 22.0, instanceMatrix[3].y));
-           vColor.rgb *= seatAo * roofAo;`,
+           // Connected patches of shade across rows and a warm edge at the
+           // front of the stand. Same world-space tint for cards and meshes.
+           vec3 seatWorld = instanceMatrix[3].xyz;
+           float bay = dot(seatWorld.xz, vec2(0.153,0.129)) + seatWorld.y * 0.063;
+           float canopy = smoothstep(0.22,0.88, sin(bay) * 0.44 + 0.48);
+           vec3 daylight = mix(vec3(1.10,1.04,0.945), vec3(0.72,0.80,0.93), canopy);
+           vColor.rgb *= seatAo * roofAo * daylight * (0.79 + 0.35 * crowdStyle.x);`,
             );
           else
             shader.vertexShader = shader.vertexShader.replace(
@@ -443,7 +450,13 @@ export function CrowdLod({
            else if (uv.y < 0.37) vColor.rgb = vec3(0.028, 0.043, 0.06);
            float seatAo = mix(0.68, 1.0, smoothstep(-0.75, 0.35, position.y));
            float roofAo = mix(1.0, 0.78, smoothstep(10.0, 22.0, instanceMatrix[3].y));
-           vColor.rgb *= seatAo * roofAo;`,
+           // Connected patches of shade across rows and a warm edge at the
+           // front of the stand. Same world-space tint for cards and meshes.
+           vec3 seatWorld = instanceMatrix[3].xyz;
+           float bay = dot(seatWorld.xz, vec2(0.153,0.129)) + seatWorld.y * 0.063;
+           float canopy = smoothstep(0.22,0.88, sin(bay) * 0.44 + 0.48);
+           vec3 daylight = mix(vec3(1.10,1.04,0.945), vec3(0.72,0.80,0.93), canopy);
+           vColor.rgb *= seatAo * roofAo * daylight * (0.79 + 0.35 * crowdStyle.x);`,
             );
         };
       }

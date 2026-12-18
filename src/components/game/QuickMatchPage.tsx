@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
-import { Play, Shuffle } from "lucide-react";
+import { Play, Shuffle, ArrowLeftRight } from "lucide-react";
 import {
+  type CSSProperties,
   lazy,
   memo,
   Suspense,
@@ -154,6 +155,13 @@ export function QuickMatchPage() {
   }
 
   const leagueGroups = quickMatchLeagueGroups(lang);
+  const swapLabel = lang.startsWith("en")
+    ? "Swap teams"
+    : lang.startsWith("es")
+      ? "Intercambiar equipos"
+      : "Inverter times";
+  const home = league.clubs.find((c) => c.id === myClub);
+  const away = league.clubs.find((c) => c.id === oppClub);
   const selectedLeagueSummary =
     QUICK_MATCH_LEAGUE_DIRECTORY.find((entry) => entry.id === leagueId) ?? league;
 
@@ -163,9 +171,14 @@ export function QuickMatchPage() {
         {/* Keep the reading control in its column when the detected language
             changes the title width; reserve the mobile title's two lines. */}
         <div className="jm-quick-title grid grid-cols-[minmax(0,1fr)_auto] items-start gap-4">
-          <h1 className="min-h-[2lh] font-display text-4xl uppercase tracking-wide sm:min-h-0">
-            {t("quick.title")}
-          </h1>
+          <div>
+            <div className="jm-duel-score" aria-live="polite" aria-atomic="true">
+              {home?.short} <span>×</span> {away?.short}
+            </div>
+            <h1 className="min-h-[2lh] font-display text-4xl uppercase tracking-wide sm:min-h-0">
+              {t("quick.title")}
+            </h1>
+          </div>
           <AccessibilitySettings />
         </div>
         <p className="mt-1 text-sm text-muted-foreground">{t("quick.description")}</p>
@@ -211,7 +224,7 @@ export function QuickMatchPage() {
                 {t("screen.error")}
               </p>
             )}
-            <div className="mt-5 grid gap-3 sm:grid-cols-2 sm:gap-4">
+            <div className="jm-duel mt-5 grid items-center">
               <TeamPicker
                 title={t("quick.home")}
                 clubs={league.clubs}
@@ -219,6 +232,18 @@ export function QuickMatchPage() {
                 onChange={setMyClub}
                 disabled={oppClub}
               />
+              <button
+                type="button"
+                className="jm-exchange"
+                aria-label={swapLabel}
+                title={swapLabel}
+                onClick={() => {
+                  setMyClub(oppClub);
+                  setOppClub(myClub);
+                }}
+              >
+                <ArrowLeftRight size={19} aria-hidden="true" />
+              </button>
               <TeamPicker
                 title={t("quick.away")}
                 clubs={league.clubs}
@@ -320,14 +345,17 @@ function TeamPicker({
   const pickerId = useId();
   const selected = clubs.find((club) => club.id === value) ?? clubs[0]!;
   return (
-    <section className="min-w-0 overflow-hidden rounded-2xl border border-border bg-card">
+    <section
+      className="jm-side min-w-0 overflow-hidden rounded-2xl border border-border bg-card"
+      style={{ "--kit": selected.primary } as CSSProperties}
+    >
       <div aria-hidden="true" className="h-1" style={{ backgroundColor: selected.primary }} />
       <div className="p-4 sm:p-5">
         <h2 className="text-sm font-semibold text-muted-foreground">
           <label htmlFor={pickerId}>{title}</label>
         </h2>
         <div className="mt-3 grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3">
-          <Crest club={selected} size={40} detail="full" />
+          <Crest club={selected} size={56} detail="full" />
           <span className="min-w-0 break-words font-display text-lg leading-tight">
             {selected.name}
           </span>
@@ -337,6 +365,9 @@ function TeamPicker({
           >
             {strengthMessages.label} {selected.strength}
           </span>
+        </div>
+        <div className="jm-strength" aria-hidden="true">
+          <i style={{ width: Math.min(100, Math.max(0, selected.strength)) + "%" }} />
         </div>
         <select
           id={pickerId}

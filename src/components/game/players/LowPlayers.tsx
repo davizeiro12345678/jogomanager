@@ -52,7 +52,7 @@ import { placeRotatedInstanceJoint, placeScaledInstancePart } from "@/game/insta
 import type { SimPlayer, SimView } from "@/game/sim";
 import { visualMotionFor } from "@/game/visual-motion";
 import { footballSupportFor, refineFootballAction } from "@/game/football-action";
-import { refineAthletePosture, shoulderPose } from "@/game/athlete-posture";
+import { refineAthletePosture, shoulderPose, settleControlArms } from "@/game/athlete-posture";
 import { spineRollForAction } from "@/game/rig-correctives";
 import { visualDataFor } from "@/game/visual-frame-cache";
 import { getDominantFoot } from "@/game/visual-context";
@@ -694,6 +694,8 @@ export function LowPlayers({
         pose.ankleL += ground.ankleLFix;
         pose.ankleR += ground.ankleRFix;
         clampPoseAnatomy(pose);
+        if (player.pos !== "GK" && !goalPresentation && !previewClip)
+          settleControlArms(pose, speed, sim.ball.holder === player.id, action);
         facingYaw = motion.yaw;
         if (goalPresentation?.facingYaw !== undefined) {
           const delta = Math.atan2(
@@ -869,10 +871,10 @@ export function LowPlayers({
           i,
           arm,
           0,
-          -p.upperArm * 0.18,
+          -p.upperArm * 0.21,
           0,
           sleeveWidth,
-          p.upperArm * 0.73,
+          p.upperArm * 0.635,
           sleeveWidth,
         );
         joint(fore, arm, 0, -p.upperArm, 0, left ? pose.elbowL : pose.elbowR);

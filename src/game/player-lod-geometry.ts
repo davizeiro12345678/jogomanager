@@ -18,9 +18,9 @@ function lowSleeve(radial: number): THREE.BufferGeometry {
   return anatomicalSection(
     [
       { y: -0.5, width: 0.45, depth: 0.46, centerDepth: 0.01 },
-      { y: 0.2, width: 0.49, depth: 0.47 },
-      { y: 0.42, width: 0.36, depth: 0.345 },
-      { y: 0.5, width: 0.13, depth: 0.135 },
+      { y: 0.12, width: 0.465, depth: 0.465 },
+      { y: 0.348, width: 0.36, depth: 0.358 },
+      { y: 0.5, width: 0.125, depth: 0.14 },
     ],
     radial,
     1,
@@ -36,10 +36,10 @@ function lowHand(radial: number, rows: number) {
   const positions = geometry.getAttribute("position");
   for (let i = 0; i < positions.count; i++) {
     const y = positions.getY(i);
-    const grip = THREE.MathUtils.smoothstep(-y, -0.1, 0.48);
+    const grip = THREE.MathUtils.smoothstep(-y, -0.045, 0.455);
     const palm = 1 + Math.exp(-(((y + 0.18) / 0.17) ** 2)) * 0.09;
     positions.setX(i, positions.getX(i) * palm);
-    positions.setZ(i, positions.getZ(i) * (0.53 + grip * 0.12) + grip * 0.16);
+    positions.setZ(i, positions.getZ(i) * (0.47 + grip * 0.15) + grip * 0.22);
   }
   geometry.computeVertexNormals();
   return geometry;

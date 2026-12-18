@@ -1,4 +1,5 @@
 import type { Pose } from "./animation-core";
+import type { PlayerAction } from "./animation";
 
 const clamp = (n: number, lo: number, hi: number) =>
   Math.max(lo, Math.min(hi, Number.isFinite(n) ? n : lo));
@@ -19,6 +20,41 @@ export function shoulderPose(pitch: number, roll: number) {
     armRoll: safeRoll - clavRoll,
     armYaw: -Math.sin(safePitch) * safeRoll * 0.08,
   };
+}
+
+/** Apply to the final blended pose. A wave or restart can otherwise bleed
+ * through a change of possession, even when the new clip is correct. */
+export function settleControlArms(
+  pose: Pose,
+  speed: number,
+  holder: boolean,
+  action: PlayerAction | null,
+) {
+  if (
+    action !== "trap" &&
+    (!holder ||
+      (action !== null &&
+        action !== "turn" &&
+        action !== "cut" &&
+        action !== "feint" &&
+        action !== "decelerate" &&
+        action !== "intercept" &&
+        action !== "stepover" &&
+        action !== "elastico"))
+  )
+    return;
+  const run = clamp(speed / 7, 0, 1);
+  const forward = -0.42 - run * 0.32;
+  const back = 0.49 + run * 0.35;
+  const spread = (action === "trap" ? 0.54 : 0.38) + run * 0.12;
+  pose.armLPitch = clamp(pose.armLPitch, forward, back);
+  pose.armRPitch = clamp(pose.armRPitch, forward, back);
+  pose.armLRoll = clamp(pose.armLRoll, 0.105, spread);
+  pose.armRRoll = clamp(pose.armRRoll, -spread, -0.105);
+  // Forearms rotate relative to the humerus. Constrain the sum as well
+  // so a bent elbow on a forward swing cannot bring the wrist to the face.
+  pose.elbowL = clamp(pose.elbowL, Math.max(-1.34, -1.56 - pose.armLPitch), -0.14);
+  pose.elbowR = clamp(pose.elbowR, Math.max(-1.34, -1.56 - pose.armRPitch), -0.14);
 }
 
 export interface AthletePostureInput {

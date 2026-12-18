@@ -16,6 +16,8 @@ import { useT } from "@/i18n/provider";
 import cover from "@/assets/hero-stadium.jpg?format=jpg&w=1024&quality=58&as=url";
 import sources from "@/assets/hero-stadium.jpg?format=webp&w=640;1024;1080;1600&quality=62&as=srcset";
 import { Crest } from "./Crest";
+import { FORMATIONS } from "@/game/formations";
+import { Link } from "@tanstack/react-router";
 import "./career-cover.css";
 
 const Stage = lazy(() =>
@@ -106,6 +108,7 @@ export function CareerCover({ club, art, children, large = false }: CoverProps) 
     <div
       ref={host}
       data-stage={ready ? "live" : mode}
+      data-scene={art}
       className={`jm-cover ${large ? "jm-cover-large" : ""}`}
       style={{ "--team-tone": club.primary } as CSSProperties}
     >
@@ -165,20 +168,65 @@ export function CareerMasthead({
   path: string;
   title: string;
 }) {
+  const { t } = useT();
   const art = routes[path];
   if (!art) return null;
   const injured =
-    path === "/training" && Object.values(career.players).some((player) => player.injuryWeeks > 0);
+    path === "/training" &&
+    Object.values(career.players).some(
+      (player) => player.clubId === career.clubId && player.injuryWeeks > 0,
+    );
+  const slots = FORMATIONS[career.tactics.formation];
+  const teamView = path === "/training" || path === "/squad" || path === "/tactics";
+  const destination = teamView ? (path === "/tactics" ? "/squad" : "/tactics") : "/dashboard";
+  const linkLabel =
+    destination === "/squad"
+      ? t("nav.squad")
+      : destination === "/tactics"
+        ? t("nav.tactics")
+        : t("nav.panel");
   return (
     <CareerCover art={injured ? "medical" : art} club={club}>
-      <div className="jm-compact">
+      <div className="jm-compact" aria-label={title} role="group">
         <Crest club={club} size={46} />
         <div>
           <small>
-            {club.name} · {career.season}
+            {t("shell.season")} {career.season} · {t("shell.round")} {career.round}
           </small>
-          <strong>{title}</strong>
+          <strong>{club.name}</strong>
+          <Link className="jm-cover-shortcut" to={destination}>
+            {linkLabel}
+            {teamView ? " · " + career.tactics.formation : ""}
+            <span aria-hidden="true"> →</span>
+          </Link>
         </div>
+        {teamView && slots ? (
+          <svg className="jm-board" viewBox="0 0 280 166" fill="none" aria-hidden="true">
+            <rect width="280" height="166" rx="4" fill="#094238" />
+            <g stroke="#ccffe496" strokeWidth="1.4">
+              <path d="M7 7h266v152H7z M140 7v152 M7 38h42v90H7 M273 38h-42v90h42 M7 62h17v42H7 M273 62h-17v42h17" />
+              <circle cx="140" cy="83" r="24" />
+            </g>
+            {slots.map(({ x, z, label }, i) => {
+              const p = career.players[career.lineup[i] ?? ""];
+              return (
+                <circle
+                  key={label + i}
+                  cx={140 + x * 124}
+                  cy={83 + z * 73}
+                  r="6.2"
+                  stroke="#f5fff9"
+                  strokeWidth="2"
+                  fill={p?.clubId === career.clubId ? club.primary : "#233035"}
+                />
+              );
+            })}
+          </svg>
+        ) : (
+          <div className="jm-insignia" aria-hidden="true">
+            <Crest club={club} size={172} detail="full" />
+          </div>
+        )}
       </div>
     </CareerCover>
   );

@@ -1029,7 +1029,7 @@ export function selectClip(c: SelectCtx): ClipName {
     return pick<ClipName>(["gkStance", "gkOrganize"], c, 5);
   }
 
-  if (c.stopped)
+  if (c.stopped && !c.hasBall)
     return pick<ClipName>(
       [
         "whistleStop",

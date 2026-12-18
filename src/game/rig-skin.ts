@@ -569,7 +569,7 @@ function addSkinning(
       if (ankleWeight > 0) blendJoint(owner, `ankle${side}`, `ankleVolume${side}`, ankleWeight);
     } else if (family === "hand") {
       const wristWeight =
-        1 - THREE.MathUtils.smoothstep(positions.getY(i), -ctx.handR * 0.4, ctx.handR * 0.3);
+        1 - THREE.MathUtils.smoothstep(positions.getY(i), -p.armR * 0.45, p.armR * 0.8);
       blendJoint(`forearmTwist${side}`, owner, `wristVolume${side}`, wristWeight);
     } else if (family === "ankle") {
       // Only the sock/socket follows ankle flexion; the boot last stays rigid.
@@ -677,7 +677,29 @@ function addSkinning(
       );
       if (shoulderBlend > 0) {
         const side = part === "armL" ? "L" : "R";
-        blendJoint(`clav${side}`, `arm${side}`, `shoulderVolume${side}`, 1 - shoulderBlend * 0.72);
+        // Match the shirt's chest/clavicle weights at the medial seam.
+        // The lateral deltoid follows the upper arm, including when raised.
+        const x = positions.getX(i) * (side === "L" ? 1 : -1);
+        const medial = 1 - THREE.MathUtils.smoothstep(x, -p.armR * 1.22, p.armR * 0.42);
+        const seam = medial * THREE.MathUtils.smoothstep(positions.getY(i), -p.armR * 1.36, 0);
+        const anchor =
+          seam *
+          (1 -
+            0.68 *
+              THREE.MathUtils.smoothstep(
+                x + p.shoulderW * 0.52,
+                p.chestW * 0.56,
+                p.shoulderW * 0.49,
+              ));
+        blendJoint(
+          `clav${side}`,
+          `arm${side}`,
+          `shoulderVolume${side}`,
+          1 - shoulderBlend * (0.47 + medial * 0.28),
+        );
+        for (let j = slot; j < slot + 3; j++) skinWeight[j] = skinWeight[j]! * (1 - anchor);
+        skinIndex[slot + 3] = indexOf.chest;
+        skinWeight[slot + 3] = anchor;
       }
     }
     if (part === "neck") {

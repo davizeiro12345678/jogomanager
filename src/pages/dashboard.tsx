@@ -167,6 +167,13 @@ function TrainerDashboard({ career }: { career: CareerState }) {
         }
       >
         <div className="trainer-heading">
+          {homeClub && awayClub && (
+            <div className="jm-match-badges" aria-hidden="true">
+              <Crest club={homeClub} size={106} detail="full" />
+              <span>×</span>
+              <Crest club={awayClub} size={106} detail="full" />
+            </div>
+          )}
           <div className="trainer-heading-club">
             <Crest club={club} size={56} />
             <div>

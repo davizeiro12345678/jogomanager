@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { getClip, selectClip, type PlayerAction } from "./animation";
 import { refineFootballAction } from "./football-action";
+import { settleControlArms } from "./athlete-posture";
 import { gaitPoseAt } from "./gait-kinematics";
 import { handBoneSpecs, fingerX } from "./player-hands";
 
@@ -23,6 +24,55 @@ const FORBIDDEN_AUTO_POSSESSION_CLIPS = new Set([
 ]);
 
 describe("ball possession and anatomical hand contracts", () => {
+  it("absorbs overhead blends on reception without changing authored overhead actions", () => {
+    const raised = {
+      ...getClip("idle")({ t: 0, u: 0, speed: 0, stride: 0, seed: 5 }),
+      armLPitch: -2.6,
+      armRPitch: -2.8,
+      armLRoll: 1.4,
+      armRRoll: -1.3,
+      elbowL: -1.7,
+      elbowR: -2,
+    };
+    for (const speed of [0, 0.34, 0.45, 2, 6, 9]) {
+      for (const action of [null, "trap", "turn", "intercept"] as const) {
+        const pose = { ...raised };
+        settleControlArms(pose, speed, action !== "trap", action);
+        for (const side of ["L", "R"] as const) {
+          const pitch = pose[`arm${side}Pitch`];
+          const elbow = pose[`elbow${side}`];
+          const roll = pose[`arm${side}Roll`];
+          expect(Math.abs(roll)).toBeLessThan(0.67);
+          expect(
+            0.3 * Math.cos(pitch) * Math.cos(roll) + 0.26 * Math.cos(pitch + elbow),
+          ).toBeGreaterThan(0.16);
+        }
+      }
+    }
+    for (const action of ["throwIn", "celebrate", "saveHigh", "header", "shot", "pass"] as const) {
+      const pose = { ...raised };
+      settleControlArms(pose, 0, true, action);
+      expect(pose).toEqual(raised);
+    }
+  });
+  it("does not switch a stationary holder to a stoppage gesture at either LOD", () => {
+    for (let seed = 0; seed < 48; seed++) {
+      const state = {
+        isGK: false,
+        action: null,
+        speed: 0.1,
+        hasBall: true,
+        ballDist: 0.15,
+        stamina: 83,
+        defending: false,
+        seed,
+        time: seed * 0.73,
+      };
+      expect(selectClip({ ...state, stopped: true })).toBe(
+        selectClip({ ...state, stopped: false }),
+      );
+    }
+  });
   it("never auto-selects showboat trick-spam or overhead-wave clips when holding the ball", () => {
     for (const speed of [0, 0.2, 0.6, 1.5, 3.0, 5.8, 7.6, 9.2]) {
       for (let seed = 0; seed < 25; seed++) {

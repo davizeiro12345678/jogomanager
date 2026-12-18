@@ -369,7 +369,7 @@ function buildRigBodyUnprepared(ctx: RigBodyContext): RigBody {
                   { y: P.hipH * 0.03, width: P.hipW * 0.606, depth: P.chestD * 0.854 },
                   {
                     y: P.spineLen * 0.4,
-                    width: P.chestW * 0.785,
+                    width: P.chestW * 0.817,
                     depth: P.chestD * 0.885,
                     centerDepth: P.chestD * 0.055,
                   },
@@ -396,8 +396,8 @@ function buildRigBodyUnprepared(ctx: RigBodyContext): RigBody {
                     // Carry the clavicle towards the sleeve before turning
                     // into the neck. The former early taper left a visible
                     // hollow beside a separate rounded deltoid cap.
-                    width: P.shoulderW * 0.435,
-                    depth: P.chestD * 0.68,
+                    width: P.shoulderW * 0.46,
+                    depth: P.chestD * 0.735,
                     centerDepth: -P.chestD * 0.024,
                   },
                   {
@@ -602,14 +602,14 @@ function buildRigBodyUnprepared(ctx: RigBodyContext): RigBody {
             { y: -P.neckLen * 0.12, width: P.neckR * 1.3, depth: P.neckR * 1.12 },
             {
               y: P.neckLen * 0.16,
-              width: P.neckR * 1.16,
+              width: P.neckR * 1.095,
               depth: P.neckR * 1.015,
               centerDepth: -P.neckR * 0.05,
             },
             {
               y: P.neckLen * 0.65,
-              width: P.neckR * 0.89,
-              depth: P.neckR * 0.78,
+              width: P.neckR * 0.945,
+              depth: P.neckR * 0.84,
               centerDepth: -P.neckR * 0.035,
             },
             { y: P.neckLen * 1.25, width: P.neckR * 0.93, depth: P.neckR * 0.86 },
@@ -764,10 +764,10 @@ function buildRigBodyUnprepared(ctx: RigBodyContext): RigBody {
         palmSurface(
           anatomicalSection(
             [
-              { y: -handR * 1.49, width: handR * 0.54, depth: handR * 0.16 },
-              { y: -handR * 1.36, width: handR * 0.68, depth: handR * 0.29 },
+              { y: -handR * 1.56, width: handR * 0.59, depth: handR * 0.205 },
+              { y: -handR * 1.39, width: handR * 0.72, depth: handR * 0.3 },
               { y: -handR * 0.85, width: handR * 0.74, depth: handR * 0.34 },
-              { y: -handR * 0.32, width: handR * 0.56, depth: handR * 0.31 },
+              { y: -handR * 0.36, width: handR * 0.595, depth: handR * 0.37 },
               {
                 y: -handR * 0.06,
                 width: P.armR * (look.gloves ? 0.59 : 0.54),
@@ -829,15 +829,15 @@ function buildRigBodyUnprepared(ctx: RigBodyContext): RigBody {
       );
     }
     const thumbTransform = {
-      position: [side * handR * 0.02, -handR * 0.19, handR * 0.08] as const,
-      rotation: [-0.22, -side * 0.42, side * 0.34] as const,
+      position: [side * handR * 0.127, -handR * 0.32, handR * 0.119] as const,
+      rotation: [-0.3, -side * 0.32, side * 0.45] as const,
     };
     // The old capsule made every thumb look like a smooth peg beside the
     // articulated fingers. Reuse the tapered phalanx and its normal detail;
     // it stays inside the existing thumb joint/material draw.
     thumb.push(
       rigPart(
-        anatomicalFinger(handR * 0.195, handR * 0.62, portrait ? 4 : 2),
+        anatomicalFinger(handR * 0.195, handR * 0.82, portrait ? 4 : 2),
         handMat,
         thumbTransform,
         cast,
@@ -846,7 +846,7 @@ function buildRigBodyUnprepared(ctx: RigBodyContext): RigBody {
     if (hi && !look.gloves)
       thumb.push(
         rigPart(
-          anatomicalNail(handR * 0.195, handR * 0.62, portrait ? 16 : 8),
+          anatomicalNail(handR * 0.195, handR * 0.82, portrait ? 16 : 8),
           handMat,
           thumbTransform,
           cast,
@@ -857,7 +857,7 @@ function buildRigBodyUnprepared(ctx: RigBodyContext): RigBody {
       const length = handR * FINGER_LENGTHS[i];
       const transform = {
         position: [fingerX(i, handR, side), -handR * FINGER_CENTERS_Y[i], handR * 0.05],
-        rotation: [0.28, 0, side * (i - 1.5) * 0.035],
+        rotation: [-0.055, 0, side * (i - 1.5) * 0.039],
       } as const;
       const addDigit = (geometry: THREE.BufferGeometry) => {
         // Carry the authored identity through the material merge; nails and
@@ -1061,9 +1061,9 @@ function buildRigBodyUnprepared(ctx: RigBodyContext): RigBody {
         rigPart(
           new THREE.TubeGeometry(
             new THREE.CatmullRomCurve3([
-              upperPoint(-P.footH * 0.25, laceZ),
+              upperPoint(-P.footH * 0.25, laceZ - P.footLen * 0.022 * (i % 2 ? 1 : -1)),
               upperPoint(0, laceZ + P.footLen * 0.012, P.footH * 0.036),
-              upperPoint(P.footH * 0.25, laceZ),
+              upperPoint(P.footH * 0.25, laceZ + P.footLen * 0.022 * (i % 2 ? 1 : -1)),
             ]),
             portrait ? 8 : 4,
             P.footH * 0.022,

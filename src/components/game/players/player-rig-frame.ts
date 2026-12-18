@@ -26,7 +26,7 @@ import {
   refineFootballAction,
   refineBallFootContact,
 } from "@/game/football-action";
-import { refineAthletePosture, shoulderPose } from "@/game/athlete-posture";
+import { refineAthletePosture, shoulderPose, settleControlArms } from "@/game/athlete-posture";
 import { applyHandPose, handPoseAt } from "@/game/player-hands";
 import { AthletePoseBlender } from "@/game/athlete-pose-blender";
 import {
@@ -540,6 +540,8 @@ export function usePlayerRigFrame({ scene, resources }: PlayerRigFrameInput) {
     c.ankleL += ground.ankleLFix;
     c.ankleR += ground.ankleRFix;
     clampPoseAnatomy(c);
+    if (!isGK && !goalPresentation && !previewClip)
+      settleControlArms(c, speed, sim.ball.holder === player.id, action);
 
     // ---- aplica nas juntas
     if (hips.current) {

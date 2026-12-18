@@ -90,12 +90,12 @@ export function applyRigFacialPresentation({
     jaw.rotation.x += (Math.min(0.33, facePose.jaw + vocalTension) - jaw.rotation.x) * faceResponse;
   }
   if (eyes) {
-    eyes.position.x += (facePose.eyeX * P.headR * 0.055 - eyes.position.x) * faceResponse;
-    eyes.position.y += (facePose.eyeY * P.headR * 0.045 - eyes.position.y) * faceResponse;
+    eyes.position.x += (facePose.eyeX * P.headR * 0.034 - eyes.position.x) * faceResponse;
+    eyes.position.y += (facePose.eyeY * P.headR * 0.012 - eyes.position.y) * faceResponse;
     // The eye group is still a single bone, but a few degrees around the
     // face centre lets the iris, pupil and new catchlight scan together.
-    eyes.rotation.y += (facePose.eyeX * 0.028 - eyes.rotation.y) * faceResponse;
-    eyes.rotation.x += (-facePose.eyeY * 0.02 - eyes.rotation.x) * faceResponse;
+    eyes.rotation.y += (facePose.eyeX * 0.012 - eyes.rotation.y) * faceResponse;
+    eyes.rotation.x += (-facePose.eyeY * 0.005 - eyes.rotation.x) * faceResponse;
   }
   const exertionSquint = Math.min(0.1, effort * 0.045 + (protesting ? 0.025 : 0));
   const lidClosure = Math.min(1, facePose.lidClosure + exertionSquint);

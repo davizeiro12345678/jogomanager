@@ -153,15 +153,18 @@ export function createPitchSurfaceMaterial(options: PitchSurfaceOptions) {
         ${
           broadcast
             ? `
-        vec2 tuftUv = groundXZ * 2.1;
+        // Decorrelate the three scales in world space. A regular sine lattice
+        // showed up as a moving checkerboard behind players on a long lens.
+        vec2 napXZ = groundXZ + 0.72 * vec2(grassMixture, grassVariation);
+        vec2 tuftUv = napXZ * 2.1;
         vec2 tuftFw = fwidth(tuftUv);
         float tuftVis = 1.0 - smoothstep(0.16, 0.96, max(tuftFw.x, tuftFw.y));
         float tuftNoise = sin(dot(tuftUv, vec2(2.3, 1.7))) * cos(dot(tuftUv, vec2(-1.9, 2.9)));
-        float tuftFine = sin(dot(groundXZ * 6.8, vec2(1.4, -2.1))) * cos(dot(groundXZ * 6.8, vec2(2.2, 1.3)));
-        float tuftMicro = sin(dot(groundXZ * 17.5, vec2(1.8, 2.7))) * cos(dot(groundXZ * 17.5, vec2(-2.4, 1.5)));
+        float tuftFine = sin(dot(napXZ * 6.8, vec2(1.4, -2.1))) * cos(dot(napXZ * 6.8, vec2(2.2, 1.3)));
+        float tuftMicro = sin(dot(napXZ * 17.5, vec2(1.8, 2.7))) * cos(dot(napXZ * 17.5, vec2(-2.4, 1.5)));
         float tuftMicroVis = 1.0 - smoothstep(0.06, 0.35, max(tuftFw.x, tuftFw.y));
         float tuftMacro = sin(dot(groundXZ * 0.42, vec2(1.7, 0.9))) * cos(dot(groundXZ * 0.42, vec2(-0.8, 1.9)));
-        diffuseColor.rgb *= 1.0 + (tuftNoise * 0.088 + tuftFine * 0.065) * tuftVis + tuftMicro * 0.055 * tuftMicroVis + tuftMacro * 0.042;
+        diffuseColor.rgb *= 1.0 + (tuftNoise * 0.037 + tuftFine * 0.048) * tuftVis + tuftMicro * 0.055 * tuftMicroVis + tuftMacro * 0.028;
         // A field-anchored broken nap, faded before individual cells alias.
         vec2 grainUV = (groundXZ + grassVariation * 0.18) * vec2(34.,17.);
         float grainFootprint = max(fwidth(grainUV.x),fwidth(grainUV.y));
@@ -175,8 +178,14 @@ export function createPitchSurfaceMaterial(options: PitchSurfaceOptions) {
         float traffic = (1.-smoothstep(0.4,5.6,length(goalZone)+tuftMacro*0.42))
             + 0.36*(1.-smoothstep(0.,7.5,length(groundXZ)+grassMixture));
         diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.44,0.88,0.76),traffic*(0.62+0.25*grassMixture));
+        // Mower tracks break at the worn goalmouths. Nearby leaves vary
+        // between warmer dry tips and deeper, cool wet patches.
+        float mow = smoothstep(-0.38,0.38,sin(groundXZ.x*0.419+0.038*grassMixture));
+        float tips = clamp(0.49+grassVariation*0.32+tuftFine*tuftVis*0.22,0.,1.);
+        diffuseColor.rgb *= mix(vec3(0.78,0.93,0.89),vec3(1.12,1.07,0.79),tips);
+        diffuseColor.rgb *= 1.0 + (mow-0.5)*(0.082+0.055*grazing)*(1.-clamp(traffic,0.,1.));
         float waterFilm=smoothstep(-0.38,0.86,0.65*grassVariation+0.36*grassMixture+0.23*tuftMacro+0.4*traffic);
-        diffuseColor.rgb *= 1.-pitchWet*waterFilm*0.19;
+        diffuseColor.rgb *= 1.-pitchWet*waterFilm*0.27;
         `
             : ""
         }

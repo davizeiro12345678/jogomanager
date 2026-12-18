@@ -350,7 +350,7 @@ export function athleticTorsoSurface(
     const lumbar = Math.exp(-((x / 0.36) ** 2) - ((y - 0.35) / 0.25) ** 2);
     // Tailored cloth tension follows the obliques and lower back, with subtle
     // diagonal drape rather than a perfect cylindrical waist.
-    const drape = Math.sin(y * 25 + Math.abs(x) * 5) * oblique * 0.006;
+    const drape = Math.sin(y * 25 + Math.abs(x) * 5) * oblique * 0.013;
     // Shoulder cap and latissimus meet the ribcage as continuous surfaces.
     // The player's deterministic proportions and all bind pivots are retained.
     positions.setX(
@@ -562,9 +562,10 @@ export function shoulderSleeve(length: number, radius: number, radial: number, s
       // cleanly at the cuff while flowing smoothly up into the deltoid cap.
       { y: -length * 0.48, width: radius * 1.14, depth: radius * 1.27 },
       { y: -length * 0.3, width: radius * 1.17, depth: radius * 1.25 },
-      { y: -length * 0.11, width: radius * 1.11, depth: radius * 1.1 },
-      { y: length * 0.01, width: radius * 0.98, depth: radius * 0.96 },
-      { y: length * 0.04, width: radius * 0.68, depth: radius * 0.64 },
+      { y: -length * 0.14, width: radius * 1.145, depth: radius * 1.14 },
+      { y: -length * 0.05, width: radius * 1.086, depth: radius * 1.04 },
+      { y: length * 0.01, width: radius * 0.925, depth: radius * 0.89 },
+      { y: length * 0.04, width: radius * 0.64, depth: radius * 0.65 },
       { y: length * 0.06, width: radius * 0.12, depth: radius * 0.12 },
     ],
     radial,
@@ -574,7 +575,12 @@ export function shoulderSleeve(length: number, radius: number, radial: number, s
     // Bury the upper seam inside the torso instead of closing a rounded cap
     // directly above the arm pivot. The cuff and skinning pivots stay fixed.
     const cap = THREE.MathUtils.smoothstep(positions.getY(i) / length, -0.22, 0.06);
-    positions.setX(i, positions.getX(i) - side * radius * 1.55 * cap ** 3);
+    const outer = THREE.MathUtils.clamp((side * positions.getX(i)) / radius, -1, 1);
+    const capRoll = cap ** 3 * (1 - 0.23 * Math.max(0, outer) * (1 - cap));
+    positions.setX(i, positions.getX(i) - side * radius * 1.55 * capRoll);
+    // The curved raglan seam lies over the trapezius, rising inwards.
+    const y = positions.getY(i);
+    positions.setY(i, y + radius * cap * (1 - cap) * (0.45 + 0.19 * outer));
   }
   refreshSurfaceNormals(geometry);
   return geometry;
@@ -770,9 +776,9 @@ export function anatomicalLimb(
     ],
     forearm: [
       [0, 0.75, 0.78],
-      [0.2, 0.91, 0.87],
-      [0.46, 0.84, 0.75],
-      [0.8, 0.61, 0.52],
+      [0.2, 0.846, 0.84],
+      [0.46, 0.775, 0.733],
+      [0.8, 0.59, 0.51],
       [1, 0.55, 0.43],
     ],
     thigh: [
@@ -785,7 +791,7 @@ export function anatomicalLimb(
     calf: [
       [0, 0.75, 0.8],
       [0.24, 0.8, 0.88],
-      [0.36, 0.82, 0.91],
+      [0.36, 0.856, 0.955],
       [0.7, 0.54, 0.62],
       [1, 0.42, 0.52],
     ],

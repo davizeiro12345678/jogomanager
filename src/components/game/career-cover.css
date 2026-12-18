@@ -124,13 +124,123 @@
   background: #e6fcef;
   color: #082015;
 }
+.jm-cover:not(.jm-cover-large) .jm-cover-image {
+  object-position: left 62%;
+  width: 174%;
+  max-width: none;
+  opacity: 0.55;
+}
+.jm-cover[data-scene="board"],
+.jm-cover[data-scene="office"],
+.jm-cover[data-scene="press"] {
+  background: linear-gradient(105deg, #171822, #633d24);
+}
+.jm-cover[data-scene="dressing"],
+.jm-cover[data-scene="tactics"],
+.jm-cover[data-scene="training"] {
+  background: linear-gradient(120deg, #102534, #005345);
+}
+.jm-board,
+.jm-insignia,
+.jm-match-badges {
+  position: absolute;
+  pointer-events: none;
+  z-index: -1;
+  top: 50%;
+  inset-inline-end: 21%;
+  transform: translateY(-50%);
+  filter: drop-shadow(0 12px 12px #00101380);
+}
+.jm-board {
+  width: clamp(185px, 23%, 260px);
+  transform: translateY(-50%) perspective(720px) rotateX(33deg) rotateZ(-12deg);
+  box-shadow: 1px 4px 0 #030e1399;
+  border: 1px solid #a3f3d182;
+}
+.jm-insignia {
+  opacity: 0.84;
+  transform: translateY(-43%) rotate(12deg);
+}
+.jm-cover .jm-cover-shortcut {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 650;
+  font-size: 0.9rem;
+  color: #c1ffdb;
+}
+.jm-cover-shortcut:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.jm-match-badges {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  inset-inline-end: 7%;
+  top: 44%;
+  font-size: 2rem;
+  font-weight: 400;
+  text-shadow: 0 3px 6px #060f16;
+}
+.jm-cover-large:has(.jm-match-badges) .jm-cover-image {
+  object-position: left 60%;
+  width: 160%;
+  max-width: none;
+}
+.jm-cover[data-stage="live"] :is(.jm-insignia, .jm-board, .jm-match-badges) {
+  opacity: 0;
+}
+@media (min-width: 1260px) {
+  .jm-cover .trainer-heading-club {
+    max-width: 59%;
+  }
+  .jm-cover .trainer-heading h1 {
+    font-size: clamp(2.65rem, 4vw, 4.6rem);
+  }
+  .jm-compact > div:nth-child(2) {
+    max-width: 56%;
+  }
+}
+@media (max-width: 1259px) {
+  .jm-insignia,
+  .jm-board,
+  .jm-match-badges {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .jm-match-badges,
+  .jm-board,
+  .jm-insignia {
+    transition: opacity 0.32s;
+  }
+  .jm-match-badges > :first-child {
+    animation: jm-intro 0.42s ease-out both;
+  }
+  .jm-match-badges > :last-child {
+    animation: jm-intro 0.48s 0.06s ease-out both;
+  }
+}
+@keyframes jm-intro {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
 .jm-compact {
   display: flex;
   align-items: center;
   gap: 16px;
   padding-inline-end: 252px;
+  overflow-wrap: anywhere;
 }
-.jm-compact strong {
+.jm-cover .jm-compact strong {
   display: block;
   font-weight: 780;
   font-size: clamp(1.5rem, 2.3vw, 2.4rem);
