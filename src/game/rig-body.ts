@@ -774,8 +774,20 @@ function buildRigBodyUnprepared(ctx: RigBodyContext): RigBody {
         palmSurface(
           anatomicalSection(
             [
-              { y: -handR * 1.47, width: handR * 0.6, depth: handR * 0.2 },
-              { y: -handR * 1.31, width: handR * 0.69, depth: handR * 0.275 },
+              // Taper the distal edge inside the finger roots. A flat, thick
+              // cap casts a black strip across the knuckles in a relaxed pose.
+              {
+                y: -handR * 1.53,
+                width: handR * 0.608,
+                depth: handR * 0.065,
+                centerDepth: handR * 0.02,
+              },
+              {
+                y: -handR * 1.36,
+                width: handR * 0.668,
+                depth: handR * 0.19,
+                centerDepth: handR * 0.014,
+              },
               { y: -handR * 0.85, width: handR * 0.69, depth: handR * 0.325 },
               { y: -handR * 0.36, width: handR * 0.595, depth: handR * 0.37 },
               {
@@ -867,7 +879,7 @@ function buildRigBodyUnprepared(ctx: RigBodyContext): RigBody {
       const radius = handR * FINGER_RADII[i];
       const length = handR * FINGER_LENGTHS[i];
       const transform = {
-        position: [fingerX(i, handR, side), -handR * FINGER_CENTERS_Y[i], handR * 0.05],
+        position: [fingerX(i, handR, side), -handR * FINGER_CENTERS_Y[i], handR * 0.02],
         rotation: [-0.055, 0, side * (i - 1.5) * 0.039],
       } as const;
       const addDigit = (geometry: THREE.BufferGeometry) => {

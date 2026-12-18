@@ -43,7 +43,6 @@ const subscribeHydration = () => () => {};
 const serverHydrated = () => false;
 const clientHydrated = () => true;
 
-import "./quick-cover.css";
 export function QuickMatchPage() {
   const { t, lang } = useT();
   const hydrated = useSyncExternalStore(subscribeHydration, clientHydrated, serverHydrated);

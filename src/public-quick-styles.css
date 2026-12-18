@@ -2,6 +2,7 @@
 @import "./public-style-sources.css";
 @import "./design-system.css";
 @import "./components/game/match-loading.css";
+@import "./components/game/quick-cover.css";
 @source "./components/game/QuickMatchPage.tsx";
 @source "./components/game/MatchLoading.tsx";
 @source "./components/game/Crest.tsx";

@@ -149,7 +149,14 @@ function headPointOnRing(
   f: ReturnType<typeof faceMorphology>,
   target: THREE.Vector3,
 ) {
-  const x = Math.sin(angle) * ring.width;
+  // Carry the temporal plane up to the ear root. A narrow head can
+  // otherwise leave daylight behind a correctly sized helix. Keep this
+  // correction off the cheeks, the face-space eye samples and the crown.
+  const lateral = Math.sin(angle);
+  const temporal =
+    THREE.MathUtils.smoothstep(Math.abs(lateral), 0.9, 0.99) *
+    (1 - THREE.MathUtils.smoothstep(Math.abs(y + 0.054), 0.128, 0.37));
+  const x = lateral * (ring.width + Math.max(0, 0.959 - ring.width) * temporal);
   const front = Math.max(0, Math.cos(angle));
   // Back-of-skull vertices have no frontal relief. Avoid evaluating the
   // orbital/nasal gaussians that are multiplied by zero on this hemisphere.
@@ -638,10 +645,10 @@ function smoothRadialNormals(geometry: THREE.BufferGeometry, columns: number) {
 export function sculptedEar(P: Proportions, side: number, detail: boolean) {
   const R = P.headR;
   const ear = gridSurface(detail ? 28 : 12, detail ? 10 : 5, (u, row) => {
-    // The last rows fold behind the helix and sink into the skull. An open
-    // disc showed a gap of background between the rim and the head.
-    const fold = THREE.MathUtils.smoothstep(row, 0.79, 1);
-    const v = Math.min(1, row / 0.8) * (1 - fold * 0.2);
+    // Roll the lip inward along X only. Reversing the radial grid
+    // at the rim also reverses the winding on the outermost triangles.
+    const fold = THREE.MathUtils.smoothstep(row, 0.82, 1);
+    const v = row;
     const a = u * Math.PI * 2;
     const sinA = Math.sin(a);
     const cosA = Math.cos(a);
@@ -656,7 +663,7 @@ export function sculptedEar(P: Proportions, side: number, detail: boolean) {
     const flare = v * (0.012 + posterior * 0.048);
     const rim =
       -0.015 + flare + helix * 0.045 + antihelix * v * 0.028 + concha + tragus + lobe * v * 0.01;
-    const depth = THREE.MathUtils.lerp(rim, -0.12, fold);
+    const depth = THREE.MathUtils.lerp(rim, -0.022, fold);
     const localY = sinA * v * (0.205 + lobe * 0.016);
     const localZ = cosA * v * 0.125;
     // Natural ~11 degree anatomical posterior ear tilt (top tilts back, lobe forward).
@@ -665,7 +672,7 @@ export function sculptedEar(P: Proportions, side: number, detail: boolean) {
     const tiltedZ = localY * Math.sin(tilt) + localZ * Math.cos(tilt);
     return new THREE.Vector3(
       // The concha must stay near the skull surface even on narrow heads.
-      side * Math.max(P.headW * (0.895 - fold * 0.1), P.headW * 0.918 + R * depth),
+      side * Math.max(P.headW * 0.925, P.headW * 0.965 + R * depth),
       R * (-0.06 + tiltedY),
       R * (-0.045 + tiltedZ),
     );
