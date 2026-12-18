@@ -50,7 +50,9 @@ const Fans = memo(function Fans({ club, count = 60 }: { club: ClubColors; count?
         lane: (k % 5) - 2,
         speed: 0.5 + ((k * 37) % 10) / 14,
         offset: ((k * 61) % 100) / 100,
-        hue: [club.primary, "#f4f4ea", club.secondary, "#e8b93c", "#88a2bd"][(k * 13) % 5]!,
+        hue: [club.primary, "#f4f4ea", club.secondary, "#e8b93c", "#88a2bd"][
+          (k * 13 + Math.floor(k / 5) * 3) % 5
+        ]!,
       })),
     [count, club.primary, club.secondary],
   );
@@ -89,8 +91,42 @@ const Fans = memo(function Fans({ club, count = 60 }: { club: ClubColors; count?
 });
 
 /** Ônibus da delegação estacionando em frente ao portão principal. */
-function TeamBus({ color }: { color: string }) {
-  const g = useRef<THREE.Group>(null);
+function TeamBus({ club }: { club: ClubColors }) {
+  const g = useRef<THREE.Mesh>(null);
+  const geometry = useMemo(() => {
+    const parts: THREE.BufferGeometry[] = [];
+    const box = (w: number, h: number, d: number, x: number, y: number, z: number, c: string) =>
+      parts.push(paint(new THREE.BoxGeometry(w, h, d).translate(x, y, z), c));
+    box(10, 2.34, 2.55, 0, 1.51, 0, club.secondary);
+    box(9.98, 0.24, 2.58, 0, 0.49, 0, club.primary);
+    box(9.94, 0.15, 2.58, 0, 1.23, 0, club.primary);
+    box(9.98, 1.13, 2.59, 0, 1.99, 0, "#101e30");
+    box(5.6, 0.18, 1.55, -0.9, 2.76, 0, "#8d9faf");
+    box(0.05, 1.34, 2.35, 5, 1.91, 0, "#26465a");
+    box(0.05, 0.28, 1.55, 5, 0.64, 0, "#151e29");
+    for (const sign of [-1, 1]) {
+      for (let i = 0; i < 9; i++) {
+        const x = -4.3 + i * 1.065;
+        box(0.96, 0.81, 0.045, x, 1.97, 1.3 * sign, i === 8 ? "#47617b" : "#554e43");
+        box(0.94, 0.34, 0.05, x, 2.2, 1.305 * sign, i === 8 ? "#87afc9" : "#ffe5ac");
+      }
+      for (const x of [-3.35, 3.35])
+        for (const hub of [false, true]) {
+          const r = hub ? 0.24 : 0.46;
+          parts.push(
+            paint(
+              new THREE.CylinderGeometry(r, r, 0.22, 14)
+                .rotateX(Math.PI / 2)
+                .translate(x, 0.49, (hub ? 1.31 : 1.28) * sign),
+              hub ? "#aab9ca" : "#10141a",
+            ),
+          );
+        }
+      box(0.08, 0.2, 0.4, 5, 0.79, sign * 0.95, "#fff5dd");
+      box(0.12, 0.35, 0.08, -4.96, 0.82, sign * 1.27, "#fa4030");
+    }
+    return mergeGeometries(parts, false)!;
+  }, [club.primary, club.secondary]);
   useFrame(({ clock }) => {
     if (!g.current) return;
     const t = Math.min(1, clock.elapsedTime / 6);
@@ -98,40 +134,9 @@ function TeamBus({ color }: { color: string }) {
     g.current.position.x = -24 + e * 17;
   });
   return (
-    <group ref={g} position={[-24, 0, 21.9]}>
-      <mesh position={[0, 1.35, 0]}>
-        <boxGeometry args={[10, 2.3, 2.6]} />
-        <meshStandardMaterial color={color} roughness={0.35} metalness={0.25} />
-      </mesh>
-      {/* janelas acesas */}
-      <mesh position={[0, 1.65, 1.31]}>
-        <planeGeometry args={[9.2, 0.9]} />
-        <meshBasicMaterial color="#ffe9a8" />
-      </mesh>
-      <mesh position={[5.02, 1.72, 0]} rotation={[0, Math.PI / 2, 0]}>
-        <planeGeometry args={[2.38, 1.16]} />
-        <meshBasicMaterial color="#304966" />
-      </mesh>
-      <mesh position={[0, 1.65, -1.31]} rotation={[0, Math.PI, 0]}>
-        <planeGeometry args={[9.2, 0.9]} />
-        <meshBasicMaterial color="#ffe9a8" />
-      </mesh>
-      {[-3.4, 3.4].map((x) =>
-        [-1.35, 1.35].map((z) => (
-          <mesh key={`${x}${z}`} position={[x, 0.42, z]} rotation={[Math.PI / 2, 0, 0]}>
-            <cylinderGeometry args={[0.42, 0.42, 0.3, 12]} />
-            <meshStandardMaterial color="#14161a" roughness={0.9} />
-          </mesh>
-        )),
-      )}
-      {/* faróis */}
-      {[-0.7, 0.7].map((z) => (
-        <mesh key={z} position={[5.01, 0.7, z]}>
-          <sphereGeometry args={[0.14, 8, 8]} />
-          <meshBasicMaterial color="#fff6d8" />
-        </mesh>
-      ))}
-    </group>
+    <mesh ref={g} geometry={geometry} position={[-24, 0, 21.9]}>
+      <meshStandardMaterial vertexColors roughness={0.42} metalness={0.12} />
+    </mesh>
   );
 }
 
@@ -218,6 +223,23 @@ export const StadiumExterior = memo(function StadiumExterior({
             panel(0.67, 0.62, x + i * 0.815, 26.5 + 0.79 * j, z + 0.39, "#f8fcff");
           }
       }
+    // Road markings and the distant city share the facade draw.
+    for (let k = -13; k <= 13; k++) {
+      const h = 4 + ((k * k * 19 + Math.abs(k) * 11) % 14);
+      panel(7.94, h, k * 8, h / 2, -56, k % 2 ? "#162135" : "#20324a");
+      for (let floor = 2; floor < h - 0.8; floor += 2.1)
+        for (let i = 0; i < 5; i++) {
+          if ((i * 13 + k + Math.floor(floor)) % 3 === 0) continue;
+          panel(0.57, 0.48, k * 8 + (i - 2) * 1.32, floor, -55.8, i % 3 ? "#7695a6" : "#d9b98a");
+        }
+    }
+    for (let k = -10; k <= 10; k++)
+      panels.push(
+        paint(
+          new THREE.PlaneGeometry(2.1, 0.14).rotateX(-Math.PI / 2).translate(k * 4, 0.034, 24.5),
+          "#8997ac",
+        ),
+      );
     return mergeGeometries(panels, false)!;
   }, []);
   const marquee = useMemo(() => {
@@ -296,7 +318,7 @@ export const StadiumExterior = memo(function StadiumExterior({
           />
         </mesh>
       ))}
-      <TeamBus color={club.secondary} />
+      <TeamBus club={club} />
       <Fans club={club} />
       {/* letreiro do jogo */}
       <mesh position={[0, 5.96, 15.35]}>
