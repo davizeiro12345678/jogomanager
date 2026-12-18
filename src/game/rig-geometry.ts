@@ -287,6 +287,7 @@ export function palmSurface(geometry: THREE.BufferGeometry, radius: number, side
 export function clothSurface(geometry: THREE.BufferGeometry, amplitude = 0.002) {
   const position = geometry.getAttribute("position");
   const uv = geometry.getAttribute("uv");
+  const panel = geometry.getAttribute("color");
   const colors = new Float32Array(position.count * 3);
   for (let i = 0; i < position.count; i++) {
     const u = uv.getX(i),
@@ -294,8 +295,8 @@ export function clothSurface(geometry: THREE.BufferGeometry, amplitude = 0.002) 
     const angle = u * Math.PI * 2;
     const hem = Math.exp(-(((v - 0.022) / 0.022) ** 2)) * 0.12;
     const seam = Math.exp(-((Math.cos(angle) / 0.075) ** 2)) * 0.065;
-    const thread = Math.sin(u * 240) * Math.sin(v * 180) * 0.006;
-    const shade = 1 - hem - seam + thread;
+    const thread = Math.sin(angle * 38) * Math.sin(v * 180) * 0.006;
+    const shade = (1 - hem - seam + thread) * (panel?.getX(i) ?? 1);
     colors.set([shade, shade, shade], i * 3);
     const fold =
       Math.sin(angle * 6 + v * 11) * Math.sin(v * Math.PI) * 0.45 +
@@ -355,7 +356,10 @@ export function athleticTorsoSurface(
     positions.setX(
       i,
       positions.getX(i) +
-        Math.sign(x) * width * envelope * (deltoid * 0.028 + lat * 0.02 + serratus * 0.01),
+        Math.sign(x) *
+          width *
+          envelope *
+          (deltoid * 0.045 + lat * 0.034 + serratus * 0.008 - oblique * 0.025),
     );
     const front =
       pectoral * 0.064 +
@@ -365,7 +369,17 @@ export function athleticTorsoSurface(
       oblique * 0.019 +
       abdomen * 0.015 +
       drape;
-    const back = -scapula * 0.048 - lat * 0.02 + lumbar * 0.018 - drape;
+    // A fuller upper back and tapered waist read from the broadcast camera.
+    // The spine groove is a shallow relief, not a seam or separate mesh.
+    const spinalFurrow = Math.exp(-((x / 0.095) ** 2) - ((y - 0.65) / 0.22) ** 2);
+    const lowerTrap = Math.exp(-(((Math.abs(x) - 0.27) / 0.28) ** 2) - ((y - 0.76) / 0.16) ** 2);
+    const back =
+      -scapula * 0.064 -
+      lat * 0.029 -
+      lowerTrap * 0.019 +
+      spinalFurrow * 0.024 +
+      lumbar * 0.03 -
+      drape;
     // Let the chest flow into the back across the flank instead of changing
     // depth abruptly at the seam in the high-resolution portrait.
     const relief = blendFlanks
@@ -385,6 +399,7 @@ export function athleticTorsoSurface(
 export function tailoredJerseySurface(geometry: THREE.BufferGeometry, width: number) {
   const position = geometry.getAttribute("position");
   const uv = geometry.getAttribute("uv");
+  const panels = new Float32Array(position.count * 3).fill(1);
   for (let i = 0; i < position.count; i++) {
     const v = THREE.MathUtils.clamp(uv.getY(i), 0, 1);
     const angle = uv.getX(i) * Math.PI * 2;
@@ -397,6 +412,13 @@ export function tailoredJerseySurface(geometry: THREE.BufferGeometry, width: num
     const front = Math.max(0, Math.cos(angle));
     const back = Math.max(0, -Math.cos(angle));
     const lateral = Math.abs(Math.sin(angle));
+    // Knitted side inserts and their raised binding follow the underarm.
+    // Bake them in original section UVs, before club graphics remap the shirt.
+    const panel = THREE.MathUtils.smoothstep(lateral, 0.78, 0.94);
+    const binding = Math.exp(-(((lateral - 0.79) / 0.07) ** 2));
+    const knit = Math.cos(angle * 16) * Math.sin(v * 44) * 0.008;
+    const tint = 1 - envelope * (panel * (0.1 + knit) - binding * 0.035);
+    panels.set([tint, tint, tint], i * 3);
     const belly = Math.exp(-(((v - 0.27) / 0.23) ** 2));
     const gather = Math.exp(-(((v - 0.12) / 0.13) ** 2));
     const underarm = Math.exp(-(((v - 0.7) / 0.17) ** 2)) * lateral ** 3;
@@ -410,12 +432,15 @@ export function tailoredJerseySurface(geometry: THREE.BufferGeometry, width: num
     const relief =
       width *
       envelope *
-      (rib * (0.049 + diagonal * 0.029) +
-        belly * (front * 0.055 + back * 0.024) +
-        pleat * (belly * 0.024 + gather * 0.035) +
-        underarm * tension * 0.022);
+      (rib * (0.039 + diagonal * 0.022) +
+        belly * (front * 0.036 + back * 0.011) +
+        pleat * (belly * 0.015 + gather * 0.025) +
+        underarm * tension * 0.022 +
+        binding * 0.006 -
+        panel * 0.004);
     position.setXYZ(i, x + (x / radius) * relief, position.getY(i), z + (z / radius) * relief);
   }
+  geometry.setAttribute("color", new THREE.BufferAttribute(panels, 3));
   refreshSurfaceNormals(geometry);
   return geometry;
 }
@@ -620,6 +645,67 @@ export function footballBoot(
     refreshSurfaceNormals(geometry);
   }
   return geometry;
+}
+
+/** A continuous padded tongue lies between the lacing rails, tracking the
+ * actual instep down to the toe panel rather than reading as a bulging pill. */
+export function footballBootTongue(length: number, height: number, side: -1 | 1) {
+  const positions: number[] = [],
+    uv: number[] = [],
+    indices: number[] = [];
+  const sections = [
+    [-0.105, 0.15, 0.042],
+    [-0.035, 0.23, 0.047],
+    [0.07, 0.225, 0.041],
+    [0.18, 0.2, 0.029],
+    [0.29, 0.13, 0.016],
+    [0.34, 0.065, 0.003],
+  ] as const;
+  for (let row = 0; row < sections.length; row++) {
+    const [along, width, lift] = sections[row]!;
+    const z = along * length;
+    for (const flank of [-1, 0, 1]) {
+      const x = width * flank * height;
+      positions.push(
+        x,
+        footballBootUpperY(length, height, x, z, side) + height * (flank ? 0.005 : lift),
+        z,
+      );
+      uv.push(0.5 + flank * width * 0.3, (along + 0.3) / 0.91);
+    }
+    if (row === 0) continue;
+    const prev = (row - 1) * 3;
+    for (const a of [prev, prev + 1]) indices.push(a, a + 3, a + 1, a + 1, a + 3, a + 4);
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
+/** Mirrored moulded studs. Axial offsets follow a boot last, not a rectangular
+ * grid. Their bases intersect the sole and tips fit inside its turf clearance. */
+export function footballBootStuds(length: number, height: number, side: -1 | 1) {
+  const lowerPlate = -height * 0.685;
+  const depth = Math.min(0.006, height * 0.07);
+  const inset = height * 0.08;
+  return (
+    [
+      [-0.36, 0.43, 0.115, 0.82],
+      [0.37, 0.34, 0.102, 0.68],
+      [-0.41, 0.16, 0.093, 0.78],
+      [0.4, 0.06, 0.086, 0.68],
+      [0.08, -0.21, 0.12, 1],
+    ] as const
+  ).map(([x, z, radius, projection]) => ({
+    x: x * height * side,
+    y: lowerPlate + (inset - depth * projection) / 2,
+    z: z * length,
+    radius: radius * height,
+    height: inset + depth * projection,
+  }));
 }
 
 /** Scalp follows the forehead, temples and nape instead of a uniform cap

@@ -181,23 +181,22 @@ function headPointOnRing(
       gauss(x, y, -f.eyeSpacing, 0.315, 0.25, 0.088));
   const browRidge = 0.028 * gauss(Math.abs(x), y, 0.15, 0.295, 0.135, 0.078);
   const cheeks =
-    0.052 *
-    (gauss(x, y, 0.51, -0.11, 0.29, 0.21) * (1 + f.cheekAsymmetry) +
-      gauss(x, y, -0.51, -0.11, 0.29, 0.21) * (1 - f.cheekAsymmetry));
-  const zygoma = 0.024 * gauss(Math.abs(x), y, 0.63, -0.045, 0.16, 0.115);
-  // Subtle buccal hollow below the cheekbone sharpens the athletic male plane.
-  const buccalHollow = -0.017 * gauss(Math.abs(x), y, 0.54, -0.42, 0.15, 0.17);
-  const muzzle = 0.023 * gauss(x, y, 0, -0.49, 0.3, 0.13);
-  const philtrum = -0.02 * gauss(x, y, 0, -0.365, 0.044, 0.065);
-  const chin = 0.058 * f.chinProjection * gauss(x, y, 0, -0.85, 0.275 * f.chinWidth, 0.14);
-  const nasolabial = -0.015 * gauss(Math.abs(x), y, 0.315, -0.43, 0.072, 0.19);
-  const lipFossa = -0.022 * gauss(x, y, 0, -0.665, 0.29, 0.06);
-  const temples = -0.032 * gauss(Math.abs(x), y, 0.75, 0.28, 0.13, 0.25);
+    0.044 *
+    (gauss(x, y, 0.5, -0.13, 0.3, 0.23) * (1 + f.cheekAsymmetry) +
+      gauss(x, y, -0.5, -0.13, 0.3, 0.23) * (1 - f.cheekAsymmetry));
+  const zygoma = 0.027 * gauss(Math.abs(x), y, 0.62, -0.06, 0.16, 0.12);
+  const buccalHollow = -0.014 * gauss(Math.abs(x), y, 0.54, -0.42, 0.15, 0.17);
+  const muzzle = 0.021 * gauss(x, y, 0, -0.49, 0.3, 0.13);
+  const philtrum = -0.024 * gauss(x, y, 0, -0.365, 0.042, 0.065);
+  const chin = 0.052 * f.chinProjection * gauss(x, y, 0, -0.85, 0.28 * f.chinWidth, 0.14);
+  const nasolabial = -0.016 * gauss(Math.abs(x), y, 0.305, -0.43, 0.07, 0.2);
+  const lipFossa = -0.018 * gauss(x, y, 0, -0.66, 0.3, 0.06);
+  const temples = -0.028 * gauss(Math.abs(x), y, 0.75, 0.28, 0.13, 0.25);
   // A broad transition from the orbital rim into the cheek avoids the
   // continuous bright ridge created by a narrow, deep under-eye groove.
-  const lowerOrbit = -0.011 * gauss(Math.abs(x), y, f.eyeSpacing, -0.005, 0.215, 0.075);
-  const jawAngle = 0.038 * gauss(Math.abs(x), y, 0.66, -0.7, 0.135, 0.15);
-  const masseter = 0.026 * gauss(Math.abs(x), y, 0.64, -0.48, 0.16, 0.18);
+  const lowerOrbit = -0.01 * gauss(Math.abs(x), y, f.eyeSpacing, -0.005, 0.21, 0.075);
+  const jawAngle = 0.032 * gauss(Math.abs(x), y, 0.66, -0.7, 0.13, 0.15);
+  const masseter = 0.031 * gauss(Math.abs(x), y, 0.64, -0.48, 0.16, 0.18);
   return target.set(
     x * P.headW,
     y * P.headR,
@@ -337,34 +336,43 @@ export function sculptedHead(
     const front = Math.max(0, positions.getZ(i) / P.headD);
     // Subtle blood flow in cheeks/nose, cooler sockets and warmer temples.
     // Baked linear multipliers preserve every skin tone and add no draw calls.
-    const cheek = Math.exp(-(((Math.abs(x) - 0.52) / 0.25) ** 2) - ((y + 0.16) / 0.26) ** 2);
-    const nose = Math.exp(-((x / 0.18) ** 2) - ((y + 0.22) / 0.18) ** 2);
-    const socket = Math.exp(-(((Math.abs(x) - 0.35) / 0.22) ** 2) - ((y - 0.1) / 0.18) ** 2);
-    const warmth = (cheek * 0.072 + nose * 0.042) * Math.min(1, front);
-    const nasalFold = gauss(Math.abs(x), y, 0.18, -0.27, 0.062, 0.085);
-    const philtrum = gauss(x, y, 0, -0.37, 0.046, 0.07);
+    const cheek = Math.exp(-(((Math.abs(x) - 0.52) / 0.25) ** 2) - ((y + 0.18) / 0.28) ** 2);
+    const nose = Math.exp(-((x / 0.17) ** 2) - ((y + 0.24) / 0.18) ** 2);
+    const socket = Math.exp(-(((Math.abs(x) - 0.35) / 0.2) ** 2) - ((y - 0.09) / 0.18) ** 2);
+    const frontal = Math.min(1, front);
+    const noseX = x - face.noseDeviation;
+    const nostril = gauss(Math.abs(noseX), y, face.noseWidth * 0.62, -0.302, 0.036, 0.047);
+    const orbitalWarmth = gauss(Math.abs(x), y, face.eyeSpacing, 0.044, 0.19, 0.085);
+    const cheekbone = gauss(Math.abs(x), y, 0.53, -0.027, 0.19, 0.104);
+    const warmth = (cheek * 0.071 + nose * 0.043 + orbitalWarmth * 0.031) * frontal;
+    // Local albedo, not a fake lighting lobe: warm vascular areas and the
+    // lightly desaturated malar ridge remain coherent under moving lights.
+    const pigmentLift = cheekbone * frontal * 0.041;
+    const nasalFold = gauss(Math.abs(x), y, 0.18, -0.28, 0.06, 0.09);
+    const philtrum = gauss(x, y, 0, -0.37, 0.045, 0.075);
     const chinFossa = gauss(x, y, 0, -0.67, 0.26, 0.055);
     const bridge = gauss(Math.abs(x), y, 0.115, 0.055, 0.055, 0.24);
     const jawline = gauss(Math.abs(x), y, 0.61, -0.76, 0.2, 0.12);
     const subJaw = gauss(x, y, 0, -1.04, 0.58, 0.12);
     const templeShade = gauss(Math.abs(x), y, 0.72, 0.24, 0.14, 0.24);
     const shade =
-      (socket * 0.105 +
-        bridge * 0.026 +
-        jawline * 0.052 +
-        subJaw * 0.065 +
-        templeShade * 0.028 +
-        nasalFold * 0.032 +
-        philtrum * 0.032 +
-        chinFossa * 0.034) *
+      (nostril * 0.108 +
+        subJaw * 0.048 +
+        socket * 0.088 +
+        bridge * 0.024 +
+        jawline * 0.042 +
+        templeShade * 0.022 +
+        nasalFold * 0.03 +
+        philtrum * 0.036 +
+        chinFossa * 0.029) *
       Math.min(1, front);
     // Keep complexion strictly inside [0.802, 1.0] to preserve skin-tone identity
     // and portrait complexion invariants across every seeded head.
     complexion.set(
       [
-        Math.max(0.802, 1 - shade),
-        Math.max(0.802, 1 - shade - warmth),
-        Math.max(0.802, 1 - shade - warmth * 1.28),
+        THREE.MathUtils.clamp(1 - shade + pigmentLift, 0.8, 1),
+        THREE.MathUtils.clamp(1 - shade - warmth + pigmentLift * 0.9, 0.8, 1),
+        THREE.MathUtils.clamp(1 - shade - warmth * 1.3 + pigmentLift * 0.84, 0.8, 1),
       ],
       i * 3,
     );
