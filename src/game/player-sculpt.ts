@@ -660,7 +660,7 @@ export function sculptedEar(P: Proportions, side: number, detail: boolean) {
     const tiltedZ = localY * Math.sin(tilt) + localZ * Math.cos(tilt);
     return new THREE.Vector3(
       // The concha must stay near the skull surface even on narrow heads.
-      side * (P.headW * 0.918 + R * depth),
+      side * Math.max(P.headW * 0.923, P.headW * 0.949 + R * depth),
       R * (-0.06 + tiltedY),
       R * (-0.045 + tiltedZ),
     );

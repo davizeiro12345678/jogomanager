@@ -680,7 +680,7 @@ function addSkinning(
         // Match the shirt's chest/clavicle weights at the medial seam.
         // The lateral deltoid follows the upper arm, including when raised.
         const x = positions.getX(i) * (side === "L" ? 1 : -1);
-        const medial = 1 - THREE.MathUtils.smoothstep(x, -p.armR * 1.22, p.armR * 0.42);
+        const medial = 1 - THREE.MathUtils.smoothstep(x, -p.armR * 1.32, -p.armR * 0.28);
         const seam = medial * THREE.MathUtils.smoothstep(positions.getY(i), -p.armR * 1.36, 0);
         const anchor =
           seam *
@@ -691,15 +691,13 @@ function addSkinning(
                 p.chestW * 0.56,
                 p.shoulderW * 0.49,
               ));
-        blendJoint(
-          `clav${side}`,
-          `arm${side}`,
-          `shoulderVolume${side}`,
-          1 - shoulderBlend * (0.47 + medial * 0.28),
-        );
-        for (let j = slot; j < slot + 3; j++) skinWeight[j] = skinWeight[j]! * (1 - anchor);
+        blendJoint(`clav${side}`, `arm${side}`, `shoulderVolume${side}`, 1 - shoulderBlend * 0.72);
+        // Only redirect the proximal influence. Scaling all three weights
+        // also attenuates the volume correction on a deep shoulder bend.
+        const chestShare = skinWeight[slot]! * anchor;
+        skinWeight[slot] = skinWeight[slot]! - chestShare;
         skinIndex[slot + 3] = indexOf.chest;
-        skinWeight[slot + 3] = anchor;
+        skinWeight[slot + 3] = chestShare;
       }
     }
     if (part === "neck") {
