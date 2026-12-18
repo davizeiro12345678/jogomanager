@@ -22,6 +22,23 @@ export function shoulderPose(pitch: number, roll: number) {
   };
 }
 
+/** The match settles a controlled high ball at the player's feet on the same
+ * tick as the aerial touch. Playing the rest of the header there left a player
+ * jumping with both arms out over a ball already under the boot, so the
+ * remaining half second is shown as the cushioned touch it became. */
+export function presentedAction(
+  action: PlayerAction | null,
+  holder: boolean,
+  ballHeight: number,
+): PlayerAction | null {
+  // The fouled player keeps the ball for the restart. Waving at the referee
+  // with it under the sole is the raised-arms glitch, not a complaint.
+  if (holder && action === "protest") return null;
+  return holder && ballHeight < 0.6 && (action === "header" || action === "headClear")
+    ? "trap"
+    : action;
+}
+
 /** Apply to the final blended pose. A wave or restart can otherwise bleed
  * through a change of possession, even when the new clip is correct. */
 export function settleControlArms(

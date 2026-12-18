@@ -180,7 +180,7 @@ export function TrainingPage() {
               value={`${lastTrainingReport.recovery}%`}
             />
             <div className="rounded-xl border border-border/50 bg-background/40 p-3">
-              <p className="text-[10px] uppercase tracking-wide text-muted-foreground">
+              <p className="text-[11px] uppercase tracking-wide text-muted-foreground">
                 Responderam melhor
               </p>
               <p className="mt-1 text-sm">
@@ -283,7 +283,7 @@ export function TrainingPage() {
               </div>
               <div className="text-right">
                 <p className="font-display text-lg">{p.ovr}</p>
-                <p className="text-[10px] uppercase text-muted-foreground">
+                <p className="text-[11px] uppercase text-muted-foreground">
                   teto {p.potential ?? Math.min(99, p.ovr + 6)}
                 </p>
               </div>
@@ -318,7 +318,7 @@ function Gauge({ label, value }: { label: string; value: number }) {
 function Metric({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-xl border border-border/50 bg-background/40 p-3">
-      <p className="text-[10px] uppercase tracking-wide text-muted-foreground">{label}</p>
+      <p className="text-[11px] uppercase tracking-wide text-muted-foreground">{label}</p>
       <p className="mt-1 font-display text-lg">{value}</p>
     </div>
   );

@@ -269,9 +269,13 @@ it("merges the broadcast grass response and soft architectural shade only in Web
     {} as THREE.WebGLRenderer,
   );
   expect(shader.fragmentShader).toContain("cameraPosition.xz - groundXZ");
+  // Sine products over world space drew a lattice that moved with the lens.
+  expect(shader.fragmentShader).toContain("float turfNoise(vec2 p)");
+  expect(shader.fragmentShader).not.toMatch(/tuft\w* = sin\(/);
+  expect(shader.fragmentShader).toContain("smoothstep(0.028, 0.075, pixelMetres)");
   expect(shader.fragmentShader).toContain("outgoingLight *= mix");
   expect(shader.fragmentShader).toContain("dot(viewXZ, pitchKeyDirection.xz)");
-  expect(shader.fragmentShader).toContain("leafSheen * mix(0.87, 0.20, pitchWet)");
+  expect(shader.fragmentShader).toContain("leafSheen * mix(0.7, 0.18, pitchWet)");
   expect(material.transparent).toBe(false);
   expect(material.depthWrite).toBe(true);
   [material, plain, native].forEach((entry) => entry.dispose());

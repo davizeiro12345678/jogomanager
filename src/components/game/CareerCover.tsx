@@ -13,6 +13,9 @@ import type { SceneArt } from "@/content/cutscene-types";
 import type { Club, CareerState } from "@/game/types";
 import { prefersReducedMotion, watchReducedMotion } from "@/game/device";
 import { useT } from "@/i18n/provider";
+import { CLUBS } from "@/game/data/leagues";
+import { nextFixture } from "@/game/season";
+import { Clapperboard, EyeOff } from "lucide-react";
 import cover from "@/assets/hero-stadium.jpg?format=jpg&w=1024&quality=58&as=url";
 import sources from "@/assets/hero-stadium.jpg?format=webp&w=640;1024;1080;1600&quality=62&as=srcset";
 import { Crest } from "./Crest";
@@ -148,8 +151,19 @@ export function CareerCover({ club, art, children, large = false }: CoverProps) 
               {labels[paused ? 3 : 2]}
             </button>
           )}
-          <button type="button" aria-pressed={active} onClick={toggle}>
-            {labels[active ? 1 : 0]}
+          <button
+            type="button"
+            className="jm-cover-scene"
+            aria-pressed={active}
+            aria-label={labels[active ? 1 : 0]}
+            onClick={toggle}
+          >
+            {active ? (
+              <EyeOff size={17} aria-hidden="true" />
+            ) : (
+              <Clapperboard size={17} aria-hidden="true" />
+            )}
+            <span>{labels[active ? 1 : 0]}</span>
           </button>
         </div>
       )}
@@ -177,6 +191,10 @@ export function CareerMasthead({
       (player) => player.clubId === career.clubId && player.injuryWeeks > 0,
     );
   const slots = FORMATIONS[career.tactics.formation];
+  // The header already names the club. Spend this line on what comes next.
+  const fixture = nextFixture(career);
+  const home = fixture && CLUBS[fixture.home];
+  const away = fixture && CLUBS[fixture.away];
   const teamView = path === "/training" || path === "/squad" || path === "/tactics";
   const destination = teamView ? (path === "/tactics" ? "/squad" : "/tactics") : "/dashboard";
   const linkLabel =
@@ -188,12 +206,32 @@ export function CareerMasthead({
   return (
     <CareerCover art={injured ? "medical" : art} club={club}>
       <div className="jm-compact" aria-label={title} role="group">
-        <Crest club={club} size={46} />
+        <span className="jm-compact-crests" aria-hidden="true">
+          {home && away ? (
+            <>
+              <Crest club={home} size={44} />
+              <Crest club={away} size={44} />
+            </>
+          ) : (
+            <Crest club={club} size={46} />
+          )}
+        </span>
         <div>
           <small>
             {t("shell.season")} {career.season} · {t("shell.round")} {career.round}
           </small>
-          <strong>{club.name}</strong>
+          {home && away ? (
+            <strong>
+              <span aria-hidden="true">
+                {home.short} <i>×</i> {away.short}
+              </span>
+              <span className="sr-only">
+                {home.name} × {away.name}
+              </span>
+            </strong>
+          ) : (
+            <strong>{club.name}</strong>
+          )}
           <Link className="jm-cover-shortcut" to={destination}>
             {linkLabel}
             {teamView ? " · " + career.tactics.formation : ""}

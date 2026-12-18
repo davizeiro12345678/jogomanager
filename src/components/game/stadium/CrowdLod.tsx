@@ -75,6 +75,10 @@ function copySeatToInstance(
   );
 }
 
+/** The WebGL2 atlas stores light, not colour: red is jersey, green is skin and
+ * blue is hair or trousers. Each channel carries its own shading, so mipmaps
+ * blend garments instead of averaging them into one brown tone. The fallback
+ * card keeps a neutral silhouette that the instance colour tints as a whole. */
 function crowdCard(atlas: boolean) {
   if (typeof document === "undefined") return new THREE.Texture();
   const variants = atlas ? CROWD_CARD_VARIANTS : 1;
@@ -85,108 +89,152 @@ function crowdCard(atlas: boolean) {
   canvas.height = tileH;
   const c = canvas.getContext("2d");
   if (!c) return new THREE.Texture();
+  const tone = (part: "shirt" | "skin" | "dark", light: number) => {
+    const v = Math.round(255 * light);
+    if (!atlas) {
+      const grey = Math.round(v * (part === "dark" ? 0.42 : part === "skin" ? 0.92 : 1));
+      return `rgb(${grey},${grey},${grey})`;
+    }
+    return part === "shirt" ? `rgb(${v},0,0)` : part === "skin" ? `rgb(0,${v},0)` : `rgb(0,0,${v})`;
+  };
+  // Sleeve ends at the elbow; the forearm and fist are skin.
+  const arms: readonly (readonly [number, number][])[][] = [
+    [
+      [
+        [19, 42],
+        [12, 58],
+        [13, 74],
+      ],
+      [
+        [45, 42],
+        [52, 58],
+        [51, 74],
+      ],
+    ],
+    [
+      [
+        [19, 42],
+        [12, 57],
+        [22, 66],
+      ],
+      [
+        [45, 42],
+        [54, 30],
+        [50, 12],
+      ],
+    ],
+    [
+      [
+        [19, 42],
+        [9, 29],
+        [12, 11],
+      ],
+      [
+        [45, 42],
+        [55, 29],
+        [52, 11],
+      ],
+    ],
+    [
+      [
+        [19, 42],
+        [13, 56],
+        [26, 53],
+      ],
+      [
+        [45, 42],
+        [51, 56],
+        [38, 53],
+      ],
+    ],
+  ];
 
-  // Draw four shaded supporter silhouettes (128x256 per pose) into one cached,
-  // alpha-tested GPU texture so distant stands read with depth, collar, hair,
-  // trousers, and scarf detail at zero extra draw calls.
   for (let pose = 0; pose < variants; pose++) {
     c.save();
+    c.beginPath();
+    c.rect(pose * tileW, 0, tileW, tileH);
+    c.clip();
     c.translate(pose * tileW, 0);
     c.scale(2, 2);
     c.lineCap = "round";
     c.lineJoin = "round";
+    const shade = (
+      part: "shirt" | "skin" | "dark",
+      x0: number,
+      y0: number,
+      x1: number,
+      y1: number,
+      stops: readonly (readonly [number, number])[],
+    ) => {
+      const gradient = c.createLinearGradient(x0, y0, x1, y1);
+      for (const [at, light] of stops) gradient.addColorStop(at, tone(part, light));
+      return gradient;
+    };
 
-    // Arms with subtle depth shading (slightly darker than chest for volume)
-    c.strokeStyle = "#cfcfcf";
-    c.lineWidth = 9.5;
+    // Trousers, with a dark gap between the legs.
+    c.fillStyle = shade("dark", 0, 78, 0, 124, [
+      [0, 0.82],
+      [1, 0.4],
+    ]);
+    c.fillRect(19, 78, 12, 46);
+    c.fillRect(33, 78, 12, 46);
+
+    const limb = (points: readonly [number, number][], from: number, part: "shirt" | "skin") => {
+      c.strokeStyle = tone(part, part === "shirt" ? 0.78 : 0.86);
+      c.lineWidth = part === "shirt" ? 9 : 6;
+      c.beginPath();
+      c.moveTo(points[from]![0], points[from]![1]);
+      c.lineTo(points[from + 1]![0], points[from + 1]![1]);
+      c.stroke();
+    };
+    for (const arm of arms[pose]!) limb(arm, 1, "skin");
+
+    // Rounded shoulders, a tapered waist and side shading give the jersey volume.
+    c.fillStyle = shade("shirt", 15, 0, 49, 0, [
+      [0, 0.52],
+      [0.24, 0.94],
+      [0.5, 1],
+      [0.78, 0.86],
+      [1, 0.46],
+    ]);
     c.beginPath();
-    if (pose === 0) {
-      c.moveTo(18, 43);
-      c.lineTo(10, 77);
-      c.moveTo(46, 43);
-      c.lineTo(55, 78);
-    } else if (pose === 1) {
-      c.moveTo(18, 42);
-      c.lineTo(10, 64);
-      c.moveTo(46, 43);
-      c.lineTo(53, 23);
-      c.lineTo(46, 8);
-    } else if (pose === 2) {
-      c.moveTo(18, 43);
-      c.lineTo(11, 22);
-      c.lineTo(7, 9);
-      c.moveTo(46, 43);
-      c.lineTo(53, 21);
-      c.lineTo(57, 9);
-    } else {
-      c.moveTo(18, 43);
-      c.lineTo(13, 17);
-      c.lineTo(10, 8);
-      c.moveTo(46, 43);
-      c.lineTo(52, 16);
-      c.lineTo(54, 8);
-    }
-    c.stroke();
-
-    // Raised striped supporter scarf in pose 3
-    if (pose === 3) {
-      c.fillStyle = "#f4f4f4";
-      c.fillRect(10, 3, 44, 8);
-      c.fillStyle = "#9e9e9e";
-      c.fillRect(18, 3, 8, 8);
-      c.fillRect(36, 3, 8, 8);
-    }
-
-    // Dark trousers / lower-body AO
-    const legGrad = c.createLinearGradient(0, 78, 0, 124);
-    legGrad.addColorStop(0, "#707478");
-    legGrad.addColorStop(1, "#3b3f44");
-    c.fillStyle = legGrad;
-    c.fillRect(17, 79, 13, 45);
-    c.fillRect(34, 79, 13, 45);
-
-    // Sculpted torso with vertical jersey shading and horizontal wrap
-    const torsoGrad = c.createLinearGradient(0, 35, 0, 83);
-    torsoGrad.addColorStop(0, "#ffffff");
-    torsoGrad.addColorStop(0.55, "#e8e8e8");
-    torsoGrad.addColorStop(1, "#b4b4b4");
-    c.fillStyle = torsoGrad;
-    c.beginPath();
-    c.moveTo(18, 36);
-    c.lineTo(46, 36);
-    c.lineTo(pose === 3 ? 50 : 52, 81);
-    c.lineTo(pose === 1 ? 14 : 12, 81);
+    c.moveTo(27, 34);
+    c.lineTo(37, 34);
+    c.quadraticCurveTo(47, 35, 49, 44);
+    c.lineTo(46, 82);
+    c.lineTo(18, 82);
+    c.lineTo(15, 44);
+    c.quadraticCurveTo(17, 35, 27, 34);
     c.closePath();
     c.fill();
+    for (const arm of arms[pose]!) limb(arm, 0, "shirt");
 
-    // Subtle lateral fold shadows & shoulder highlight for non-flat cylindrical torso
-    c.fillStyle = "rgba(0,0,0,0.16)";
-    c.fillRect(14, 42, 6, 38);
-    c.fillRect(44, 42, 6, 38);
-    c.fillStyle = "rgba(0,0,0,0.24)";
-    c.fillRect(25, 36, 14, 4);
-
-    // Neck & softly shadowed head + darker hair crown
-    c.fillStyle = "#c8c8c8";
-    c.fillRect(28, 29, 8, 11);
-    const headGrad = c.createRadialGradient(30, 18, 2, 32, 21, 14);
-    headGrad.addColorStop(0, "#fafafa");
-    headGrad.addColorStop(0.75, "#d8d8d8");
-    headGrad.addColorStop(1, "#a6a6a6");
-    c.fillStyle = headGrad;
+    // Neck, jaw and cheeks, then a hairline instead of a floating oval.
+    c.fillStyle = tone("skin", 0.62);
+    c.fillRect(28.5, 27, 7, 9);
+    c.fillStyle = shade("skin", 23, 0, 41, 0, [
+      [0, 0.66],
+      [0.42, 1],
+      [1, 0.64],
+    ]);
     c.beginPath();
-    c.ellipse(32, pose === 3 ? 22 : 20, pose === 2 ? 10 : 11, 13.5, 0, 0, Math.PI * 2);
+    c.ellipse(32, 20, 8.4, 11, 0, 0, Math.PI * 2);
     c.fill();
-
-    // Hair crown silhouette
-    c.fillStyle = "#484848";
+    c.fillStyle = tone("dark", pose % 2 ? 0.95 : 0.7);
     c.beginPath();
-    c.ellipse(32, pose === 3 ? 16 : 14, pose === 2 ? 10.2 : 11.2, 7.5, 0, Math.PI, Math.PI * 2);
+    c.ellipse(32, 15.5, 9.2, 8, 0, Math.PI * 0.96, Math.PI * 2.04);
     c.fill();
+    if (pose === 3) {
+      // Club scarf around the neck. A scarf held overhead turned into a hollow
+      // white frame once the card was smaller than fifty pixels.
+      c.fillStyle = tone("shirt", 0.7);
+      c.fillRect(24, 33, 16, 5);
+      c.fillRect(35, 36, 5, 17);
+    }
     c.restore();
   }
   const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.colorSpace = atlas ? THREE.NoColorSpace : THREE.SRGBColorSpace;
   texture.anisotropy = 4;
   texture.generateMipmaps = true;
   texture.minFilter = THREE.LinearMipmapLinearFilter;
@@ -334,7 +382,7 @@ export function CrowdLod({
         new URLSearchParams(location.search).get("crowdLighting") === "legacy";
       const material = crowdLodMaterial(tier, card, legacy);
       if (webgl2) {
-        material.customProgramCacheKey = () => `crowd-lod-v7:${tier}:${legacy ? "phys" : "lam"}`;
+        material.customProgramCacheKey = () => `crowd-lod-v8:${tier}:${legacy ? "phys" : "lam"}`;
         material.onBeforeCompile = (shader) => {
           shader.uniforms["crowdTime"] = uniforms.time;
           shader.uniforms["crowdPulse"] = uniforms.pulse;
@@ -388,7 +436,7 @@ export function CrowdLod({
             shader.vertexShader = injectCrowdCardAtlasUv(shader.vertexShader)
               .replace(
                 "#include <common>",
-                "#include <common>\nvarying vec2 crowdLocalUv; varying float crowdSeatPhase; varying float crowdUpperRim;",
+                "#include <common>\nvarying vec2 crowdLocalUv; varying float crowdSeatPhase; varying float crowdUpperRim; varying vec3 crowdFace; varying vec3 crowdHair; varying vec3 crowdTrousers;",
               )
               .replace(
                 "#include <begin_vertex>",
@@ -400,8 +448,20 @@ export function CrowdLod({
             shader.fragmentShader = shader.fragmentShader
               .replace(
                 "#include <common>",
-                "#include <common>\nuniform float crowdTime; uniform float crowdNight; varying vec2 crowdLocalUv; varying float crowdSeatPhase; varying float crowdUpperRim;",
+                "#include <common>\nuniform float crowdTime; uniform float crowdNight; varying vec2 crowdLocalUv; varying float crowdSeatPhase; varying float crowdUpperRim; varying vec3 crowdFace; varying vec3 crowdHair; varying vec3 crowdTrousers;",
               )
+              // A card has four vertices, so garments must be resolved per pixel:
+              // choosing them per vertex blended hair into trousers and hid the shirt.
+              .replace(
+                "#include <map_fragment>",
+                `vec4 crowdTexel = texture2D(map, vMapUv);
+                vec3 crowdDark = crowdLocalUv.y > 0.6 ? crowdHair : crowdTrousers;
+                diffuseColor.rgb = crowdTexel.r * vColor.rgb + crowdTexel.g * crowdFace + crowdTexel.b * crowdDark;
+                // Mipmapped edges carry premultiplied light; undo it before lighting.
+                diffuseColor.rgb /= max(crowdTexel.a, 0.35);
+                diffuseColor.a *= crowdTexel.a;`,
+              )
+              .replace("#include <color_fragment>", "")
               .replace(
                 "#include <opaque_fragment>",
                 `
@@ -443,11 +503,6 @@ export function CrowdLod({
             shader.vertexShader = shader.vertexShader.replace(
               "#include <color_vertex>",
               `#include <color_vertex>
-           if (uv.y > 0.70) {
-             vec3 hair = mix(vec3(0.024, 0.014, 0.009), vec3(0.19, 0.095, 0.042), crowdStyle.y);
-             vColor.rgb = mix(crowdSkin, hair, step(mix(0.86, 0.93, crowdStyle.x), uv.y));
-           }
-           else if (uv.y < 0.37) vColor.rgb = vec3(0.028, 0.043, 0.06);
            float seatAo = mix(0.68, 1.0, smoothstep(-0.75, 0.35, position.y));
            float roofAo = mix(1.0, 0.78, smoothstep(10.0, 22.0, instanceMatrix[3].y));
            // Connected patches of shade across rows and a warm edge at the
@@ -456,7 +511,11 @@ export function CrowdLod({
            float bay = dot(seatWorld.xz, vec2(0.153,0.129)) + seatWorld.y * 0.063;
            float canopy = smoothstep(0.22,0.88, sin(bay) * 0.44 + 0.48);
            vec3 daylight = mix(vec3(1.10,1.04,0.945), vec3(0.72,0.80,0.93), canopy);
-           vColor.rgb *= seatAo * roofAo * daylight * (0.79 + 0.35 * crowdStyle.x);`,
+           vec3 crowdTone = seatAo * roofAo * daylight * (0.79 + 0.35 * crowdStyle.x);
+           vColor.rgb *= crowdTone;
+           crowdFace = crowdSkin * crowdTone;
+           crowdHair = mix(vec3(0.024, 0.014, 0.009), vec3(0.19, 0.095, 0.042), crowdStyle.y * crowdStyle.y) * crowdTone;
+           crowdTrousers = mix(vec3(0.021, 0.035, 0.049), vec3(0.15, 0.18, 0.22), crowdStyle.x) * crowdTone;`,
             );
         };
       }

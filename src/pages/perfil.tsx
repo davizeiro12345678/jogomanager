@@ -170,7 +170,7 @@ export function Perfil() {
           title="Progresso"
           tone="neutral"
           action={
-            <Link to="/conquistas" className="text-[10px] font-bold uppercase text-tone">
+            <Link to="/conquistas" className="text-[11px] font-bold uppercase text-tone">
               Conquistas
             </Link>
           }

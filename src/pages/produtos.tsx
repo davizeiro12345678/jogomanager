@@ -193,7 +193,7 @@ export function ProdutosPage() {
                       <div className="grid h-24 w-24 place-items-center rounded-[2rem] border border-primary/30 bg-background/30 text-primary shadow-[0_0_50px_color-mix(in_srgb,var(--primary)_20%,transparent)]">
                         {kind ? ICONS[kind] : <Package size={32} />}
                       </div>
-                      <span className="-mt-9 text-[10px] font-medium uppercase tracking-[0.24em] text-muted-foreground">
+                      <span className="-mt-9 text-[11px] font-medium uppercase tracking-[0.24em] text-muted-foreground">
                         Visual do pacote
                       </span>
                     </div>

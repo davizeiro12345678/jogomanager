@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { getClip, selectClip, type PlayerAction } from "./animation";
 import { refineFootballAction } from "./football-action";
-import { settleControlArms } from "./athlete-posture";
+import { presentedAction, settleControlArms } from "./athlete-posture";
 import { gaitPoseAt } from "./gait-kinematics";
 import { handBoneSpecs, fingerX } from "./player-hands";
 
@@ -54,6 +54,18 @@ describe("ball possession and anatomical hand contracts", () => {
       settleControlArms(pose, 0, true, action);
       expect(pose).toEqual(raised);
     }
+  });
+  it("shows a controlled high ball as a first touch, not as a header over a grounded ball", () => {
+    expect(presentedAction("header", true, 0.12)).toBe("trap");
+    expect(presentedAction("headClear", true, 0.12)).toBe("trap");
+    // Contested and still airborne balls remain real headers.
+    expect(presentedAction("header", false, 0.12)).toBe("header");
+    expect(presentedAction("header", true, 1.7)).toBe("header");
+    expect(presentedAction("shot", true, 0.12)).toBe("shot");
+    // Only opponents and team-mates complain; the taker stands over the ball.
+    expect(presentedAction("protest", true, 0.12)).toBeNull();
+    expect(presentedAction("protest", false, 0.12)).toBe("protest");
+    expect(presentedAction(null, true, 0.12)).toBeNull();
   });
   it("does not switch a stationary holder to a stoppage gesture at either LOD", () => {
     for (let seed = 0; seed < 48; seed++) {
@@ -151,6 +163,63 @@ describe("ball possession and anatomical hand contracts", () => {
     }).pose;
     expect(gait.armLRoll).toBeLessThan(0.4);
     expect(gait.armRRoll).toBeGreaterThan(-0.4);
+  });
+
+  it("keeps both wrists below the shoulders in every automatic and grounded-action clip", () => {
+    const leg = { thigh: 0.44, shin: 0.42 };
+    // Height of the wrist under the shoulder for the rig's arm proportions.
+    const wristDrop = (pitch: number, roll: number, elbow: number) =>
+      0.3 * Math.cos(pitch) * Math.cos(roll) + 0.26 * Math.cos(pitch + elbow);
+    const grounded: (PlayerAction | null)[] = [
+      null,
+      "protest",
+      "dejected",
+      "duel",
+      "headClear",
+      "trap",
+      "turn",
+      "cut",
+      "feint",
+      "decelerate",
+      "intercept",
+      "stepover",
+      "elastico",
+      "pass",
+      "shot",
+      "tackle",
+    ];
+    const raised = new Set<string>();
+    for (const action of grounded)
+      for (const stopped of [false, true])
+        for (const hasBall of [false, true])
+          for (const speed of [0, 0.8, 2, 4, 6.2, 8.5])
+            for (const stamina of [15, 90])
+              for (const defending of [false, true])
+                for (let seed = 0; seed < 10; seed++) {
+                  const clip = selectClip({
+                    isGK: false,
+                    action,
+                    speed,
+                    hasBall,
+                    ballDist: hasBall ? 0.2 : 9,
+                    stamina,
+                    defending,
+                    stopped: stopped && speed < 0.35,
+                    seed,
+                    time: 0,
+                  });
+                  for (let u = 0; u <= 1; u += 0.1) {
+                    const stride = Math.min(1, speed / 7);
+                    const pose = getClip(clip)({ t: u * 4.2, u, speed, stride, seed });
+                    refineFootballAction(pose, action, u, leg, "right");
+                    const drop = Math.min(
+                      wristDrop(pose.armLPitch, pose.armLRoll, pose.elbowL),
+                      wristDrop(pose.armRPitch, pose.armRRoll, pose.elbowR),
+                    );
+                    if (drop < 0.03) raised.add(`${action ?? "auto"}:${clip}`);
+                  }
+                }
+    expect([...raised].sort()).toEqual([]);
   });
 
   it("places thumb and index finger on the lateral (+side) radial side for palm-forward +Z chirality", () => {

@@ -694,7 +694,7 @@ html[data-motion="reduced"] :is(.match-quick-tools, .match-quick-feed) {
     padding: 10px;
   }
   .jm-result-label {
-    font-size: 0.64rem;
+    font-size: 0.6875rem;
     letter-spacing: 0.1em;
   }
   .jm-best-player svg {

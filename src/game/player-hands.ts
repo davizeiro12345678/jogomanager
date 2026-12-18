@@ -6,11 +6,11 @@ export type FingerIndex = 0 | 1 | 2 | 3;
 export type HandJoint =
   `finger${HandSide}${FingerIndex}` | `fingerTip${HandSide}${FingerIndex}` | `thumb${HandSide}`;
 
-export const FINGER_LENGTHS = [0.84, 1.09, 1.02, 0.76] as const;
+export const FINGER_LENGTHS = [0.98, 1.2, 1.12, 0.88] as const;
 // A wider index/middle grip and a narrower little finger improve the
 // silhouette without changing topology or the articulation landmarks.
-export const FINGER_RADII = [0.157, 0.162, 0.146, 0.126] as const;
-export const FINGER_CENTERS_Y = [1.747, 1.856, 1.811, 1.674] as const;
+export const FINGER_RADII = [0.163, 0.168, 0.158, 0.138] as const;
+export const FINGER_CENTERS_Y = [1.8, 1.9, 1.85, 1.72] as const;
 export const FINGER_SPACING = 0.335;
 /** Anatomical position (palm facing +Z): thumb & index sit laterally (+side), pinky medially (-side). */
 export const fingerX = (index: number, radius: number, side = 1) =>

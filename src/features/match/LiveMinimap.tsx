@@ -262,7 +262,7 @@ export const LiveMinimap = memo(function LiveMinimap({ view }: { view: SimView }
         className="block cursor-crosshair"
       />
       {hasOffset ? (
-        <div className="flex items-center justify-between gap-2 border-t border-white/10 bg-sky-500/15 px-2.5 py-1 text-[10px] text-sky-200">
+        <div className="flex items-center justify-between gap-2 border-t border-white/10 bg-sky-500/15 px-2.5 py-1 text-[11px] text-sky-200">
           <span className="truncate">
             {focusedPlayer
               ? `Foco: #${focusedPlayer.number} ${focusedPlayer.name}`
@@ -274,7 +274,7 @@ export const LiveMinimap = memo(function LiveMinimap({ view }: { view: SimView }
             type="button"
             onClick={() => resetCameraInteraction()}
             aria-label="Resetar câmera para o lance"
-            className="inline-flex shrink-0 items-center gap-1 rounded bg-white/10 px-1.5 py-0.5 text-[10px] text-white hover:bg-white/20"
+            className="inline-flex shrink-0 items-center gap-1 rounded bg-white/10 px-1.5 py-0.5 text-[11px] text-white hover:bg-white/20"
           >
             <RotateCcw size={10} aria-hidden="true" /> Resetar
           </button>
@@ -283,7 +283,7 @@ export const LiveMinimap = memo(function LiveMinimap({ view }: { view: SimView }
       <button
         type="button"
         onClick={() => setOn(false)}
-        className="block w-full bg-white/5 py-1 text-center text-[10px] uppercase tracking-widest text-white/55 hover:bg-white/10 hover:text-white/85"
+        className="block w-full bg-white/5 py-1 text-center text-[11px] uppercase tracking-widest text-white/55 hover:bg-white/10 hover:text-white/85"
       >
         Ocultar radar (M)
       </button>

@@ -81,6 +81,19 @@
   border-bottom: 1px solid var(--career-line);
   gap: 20px;
 }
+/* Labels, numbers and hints share their baselines even when only one stat has
+ * a hint. The old centred flex row lifted that column above its neighbours. */
+.screen-stats {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: auto;
+  align-items: start;
+  gap: 0.75rem 1.5rem;
+}
+.screen-stats > div + div {
+  padding-inline-start: 1.5rem;
+  border-inline-start: 1px solid var(--career-line);
+}
 .career-content .screen-heading h1 {
   text-transform: none;
   font-size: clamp(1.625rem, 2.5vw, 2.25rem);
@@ -385,6 +398,28 @@
   }
   .career-shell[data-density="compact"] .career-content table td {
     padding-block: 13px;
+  }
+}
+@media (max-width: 767px) {
+  .screen-stats {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: stretch;
+    gap: 1px;
+    width: 100%;
+    overflow: hidden;
+    border: 1px solid var(--career-line);
+    border-radius: 12px;
+    background: var(--career-line);
+  }
+  .screen-stats > div,
+  .screen-stats > div + div {
+    padding: 0.7rem 0.875rem;
+    border: 0;
+    background: var(--card);
+  }
+  .screen-stats > :last-child:nth-child(odd) {
+    grid-column: 1 / -1;
   }
 }
 @media (max-width: 479px) {

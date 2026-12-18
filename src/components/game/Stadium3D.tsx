@@ -64,7 +64,7 @@ const FpsHud = memo(function FpsHud({
   useEffect(() => subscribe((sample) => setFps(sample)), [subscribe]);
   if (!fps || fps.measurementKey !== measurementKey) return null;
   return (
-    <div className="pointer-events-none absolute left-2 top-2 rounded-lg bg-black/55 px-2 py-1 font-mono text-[10px] leading-tight text-white/85">
+    <div className="pointer-events-none absolute left-2 top-2 rounded-lg bg-black/55 px-2 py-1 font-mono text-[11px] leading-tight text-white/85">
       <span className="text-white">{Math.round(fps.fps)} fps</span>
       <span className="ml-2 text-white/60">med {Math.round(fps.avg)}</span>
       <span className="ml-2 text-white/60">p95 {fps.p95FrameMs.toFixed(1)} ms</span>
@@ -376,7 +376,7 @@ function Stadium3DImpl({
             }
             r.toneMapping = THREE.ACESFilmicToneMapping;
             r.toneMappingExposure =
-              look.time === "dia" ? 0.9 : look.time === "entardecer" ? 1.0 : 1.1;
+              look.time === "dia" ? 0.9 : look.time === "entardecer" ? 1.16 : 1.1;
             r.outputColorSpace = THREE.SRGBColorSpace;
             // borda de sombra suave só na qualidade alta: o filtro extra custa
             // pouco lá e é o que mais aproxima a imagem de uma transmissão

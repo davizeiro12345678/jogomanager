@@ -966,7 +966,7 @@ export function CutsceneStage({
             <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-primary" />
           )}
           <div className="min-w-0">
-            <p className="text-[10px] uppercase tracking-[0.24em] text-white/55">
+            <p className="text-[11px] uppercase tracking-[0.24em] text-white/55">
               {club?.short ?? "Carreira de treinador"}
             </p>
             <h2

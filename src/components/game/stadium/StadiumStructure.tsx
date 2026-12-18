@@ -278,6 +278,9 @@ function Tiers({
     10,
     high,
     physical,
+    // Treads sit under several thousand feet. At wall brightness their edges
+    // ruled a pale line across every row and flattened the crowd.
+    0.42,
   );
   const concrete = useMemo(
     () => (physical ? physicalConcrete : stadiumBackgroundMaterial(physicalConcrete)),

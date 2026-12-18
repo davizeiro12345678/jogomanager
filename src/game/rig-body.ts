@@ -319,34 +319,44 @@ function buildRigBodyUnprepared(ctx: RigBodyContext): RigBody {
       ),
     );
     if (hi) {
-      const shortsHemY = -P.hipH * 0.4 - P.thigh * 0.49;
-      const shortsHemTube = Math.max(P.legR * 0.026, 0.0016);
-      const lateralOffset = 0.0012;
+      const panel = hips[0]!.geometry;
+      const cloth = panel.getAttribute("position");
+      const owner = panel.getAttribute("openingLeg");
+      const hemY = -P.hipH * 0.4 - P.thigh * 0.49;
       for (const side of SIDES) {
-        // True lateral athletic outseam (z = 0) hugs the outer hip-to-hem
-        // contour instead of cutting across the front of the thighs.
+        // Sew the outseam onto the outermost vertex of each cloth ring. A curve
+        // through fixed landmarks floated clear of the hip as two loose wires.
+        // Interpolate at z = 0: snapping to the nearest vertex made it zigzag.
+        const rings = new Map<number, { front: THREE.Vector3; back: THREE.Vector3 }>();
+        for (let i = 0; i < cloth.count; i++) {
+          const y = cloth.getY(i);
+          const z = cloth.getZ(i);
+          if (cloth.getX(i) * side < P.hipW * 0.36 || owner.getX(i) === -side || y < hemY - 1e-5)
+            continue;
+          const key = Math.round(y * 1e4);
+          const point = new THREE.Vector3(cloth.getX(i), y, z);
+          const ring = rings.get(key) ?? { front: point, back: point };
+          if (z >= 0 && (ring.front.z < 0 || z < ring.front.z)) ring.front = point;
+          if (z <= 0 && (ring.back.z > 0 || z > ring.back.z)) ring.back = point;
+          rings.set(key, ring);
+        }
+        const points = [...rings.values()]
+          .map(({ front, back }) => {
+            const span = front.z - back.z;
+            return back.clone().lerp(front, span > 1e-6 ? -back.z / span : 0);
+          })
+          .sort((p, q) => q.y - p.y)
+          .filter((point) => point.y < P.hipH * 0.46 && point.y > hemY + P.hipH * 0.02);
         const outseam = withOpeningLeg(
           garmentTopstitch(
             new THREE.TubeGeometry(
-              new THREE.CatmullRomCurve3([
-                new THREE.Vector3(side * (P.hipW * 0.622 + lateralOffset), P.hipH * 0.45, 0),
-                new THREE.Vector3(
-                  side * (P.hipW * 0.36 + P.legR * 1.33 + 0.009 + lateralOffset),
-                  -P.hipH * 0.68,
-                  0,
-                ),
-                new THREE.Vector3(
-                  side * (P.hipW * 0.36 + P.legR * 1.16 + 0.007 + lateralOffset),
-                  shortsHemY + shortsHemTube * 1.5,
-                  0,
-                ),
-              ]),
-              6,
+              new THREE.CatmullRomCurve3(points),
+              11,
               Math.max(P.hipH * 0.0065, 0.0008),
               3,
               false,
             ),
-            0.93,
+            0.86,
           ),
           side,
         );
@@ -369,8 +379,8 @@ function buildRigBodyUnprepared(ctx: RigBodyContext): RigBody {
                   { y: P.hipH * 0.03, width: P.hipW * 0.606, depth: P.chestD * 0.854 },
                   {
                     y: P.spineLen * 0.4,
-                    width: P.chestW * 0.817,
-                    depth: P.chestD * 0.885,
+                    width: P.chestW * 0.85,
+                    depth: P.chestD * 0.9,
                     centerDepth: P.chestD * 0.055,
                   },
                   {
@@ -396,8 +406,8 @@ function buildRigBodyUnprepared(ctx: RigBodyContext): RigBody {
                     // Carry the clavicle towards the sleeve before turning
                     // into the neck. The former early taper left a visible
                     // hollow beside a separate rounded deltoid cap.
-                    width: P.shoulderW * 0.46,
-                    depth: P.chestD * 0.735,
+                    width: P.shoulderW * 0.435,
+                    depth: P.chestD * 0.72,
                     centerDepth: -P.chestD * 0.024,
                   },
                   {
@@ -764,9 +774,9 @@ function buildRigBodyUnprepared(ctx: RigBodyContext): RigBody {
         palmSurface(
           anatomicalSection(
             [
-              { y: -handR * 1.56, width: handR * 0.59, depth: handR * 0.205 },
-              { y: -handR * 1.39, width: handR * 0.72, depth: handR * 0.3 },
-              { y: -handR * 0.85, width: handR * 0.74, depth: handR * 0.34 },
+              { y: -handR * 1.47, width: handR * 0.6, depth: handR * 0.2 },
+              { y: -handR * 1.31, width: handR * 0.69, depth: handR * 0.275 },
+              { y: -handR * 0.85, width: handR * 0.69, depth: handR * 0.325 },
               { y: -handR * 0.36, width: handR * 0.595, depth: handR * 0.37 },
               {
                 y: -handR * 0.06,
@@ -791,6 +801,7 @@ function buildRigBodyUnprepared(ctx: RigBodyContext): RigBody {
           ),
           handR,
           side,
+          look.gloves ? undefined : { width: P.armR * 0.538, depth: P.armR * 0.42 },
         ),
         handMat,
         undefined,

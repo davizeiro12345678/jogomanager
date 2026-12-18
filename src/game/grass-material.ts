@@ -28,11 +28,13 @@ export function createGrassBladeMaterial(
     color: new THREE.Color(color).multiplyScalar(1 - wetness * 0.24),
     roughness: 0.9 - wetness * 0.18,
     metalness: 0,
-    vertexColors: true,
+    // Colour arrives per instance. Asking for a vertex attribute this geometry
+    // does not have made WebGL read zeros and painted every blade black.
+    vertexColors: false,
     side: THREE.DoubleSide,
   });
   material.customProgramCacheKey = () =>
-    `match-grass-contact-wind-v5:${webgl2 ? "webgl2" : "webgpu-standard"}`;
+    `match-grass-contact-wind-v6:${webgl2 ? "webgl2" : "webgpu-standard"}`;
   if (webgl2)
     material.onBeforeCompile = (shader) => {
       Object.assign(shader.uniforms, uniforms);
@@ -111,6 +113,12 @@ export function createGrassBladeMaterial(
         .replace(
           "#include <common>",
           "#include <common>\nuniform float uWetness; uniform vec3 uLightTint; varying float vGrassHeight; varying float vGrassStripe; varying float vGrassGrazing;",
+        )
+        .replace(
+          "#include <normal_fragment_begin>",
+          // Both faces of a blade share the upward ground normal. The default
+          // double-sided flip pointed back faces at the soil and blackened them.
+          "#include <normal_fragment_begin>\n        normal *= faceDirection;",
         )
         .replace(
           "#include <emissivemap_fragment>",

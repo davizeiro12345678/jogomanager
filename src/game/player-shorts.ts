@@ -4,6 +4,9 @@ import type { Proportions } from "./player-model";
 /** One garment: a continuous waist branches into two tailored openings.
  * The crotch is part of the topology rather than a capped pelvis plus two
  * oversized sleeves. Vertices below the seat are weighted to the legs. */
+/** Depth of the rise in pelvis heights. Match shorts hang clear of the body. */
+export const SHORTS_RISE = 0.96;
+
 export function footballShorts(
   p: Pick<Proportions, "hipW" | "hipH" | "chestD" | "thigh" | "legR">,
   radial = 16,
@@ -19,7 +22,7 @@ export function footballShorts(
   // was too narrow and let triangular patches of thigh pierce the garment.
   const crotchRadius = (centers + p.legR * 1.34 + 0.01) * 0.5;
   const top = p.hipH * 0.5;
-  const crotch = -p.hipH * 0.73;
+  const crotch = -p.hipH * SHORTS_RISE;
   const hem = -p.hipH * 0.4 - p.thigh * 0.49;
   const append = (x: number, y: number, z: number, u: number, leg = 0) => {
     positions.push(x, y, z);
@@ -37,7 +40,7 @@ export function footballShorts(
     // Keep a full front/seat panel until the lower rise. Collapsing its centre
     // from the waistband made a deep artificial cleft on both sides. Only
     // depth changes here; branch endpoints and leg skinning stay identical.
-    const depthSplit = THREE.MathUtils.smoothstep(t, 0.42, 1);
+    const depthSplit = THREE.MathUtils.smoothstep(t, 0.7, 1);
     for (let i = 0; i <= radial * 2; i++) {
       const right = i > radial;
       const phase = ((right ? i - radial : i) / radial) * Math.PI * 2;
@@ -72,8 +75,8 @@ export function footballShorts(
       const t = row / legRows;
       const y = crotch + (hem - crotch) * t;
       const center = crotchRadius + (centers - crotchRadius) * t;
-      const width = crotchRadius * (1 - t) + (p.legR * 1.16 + 0.007) * t;
-      const depth = p.legR * (1.34 - t * 0.1) + 0.007;
+      const width = crotchRadius * (1 - t) + (p.legR * 1.26 + 0.007) * t;
+      const depth = p.legR * (1.34 + t * 0.03) + 0.007;
       const turn = THREE.MathUtils.smoothstep(t, 0, 0.55) * openingTurn;
       const fold = Math.sin(Math.PI * t);
       const hemRoll = Math.exp(-(((t - 0.97) / 0.07) ** 2)) * 0.0022;
@@ -107,7 +110,7 @@ export function footballShorts(
         [thickness, p.thigh * 0.18],
       ] as const) {
         const start = positions.length / 3;
-        const scale = 1 - inset / (p.legR * 1.24 + 0.007);
+        const scale = 1 - inset / (p.legR * 1.37 + 0.007);
         for (let i = 0; i <= radial; i++) {
           const vertex = rim + i;
           append(

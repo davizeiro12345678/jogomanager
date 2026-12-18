@@ -1,6 +1,11 @@
 import { crowdBackdropRing } from "@/game/crowd-backdrop-geometry";
 import { acquirePresentationLanes } from "@/game/presentation-lanes";
-import { CROWD_ATLAS_WIDTH, CROWD_ATLAS_HEIGHT, paintCrowdAtlas } from "@/game/crowd-atlas";
+import {
+  CROWD_ATLAS_WIDTH,
+  CROWD_ATLAS_HEIGHT,
+  paintCrowdAtlas,
+  type CrowdAtlasInput,
+} from "@/game/crowd-atlas";
 import { createStadiumTifoGeometry, stadiumTifoLayout } from "@/game/stadium-tifo-geometry";
 import type { SimView } from "@/game/sim-contracts";
 import { FIELD_X, FIELD_Z } from "@/game/sim-rules";
@@ -118,11 +123,11 @@ export function Banners({ color, alt, rings }: { color: string; alt: string; rin
  * físicos e espectadores próximos 3D; esta camada resolve o detalhe que o
  * olho lê à distância em só quatro superfícies, sem milhares de meshes.
  */
-function crowdBackdropTexture() {
+function crowdBackdropTexture(detail: 1 | 2) {
   if (typeof document === "undefined") return null;
   const canvas = document.createElement("canvas");
-  canvas.width = CROWD_ATLAS_WIDTH;
-  canvas.height = CROWD_ATLAS_HEIGHT;
+  canvas.width = CROWD_ATLAS_WIDTH * detail;
+  canvas.height = CROWD_ATLAS_HEIGHT * detail;
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.minFilter = THREE.LinearMipmapLinearFilter;
@@ -148,7 +153,9 @@ export function CrowdBackdrop({
   occupancy?: number;
   night?: boolean;
 }) {
-  const texture = useMemo(() => crowdBackdropTexture(), []);
+  // Only the top tier stands close enough to the stands to resolve the extra texels.
+  const detail = stepped ? 2 : 1;
+  const texture = useMemo(() => crowdBackdropTexture(detail), [detail]);
   const geometry = useMemo(() => crowdBackdropRing(rings, stepped), [rings, stepped]);
   const invalidate = useThree((state) => state.invalidate);
   useEffect(() => () => texture?.dispose(), [texture]);
@@ -157,7 +164,7 @@ export function CrowdBackdrop({
     const canvas = texture.image as HTMLCanvasElement;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
-    const input = { homeColor, awayColor, occupancy };
+    const input: CrowdAtlasInput = { homeColor, awayColor, occupancy, detail };
     const abort = new AbortController();
     let worker: Worker | undefined;
     let release: (() => void) | null = null;
@@ -239,7 +246,7 @@ export function CrowdBackdrop({
       stopWorker();
       if (frame !== undefined) cancelAnimationFrame(frame);
     };
-  }, [awayColor, homeColor, invalidate, occupancy, texture]);
+  }, [awayColor, detail, homeColor, invalidate, occupancy, texture]);
   useEffect(() => () => geometry.dispose(), [geometry]);
   if (!texture) return null;
   return (
@@ -318,9 +325,11 @@ export function CrowdFlags({
       side: THREE.DoubleSide,
       roughness: 0.85,
       metalness: 0,
-      vertexColors: true,
+      // Flags are tinted per instance. Without a colour attribute on the plane,
+      // vertexColors multiplied every flag in the stands by black.
+      vertexColors: false,
     });
-    value.customProgramCacheKey = () => `crowd-flags-v1:${webgl2 ? "wave" : "static"}`;
+    value.customProgramCacheKey = () => `crowd-flags-v2:${webgl2 ? "wave" : "static"}`;
     if (webgl2)
       value.onBeforeCompile = (shader) => {
         shader.uniforms["uTime"] = uTime.current;

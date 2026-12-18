@@ -7,12 +7,14 @@ export type CrowdAtlasInput = Readonly<{
   homeColor: string;
   awayColor: string;
   occupancy: number;
+  /** Texels per authored unit. Two keeps heads round from the touchline. */
+  detail?: 1 | 2;
 }>;
 
 /** One deterministic painter serves the worker and compatibility path. */
 export function paintCrowdAtlas(
   ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D,
-  { homeColor, awayColor, occupancy }: CrowdAtlasInput,
+  { homeColor, awayColor, occupancy, detail = 1 }: CrowdAtlasInput,
 ) {
   const neutral = ["#c0c2c3", "#3d4c61", "#9b927c", "#5b685f", "#737b85", "#483c38"];
   const skin = ["#e4b991", "#bc825b", "#985d3e", "#633d2c"];
@@ -25,7 +27,7 @@ export function paintCrowdAtlas(
   };
   const rows = 20;
   const columns = 224;
-  ctx.scale(0.76, 1);
+  ctx.scale(0.76 * detail, detail);
   for (let row = 0; row < rows; row++) {
     const y = 5 + row * 16 + random() * 2;
     for (let col = 0; col < columns; col++) {
@@ -112,12 +114,22 @@ export function paintCrowdAtlas(
       ctx.fillRect(3.1, 3.4, 0.72, 0.45);
       ctx.fillRect(5.15, 3.4, 0.72, 0.45);
       if ((clothing >>> 12) % 19 === 1) {
-        ctx.fillStyle = shirt;
-        ctx.fillRect(-2.4, -2.8, 13.8, 2.75);
-        ctx.fillStyle = "#e6dfce";
-        ctx.fillRect(-2.4, -1.8, 13.8, 0.7);
-        ctx.fillRect(-1.8, -1, 1.35, 6);
-        ctx.fillRect(9.8, -1, 1.35, 6);
+        // Scarf stretched overhead: bare forearms, sagging club-coloured cloth.
+        // Cream sleeves here used to read as little white goal frames.
+        ctx.strokeStyle = skin[(clothing >>> 5) % skin.length]!;
+        ctx.lineWidth = 1.3;
+        ctx.beginPath();
+        ctx.moveTo(0.4, 8);
+        ctx.lineTo(-1.2, -1);
+        ctx.moveTo(shoulder, 8);
+        ctx.lineTo(10.2, -1);
+        ctx.stroke();
+        ctx.strokeStyle = clothing & 1024 ? homeColor : shirt;
+        ctx.lineWidth = 2.3;
+        ctx.beginPath();
+        ctx.moveTo(-2, -1.6);
+        ctx.quadraticCurveTo(4.5, 0.1, 11, -1.6);
+        ctx.stroke();
       }
       if ((clothing >>> 17) % 7 === 0) {
         ctx.strokeStyle = shirt;
@@ -138,6 +150,7 @@ export function paintCrowdAtlas(
     }
   }
   ctx.resetTransform();
+  ctx.scale(detail, detail);
   // Horizontal riser shadow stripes and an upper-tier roof-overhang shadow
   // add realistic stadium depth to distant grandstands without extra draws.
   ctx.fillStyle = "rgba(4,8,14,0.42)";

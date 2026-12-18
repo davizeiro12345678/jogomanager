@@ -266,7 +266,7 @@ export function BroadcastCockpit({
           <div className="mt-3 rounded-md border border-primary/20 bg-primary/[.08] p-2.5">
             <div className="flex items-center justify-between gap-3">
               <div>
-                <p className="flex items-center gap-1.5 font-display text-[10px] uppercase tracking-[0.18em] text-primary">
+                <p className="flex items-center gap-1.5 font-display text-[11px] uppercase tracking-[0.18em] text-primary">
                   <Clapperboard size={12} /> Diretor automático
                 </p>
                 <p className="mt-1 text-xs text-foreground/65">
@@ -297,10 +297,10 @@ export function BroadcastCockpit({
 
           <div className="mt-3">
             <div className="flex items-center justify-between gap-2">
-              <p className="font-display text-[10px] uppercase tracking-[0.2em] text-foreground/50">
+              <p className="font-display text-[11px] uppercase tracking-[0.2em] text-foreground/50">
                 Câmeras
               </p>
-              <span className="text-[10px] text-foreground/45">
+              <span className="text-[11px] text-foreground/45">
                 {isReplay
                   ? "Preferência do replay"
                   : "Favoritos ficam disponíveis em qualquer partida"}
@@ -329,7 +329,7 @@ export function BroadcastCockpit({
                     onClick={() => setCategory(item.id)}
                     onKeyDown={(event) => handleCategoryKeyDown(event, index)}
                     className={[
-                      "min-h-11 rounded-lg px-1 text-[10px] font-medium transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
+                      "min-h-11 rounded-lg px-1 text-[11px] font-medium transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
                       selected
                         ? "bg-foreground/20 text-foreground"
                         : "bg-foreground/[.06] text-foreground/60 hover:bg-foreground/10",
@@ -384,7 +384,7 @@ export function BroadcastCockpit({
                               )}
                               {option.label}
                             </span>
-                            <span className="mt-1 block text-[10px] leading-snug text-foreground/55">
+                            <span className="mt-1 block text-[11px] leading-snug text-foreground/55">
                               {option.description}
                             </span>
                           </Button>
@@ -418,10 +418,10 @@ export function BroadcastCockpit({
 
           <div className="mt-3 border-t border-foreground/10 pt-3">
             <div className="flex items-center justify-between gap-2">
-              <p className="flex items-center gap-1.5 font-display text-[10px] uppercase tracking-[0.2em] text-foreground/50">
+              <p className="flex items-center gap-1.5 font-display text-[11px] uppercase tracking-[0.2em] text-foreground/50">
                 <Gauge size={12} /> Qualidade
               </p>
-              <span className="rounded-full bg-foreground/10 px-2 py-1 text-[10px] capitalize text-foreground/75">
+              <span className="rounded-full bg-foreground/10 px-2 py-1 text-[11px] capitalize text-foreground/75">
                 {visual.frameTarget === 120 && !isCoarsePointer()
                   ? "120 FPS"
                   : qualityLabel(visual.quality, deviceQuality)}
@@ -469,7 +469,7 @@ export function BroadcastCockpit({
                     onClick={() => setQualityPreference(option.id)}
                     title={option.description}
                     aria-pressed={active}
-                    className={`min-h-11 rounded-lg px-1 text-[10px] transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+                    className={`min-h-11 rounded-lg px-1 text-[11px] transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
                       active
                         ? "bg-primary text-primary-foreground"
                         : "bg-foreground/[.07] text-foreground/65 hover:bg-foreground/15"
@@ -484,7 +484,7 @@ export function BroadcastCockpit({
 
           {broadcast.favorites.length > 0 ? (
             <div className="mt-3 border-t border-foreground/10 pt-3">
-              <p className="font-display text-[10px] uppercase tracking-[0.2em] text-foreground/50">
+              <p className="font-display text-[11px] uppercase tracking-[0.2em] text-foreground/50">
                 Favoritos
               </p>
               <div className="mt-2 flex flex-wrap gap-1.5">

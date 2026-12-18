@@ -408,7 +408,7 @@ function Delta({
     <div
       className={`rounded-xl border p-3 ${good ? "border-primary/40 bg-primary/10" : bad ? "border-destructive/40 bg-destructive/10" : "border-border/40"}`}
     >
-      <p className="text-[10px] uppercase tracking-widest text-muted-foreground">{label}</p>
+      <p className="text-[11px] uppercase tracking-widest text-muted-foreground">{label}</p>
       <p className="font-display text-xl">{value > 0 ? `+${value}` : value}</p>
     </div>
   );

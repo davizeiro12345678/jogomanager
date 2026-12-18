@@ -59,10 +59,12 @@ const BY_TIME: Record<GradeTime, GradeRecipe> = {
     exposure: 1.03,
     contrast: 1.14,
     saturation: 1.09,
-    shadowTint: [0.87, 0.91, 1.2],
-    highlightTint: [1.12, 1.01, 0.88],
-    temperature: 0.205,
-    tint: 0.012,
+    // Amber belongs to lit surfaces; a strong global temperature also dyed the
+    // shaded turf and stands brown, so most of the warmth lives in highlights.
+    shadowTint: [0.87, 0.95, 1.17],
+    highlightTint: [1.13, 1.02, 0.86],
+    temperature: 0.085,
+    tint: -0.004,
     lift: 0.004,
   },
   noite: {

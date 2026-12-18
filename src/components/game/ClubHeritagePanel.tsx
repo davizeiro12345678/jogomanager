@@ -77,7 +77,7 @@ export function ClubHeritagePanel({ clubId, compact = false, className }: ClubHe
               A fonte ainda não publicou uma biografia para este clube.
             </p>
           )}
-          <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-border/50 pt-3 text-[10px] text-muted-foreground">
+          <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-border/50 pt-3 text-[11px] text-muted-foreground">
             {data.source ? <HudChip>Fonte: {data.source}</HudChip> : null}
             {data.updatedAt ? (
               <span>Atualizado em {new Date(data.updatedAt).toLocaleDateString("pt-BR")}</span>

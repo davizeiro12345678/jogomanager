@@ -69,7 +69,7 @@ export function BroadcastCameraControls({ sim }: { sim?: SimView | undefined }) 
     <div className="mt-3 space-y-3 border-t border-foreground/10 pt-3">
       {telemetry.interest ? (
         <div className="rounded-md border border-foreground/10 bg-foreground/[.04] p-2">
-          <div className="flex items-center justify-between gap-2 text-[10px]">
+          <div className="flex items-center justify-between gap-2 text-[11px]">
             <span className="font-display uppercase tracking-[0.18em] text-foreground/60">
               Pulso da transmissão
             </span>
@@ -81,7 +81,7 @@ export function BroadcastCameraControls({ sim }: { sim?: SimView | undefined }) 
                   : telemetry.interest.zone}
             </span>
           </div>
-          <div className="mt-2 grid grid-cols-2 gap-2 text-[10px] text-foreground/65">
+          <div className="mt-2 grid grid-cols-2 gap-2 text-[11px] text-foreground/65">
             <div>
               <div className="flex justify-between">
                 <span>Perigo</span>
@@ -112,10 +112,10 @@ export function BroadcastCameraControls({ sim }: { sim?: SimView | undefined }) 
 
       <div>
         <div className="flex items-center justify-between gap-2">
-          <p className="font-display text-[10px] uppercase tracking-[0.2em] text-foreground/50">
+          <p className="font-display text-[11px] uppercase tracking-[0.2em] text-foreground/50">
             Órbita e zoom
           </p>
-          <span className="text-[10px] tabular-nums text-foreground/60">
+          <span className="text-[11px] tabular-nums text-foreground/60">
             {yawDeg === 0 ? "Centro" : `${yawDeg > 0 ? "+" : ""}${yawDeg}°`} · {zoomPct}%
           </span>
         </div>
@@ -191,7 +191,7 @@ export function BroadcastCameraControls({ sim }: { sim?: SimView | undefined }) 
 
       {featuredPlayers.length > 0 ? (
         <div>
-          <p className="flex items-center gap-1.5 font-display text-[10px] uppercase tracking-[0.2em] text-foreground/50">
+          <p className="flex items-center gap-1.5 font-display text-[11px] uppercase tracking-[0.2em] text-foreground/50">
             <Crosshair size={11} aria-hidden="true" /> Foco no atleta
           </p>
           <div className="mt-1.5 flex flex-wrap gap-1.5">

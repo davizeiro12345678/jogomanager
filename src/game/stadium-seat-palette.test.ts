@@ -12,13 +12,28 @@ describe("broadcast grandstand seat palette", () => {
 
   it("retains club identity while mixing neutral seats to reduce saturated color blocks", () => {
     const colors = stadiumSeatPalette("#d22a35", "#168345");
-    expect(colors.filter((value) => value === "#d22a35").length).toBeGreaterThanOrEqual(3);
-    expect(colors.filter((value) => value === "#168345").length).toBeGreaterThanOrEqual(2);
-    expect(
-      colors.filter((value) => value !== "#d22a35" && value !== "#168345").length,
-    ).toBeGreaterThanOrEqual(3);
+    const rgb = (value: string) =>
+      [1, 3, 5].map((at) => Number.parseInt(value.slice(at, at + 2), 16)) as [
+        number,
+        number,
+        number,
+      ];
+    const home = colors.filter((value) => rgb(value)[0] > rgb(value)[1] * 1.8);
+    const away = colors.filter((value) => rgb(value)[1] > rgb(value)[0] * 1.25);
+    expect(home.length).toBeGreaterThanOrEqual(3);
+    expect(away.length).toBeGreaterThanOrEqual(2);
+    expect(colors.length - home.length - away.length).toBeGreaterThanOrEqual(3);
     for (let i = 1; i < colors.length - 2; i += 1) {
       expect([colors[i], colors[i + 1], colors[i + 2]].every((v) => v === colors[i])).toBe(false);
     }
+  });
+
+  it("weathers the plastic below the raw kit saturation and passes unknown formats through", () => {
+    const spread = (value: string) => {
+      const c = [1, 3, 5].map((at) => Number.parseInt(value.slice(at, at + 2), 16));
+      return Math.max(...c) - Math.min(...c);
+    };
+    expect(spread(stadiumSeatPalette("#d22a35", "#168345")[0]!)).toBeLessThan(spread("#d22a35"));
+    expect(stadiumSeatPalette("red", "#168345")[0]).toBe("red");
   });
 });

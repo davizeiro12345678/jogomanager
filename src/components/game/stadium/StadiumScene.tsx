@@ -103,7 +103,7 @@ export function StadiumScene({
       toneMappingExposure?: number;
       capabilities?: { getMaxAnisotropy?: () => number };
     };
-    renderer.toneMappingExposure = time === "dia" ? 0.94 : time === "entardecer" ? 1.04 : 1.14;
+    renderer.toneMappingExposure = time === "dia" ? 0.94 : time === "entardecer" ? 1.2 : 1.14;
     const maxAniso = renderer.capabilities?.getMaxAnisotropy?.() ?? 16;
     THREE.Texture.DEFAULT_ANISOTROPY = Math.min(
       Math.max(

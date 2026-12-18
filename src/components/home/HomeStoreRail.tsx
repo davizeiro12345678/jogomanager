@@ -46,7 +46,7 @@ function ProductCard({ product }: { product: StoreCatalogProduct }) {
         >
           <Icon size={20} aria-hidden="true" />
         </span>
-        <span className="rounded-full border border-white/15 bg-background/45 px-2.5 py-1 text-[0.62rem] font-medium uppercase tracking-[0.16em] text-muted-foreground backdrop-blur">
+        <span className="rounded-full border border-white/15 bg-background/45 px-2.5 py-1 text-[0.6875rem] font-medium uppercase tracking-[0.16em] text-muted-foreground backdrop-blur">
           {label}
         </span>
       </div>
@@ -67,7 +67,7 @@ function ProductCard({ product }: { product: StoreCatalogProduct }) {
             <p className="font-display text-2xl tracking-wide text-foreground">
               {formatPrice(product.price_cents, product.currency)}
             </p>
-            <p className="mt-1 text-[0.68rem] text-muted-foreground">Preço público atual</p>
+            <p className="mt-1 text-[0.6875rem] text-muted-foreground">Preço público atual</p>
           </div>
           <Link
             to="/produtos"

@@ -67,7 +67,7 @@
   gap: 20px;
 }
 .career-kicker {
-  font-size: 9px;
+  font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.2em;
   color: var(--career-accent);
@@ -100,7 +100,7 @@
 }
 .career-create-save-note small {
   color: #718574;
-  font-size: 10px;
+  font-size: 11px;
 }
 .career-steps {
   margin: 27px 0 24px;
@@ -136,6 +136,11 @@
 .career-steps button b {
   font-size: 12px;
   font-weight: 500;
+}
+/* Upcoming steps are information, not faded controls. */
+.career-steps button:disabled {
+  opacity: 1;
+  color: #8da28f;
 }
 .career-steps button[aria-current="step"] {
   color: var(--career-accent);
@@ -190,7 +195,7 @@
   filter: drop-shadow(0 14px 22px #000000aa);
 }
 .career-portrait > span {
-  font-size: 9px;
+  font-size: 11px;
   letter-spacing: 0.3em;
   color: #9bb783;
   position: absolute;
@@ -504,7 +509,7 @@
   min-height: 44px;
 }
 .career-results-count {
-  font-size: 10px;
+  font-size: 11px;
   letter-spacing: 0.06em;
   color: #8da481;
 }
@@ -545,7 +550,7 @@
 }
 .career-club small {
   display: block;
-  font-size: 9px;
+  font-size: 11px;
   line-height: 1.5;
   color: #819b76;
   margin-top: 3px;
@@ -557,7 +562,7 @@
 .career-club-strength {
   display: block;
   margin-top: 6px;
-  font-size: 9px;
+  font-size: 11px;
   color: #93ad86;
 }
 .career-club-strength i {
@@ -571,7 +576,7 @@
   display: flex;
   gap: 3px;
   align-items: center;
-  font-size: 10px;
+  font-size: 11px;
   color: #a6b898;
 }
 .career-selection {
@@ -648,7 +653,7 @@
   color: #a1b492;
 }
 .career-step-actions > span {
-  font-size: 10px;
+  font-size: 11px;
   color: #6f8966;
 }
 .career-empty {
@@ -745,11 +750,11 @@
     height: 65px;
   }
   .career-top > span {
-    font-size: 8px;
+    font-size: 11px;
     letter-spacing: 0;
   }
   .career-login {
-    font-size: 10px;
+    font-size: 11px;
   }
   .career-container {
     padding: 26px 16px;
@@ -775,11 +780,11 @@
   .career-steps button span {
     width: 22px;
     height: 22px;
-    font-size: 10px;
+    font-size: 11px;
     flex-shrink: 0;
   }
   .career-steps button b {
-    font-size: 10px;
+    font-size: 11px;
   }
   .career-layout {
     grid-template-columns: 1fr;
@@ -802,7 +807,7 @@
   }
   .career-portrait > span {
     bottom: 7px;
-    font-size: 7px;
+    font-size: 11px;
   }
   .career-identity-copy {
     padding: 16px;
@@ -816,7 +821,7 @@
   }
   .career-identity-copy > p:not(.career-kicker) {
     justify-content: start;
-    font-size: 10px;
+    font-size: 11px;
   }
   .career-personality {
     margin-top: 8px;

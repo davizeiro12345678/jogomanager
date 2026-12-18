@@ -26,7 +26,12 @@ import {
   refineFootballAction,
   refineBallFootContact,
 } from "@/game/football-action";
-import { refineAthletePosture, shoulderPose, settleControlArms } from "@/game/athlete-posture";
+import {
+  presentedAction,
+  refineAthletePosture,
+  shoulderPose,
+  settleControlArms,
+} from "@/game/athlete-posture";
 import { applyHandPose, handPoseAt } from "@/game/player-hands";
 import { AthletePoseBlender } from "@/game/athlete-pose-blender";
 import {
@@ -303,7 +308,11 @@ export function usePlayerRigFrame({ scene, resources }: PlayerRigFrameInput) {
       goalFocus?.current ?? null,
       goalPulse.current,
     );
-    const action = goalPresentation?.action ?? player.action;
+    const action =
+      goalPresentation?.action ??
+      (previewAt === undefined
+        ? presentedAction(player.action, sim.ball.holder === player.id, sim.ball.height)
+        : player.action);
     let facingYaw = motion.yaw;
     if (goalPresentation?.facingYaw !== undefined) {
       const delta = Math.atan2(
@@ -599,7 +608,7 @@ export function usePlayerRigFrame({ scene, resources }: PlayerRigFrameInput) {
     }
     const palmsForward =
       action !== null && /^(catch|save|saveHigh|diveLeft|diveRight|throwIn)$/.test(action);
-    const neutralPronation = palmsForward ? 0 : 0.92;
+    const neutralPronation = palmsForward ? 0 : 1.28;
     if (handLRef.current)
       handLRef.current.rotation.set(
         leftHandPose.wrist,

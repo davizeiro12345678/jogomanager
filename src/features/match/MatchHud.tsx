@@ -144,7 +144,7 @@ export const Scoreboard = memo(function Scoreboard({
             />
             {paused ? "Pausado" : "Ao vivo"}
             {broadcastCue ? (
-              <span className="rounded bg-amber-400/15 px-1.5 py-0.5 text-[10px] uppercase tracking-wider text-amber-300">
+              <span className="rounded bg-amber-400/15 px-1.5 py-0.5 text-[11px] uppercase tracking-wider text-amber-300">
                 {broadcastCue}
               </span>
             ) : null}

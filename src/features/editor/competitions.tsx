@@ -245,7 +245,7 @@ function CompetitionDialog({
           <div className="max-h-64 overflow-y-auto rounded-lg border border-border/50 p-2">
             {LEAGUES.map((l) => (
               <div key={l.id} className="mb-2">
-                <p className="mb-1 text-[10px] uppercase tracking-wide text-muted-foreground">
+                <p className="mb-1 text-[11px] uppercase tracking-wide text-muted-foreground">
                   {l.name}
                 </p>
                 <div className="flex flex-wrap gap-1">

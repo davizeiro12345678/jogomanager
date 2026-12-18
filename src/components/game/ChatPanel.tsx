@@ -362,7 +362,7 @@ export function ChatPanel({ next = "/chat" }: { next?: string }) {
                   <span className="font-display text-xs uppercase tracking-wide text-primary">
                     {m.display_name}
                   </span>
-                  <span className="text-[10px] text-muted-foreground">
+                  <span className="text-[11px] text-muted-foreground">
                     {relativeTime(m.created_at)}
                   </span>
                 </div>

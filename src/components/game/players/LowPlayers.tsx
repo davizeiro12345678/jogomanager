@@ -52,7 +52,12 @@ import { placeRotatedInstanceJoint, placeScaledInstancePart } from "@/game/insta
 import type { SimPlayer, SimView } from "@/game/sim";
 import { visualMotionFor } from "@/game/visual-motion";
 import { footballSupportFor, refineFootballAction } from "@/game/football-action";
-import { refineAthletePosture, shoulderPose, settleControlArms } from "@/game/athlete-posture";
+import {
+  presentedAction,
+  refineAthletePosture,
+  shoulderPose,
+  settleControlArms,
+} from "@/game/athlete-posture";
 import { spineRollForAction } from "@/game/rig-correctives";
 import { visualDataFor } from "@/game/visual-frame-cache";
 import { getDominantFoot } from "@/game/visual-context";
@@ -585,7 +590,11 @@ export function LowPlayers({
       let action: SimPlayer["action"];
 
       if (due) {
-        action = goalPresentation?.action ?? player.action;
+        action =
+          goalPresentation?.action ??
+          (previewAt === undefined
+            ? presentedAction(player.action, sim.ball.holder === player.id, sim.ball.height)
+            : player.action);
         const sampleDt = continuous ? Math.min(0.067, elapsed) : dt;
         const motion = visualMotionFor(
           sim,

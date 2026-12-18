@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import * as THREE from "three";
 import { lookFor, lookWithPhysique, proportionsFor } from "./player-model";
-import { footballShorts } from "./player-shorts";
+import { footballShorts, SHORTS_RISE } from "./player-shorts";
 import { anatomicalLimb } from "./rig-geometry";
 import { buildRigSkin } from "./rig-skin";
 import { playerMaterials } from "./player-materials";
@@ -242,7 +242,7 @@ describe("tailored player shorts", () => {
       );
       const geometry = footballShorts(p, 16);
       const pos = geometry.getAttribute("position");
-      const splitY = -p.hipH * 0.73;
+      const splitY = -p.hipH * SHORTS_RISE;
       let outer = 0,
         front = 0;
       for (let i = 0; i < pos.count; i++) {

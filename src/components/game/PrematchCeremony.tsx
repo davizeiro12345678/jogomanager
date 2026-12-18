@@ -781,7 +781,7 @@ export function PrematchCeremony({
           <span className="font-display text-sm uppercase tracking-widest text-white">
             {home.short}
           </span>
-          <span className="rounded bg-white/10 px-2 py-0.5 text-[10px] uppercase tracking-widest text-white/70">
+          <span className="rounded bg-white/10 px-2 py-0.5 text-[11px] uppercase tracking-widest text-white/70">
             {t("ceremony.pregame")}
           </span>
           <span className="font-display text-sm uppercase tracking-widest text-white">

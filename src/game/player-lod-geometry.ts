@@ -17,10 +17,12 @@ function lowSleeve(radial: number): THREE.BufferGeometry {
   // contour. The inset top enters the deltoid; the cuff stays open.
   return anatomicalSection(
     [
-      { y: -0.5, width: 0.45, depth: 0.46, centerDepth: 0.01 },
-      { y: 0.12, width: 0.465, depth: 0.465 },
-      { y: 0.348, width: 0.36, depth: 0.358 },
-      { y: 0.5, width: 0.125, depth: 0.14 },
+      // Loose hem, then a deltoid that slopes into the neckline. The former
+      // near-full width at the cap drew football shoulder pads from distance.
+      { y: -0.5, width: 0.475, depth: 0.485, centerDepth: 0.01 },
+      { y: 0.06, width: 0.445, depth: 0.455 },
+      { y: 0.3, width: 0.335, depth: 0.35 },
+      { y: 0.5, width: 0.095, depth: 0.12 },
     ],
     radial,
     1,
@@ -39,7 +41,10 @@ function lowHand(radial: number, rows: number) {
     const grip = THREE.MathUtils.smoothstep(-y, -0.045, 0.455);
     const palm = 1 + Math.exp(-(((y + 0.18) / 0.17) ** 2)) * 0.09;
     positions.setX(i, positions.getX(i) * palm);
-    positions.setZ(i, positions.getZ(i) * (0.47 + grip * 0.15) + grip * 0.22);
+    // Longer, slimmer fingers that narrow instead of ending in a mitten.
+    positions.setX(i, positions.getX(i) * (1 - grip * 0.16));
+    positions.setY(i, y - grip * 0.1);
+    positions.setZ(i, positions.getZ(i) * (0.44 + grip * 0.06) + grip * 0.16);
   }
   geometry.computeVertexNormals();
   return geometry;
@@ -74,9 +79,9 @@ export function createLowPlayerGeometries(compact = false): Record<string, THREE
             { y: -0.5, width: 0.385, depth: 0.37, centerDepth: 0.015 },
             { y: -0.15, width: 0.415, depth: 0.443, centerDepth: -0.02 },
             { y: 0.22, width: 0.475, depth: 0.5, centerDepth: -0.025 },
-            { y: 0.383, width: 0.495, depth: 0.433, centerDepth: -0.024 },
-            { y: 0.45, width: 0.407, depth: 0.35, centerDepth: -0.018 },
-            { y: 0.5, width: 0.18, depth: 0.263 },
+            { y: 0.365, width: 0.48, depth: 0.43, centerDepth: -0.024 },
+            { y: 0.44, width: 0.365, depth: 0.345, centerDepth: -0.018 },
+            { y: 0.5, width: 0.175, depth: 0.255 },
           ],
           compact ? 8 : 10,
           1,

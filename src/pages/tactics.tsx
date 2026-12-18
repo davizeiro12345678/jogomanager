@@ -155,7 +155,7 @@ export function TacticsPage() {
             {tacticsSyncMessage(sync, saving)}
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-4">
+        <div className="screen-stats">
           <HudStat label="Formação" value={t.formation} />
           <HudStat label="Estilo" value={activePreset?.name ?? "Personalizado"} />
           <HudStat
@@ -212,10 +212,10 @@ export function TacticsPage() {
                   >
                     {p.number}
                   </span>
-                  <span className="mt-1 max-w-24 truncate rounded bg-black/65 px-1 text-[10px] text-white">
+                  <span className="mt-1 max-w-24 truncate rounded bg-black/65 px-1 text-[11px] text-white">
                     {p.name.split(" ").slice(-1)[0]}
                   </span>
-                  <span className="text-[9px] uppercase tracking-widest text-white/60">
+                  <span className="text-[11px] uppercase tracking-widest text-white/60">
                     {slot.label}
                   </span>
                 </button>
@@ -231,7 +231,7 @@ export function TacticsPage() {
         <div className="space-y-4">
           <HudCard title="Força por setor" badge={<HudChip>OVR médio</HudChip>}>
             <SparkBars data={sectorOvr} height={72} />
-            <div className="mt-2 flex justify-between text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+            <div className="mt-2 flex justify-between text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
               {sectors.map((s, i) => {
                 const v = sectorOvr[i] ?? 0;
                 return (
@@ -242,7 +242,7 @@ export function TacticsPage() {
               })}
             </div>
             <div className="mt-4 border-t border-border/40 pt-3">
-              <p className="mb-2 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+              <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
                 OVR do onze, do goleiro ao ataque
               </p>
               <Sparkline data={lineupOvr} width={260} height={40} className="w-full text-primary" />

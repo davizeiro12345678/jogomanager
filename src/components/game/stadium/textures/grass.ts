@@ -128,10 +128,12 @@ function buildAlbedo(pattern: MowPattern = "checker", size = 1024) {
     const light = i % 2 === 0;
     const a = light ? "rgba(226,255,214," : "rgba(0,24,10,";
     const grad = ctx.createLinearGradient(x, 0, x + w, 0);
-    grad.addColorStop(0, `${a}0.035)`);
-    grad.addColorStop(0.12, `${a}0.075)`);
-    grad.addColorStop(0.88, `${a}0.075)`);
-    grad.addColorStop(1, `${a}0.035)`);
+    // One mower width, rolled in opposite directions: an even band with a short
+    // feathered edge, strong enough to read from the main stand.
+    grad.addColorStop(0, `${a}0.05)`);
+    grad.addColorStop(0.05, `${a}0.115)`);
+    grad.addColorStop(0.95, `${a}0.115)`);
+    grad.addColorStop(1, `${a}0.05)`);
     ctx.fillStyle = grad;
     ctx.fillRect(x, 0, w, size * 2);
   });

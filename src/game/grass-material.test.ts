@@ -13,6 +13,15 @@ describe("createGrassBladeMaterial", () => {
     }
   });
 
+  it.each([true, false])(
+    "takes blade colour from the instance, not a missing attribute (%s)",
+    (webgl2) => {
+      const { material } = createGrassBladeMaterial("#46824b", { webgl2 });
+      expect(material.vertexColors).toBe(false);
+      material.dispose();
+    },
+  );
+
   it("uses a standard material on the native WebGPU path", () => {
     const { material } = createGrassBladeMaterial("#46824b", { webgl2: false });
     try {
@@ -62,7 +71,7 @@ it("rejects grass contacts outside the influence radius before normalization", (
     expect(guardIndex).toBeLessThan(shader.vertexShader.indexOf("normalize(offset"));
     expect(shader.vertexShader).toContain("smoothstep(0.12, 0.56, length(offset))");
     expect(shader.vertexShader).toContain("contact * 0.033 * h * h");
-    expect(material.customProgramCacheKey()).toContain("v5:");
+    expect(material.customProgramCacheKey()).toContain("v6:");
   } finally {
     material.dispose();
   }

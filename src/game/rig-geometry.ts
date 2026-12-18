@@ -251,8 +251,26 @@ export function neckSurface(geometry: THREE.BufferGeometry, radius: number, leng
 }
 
 /** Thenar volume and dorsal tendons refine the palm without changing knuckle pivots. */
-export function palmSurface(geometry: THREE.BufferGeometry, radius: number, side: number) {
+export function palmSurface(
+  geometry: THREE.BufferGeometry,
+  radius: number,
+  side: number,
+  wrist?: { width: number; depth: number },
+) {
   const position = geometry.getAttribute("position");
+  if (wrist)
+    for (let i = 0; i < position.count; i++) {
+      // The palm is a squared section and the forearm an ellipse. Meeting them
+      // directly left four corners standing proud of the wrist as a step.
+      const t = THREE.MathUtils.smoothstep(position.getY(i) / radius, -0.5, -0.04);
+      const x = position.getX(i),
+        z = position.getZ(i);
+      const reach = Math.hypot(x / wrist.width, z / wrist.depth);
+      if (t <= 0 || reach < 1e-4) continue;
+      const scale = THREE.MathUtils.lerp(1, 1 / reach, t);
+      position.setX(i, x * scale);
+      position.setZ(i, z * scale);
+    }
   for (let i = 0; i < position.count; i++) {
     const x = position.getX(i) / radius,
       y = position.getY(i) / radius,
@@ -449,9 +467,9 @@ export function tailoredJerseySurface(geometry: THREE.BufferGeometry, width: num
 export function anatomicalFinger(radius: number, length: number, subdivisions = 4) {
   const geometry = anatomicalSection(
     [
-      { y: -length * 0.5 - radius * 0.7, width: radius * 0.15, depth: radius * 0.18 },
-      { y: -length * 0.5, width: radius * 0.82, depth: radius * 0.8 },
-      { y: -length * 0.16, width: radius * 0.91, depth: radius * 0.83 },
+      { y: -length * 0.5 - radius * 0.68, width: radius * 0.14, depth: radius * 0.14 },
+      { y: -length * 0.5 - radius * 0.46, width: radius * 0.58, depth: radius * 0.55 },
+      { y: -length * 0.5 + radius * 0.1, width: radius * 0.86, depth: radius * 0.81 },
       { y: length * 0.12, width: radius, depth: radius * 0.95 },
       { y: length * 0.42, width: radius * 0.98, depth: radius * 0.88 },
       { y: length * 0.5 + radius * 0.5, width: radius * 0.32, depth: radius * 0.35 },
@@ -562,15 +580,16 @@ export function shoulderSleeve(length: number, radius: number, radial: number, s
       // cleanly at the cuff while flowing smoothly up into the deltoid cap.
       { y: -length * 0.48, width: radius * 1.14, depth: radius * 1.27 },
       { y: -length * 0.3, width: radius * 1.17, depth: radius * 1.25 },
-      { y: -length * 0.14, width: radius * 1.145, depth: radius * 1.14 },
-      { y: -length * 0.05, width: radius * 1.086, depth: radius * 1.04 },
-      { y: length * 0.01, width: radius * 0.925, depth: radius * 0.89 },
-      { y: length * 0.04, width: radius * 0.64, depth: radius * 0.65 },
+      { y: -length * 0.14, width: radius * 1.135, depth: radius * 1.16 },
+      { y: -length * 0.05, width: radius * 1.02, depth: radius * 1.05 },
+      { y: length * 0.01, width: radius * 0.84, depth: radius * 0.88 },
+      { y: length * 0.04, width: radius * 0.58, depth: radius * 0.63 },
       { y: length * 0.06, width: radius * 0.12, depth: radius * 0.12 },
     ],
     radial,
   );
   const positions = geometry.getAttribute("position");
+  const armhole = new Float32Array(positions.count * 3);
   for (let i = 0; i < positions.count; i++) {
     // Bury the upper seam inside the torso instead of closing a rounded cap
     // directly above the arm pivot. The cuff and skinning pivots stay fixed.
@@ -580,8 +599,15 @@ export function shoulderSleeve(length: number, radius: number, radial: number, s
     positions.setX(i, positions.getX(i) - side * radius * 1.55 * capRoll);
     // The curved raglan seam lies over the trapezius, rising inwards.
     const y = positions.getY(i);
-    positions.setY(i, y + radius * cap * (1 - cap) * (0.45 + 0.19 * outer));
+    // A low lift lets the deltoid fall away from the neck; a higher one read
+    // as a separate padded cap sitting beside the shirt.
+    positions.setY(i, y + radius * cap * (1 - cap) * (0.2 + 0.08 * outer));
+    // Contact shade where the sleeve is sewn into the armhole. It ties the
+    // plain sleeve fabric to the patterned chest without another draw.
+    const shade = 1 - 0.3 * THREE.MathUtils.smoothstep(cap, 0.5, 0.94);
+    armhole.fill(shade, i * 3, i * 3 + 3);
   }
+  geometry.setAttribute("color", new THREE.BufferAttribute(armhole, 3));
   refreshSurfaceNormals(geometry);
   return geometry;
 }

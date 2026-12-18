@@ -87,7 +87,7 @@ function fittedHairlineY(angle: number, face: ReturnType<typeof faceMorphology>,
     // Pull the frontal edge back slightly further than the temples. That
     // exposes a forehead plane instead of forming a heavy close-up fringe.
     0.055 * front ** 3 +
-    (0.925 + face.hairline) * front ** 1.72 +
+    (1.06 + face.hairline) * front ** 1.9 +
     0.078 * temples ** 5.5 * front +
     // Hair turns above the ear and recedes at the temple. The previous
     // frontal-to-nape interpolation made one dark diagonal slab cover the
@@ -112,8 +112,8 @@ type HeadShape = Pick<Proportions, "headR" | "headW" | "headD">;
  */
 function renderedEyeMetrics(face: ReturnType<typeof faceMorphology>) {
   return {
-    width: face.eyeWidth * 0.91,
-    opening: face.eyeOpening * 0.82,
+    width: face.eyeWidth * 0.98,
+    opening: face.eyeOpening * 0.94,
   };
 }
 
@@ -176,10 +176,10 @@ function headPointOnRing(
     (gauss(x, y, f.eyeSpacing, 0.14, 0.245, 0.185) +
       gauss(x, y, -f.eyeSpacing, 0.14, 0.245, 0.185));
   const brows =
-    0.048 *
+    0.036 *
     (gauss(x, y, f.eyeSpacing, 0.315, 0.25, 0.088) +
       gauss(x, y, -f.eyeSpacing, 0.315, 0.25, 0.088));
-  const browRidge = 0.021 * gauss(Math.abs(x), y, 0.15, 0.295, 0.135, 0.078);
+  const browRidge = 0.012 * gauss(Math.abs(x), y, 0.15, 0.295, 0.135, 0.078);
   const cheeks =
     0.044 *
     (gauss(x, y, 0.5, -0.13, 0.3, 0.23) * (1 + f.cheekAsymmetry) +
@@ -437,7 +437,7 @@ export function sculptedHair(
             (1 - temples ** 1.6 * (1 - crown) * (style === "medium" ? 0.35 : 0.62));
       const quiff =
         !textured && (style === "short" || style === "medium")
-          ? (style === "medium" ? 0.092 : 0.062) *
+          ? (style === "medium" ? 0.08 : 0.046) *
             (0.82 + 0.42 * Math.sin(angle * 2 + f.parting * 1.4 + v)) *
             front ** 1.6 *
             Math.exp(-(((v - 0.54) / 0.28) ** 2))
@@ -483,7 +483,7 @@ export function sculptedHair(
         );
       p.x *= shell;
       p.z *= shell;
-      const ordinaryLift = (volume * (0.24 + crown * 0.48) + quiff * 1.15) * fade * sideFade;
+      const ordinaryLift = (volume * (0.18 + crown * 0.4) + quiff * 0.8) * fade * sideFade;
       const texturedLift = style === "afro" ? volume * fade : volume * fade * 0.72;
       p.y +=
         P.headR *
@@ -637,7 +637,11 @@ function smoothRadialNormals(geometry: THREE.BufferGeometry, columns: number) {
  * seated flush into the temporal skull with natural posterior tilt and baked AO. */
 export function sculptedEar(P: Proportions, side: number, detail: boolean) {
   const R = P.headR;
-  const ear = gridSurface(detail ? 28 : 12, detail ? 10 : 5, (u, v) => {
+  const ear = gridSurface(detail ? 28 : 12, detail ? 10 : 5, (u, row) => {
+    // The last rows fold behind the helix and sink into the skull. An open
+    // disc showed a gap of background between the rim and the head.
+    const fold = THREE.MathUtils.smoothstep(row, 0.79, 1);
+    const v = Math.min(1, row / 0.8) * (1 - fold * 0.2);
     const a = u * Math.PI * 2;
     const sinA = Math.sin(a);
     const cosA = Math.cos(a);
@@ -650,8 +654,9 @@ export function sculptedEar(P: Proportions, side: number, detail: boolean) {
     // Seat the anterior root flush inside the temporal plane and flare only the
     // posterior helix rim outward so the ear never floats as a detached flap.
     const flare = v * (0.012 + posterior * 0.048);
-    const depth =
+    const rim =
       -0.015 + flare + helix * 0.045 + antihelix * v * 0.028 + concha + tragus + lobe * v * 0.01;
+    const depth = THREE.MathUtils.lerp(rim, -0.12, fold);
     const localY = sinA * v * (0.205 + lobe * 0.016);
     const localZ = cosA * v * 0.125;
     // Natural ~11 degree anatomical posterior ear tilt (top tilts back, lobe forward).
@@ -660,7 +665,7 @@ export function sculptedEar(P: Proportions, side: number, detail: boolean) {
     const tiltedZ = localY * Math.sin(tilt) + localZ * Math.cos(tilt);
     return new THREE.Vector3(
       // The concha must stay near the skull surface even on narrow heads.
-      side * Math.max(P.headW * 0.923, P.headW * 0.949 + R * depth),
+      side * Math.max(P.headW * (0.895 - fold * 0.1), P.headW * 0.918 + R * depth),
       R * (-0.06 + tiltedY),
       R * (-0.045 + tiltedZ),
     );

@@ -490,7 +490,7 @@ function TrainerDashboard({ career }: { career: CareerState }) {
           title="Finanças do clube"
           tone={career.finances.budget > 0 ? "good" : "bad"}
           action={
-            <Link to="/finances" className="text-[10px] font-bold uppercase text-tone">
+            <Link to="/finances" className="text-[11px] font-bold uppercase text-tone">
               Abrir
             </Link>
           }
@@ -517,7 +517,7 @@ function TrainerDashboard({ career }: { career: CareerState }) {
           tone={squadTone}
           className="md:col-span-2"
           action={
-            <Link to="/squad" className="text-[10px] font-bold uppercase text-tone">
+            <Link to="/squad" className="text-[11px] font-bold uppercase text-tone">
               Ver todos
             </Link>
           }
@@ -544,7 +544,7 @@ function TrainerDashboard({ career }: { career: CareerState }) {
                         : "tone-bad"
                   }`}
                 >
-                  <span className="hud-num grid h-9 w-9 shrink-0 place-items-center rounded-md border border-border text-[10px] font-bold uppercase">
+                  <span className="hud-num grid h-9 w-9 shrink-0 place-items-center rounded-md border border-border text-[11px] font-bold uppercase">
                     {p.pos}
                   </span>
                   <div className="min-w-0 flex-1">
@@ -553,7 +553,7 @@ function TrainerDashboard({ career }: { career: CareerState }) {
                       <div className="hud-bar flex-1">
                         <div className="hud-bar-fill" style={{ width: `${formOf(p)}%` }} />
                       </div>
-                      <span className="hud-num text-[10px] font-bold text-tone">
+                      <span className="hud-num text-[11px] font-bold text-tone">
                         {Math.round(formOf(p))}%
                       </span>
                     </div>
@@ -570,7 +570,7 @@ function TrainerDashboard({ career }: { career: CareerState }) {
           title="Diretoria"
           tone={boardTone}
           action={
-            <Link to="/board" className="text-[10px] font-bold uppercase text-tone">
+            <Link to="/board" className="text-[11px] font-bold uppercase text-tone">
               Sala
             </Link>
           }
@@ -598,7 +598,7 @@ function TrainerDashboard({ career }: { career: CareerState }) {
           tone="neutral"
           badge={<HudChip>{career.tactics.formation}</HudChip>}
           action={
-            <Link to="/tactics" className="text-[10px] font-bold uppercase text-tone">
+            <Link to="/tactics" className="text-[11px] font-bold uppercase text-tone">
               Editar
             </Link>
           }
@@ -612,7 +612,7 @@ function TrainerDashboard({ career }: { career: CareerState }) {
             {FORMATIONS[career.tactics.formation].map((slot, i) => (
               <span
                 key={`${slot.label}-${i}`}
-                className="hud-num absolute grid h-6 w-6 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-primary text-[8px] font-bold text-primary-foreground"
+                className="hud-num absolute grid h-6 w-6 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-primary text-[11px] font-bold text-primary-foreground"
                 style={{
                   left: `${((slot.x + 1) / 2) * 90 + 5}%`,
                   top: `${((slot.z + 1) / 2) * 80 + 10}%`,
@@ -635,7 +635,7 @@ function TrainerDashboard({ career }: { career: CareerState }) {
           title="Resultados recentes"
           tone="neutral"
           action={
-            <Link to="/history" className="text-[10px] font-bold uppercase text-tone">
+            <Link to="/history" className="text-[11px] font-bold uppercase text-tone">
               Histórico
             </Link>
           }
@@ -657,7 +657,7 @@ function TrainerDashboard({ career }: { career: CareerState }) {
                     className="flex items-center gap-2 rounded-lg border border-border/60 bg-foreground/[0.03] px-2 py-1.5"
                   >
                     <span
-                      className={`hud-num grid h-6 w-6 place-items-center rounded-md text-[10px] font-bold ${
+                      className={`hud-num grid h-6 w-6 place-items-center rounded-md text-[11px] font-bold ${
                         res === "V"
                           ? "bg-emerald-500/20 text-emerald-300"
                           : res === "E"
@@ -690,7 +690,7 @@ function TrainerDashboard({ career }: { career: CareerState }) {
           title="Notícias"
           tone="neutral"
           action={
-            <Link to="/news" className="text-[10px] font-bold uppercase text-tone">
+            <Link to="/news" className="text-[11px] font-bold uppercase text-tone">
               Tudo
             </Link>
           }

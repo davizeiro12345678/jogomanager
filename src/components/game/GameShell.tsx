@@ -140,6 +140,7 @@ export function GameShell({
   const [menuOpen, setMenuOpen] = useState(false);
   const [tutorialOpen, setTutorialOpen] = useState(false);
   const tutorialTrigger = useRef<HTMLButtonElement>(null);
+  const preferencesTrigger = useRef<HTMLButtonElement>(null);
   // deslizar o menu para fora fecha (gesto natural no celular)
   const bindMenuSwipe = useDrag(
     ({ last, movement: [mx], velocity: [vx] }) => {
@@ -296,7 +297,13 @@ export function GameShell({
           <nav className="career-current-page" aria-label={t("nav.menu")}>
             <span>{t(GROUP_KEYS[current?.group ?? "Carreira"] ?? "group.career")}</span>
             <ChevronRight size={13} aria-hidden="true" />
-            <strong>{current ? t(current.key) : "Manager 3D"}</strong>
+            <strong>
+              {current
+                ? t(current.key)
+                : pathname === "/pre-jogo" && fixture
+                  ? `${CLUBS[fixture.home]?.short} × ${CLUBS[fixture.away]?.short}`
+                  : "Manager 3D"}
+            </strong>
           </nav>
           <div className="career-header-actions">
             <CommandPalette
@@ -313,7 +320,7 @@ export function GameShell({
             <Button
               variant="ghost"
               size="icon"
-              className="career-icon-button"
+              className="career-icon-button career-header-secondary"
               aria-label="Abrir tutorial da carreira"
               ref={tutorialTrigger}
               disabled={!career || tutorialOwner === undefined}
@@ -322,7 +329,11 @@ export function GameShell({
               <BookOpen size={19} aria-hidden />
             </Button>
             <DropdownMenu>
-              <DropdownMenuTrigger className="career-icon-button" aria-label={t("shell.account")}>
+              <DropdownMenuTrigger
+                ref={preferencesTrigger}
+                className="career-icon-button"
+                aria-label={t("shell.account")}
+              >
                 <Settings2 size={19} />
               </DropdownMenuTrigger>
               <DropdownMenuContent
@@ -352,6 +363,15 @@ export function GameShell({
                 <div className="my-3">
                   <SyncBadge sync={sync} />
                 </div>
+                {/* The phone header keeps one row; the guide stays reachable here. */}
+                <DropdownMenuItem
+                  className="career-header-overflow"
+                  disabled={!career || tutorialOwner === undefined}
+                  onSelect={() => setTutorialOpen(true)}
+                >
+                  <BookOpen size={16} aria-hidden />
+                  Tutorial da carreira
+                </DropdownMenuItem>
                 <DropdownMenuItem asChild>
                   <Link to="/visual">
                     <SlidersHorizontal size={16} />
@@ -438,7 +458,7 @@ export function GameShell({
         </aside>
         <div className="career-page">
           {signedIn === false && (
-            <div className="career-save-note">
+            <div className="career-save-note" data-compact={pathname !== "/dashboard" || undefined}>
               <span>{t("shell.localSave")}</span>
               <Link to="/auth" search={{ next: pathname }}>
                 {t("shell.cloudSave")} <ChevronRight size={13} />
@@ -541,7 +561,10 @@ export function GameShell({
             onOpenChange={setTutorialOpen}
             onReturnFocus={() =>
               restoreDialogFocus(
-                tutorialTrigger.current,
+                // Phones open the guide from preferences; its own button is hidden there.
+                tutorialTrigger.current?.offsetParent
+                  ? tutorialTrigger.current
+                  : preferencesTrigger.current,
                 document.querySelector<HTMLElement>("main h1, #conteudo h1"),
               )
             }

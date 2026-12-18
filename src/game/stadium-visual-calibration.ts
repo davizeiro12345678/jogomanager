@@ -26,7 +26,9 @@ export function broadcastFraming(bx: number, bz: number, nearGoal: number, heigh
     lx: bx * 0.86,
     ly: 1.1 + Math.min(2.4, Math.max(0, height) * 0.5),
     lz: bz * 0.83,
-    fov: 40 - close * 3,
+    // A television main camera frames about half the pitch; the wider lens left
+    // each athlete under fifty pixels tall at 1080p.
+    fov: 35 - close * 3,
   };
 }
 export function turfOptics(wet: number) {

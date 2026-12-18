@@ -41,7 +41,7 @@ it("softens the perpendicular checker pass while retaining the main mowing bands
 
   // The first gradient is the overall base tint, followed by 40 primary bands.
   expect(gradients.slice(1, 41)).toHaveLength(40);
-  expect(gradients[1]?.stops[1]?.[1]).toBe("rgba(226,255,214,0.075)");
+  expect(gradients[1]?.stops[1]?.[1]).toBe("rgba(226,255,214,0.115)");
   const perpendicular = gradients.slice(41);
   expect(perpendicular).toHaveLength(20);
   for (const strip of perpendicular) {

@@ -59,77 +59,118 @@ export function ClubHub() {
   return (
     <GameShell career={career}>
       <div className="grid gap-4 lg:grid-cols-3">
-        <div
-          className="rounded-2xl border border-border/60 p-6 lg:col-span-2"
-          style={{
-            background: `linear-gradient(135deg, ${club.primary}33, transparent 60%)`,
-          }}
-        >
-          <div className="flex flex-wrap items-center gap-4 sm:flex-nowrap">
-            <Crest club={club} size={64} />
-            <div className="min-w-0 flex-1">
-              <ScreenHeader title={<>{club.name}</>} />
-              <p className="text-sm text-muted-foreground">
-                {pos}º lugar · {row?.pts ?? 0} pts · {row?.p ?? 0} jogos · objetivo:{" "}
-                {career.objective}º ou melhor
-              </p>
-            </div>
-            <div className="ml-auto w-full text-right sm:w-auto">
-              <p className="text-[10px] uppercase tracking-widest text-muted-foreground">
-                Diretoria
-              </p>
-              <div className="ml-auto mt-1 h-2 w-28 overflow-hidden rounded-full bg-secondary">
-                <div
-                  className={`h-full transition-all ${career.approval >= 55 ? "bg-primary" : career.approval >= 35 ? "bg-amber-400" : "bg-destructive"}`}
-                  style={{ width: `${career.approval}%` }}
-                />
+        <div className="grid content-start gap-4 sm:grid-cols-2 lg:col-span-2">
+          <div
+            className="rounded-2xl border border-border/60 p-6 sm:col-span-2"
+            style={{
+              background: `linear-gradient(135deg, ${club.primary}33, transparent 60%)`,
+            }}
+          >
+            <div className="flex flex-wrap items-center gap-4 sm:flex-nowrap">
+              <Crest club={club} size={64} />
+              <div className="min-w-0 flex-1">
+                <ScreenHeader title={<>{club.name}</>} />
+                <p className="text-sm text-muted-foreground">
+                  {pos}º lugar · {row?.pts ?? 0} pts · {row?.p ?? 0} jogos · objetivo:{" "}
+                  {career.objective}º ou melhor
+                </p>
               </div>
-              <p className="mt-1 text-xs text-muted-foreground">{career.approval}% de apoio</p>
+              <div className="ml-auto w-full text-right sm:w-auto">
+                <p className="text-[11px] uppercase tracking-widest text-muted-foreground">
+                  Diretoria
+                </p>
+                <div className="ml-auto mt-1 h-2 w-28 overflow-hidden rounded-full bg-secondary">
+                  <div
+                    className={`h-full transition-all ${career.approval >= 55 ? "bg-primary" : career.approval >= 35 ? "bg-amber-400" : "bg-destructive"}`}
+                    style={{ width: `${career.approval}%` }}
+                  />
+                </div>
+                <p className="mt-1 text-xs text-muted-foreground">{career.approval}% de apoio</p>
+              </div>
             </div>
+
+            {fixture && opponent ? (
+              <div className="mt-6 rounded-xl border border-border/60 surface-card p-4 backdrop-blur">
+                <p className="font-display text-xs uppercase tracking-[0.25em] text-primary">
+                  Rodada {career.round} · {fixture.home === career.clubId ? "Em casa" : "Fora"}
+                </p>
+                <div className="mt-3 flex flex-wrap items-center gap-3 sm:flex-nowrap">
+                  <Crest club={CLUBS[fixture.home]!} size={40} />
+                  <span className="whitespace-nowrap font-display text-2xl">
+                    {CLUBS[fixture.home]!.short}
+                  </span>
+                  <span className="text-muted-foreground">x</span>
+                  <span className="whitespace-nowrap font-display text-2xl">
+                    {CLUBS[fixture.away]!.short}
+                  </span>
+                  <Crest club={CLUBS[fixture.away]!} size={40} />
+                  <Link
+                    to="/match"
+                    className="w-full rounded-lg bg-primary px-5 py-2.5 text-center font-display text-sm uppercase tracking-widest text-primary-foreground transition hover:brightness-110 sm:ml-auto sm:w-auto"
+                  >
+                    Jogar partida 3D
+                  </Link>
+                </div>
+              </div>
+            ) : (
+              <p className="mt-6 text-muted-foreground">Temporada concluída.</p>
+            )}
+
+            {(injured.length > 0 || suspended.length > 0) && (
+              <div className="mt-4 rounded-xl border border-destructive/40 bg-destructive/10 p-4 text-sm">
+                <p className="font-display uppercase tracking-wider text-destructive">Alertas</p>
+                <ul className="mt-2 space-y-1">
+                  {injured.map((p) => (
+                    <li key={p.id}>
+                      🚑 {p.name} — lesionado ({p.injuryWeeks} rodada{p.injuryWeeks > 1 ? "s" : ""})
+                    </li>
+                  ))}
+                  {suspended.map((p) => (
+                    <li key={p.id}>🟨 {p.name} — suspenso na próxima rodada</li>
+                  ))}
+                </ul>
+              </div>
+            )}
           </div>
 
-          {fixture && opponent ? (
-            <div className="mt-6 rounded-xl border border-border/60 surface-card p-4 backdrop-blur">
-              <p className="font-display text-xs uppercase tracking-[0.25em] text-primary">
-                Rodada {career.round} · {fixture.home === career.clubId ? "Em casa" : "Fora"}
-              </p>
-              <div className="mt-3 flex flex-wrap items-center gap-3 sm:flex-nowrap">
-                <Crest club={CLUBS[fixture.home]!} size={40} />
-                <span className="whitespace-nowrap font-display text-2xl">
-                  {CLUBS[fixture.home]!.short}
-                </span>
-                <span className="text-muted-foreground">x</span>
-                <span className="whitespace-nowrap font-display text-2xl">
-                  {CLUBS[fixture.away]!.short}
-                </span>
-                <Crest club={CLUBS[fixture.away]!} size={40} />
-                <Link
-                  to="/match"
-                  className="w-full rounded-lg bg-primary px-5 py-2.5 text-center font-display text-sm uppercase tracking-widest text-primary-foreground transition hover:brightness-110 sm:ml-auto sm:w-auto"
-                >
-                  Jogar partida 3D
-                </Link>
-              </div>
-            </div>
-          ) : (
-            <p className="mt-6 text-muted-foreground">Temporada concluída.</p>
-          )}
-
-          {(injured.length > 0 || suspended.length > 0) && (
-            <div className="mt-4 rounded-xl border border-destructive/40 bg-destructive/10 p-4 text-sm">
-              <p className="font-display uppercase tracking-wider text-destructive">Alertas</p>
-              <ul className="mt-2 space-y-1">
-                {injured.map((p) => (
-                  <li key={p.id}>
-                    🚑 {p.name} — lesionado ({p.injuryWeeks} rodada{p.injuryWeeks > 1 ? "s" : ""})
+          <div className="rounded-2xl border border-border/60 surface-card p-5">
+            <h2 className="font-display text-lg uppercase tracking-wide">Últimos resultados</h2>
+            <ul className="mt-3 space-y-2 text-sm">
+              {career.results
+                .slice(-6)
+                .reverse()
+                .map((r) => (
+                  <li key={r.round} className="flex items-center justify-between">
+                    <span className="text-muted-foreground">R{r.round}</span>
+                    <span>
+                      {CLUBS[r.home]?.short} {r.hg} x {r.ag} {CLUBS[r.away]?.short}
+                    </span>
                   </li>
                 ))}
-                {suspended.map((p) => (
-                  <li key={p.id}>🟨 {p.name} — suspenso na próxima rodada</li>
-                ))}
-              </ul>
+              {career.results.length === 0 ? (
+                <li className="text-muted-foreground">Nenhuma partida disputada ainda.</li>
+              ) : null}
+            </ul>
+          </div>
+
+          <div className="rounded-2xl border border-border/60 surface-card p-5">
+            <div className="flex items-center justify-between">
+              <h2 className="font-display text-lg uppercase tracking-wide">Notícias</h2>
+              <Link to="/news" className="text-xs text-primary hover:underline">
+                Ver todas
+              </Link>
             </div>
-          )}
+            <ul className="mt-3 space-y-3 text-sm">
+              {career.news.slice(0, 4).map((n) => (
+                <li key={n.id} className="border-l-2 border-primary/50 pl-3">
+                  <p className="font-medium">{n.title}</p>
+                  <p className="text-xs text-muted-foreground">
+                    T{n.season} R{n.round} · {n.body}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          </div>
         </div>
 
         <div className="space-y-4">
@@ -191,45 +232,6 @@ export function ClubHub() {
               {TRAININGS.find((t) => t.key === career.training)?.desc}
             </p>
           </div>
-        </div>
-
-        <div className="rounded-2xl border border-border/60 surface-card p-5">
-          <h2 className="font-display text-lg uppercase tracking-wide">Últimos resultados</h2>
-          <ul className="mt-3 space-y-2 text-sm">
-            {career.results
-              .slice(-6)
-              .reverse()
-              .map((r) => (
-                <li key={r.round} className="flex items-center justify-between">
-                  <span className="text-muted-foreground">R{r.round}</span>
-                  <span>
-                    {CLUBS[r.home]?.short} {r.hg} x {r.ag} {CLUBS[r.away]?.short}
-                  </span>
-                </li>
-              ))}
-            {career.results.length === 0 ? (
-              <li className="text-muted-foreground">Nenhuma partida disputada ainda.</li>
-            ) : null}
-          </ul>
-        </div>
-
-        <div className="rounded-2xl border border-border/60 surface-card p-5 lg:col-span-2">
-          <div className="flex items-center justify-between">
-            <h2 className="font-display text-lg uppercase tracking-wide">Notícias</h2>
-            <Link to="/news" className="text-xs text-primary hover:underline">
-              Ver todas
-            </Link>
-          </div>
-          <ul className="mt-3 space-y-3 text-sm">
-            {career.news.slice(0, 4).map((n) => (
-              <li key={n.id} className="border-l-2 border-primary/50 pl-3">
-                <p className="font-medium">{n.title}</p>
-                <p className="text-xs text-muted-foreground">
-                  T{n.season} R{n.round} · {n.body}
-                </p>
-              </li>
-            ))}
-          </ul>
         </div>
 
         <ClubHeritagePanel clubId={career.clubId} compact className="lg:col-span-2" />

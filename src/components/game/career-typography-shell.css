@@ -116,29 +116,57 @@
   scrollbar-width: auto;
 }
 @media (max-width: 40rem) {
+  /* One row on phones. The bottom bar opens the same menu, search field
+   * included, and the guide lives in preferences: pages start ~56px earlier. */
   .career-header-inner {
-    display: grid;
-    grid-template-columns: 2.75rem minmax(0, 1fr);
-    gap: 0.5rem 0.75rem;
-    padding: 0.65rem 0.875rem;
+    flex-wrap: nowrap;
+    gap: 0.25rem;
+    min-height: 3.75rem;
+    padding: 0.5rem 0.75rem;
+  }
+  .career-header .career-menu-trigger,
+  .career-header .career-search-button,
+  .career-header .career-header-secondary {
+    display: none;
   }
   .career-brand {
-    grid-column: 2;
+    flex: 1 1 auto;
     width: auto;
   }
   .career-brand > div > p:first-child {
     max-width: none;
     font-size: 1rem;
+    line-height: 1.25;
+  }
+  .career-season {
+    margin-top: 0;
+    overflow: hidden;
+    font-size: 0.75rem;
+    line-height: 1.35;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .career-header-actions {
-    grid-column: 1 / -1;
-    width: 100%;
-    margin-inline-start: 0;
-    gap: 0.5rem;
+    flex-wrap: nowrap;
+    gap: 0;
+  }
+  html:is([data-text-size="large"], [data-text-size="xlarge"])
+    :is(.career-header-inner, .career-header-actions) {
+    flex-wrap: wrap;
   }
   .career-header-play {
     display: inline-flex;
-    margin-inline-start: auto;
+    flex-shrink: 0;
+    margin-inline-start: 0.25rem;
+    padding-inline: 0.875rem;
+    white-space: nowrap;
+  }
+  .career-header-play :where(a, span) {
+    white-space: nowrap;
+  }
+  /* The reminder stays on the dashboard and inside preferences. */
+  .career-save-note[data-compact] {
+    display: none;
   }
   .career-header-play span {
     display: inline;
@@ -170,6 +198,11 @@
     padding-inline: 0.875rem;
   }
   .career-current-page {
+    display: none;
+  }
+}
+@media (min-width: 40.01rem) {
+  .career-header-overflow {
     display: none;
   }
 }

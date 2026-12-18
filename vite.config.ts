@@ -18,6 +18,7 @@ import { gpuBenchmarks } from "./scripts/gpu-benchmarks.ts";
 import { localStudioQaTextures } from "./scripts/local-studio-qa-textures.ts";
 import { modulePreloadPlan } from "./scripts/module-preload-plan.ts";
 import { compactShaderSource } from "./scripts/compact-shader-source.ts";
+import { workerBindingsDevStub } from "./scripts/worker-bindings-dev-stub.ts";
 import { resolveBuildCommit } from "./src/lib/release-identity.ts";
 import { resolveDevAllowedHosts } from "./src/lib/dev-allowed-hosts.ts";
 
@@ -181,6 +182,7 @@ const projectConfig = defineConfig({
       process.env["PFM_LOCAL_STUDIO_FIXTURES"] === "1"
         ? [localStudioQaTextures()]
         : []),
+      workerBindingsDevStub(),
       imagetools(),
       compactShaderSource(),
       postfxLookupAssets(),

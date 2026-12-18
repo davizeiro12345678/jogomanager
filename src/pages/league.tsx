@@ -85,7 +85,7 @@ export function LeaguePage() {
             </p>
           )}
         </div>
-        <div className="flex flex-wrap items-center gap-4">
+        <div className="screen-stats">
           <HudStat
             label="Posição"
             value={pos > 0 ? `${pos}º` : "—"}
@@ -126,20 +126,20 @@ export function LeaguePage() {
 
       <CompetitionRules career={career} />
 
-      <div className="mt-4 grid items-start gap-4 hud-stagger xl:grid-cols-[minmax(0,1fr)_290px]">
+      <div className="mt-4 grid items-start gap-4 hud-stagger 2xl:grid-cols-[minmax(0,1fr)_290px]">
         <LeagueStandings career={career} table={table} />
 
-        <div className="space-y-4">
+        <div className="grid items-start gap-4 md:grid-cols-2 2xl:grid-cols-1">
           <HudCard
             title="Sua campanha"
             tone={toneFor(efficiency, { good: 60, warn: 40 })}
             badge={<HudChip>últimos {recent.length || 0} jogos</HudChip>}
           >
-            <p className="mb-2 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+            <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
               Pontos acumulados
             </p>
             <Sparkline data={cumulative} width={260} height={56} className="w-full" />
-            <p className="mb-2 mt-4 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+            <p className="mb-2 mt-4 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
               Gols marcados por jogo
             </p>
             <SparkBars data={goalsSeries} height={48} />

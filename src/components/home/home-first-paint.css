@@ -160,7 +160,7 @@
   padding: 70px 40px 100px;
 }
 .home-kicker {
-  font-size: 10px;
+  font-size: 11px;
   letter-spacing: 0.22em;
   line-height: 1.6;
   font-weight: 700;
@@ -267,7 +267,7 @@
   border-radius: 8px;
 }
 .home-resume > span {
-  font-size: 9px;
+  font-size: 11px;
   letter-spacing: 0.15em;
   color: var(--home-lime);
 }

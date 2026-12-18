@@ -1024,7 +1024,7 @@ function LiveMatch({
             <MessageCircle size={16} /> Chat
           </button>
         </div>
-        <p className="hidden text-[10px] leading-relaxed text-white/40 md:block">
+        <p className="hidden text-[11px] leading-relaxed text-white/40 md:block">
           Espaço pausa · 1–4 velocidade · C câmera · E estatísticas · S pular
         </p>
       </section>
@@ -1057,7 +1057,7 @@ function LiveMatch({
           className="absolute inset-0 z-30 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
         >
           <div className="w-full max-w-md rounded-2xl border border-white/10 bg-[#0c1322] p-5 shadow-2xl">
-            <p className="font-display text-[10px] uppercase tracking-[0.25em] text-amber-300/80">
+            <p className="font-display text-[11px] uppercase tracking-[0.25em] text-amber-300/80">
               Intervalo · vestiário
             </p>
             <h2 className="mt-1 font-display text-xl text-white">

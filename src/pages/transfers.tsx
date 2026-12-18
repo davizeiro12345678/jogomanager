@@ -144,7 +144,7 @@ export function TransfersPage() {
           <div className="flex flex-wrap items-center gap-3">
             <ScreenHeader title="Mercado da bola" />
             <span
-              className={`rounded-full px-2.5 py-1 text-[10px] uppercase tracking-wider ${
+              className={`rounded-full px-2.5 py-1 text-[11px] uppercase tracking-wider ${
                 open ? "bg-primary/20 text-primary" : "bg-destructive/20 text-destructive"
               }`}
             >
@@ -368,13 +368,13 @@ function SellPanel({ career, update }: { career: Career; update: (s: Career) => 
                 </span>
                 <button
                   onClick={() => update(sellToClub(career, p.id, buyer.id, fee))}
-                  className="ml-auto rounded-md bg-primary/90 px-2.5 py-1 text-[10px] uppercase tracking-wider text-primary-foreground"
+                  className="ml-auto rounded-md bg-primary/90 px-2.5 py-1 text-[11px] uppercase tracking-wider text-primary-foreground"
                 >
                   Vender
                 </button>
                 <button
                   onClick={() => update(releasePlayer(career, p.id))}
-                  className="rounded-md bg-destructive/20 px-2.5 py-1 text-[10px] uppercase tracking-wider text-destructive transition hover:bg-destructive/30"
+                  className="rounded-md bg-destructive/20 px-2.5 py-1 text-[11px] uppercase tracking-wider text-destructive transition hover:bg-destructive/30"
                 >
                   Dispensar
                 </button>

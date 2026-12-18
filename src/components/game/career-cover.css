@@ -3,8 +3,8 @@
   position: relative;
   display: flex;
   align-items: center;
-  min-height: 132px;
-  padding: 24px clamp(18px, 3vw, 44px);
+  min-height: 112px;
+  padding: 16px clamp(18px, 3vw, 44px);
   margin-bottom: 24px;
   overflow: hidden;
   border-radius: 18px;
@@ -118,6 +118,11 @@
   padding: 9px 16px;
   font-size: 0.86rem;
   font-weight: 650;
+}
+.jm-cover-controls .jm-cover-scene {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
 }
 .jm-cover-controls button:hover,
 .jm-cover-controls button:focus-visible {
@@ -240,6 +245,19 @@
   padding-inline-end: 252px;
   overflow-wrap: anywhere;
 }
+.jm-compact-crests {
+  display: flex;
+  flex-shrink: 0;
+}
+.jm-compact-crests > * + * {
+  margin-inline-start: -10px;
+}
+.jm-cover .jm-compact strong i {
+  margin-inline: 0.12em;
+  font-style: normal;
+  font-weight: 500;
+  opacity: 0.72;
+}
 .jm-cover .jm-compact strong {
   display: block;
   font-weight: 780;
@@ -262,8 +280,9 @@
 }
 @media (max-width: 960px) {
   .career-content .jm-cover:not(.jm-cover-large) {
-    min-height: 86px;
-    padding: 16px;
+    min-height: 80px;
+    padding: 10px 14px;
+    margin-bottom: 18px;
   }
   .jm-compact {
     padding-inline-end: 0;
@@ -271,11 +290,10 @@
   .jm-cover:not(.jm-cover-large) .jm-cover-controls {
     position: relative;
     inset: auto;
-    flex-wrap: wrap;
+    flex-shrink: 0;
   }
   .jm-cover:not(.jm-cover-large) {
-    flex-wrap: wrap;
-    gap: 14px;
+    gap: 12px;
   }
   .jm-cover .trainer-heading-club {
     flex-wrap: wrap;
@@ -290,8 +308,39 @@
     left: 0;
   }
   .career-content .jm-cover-large {
-    padding-top: 145px;
+    min-height: 0;
+    padding-top: 92px;
     padding-bottom: 20px;
+  }
+  .jm-compact {
+    gap: 12px;
+  }
+  .jm-compact-crests > * {
+    width: 34px;
+    height: auto;
+  }
+  .jm-compact small {
+    display: block;
+    font-size: 0.6875rem;
+    letter-spacing: 0.08em;
+    line-height: 1.4;
+  }
+  .jm-cover .jm-compact strong {
+    margin-top: 2px;
+    font-size: 1.25rem;
+  }
+  .jm-cover .jm-cover-shortcut {
+    margin-block: -6px -10px;
+    font-size: 0.8125rem;
+  }
+  /* An icon on inner pages: the label stays available to assistive tech. */
+  .jm-cover:not(.jm-cover-large) .jm-cover-scene {
+    justify-content: center;
+    width: 44px;
+    padding: 0;
+  }
+  .jm-cover:not(.jm-cover-large) .jm-cover-scene span {
+    display: none;
   }
   .jm-cover-large::before {
     background: linear-gradient(0deg, #09131b 9%, #09131bde 61%, #09131b24 95%);

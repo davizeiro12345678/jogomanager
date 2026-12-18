@@ -88,7 +88,7 @@ export function createPitchSurfaceMaterial(options: PitchSurfaceOptions) {
   };
   material.userData["pitchUniforms"] = uniforms;
   material.customProgramCacheKey = () =>
-    `match-pitch-layers-v15:${Boolean(options.snow)}:${options.mergeLayers !== false}:${Boolean(wear)}:${Boolean(markings)}:${Boolean(options.microRoughness)}:${Boolean(broadcast)}`;
+    `match-pitch-layers-v16:${Boolean(options.snow)}:${options.mergeLayers !== false}:${Boolean(wear)}:${Boolean(markings)}:${Boolean(options.microRoughness)}:${Boolean(broadcast)}`;
   if (options.mergeLayers !== false && (wear || markings || options.microRoughness || broadcast))
     material.onBeforeCompile = (shader) => {
       Object.assign(shader.uniforms, uniforms);
@@ -116,7 +116,24 @@ export function createPitchSurfaceMaterial(options: PitchSurfaceOptions) {
         }`
             : ""
         }
-        ${broadcast ? "uniform vec2 pitchHalf; uniform vec3 pitchKeyDirection; uniform vec4 pitchShade; uniform float pitchShadeStrength;" : ""}`,
+        ${
+          broadcast
+            ? `uniform vec2 pitchHalf; uniform vec3 pitchKeyDirection; uniform vec4 pitchShade; uniform float pitchShadeStrength;
+        float turfHash(vec2 p) {
+          vec3 q = fract(p.xyx * vec3(0.1031, 0.1030, 0.0973));
+          q += dot(q, q.yzx + 33.33);
+          return fract((q.x + q.y) * q.z);
+        }
+        // Centred value noise. Unlike products of sines it has no lattice for a
+        // long lens to alias into a moving grid.
+        float turfNoise(vec2 p) {
+          vec2 i = floor(p), f = fract(p);
+          f = f * f * (3.0 - 2.0 * f);
+          return mix(mix(turfHash(i), turfHash(i + vec2(1.0, 0.0)), f.x),
+            mix(turfHash(i + vec2(0.0, 1.0)), turfHash(i + vec2(1.0, 1.0)), f.x), f.y) * 2.0 - 1.0;
+        }`
+            : ""
+        }`,
         )
         .replace(
           "#include <map_fragment>",
@@ -143,8 +160,8 @@ export function createPitchSurfaceMaterial(options: PitchSurfaceOptions) {
           (0.98 + grassVariation * 0.065 + grassMixture * 0.027);
         diffuseColor.rgb *= mix(vec3(0.96, 1.01, 0.99), vec3(1.04, 1.01, 0.95), 0.5 + 0.5 * stripePolarity);
         diffuseColor.rgb *= 1.0 + stripePolarity * viewKeyAlign * grazing * mix(0.12, 0.055, pitchWet);
-        diffuseColor.rgb *= mix(vec3(1.0), vec3(1.36, 1.15, 0.81),
-          leafSheen * mix(0.87, 0.20, pitchWet));
+        diffuseColor.rgb *= mix(vec3(1.0), vec3(1.22, 1.12, 0.88),
+          leafSheen * mix(0.7, 0.18, pitchWet));
         diffuseColor.rgb *= mix(vec3(1.0), vec3(0.76, 0.85, 0.86), pitchWet);
         `
             : ""
@@ -153,37 +170,34 @@ export function createPitchSurfaceMaterial(options: PitchSurfaceOptions) {
         ${
           broadcast
             ? `
-        // Decorrelate the three scales in world space. A regular sine lattice
-        // showed up as a moving checkerboard behind players on a long lens.
-        vec2 napXZ = groundXZ + 0.72 * vec2(grassMixture, grassVariation);
-        vec2 tuftUv = napXZ * 2.1;
-        vec2 tuftFw = fwidth(tuftUv);
-        float tuftVis = 1.0 - smoothstep(0.16, 0.96, max(tuftFw.x, tuftFw.y));
-        float tuftNoise = sin(dot(tuftUv, vec2(2.3, 1.7))) * cos(dot(tuftUv, vec2(-1.9, 2.9)));
-        float tuftFine = sin(dot(napXZ * 6.8, vec2(1.4, -2.1))) * cos(dot(napXZ * 6.8, vec2(2.2, 1.3)));
-        float tuftMicro = sin(dot(napXZ * 17.5, vec2(1.8, 2.7))) * cos(dot(napXZ * 17.5, vec2(-2.4, 1.5)));
-        float tuftMicroVis = 1.0 - smoothstep(0.06, 0.35, max(tuftFw.x, tuftFw.y));
-        float tuftMacro = sin(dot(groundXZ * 0.42, vec2(1.7, 0.9))) * cos(dot(groundXZ * 0.42, vec2(-0.8, 1.9)));
-        diffuseColor.rgb *= 1.0 + (tuftNoise * 0.037 + tuftFine * 0.048) * tuftVis + tuftMicro * 0.055 * tuftMicroVis + tuftMacro * 0.028;
-        // A field-anchored broken nap, faded before individual cells alias.
-        vec2 grainUV = (groundXZ + grassVariation * 0.18) * vec2(34.,17.);
-        float grainFootprint = max(fwidth(grainUV.x),fwidth(grainUV.y));
-        if(grainFootprint<0.92){
-          vec3 seed = fract(floor(grainUV).xyx * vec3(0.1031,0.1030,0.0973));
-          seed += dot(seed,seed.yzx+33.33);
-          float fleck=fract((seed.x+seed.y)*seed.z)-0.5;
-          diffuseColor.rgb *= 1.0 + fleck*(1.-smoothstep(0.25,0.92,grainFootprint))*0.40;
-        }
+        // Four octaves of blade clumps. Each one fades out before a cell gets
+        // smaller than two pixels, so distant grass settles into a clean tone.
+        float pixelMetres = max(fwidth(groundXZ.x), fwidth(groundXZ.y));
+        mat2 turfTurn = mat2(0.8, 0.6, -0.6, 0.8);
+        vec2 napXZ = turfTurn * groundXZ;
+        float tuftVis = 1.0 - smoothstep(0.20, 0.46, pixelMetres);
+        float tuftMicroVis = 1.0 - smoothstep(0.028, 0.075, pixelMetres);
+        float tuftMacro = turfNoise(napXZ * 0.17 + 7.3);
+        float tuftNoise = tuftVis > 0.0 ? turfNoise(napXZ * vec2(1.05, 0.72)) : 0.0;
+        float tuftFine = tuftVis > 0.0
+          ? turfNoise(turfTurn * napXZ * 3.1) * (1.0 - smoothstep(0.08, 0.17, pixelMetres)) : 0.0;
+        float tuftMicro = tuftMicroVis > 0.0 ? turfNoise(napXZ * vec2(15.0, 9.5)) : 0.0;
+        float bladeVis = 1.0 - smoothstep(0.006, 0.019, pixelMetres);
+        float blades = bladeVis > 0.0 ? turfNoise(turfTurn * napXZ * vec2(62.0, 21.0)) : 0.0;
+        diffuseColor.rgb *= 1.0 + tuftNoise * 0.045 * tuftVis + tuftFine * 0.07
+          + tuftMicro * 0.12 * tuftMicroVis + blades * 0.17 * bladeVis + tuftMacro * 0.035;
         vec2 goalZone = vec2(max(0.,pitchHalf.x-abs(groundXZ.x)-1.),groundXZ.y*0.57);
         float traffic = (1.-smoothstep(0.4,5.6,length(goalZone)+tuftMacro*0.42))
             + 0.36*(1.-smoothstep(0.,7.5,length(groundXZ)+grassMixture));
         diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.44,0.88,0.76),traffic*(0.62+0.25*grassMixture));
-        // Mower tracks break at the worn goalmouths. Nearby leaves vary
-        // between warmer dry tips and deeper, cool wet patches.
-        float mow = smoothstep(-0.38,0.38,sin(groundXZ.x*0.419+0.038*grassMixture));
-        float tips = clamp(0.49+grassVariation*0.32+tuftFine*tuftVis*0.22,0.,1.);
-        diffuseColor.rgb *= mix(vec3(0.78,0.93,0.89),vec3(1.12,1.07,0.79),tips);
-        diffuseColor.rgb *= 1.0 + (mow-0.5)*(0.082+0.055*grazing)*(1.-clamp(traffic,0.,1.));
+        // Nearby leaves vary between warm dry tips and cool, deeper patches.
+        // The mowing pattern itself belongs to the club albedo: a second set of
+        // bands painted here crossed it and left stripes of uneven width.
+        float tips = clamp(0.5 + grassVariation * 0.2 + tuftMacro * 0.16 + tuftFine * 0.2, 0., 1.);
+        diffuseColor.rgb *= mix(vec3(0.84,0.94,0.9),vec3(1.1,1.03,0.86),tips);
+        // Natural ryegrass is far less saturated than the raw mower dye.
+        float turfLuma = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
+        diffuseColor.rgb = mix(vec3(turfLuma) * vec3(1.06, 1.02, 0.8), diffuseColor.rgb, 0.74);
         float waterFilm=smoothstep(-0.38,0.86,0.65*grassVariation+0.36*grassMixture+0.23*tuftMacro+0.4*traffic);
         diffuseColor.rgb *= 1.-pitchWet*waterFilm*0.27;
         `

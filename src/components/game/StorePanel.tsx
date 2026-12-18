@@ -345,7 +345,7 @@ export function StorePanel({ next = "/loja", columns = 2 }: { next?: string; col
                 }`}
               >
                 {p.key === bestValueKey && (
-                  <span className="absolute -top-2 right-3 rounded-full bg-primary px-2 py-0.5 font-display text-[10px] uppercase tracking-wider text-primary-foreground">
+                  <span className="absolute -top-2 right-3 rounded-full bg-primary px-2 py-0.5 font-display text-[11px] uppercase tracking-wider text-primary-foreground">
                     {panelCopy.bestValue}
                   </span>
                 )}

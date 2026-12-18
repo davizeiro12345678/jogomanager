@@ -53,7 +53,7 @@ export function NativeSponsoredCard({
           <Megaphone size={16} aria-hidden />
         </div>
         <div className="min-w-0 flex-1">
-          <p className="text-[10px] font-bold uppercase tracking-widest text-primary/80">
+          <p className="text-[11px] font-bold uppercase tracking-widest text-primary/80">
             {ad.label} · {ad.brand}
           </p>
           <h3 className="mt-1 font-display text-sm uppercase">{ad.title}</h3>
@@ -70,7 +70,7 @@ export function SidebarAd({ context }: { context: AdContext }) {
   if (!ad) return null;
   return (
     <aside className="ad-native border border-border/70 bg-card p-4" aria-label={ad.label}>
-      <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
+      <p className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground">
         {ad.label}
       </p>
       <Sparkles className="mt-4 text-primary" size={20} aria-hidden />
@@ -115,7 +115,7 @@ export function CornerAd({ context, delayMs = 1200 }: { context: AdContext; dela
       >
         <X size={16} aria-hidden />
       </Button>
-      <p className="pr-9 text-[10px] font-bold uppercase tracking-widest text-primary/80">
+      <p className="pr-9 text-[11px] font-bold uppercase tracking-widest text-primary/80">
         {ad.label}
       </p>
       <h2 className="mt-1 pr-8 font-display text-base uppercase">{ad.title}</h2>

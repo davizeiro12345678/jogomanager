@@ -52,7 +52,7 @@ export function NewsPage() {
                   <article className="rounded-xl border border-border/40 bg-background/40 p-4">
                     <div className="flex items-center gap-2">
                       <span
-                        className={`rounded px-2 py-0.5 text-[10px] font-medium uppercase tracking-wider ${style.cls}`}
+                        className={`rounded px-2 py-0.5 text-[11px] font-medium uppercase tracking-wider ${style.cls}`}
                       >
                         {style.label}
                       </span>

@@ -169,7 +169,7 @@ export function StatStrip({ stats }: { stats: { label: string; value: string; hi
           key={stat.label}
           className="stat-cell surface-card rounded-xl border border-border/70 px-4 py-3"
         >
-          <dt className="font-display text-[10px] uppercase tracking-[0.2em] text-muted-foreground">
+          <dt className="font-display text-[11px] uppercase tracking-[0.2em] text-muted-foreground">
             {stat.label}
           </dt>
           <dd className="mt-0.5 font-display text-xl tabular-nums">{stat.value}</dd>

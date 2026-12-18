@@ -8,7 +8,7 @@ export function MatchStatsPanel({ snap, onClose }: { snap: Snap; onClose: () => 
     <div className="match-stats-panel pointer-events-auto absolute inset-x-0 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-30 max-h-[55vh] space-y-2.5 overflow-y-auto rounded-xl border border-white/15 bg-[#07100d]/92 p-4 shadow-2xl shadow-black/50 backdrop-blur-xl md:inset-x-auto md:bottom-auto md:right-3 md:top-[6.75rem] md:max-h-[calc(100dvh-18.5rem)] md:w-64 md:rounded-xl md:p-3">
       <div className="mx-auto mb-1 h-1 w-10 rounded-full bg-white/25 md:hidden" />
       <div className="flex items-center justify-between">
-        <h2 className="font-display text-[10px] uppercase tracking-[0.25em] text-white/50">
+        <h2 className="font-display text-[11px] uppercase tracking-[0.25em] text-white/50">
           Estatísticas
         </h2>
         <button
@@ -53,7 +53,7 @@ export function MatchStatsPanel({ snap, onClose }: { snap: Snap; onClose: () => 
       </div>
       {/* eventos ao vivo — no celular o feed lateral fica oculto */}
       <div className="md:hidden">
-        <p className="mb-1 font-display text-[10px] uppercase tracking-[0.25em] text-white/50">
+        <p className="mb-1 font-display text-[11px] uppercase tracking-[0.25em] text-white/50">
           Lances
         </p>
         <div className="space-y-1 text-xs text-white/85">
