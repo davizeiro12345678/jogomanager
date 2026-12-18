@@ -15,6 +15,7 @@ import { FirstMatchFrame } from "./FirstMatchFrame";
 import { GraphicsBoundary } from "./GraphicsBoundary";
 import { MatchPitchFallback } from "./MatchMinimap";
 import { CanvasLifecycle } from "./CanvasLifecycle";
+import type { CanvasStatus } from "./canvas-lifecycle";
 import { CompressedTextures, PausedCameraFrames } from "./stadium/StadiumDemandFrames";
 import { createWebGPURenderer, detectWebGPU, webgpuEnabled, type GpuBackend } from "./renderer";
 import type { CameraMode } from "@/game/camera-modes";
@@ -266,7 +267,8 @@ function Stadium3DImpl({
   // A detecção acontece uma vez, antes de montar o palco, para não recriar
   // o contexto (e perder todas as texturas) no meio da partida.
   const [backend, setBackend] = useState<GpuBackend | null>(null);
-  const [rendererReady, setRendererReady] = useState(false);
+  const [canvasStatus, setCanvasStatus] = useState<CanvasStatus>("loading");
+  const rendererReady = canvasStatus === "ready";
   const [drawnBackend, setDrawnBackend] = useState<GpuBackend | null>(null);
   useLayoutEffect(() => {
     let alive = true;
@@ -351,11 +353,12 @@ function Stadium3DImpl({
               aria-hidden={rendererReady || undefined}
               className="flex h-full min-h-64 items-center justify-center px-6 text-center text-sm text-muted-foreground"
             >
-              <MatchRendererStatus phase="failed3D" />
+              {/* Canvas fallback text is exposed to assistive technology even
+                  while the WebGL context is healthy and awaiting its first draw. */}
+              <MatchRendererStatus phase={canvasStatus === "lost" ? "failed3D" : "starting3D"} />
             </div>
           }
           onCreated={({ gl }) => {
-            setRendererReady(true);
             const r = gl as unknown as {
               toneMapping: THREE.ToneMapping;
               toneMappingExposure: number;
@@ -399,7 +402,7 @@ function Stadium3DImpl({
             );
           }}
         >
-          <CanvasLifecycle onStatus={(status) => setRendererReady(status === "ready")} />
+          <CanvasLifecycle onStatus={setCanvasStatus} />
           <MobileFramebufferBudget
             performanceScale={isPerf120 ? perf120State.scale3d : null}
             tier={sceneTier}

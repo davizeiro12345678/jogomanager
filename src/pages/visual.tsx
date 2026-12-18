@@ -267,13 +267,15 @@ export function VisualPage() {
             />
             <label className="flex items-center justify-between gap-3 rounded-xl border border-border/60 p-3 text-sm">
               <span>
-                Efeitos de imagem
-                <span className="block text-[11px] text-muted-foreground">
+                <span id="visual-effects-title">Efeitos de imagem</span>
+                <span id="visual-effects-hint" className="block text-[11px] text-muted-foreground">
                   Brilho, foco e granulado de transmissão de TV.
                 </span>
               </span>
               <input
                 type="checkbox"
+                aria-labelledby="visual-effects-title"
+                aria-describedby="visual-effects-hint"
                 checked={v.postFx}
                 onChange={(e) => setVisual({ postFx: e.target.checked })}
                 className="size-5 accent-primary"
@@ -281,14 +283,16 @@ export function VisualPage() {
             </label>
             <label className="flex items-center justify-between gap-3 rounded-xl border border-border/60 p-3 text-sm">
               <span>
-                Modo gráfico experimental (WebGPU)
-                <span className="block text-[11px] text-muted-foreground">
+                <span id="visual-gpu-title">Modo gráfico experimental (WebGPU)</span>
+                <span id="visual-gpu-hint" className="block text-[11px] text-muted-foreground">
                   Pode render mais rápido em placas novas. Se der erro, o jogo volta sozinho para o
                   modo estável.
                 </span>
               </span>
               <input
                 type="checkbox"
+                aria-labelledby="visual-gpu-title"
+                aria-describedby="visual-gpu-hint"
                 checked={gpu}
                 onChange={(e) => {
                   setWebgpuEnabled(e.target.checked);
@@ -341,13 +345,15 @@ export function VisualPage() {
             />
             <label className="flex items-center justify-between gap-3 rounded-xl border border-border/60 p-3 text-sm">
               <span>
-                Ajuste automático
-                <span className="block text-[11px] text-muted-foreground">
+                <span id="visual-auto-title">Ajuste automático</span>
+                <span id="visual-auto-hint" className="block text-[11px] text-muted-foreground">
                   O jogo baixa ou sobe a qualidade sozinho para não travar.
                 </span>
               </span>
               <input
                 type="checkbox"
+                aria-labelledby="visual-auto-title"
+                aria-describedby="visual-auto-hint"
                 checked={v.adaptive}
                 onChange={(e) => setVisual({ adaptive: e.target.checked, frameTarget: "auto" })}
                 className="size-5 accent-primary"
@@ -355,13 +361,15 @@ export function VisualPage() {
             </label>
             <label className="flex items-center justify-between gap-3 rounded-xl border border-border/60 p-3 text-sm">
               <span>
-                Medidor de desempenho
-                <span className="block text-[11px] text-muted-foreground">
+                <span id="visual-meter-title">Medidor de desempenho</span>
+                <span id="visual-meter-hint" className="block text-[11px] text-muted-foreground">
                   Mostra na partida os quadros por segundo, a média e o pior caso (p95).
                 </span>
               </span>
               <input
                 type="checkbox"
+                aria-labelledby="visual-meter-title"
+                aria-describedby="visual-meter-hint"
                 checked={v.showFps}
                 onChange={(e) => setVisual({ showFps: e.target.checked })}
                 className="size-5 accent-primary"
