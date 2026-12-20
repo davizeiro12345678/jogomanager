@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { getConfiguredSupabaseClient, supabase } from "@/integrations/supabase/client";
 import { needsMfaChallenge } from "@/lib/mfa-session";
+import { requestSignOut } from "@/lib/request-sign-out";
 
 type Factor = { id: string; factor_type: string; friendly_name?: string; status: string };
 
@@ -165,10 +166,9 @@ export function MfaChallenge({ onVerified }: { onVerified: () => void | Promise<
         disabled={busy}
         className="min-h-11 underline"
         onClick={() =>
-          void import("@/lib/logout").then(async (m) => {
-            const result = await m.signOutAndCleanDevice();
-            if (result.error) {
-              setNotice(result.error.message);
+          void requestSignOut().then(({ error }) => {
+            if (error) {
+              setNotice(error.message);
               return;
             }
             window.location.assign("/auth");

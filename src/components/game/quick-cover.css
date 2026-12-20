@@ -137,12 +137,13 @@
     margin-block-start: 9px;
   }
 }
+/* No text-shadow: browsers add the blur to the painted size of the title, which
+   then becomes the largest element again once hydration translates it. */
 .jm-quick .jm-quick-title h1 {
   font-size: clamp(2rem, 5vw, 4.75rem);
   line-height: 1;
   letter-spacing: -0.025em;
   text-wrap: balance;
-  text-shadow: 0 3px 16px #05080b91;
 }
 @media (max-width: 600px) {
   .jm-quick .jm-quick-title {

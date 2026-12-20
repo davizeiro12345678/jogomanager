@@ -17,6 +17,7 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react"
 import { AuthCaptcha } from "@/components/security/AuthCaptcha";
 import { needsAuthCaptcha, takeCaptchaOptions } from "@/integrations/supabase/auth-captcha";
 import { needsMfaChallenge } from "@/lib/mfa-session";
+import { requestSignOut } from "@/lib/request-sign-out";
 
 import { Button } from "@/components/ui/button";
 
@@ -453,9 +454,9 @@ function ConfiguredAuthPage({ search }: { search: ReturnType<typeof Route.useSea
               variant="outline"
               onClick={async () => {
                 setError(null);
-                const result = await (await import("@/lib/logout")).signOutAndCleanDevice();
-                if (result.error) {
-                  setError(result.error.message);
+                const { error: signOutError } = await requestSignOut();
+                if (signOutError) {
+                  setError(signOutError.message);
                   return;
                 }
                 setSignedInAs(null);

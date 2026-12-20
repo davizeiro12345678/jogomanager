@@ -43,6 +43,7 @@ import {
 } from "react";
 import { Button } from "@/components/ui/button";
 import { restoreDialogFocus } from "@/lib/dialog-return-focus";
+import { requestSignOut } from "@/lib/request-sign-out";
 
 import AccessibilitySettings from "@/components/accessibility/AccessibilitySettings";
 import { OfflineBar, SyncBadge } from "@/components/OfflineBar";
@@ -384,9 +385,9 @@ export function GameShell({
                   <DropdownMenuItem
                     onSelect={async () => {
                       setSignOutError(null);
-                      const result = await (await import("@/lib/logout")).signOutAndCleanDevice();
-                      if (result.error) {
-                        setSignOutError(result.error.message);
+                      const { error } = await requestSignOut();
+                      if (error) {
+                        setSignOutError(error.message);
                         return;
                       }
                       void navigate({ to: "/" });
