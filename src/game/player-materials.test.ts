@@ -196,7 +196,7 @@ it("attaches upgraded SSS skin, Kajiya-Kay hair and crease fabric shader keys at
     pattern: "hoops",
   };
   const set = playerMaterials(look, kit, null, "alta");
-  expect(set.skin.customProgramCacheKey()).toBe("skin-rain-micro-specular-v8");
-  expect(set.hair.customProgramCacheKey()).toBe("hair-aniso-strand-v2");
-  expect(set.jersey.customProgramCacheKey()).toBe("jersey-anatomical-crease-v8");
+  expect(set.skin.customProgramCacheKey()).toBe("skin-rain-micro-specular-v9");
+  expect(set.hair.customProgramCacheKey()).toBe("hair-aniso-strand-v3");
+  expect(set.jersey.customProgramCacheKey()).toBe("jersey-anatomical-crease-v9");
 });

@@ -34,6 +34,18 @@ it("preserves floodlight strength at night while separating storm fill and wet r
   expect(rain.fogFar).toBeLessThan(dry.fogFar);
 });
 
+it("makes up for the missing environment on the low tier without dimming the others", () => {
+  for (const time of ["dia", "entardecer", "noite"] as const) {
+    const low = matchLighting(time, "seco", true);
+    const full = matchLighting(time, "seco", false);
+    expect(low.ambientIntensity + low.hemiIntensity).toBeGreaterThan(
+      (full.ambientIntensity + full.hemiIntensity) * 3,
+    );
+    expect(low.keyIntensity).toBeGreaterThan(full.keyIntensity);
+    expect(low.sky).toBe(full.sky);
+  }
+});
+
 it("uses a cooler reflected ground fill in snow without adding light sources", () => {
   for (const time of ["dia", "noite", "entardecer"] as const) {
     const rain = matchLighting(time, "chuva", false);

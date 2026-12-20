@@ -164,4 +164,6 @@ export function paintCrowdAtlas(
     ctx.fillStyle = `rgba(4,9,16,${alpha})`;
     ctx.fillRect(0, band * 16, CROWD_ATLAS_WIDTH, 16);
   }
+  // The canvas is reused: leave no scale behind for the next paint.
+  ctx.resetTransform();
 }

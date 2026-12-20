@@ -22,8 +22,8 @@ import { computeTable } from "@/game/season";
 import { financeLedgerFor, financialChange } from "@/game/financial-inputs";
 
 export function FinancesPage() {
-  const { career, update } = useCareer();
-  if (!career) return <NoCareer />;
+  const { career, isLoading, update } = useCareer();
+  if (!career) return <NoCareer loading={isLoading} />;
 
   const club = CLUBS[career.clubId]!;
   const table = computeTable(career);

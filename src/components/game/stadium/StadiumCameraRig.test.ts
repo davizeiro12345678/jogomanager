@@ -153,6 +153,42 @@ describe("Director camera handoff", () => {
     expect(camera.position.y).toBeGreaterThan(23);
   });
 
+  it("cuts to a goal after a zoom and then resumes automatic shots", () => {
+    const ball = { x: 0, z: 0, vx: 0, vz: 0, height: 0.12, holder: null };
+    const sim = { ball, possession: "home", players: [] } as unknown as SimView;
+    const camera = new PerspectiveCamera(40, 16 / 9, 0.1, 250);
+    camera.position.set(0, 30, 55);
+    const goalPulse = { current: 0 };
+    let time = 0;
+    const run = (seconds: number) => {
+      for (let frame = 0; frame < seconds * 60; frame++) {
+        time += 1 / 60;
+        hooks.frame?.({ camera, clock: { elapsedTime: time } }, 1 / 60);
+      }
+    };
+    Rig({ sim, mode: "broadcast", goalPulse, goalFocus: { current: null } });
+    run(3);
+    nudgeCameraZoom(-0.1);
+    run(0.5);
+    const wide = camera.position.clone();
+
+    // The viewer's zoom keeps the picture steady while they are moving it...
+    ball.x = 34;
+    ball.height = 5;
+    run(1);
+    expect(camera.position.y).toBeGreaterThan(wide.y - 4);
+
+    // ...but a goal is never missed because of it.
+    goalPulse.current = 1;
+    run(2.5);
+    expect(camera.position.y).toBeLessThan(8);
+
+    goalPulse.current = 0;
+    run(12);
+    expect(camera.position.y).toBeGreaterThan(8);
+    expect(getCameraInteraction().zoomScale).toBeCloseTo(0.9);
+  });
+
   it("produces identical frames when untouched and invokes invalidate() on interaction", () => {
     const sim = {
       ball: { x: 4, z: -2, vx: 0, vz: 0, height: 0.12, holder: null },

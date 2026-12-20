@@ -218,7 +218,10 @@ export function VisualPage() {
                 setVisual({
                   ...(target === "120"
                     ? graphicsPresetPatch("performance120")
-                    : { frameTarget: target === "60" ? (60 as const) : ("auto" as const) }),
+                    : target === "60"
+                      ? // Holding 60 is the governor's work, so it has to be on.
+                        { frameTarget: 60 as const, adaptive: true }
+                      : { frameTarget: "auto" as const }),
                 })
               }
               options={[

@@ -469,9 +469,12 @@ describe("sculpted football player", () => {
     }
   });
 
-  it("accounts for material and shadow draws across roles, haircuts and accessories", () => {
-    const costs: number[] = [];
-    for (const pos of ["MF", "FW", "DF", "GK"])
+  // One test per role: 128 full portraits in a single one take longer than the
+  // 30 s limit on a busy runner. Every combination is still built and counted.
+  it.each(["MF", "FW", "DF", "GK"])(
+    "accounts for material and shadow draws across %s haircuts and accessories",
+    (pos) => {
+      const costs: number[] = [];
       for (let seed = 0; seed < 4; seed++)
         for (const sleeves of ["short", "long"] as const)
           for (const hairStyle of ["bald", "short", "afro", "dreads"] as const) {
@@ -508,6 +511,8 @@ describe("sculpted football player", () => {
             );
             skin.dispose();
           }
-    expect(Math.max(...costs)).toBeLessThanOrEqual(HERO_MESH_COST);
-  });
+      expect(costs).toHaveLength(32);
+      expect(Math.max(...costs)).toBeLessThanOrEqual(HERO_MESH_COST);
+    },
+  );
 });

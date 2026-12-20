@@ -95,6 +95,31 @@ describe("sprint-mark GPU lifetime", () => {
       versions,
     );
     expect(mesh.count).toBe(0);
+
+    // Seeking back in a replay erases every mark. The next sprint raises the
+    // count again, so an old matrix left in the buffer would come back.
+    player.vx = 6;
+    Object.assign(sim, { time: 40 });
+    for (let index = 0; index < 20; index++) frame();
+    player.vx = 0;
+    Object.assign(sim, { time: 5 });
+    frame();
+    expect(mesh.count).toBe(0);
+    const visibleMarks = () => {
+      const each = new THREE.Matrix4();
+      let visible = 0;
+      for (let index = 0; index < 128; index++) {
+        mesh.getMatrixAt(index, each);
+        if (each.elements[0] !== 0 || each.elements[2] !== 0) visible++;
+      }
+      return visible;
+    };
+    expect(visibleMarks()).toBe(0);
+    player.vx = 6;
+    for (let index = 0; index < 4; index++) frame();
+    expect(mesh.count).toBe(128);
+    expect(visibleMarks()).toBe(1);
+
     const shader = {
       uniforms: {},
       vertexShader: "#include <common>\n#include <begin_vertex>",

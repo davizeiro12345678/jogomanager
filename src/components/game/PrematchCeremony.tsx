@@ -19,6 +19,7 @@ import { memo, useEffect, useMemo, useRef, useState, type RefObject } from "reac
 import { Canvas, useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 
+import { featureMessages } from "@/i18n/feature-messages";
 import { useT } from "@/i18n/provider";
 import { prefersReducedMotion } from "@/game/device";
 import { storeCeremony } from "@/game/ceremony-prefs";
@@ -28,6 +29,11 @@ import { StadiumExterior } from "@/components/game/stadium/StadiumExterior";
 
 const POINT_CAP = capPointSize(10);
 
+const DRESSING_ROOM = {
+  pt: { name: "Vestiário" },
+  en: { name: "Dressing room" },
+  es: { name: "Vestuario" },
+};
 const BEAT_LEN = [5, 5, 5, 4.5, 4.5];
 const QUICK = [2, 2.5, 2];
 const QUICK_CAM = [0, 5, 1];
@@ -807,13 +813,7 @@ export function PrematchCeremony({
           key={beat}
           className="text-center font-display text-lg uppercase tracking-wide text-white md:text-xl"
         >
-          {beat === 5
-            ? lang.startsWith("en")
-              ? "Dressing room"
-              : lang.startsWith("es")
-                ? "Vestuario"
-                : "Vestiário"
-            : t(`ceremony.beat${beat}`)}
+          {beat === 5 ? featureMessages(lang, DRESSING_ROOM).name : t(`ceremony.beat${beat}`)}
         </p>
         <div className="mt-3 flex justify-center gap-1.5" aria-hidden="true">
           {(short ? QUICK : BEAT_LEN).map((_, k) => (

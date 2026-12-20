@@ -50,6 +50,18 @@
     linear-gradient(90deg, #09131bf7 0%, #09131bee 24%, #09131b9e 50%, #09131b12 88%),
     linear-gradient(0deg, #08161ee8, transparent 70%);
 }
+/* The text sits on the right here, so the shade and the scene swap sides. */
+[dir="rtl"] .jm-cover-camera {
+  left: 0;
+  mask-image: linear-gradient(270deg, transparent, black 27%);
+}
+@media (min-width: 581px) {
+  [dir="rtl"] .jm-cover::before {
+    background:
+      linear-gradient(270deg, #09131bf7 0%, #09131bee 24%, #09131b9e 50%, #09131b12 88%),
+      linear-gradient(0deg, #08161ee8, transparent 70%);
+  }
+}
 .jm-cover::after {
   content: "";
   z-index: -1;

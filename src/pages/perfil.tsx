@@ -1,4 +1,6 @@
 import { friendlyError } from "@/lib/friendly-error";
+import { careerScreenMessages } from "@/i18n/career-screen-messages";
+import { useT } from "@/i18n/provider";
 import { ScreenHeader } from "@/components/game/screen-kit";
 
 import { Link } from "@tanstack/react-router";
@@ -65,6 +67,7 @@ const FALLBACK_LOOK = {
 };
 
 export function Perfil() {
+  const { lang } = useT();
   const { career, update, signedIn } = useCareer();
   const importRef = useRef<HTMLInputElement>(null);
   const [transferStatus, setTransferStatus] = useState("");
@@ -348,7 +351,7 @@ export function Perfil() {
               ref={importRef}
               type="file"
               accept="application/json,.json"
-              aria-label="Selecionar arquivo de carreira"
+              aria-label={careerScreenMessages(lang).chooseCareerFile}
               hidden
               onChange={async (event) => {
                 const file = event.target.files?.[0];

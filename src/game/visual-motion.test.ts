@@ -66,3 +66,32 @@ it("initializes a finite pose before the first valid snapshot arrives", () => {
   );
   expect(Object.values(motion).every(Number.isFinite)).toBe(true);
 });
+
+describe("leaning into a turn", () => {
+  const widest = (speed: number, turnsPerSecond: number) => {
+    const owner = {};
+    let lean = 0;
+    for (let frame = 0; frame <= 90; frame++) {
+      const heading = (frame / 60) * turnsPerSecond * Math.PI * 2;
+      const player = {
+        id: "pivot",
+        x: 0,
+        z: 0,
+        vx: Math.sin(heading) * speed,
+        vz: Math.cos(heading) * speed,
+      };
+      const motion = visualMotionFor(owner, player, { x: 0, z: 5 }, 3, 0.86, frame / 60);
+      lean = Math.max(lean, Math.abs(motion.leanZ));
+    }
+    return lean;
+  };
+
+  it("keeps an athlete upright when the body only pivots around the ball", () => {
+    for (const speed of [0, 0.6, 1, 1.5]) expect(widest(speed, 1)).toBeLessThan(0.03);
+  });
+
+  it("still banks through a curve at running speed", () => {
+    expect(widest(7, 0.25)).toBeGreaterThan(0.18);
+    expect(widest(4.5, 0.25)).toBeGreaterThan(0.18);
+  });
+});

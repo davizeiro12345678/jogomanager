@@ -4,6 +4,7 @@ import {
   getCameraInteraction,
   hasActivePitchPeek,
   hasActivePlayerFocus,
+  cameraInteractionHoldsShot,
   isCameraInteractionUntouched,
   nudgeCameraOrbit,
   nudgeCameraZoom,
@@ -31,10 +32,18 @@ import { goalChoreographyCue, type GoalFocusRef } from "@/game/goal-choreography
 import type { SimView } from "@/game/sim-contracts";
 import { FIELD_X } from "@/game/sim-rules";
 
+/** Below this aspect the lens stops widening: on a phone it would only add sky
+ * and stands while the athletes shrink to a few pixels. */
+const NARROWEST_FOV_ASPECT = 0.8;
+
 function shotFov(fov: number, aspect: number) {
   return aspect < 1.4
     ? THREE.MathUtils.radToDeg(
-        2 * Math.atan((Math.tan(THREE.MathUtils.degToRad(fov / 2)) * 1.4) / Math.max(0.6, aspect)),
+        2 *
+          Math.atan(
+            (Math.tan(THREE.MathUtils.degToRad(fov / 2)) * 1.4) /
+              Math.max(NARROWEST_FOV_ASPECT, aspect),
+          ),
       )
     : fov;
 }
@@ -83,6 +92,8 @@ export function Rig({
     restartSignal: sim.restartCameraCut ?? 0,
     restartHold: 0,
     previousMode: mode,
+    nudgeRevision: getCameraInteraction().revision,
+    sinceNudge: Number.POSITIVE_INFINITY,
   });
   const smoothInteraction = useRef({
     orbitYaw: 0,
@@ -246,7 +257,12 @@ export function Rig({
         ? interaction.peekZ
         : null;
     const hasCustomTarget = targetX !== null && targetZ !== null;
+    if (interaction.revision !== s.nudgeRevision) {
+      s.nudgeRevision = interaction.revision;
+      s.sinceNudge = 0;
+    } else s.sinceNudge += dt;
     const interactionUntouched = isCameraInteractionUntouched(interaction, now);
+    const viewerHoldsShot = cameraInteractionHoldsShot(interaction, s.sinceNudge, now);
 
     const visualBall = presentationBall(sim);
     const pulse = goalPulse.current;
@@ -318,7 +334,8 @@ export function Rig({
       want = "wide";
     } else if (manual) {
       want = manual;
-    } else if (!interactionUntouched || finishingLock) {
+    } else if (pulse <= 0.5 && (viewerHoldsShot || finishingLock)) {
+      // A goal always gets its own shot, even right after a zoom.
       want = s.shot;
     } else if (mode === "director") {
       // Diretor cinematográfico: alterna planos com uma lógica editorial

@@ -61,6 +61,7 @@ import type { CareerState } from "@/game/types";
 import { useCareer, useSignedIn } from "@/hooks/useCareer";
 import { useAuthUserId } from "@/hooks/useAuthUserId";
 import { useServiceWorker } from "@/hooks/useServiceWorker";
+import { careerScreenMessages } from "@/i18n/career-screen-messages";
 import { useT } from "@/i18n/provider";
 import { useDrag } from "@use-gesture/react";
 import { CommandPalette } from "./CommandPalette";
@@ -130,7 +131,8 @@ export function GameShell({
   const pathname = useLocation({ select: (location) => location.pathname });
   const signedIn = useSignedIn();
   const tutorialOwner = useAuthUserId();
-  const { t, dir } = useT();
+  const { t, dir, lang } = useT();
+  const screenCopy = careerScreenMessages(lang);
   const { sync } = useCareer();
   const shell = useRef<HTMLDivElement>(null);
   const header = useRef<HTMLElement>(null);
@@ -370,7 +372,7 @@ export function GameShell({
                   onSelect={() => setTutorialOpen(true)}
                 >
                   <BookOpen size={16} aria-hidden />
-                  Tutorial da carreira
+                  {screenCopy.tutorial}
                 </DropdownMenuItem>
                 <DropdownMenuItem asChild>
                   <Link to="/visual">

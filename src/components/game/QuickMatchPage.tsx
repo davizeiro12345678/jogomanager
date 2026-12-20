@@ -31,6 +31,7 @@ import {
 } from "@/game/quick-match-catalog";
 import { RefereeWhistle } from "@/game/referee-whistle";
 import { refereeWhistleMessages } from "@/i18n/referee-whistle";
+import { featureMessages } from "@/i18n/feature-messages";
 import { useT } from "@/i18n/provider";
 import { quickMatchStrengthMessages } from "@/i18n/quick-match-strength";
 import { existingCareerAnalyticsId } from "@/lib/career-analytics-id";
@@ -42,6 +43,12 @@ const DIFFS: Difficulty[] = ["facil", "normal", "dificil"];
 const subscribeHydration = () => () => {};
 const serverHydrated = () => false;
 const clientHydrated = () => true;
+
+const SWAP_TEAMS = {
+  pt: { label: "Inverter times" },
+  en: { label: "Swap teams" },
+  es: { label: "Intercambiar equipos" },
+};
 
 export function QuickMatchPage() {
   const { t, lang } = useT();
@@ -154,11 +161,7 @@ export function QuickMatchPage() {
   }
 
   const leagueGroups = quickMatchLeagueGroups(lang);
-  const swapLabel = lang.startsWith("en")
-    ? "Swap teams"
-    : lang.startsWith("es")
-      ? "Intercambiar equipos"
-      : "Inverter times";
+  const swapLabel = featureMessages(lang, SWAP_TEAMS).label;
   const home = league.clubs.find((c) => c.id === myClub);
   const away = league.clubs.find((c) => c.id === oppClub);
   const selectedLeagueSummary =

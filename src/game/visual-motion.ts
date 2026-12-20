@@ -86,9 +86,11 @@ export function visualMotionFor(
     (clamp(acceleration * 0.009, -0.085, 0.1) - state.accelerationLean) * inertia;
   const ease = 1 - Math.exp(-7 * dt);
   state.leanX += (Math.min(0.18, speed * 0.022) + state.accelerationLean - state.leanX) * ease;
-  state.leanZ +=
-    (clamp(-Math.atan((speed * turn) / Math.max(dt, 1 / 120) / 9.81), -0.22, 0.22) - state.leanZ) *
-    ease;
+  // Only a running curve needs banking. At walking pace the body pivots around
+  // the ball while the feet stay under it, however fast the chest turns.
+  const running = clamp((speed - 1.5) / 2.5, 0, 1);
+  const bank = clamp(-Math.atan((speed * turn) / Math.max(dt, 1 / 120) / 9.81), -0.22, 0.22);
+  state.leanZ += (bank * running * running * (3 - 2 * running) - state.leanZ) * ease;
   state.turnRate += (clamp(turn / Math.max(dt, 1 / 120), -5, 5) - state.turnRate) * ease;
   state.forward = vx * Math.sin(state.yaw) + vz * Math.cos(state.yaw);
   state.lateral = vx * Math.cos(state.yaw) - vz * Math.sin(state.yaw);

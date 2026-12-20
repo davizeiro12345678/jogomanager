@@ -8,6 +8,8 @@ import {
 } from "@/components/game/screen-kit";
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { careerScreenMessages } from "@/i18n/career-screen-messages";
+import { useT } from "@/i18n/provider";
 
 import { GameShell } from "@/components/game/GameShell";
 
@@ -35,6 +37,8 @@ const CAMERAS: [CameraMode, string][] = [
 ];
 
 export function ReplaysPage() {
+  const { lang } = useT();
+  const copy = careerScreenMessages(lang);
   const { career } = useCareer();
   const [list, setList] = useState<Replay[] | null>(null);
   const [current, setCurrent] = useState<Replay | null>(null);
@@ -83,10 +87,7 @@ export function ReplaysPage() {
     <div className="space-y-4">
       <div>
         <ScreenHeader title="Galeria de replays" />
-        <p className="text-sm text-muted-foreground">
-          Até 20 partidas da carreira são guardadas no aparelho. Reveja em 3D, troque a câmera e
-          exporte o vídeo.
-        </p>
+        <p className="text-sm text-muted-foreground">{copy.replayLimit}</p>
       </div>
 
       {actionError ? (
@@ -110,9 +111,9 @@ export function ReplaysPage() {
           hint="Termine uma partida da carreira para rever seus lances aqui."
           action={
             career ? (
-              <PrimaryLink to="/match">Jogar partida da carreira</PrimaryLink>
+              <PrimaryLink to="/match">{copy.playCareerMatch}</PrimaryLink>
             ) : (
-              <PrimaryLink to="/new">Criar carreira</PrimaryLink>
+              <PrimaryLink to="/new">{copy.createCareer}</PrimaryLink>
             )
           }
         />

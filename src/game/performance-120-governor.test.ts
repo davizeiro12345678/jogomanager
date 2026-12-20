@@ -69,5 +69,27 @@ describe("Performance120Governor", () => {
     feedWindow(gov, 16.6, 4.0, 1.6);
     const state = feedWindow(gov, 16.6, 4.0, 1.6);
     expect(state.displayLimited).toBe(true);
+    expect(state.displayHz).toBe(60);
+  });
+
+  it.each([
+    [75, 8],
+    [90, 6],
+    [100, 6],
+    [75, undefined],
+    [100, undefined],
+  ])("keeps full resolution for a whole match on a %i Hz display (GPU %s ms)", (hz, gpu) => {
+    const gov = new Performance120Governor();
+    let state = gov.state();
+    for (let i = 0; i < 60; i++) state = feedWindow(gov, 1000 / hz, gpu);
+    expect(state).toMatchObject({ displayHz: hz, displayLimited: true, scale3d: 1, stage: 0 });
+  });
+
+  it("does not mistake a missed frame on a 144 Hz display for a slower screen", () => {
+    const gov = new Performance120Governor();
+    let state = gov.state();
+    for (let i = 0; i < 12; i++) state = feedWindow(gov, 2000 / 144, 11.5);
+    expect(state.displayHz).toBeNull();
+    expect(state.stage).toBeGreaterThan(0);
   });
 });

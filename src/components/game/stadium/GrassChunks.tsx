@@ -44,6 +44,13 @@ export function GrassChunks({
         const previous = refs.current[index];
         if (previous && previous !== mesh) previous.dispose();
         refs.current[index] = mesh;
+        // The shader multiplies vColor, which only exists with this attribute.
+        // Allocate it with the mesh so a warmup compile never misses it.
+        if (mesh)
+          mesh.instanceColor ??= new THREE.InstancedBufferAttribute(
+            new Float32Array(mesh.instanceMatrix.count * 3).fill(1),
+            3,
+          );
       }),
     [],
   );
@@ -100,6 +107,7 @@ export function GrassChunks({
         (mesh.instanceColor.array as Float32Array).set(source.colors);
         mesh.instanceColor.needsUpdate = true;
         mesh.computeBoundingSphere();
+        mesh.userData["planted"] = true;
       });
       invalidate();
     };
@@ -205,7 +213,10 @@ export function GrassChunks({
       if (!mesh) return;
       const distance = distancesByChunk[index]!;
       const previous = mesh.visible;
-      mesh.visible = activeChunks[index] === 1 && distance < (previous ? 27 : 23);
+      mesh.visible =
+        mesh.userData["planted"] === true &&
+        activeChunks[index] === 1 &&
+        distance < (previous ? 27 : 23);
       nextVisible ||= mesh.visible;
       mesh.count =
         distance < 15 ? visibleCount : Math.round(visibleCount * (pressure >= 2 ? 0.18 : 0.36));

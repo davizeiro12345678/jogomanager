@@ -225,11 +225,7 @@ export function StadiumScene({
 
       {/* The low profile has no IBL cube. Compensate with existing lights,
           keeping kit/grass readable without allocating environment targets. */}
-      <ambientLight
-        intensity={
-          quality === "baixa" ? (time === "dia" ? 0.38 : 0.26) : time === "dia" ? 0.1 : 0.055
-        }
-      />
+      <ambientLight intensity={lighting.ambientIntensity} />
       <hemisphereLight
         intensity={lighting.hemiIntensity}
         groundColor={lighting.groundColor}

@@ -1,6 +1,23 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
+/** Flat stand-in for a distant supporter, with the attributes the crowd shaders
+ * share. vertexColors reads `color`: without it WebGL supplies zeros and every
+ * distant shirt is black, whatever the club. */
+export function supporterCardGeometry(): THREE.BufferGeometry {
+  const card = new THREE.PlaneGeometry(0.64, 1.5).translate(0, -0.04, 0);
+  const count = card.getAttribute("position").count;
+  const fill = (name: string, size: number, value = 0) =>
+    card.setAttribute(
+      name,
+      new THREE.Float32BufferAttribute(new Float32Array(count * size).fill(value), size),
+    );
+  fill("color", 3, 1);
+  fill("crowdRegion", 1);
+  fill("crowdLimb", 2);
+  return card;
+}
+
 /** Region IDs let skin and hair retain their own colour under team-coloured
  * instance jerseys. Arms, shoes and a scarf share the same single draw. */
 export function supporterGeometry(detailed: boolean): THREE.BufferGeometry {

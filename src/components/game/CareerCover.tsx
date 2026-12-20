@@ -12,6 +12,7 @@ import {
 import type { SceneArt } from "@/content/cutscene-types";
 import type { Club, CareerState } from "@/game/types";
 import { prefersReducedMotion, watchReducedMotion } from "@/game/device";
+import { featureMessages } from "@/i18n/feature-messages";
 import { useT } from "@/i18n/provider";
 import { CLUBS } from "@/game/data/leagues";
 import { nextFixture } from "@/game/season";
@@ -45,14 +46,15 @@ const routes: Record<string, SceneArt> = {
   "/loja": "kitroom",
   "/multiplayer": "tunnel",
 };
+const SCENE_LABELS = {
+  pt: { play: "Abrir cena 3D", hide: "Ocultar cena 3D", pause: "Pausar", resume: "Retomar" },
+  en: { play: "Play 3D scene", hide: "Hide 3D scene", pause: "Pause", resume: "Resume" },
+  es: { play: "Abrir escena 3D", hide: "Ocultar escena 3D", pause: "Pausar", resume: "Reanudar" },
+};
 type CoverProps = { club: Club; art: SceneArt; children: ReactNode; large?: boolean };
 export function CareerCover({ club, art, children, large = false }: CoverProps) {
   const { lang } = useT();
-  const labels = lang.startsWith("en")
-    ? ["Play 3D scene", "Hide 3D scene", "Pause", "Resume"]
-    : lang.startsWith("es")
-      ? ["Abrir escena 3D", "Ocultar escena 3D", "Pausar", "Reanudar"]
-      : ["Abrir cena 3D", "Ocultar cena 3D", "Pausar", "Retomar"];
+  const labels = featureMessages(lang, SCENE_LABELS);
   const host = useRef<HTMLDivElement>(null);
   const [mode, setMode] = useState<"static" | "auto" | "manual">("static");
   const [ready, setReady] = useState(false);
@@ -148,14 +150,14 @@ export function CareerCover({ club, art, children, large = false }: CoverProps) 
         <div className="jm-cover-controls">
           {ready && active && (
             <button type="button" onClick={() => setPaused((p) => !p)}>
-              {labels[paused ? 3 : 2]}
+              {paused ? labels.resume : labels.pause}
             </button>
           )}
           <button
             type="button"
             className="jm-cover-scene"
             aria-pressed={active}
-            aria-label={labels[active ? 1 : 0]}
+            aria-label={active ? labels.hide : labels.play}
             onClick={toggle}
           >
             {active ? (
@@ -163,7 +165,7 @@ export function CareerCover({ club, art, children, large = false }: CoverProps) 
             ) : (
               <Clapperboard size={17} aria-hidden="true" />
             )}
-            <span>{labels[active ? 1 : 0]}</span>
+            <span>{active ? labels.hide : labels.play}</span>
           </button>
         </div>
       )}

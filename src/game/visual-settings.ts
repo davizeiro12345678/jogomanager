@@ -79,6 +79,8 @@ export interface VisualSettings {
   resolutionScale: number;
   /** mostra o medidor de quadros por segundo durante a partida */
   showFps: boolean;
+  /** qualidade escolhida antes do modo de 120 FPS, devolvida na saída */
+  before120?: Partial<QualityChoices>;
 
   /* mundo */
   weather: Auto<Weather>;
@@ -95,6 +97,45 @@ export interface VisualSettings {
   /* por clube + extras */
   byClub: Record<string, ClubVisual>;
   sponsors: string[];
+}
+
+/** What 120 FPS mode takes over for as long as it is on. */
+const QUALITY_KEYS = [
+  "quality",
+  "adaptive",
+  "textureDetail",
+  "playerDetail",
+  "grassDensity",
+  "crowdDensity",
+  "shadows",
+  "postFx",
+  "postIntensity",
+  "particles",
+  "resolutionScale",
+] as const;
+export type QualityChoices = Pick<VisualSettings, (typeof QUALITY_KEYS)[number]>;
+
+function qualityChoices(from: Partial<VisualSettings>): Partial<QualityChoices> {
+  return Object.fromEntries(
+    QUALITY_KEYS.filter((key) => from[key] !== undefined).map((key) => [key, from[key]]),
+  );
+}
+
+/** 120 FPS mode turns shadows and effects off. Every way out of it, not only
+ * its own button, gives the player back the quality they had chosen. */
+function applyPatch(current: VisualSettings, patch: Partial<VisualSettings>): VisualSettings {
+  const { before120, ...settings } = current;
+  const was = current.frameTarget === 120;
+  const is = (patch.frameTarget ?? current.frameTarget) === 120;
+  if (!is)
+    return was
+      ? { ...settings, ...qualityChoices(before120 ?? DEFAULT_VISUAL), ...patch }
+      : { ...settings, ...patch };
+  const remembered = was
+    ? // A detail edited while the mode is on is the player's own choice too.
+      { ...before120, ...(patch.frameTarget === undefined ? qualityChoices(patch) : {}) }
+    : qualityChoices(current);
+  return { ...settings, ...patch, before120: remembered };
 }
 
 export const DEFAULT_VISUAL: VisualSettings = {
@@ -287,7 +328,7 @@ export function getVisual(): VisualSettings {
 }
 
 export function setVisual(patch: Partial<VisualSettings>) {
-  const next = sanitize({ ...getVisual(), ...patch });
+  const next = sanitize(applyPatch(getVisual(), patch));
   cache = next;
   try {
     localStorage.setItem(KEY, JSON.stringify(next));

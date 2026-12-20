@@ -18,6 +18,8 @@ import {
   useState,
 } from "react";
 import { Button } from "@/components/ui/button";
+import { careerScreenMessages } from "@/i18n/career-screen-messages";
+import { useT } from "@/i18n/provider";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
 import {
@@ -83,6 +85,8 @@ export function BroadcastCockpit({
   sim,
   className = "",
 }: BroadcastCockpitProps) {
+  const { lang } = useT();
+  const copy = careerScreenMessages(lang);
   const [open, setOpen] = useState(false);
   const [category, setCategory] = useState<CameraCategory>(() => cameraOption(camera).category);
   const panelId = useId();
@@ -443,17 +447,17 @@ export function BroadcastCockpit({
                 aria-pressed={visual.frameTarget === 120}
                 className="my-2 min-h-11 w-full justify-between"
                 onClick={() => {
-                  setVisual(
-                    graphicsPresetPatch(
-                      visual.frameTarget === 120 ? "broadcast" : "performance120",
-                    ),
+                  const next = setVisual(
+                    visual.frameTarget === 120
+                      ? { frameTarget: "auto" }
+                      : graphicsPresetPatch("performance120"),
                   );
-                  onQualityPreferenceChange?.("alta");
+                  onQualityPreferenceChange?.(next.quality);
                 }}
               >
-                <span>120 FPS</span>
+                <span>{copy.smoothMode}</span>
                 <span className="font-mono text-xs">
-                  3D · 80–100% {visual.frameTarget === 120 ? "✓" : ""}
+                  {copy.smoothModeScale} {visual.frameTarget === 120 ? "✓" : ""}
                 </span>
               </Button>
             )}

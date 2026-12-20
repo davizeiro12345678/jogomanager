@@ -24,6 +24,7 @@ import {
   type ReactNode,
 } from "react";
 import { cn } from "@/lib/utils";
+import { careerScreenMessages } from "@/i18n/career-screen-messages";
 import { useT } from "@/i18n/provider";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
@@ -37,11 +38,11 @@ const TOUCH = "min-h-11";
  * e caminho para começar. Substitui os 18 blocos artesanais espalhados.
  */
 export function NoCareer({ hint, loading = false }: { hint?: string; loading?: boolean }) {
-  const { t } = useT();
+  const { t, lang } = useT();
   if (loading) {
     return (
       <GameShell career={null}>
-        <SkeletonRows label="Carregando sua carreira" />
+        <SkeletonRows label={careerScreenMessages(lang).loadingCareer} />
       </GameShell>
     );
   }

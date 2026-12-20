@@ -11,10 +11,32 @@ export interface Performance120State {
   shadows: boolean;
   cpuBound: boolean;
   displayLimited: boolean;
+  /** Refresh rate that caps the game, when one was recognised. */
+  displayHz: number | null;
   atFloor: boolean;
 }
 
-const STAGES: readonly Omit<Performance120State, "cpuBound" | "displayLimited" | "atFloor">[] = [
+/** Common refresh rates below 120 Hz with the frame times that identify them.
+ * The bands exclude 13.9 ms, which is a 144 Hz screen missing every other frame. */
+const DISPLAY_CAPS = [
+  { hz: 60, from: 15.6, to: 17.6, jitter: 19.5 },
+  { hz: 75, from: 13, to: 13.67, jitter: 15.6 },
+  { hz: 90, from: 10.83, to: 11.39, jitter: 13 },
+  { hz: 100, from: 9.75, to: 10.25, jitter: 11.7 },
+] as const;
+
+/** A steady cadence at a known refresh rate, with GPU time to spare, is the
+ * screen's limit. Fewer pixels cannot make it faster. */
+function displayCapFor(p50: number, p95: number, gpuP95: number | null): number | null {
+  const cap = DISPLAY_CAPS.find(({ from, to }) => p50 >= from && p50 <= to);
+  if (!cap || p95 >= cap.jitter) return null;
+  return gpuP95 === null || gpuP95 < 720 / cap.hz ? cap.hz : null;
+}
+
+const STAGES: readonly Omit<
+  Performance120State,
+  "cpuBound" | "displayLimited" | "displayHz" | "atFloor"
+>[] = [
   { stage: 0, scale3d: 1.0, bloomScale: 1.0, particlesScale: 1.0, cpuPressure: 0, shadows: true },
   { stage: 1, scale3d: 1.0, bloomScale: 0.65, particlesScale: 0.75, cpuPressure: 1, shadows: true },
   { stage: 2, scale3d: 0.95, bloomScale: 0.55, particlesScale: 0.7, cpuPressure: 1, shadows: true },
@@ -35,6 +57,7 @@ export class Performance120Governor {
   stage = 0;
   cpuBound = false;
   displayLimited = false;
+  private displayHz: number | null = null;
   private window = new FrameMetrics(900);
   private gpuWindow = new FrameMetrics(900);
   private elapsed = 0;
@@ -43,7 +66,7 @@ export class Performance120Governor {
   private fast = 0;
   private experimentalPrevFps: number | null = null;
   private experimentalPrevStage: number | null = null;
-  private refresh60Windows = 0;
+  private cappedWindows = 0;
   private retryIn = 0;
 
   private published: Performance120State | null = null;
@@ -52,6 +75,7 @@ export class Performance120Governor {
       this.published &&
       this.stage === this.published.stage &&
       this.displayLimited === this.published.displayLimited &&
+      this.displayHz === this.published.displayHz &&
       this.cpuBound === this.published.cpuBound
     )
       return this.published;
@@ -61,6 +85,7 @@ export class Performance120Governor {
       scale3d: Math.max(0.8, Math.min(1.0, base.scale3d)),
       cpuBound: this.cpuBound,
       displayLimited: this.displayLimited,
+      displayHz: this.displayLimited ? this.displayHz : null,
       atFloor: this.stage >= STAGES.length - 1,
     });
   }
@@ -71,8 +96,9 @@ export class Performance120Governor {
     this.elapsed = 0;
     this.experimentalPrevStage = null;
     this.experimentalPrevFps = null;
-    this.refresh60Windows = 0;
+    this.cappedWindows = 0;
     this.displayLimited = false;
+    this.displayHz = null;
     this.slow = 0;
     this.fast = 0;
   }
@@ -96,19 +122,11 @@ export class Performance120Governor {
 
     if (frames < 12) return this.state();
 
-    // Detect a 60 Hz display cap (~16.67 ms cadence) without overriding the user's saved 120 target.
-    if (
-      p50 >= 15.6 &&
-      p50 <= 17.6 &&
-      p95 < 19.5 &&
-      (gpuSummary.frames < 8 || gpuSummary.p95 < 12)
-    ) {
-      this.refresh60Windows += 1;
-      if (this.refresh60Windows >= 2) this.displayLimited = true;
-    } else {
-      this.refresh60Windows = 0;
-      this.displayLimited = false;
-    }
+    // Detect a display cap below 120 Hz without overriding the user's saved 120 target.
+    const cap = displayCapFor(p50, p95, gpuSummary.frames < 8 ? null : gpuSummary.p95);
+    this.cappedWindows = cap === null ? 0 : cap === this.displayHz ? this.cappedWindows + 1 : 1;
+    this.displayHz = cap;
+    this.displayLimited = this.cappedWindows >= 2;
 
     if (gpuSummary.frames >= 8) {
       // A single shader spike in a small window must not drive a permanent

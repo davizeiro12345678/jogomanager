@@ -166,15 +166,21 @@ export function MatchPage() {
   const { career, update, isLoading } = useCareer();
   const navigate = useNavigate();
 
-  if (!career)
+  if (!career) {
+    const waiting = (
+      <main>
+        <MatchLoading />
+      </main>
+    );
+    // The empty state has its own download. Ask for it only once it is known
+    // that there is no career, never in competition with the save itself.
+    if (isLoading) return waiting;
     return (
-      <Suspense fallback={<p role="status">Carregando carreira…</p>}>
-        <NoCareer
-          loading={isLoading}
-          hint="Comece uma carreira para disputar os 90 minutos em 3D."
-        />
+      <Suspense fallback={waiting}>
+        <NoCareer hint="Comece uma carreira para disputar os 90 minutos em 3D." />
       </Suspense>
     );
+  }
 
   const fixture = nextFixture(career);
   if (!fixture) {
@@ -692,16 +698,18 @@ function LiveMatch({
           onRenderedFrame={measurementActive ? onRenderedMatchFrame : undefined}
         />
       )}
-      <div className="match-fps pointer-events-none absolute right-3 top-3 z-20">
-        <FpsPanel
-          quality={quality}
-          source="rendered"
-          active={measurementActive}
-          phase={measurementPhase}
-          measurementKey={measurementContextKey}
-          detail={{ [t("match.camera")]: camera, [t("match.speed")]: speed }}
-        />
-      </div>
+      {visual.showFps ? (
+        <div className="match-fps pointer-events-none absolute right-3 top-3 z-20">
+          <FpsPanel
+            quality={quality}
+            source="rendered"
+            active={measurementActive}
+            phase={measurementPhase}
+            measurementKey={measurementContextKey}
+            detail={{ [t("match.camera")]: camera, [t("match.speed")]: speed }}
+          />
+        </div>
+      ) : null}
 
       {narrating && caption ? (
         <div

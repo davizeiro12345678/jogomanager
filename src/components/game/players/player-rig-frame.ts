@@ -14,7 +14,12 @@ import {
 } from "@/game/visual-context";
 import { solveFullIK } from "@/game/ik-solver";
 import type { RigJoint, RigSkin } from "@/game/rig-skin";
-import { spineRollForAction, updateRigCorrectives } from "@/game/rig-correctives";
+import {
+  easePronation,
+  neutralPronationFor,
+  spineRollForAction,
+  updateRigCorrectives,
+} from "@/game/rig-correctives";
 import type { FaceMorphology } from "@/game/player-morphology";
 import { AthleteCloth, type ClothMotion } from "@/game/athlete-cloth";
 import { airborneFactor, clampPoseAnatomy, solveGroundContact } from "@/game/ground-contact";
@@ -223,6 +228,7 @@ export function usePlayerRigFrame({ scene, resources }: PlayerRigFrameInput) {
   const contactL = useRef(1);
   const contactR = useRef(1);
   const accelerationLean = useRef(0);
+  const palmRest = useRef<number | null>(null);
   useFrame((state, rawDt) => {
     if (!skin || !cloth) return;
     if (paused && painted.current && sampled.current === previewAt) {
@@ -606,9 +612,12 @@ export function usePlayerRigFrame({ scene, resources }: PlayerRigFrameInput) {
       applyHandPose(skin.boneOf, leftHandPose, previewAt !== undefined ? 0.25 : adt, "L");
       applyHandPose(skin.boneOf, rightHandPose, previewAt !== undefined ? 0.25 : adt, "R");
     }
-    const palmsForward =
-      action !== null && /^(catch|save|saveHigh|diveLeft|diveRight|throwIn)$/.test(action);
-    const neutralPronation = palmsForward ? 0 : 1.28;
+    const palmTarget = neutralPronationFor(action);
+    const neutralPronation =
+      palmRest.current === null || paused || previewAt !== undefined
+        ? palmTarget
+        : easePronation(palmRest.current, palmTarget, adt);
+    palmRest.current = neutralPronation;
     if (handLRef.current)
       handLRef.current.rotation.set(
         leftHandPose.wrist,

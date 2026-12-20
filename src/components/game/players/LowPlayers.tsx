@@ -528,7 +528,7 @@ export function LowPlayers({
       // Cull before clip evaluation, contact IK, morphs and matrix uploads.
       // The padded whole-body sphere includes jumps and goal choreography.
       visibility.bounds.center.set(rootX, 1, rootZ);
-      if (simplified && !visibility.frustum.intersectsSphere(visibility.bounds)) {
+      if (!visibility.frustum.intersectsSphere(visibility.bounds)) {
         poseCache.wasHidden = true;
         continue;
       }

@@ -6,7 +6,8 @@ export function matchLighting(time: TimeOfDay, weather: Weather, low: boolean) {
   const snow = weather === "neve";
   const cloud = weather === "chuva" || snow;
   const night = time === "noite",
-    sunset = time === "entardecer";
+    sunset = time === "entardecer",
+    day = time === "dia";
   const sky = night
     ? cloud
       ? "#07101a"
@@ -22,26 +23,22 @@ export function matchLighting(time: TimeOfDay, weather: Weather, low: boolean) {
         : "#8fbfe8";
   const keyColor = night ? "#eaf2ff" : cloud ? "#e4edf3" : sunset ? "#ffd8ab" : "#fff6e0";
   const key = night ? 1.72 : sunset ? 1.92 : 2.04;
+  // The low tier has neither the reflected environment nor the final grade, so
+  // the same lamps left its pitch at half the brightness of the other tiers.
+  const lowGain = low ? (night ? 1.75 : sunset ? 2.6 : 2.2) : 1;
   return {
     sky,
     keyColor,
-    keyIntensity: key * 1.08 * (cloud && !night ? 0.64 : 1),
+    keyIntensity: key * 1.08 * (cloud && !night ? 0.64 : 1) * (low ? 1.4 : 1),
     keyPosition: (night ? [45, 42, 32] : sunset ? [64, 21, 58] : [52, 47, 68]) as [
       number,
       number,
       number,
     ],
     fillIntensity: night ? (cloud ? 0.4 : 0.31) : cloud ? 0.62 : 0.43,
+    ambientIntensity: (low ? (day ? 0.38 : 0.26) : day ? 0.1 : 0.055) * lowGain,
     hemiIntensity: low
-      ? night
-        ? cloud
-          ? 0.46
-          : 0.38
-        : cloud
-          ? 0.78
-          : sunset
-            ? 0.52
-            : 0.64
+      ? (night ? (cloud ? 0.46 : 0.38) : cloud ? 0.78 : sunset ? 0.52 : 0.64) * lowGain
       : night
         ? cloud
           ? 0.29

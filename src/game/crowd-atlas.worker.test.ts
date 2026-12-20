@@ -53,6 +53,15 @@ it("transfers the full-size deterministic atlas and shares the compatibility pai
   expect(worker.calls.filter(([command]) => command === "ellipse").length).toBeGreaterThan(4000);
 });
 
+it.each([1, 2] as const)("leaves no scale behind for the next paint at detail %i", (detail) => {
+  const canvas = canvasRecorder();
+  paintCrowdAtlas(canvas.context, { ...input, detail });
+  const transforms = canvas.calls.filter(([command]) =>
+    ["scale", "translate", "resetTransform", "save", "restore"].includes(String(command)),
+  );
+  expect(transforms.at(-1)).toEqual(["resetTransform"]);
+});
+
 it("signals fallback when a worker cannot get a 2D context", async () => {
   vi.stubGlobal(
     "OffscreenCanvas",

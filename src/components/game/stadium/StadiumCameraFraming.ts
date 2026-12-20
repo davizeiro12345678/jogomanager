@@ -203,8 +203,16 @@ export function avoidBroadcastRoofOcclusion(id: ShotId, framing: Framing, aspect
   const amount = Math.min(1, (0.85 - aspect) / 0.25);
   // The innermost roof edge is FIELD_Z + 14.5 even with five low-end rings.
   const clearZ = FIELD_Z + 8;
+  // A phone shows a narrower slice of the pitch, so the lens travels with the
+  // ball instead of lagging towards the halfway line.
+  const follow = framing.lx * 1.1;
   return {
     ...framing,
+    px: framing.px + (follow - framing.px) * amount,
+    lx: framing.lx + (follow - framing.lx) * amount,
+    // Tilt towards the near touchline: the sky above the far roof is wasted
+    // height there, and the transport bar already covers the bottom edge.
+    ly: framing.ly - 5 * amount,
     pz: framing.pz + (Math.min(clearZ, framing.pz) - framing.pz) * amount,
   };
 }

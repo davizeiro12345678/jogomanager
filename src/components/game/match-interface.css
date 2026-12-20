@@ -250,6 +250,11 @@
   opacity: 0.4;
   cursor: not-allowed;
 }
+/* The full-screen match never scrolls; the reserved gutter left a dark strip
+ * down the right edge of the pitch. */
+html:has(main.match-interface) {
+  scrollbar-gutter: auto;
+}
 @media (max-width: 767px) {
   .match-interface .match-transport {
     left: 50%;

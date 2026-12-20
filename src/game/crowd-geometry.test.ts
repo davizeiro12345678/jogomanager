@@ -1,5 +1,20 @@
 import { expect, it } from "vitest";
-import { supporterGeometry } from "./crowd-geometry";
+import { supporterCardGeometry, supporterGeometry } from "./crowd-geometry";
+
+it("lets club colours through on every crowd tier, distant cards included", () => {
+  // The materials use vertexColors, so a missing or dark attribute blackens shirts.
+  for (const geometry of [
+    supporterGeometry(true),
+    supporterGeometry(false),
+    supporterCardGeometry(),
+  ]) {
+    const color = geometry.getAttribute("color");
+    expect(color.count).toBe(geometry.getAttribute("position").count);
+    expect(Array.from(color.array).every((channel) => channel === 1)).toBe(true);
+    geometry.dispose();
+  }
+});
+
 it("keeps all supporters in one draw with distinct skin, hair and shirt regions", () => {
   const near = supporterGeometry(true),
     far = supporterGeometry(false);

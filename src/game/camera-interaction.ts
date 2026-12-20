@@ -123,6 +123,20 @@ export function isCameraInteractionUntouched(
   );
 }
 
+/** Seconds the current shot is kept after the viewer last moved the camera. */
+export const CAMERA_NUDGE_HOLD_SECONDS = 5;
+
+/** A recent nudge keeps the shot so the picture does not cut under the viewer's
+ * hand. Their zoom and orbit stay applied, but automatic shots then resume. */
+export function cameraInteractionHoldsShot(
+  state: CameraInteractionState,
+  secondsSinceNudge: number,
+  now = Date.now(),
+): boolean {
+  if (hasActivePitchPeek(state, now) || hasActivePlayerFocus(state, now)) return true;
+  return secondsSinceNudge < CAMERA_NUDGE_HOLD_SECONDS && !isCameraInteractionUntouched(state, now);
+}
+
 export function nudgeCameraOrbit(deltaYaw: number, deltaPitch: number): CameraInteractionState {
   const dy = Number.isFinite(deltaYaw) ? deltaYaw : 0;
   const dp = Number.isFinite(deltaPitch) ? deltaPitch : 0;

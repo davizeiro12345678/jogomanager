@@ -612,6 +612,100 @@ export function shoulderSleeve(length: number, radius: number, radial: number, s
   return geometry;
 }
 
+/** A band cut from the surface it is worn over. A fixed radius disappears as
+ * soon as the garment below gets wider; this one always lies on top of it. */
+export function wrappedBand(
+  garment: THREE.BufferGeometry,
+  centerY: number,
+  height: number,
+  thickness: number,
+  radial: number,
+) {
+  const columns = Math.max(16, radial);
+  const step = (Math.PI * 2) / columns;
+  const position = garment.getAttribute("position");
+  const faces = garment.index!;
+  // Slice the garment once per height and keep the widest point each column
+  // spans, so a corner of a coarse limb cannot poke through the band.
+  const contour = (y: number) => {
+    const reach = new Float32Array(columns);
+    const raise = (column: number, r: number) => {
+      const i = ((column % columns) + columns) % columns;
+      reach[i] = Math.max(reach[i]!, r);
+    };
+    const cut: [number, number][] = [];
+    for (let face = 0; face < faces.count; face += 3) {
+      cut.length = 0;
+      for (let edge = 0; edge < 3; edge++) {
+        const a = faces.getX(face + edge);
+        const b = faces.getX(face + ((edge + 1) % 3));
+        const above = position.getY(a) - y;
+        const below = position.getY(b) - y;
+        if (above > 0 === below > 0) continue;
+        const t = above / (above - below);
+        cut.push([
+          position.getX(a) + (position.getX(b) - position.getX(a)) * t,
+          position.getZ(a) + (position.getZ(b) - position.getZ(a)) * t,
+        ]);
+      }
+      if (cut.length !== 2) continue;
+      const [[ax, az], [bx, bz]] = cut as [[number, number], [number, number]];
+      const from = Math.atan2(ax, az) / step;
+      let span = Math.atan2(bx, bz) / step - from;
+      span -= columns * Math.round(span / columns);
+      raise(Math.round(from), Math.hypot(ax, az));
+      raise(Math.round(from + span), Math.hypot(bx, bz));
+      const last = Math.max(from, from + span);
+      // A straight cut is widest at its ends or where one column meets the next.
+      for (let seam = Math.ceil(Math.min(from, from + span) - 0.5) + 0.5; seam < last; seam++) {
+        const r = Math.abs(
+          (ax * bz - az * bx) /
+            (Math.sin(seam * step) * (bz - az) - Math.cos(seam * step) * (bx - ax)),
+        );
+        raise(Math.floor(seam), r);
+        raise(Math.ceil(seam), r);
+      }
+    }
+    return reach;
+  };
+  const bottom = contour(centerY - height / 2);
+  const middle = contour(centerY);
+  const top = contour(centerY + height / 2);
+  // The edges tuck into the cloth so no gap shows from above or below.
+  const rows = [
+    [-0.5, -0.6, bottom],
+    [-0.47, 1, bottom],
+    [0, 1.1, middle],
+    [0.47, 1, top],
+    [0.5, -0.6, top],
+  ] as const;
+  const positions: number[] = [];
+  const uvs: number[] = [];
+  const index: number[] = [];
+  rows.forEach(([offset, lift, reach], row) => {
+    for (let column = 0; column <= columns; column++) {
+      const angle = (column % columns) * step;
+      const r = reach[column % columns]! + thickness * lift;
+      positions.push(Math.sin(angle) * r, centerY + offset * height, Math.cos(angle) * r);
+      uvs.push(column / columns, row / (rows.length - 1));
+      if (row === 0 || column === columns) continue;
+      const a = (row - 1) * (columns + 1) + column;
+      const b = a + columns + 1;
+      index.push(a, a + 1, b, a + 1, b + 1, b);
+    }
+  });
+  const band = new THREE.BufferGeometry();
+  band.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  band.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
+  band.setIndex(index);
+  band.userData["surfaceSeams"] = rows.map((_, row) => [
+    row * (columns + 1),
+    row * (columns + 1) + columns,
+  ]);
+  refreshSurfaceNormals(band);
+  return band;
+}
+
 const bootWidthFinish = (x: number, z: number, height: number, side: number) => {
   const medial = THREE.MathUtils.clamp((-side * x) / (height * 0.65), 0, 1);
   const outer = THREE.MathUtils.clamp((side * x) / (height * 0.65), 0, 1);

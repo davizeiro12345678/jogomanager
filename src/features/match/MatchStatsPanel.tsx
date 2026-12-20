@@ -5,7 +5,7 @@ import type { Snap } from "./types";
 /** Live match statistics: bottom drawer on phones, side panel on desktop. */
 export function MatchStatsPanel({ snap, onClose }: { snap: Snap; onClose: () => void }) {
   return (
-    <div className="match-stats-panel pointer-events-auto absolute inset-x-0 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-30 max-h-[55vh] space-y-2.5 overflow-y-auto rounded-xl border border-white/15 bg-[#07100d]/92 p-4 shadow-2xl shadow-black/50 backdrop-blur-xl md:inset-x-auto md:bottom-auto md:right-3 md:top-[6.75rem] md:max-h-[calc(100dvh-18.5rem)] md:w-64 md:rounded-xl md:p-3">
+    <div className="match-stats-panel pointer-events-auto absolute inset-x-0 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-30 max-h-[55vh] space-y-2.5 overflow-y-auto rounded-xl border border-white/15 bg-[#07100d]/92 p-4 shadow-2xl shadow-black/50 backdrop-blur-xl md:inset-x-auto md:bottom-auto md:right-3 md:top-[6.75rem] md:max-h-[max(12rem,calc(100dvh-18.5rem))] md:w-64 md:rounded-xl md:p-3">
       <div className="mx-auto mb-1 h-1 w-10 rounded-full bg-white/25 md:hidden" />
       <div className="flex items-center justify-between">
         <h2 className="font-display text-[11px] uppercase tracking-[0.25em] text-white/50">

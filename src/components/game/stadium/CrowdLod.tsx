@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { CROWD_MOTION_GLSL } from "@/game/crowd-motion";
 import { CROWD_CARD_VARIANTS, injectCrowdCardAtlasUv } from "@/game/crowd-card-variants";
-import { supporterGeometry } from "@/game/crowd-geometry";
+import { supporterCardGeometry, supporterGeometry } from "@/game/crowd-geometry";
 import { crowdLodMaterial } from "@/game/crowd-lod-material";
 
 import { resolveRuntimeSceneBudget, type RuntimeSceneBudget } from "@/game/runtime-scene-budget";
@@ -521,28 +521,8 @@ export function CrowdLod({
       }
       return material;
     });
-    const geometries = [
-      supporterGeometry(true),
-      supporterGeometry(false),
-      new THREE.PlaneGeometry(0.64, 1.5).translate(0, -0.04, 0),
-    ];
-    geometries.forEach((geometry, tier) => {
-      if (tier === 2) {
-        geometry.setAttribute(
-          "crowdRegion",
-          new THREE.Float32BufferAttribute(
-            new Float32Array(geometry.getAttribute("position").count),
-            1,
-          ),
-        );
-        geometry.setAttribute(
-          "crowdLimb",
-          new THREE.Float32BufferAttribute(
-            new Float32Array(geometry.getAttribute("position").count * 2),
-            2,
-          ),
-        );
-      }
+    const geometries = [supporterGeometry(true), supporterGeometry(false), supporterCardGeometry()];
+    geometries.forEach((geometry) => {
       geometry.setAttribute(
         "crowdSkin",
         new THREE.InstancedBufferAttribute(new Float32Array(capacity * 3), 3),

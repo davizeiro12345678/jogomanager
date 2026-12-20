@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  CAMERA_NUDGE_HOLD_SECONDS,
   CAMERA_ORBIT_PITCH_MAX,
   CAMERA_ORBIT_PITCH_MIN,
   CAMERA_ORBIT_YAW_LIMIT,
@@ -7,6 +8,7 @@ import {
   CAMERA_PAN_Z_LIMIT,
   CAMERA_ZOOM_MAX,
   CAMERA_ZOOM_MIN,
+  cameraInteractionHoldsShot,
   clearPitchPeek,
   expireCameraInteraction,
   focusCameraPlayer,
@@ -52,6 +54,15 @@ describe("camera-interaction external store", () => {
     expect(listener).toHaveBeenCalledTimes(2);
     expect(isCameraInteractionUntouched(getCameraInteraction())).toBe(true);
     unsub();
+  });
+
+  it("holds the shot for a few seconds after a nudge, and for as long as a focus lasts", () => {
+    expect(cameraInteractionHoldsShot(getCameraInteraction(), 0)).toBe(false);
+    const zoomed = nudgeCameraZoom(-0.1);
+    expect(cameraInteractionHoldsShot(zoomed, 0.5)).toBe(true);
+    expect(cameraInteractionHoldsShot(zoomed, CAMERA_NUDGE_HOLD_SECONDS)).toBe(false);
+    const focused = focusCameraPlayer("home-9");
+    expect(cameraInteractionHoldsShot(focused, 60)).toBe(true);
   });
 
   it("clamps orbit, zoom, and pan bounds and ignores non-finite inputs", () => {

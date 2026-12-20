@@ -1,4 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
+import { careerScreenMessages } from "@/i18n/career-screen-messages";
+import { useT } from "@/i18n/provider";
 
 import { useServerFn } from "@tanstack/react-start";
 
@@ -62,6 +64,8 @@ import { searchRealPlayers } from "@/lib/football.functions";
 const POS = ["ALL", "GK", "DF", "MF", "FW"];
 
 export function TransfersPage() {
+  const { lang } = useT();
+  const copy = careerScreenMessages(lang);
   const { career, update, isLoading } = useCareer();
   const search = useServerFn(searchRealPlayers);
 
@@ -231,10 +235,10 @@ export function TransfersPage() {
             ) : isError && !data ? (
               <EmptyState
                 icon="⚠"
-                title="Não foi possível consultar o mercado"
+                title={copy.marketUnavailable}
                 hint="Seus filtros foram mantidos. Tente novamente em instantes."
                 action={
-                  <PrimaryButton onClick={() => void refetch()}>Tentar novamente</PrimaryButton>
+                  <PrimaryButton onClick={() => void refetch()}>{copy.tryAgain}</PrimaryButton>
                 }
               />
             ) : rows.length === 0 ? (

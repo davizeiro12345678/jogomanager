@@ -43,6 +43,7 @@ const INITIAL_PERF_120: Performance120State = {
   shadows: true,
   cpuBound: false,
   displayLimited: false,
+  displayHz: null,
   atFloor: false,
 };
 
@@ -473,7 +474,7 @@ function Stadium3DImpl({
           {...(isPerf120
             ? {
                 scale3dLabel: `3D ${Math.round(perf120State.scale3d * 100)}%${
-                  perf120State.displayLimited ? " · 60Hz" : ""
+                  perf120State.displayHz ? ` · ${perf120State.displayHz}Hz` : ""
                 }`,
               }
             : {})}
@@ -485,7 +486,7 @@ function Stadium3DImpl({
           className="pointer-events-none absolute inset-0"
           style={{
             background:
-              "radial-gradient(120% 90% at 50% 45%, transparent 55%, rgba(0,0,0,0.42) 100%)",
+              "radial-gradient(120% 90% at 50% 45%, transparent 60%, rgba(0,0,0,0.24) 100%)",
           }}
         />
       ) : null}

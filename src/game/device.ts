@@ -9,22 +9,42 @@ export function isCoarsePointer() {
   return matchMedia("(pointer: coarse)").matches;
 }
 
+/** The game's own setting, already combined with the system one by the
+ * accessibility provider. Missing until that provider has mounted. */
+function chosenMotion(): string | undefined {
+  return typeof document === "undefined" ? undefined : document.documentElement.dataset["motion"];
+}
+
 export function prefersReducedMotion() {
+  const chosen = chosenMotion();
+  if (chosen) return chosen === "reduced";
   if (typeof matchMedia === "undefined") return false;
   return matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
 /** Follow OS/accessibility changes while a cinematic stays open. */
 export function watchReducedMotion(onChange: (reduced: boolean) => void): () => void {
-  if (typeof matchMedia === "undefined") return () => undefined;
-  const query = matchMedia("(prefers-reduced-motion: reduce)");
-  const change = (event: MediaQueryListEvent) => onChange(event.matches);
-  if (typeof query.addEventListener === "function") {
-    query.addEventListener("change", change);
-    return () => query.removeEventListener("change", change);
+  const stops: (() => void)[] = [];
+  if (typeof document !== "undefined" && typeof MutationObserver !== "undefined") {
+    const observer = new MutationObserver(() => onChange(prefersReducedMotion()));
+    observer.observe(document.documentElement, { attributeFilter: ["data-motion"] });
+    stops.push(() => observer.disconnect());
   }
-  query.addListener(change);
-  return () => query.removeListener(change);
+  if (typeof matchMedia !== "undefined") {
+    const query = matchMedia("(prefers-reduced-motion: reduce)");
+    const change = (event: MediaQueryListEvent) => {
+      // With a game setting in place, the attribute observer reports the result.
+      if (!chosenMotion()) onChange(event.matches);
+    };
+    if (typeof query.addEventListener === "function") {
+      query.addEventListener("change", change);
+      stops.push(() => query.removeEventListener("change", change));
+    } else {
+      query.addListener(change);
+      stops.push(() => query.removeListener(change));
+    }
+  }
+  return () => stops.forEach((stop) => stop());
 }
 
 /** Heurística: núcleos, memória e tipo de ponteiro. */

@@ -30,9 +30,12 @@ export function RuntimeBudget({
   const governor = useMemo(
     () =>
       new QualityGovernor(
-        isCoarsePointer() ? MOBILE_TARGET_P95_MS : GRAPHICS_PROFILES[tier].targetP95FrameMs,
+        // 18 ms keeps 60 FPS with room for display jitter, on phones and by choice.
+        isCoarsePointer() || frameTarget === 60
+          ? MOBILE_TARGET_P95_MS
+          : GRAPHICS_PROFILES[tier].targetP95FrameMs,
       ),
-    [tier],
+    [tier, frameTarget],
   );
   const governor120 = useMemo(
     () => (perf120Mode ? new Performance120Governor() : null),

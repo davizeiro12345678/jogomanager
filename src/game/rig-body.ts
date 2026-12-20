@@ -34,6 +34,7 @@ import {
   anatomicalNail,
   tailoredSleeve,
   shoulderSleeve,
+  wrappedBand,
   anatomicalSection,
   neckSurface,
   palmSurface,
@@ -693,15 +694,11 @@ function buildRigBodyUnprepared(ctx: RigBodyContext): RigBody {
         cast,
       ),
     );
-    if (look.sleeves === "short")
-      arm.push(
-        rigPart(
-          clothSurface(shoulderSleeve(P.upperArm, P.armR, segs.radial, side), 0.001),
-          jerseyPlain,
-          undefined,
-          cast,
-        ),
-      );
+    const shortSleeve =
+      look.sleeves === "short"
+        ? clothSurface(shoulderSleeve(P.upperArm, P.armR, segs.radial, side), 0.001)
+        : undefined;
+    if (shortSleeve) arm.push(rigPart(shortSleeve, jerseyPlain, undefined, cast));
     if (look.sleeves === "short")
       arm.push(
         rigPart(
@@ -720,19 +717,26 @@ function buildRigBodyUnprepared(ctx: RigBodyContext): RigBody {
     if (look.captain && isLeft)
       arm.push(
         rigPart(
-          new THREE.CylinderGeometry(P.armR * 1.185, P.armR * 1.175, 0.042, segs.radial),
+          wrappedBand(
+            shortSleeve ?? arm[0]!.geometry,
+            -P.upperArm * 0.38,
+            0.042,
+            P.armR * 0.05,
+            segs.radial,
+          ),
           armbandMaterial(),
-          { position: [0, -P.upperArm * 0.38, 0], scale: [1, 1, 1.045] },
         ),
       );
-    fore.push(
-      rigPart(
-        anatomicalLimb("forearm", P.foreArm, P.armR, segs.radial, false, undefined, side),
-        sleeveMat,
-        undefined,
-        cast,
-      ),
+    const forearm = anatomicalLimb(
+      "forearm",
+      P.foreArm,
+      P.armR,
+      segs.radial,
+      false,
+      undefined,
+      side,
     );
+    fore.push(rigPart(forearm, sleeveMat, undefined, cast));
     if (look.sleeves === "long")
       fore.push(
         rigPart(
@@ -752,9 +756,8 @@ function buildRigBodyUnprepared(ctx: RigBodyContext): RigBody {
     if (taped)
       fore.push(
         rigPart(
-          new THREE.CylinderGeometry(P.armR * 0.64, P.armR * 0.58, 0.032, segs.radial),
+          wrappedBand(forearm, -P.foreArm * 0.89, 0.032, P.armR * 0.05, segs.radial),
           tapeMaterial(),
-          { position: [0, -P.foreArm * 0.89, 0] },
         ),
       );
     const inked =
@@ -932,6 +935,17 @@ function buildRigBodyUnprepared(ctx: RigBodyContext): RigBody {
       0.065 *
       Math.sin(THREE.MathUtils.clamp(u, 0, 1) * Math.PI) ** 2 *
       Math.exp(-(((u - 0.32) / 0.22) ** 2));
+    const sock = fittedLimbCover(
+      "calf",
+      P.shin,
+      P.legR,
+      segs.radial,
+      sockTop,
+      0.0024,
+      1.035,
+      undefined,
+      side,
+    );
     knee.push(
       rigPart(
         anatomicalLimb("calf", P.shin, P.legR, segs.radial, false, undefined, side),
@@ -939,22 +953,7 @@ function buildRigBodyUnprepared(ctx: RigBodyContext): RigBody {
         undefined,
         cast,
       ),
-      rigPart(
-        fittedLimbCover(
-          "calf",
-          P.shin,
-          P.legR,
-          segs.radial,
-          sockTop,
-          0.0024,
-          1.035,
-          undefined,
-          side,
-        ),
-        ctx.trousers ? shorts : socks,
-        undefined,
-        cast,
-      ),
+      rigPart(sock, ctx.trousers ? shorts : socks, undefined, cast),
     );
     const [cuffW, cuffD] = calfAt(sockTop);
     const cuffShiftZ = calfPosteriorShiftAt(sockTop);
@@ -971,22 +970,13 @@ function buildRigBodyUnprepared(ctx: RigBodyContext): RigBody {
         { position: [0, -P.shin * sockTop, cuffShiftZ] },
       ),
     );
-    if (look.sockTape) {
-      const [w, d] = calfAt(sockTop + 0.06);
-      const tapeShiftZ = calfPosteriorShiftAt(sockTop + 0.06);
+    if (look.sockTape)
       knee.push(
         rigPart(
-          new THREE.CylinderGeometry(
-            P.legR * w! + 0.0036,
-            P.legR * w! + 0.0036,
-            0.015,
-            segs.radial,
-          ),
+          wrappedBand(sock, -P.shin * (sockTop + 0.06), 0.015, 0.0024, segs.radial),
           tapeMaterial(),
-          { position: [0, -P.shin * (sockTop + 0.06), tapeShiftZ], scale: [1, 1, d! / w!] },
         ),
       );
-    }
 
     /* The boot is one sculpted last rather than three spheres and a box. */
     const upperPoint = (x: number, z: number, lift = P.footH * 0.017) =>

@@ -19,6 +19,7 @@ import {
 import type { CareerState } from "@/game/types";
 
 import { CareerCover } from "@/components/game/CareerCover";
+import { featureMessages } from "@/i18n/feature-messages";
 import { useT } from "@/i18n/provider";
 import { Crest } from "@/components/game/Crest";
 
@@ -71,13 +72,30 @@ export function Dashboard() {
   return <TrainerDashboard key={`${career.clubId}:${career.season}`} career={career} />;
 }
 
+const DASHBOARD_WORDS = {
+  pt: {
+    desk: "Painel do treinador",
+    player: "Carreira de jogador",
+    prematch: "Pré-jogo",
+    review: "Balanço da temporada",
+  },
+  en: {
+    desk: "Manager's desk",
+    player: "Player career",
+    prematch: "Pre-match",
+    review: "Season review",
+  },
+  es: {
+    desk: "Panel del entrenador",
+    player: "Carrera de jugador",
+    prematch: "Previa",
+    review: "Balance de temporada",
+  },
+};
+
 function TrainerDashboard({ career }: { career: CareerState }) {
   const { lang, t } = useT();
-  const words = lang.startsWith("en")
-    ? ["Manager's desk", "Player career", "Pre-match", "Season review"]
-    : lang.startsWith("es")
-      ? ["Panel del entrenador", "Carrera de jugador", "Previa", "Balance de temporada"]
-      : ["Painel do treinador", "Carreira de jogador", "Pré-jogo", "Balanço da temporada"];
+  const words = featureMessages(lang, DASHBOARD_WORDS);
   const club = CLUBS[career.clubId]!;
   const fixture = nextFixture(career);
   const atHome = fixture ? fixture.home === career.clubId : false;
@@ -178,14 +196,14 @@ function TrainerDashboard({ career }: { career: CareerState }) {
             <Crest club={club} size={56} />
             <div>
               <p className="trainer-eyebrow">
-                {lang.startsWith("pt") ? cover.badge : words[0]} · {t("shell.season")}{" "}
+                {lang.startsWith("pt") ? cover.badge : words.desk} · {t("shell.season")}{" "}
                 {career.season}
               </p>
               <h1>{homeClub && awayClub ? `${homeClub.short} × ${awayClub.short}` : club.name}</h1>
               <p>
                 {fixture
                   ? `${t("shell.round")} ${career.round} · ${homeClub?.name} × ${awayClub?.name}`
-                  : words[3]}
+                  : words.review}
               </p>
               {trophy ? (
                 <p className="jm-cover-story">
@@ -204,11 +222,11 @@ function TrainerDashboard({ career }: { career: CareerState }) {
                 )}
                 {fixture && (
                   <Link to="/pre-jogo" className="career-primary-button">
-                    {words[2]} <ArrowRight size={17} />
+                    {words.prematch} <ArrowRight size={17} />
                   </Link>
                 )}
                 <Link to="/jogador" className="inline-flex text-sm underline underline-offset-4">
-                  {words[1]}
+                  {words.player}
                 </Link>
               </div>
             </div>

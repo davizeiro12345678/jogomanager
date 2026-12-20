@@ -12,7 +12,7 @@
 // ============================================================================
 
 import { useFrame } from "@react-three/fiber";
-import { memo, useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 
 import { useRuntimeSceneBudget } from "@/components/game/runtime-budget-context";
@@ -154,7 +154,9 @@ export const PitchResponse = memo(function PitchResponse({
   const lastSlideIds = useRef(new Set<string>());
   const lastSimTime = useRef(sim.time);
 
-  useLayoutEffect(() => {
+  // Used on mount and on every time jump. Hiding the mesh is not enough: the
+  // next mark raises the count again and would expose every stale instance.
+  const clearMarks = useCallback(() => {
     cursor.current = 0;
     live.current = 0;
     sprintNext.current = 0;
@@ -191,10 +193,15 @@ export const PitchResponse = memo(function PitchResponse({
     mesh.instanceColor.needsUpdate = true;
     mesh.count = 0;
     mesh.visible = false;
+  }, [totalCapacity, dummy, color, geometry]);
+
+  useLayoutEffect(() => {
+    clearMarks();
+    const mesh = meshRef.current;
     return () => {
-      mesh.dispose();
+      mesh?.dispose();
     };
-  }, [totalCapacity, enabled, sim, dummy, color, geometry]);
+  }, [clearMarks, enabled, sim]);
 
   useFrame(({ clock }, rawDt) => {
     uTime.value = clock.elapsedTime;
@@ -204,18 +211,7 @@ export const PitchResponse = memo(function PitchResponse({
     lastSimTime.current = sim.time;
     const spawn = geometry.getAttribute("aSpawnTime") as THREE.InstancedBufferAttribute;
     if (sim.time < prevSimTime - 0.4 || Math.abs(sim.time - prevSimTime) > 8.0) {
-      cursor.current = 0;
-      live.current = 0;
-      sprintNext.current = 0;
-      sprintTimer.current = 0;
-      lastSprintSpawn.current = -Infinity;
-      lastSlideIds.current.clear();
-      sampler.current = createPitchContactSampler();
-      (spawn.array as Float32Array).fill(-1);
-      spawn.clearUpdateRanges();
-      spawn.needsUpdate = true;
-      mesh.count = 0;
-      mesh.visible = false;
+      clearMarks();
       return;
     }
     const dt = Math.min(rawDt, 0.05);

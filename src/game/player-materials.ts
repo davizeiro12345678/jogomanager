@@ -334,11 +334,11 @@ function applyCreaseSurface(material: THREE.Material) {
     shader.fragmentShader = shader.fragmentShader.replace(
       "#include <lights_fragment_end>",
       `#include <lights_fragment_end>
-      float fabricRim = pow(1.0 - max(0.0, dot(normal, normalize(vViewPosition))), 2.8);
+      float fabricRim = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 2.8);
       reflectedLight.indirectDiffuse += diffuseColor.rgb * fabricRim * 0.095;`,
     );
   };
-  material.customProgramCacheKey = () => "jersey-anatomical-crease-v8";
+  material.customProgramCacheKey = () => "jersey-anatomical-crease-v9";
 }
 
 /** Wet facial highlights + pre-integrated wrap subsurface scattering (SSS) for lifelike skin.
@@ -377,12 +377,14 @@ function applyWetSkinSurface(material: THREE.Material, wet: number) {
       // Pre-integrated warm hemoglobin SSS across both the direct light terminator
       // and grazing silhouettes (nose bridge, ears, cheekbones, jaw and fingers).
       vec3 skinView = normalize(vViewPosition);
-      float sssNdotV = max(0.0, dot(normal, skinView));
+      float sssNdotV = clamp(dot(normal, skinView), 0.0, 1.0);
       float sssGrazing = pow(1.0 - sssNdotV, 2.2);
       float directLuma = dot(reflectedLight.directDiffuse, vec3(0.299, 0.587, 0.114));
       float indirectLuma = dot(reflectedLight.indirectDiffuse, vec3(0.299, 0.587, 0.114));
       // Bell curve peaking right across the diffuse shadow terminator.
-      float terminatorBand = exp(-pow((directLuma - 0.18) / 0.22, 2.0));
+      // Squared by hand: pow() of a negative base is undefined and may be NaN.
+      float terminatorOffset = (directLuma - 0.18) / 0.22;
+      float terminatorBand = exp(-terminatorOffset * terminatorOffset);
       vec3 sssTint = vec3(1.0, 0.36, 0.19);
       reflectedLight.directDiffuse += diffuseColor.rgb * sssTint
         * terminatorBand * min(0.16, 0.045 + indirectLuma * 0.18);
@@ -390,7 +392,7 @@ function applyWetSkinSurface(material: THREE.Material, wet: number) {
         * sssGrazing * min(0.14, 0.035 + indirectLuma * 0.18);`,
     );
   };
-  material.customProgramCacheKey = () => "skin-rain-micro-specular-v8";
+  material.customProgramCacheKey = () => "skin-rain-micro-specular-v9";
 }
 
 /** Tangent-aligned Kajiya-Kay dual-lobe anisotropic hair shader.
@@ -443,7 +445,7 @@ function applyHairAnisotropy(material: THREE.Material) {
       // Back-rim anisotropic kicker along the silhouette.
       float tdHRim = dot(tPrimary, hRim);
       float sinTHRim = sqrt(max(0.0, 1.0 - tdHRim * tdHRim));
-      float hairNdotV = max(0.0, dot(normal, hView));
+      float hairNdotV = clamp(dot(normal, hView), 0.0, 1.0);
       float hairRim = pow(1.0 - hairNdotV, 2.1) * (0.45 + 0.55 * pow(sinTHRim, 14.0));
       vec3 primaryCol = mix(vec3(0.28, 0.26, 0.25), diffuseColor.rgb * 0.8 + vec3(0.24), 0.45);
       vec3 secondaryCol = diffuseColor.rgb * 1.15 + vec3(0.09, 0.065, 0.045);
@@ -453,7 +455,7 @@ function applyHairAnisotropy(material: THREE.Material) {
         (diffuseColor.rgb * 0.55 + vec3(0.17, 0.15, 0.14)) * hairRim * (0.14 + 0.10 * strandBreakup);`,
     );
   };
-  material.customProgramCacheKey = () => "hair-aniso-strand-v2";
+  material.customProgramCacheKey = () => "hair-aniso-strand-v3";
 }
 
 /**

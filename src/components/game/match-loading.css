@@ -10,6 +10,17 @@
   background: radial-gradient(ellipse at 50% 90%, #123729, #081317 68%);
 }
 
+/* Alone on the page, or inside the match, it is the whole screen: no seam
+   below the pitch. */
+main > .match-loading,
+.match-interface .match-loading {
+  min-block-size: 100%;
+}
+
+main > .match-loading {
+  min-block-size: 100dvh;
+}
+
 .match-loading::before {
   position: absolute;
   z-index: -1;
@@ -46,4 +57,22 @@
   inset: 0;
   min-block-size: 0;
   pointer-events: none;
+}
+
+/* A phone on its side: the notice fits between the scoreboard and the controls. */
+@media (max-height: 30rem) {
+  .match-interface .match-loading {
+    align-items: end;
+    padding-block: 0 5.75rem;
+  }
+
+  .match-interface .match-loading-panel {
+    gap: 0.35rem;
+    inline-size: min(100%, 22rem);
+    padding: 0.75rem 1rem;
+  }
+
+  .match-interface .match-loading-panel > p:last-child {
+    display: none;
+  }
 }

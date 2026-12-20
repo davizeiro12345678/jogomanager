@@ -6,7 +6,7 @@ import { emptyPose } from "@/game/animation-core";
 import { gaitPoseAt } from "@/game/gait-kinematics";
 import { clampPoseAnatomy, solveGroundContact } from "@/game/ground-contact";
 import { shoulderPose } from "@/game/athlete-posture";
-import { updateRigCorrectives } from "@/game/rig-correctives";
+import { RELAXED_PRONATION, updateRigCorrectives } from "@/game/rig-correctives";
 import {
   officialCue,
   officialGestureWeight,
@@ -178,6 +178,9 @@ export function OfficialRig({
     b.armR.rotation.set(right.armPitch, right.armYaw, right.armRoll);
     b.foreL.rotation.x = pose.elbowL;
     b.foreR.rotation.x = pose.elbowR;
+    b.handL.rotation.y = -RELAXED_PRONATION;
+    // The referee turns the palm out to show a card; assistants keep their flag square.
+    b.handR.rotation.y = role === "ref" ? RELAXED_PRONATION * (1 - gestureWeight) : 0;
     applyOfficialLegPose(b, pose, contact);
     updateRigCorrectives(b);
     if (card.current) {

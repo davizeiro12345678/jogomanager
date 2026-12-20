@@ -19,6 +19,14 @@ describe("mobile broadcast shot roof clearance", () => {
     expect(framed.lz).toBe(original.lz);
   });
 
+  it("travels with the ball to the goal line so a phone keeps it near the centre", () => {
+    const wide = broadcastFraming(48, 0, 0, 0);
+    const framed = avoidBroadcastRoofOcclusion("wide", wide, 390 / 844);
+    expect(48 - framed.lx).toBeLessThan(4);
+    expect(framed.px).toBeCloseTo(framed.lx, 5);
+    expect(framed.ly).toBeLessThan(wide.ly);
+  });
+
   it("preserves desktop, manually chosen camera shots and source object", () => {
     expect(avoidBroadcastRoofOcclusion("wide", original, 1440 / 900)).toBe(original);
     expect(avoidBroadcastRoofOcclusion("skycam", original, 390 / 844)).toBe(original);
