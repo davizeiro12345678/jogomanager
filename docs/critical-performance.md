@@ -10,6 +10,7 @@ Os limites abaixo são obrigatórios. Falha, resultado ausente, execução cance
 | TypeScript                    | Nenhum erro                                                                                                                                                                      | `tsc --noEmit`                                                                            |
 | Stress da simulação           | 200 sementes e os respectivos replays independentes executados e aprovados                                                                                                       | `stress-results.json`, validado por `verify-stress-report.mjs`                            |
 | Construtor MatchSim           | Regressão material de CPU acima de 10%, confirmada pelo limite inferior do intervalo bootstrap de 99%, reprova                                                                   | Comparação ABBA no mesmo runner; 62 amostras por revisão e 21 checkpoints determinísticos |
+| 16 benchmarks de CPU          | Regressão de mediana acima de 3%, acima do ruído medido e confirmada nas duas rodadas, reprova; código idêntico byte a byte só avisa                                             | Comparação ABBA no mesmo runner (`codspeed.yml`), com o SHA-256 de cada arquivo executado |
 | JavaScript inicial            | Crescimento agregado máximo de 400.000 bytes em raw/gzip/Brotli Q6; crescimento máximo de 2.048 bytes por métrica de startup gzip/Brotli de cada rota; medidas ausentes reprovam | Builds das duas revisões no mesmo runner, relatórios e `bundle-impact.json`               |
 | Orçamento absoluto de bundles | Todos os limites de `bundle:check`                                                                                                                                               | Relatório do build proposto                                                               |
 | Lighthouse mobile             | Performance ≥ 97, acessibilidade ≥ 90, LCP ≤ 2.500 ms, CLS ≤ 0,1 e TBT ≤ 200 ms                                                                                                  | Três execuções por URL, agregação pessimista; todas devem cumprir os limites              |
@@ -28,6 +29,17 @@ Os relaxamentos registrados nos runs `42451063358` e `42454712941` são históri
 `npm run perf:match-setup -- DIRETORIO_BASE DIRETORIO_CANDIDATO SAIDA` exige o Node de `.nvmrc` e a mesma árvore de dependências. O runner serializa uma única fixture de Flamengo × Palmeiras e a reutiliza nas duas revisões. A ordem é base, candidato, candidato, base. Cada passagem aquece 3.000 construções e coleta 31 lotes de 1.000 construções.
 
 Os checkpoints de três sementes em sete instantes devem coincidir. O relatório inclui hashes da fixture e do lockfile, ambiente, amostras brutas e violações. O bootstrap caracteriza a variabilidade observada no protocolo; não certifica representatividade de todo hardware nem transforma CPU do construtor em tempo de carregamento ou FPS.
+
+## Comparação dos 16 benchmarks
+
+O job **Compare all 16 benchmarks on one runner** mede base, candidato, candidato e base no mesmo runner. Depois das medições, processos separados executam cada grupo (`match`, `season` e `rig`) uma vez e registram o SHA-256 de todo arquivo do projeto que foi carregado ou lido, inclusive importações dinâmicas, o binário WASM, o `tsconfig.json` e os campos de cada `package.json` que mudam a execução.
+
+- Se todos os arquivos executados por um grupo são idênticos na base e no candidato, o código não pode ter ficado mais lento: os achados desse grupo aparecem como `WARNING` e não reprovam.
+- Se qualquer arquivo mudou, entrou ou saiu, ou se o registro está ausente, inválido ou não contém o próprio arquivo do grupo, todos os limites continuam bloqueando, inclusive os 3% de mediana.
+
+O dono do projeto aprovou essa exceção em 2026-12-20. Evidência: em 58 execuções de CI, 6 reprovaram um benchmark cujo código era idêntico ao da `main`, e em 4 delas esse era o único motivo da reprovação. Os 7 achados em código alterado das mesmas execuções continuam reprovando com a regra nova. Ela substitui a regra anterior, que liberava qualquer diff fora de `src/game/`; essa regra era insegura, porque o grupo `match` também executa arquivos de `src/lib`.
+
+Cada lado é executado a partir da própria pasta. Antes, a base rodava na pasta do candidato e o atalho `@/` carregava 21 arquivos do candidato nas rodadas da base, o que escondia regressões neles. Comparações do grupo `match` anteriores a essa correção têm essa limitação.
 
 ## Limites gráficos por perfil
 

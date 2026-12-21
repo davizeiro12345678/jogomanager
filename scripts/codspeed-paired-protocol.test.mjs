@@ -30,6 +30,27 @@ describe("independent same-runner ABBA protocol", () => {
     assert.doesNotMatch(harness, /result\.latency\.samples\.length/);
   });
 
+  it("runs every measurement inside the checkout it measures", () => {
+    // tsx resolves the `@/` alias with the tsconfig of the working directory.
+    // Measuring the base from the candidate's directory silently loaded 21 files
+    // of the candidate into the base rounds and hid regressions in them.
+    const launches = harness.match(/execFileSync\(\s*process\.execPath/g) ?? [];
+    const isolated = harness.match(/cwd: directory, stdio: "inherit"/g) ?? [];
+    assert.ok(launches.length > 0);
+    assert.equal(isolated.length, launches.length);
+  });
+
+  it("refuses a recording that does not contain the suite it executed", () => {
+    assert.match(harness, /Object\.hasOwn\(code, `src\/game\/benchmarks\/\$\{file\}\.ts`\)/);
+  });
+
+  it("decides what blocks from the recorded code, not from the paths of the diff", () => {
+    // The match suite also executes src/lib and src/integrations, so a diff
+    // outside src/game/ can still slow it down.
+    assert.doesNotMatch(workflow, /UNATTRIBUTED|git diff --name-only/);
+    assert.match(workflow, /codspeed-measured-code\.test\.mjs/);
+  });
+
   it("retains simulated CodSpeed history as an independent profiling source", () => {
     assert.match(workflow, /mode: simulation/);
     assert.match(workflow, /npm run bench/);
