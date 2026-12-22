@@ -18,6 +18,34 @@ describe("ball presentation rotation", () => {
     expect(ball.quaternion.angleTo(new THREE.Quaternion())).toBeCloseTo(0.2, 8);
   });
 
+  it("turns the drawn spin the same way the match bends the ball", () => {
+    for (const spin of [5, -5]) {
+      const ball = new THREE.Object3D();
+      const state = { vx: 20, vz: 0, height: 2 };
+      rotatePresentationBall(ball, new THREE.Vector3(), state, spin, 0.016, false, 0, 0, 0.1);
+      // Remove the forward roll; what is left is the spin about Y.
+      const roll = new THREE.Quaternion().setFromAxisAngle(
+        new THREE.Vector3(0, 0, -1),
+        Math.min(90, 20 / 0.12) * 0.016 * 0.35,
+      );
+      const twist = roll.clone().invert().premultiply(ball.quaternion.clone());
+      const omega = new THREE.Vector3(twist.x, twist.y, twist.z).normalize();
+      const magnus = omega.cross(new THREE.Vector3(state.vx, 0, state.vz));
+      // The match accelerates the ball along (-vz, vx) * spin: +z here.
+      expect(Math.sign(magnus.z)).toBe(Math.sign(spin));
+    }
+  });
+
+  it("keeps a ball drawn in the same place still while the match is paused", () => {
+    const ball = new THREE.Object3D();
+    const axis = new THREE.Vector3();
+    for (let frame = 0; frame < 60; frame++)
+      rotatePresentationBall(ball, axis, { vx: 20, vz: 0, height: 2 }, 3, 1 / 60, false, 0, 0, 0);
+    expect(ball.quaternion.angleTo(new THREE.Quaternion())).toBe(0);
+    rotatePresentationBall(ball, axis, { vx: 0, vz: 0, height: 2 }, 3, 1 / 60, false, 0, 0, 0.05);
+    expect(ball.quaternion.angleTo(new THREE.Quaternion())).toBeGreaterThan(0);
+  });
+
   it("does not apply rotation during a reset or spin to a grounded stationary ball", () => {
     const ball = new THREE.Object3D();
     const axis = new THREE.Vector3();

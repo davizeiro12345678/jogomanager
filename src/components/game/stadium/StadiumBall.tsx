@@ -192,7 +192,8 @@ export function Ball({
     m.position.x += dx;
     m.position.z += dz;
     // The simulation exposes height of the centre, including the ball radius.
-    m.position.y = Math.max(0.12, visualBall.height);
+    const dy = Math.max(0.12, visualBall.height) - m.position.y;
+    m.position.y += dy;
     const prior = previous.current;
     const verticalVelocity =
       sim.visualBall?.vy ?? (prior && delta > 0 ? (visualBall.height - prior.height) / delta : 0);
@@ -209,7 +210,7 @@ export function Ball({
         squashAxis.set(visualBall.vx - prior.vx, 0, visualBall.vz - prior.vz).normalize();
       }
     }
-    rotatePresentationBall(m, axis, visualBall, sim.visualBall?.spin ?? 0, delta, snap, dx, dz);
+    rotatePresentationBall(m, axis, visualBall, sim.visualBall?.spin ?? 0, delta, snap, dx, dz, dy);
     const scale = response.step(delta);
     // Convert the collision normal to mesh-local coordinates so spin does not
     // rotate the flattening plane away from the foot or the ground.

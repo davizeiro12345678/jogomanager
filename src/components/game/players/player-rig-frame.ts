@@ -3,7 +3,7 @@ import type React from "react";
 import { useMemo, useRef } from "react";
 import * as THREE from "three";
 import { emptyPose, getClip, mixPose, type ClipName, type Pose } from "@/game/animation";
-import { ballGazePitch, emptyFacialPose } from "@/game/facial-animation";
+import { emptyFacialPose } from "@/game/facial-animation";
 import {
   emptyActionContext,
   emptyContactContext,
@@ -30,8 +30,10 @@ import {
   footballSupportFor,
   refineFootballAction,
   refineBallFootContact,
+  runningLeanShare,
 } from "@/game/football-action";
 import {
+  applyBallAttention,
   presentedAction,
   refineAthletePosture,
   shoulderPose,
@@ -53,7 +55,11 @@ import {
 import { type SimPlayer, type SimView } from "@/game/sim";
 import { type Quality } from "./player-rig-contract";
 import { applyRigFacialPresentation } from "./player-rig-face";
-import { resolvePlayerRigAnimationFrame } from "./player-rig-animation";
+import {
+  idleSecondsAfter,
+  resolvePlayerRigAnimationFrame,
+  RIG_STOP_SECONDS,
+} from "./player-rig-animation";
 import { locomotionSupport, refineAthleticMechanics } from "./player-athletic-mechanics";
 
 export type PlayerRigBoneRefs = Pick<
@@ -198,7 +204,7 @@ export function usePlayerRigFrame({ scene, resources }: PlayerRigFrameInput) {
   const acc = useRef(0);
   const lastClothTime = useRef<number | null>(null);
   const looseHair = useRef(createAthleteHairMotionState());
-  const idleFor = useRef(0);
+  const idleFor = useRef<number | null>(null);
   const gaitBuffer = useRef(emptyPose());
   const handBuffers = useMemo(
     () => ({
@@ -329,7 +335,11 @@ export function usePlayerRigFrame({ scene, resources }: PlayerRigFrameInput) {
     }
     g.position.x = goalPresentation?.rootX ?? player.x;
     g.position.z = goalPresentation?.rootZ ?? player.z;
-    g.rotation.set(motion.leanX, facingYaw, motion.leanZ, "YXZ");
+    const leanShare = runningLeanShare(
+      action,
+      previewAt ?? (player.actionDur > 0 ? 1 - player.actionT / player.actionDur : 0),
+    );
+    g.rotation.set(motion.leanX * leanShare, facingYaw, motion.leanZ * leanShare, "YXZ");
     accelerationLean.current = motion.accelerationLean;
     const animateDetail = lod === 0 && visibleDetail;
     if (hi && animateDetail && looseHairStyle !== "none") {
@@ -371,9 +381,9 @@ export function usePlayerRigFrame({ scene, resources }: PlayerRigFrameInput) {
     const speed = dirLen;
     // histerese: só é "parado" depois de ~0,25 s praticamente sem deslocamento,
     // e volta a "em movimento" assim que anda de verdade (evita piscar clipes).
-    if (speed < 0.45) idleFor.current += adt;
-    else if (speed > 0.9) idleFor.current = 0;
-    const stopped = idleFor.current > 0.25;
+    // A rig que acabou de entrar herda a regra do atleta instanciado que substitui.
+    idleFor.current = idleSecondsAfter(idleFor.current, speed, adt);
+    const stopped = idleFor.current > RIG_STOP_SECONDS;
 
     const animationFrame = resolvePlayerRigAnimationFrame({
       currentClip: clipName.current,
@@ -469,18 +479,14 @@ export function usePlayerRigFrame({ scene, resources }: PlayerRigFrameInput) {
     const attentionX = goalPresentation?.attentionX ?? sim.ball.x;
     const attentionZ = goalPresentation?.attentionZ ?? sim.ball.z;
     const attentionHeight = goalPresentation ? 1.55 : sim.ball.height;
-    const toBall = Math.atan2(attentionX - g.position.x, attentionZ - g.position.z);
-    let look2 = toBall - g.rotation.y;
-    while (look2 > Math.PI) look2 -= Math.PI * 2;
-    while (look2 < -Math.PI) look2 += Math.PI * 2;
-    const gaze = Math.max(-0.9, Math.min(0.9, look2));
-    const ballH = Math.hypot(attentionX - g.position.x, attentionZ - g.position.z);
-    const eyeHeight =
-      P.hipY + P.hipH * 0.5 + P.spineLen + P.chestLen + P.neckLen + P.headR * 0.96 + p.hipY;
-    const gazePitch = ballGazePitch(ballH, attentionHeight, eyeHeight);
-    p.headYaw += gaze * 0.75;
-    p.chest += Math.min(0.12, gaze * gaze * 0.1);
-    p.headPitch += gazePitch;
+    const { gaze, gazePitch } = applyBallAttention(
+      p,
+      P,
+      attentionX - g.position.x,
+      attentionZ - g.position.z,
+      attentionHeight,
+      g.rotation.y,
+    );
 
     // Balance, acceleration and fatigue use the same layer as distant players.
     const tired = 1 - Math.min(1, Math.max(0, player.stamina) / 100);

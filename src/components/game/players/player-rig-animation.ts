@@ -25,6 +25,18 @@ export interface PlayerRigAnimationFrame {
   context: ClipCtx;
 }
 
+/** Continuous stillness needed before a detailed athlete counts as stopped. */
+export const RIG_STOP_SECONDS = 0.25;
+
+/** Stillness clock with hysteresis, so a slow drift does not flicker clips. A
+ * rig that has just replaced the instanced body (`previous === null`) adopts
+ * that body's own rule; starting from zero showed another stance for 0.25 s. */
+export function idleSecondsAfter(previous: number | null, speed: number, dt: number): number {
+  if (previous === null) return speed < 0.35 ? RIG_STOP_SECONDS + Math.max(dt, 0.001) : 0;
+  if (speed < 0.45) return previous + dt;
+  return speed > 0.9 ? 0 : previous;
+}
+
 export function resolvePlayerRigAnimationFrame({
   currentClip,
   currentTime,

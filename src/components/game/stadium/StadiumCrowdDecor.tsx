@@ -13,6 +13,7 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { applyFlagCloth, FLAG_PATTERNS, flagAccent } from "./crowd-flag-cloth";
 import { bannerTexture, mosaicTexture } from "./textures/tifo";
 
 /**
@@ -268,8 +269,8 @@ export function CrowdBackdrop({
 }
 
 /**
- * Bandeirões da torcida: planos com ondulação no vertex shader, espalhados
- * pelas arquibancadas nas cores dos dois clubes.
+ * Bandeirões da torcida: pano com dobras e desenho nas duas cores do clube,
+ * espalhados pelas arquibancadas em uma única chamada de desenho.
  */
 export function CrowdFlags({
   sim,
@@ -319,7 +320,20 @@ export function CrowdFlags({
     return out;
   }, [count, rings, color, alt]);
 
-  const geometry = useMemo(() => new THREE.PlaneGeometry(2.4, 1.5, 12, 6), []);
+  const homeAccent = sim.home.secondary;
+  const awayAccent = sim.away.secondary;
+  const geometry = useMemo(() => {
+    const plane = new THREE.PlaneGeometry(2.4, 1.5, 12, 6);
+    const accents = new Float32Array(Math.max(1, flags.length) * 3);
+    const patterns = new Float32Array(Math.max(1, flags.length));
+    flags.forEach((flag, index) => {
+      flagAccent(flag.c, flag.c === color ? homeAccent : awayAccent).toArray(accents, index * 3);
+      patterns[index] = (index * 7) % FLAG_PATTERNS;
+    });
+    plane.setAttribute("flagAccent", new THREE.InstancedBufferAttribute(accents, 3));
+    plane.setAttribute("flagPattern", new THREE.InstancedBufferAttribute(patterns, 1));
+    return plane;
+  }, [flags, color, homeAccent, awayAccent]);
   const material = useMemo(() => {
     const value = new THREE.MeshStandardMaterial({
       side: THREE.DoubleSide,
@@ -329,25 +343,10 @@ export function CrowdFlags({
       // vertexColors multiplied every flag in the stands by black.
       vertexColors: false,
     });
-    value.customProgramCacheKey = () => `crowd-flags-v2:${webgl2 ? "wave" : "static"}`;
+    value.customProgramCacheKey = () => `crowd-flags-v3:${webgl2 ? "cloth" : "static"}`;
     if (webgl2)
-      value.onBeforeCompile = (shader) => {
-        shader.uniforms["uTime"] = uTime.current;
-        shader.uniforms["uWind"] = uWind.current;
-        shader.vertexShader = shader.vertexShader
-          .replace(
-            "#include <common>",
-            "#include <common>\nuniform float uTime; uniform float uWind;",
-          )
-          .replace(
-            "#include <begin_vertex>",
-            `#include <begin_vertex>
-           float phase = instanceMatrix[3].x * 0.17 + instanceMatrix[3].z * 0.13;
-           float wave = sin(uTime * 2.2 + phase + position.x * 3.0) * 0.12
-                      + sin(uTime * 3.7 + phase + position.y * 2.0) * 0.05;
-           transformed.z += wave * uWind * smoothstep(-1.2, 1.2, position.x);`,
-          );
-      };
+      value.onBeforeCompile = (shader) =>
+        applyFlagCloth(shader, { time: uTime.current, wind: uWind.current });
     return value;
   }, [webgl2]);
   useEffect(() => {

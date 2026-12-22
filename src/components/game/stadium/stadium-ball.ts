@@ -18,6 +18,7 @@ export function rotatePresentationBall(
   discontinuity: boolean,
   dx: number,
   dz: number,
+  dy?: number,
 ) {
   if (discontinuity) return;
   if (state.height <= 0.2) {
@@ -30,13 +31,18 @@ export function rotatePresentationBall(
     }
     return;
   }
+  // A paused match keeps rendering camera frames: a ball drawn in the same
+  // place must not keep spinning in mid-air.
+  if (dy !== undefined && !(Math.hypot(dx, dz, dy) > 0.00001)) return;
   const speed = Math.hypot(state.vx, state.vz);
   if (Number.isFinite(speed) && speed > 0.03) {
     axis.set(state.vz, 0, -state.vx).normalize();
     ball.rotateOnWorldAxis(axis, Math.min(90, speed / BALL_RADIUS) * delta * 0.35);
   }
   if (Number.isFinite(spin) && spin !== 0) {
-    ball.rotateOnWorldAxis(axis.set(0, 1, 0), spin * delta);
+    // The match bends the ball along (-vz, vx) * spin. Magnus force is
+    // omega x v, so that bend needs the spin vector pointing down Y.
+    ball.rotateOnWorldAxis(axis.set(0, 1, 0), -spin * delta);
   }
 }
 

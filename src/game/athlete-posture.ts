@@ -1,5 +1,7 @@
 import type { Pose } from "./animation-core";
 import type { PlayerAction } from "./animation";
+import { ballGazePitch } from "./facial-animation";
+import type { Proportions } from "./player-model";
 
 const clamp = (n: number, lo: number, hi: number) =>
   Math.max(lo, Math.min(hi, Number.isFinite(n) ? n : lo));
@@ -72,6 +74,29 @@ export function settleControlArms(
   // so a bent elbow on a forward swing cannot bring the wrist to the face.
   pose.elbowL = clamp(pose.elbowL, Math.max(-1.34, -1.56 - pose.armLPitch), -0.14);
   pose.elbowR = clamp(pose.elbowR, Math.max(-1.34, -1.56 - pose.armRPitch), -0.14);
+}
+
+/** Head and upper trunk follow the ball. Detailed and instanced athletes share
+ * this layer: without it a distant head stared ahead and then snapped by up to
+ * 39 degrees on the frame the camera promoted that player to the full rig.
+ * `dx`/`dz` point from the athlete to the ball in world space. */
+export function applyBallAttention(
+  pose: Pose,
+  P: Pick<Proportions, "hipY" | "hipH" | "spineLen" | "chestLen" | "neckLen" | "headR">,
+  dx: number,
+  dz: number,
+  ballHeight: number,
+  facingYaw: number,
+) {
+  const turn = Math.atan2(dx, dz) - facingYaw;
+  const gaze = clamp(Math.atan2(Math.sin(turn), Math.cos(turn)), -0.9, 0.9);
+  const eyeHeight =
+    P.hipY + P.hipH * 0.5 + P.spineLen + P.chestLen + P.neckLen + P.headR * 0.96 + pose.hipY;
+  const gazePitch = ballGazePitch(Math.hypot(dx, dz), ballHeight, eyeHeight);
+  pose.headYaw += gaze * 0.75;
+  pose.chest += Math.min(0.12, gaze * gaze * 0.1);
+  pose.headPitch += gazePitch;
+  return { gaze, gazePitch };
 }
 
 export interface AthletePostureInput {
