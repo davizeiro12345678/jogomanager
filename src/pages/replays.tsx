@@ -256,7 +256,14 @@ function ReplayPlayer({ replay, onClose }: { replay: Replay; onClose: () => void
       </div>
 
       <div ref={wrapRef} className="mt-3 h-[420px] overflow-hidden rounded-xl">
-        <Stadium3D sim={sim} mode={camera} quality={quality} paused={!playing} frameTick={t} />
+        <Stadium3D
+          sim={sim}
+          mode={camera}
+          quality={quality}
+          paused={!playing}
+          frameTick={t}
+          showStartupOverlay
+        />
       </div>
 
       {exportError ? (

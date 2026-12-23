@@ -1,6 +1,8 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
+import { applyFinishes, finishSlot, pointAtFinish, type SurfaceFinish } from "./surface-finish";
+
 export interface RigidActorBatch {
   meshes: THREE.SkinnedMesh[];
   sources: THREE.Mesh[];
@@ -63,14 +65,19 @@ export function batchRigidActors(root: THREE.Group): RigidActorBatch {
   const skeleton = new THREE.Skeleton(bones);
   const buckets = new Map<
     string,
-    { material: THREE.MeshStandardMaterial; parts: THREE.BufferGeometry[]; source: THREE.Mesh }
+    {
+      material: THREE.MeshStandardMaterial;
+      parts: THREE.BufferGeometry[];
+      /** Finish index of each part. */
+      slots: number[];
+      finishes: SurfaceFinish[];
+      source: THREE.Mesh;
+    }
   >();
   for (let index = 0; index < sources.length; index++) {
     const source = sources[index]!;
     const material = source.material as THREE.MeshStandardMaterial;
     const key = [
-      material.roughness,
-      material.metalness,
       material.envMap?.uuid,
       material.envMapIntensity,
       material.emissive.getHexString(),
@@ -92,8 +99,7 @@ export function batchRigidActors(root: THREE.Group): RigidActorBatch {
       if (!["position", "normal", "uv", "color"].includes(name)) geometry.deleteAttribute(name);
     if (!geometry.getAttribute("normal")) geometry.computeVertexNormals();
     const count = geometry.getAttribute("position").count;
-    if (!geometry.getAttribute("uv"))
-      geometry.setAttribute("uv", new THREE.Float32BufferAttribute(new Float32Array(count * 2), 2));
+    geometry.setAttribute("uv", new THREE.Float32BufferAttribute(new Float32Array(count * 2), 2));
     const authored = material.vertexColors ? geometry.getAttribute("color") : undefined;
     const colors = new Float32Array(count * 3);
     const indices = new Uint16Array(count * 4);
@@ -108,17 +114,28 @@ export function batchRigidActors(root: THREE.Group): RigidActorBatch {
     geometry.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
     geometry.setAttribute("skinIndex", new THREE.Uint16BufferAttribute(indices, 4));
     geometry.setAttribute("skinWeight", new THREE.Float32BufferAttribute(weights, 4));
-    const bucket = buckets.get(key);
-    if (bucket) bucket.parts.push(geometry);
-    else buckets.set(key, { material, parts: [geometry], source });
+    let bucket = buckets.get(key);
+    if (!bucket) {
+      bucket = { material, parts: [], slots: [], finishes: [], source };
+      buckets.set(key, bucket);
+    }
+    bucket.parts.push(geometry);
+    bucket.slots.push(finishSlot(bucket.finishes, material));
   }
   const meshes: THREE.SkinnedMesh[] = [];
+  const textures: THREE.Texture[] = [];
   for (const bucket of buckets.values()) {
+    const mixed = bucket.finishes.length > 1;
+    if (mixed)
+      bucket.parts.forEach((part, index) =>
+        pointAtFinish(part, bucket.slots[index]!, bucket.finishes.length),
+      );
     const geometry = mergeGeometries(bucket.parts)!;
     bucket.parts.forEach((part) => part.dispose());
     const material = bucket.material.clone();
     material.color.set("white");
     material.vertexColors = true;
+    if (mixed) textures.push(applyFinishes(material, bucket.finishes));
     const mesh = new THREE.SkinnedMesh(geometry, material);
     mesh.frustumCulled = false;
     mesh.castShadow = bucket.source.castShadow;
@@ -168,6 +185,7 @@ export function batchRigidActors(root: THREE.Group): RigidActorBatch {
         mesh.geometry.dispose();
         (mesh.material as THREE.Material).dispose();
       }
+      for (const texture of textures) texture.dispose();
       root.remove(boneRoot);
       skeleton.dispose();
     },

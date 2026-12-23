@@ -1,5 +1,7 @@
 import type { Camera, Object3D, Scene } from "three";
 
+import { compileForOutput } from "./composed-output";
+
 export interface ProgramRenderer {
   compileAsync?:
     ((object: Object3D, camera: Camera, targetScene?: Scene) => Promise<unknown>) | undefined;
@@ -132,7 +134,7 @@ export async function warmupScenePrograms(
   let pending: Promise<unknown>;
   try {
     for (const node of hidden) node.visible = true;
-    pending = renderer.compileAsync(scene, camera, scene);
+    pending = compileForOutput(renderer, () => renderer.compileAsync!(scene, camera, scene));
   } catch {
     return "failed";
   } finally {
@@ -186,7 +188,9 @@ export function prepareScenePrograms(
         let pending: Promise<unknown>;
         try {
           object.visible = true;
-          pending = renderer.compileAsync!(object, camera, targetScene);
+          pending = compileForOutput(renderer, () =>
+            renderer.compileAsync!(object, camera, targetScene),
+          );
         } finally {
           object.visible = wasVisible;
         }

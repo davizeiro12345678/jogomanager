@@ -83,6 +83,56 @@ describe("animated sideline batching", () => {
     expect(censusScene(root).total.triangles).toBe(before.total.triangles);
   });
 
+  it("draws surfaces that differ only in roughness and metalness together, keeping each value", () => {
+    const root = new THREE.Group();
+    const finishes = [
+      [0.82, 0],
+      [0.4, 0.5],
+      [0.82, 0],
+      [0.7, 0.2],
+    ] as const;
+    for (const [roughness, metalness] of finishes)
+      root.add(
+        new THREE.Mesh(
+          new THREE.BoxGeometry(),
+          new THREE.MeshStandardMaterial({ roughness, metalness }),
+        ),
+      );
+    const batch = batchRigidActors(root);
+    expect(batch.meshes).toHaveLength(1);
+    const mesh = batch.meshes[0]!;
+    const material = mesh.material as THREE.MeshStandardMaterial;
+    const finish = material.roughnessMap as THREE.DataTexture;
+    expect(material.metalnessMap).toBe(finish);
+    expect([material.roughness, material.metalness]).toEqual([1, 1]);
+    expect(finish.image.width).toBe(3);
+    const uv = mesh.geometry.getAttribute("uv");
+    const texels = finish.image.data as Float32Array;
+    for (let vertex = 0; vertex < uv.count; vertex++) {
+      const [roughness, metalness] = finishes[Math.floor(vertex / 36)]!;
+      const texel = Math.floor(uv.getX(vertex) * finish.image.width) * 4;
+      expect(texels[texel + 1]).toBeCloseTo(roughness, 6);
+      expect(texels[texel + 2]).toBeCloseTo(metalness, 6);
+    }
+    const released = vi.spyOn(finish, "dispose");
+    batch.dispose();
+    expect(released).toHaveBeenCalledTimes(1);
+  });
+
+  it("samples no texture when every surface has the same finish", () => {
+    const root = new THREE.Group();
+    for (let i = 0; i < 2; i++)
+      root.add(
+        new THREE.Mesh(
+          new THREE.BoxGeometry(),
+          new THREE.MeshStandardMaterial({ roughness: 0.6, metalness: 0.1 }),
+        ),
+      );
+    const material = batchRigidActors(root).meshes[0]!.material as THREE.MeshStandardMaterial;
+    expect(material.roughnessMap).toBeNull();
+    expect([material.roughness, material.metalness]).toEqual([0.6, 0.1]);
+  });
+
   it("leaves transparency and textured surfaces intact and keeps shadow groups separate", () => {
     const root = new THREE.Group();
     for (let i = 0; i < 4; i++) {

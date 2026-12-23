@@ -2,11 +2,14 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { tagCensus, type CensusBucket } from "./scene-census";
 import { observeStaticHierarchy, StaticValueObservation } from "./static-state-observation";
+import { applyFinishes, finishSlot, pointAtFinish, type SurfaceFinish } from "./surface-finish";
 
 export type StaticStadiumBatchPolicy = {
   bucket?: CensusBucket;
   shadows?: boolean;
   exclude?: ReadonlySet<THREE.Mesh>;
+  /** Untextured surfaces that differ only in roughness and metalness share a draw. */
+  mergeFinishes?: boolean;
 };
 
 export interface StaticStadiumState {
@@ -283,14 +286,29 @@ const MATERIAL_TEXTURE_KEYS = [
   "iridescenceThicknessMap",
 ] as const;
 
-function materialRenderKey(material: THREE.Material, includeVertexColors = true): string {
+/** Only an untextured standard material leaves its UVs free to select a finish. */
+function hasFreeFinish(material: THREE.Material): material is THREE.MeshStandardMaterial {
+  const value = material as THREE.Material & Record<string, unknown>;
+  return (
+    material.type === "MeshStandardMaterial" &&
+    MATERIAL_TEXTURE_KEYS.every((key) => key === "envMap" || !value[key])
+  );
+}
+
+function materialRenderKey(
+  material: THREE.Material,
+  includeVertexColors = true,
+  includeFinish = true,
+): string {
   const value = material as THREE.Material & Record<string, unknown>;
   return [
     material.type,
     ...MATERIAL_STATE_KEYS.filter((key) => includeVertexColors || key !== "vertexColors").map(
       (key) => `${key}:${valueRevision(value[key])}`,
     ),
-    ...MATERIAL_VALUE_KEYS.map((key) => `${key}:${valueRevision(value[key])}`),
+    ...MATERIAL_VALUE_KEYS.filter(
+      (key) => includeFinish || (key !== "roughness" && key !== "metalness"),
+    ).map((key) => `${key}:${valueRevision(value[key])}`),
     ...MATERIAL_TEXTURE_KEYS.map((key) => `${key}:${valueRevision(value[key])}`),
     Object.hasOwn(value, "onBeforeCompile"),
     Object.hasOwn(value, "customProgramCacheKey"),
@@ -716,7 +734,7 @@ function materialBatchKey(
 ): string {
   return [
     // Source colours are baked into the canonical vertex colour attribute.
-    materialRenderKey(material, false),
+    materialRenderKey(material, false, !(policy.mergeFinishes && hasFreeFinish(material))),
     policy.shadows !== false && mesh.castShadow,
     policy.shadows !== false && mesh.receiveShadow,
     mesh.layers.mask,
@@ -754,7 +772,11 @@ function stageGeometry(
   inverse: THREE.Matrix4,
   shadows: boolean,
 ): THREE.Mesh | null {
-  const baked = batch.meshes.map((mesh) => {
+  const finishes: SurfaceFinish[] = [];
+  const slots = batch.meshes.map((mesh) =>
+    finishSlot(finishes, mesh.material as THREE.MeshStandardMaterial),
+  );
+  const baked = batch.meshes.map((mesh, part) => {
     const geometry = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry.clone();
     geometry.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inverse, mesh.matrixWorld));
     for (const name of Object.keys(geometry.attributes))
@@ -770,6 +792,7 @@ function stageGeometry(
       colors[index * 3 + 2] = color.b * (vertexColors?.getZ(index) ?? 1);
     }
     geometry.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
+    if (finishes.length > 1) pointAtFinish(geometry, slots[part]!, finishes.length);
     return geometry;
   });
   const geometry = (() => {
@@ -783,6 +806,11 @@ function stageGeometry(
   const material = batch.material.clone() as THREE.MeshStandardMaterial;
   material.color?.set("white");
   material.vertexColors = true;
+  if (finishes.length > 1) {
+    const texture = applyFinishes(material, finishes);
+    // Every path that drops a generated mesh disposes its material.
+    material.addEventListener("dispose", () => texture.dispose());
+  }
   const mesh = new THREE.Mesh(geometry, material);
   mesh.userData["staticBatchGenerated"] = true;
   tagCensus(mesh, batch.bucket);

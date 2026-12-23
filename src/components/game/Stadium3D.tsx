@@ -338,7 +338,17 @@ function Stadium3DImpl({
       data-supporter-occupancy={supporters?.occupancy.toFixed(3)}
     >
       <GraphicsBoundary
-        fallback={(retry) => <MatchPitchFallback view={sim} paused={paused} onRetry={retry} />}
+        fallback={(retry) => (
+          <MatchPitchFallback
+            view={sim}
+            paused={paused}
+            onRetry={() => {
+              // The new canvas starts empty, so it needs its loading state again.
+              setDrawnBackend(null);
+              retry();
+            }}
+          />
+        )}
       >
         <Canvas
           key={backend}

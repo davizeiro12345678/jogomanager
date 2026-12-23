@@ -120,6 +120,7 @@ export function StaticBatch({
           ...(bucket ? { bucket } : {}),
           ...(shadows === undefined ? {} : { shadows }),
           exclude: dynamicSources.current,
+          mergeFinishes: true,
         });
         cleanup.current = next;
         pending.current = false;

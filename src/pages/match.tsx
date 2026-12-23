@@ -694,6 +694,7 @@ function LiveMatch({
           supporters={supporters}
           venueCapacity={isHome ? career.capacity : undefined}
           paused={!measurementActive}
+          showStartupOverlay
           measurementKey={measurementContextKey}
           onRenderedFrame={measurementActive ? onRenderedMatchFrame : undefined}
         />
