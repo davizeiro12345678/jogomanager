@@ -40,6 +40,16 @@ describe("independent same-runner ABBA protocol", () => {
     assert.equal(isolated.length, launches.length);
   });
 
+  it("measures both sides without V8's pretenuring guess", () => {
+    // One launcher serves base and head, so neither side can get other flags.
+    assert.match(harness, /const engineFlags = \["--no-allocation-site-pretenuring"\];/);
+    assert.match(
+      harness,
+      /execFileSync\(\s*process\.execPath,\s*\[\.\.\.process\.execArgv, \.\.\.engineFlags,/,
+    );
+    assert.match(harness, /measurement: \{\s*engineFlags,/);
+  });
+
   it("refuses a recording that does not contain the suite it executed", () => {
     assert.match(harness, /Object\.hasOwn\(code, `src\/game\/benchmarks\/\$\{file\}\.ts`\)/);
   });

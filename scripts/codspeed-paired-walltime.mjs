@@ -28,6 +28,12 @@ const minimumSamples = 250;
 const measurementTimeMs = 200;
 const warmupTimeMs = 50;
 const burnMs = 1_500;
+// V8 sometimes guesses that new objects will live long and allocates them in the
+// old generation. Whether it does so varies between identical processes, and it
+// moves `decodeReplay` between two patterns: a lower median with long pauses, or
+// a median about 20% higher with almost none. Without the guess the same code
+// repeats, and a really slower decoder is caught every time instead of half.
+const engineFlags = ["--no-allocation-site-pretenuring"];
 
 /** Equalise the CPU boost/thermal state every slot starts from. The first suite
  * of the first slot used to run on a cold, boosted CPU and always looked
@@ -105,7 +111,7 @@ if (process.argv[2] === "--code") {
 async function runIn(directory, mode, args, output) {
   execFileSync(
     process.execPath,
-    [...process.execArgv, import.meta.filename, mode, directory, ...args, output],
+    [...process.execArgv, ...engineFlags, import.meta.filename, mode, directory, ...args, output],
     { cwd: directory, stdio: "inherit" },
   );
   return JSON.parse(await readFile(output, "utf8"));
@@ -167,6 +173,7 @@ const report = {
     "Standalone Walltime, ABBA, one runner, same Node and shared node_modules, fresh process per suite, mirrored suite order, equalised burn and warm-up per slot",
   minimumSamples,
   measurement: {
+    engineFlags,
     timeMs: measurementTimeMs,
     warmupTimeMs,
     burnMs,

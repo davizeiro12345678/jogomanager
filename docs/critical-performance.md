@@ -41,6 +41,8 @@ O dono do projeto aprovou essa exceção em 2026-12-20. Evidência: em 58 execu�
 
 Cada lado é executado a partir da própria pasta. Antes, a base rodava na pasta do candidato e o atalho `@/` carregava 21 arquivos do candidato nas rodadas da base, o que escondia regressões neles. Comparações do grupo `match` anteriores a essa correção têm essa limitação.
 
+Os dois lados são medidos com `--no-allocation-site-pretenuring`. Sem essa opção, o V8 às vezes aloca os objetos novos direto na geração antiga, e a escolha muda entre processos idênticos: `decodeReplay` alterna entre uma mediana menor com pausas longas e uma mediana cerca de 20% maior quase sem pausas. Em `b5464f0c` e `e396bf33` a base caiu num padrão e o candidato no outro, e a comparação reprovou um leitor de replay igual ao da `main`. Em nove processos por caso no Node 24, a leitura realmente lenta de `5f070748` apareceu em 5 de 9 sem a opção e em 9 de 9 com ela. O dono do projeto aprovou essa mudança de medição em 2026-12-23. Nenhum limite mudou. Os tempos absolutos não são comparáveis aos de execuções anteriores a esta opção.
+
 ## Limites gráficos por perfil
 
 Os valores são definidos em `src/game/contracts/graphics-profile.ts` e continuam sendo requisitos de qualidade do perfil.
