@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { snapshotMatch, WorkerMatchView } from "./live-match";
 import { buildTeamSetup } from "./quickMatch";
@@ -67,6 +67,56 @@ describe("live visual-ball snapshots", () => {
       }
     },
   );
+
+  it("follows revision 10's ball into the net and only then cuts to the kickoff", () => {
+    const home = buildTeamSetup("fla");
+    const away = buildTeamSetup("pal");
+    const sim = new MatchSim(home, away, "visual-goal-net", {
+      rulesRevision: 2,
+      contactPhysicsRevision: 10,
+    });
+    const now = vi.spyOn(performance, "now");
+    try {
+      let clock = 1000;
+      now.mockImplementation(() => clock);
+      const view = new WorkerMatchView(home, away);
+      sim.players.forEach((player) => (player.z = player.z < 0 ? -30 : 30));
+      sim.ball = { x: 47, z: 1, vx: 26, vz: 0, height: 1, holder: null };
+      sim.lastTouch = "home";
+      let sequence = 0;
+      let deepest = 0;
+      let largestStep = 0;
+      let last = sim.ball.x;
+      for (let tick = 0; tick < 200 && sim.ball.holder === null; tick += 1) {
+        view.apply(snapshotMatch(sim, ++sequence, visualBallFromCanonical(sim.physicsBallState())));
+        for (const part of [0, 0.5, 1]) {
+          view.renderTick(clock + part * 100);
+          if (sequence > 1)
+            largestStep = Math.max(largestStep, Math.abs(view.visualBall!.x - last));
+          last = view.visualBall!.x;
+          deepest = Math.max(deepest, last);
+        }
+        clock += 100;
+        for (let i = 0; i < 3; i += 1) sim.step(1 / 30);
+      }
+      expect(sim.stats.home.goals).toBe(1);
+      expect(deepest).toBeGreaterThan(54.2);
+      // 26 m/s covers 1.3 m between half-interval frames; a snap would be metres.
+      expect(largestStep).toBeLessThan(1.5);
+      expect(sim.ball.holder).not.toBeNull();
+      const restart = snapshotMatch(
+        sim,
+        ++sequence,
+        visualBallFromCanonical(sim.physicsBallState()),
+      );
+      view.apply(restart);
+      view.renderTick(clock);
+      expect(view.visualBall!.x).toBeCloseTo(restart.visualBall!.x, 6);
+    } finally {
+      now.mockRestore();
+      sim.dispose();
+    }
+  });
 
   it("recognizes a halftime kickoff without a change in the score", () => {
     const { home, away, sim } = fixture();

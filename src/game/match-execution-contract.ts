@@ -1,6 +1,6 @@
 export const MATCH_EXECUTION_REVISION = 2 as const;
 export type MatchRulesRevision = 1 | 2;
-export type ContactPhysicsRevision = 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9;
+export type ContactPhysicsRevision = 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10;
 
 export function validMatchRulesRevision(value: unknown): value is MatchRulesRevision {
   return value === 1 || value === 2;
@@ -15,7 +15,8 @@ export function validContactPhysicsRevision(value: unknown): value is ContactPhy
     value === 6 ||
     value === 7 ||
     value === 8 ||
-    value === 9
+    value === 9 ||
+    value === 10
   );
 }
 

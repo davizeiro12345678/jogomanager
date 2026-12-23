@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { NetDynamics, rearNetImpact } from "./net-dynamics";
+import { goalFrameStrike, loggedFrameStrike, NetDynamics, rearNetImpact } from "./net-dynamics";
 import { BallResponse } from "./ball-response";
 
 describe("tied goal cloth", () => {
@@ -107,5 +107,38 @@ describe("football shell response", () => {
     expect(compressed.axial * compressed.radial ** 2).toBeCloseTo(1, 8);
     for (let i = 0; i < 120; i++) ball.step(1 / 60);
     expect(ball.compression).toBeLessThan(1e-6);
+  });
+});
+
+describe("goal frame strike", () => {
+  it("follows the match log once, and only at the end that was hit", () => {
+    const log = [
+      { type: "post", side: "home" },
+      { type: "shot", side: "away" },
+    ];
+    expect(loggedFrameStrike(log, 12, 10, 1)).toBe(log[0]);
+    expect(loggedFrameStrike(log, 12, 10, -1)).toBeUndefined();
+    expect(loggedFrameStrike(log, 12, 11, 1)).toBeUndefined();
+    expect(loggedFrameStrike(log, 12, 12, 1)).toBeUndefined();
+  });
+
+  const ball = { x: 52.3, z: 3.5, height: 1, vx: 26, vz: 0 };
+
+  it("shakes on a rebound off the post or the bar at either end", () => {
+    for (const side of [-1, 1]) {
+      const before = { ...ball, x: side * 52.1, vx: side * 26 };
+      const post = { ...before, x: side * 52.2, vx: side * -14, vz: -6 };
+      expect(goalFrameStrike(before, post, side, 52.5)).toBe(1);
+      const bar = { ...post, z: 0.4, height: 2.5, vx: side * 9, vz: 0 };
+      expect(goalFrameStrike(before, bar, side, 52.5)).toBeGreaterThan(0.5);
+      expect(goalFrameStrike(before, post, -side, 52.5)).toBe(0);
+    }
+  });
+
+  it("stays still for a near miss, a clean goal, a net catch and a tap-in", () => {
+    expect(goalFrameStrike(ball, { ...ball, x: 52.7, vx: 25.4 }, 1, 52.5)).toBe(0);
+    expect(goalFrameStrike(ball, { ...ball, x: 54.2, vx: -1.2 }, 1, 52.5)).toBe(0);
+    expect(goalFrameStrike({ ...ball, vx: 3 }, { ...ball, vx: 24 }, 1, 52.5)).toBe(0);
+    expect(goalFrameStrike(ball, { ...ball, z: 0, height: 0.5, vx: -9 }, 1, 52.5)).toBe(0);
   });
 });

@@ -5,7 +5,8 @@
  * ball authority call them with values they already own, so seeds, replays and
  * server re-simulation stay reproducible.
  */
-import type { WeatherKind } from "./sim-rules";
+import { highFidelitySubsteps } from "./physics-quality";
+import { FIELD_X, GOAL_H, GOAL_Z, type WeatherKind } from "./sim-rules";
 
 const clamp = (n: number, lo: number, hi: number) =>
   Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : lo;
@@ -528,4 +529,378 @@ export function parryReboundVector(input: ParryReboundInput): {
     vz: sideSign * Math.sin(angle) * speed,
     vy: 1.6 + bounceNoise * 1.9,
   };
+}
+
+/* ------------------------------------------------------------------------ *
+ * Revision 10: one flight, rolling, bounce and goal frame for both engines. *
+ * ------------------------------------------------------------------------ */
+
+const BALL_RADIUS = 0.12;
+/** Drawn posts and crossbar are 12 cm wide. */
+const GOAL_FRAME_RADIUS = 0.06;
+/** Law 10: the whole ball has to be over the line. */
+export const GOAL_PLANE_X = FIELD_X + BALL_RADIUS;
+/** Keepers meet shots in front of the line, so a parried ball stays in play. */
+export const SAVE_PLANE_X = 50.9;
+/** Seconds the ball stays live in the net before the restart. */
+export const GOAL_FLOW_SECONDS = 3;
+
+const GRAVITY = 9.81;
+const FRAME_CONTACT_RADIUS = BALL_RADIUS + GOAL_FRAME_RADIUS;
+/** Match wind is a 0-2.2 strength; this turns it into metres per second. */
+const WIND_SPEED = 4.5;
+const LINEAR_DRAG = 0.16;
+const QUADRATIC_DRAG = 0.0055;
+const ROLLING_STOP = 0.35;
+/** Spin left after the ball strikes a post or the bar. */
+const FRAME_SPIN_KEPT = 0.3;
+const TURF: Readonly<Record<WeatherKind, { roll: number; bounce: number; grip: number }>> = {
+  clear: { roll: 1, bounce: 0.6, grip: 0.38 },
+  rain: { roll: 0.7, bounce: 0.52, grip: 0.24 },
+  heat: { roll: 1.3, bounce: 0.64, grip: 0.44 },
+};
+
+export interface BallFlight {
+  x: number;
+  z: number;
+  height: number;
+  vx: number;
+  vy: number;
+  vz: number;
+  spin: number;
+}
+
+export interface BallPoint {
+  x: number;
+  z: number;
+  height: number;
+}
+
+/** Air drag, wind and curve. `out` is reused because this runs every substep. */
+function ballAirAcceleration(
+  vx: number,
+  vy: number,
+  vz: number,
+  spin: number,
+  windX: number,
+  windZ: number,
+  out: { x: number; y: number; z: number },
+): void {
+  // Drag acts on the speed through the air, so the same term carries the wind.
+  const rx = vx - windX * WIND_SPEED;
+  const rz = vz - windZ * WIND_SPEED;
+  const drag = LINEAR_DRAG + QUADRATIC_DRAG * Math.sqrt(rx * rx + vy * vy + rz * rz);
+  out.x = -drag * rx;
+  out.y = -drag * vy;
+  out.z = -drag * rz;
+  const planar = Math.sqrt(vx * vx + vz * vz);
+  if (spin === 0 || planar <= 0.01) return;
+  const curve = (spin * Math.min(1.4, planar / 25)) / planar;
+  out.x -= vz * curve;
+  out.z += vx * curve;
+}
+
+function ballSpinDecay(dt: number): number {
+  return Math.exp(-0.4 * dt);
+}
+
+function ballRollsOnTurf(height: number, vy: number): boolean {
+  return height <= BALL_RADIUS + 0.006 && Math.abs(vy) < 0.5;
+}
+
+/** Rolling loses speed at a steady rate, so the ball really comes to rest. */
+function rollingSpeedAfter(speed: number, weather: WeatherKind, dt: number): number {
+  const next =
+    speed - (TURF[weather].roll + LINEAR_DRAG * speed + QUADRATIC_DRAG * speed * speed) * dt;
+  return next < ROLLING_STOP ? 0 : next;
+}
+
+/** Turf grips the contact patch: it brakes the slide and lets side spin bite. */
+function turfBounceWithSpin(
+  vx: number,
+  vz: number,
+  vy: number,
+  spin: number,
+  weather: WeatherKind,
+): { vx: number; vz: number; vy: number; spin: number } {
+  if (vy >= -0.6) return { vx, vz, vy: 0, spin };
+  const turf = TURF[weather];
+  const planar = Math.sqrt(vx * vx + vz * vz);
+  const side = planar > 0.01 ? (0.27 * spin) / planar : 0;
+  // Small hops press the turf lightly, so each one brakes less than the first.
+  const grip = turf.grip * Math.min(1, -vy / 6);
+  return {
+    vx: vx - (vx + vz * side) * grip,
+    vz: vz - (vz - vx * side) * grip,
+    vy: -vy * turf.bounce,
+    spin: spin * 0.6,
+  };
+}
+
+export interface GoalFrameContact extends BallPoint {
+  part: "post" | "bar";
+}
+
+interface FrameHit {
+  fraction: number;
+  part: "post" | "bar";
+  nx: number;
+  ny: number;
+  nz: number;
+}
+
+/** Earliest time a point moving p -> p + d comes within `radius` of the origin. */
+function sweptCircle(p: number, q: number, dp: number, dq: number, radius: number): number | null {
+  const a = dp * dp + dq * dq;
+  const b = p * dp + q * dq;
+  // Moving away, or not moving: nothing left to hit.
+  if (a < 1e-12 || b >= 0) return null;
+  const c = p * p + q * q - radius * radius;
+  if (c <= 0) return 0;
+  const discriminant = b * b - a * c;
+  if (discriminant < 0) return null;
+  const t = (-b - Math.sqrt(discriminant)) / a;
+  return t <= 1 ? t : null;
+}
+
+/** First contact of a straight ball segment with either goal's posts or bar. */
+export function sweptGoalFrameContact(
+  ax: number,
+  ay: number,
+  az: number,
+  bx: number,
+  by: number,
+  bz: number,
+): FrameHit | null {
+  const near = FIELD_X - 0.3;
+  if (Math.abs(ax) < near && Math.abs(bx) < near) return null;
+  const lineX = bx < 0 ? -FIELD_X : FIELD_X;
+  const dx = bx - ax;
+  const dy = by - ay;
+  const dz = bz - az;
+  let best: FrameHit | null = null;
+  for (const postZ of [-GOAL_Z, GOAL_Z]) {
+    const t = sweptCircle(ax - lineX, az - postZ, dx, dz, FRAME_CONTACT_RADIUS);
+    if (t === null || (best && t >= best.fraction)) continue;
+    if (ay + dy * t > GOAL_H + GOAL_FRAME_RADIUS) continue;
+    best = {
+      fraction: t,
+      part: "post",
+      nx: (ax + dx * t - lineX) / FRAME_CONTACT_RADIUS,
+      ny: 0,
+      nz: (az + dz * t - postZ) / FRAME_CONTACT_RADIUS,
+    };
+  }
+  const t = sweptCircle(ax - lineX, ay - GOAL_H, dx, dy, FRAME_CONTACT_RADIUS);
+  if (t !== null && (!best || t < best.fraction) && Math.abs(az + dz * t) <= GOAL_Z)
+    best = {
+      fraction: t,
+      part: "bar",
+      nx: (ax + dx * t - lineX) / FRAME_CONTACT_RADIUS,
+      ny: (ay + dy * t - GOAL_H) / FRAME_CONTACT_RADIUS,
+      nz: 0,
+    };
+  return best;
+}
+
+const airAcceleration = { x: 0, y: 0, z: 0 };
+
+/**
+ * Advance a free ball in place and return the first post or crossbar it hit.
+ * Both engines call this, so the server and the browser agree on every bounce.
+ */
+export function advanceFreeBall(
+  ball: BallFlight,
+  dt: number,
+  weather: WeatherKind,
+  windX: number,
+  windZ: number,
+): GoalFrameContact | null {
+  const steps = highFidelitySubsteps(dt);
+  const h = dt / steps;
+  const spinKept = ballSpinDecay(h);
+  let contact: GoalFrameContact | null = null;
+  for (let step = 0; step < steps; step += 1) {
+    applyBallForces(ball, h, weather, windX, windZ);
+    ball.spin *= spinKept;
+    const nx = ball.x + ball.vx * h;
+    const ny = ball.height + ball.vy * h;
+    const nz = ball.z + ball.vz * h;
+    const hit = sweptGoalFrameContact(ball.x, ball.height, ball.z, nx, ny, nz);
+    if (hit) {
+      ball.x += (nx - ball.x) * hit.fraction;
+      ball.height += (ny - ball.height) * hit.fraction;
+      ball.z += (nz - ball.z) * hit.fraction;
+      const push = 1.6 * (ball.vx * hit.nx + ball.vy * hit.ny + ball.vz * hit.nz);
+      ball.vx -= push * hit.nx;
+      ball.vy -= push * hit.ny;
+      ball.vz -= push * hit.nz;
+      ball.spin *= FRAME_SPIN_KEPT;
+      contact ??= { part: hit.part, x: ball.x, z: ball.z, height: ball.height };
+    } else {
+      ball.x = nx;
+      ball.height = ny;
+      ball.z = nz;
+    }
+    if (ball.height > BALL_RADIUS) continue;
+    ball.height = BALL_RADIUS;
+    if (ball.vy < 0) {
+      const bounced = turfBounceWithSpin(ball.vx, ball.vz, ball.vy, ball.spin, weather);
+      ball.vx = bounced.vx;
+      ball.vy = bounced.vy;
+      ball.vz = bounced.vz;
+      ball.spin = bounced.spin;
+    }
+  }
+  return contact;
+}
+
+/** Rolling on turf, or gravity and air, for one substep. Gravity is included. */
+function applyBallForces(
+  ball: { height: number; vx: number; vy: number; vz: number; spin: number },
+  h: number,
+  weather: WeatherKind,
+  windX: number,
+  windZ: number,
+): void {
+  if (ballRollsOnTurf(ball.height, ball.vy)) {
+    const speed = Math.sqrt(ball.vx * ball.vx + ball.vz * ball.vz);
+    const kept = speed > 0 ? rollingSpeedAfter(speed, weather, h) / speed : 0;
+    ball.vx *= kept;
+    ball.vz *= kept;
+    ball.vy = 0;
+    return;
+  }
+  ballAirAcceleration(ball.vx, ball.vy, ball.vz, ball.spin, windX, windZ, airAcceleration);
+  ball.vx += airAcceleration.x * h;
+  ball.vy += (airAcceleration.y - GRAVITY) * h;
+  ball.vz += airAcceleration.z * h;
+}
+
+/** Where a free ball went fully over the line between the posts, if it did. */
+export function goalMouthCrossing(
+  previous: BallPoint,
+  ball: BallPoint,
+): { end: 1 | -1; z: number; height: number } | null {
+  const end = ball.x < 0 ? -1 : 1;
+  if (ball.x * end < GOAL_PLANE_X || previous.x * end >= GOAL_PLANE_X) return null;
+  const fraction = (end * GOAL_PLANE_X - previous.x) / (ball.x - previous.x);
+  const z = previous.z + (ball.z - previous.z) * fraction;
+  const height = previous.height + (ball.height - previous.height) * fraction;
+  return Math.abs(z) < GOAL_Z && height < GOAL_H ? { end, z, height } : null;
+}
+
+/** Contact point on the keeper's plane, or null while the ball is short of it. */
+export function savePlaneContact(
+  previous: BallPoint,
+  ball: BallPoint,
+  dir: number,
+): BallPoint | null {
+  if (ball.x * dir < SAVE_PLANE_X) return null;
+  // A shot struck from beyond the plane is met where it started.
+  if (previous.x * dir >= SAVE_PLANE_X) return { ...previous };
+  const fraction = (dir * SAVE_PLANE_X - previous.x) / (ball.x - previous.x);
+  return {
+    x: dir * SAVE_PLANE_X,
+    z: previous.z + (ball.z - previous.z) * fraction,
+    height: previous.height + (ball.height - previous.height) * fraction,
+  };
+}
+
+/** Keep a scored ball inside the net: it is caught at the back and drops. */
+export function confineBallToNet(ball: BallFlight, end: number): void {
+  const back = FIELD_X + 1.76;
+  if (ball.x * end > back) {
+    ball.x = end * back;
+    if (ball.vx * end > 0) {
+      ball.vx *= -0.05;
+      ball.vz *= 0.35;
+      ball.vy *= 0.5;
+    }
+  } else if (ball.x * end < GOAL_PLANE_X) {
+    ball.x = end * GOAL_PLANE_X;
+    if (ball.vx * end < 0) ball.vx = 0;
+  }
+  if (Math.abs(ball.z) > 3.56) {
+    ball.z = Math.sign(ball.z) * 3.56;
+    ball.vz *= -0.12;
+  }
+  if (ball.height > 2.34) {
+    ball.height = 2.34;
+    if (ball.vy > 0) ball.vy *= -0.1;
+  }
+}
+
+/**
+ * Aim a strike so that curve, drag and wind carry it to the chosen point on
+ * the goal line. Null means it cannot get there; keep the original launch.
+ */
+export function planShotLaunch(
+  ball: BallFlight,
+  target: BallPoint,
+  windX: number,
+  windZ: number,
+): { vx: number; vy: number; vz: number } | null {
+  const dx = target.x - ball.x;
+  if (Math.abs(dx) < 0.6) return null;
+  const dir = Math.sign(dx);
+  const power = Math.sqrt(ball.vx * ball.vx + ball.vz * ball.vz);
+  const h = 1 / 150;
+  const spinKept = ballSpinDecay(h);
+  let aimZ = target.z;
+  let launchVy = ball.vy;
+  for (let pass = 0; pass < 4; pass += 1) {
+    const distance = Math.sqrt(dx * dx + (aimZ - ball.z) ** 2);
+    const vx = (dx / distance) * power;
+    const vz = ((aimZ - ball.z) / distance) * power;
+    const flight = { ...ball, vx, vy: launchVy, vz };
+    let time = 0;
+    let before: BallPoint = ball;
+    while ((target.x - flight.x) * dir > 0) {
+      if (time > 5 || flight.vx * dir < 1) return null;
+      before = { x: flight.x, z: flight.z, height: flight.height };
+      ballAirAcceleration(
+        flight.vx,
+        flight.vy,
+        flight.vz,
+        flight.spin,
+        windX,
+        windZ,
+        airAcceleration,
+      );
+      flight.vx += airAcceleration.x * h;
+      flight.vy += (airAcceleration.y - GRAVITY) * h;
+      flight.vz += airAcceleration.z * h;
+      flight.spin *= spinKept;
+      flight.x += flight.vx * h;
+      flight.z += flight.vz * h;
+      flight.height += flight.vy * h;
+      time += h;
+    }
+    const fraction = (target.x - before.x) / (flight.x - before.x);
+    const missZ = target.z - (before.z + (flight.z - before.z) * fraction);
+    const missHeight = target.height - (before.height + (flight.height - before.height) * fraction);
+    if (Math.abs(missZ) < 0.02 && Math.abs(missHeight) < 0.02) return { vx, vy: launchVy, vz };
+    if (pass === 3) return Math.abs(missZ) < 0.5 ? { vx, vy: launchVy, vz } : null;
+    aimZ += missZ;
+    launchVy = clamp(launchVy + missHeight / time, -2, 24);
+  }
+  return null;
+}
+
+/** Strike a ground pass so it still has pace when it reaches the receiver. */
+export function planGroundPassLaunch(
+  distance: number,
+  weather: WeatherKind,
+): { power: number; flight: number; reachable: boolean } {
+  const steps = Math.max(1, Math.round(clamp(distance, 0, 60) / 0.25));
+  let speed = 10 + 0.15 * clamp(distance, 0, 60);
+  let flight = 0;
+  for (let step = 0; step < steps; step += 1) {
+    const brake = TURF[weather].roll + LINEAR_DRAG * speed + QUADRATIC_DRAG * speed * speed;
+    const earlier = Math.sqrt(speed * speed + 2 * brake * 0.25);
+    flight += 0.5 / (speed + earlier);
+    speed = earlier;
+  }
+  return { power: Math.min(29, speed), flight, reachable: speed <= 29 };
 }

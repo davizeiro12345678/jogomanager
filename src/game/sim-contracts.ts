@@ -1,7 +1,7 @@
 /** Match runtime contracts. Rendering and replays can import these without
  * pulling the full deterministic MatchSim state machine into their bundle. */
 import type { PlayerAction } from "./animation";
-import type { Player, Tactics } from "./types";
+import type { MatchEventLog, Player, Tactics } from "./types";
 import type { VersionedVisualData } from "./visual-context";
 import type { VisualBallState } from "./visual-ball";
 import type { WindVector } from "./ball-climate";
@@ -196,6 +196,9 @@ export interface SimView {
   visualBall?: VisualBallState | undefined;
   /** Presentation-only counter over staged dead-ball cuts in live views. */
   restartCameraCut?: number;
+  /** Live views carry the match log; recorded replays do not. */
+  eventSeq?: number;
+  events?: MatchEventLog[];
   possession: Side;
   stats: Record<Side, MatchStats>;
   home: TeamSetup;
@@ -212,11 +215,20 @@ export interface SimView {
   generateVisualContext?(): VersionedVisualData;
 }
 
+/** The seconds between a goal and the kickoff it earns. */
+export interface GoalFlow {
+  scorer: Side;
+  end: 1 | -1;
+  remaining: number;
+}
+
 export interface MatchCheckpoint {
   version: 1 | 2;
   execution?: MatchExecutionContract;
   /** Present only for the explicitly selected second rules revision. */
   rulesState?: MatchRulesStateV2 | undefined;
+  /** Present only while a scored ball is still live in the net. */
+  goalFlow?: GoalFlow | undefined;
   seed: string;
   rng: number;
   state: Record<string, unknown>;

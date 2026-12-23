@@ -148,3 +148,34 @@ it.each(["baixa", "media"] as const)(
     }
   },
 );
+
+it("moves the net once when a live ball is caught, and never before it arrives", () => {
+  for (const side of [-1, 1]) {
+    const sim = {
+      stats: { home: { goals: 0 }, away: { goals: 0 } },
+      wind: { x: 0, z: 0, strength01: 0 },
+      ball: { x: side * 50, z: 1, height: 1.2, vx: side * 24, vz: 0 },
+    } as unknown as SimView;
+    const surface = createGoalNetSurface(side, "media", sim);
+    try {
+      const back = surface.panels.find((panel) => panel.face === "back")!;
+      const impact = vi.spyOn(back.wave, "impact");
+      // The score and the stopped velocity arrive while the drawn ball still travels.
+      const path = [50.8, 51.6, 52.4, 53.2, 53.7, 54.1, 54.18, 54.16, 54.1, 54.05];
+      path.forEach((x, frame) => {
+        sim.ball.x = side * x;
+        if (frame === 3) (side > 0 ? sim.stats.home : sim.stats.away).goals++;
+        if (frame === 4) sim.ball.vx = side * -1.2;
+        surface.update(sim, 1 / 30, frame / 30);
+        if (x < 54) expect(impact).not.toHaveBeenCalled();
+      });
+      expect(impact).toHaveBeenCalledTimes(1);
+      const [u, v, speed] = impact.mock.calls[0]!;
+      expect(u).toBeCloseTo(0.5 - side / 7.32, 6);
+      expect(v).toBeCloseTo(1 - 1.2 / 2.44, 6);
+      expect(speed).toBeCloseTo(24, 6);
+    } finally {
+      surface.dispose();
+    }
+  }
+});

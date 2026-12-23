@@ -31,7 +31,9 @@ export async function recoverMatch(
     }
     if (checkpoint.physics) {
       const { createRapierBallAuthority } = await import("./rapier-ball-authority");
-      const authority = await createRapierBallAuthority();
+      const authority = await createRapierBallAuthority({
+        contactPhysicsRevision: sim.contactPhysicsRevision,
+      });
       try {
         sim.restoreCheckpoint(checkpoint, authority);
       } catch (error) {

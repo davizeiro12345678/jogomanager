@@ -317,10 +317,17 @@ export function moveOffBall(sim: MatchSim, dt: number) {
       // A leitura do chute começa na batida, não apenas quando a bola cruza a
       // linha. O goleiro fecha o alvo previsto sem teletransportar ou conhecer
       // o resultado sorteado da finalização.
-      const incoming = sim.pendingShot?.side !== p.side ? sim.pendingShot : null;
+      const shot = sim.pendingShot;
+      const incoming = shot && shot.side !== p.side && !shot.loose ? shot : null;
       if (incoming) {
         const reaction = 0.32 + p.defending / 220;
-        tz += (Math.max(-GOAL_Z + 0.35, Math.min(GOAL_Z - 0.35, incoming.targetZ)) - tz) * reaction;
+        // Beaten from the spot: he commits to his dive instead of reading the ball.
+        const beaten = incoming.penalty && incoming.outcome === "goal";
+        const dive = p.action === "diveRight" ? 1 : p.action === "diveLeft" ? -1 : 0;
+        if (beaten) tz = dive * GOAL_Z * 0.58;
+        else
+          tz +=
+            (Math.max(-GOAL_Z + 0.35, Math.min(GOAL_Z - 0.35, incoming.targetZ)) - tz) * reaction;
         tx += dir * Math.min(1.4, ballDist * 0.04);
         sprint = 1.18;
       }

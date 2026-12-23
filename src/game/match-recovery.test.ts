@@ -133,6 +133,10 @@ it.each([
   [5, true],
   [6, false],
   [6, true],
+  [9, false],
+  [9, true],
+  [10, false],
+  [10, true],
 ] as const)(
   "restores the revision %s execution contract and complete checkpoint (Rapier=%s)",
   async (revision, rapier) => {
@@ -143,7 +147,10 @@ it.each([
     });
     let restored: MatchSim | undefined;
     try {
-      if (rapier) sim.setBallPhysicsAuthority(await createRapierBallAuthority());
+      if (rapier)
+        sim.setBallPhysicsAuthority(
+          await createRapierBallAuthority({ contactPhysicsRevision: revision }),
+        );
       for (let i = 0; i < 240; i++) sim.step(1 / 30, 6);
       const checkpoint = sim.checkpoint();
       const ticks: Array<[number, number]> = [];

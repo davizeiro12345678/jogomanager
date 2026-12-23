@@ -5,6 +5,11 @@
  */
 import type { MatchSim } from "./sim";
 import {
+  type BallPoint,
+  GOAL_PLANE_X,
+  type GoalFrameContact,
+  goalMouthCrossing,
+  savePlaneContact,
   type ShotTechnique,
   blockRestitution,
   fatigueStrikeFactor,
@@ -39,11 +44,14 @@ import {
   xgForShot,
 } from "./sim-rules";
 
+type PendingShot = NonNullable<MatchSim["pendingShot"]>;
+
 /**
  * Primeiro toque. Bola forte ou alta pode escapar do controle e sobrar viva —
  * o jogador toca nela em vez de a bola simplesmente colar no pé.
  */
 export function controlBall(sim: MatchSim, p: SimPlayer, ballSpeed: number, h: number) {
+  if (sim.solidGoals && keeperMeetsShot(sim, p, h)) return;
   const isReceiver = sim.pass?.to === p.id;
   // corte no caminho: adversário que chega no passe soma interceptação
   if (sim.pass && !isReceiver && p.side !== sim.pass.side) {
@@ -61,6 +69,7 @@ export function controlBall(sim: MatchSim, p: SimPlayer, ballSpeed: number, h: n
         (p.x - sim.pass.fromX) * sim.pass.dir > 1 &&
         isOffside(p.x, defensiveLineX(sim.players, p.side), sim.pass.dir);
   if (offside) {
+    sim.finishShot("claimed");
     p.offsides++;
     sim.stats[p.side].offsides++;
     sim.pass = null;
@@ -96,6 +105,7 @@ export function controlBall(sim: MatchSim, p: SimPlayer, ballSpeed: number, h: n
   sim.ballSpin = 0;
 
   if (ok) {
+    sim.finishShot("claimed");
     sim.noteOffsideControl(p);
     sim.ball.holder = p.id;
     sim.possession = p.side;
@@ -110,6 +120,7 @@ export function controlBall(sim: MatchSim, p: SimPlayer, ballSpeed: number, h: n
 
   // A failed touch leaves the ball in play for another player to recover.
   sim.noteOffsideDeflection(p);
+  if (sim.solidGoals) loosenShot(sim);
   if ((sim.contactPhysicsRevision ?? 0) >= 8) {
     const rebound = missedCushionResponse(
       {
@@ -159,7 +170,7 @@ export function tryBlock(
   const speed = Math.hypot(sim.ball.vx, sim.ball.vz);
   if (speed < 8 || (sim.contactPhysicsRevision === null && sim.ball.height > 1.9)) return false;
   const attacking = sim.pendingShot?.side ?? (sim.pass ? sim.lastTouch : null);
-  if (!attacking) return false;
+  if (!attacking || sim.pendingShot?.loose) return false;
 
   const revision = sim.contactPhysicsRevision;
   if (revision !== null && revision >= 5 && previous) {
@@ -172,7 +183,8 @@ export function tryBlock(
     }
     if (revision >= 8) {
       const direction = sim.pendingShot ? sim.attackDir(attacking) : Math.sign(sim.ball.x);
-      const plane = direction * (FIELD_X - (sim.pendingShot ? 1.6 : 0.5));
+      const plane =
+        direction * (revision >= 10 ? GOAL_PLANE_X : FIELD_X - (sim.pendingShot ? 1.6 : 0.5));
       if (direction && sim.ball.x * direction >= plane * direction) {
         if (previous.x * direction >= plane * direction) return false;
         const endLineFraction = (plane - previous.x) / (sim.ball.x - previous.x);
@@ -262,7 +274,9 @@ function applyBlock(
   sim.noteOffsideDeflection(p);
   sim.lastTouch = p.side;
   const wasShot = !!sim.pendingShot;
-  sim.pendingShot = null;
+  // A deflected strike can still end in the net, the post or out of play.
+  if (sim.solidGoals) loosenShot(sim);
+  else sim.pendingShot = null;
   sim.pass = null;
   // Impart the rebound at contact before handing it back to ball authority.
   if ((sim.contactPhysicsRevision ?? 0) >= 8) {
@@ -355,86 +369,7 @@ export function resolveShot(
 
   // defesa do goleiro
   if (s.outcome === "saved" && gk) {
-    const dive = crossingZ - gk.z;
-    const highCenter = (sim.contactPhysicsRevision ?? 0) >= 9 && crossingHeight >= 1.55;
-    sim.trigger(
-      gk,
-      Math.abs(dive) < 1.2
-        ? sim.rnd() < (highCenter ? 0.7 : 0.5)
-          ? highCenter
-            ? "saveHigh"
-            : "catch"
-          : "save"
-        : dive > 0
-          ? "diveRight"
-          : "diveLeft",
-      1.1,
-    );
-    gk.saves++;
-    sim.noteOffsideDeflection(gk);
-    sim.stats[s.side].onTarget++;
-    sim.recordShot({
-      x: s.fromX,
-      z: s.fromZ,
-      side: s.side,
-      result: "saved",
-      minute: sim.minute(),
-      name: shooter?.name ?? "",
-      xg: s.xg,
-      bigChance: s.bigChance,
-      bodyPart: s.bodyPart,
-    });
-    sim.pushEvent({
-      minute: sim.minute(),
-      type: "save",
-      side: s.side,
-      text: `${gk.name} faz a defesa em chute de ${shooter?.name ?? "o atacante"}.`,
-    });
-    sim.pendingShot = null;
-    // metade das defesas dá rebote; a outra o goleiro segura
-    if (sim.rnd() < 0.45) {
-      // Historical replays preserve the old keeper positioning. The revised
-      // model keeps the actual dive location: a save cannot teleport a keeper.
-      if (sim.contactPhysicsRevision === null) {
-        gk.x = sim.ball.x - dir * 0.4;
-        gk.z = sim.ball.z * 0.6;
-      }
-      if ((sim.contactPhysicsRevision ?? 0) >= 9) {
-        const parry = parryReboundVector({
-          crossingZ,
-          gkZ: gk.z,
-          attackDir: dir > 0 ? 1 : -1,
-          shotSpeed: Math.hypot(sim.ball.vx, sim.ball.vz),
-          gkDefending: gk.defending,
-          gkPhysical: gk.physical,
-          angleNoise: sim.rnd() - 0.5,
-          speedNoise: sim.rnd(),
-          bounceNoise: sim.rnd(),
-        });
-        sim.ball.holder = null;
-        sim.ball.vx = parry.vx;
-        sim.ball.vz = parry.vz;
-        sim.ballVy = parry.vy;
-        sim.lastTouch = gk.side;
-        sim.looseTime = 0;
-        sim.synchronizeBallPhysics();
-      } else {
-        const ang = Math.atan2(sim.ball.z, -dir) + (sim.rnd() - 0.5) * 1.2;
-        const back = parryReboundSpeed(
-          6 + sim.rnd() * 7,
-          Math.hypot(sim.ball.vx, sim.ball.vz),
-          gk.physical,
-        );
-        sim.ball.holder = null;
-        sim.ball.vx = -dir * Math.abs(Math.cos(ang) * back);
-        sim.ball.vz = Math.sin(ang) * back;
-        sim.ballVy = 1.8 + sim.rnd() * 2;
-        sim.lastTouch = gk.side;
-        sim.looseTime = 0;
-      }
-    } else {
-      sim.scheduleRestart(gk.side, "keeperControl");
-    }
+    makeSave(sim, s, gk, shooter, crossingZ, crossingHeight, dir);
     return true;
   }
 
@@ -454,6 +389,237 @@ export function resolveShot(
 
   // fora: checa a trave; senão a bola segue viva até a linha de fundo/lateral
   return sim.woodworkOrRelease(s, shooter, crossingZ, crossingHeight, dir);
+}
+
+/** The keeper reached the ball: animate, count it, then hold or parry. */
+function makeSave(
+  sim: MatchSim,
+  s: PendingShot,
+  gk: SimPlayer,
+  shooter: SimPlayer | null,
+  crossingZ: number,
+  crossingHeight: number,
+  dir: number,
+) {
+  const dive = crossingZ - gk.z;
+  const highCenter = (sim.contactPhysicsRevision ?? 0) >= 9 && crossingHeight >= 1.55;
+  sim.trigger(
+    gk,
+    Math.abs(dive) < 1.2
+      ? sim.rnd() < (highCenter ? 0.7 : 0.5)
+        ? highCenter
+          ? "saveHigh"
+          : "catch"
+        : "save"
+      : dive > 0
+        ? "diveRight"
+        : "diveLeft",
+    1.1,
+  );
+  sim.noteOffsideDeflection(gk);
+  countSave(sim, s, gk, shooter);
+  // metade das defesas dá rebote; a outra o goleiro segura
+  if (sim.rnd() < 0.45) {
+    // Historical replays preserve the old keeper positioning. The revised
+    // model keeps the actual dive location: a save cannot teleport a keeper.
+    if (sim.contactPhysicsRevision === null) {
+      gk.x = sim.ball.x - dir * 0.4;
+      gk.z = sim.ball.z * 0.6;
+    }
+    if ((sim.contactPhysicsRevision ?? 0) >= 9) {
+      const parry = parryReboundVector({
+        crossingZ,
+        gkZ: gk.z,
+        attackDir: dir > 0 ? 1 : -1,
+        shotSpeed: Math.hypot(sim.ball.vx, sim.ball.vz),
+        gkDefending: gk.defending,
+        gkPhysical: gk.physical,
+        angleNoise: sim.rnd() - 0.5,
+        speedNoise: sim.rnd(),
+        bounceNoise: sim.rnd(),
+      });
+      sim.ball.holder = null;
+      sim.ball.vx = parry.vx;
+      sim.ball.vz = parry.vz;
+      sim.ballVy = parry.vy;
+      sim.lastTouch = gk.side;
+      sim.looseTime = 0;
+      sim.synchronizeBallPhysics();
+    } else {
+      const ang = Math.atan2(sim.ball.z, -dir) + (sim.rnd() - 0.5) * 1.2;
+      const back = parryReboundSpeed(
+        6 + sim.rnd() * 7,
+        Math.hypot(sim.ball.vx, sim.ball.vz),
+        gk.physical,
+      );
+      sim.ball.holder = null;
+      sim.ball.vx = -dir * Math.abs(Math.cos(ang) * back);
+      sim.ball.vz = Math.sin(ang) * back;
+      sim.ballVy = 1.8 + sim.rnd() * 2;
+      sim.lastTouch = gk.side;
+      sim.looseTime = 0;
+    }
+  } else {
+    sim.scheduleRestart(gk.side, "keeperControl");
+  }
+}
+
+function countSave(sim: MatchSim, s: PendingShot, gk: SimPlayer, shooter: SimPlayer | null) {
+  gk.saves++;
+  if (s.penalty && shooter) shooter.pensMissed++;
+  sim.stats[s.side].onTarget++;
+  recordOutcome(sim, s, "saved", shooter);
+  sim.pushEvent({
+    minute: sim.minute(),
+    type: "save",
+    side: s.side,
+    text: `${gk.name} faz a defesa em chute de ${shooter?.name ?? "o atacante"}.`,
+  });
+  sim.pendingShot = null;
+}
+
+function recordOutcome(
+  sim: MatchSim,
+  s: PendingShot,
+  result: "saved" | "off",
+  shooter: SimPlayer | null,
+) {
+  sim.recordShot({
+    x: s.fromX,
+    z: s.fromZ,
+    side: s.side,
+    result,
+    minute: sim.minute(),
+    name: shooter?.name ?? "",
+    xg: s.xg,
+    bigChance: s.bigChance,
+    bodyPart: s.bodyPart,
+  });
+}
+
+/** How a revision 10 shot can end without a goal or a save. */
+export type ShotEnding = "off" | "claimed";
+
+/**
+ * Revision 10 books a shot when it ends, not when it is struck, so each one
+ * has exactly one entry and is never announced wide before it goes wide.
+ */
+export function finishShot(sim: MatchSim, ending: ShotEnding) {
+  const s = sim.pendingShot;
+  if (!s || !sim.solidGoals) return;
+  const shooter = findAthlete(sim, s.shooter);
+  sim.pendingShot = null;
+  if (s.penalty && shooter) shooter.pensMissed++;
+  recordOutcome(sim, s, "off", shooter);
+  // A block or the woodwork already told its own story.
+  if (ending !== "off" || s.loose) return;
+  const name = shooter?.name ?? "O atacante";
+  sim.pushEvent({
+    minute: sim.minute(),
+    type: s.penalty ? "penalty" : "shot",
+    side: s.side,
+    text: s.penalty
+      ? `${name} isola o pênalti!`
+      : `${name} ${s.bodyPart === "head" ? "cabeceia" : "finaliza"} para fora.`,
+  });
+}
+
+/** Once deflected, a shot follows the ball instead of its planned outcome. */
+function loosenShot(sim: MatchSim) {
+  if (!sim.pendingShot) return;
+  sim.pendingShot.loose = true;
+  sim.pendingShot.outcome = "off";
+}
+
+/** The striker may have been replaced while the ball was in the air. */
+function findAthlete(sim: MatchSim, id: string | undefined): SimPlayer | null {
+  return sim.players.find((p) => p.id === id) ?? sim.subsOut.find((p) => p.id === id) ?? null;
+}
+
+/** A shot that reaches the keeper's body is a save, never an outfield trap. */
+function keeperMeetsShot(sim: MatchSim, player: SimPlayer, height: number): boolean {
+  const s = sim.pendingShot;
+  if (!s || s.outcome === "off" || player.side === s.side) return false;
+  if (sim.goalkeeper(player.side) !== player) return false;
+  const shooter = findAthlete(sim, s.shooter);
+  makeSave(sim, s, player, shooter, sim.ball.z, height, sim.attackDir(s.side));
+  return true;
+}
+
+/**
+ * Revision 10 goal mouth: the keeper meets the ball in front of the line, the
+ * frame is a physical contact, and any ball fully over the line is a goal.
+ */
+export function resolveGoalMouth(
+  sim: MatchSim,
+  previous: BallPoint,
+  contact: GoalFrameContact | null,
+): boolean {
+  const shot = sim.pendingShot;
+  const shooter = findAthlete(sim, shot?.shooter);
+  if (shot && shot.outcome === "saved") {
+    const dir = sim.attackDir(shot.side);
+    const meet = savePlaneContact(previous, contact ?? sim.ball, dir);
+    if (meet) {
+      const gk = sim.goalkeeper(shot.side === "home" ? "away" : "home");
+      if (
+        gk &&
+        goalkeeperCanReach(gk.x, gk.z, meet.x, meet.z, meet.height, gk.defending, gk.stamina)
+      ) {
+        // Rebound from the gloves, not from where the tick would have ended.
+        sim.ball.x = meet.x;
+        sim.ball.z = meet.z;
+        sim.ball.height = meet.height;
+        makeSave(sim, shot, gk, shooter, meet.z, meet.height, dir);
+        return true;
+      }
+      shot.outcome = "goal";
+    }
+  }
+  if (shot && contact && !shot.loose) {
+    loosenShot(sim);
+    shot.bigChance = true;
+    sim.looseTime = 0;
+    sim.pushEvent({
+      minute: sim.minute(),
+      type: "post",
+      side: shot.side,
+      text: `NA TRAVE! ${shooter?.name ?? "O chute"} explode ${contact.part === "post" ? "na trave" : "no travessão"}!`,
+      contact: { part: contact.part, z: contact.z, height: contact.height },
+    });
+    sim.trigger(shooter, "protest", 1.4);
+  }
+  const crossing = goalMouthCrossing(contact ?? previous, sim.ball);
+  if (!crossing) return false;
+  awardCrossing(sim, crossing.end > 0 ? "home" : "away", shooter);
+  return true;
+}
+
+/** Credit the strike, then the last attacker on the ball; otherwise an own goal. */
+function awardCrossing(sim: MatchSim, side: Side, shooter: SimPlayer | null) {
+  const shot = sim.pendingShot;
+  if (shot?.side === side) {
+    const goals = sim.stats[side].goals;
+    sim.pendingShot = null;
+    sim.scoreGoal(side, shooter, shot.fromX, shot.fromZ, shot.xg, shot.bigChance, shot.bodyPart);
+    const scored = sim.stats[side].goals > goals;
+    if (shot.penalty && shooter) {
+      if (scored) shooter.pensScored++;
+      else shooter.pensMissed++;
+    }
+    if (!scored) recordOutcome(sim, shot, "off", shooter);
+    return;
+  }
+  sim.finishShot("claimed");
+  const { x, z } = sim.ball;
+  const scorer = sim.lastTouch === side ? findAthlete(sim, sim.lastPass[side]?.id) : null;
+  const goals = sim.stats[side].goals;
+  sim.scoreGoal(side, scorer, scorer?.x ?? x, scorer?.z ?? z, 0, false, "foot", !scorer);
+  // An indirect free kick straight in does not count, so it was not a shot either.
+  if (scorer && sim.stats[side].goals > goals) {
+    sim.stats[side].shots++;
+    scorer.shots++;
+  }
 }
 
 /**
@@ -697,6 +863,7 @@ export function pressure(sim: MatchSim, holder: SimPlayer, dt: number) {
 }
 
 export function shoot(sim: MatchSim, holder: SimPlayer, distGoal: number) {
+  sim.finishShot("claimed");
   sim.noteOffsideKick(holder, sim.ball.x);
   const side = holder.side;
   const dir = sim.attackDir(side);
@@ -756,7 +923,12 @@ export function shoot(sim: MatchSim, holder: SimPlayer, distGoal: number) {
 
   // 2) trajetória física: a bola voa com arco e o desfecho só acontece na meta
   const inside = (sim.rnd() - 0.5) * GOAL_Z * 1.5; // dentro das traves
-  const outsideZ = Math.sign(sim.rnd() - 0.5 || 1) * (GOAL_Z + 1.2 + sim.rnd() * GOAL_Z * 1.6);
+  const wideSide = Math.sign(sim.rnd() - 0.5 || 1);
+  const wideBy = sim.rnd();
+  // Real misses cluster near the post; the older spread never came close.
+  const outsideZ = sim.solidGoals
+    ? wideSide * (GOAL_Z + 0.3 + wideBy * wideBy * 7)
+    : wideSide * (GOAL_Z + 1.2 + wideBy * GOAL_Z * 1.6);
   const targetZ = outcome === "off" ? outsideZ : inside;
   // altura de chegada: no alvo sempre abaixo do travessão; fora pode ir por cima
   const baseH =
@@ -797,6 +969,7 @@ export function shoot(sim: MatchSim, holder: SimPlayer, distGoal: number) {
     sim.ballSpin = spinNoise * (distGoal > 20 ? 7 : 3) * profile.spin;
   }
 
+  sim.aimShot(dir, targetZ, targetH);
   sim.pendingShot = {
     side,
     shooter: holder.id,
@@ -822,6 +995,8 @@ export function shoot(sim: MatchSim, holder: SimPlayer, distGoal: number) {
   if (outcome === "off") {
     // parte das finalizações erradas desvia na defesa e vira escanteio
     if (sim.rnd() < 0.22) sim.lastTouch = side === "home" ? "away" : "home";
+  }
+  if (outcome === "off" && !sim.solidGoals) {
     sim.recordShot({
       x: holder.x,
       z: holder.z,

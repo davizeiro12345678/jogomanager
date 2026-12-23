@@ -571,15 +571,25 @@ export class WorkerMatchView implements MatchRuntime {
     if (!firstSnapshot) this.intervalMs = Math.max(50, Math.min(250, now - this.receivedAt));
     this.receivedAt = now;
     this.renderedAlpha = -1;
-    // Scoring moves the ball and the new kickoff taker together. The score
-    // travels with every frame, including snapshots without event history.
-    const kickoff =
+    // Older revisions move the ball and the new kickoff taker with the score.
+    // From revision 10 the scored ball first flies into the net, and the
+    // kickoff is its jump from there to the centre spot.
+    const scored =
       next.stats.home.goals > this.stats.home.goals ||
-      next.stats.away.goals > this.stats.away.goals ||
+      next.stats.away.goals > this.stats.away.goals;
+    const lineUp = ((next.execution ?? this.execution)?.contactPhysicsRevision ?? 0) >= 10;
+    // Only a goal takes the ball past this line, and only the kickoff brings it
+    // back, so this holds even when the snapshots at the centre spot were lost.
+    const leavesNet = lineUp && Math.abs(this.targetBall.x) >= 52.6 && Math.abs(next.ball.x) < 50;
+    const kickoff =
+      (scored && Math.abs(next.ball.x) < 50) ||
+      leavesNet ||
       (next.phase !== this.phase &&
         (next.phase === "second" || next.phase === "et1" || next.phase === "et2"));
+    // Revision 10 lines both teams up for a kickoff, so the whole scene cuts.
+    const linedUp = kickoff && lineUp;
     const stagedRestart =
-      !firstSnapshot && !kickoff && beginsStagedRestart(next, this, this.positions);
+      !firstSnapshot && (linedUp || (!kickoff && beginsStagedRestart(next, this, this.positions)));
     if (stagedRestart) this.restartCameraCut += 1;
     const snapBall = firstSnapshot || kickoff || stagedRestart;
     const kickoffTaker = kickoff ? next.ball.holder : null;

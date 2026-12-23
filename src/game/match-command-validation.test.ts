@@ -14,10 +14,10 @@ describe("untrusted match command boundary", () => {
   });
   it("pins legacy and versioned contact revisions at the worker message boundary", () => {
     for (const type of ["startLive", "simulate"] as const) {
-      for (const revision of [2, 3, 4, 5, 6, 7, 8, 9]) {
+      for (const revision of [2, 3, 4, 5, 6, 7, 8, 9, 10]) {
         expect(validMatchCommand({ ...start, type, contactPhysicsRevision: revision })).toBe(true);
       }
-      for (const invalid of [null, 1, 10, "7", NaN, Infinity]) {
+      for (const invalid of [null, 1, 11, "7", NaN, Infinity]) {
         expect(validMatchCommand({ ...start, type, contactPhysicsRevision: invalid })).toBe(false);
       }
     }

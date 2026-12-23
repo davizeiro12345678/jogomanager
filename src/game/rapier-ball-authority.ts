@@ -14,7 +14,12 @@ import {
 } from "@dimforge/rapier3d-compat";
 
 import { pitchCondition } from "./ball-climate";
-import { quadraticDragDeceleration } from "./match-physics-extras";
+import type { ContactPhysicsRevision } from "./match-execution-contract";
+import {
+  advanceFreeBall,
+  type GoalFrameContact,
+  quadraticDragDeceleration,
+} from "./match-physics-extras";
 import { highFidelitySubsteps } from "./physics-quality";
 import type { WeatherKind } from "./sim-rules";
 import type { Side } from "./sim-contracts";
@@ -55,11 +60,15 @@ export interface RapierBallAuthorityOptions {
   observeSubstep?: (solverMs: number, contacts: number) => void;
   fieldX?: number;
   fieldZ?: number;
+  /** Selects the ball model; omission keeps the forces of older replays. */
+  contactPhysicsRevision?: ContactPhysicsRevision | null;
 }
 
 /** Interface consumida pelo MatchSim sem acoplar a simulação às bindings WASM. */
 export interface BallPhysicsAuthority {
   readonly engine: "rapier-wasm";
+  /** First post or crossbar hit during the last step (revision 10 onwards). */
+  readonly lastFrameContact?: GoalFrameContact | null;
   reset(state: RapierBallState, holder?: RapierBallHolder | null): void;
   step(dt: number, state: RapierBallState, holder: RapierBallHolder | null): void;
   /**
@@ -78,6 +87,8 @@ export interface BallPhysicsCheckpoint {
   ballCollider: number;
   pitchCollider: number | null;
   wind: { x: number; z: number };
+  /** Present from revision 10, where the shared model replaces the colliders. */
+  weather?: WeatherKind;
   attached: boolean;
   lastWritten: RapierBallState | null;
 }
@@ -129,12 +140,15 @@ type RapierCollider = ReturnType<RapierWorld["createCollider"]>;
  */
 export class RapierBallAuthority implements BallPhysicsAuthority {
   readonly engine = "rapier-wasm" as const;
+  lastFrameContact: GoalFrameContact | null = null;
 
   private world: RapierWorld;
   private ballBody: RapierBody;
   private ballCollider: RapierCollider;
   private pitchCollider: RapierCollider | null = null;
   private wind = { x: 0, z: 0 };
+  private weather: WeatherKind = "clear";
+  private readonly sharedFlight: boolean;
   private attached = false;
   private disposed = false;
   private lastWritten: RapierBallState | null = null;
@@ -146,6 +160,7 @@ export class RapierBallAuthority implements BallPhysicsAuthority {
       ballCollider: this.ballCollider.handle,
       pitchCollider: this.pitchCollider?.handle ?? null,
       wind: { ...this.wind },
+      ...(this.sharedFlight ? { weather: this.weather } : {}),
       attached: this.attached,
       lastWritten: this.lastWritten ? { ...this.lastWritten } : null,
     };
@@ -167,6 +182,7 @@ export class RapierBallAuthority implements BallPhysicsAuthority {
     this.ballCollider = ball;
     this.pitchCollider = pitch;
     this.wind = { ...checkpoint.wind };
+    this.weather = checkpoint.weather ?? "clear";
     this.attached = checkpoint.attached;
     this.lastWritten = checkpoint.lastWritten ? { ...checkpoint.lastWritten } : null;
   }
@@ -174,6 +190,7 @@ export class RapierBallAuthority implements BallPhysicsAuthority {
   constructor(
     private readonly options: RapierBallAuthorityOptions & { fieldX: number; fieldZ: number },
   ) {
+    this.sharedFlight = (options.contactPhysicsRevision ?? 0) >= 10;
     this.world = makeWorld();
     this.createPitchAndGoalColliders();
     this.ballBody = this.world.createRigidBody(
@@ -200,6 +217,8 @@ export class RapierBallAuthority implements BallPhysicsAuthority {
   setCondition(weather: WeatherKind, wind: { x: number; z: number }) {
     if (this.disposed) return;
     this.wind = { x: finite(wind.x), z: finite(wind.z) };
+    this.weather = weather;
+    if (this.sharedFlight) return;
     const cond = pitchCondition(weather);
     this.pitchCollider?.setFriction(cond.rapierFriction);
     this.pitchCollider?.setRestitution(cond.rapierRestitution);
@@ -208,6 +227,23 @@ export class RapierBallAuthority implements BallPhysicsAuthority {
 
   step(dt: number, state: RapierBallState, holder: RapierBallHolder | null) {
     if (this.disposed) return;
+    this.lastFrameContact = null;
+
+    // Revision 10 has one ball model. Letting the solver resolve the posts as
+    // well gave rebounds that the match never heard about.
+    if (this.sharedFlight) {
+      if (holder && holder.id === state.holder) this.writeHeldState(state, holder);
+      else
+        this.lastFrameContact = advanceFreeBall(
+          state,
+          finite(dt, 1 / 30),
+          this.weather,
+          this.wind.x,
+          this.wind.z,
+        );
+      this.lastWritten = copyState(state);
+      return;
+    }
 
     if (holder && holder.id === state.holder) {
       this.setHeldState(state, holder);
@@ -415,6 +451,7 @@ export async function createRapierBallAuthority(
   await initializeRapier();
   return new RapierBallAuthority({
     ...(options.observeSubstep ? { observeSubstep: options.observeSubstep } : {}),
+    contactPhysicsRevision: options.contactPhysicsRevision ?? null,
     fieldX: options.fieldX ?? DEFAULT_FIELD_X,
     fieldZ: options.fieldZ ?? DEFAULT_FIELD_Z,
   });

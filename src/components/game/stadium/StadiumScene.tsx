@@ -117,13 +117,23 @@ export function StadiumScene({
   const goalPulse = useRef(0);
   const lastGoals = useRef(sim.stats.home.goals + sim.stats.away.goals);
   const goalFocus = useRef<GoalFocus | null>(null);
+  const lastRestart = useRef(sim.restartCameraCut ?? 0);
   const [replay, setReplay] = useState(false);
   const [moment, setMoment] = useState<"match" | "replay" | "drama">("match");
   const momentRef = useRef<"match" | "replay" | "drama">("match");
 
+  // Before every child: the camera rig reads this frame's ball, goal pulse and
+  // restart, so a kickoff cuts instead of sweeping across the pitch.
   useFrame((_, dt) => {
     const interpolated = sim as SimView & { renderTick?: (now?: number) => void };
     interpolated.renderTick?.();
+    // A staged restart is live play again: end the goal coverage so it can cut.
+    const restart = sim.restartCameraCut ?? 0;
+    if (restart !== lastRestart.current) {
+      lastRestart.current = restart;
+      goalPulse.current = 0;
+      goalFocus.current = null;
+    }
     const total = sim.stats.home.goals + sim.stats.away.goals;
     if (total !== lastGoals.current) {
       lastGoals.current = total;
@@ -142,7 +152,7 @@ export function StadiumScene({
       setMoment(m);
       setReplay(r);
     }
-  });
+  }, -50);
 
   const awayClash = colorClash(sim.home.primary, sim.away.primary);
   const homeKit = useMemo(

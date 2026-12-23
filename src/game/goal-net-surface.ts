@@ -86,6 +86,7 @@ export function createGoalNetSurface(
     localBall = new THREE.Vector3();
   let previous: NetBall | null = null,
     lastFlight: NetBall | null = null,
+    approach = 0,
     goalCount: number,
     meshTime = 0,
     normalTime = 0;
@@ -136,6 +137,16 @@ export function createGoalNetSurface(
     const prior = previous;
     if (side * b.vx > 4 && side * b.x > FIELD_X - 20 && Math.abs(b.z) < 5) lastFlight = { ...b };
     const goals = side > 0 ? sim.stats.home.goals : sim.stats.away.goals;
+    const depth = side * b.x - FIELD_X;
+    const reachesNet = depth > -5 && depth < 2;
+    // The drawn velocity fades between snapshots, long before the drawn ball gets
+    // to the net. Remember how hard the shot came in for when it does.
+    const inbound = side * b.vx;
+    if (inbound > 4 && depth > -20 && Math.abs(b.z) < 5)
+      approach = Math.max(approach, Math.hypot(b.vx, b.vz));
+    else if (depth <= -20 || (inbound <= 0 && depth < -1)) approach = 0;
+    const settled = prior !== null && approach > 0 && inbound <= 1 && depth > 0.1 && depth < 2;
+    let struck = false;
     meshTime += dt;
     normalTime += dt;
     const updateMesh = meshTime >= 1 / 30;
@@ -144,10 +155,11 @@ export function createGoalNetSurface(
     if (normalChanged) normalTime %= 1 / 15;
     for (const panel of panels) {
       const { face, spec, geometry, wave } = panel;
-      // MatchSim restarts immediately after scoring. A confirmed score also
+      // Before contact revision 10 the match restarts as soon as it scores, so
+      // the ball never gets here. A confirmed score then
       // excites the cloth, using the last incoming trajectory when available.
       // Mounting an old replay score never triggers a spurious goal impact.
-      if (goals > goalCount && face === "back") {
+      if (goals > goalCount && face === "back" && !reachesNet) {
         const flight = lastFlight;
         const speed = flight ? Math.hypot(flight.vx, flight.vz) : 12;
         const depth = flight ? Math.max(0, side * (side * (FIELD_X + 1.72) - flight.x)) : 0;
@@ -160,6 +172,9 @@ export function createGoalNetSurface(
       }
       if (prior) {
         let impact = face === "back" ? rearNetImpact(prior, b, side, FIELD_X) : null;
+        // The deepest pose can fall between two snapshots: use where it stopped.
+        if (!impact && face === "back" && settled && depth > 1.2 && side * (b.x - prior.x) <= 0)
+          impact = { u: 0.5 - (side * b.z) / 7.32, v: 1 - b.height / 2.44, speed: 0 };
         if (face !== "back") {
           const project = (target: THREE.Vector3, ball: NetBall) =>
             target
@@ -184,7 +199,10 @@ export function createGoalNetSurface(
               };
           }
         }
-        if (impact) wave.impact(impact.u, impact.v, impact.speed);
+        if (impact) {
+          struck = true;
+          wave.impact(impact.u, impact.v, Math.max(impact.speed, approach));
+        }
       }
       const strength = sim.wind?.strength01 ?? 0.25;
       const normalWind =
@@ -238,6 +256,7 @@ export function createGoalNetSurface(
         normals.needsUpdate = true;
       }
     }
+    if (struck) approach = 0;
     goalCount = goals;
     if (!previous) previous = { ...b };
     else Object.assign(previous, b);

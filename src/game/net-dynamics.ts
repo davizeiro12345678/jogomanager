@@ -112,3 +112,36 @@ export function rearNetImpact(previous: NetBall, ball: NetBall, side: number, fi
     speed: Math.hypot(ball.vx, ball.vz, previous.vx, previous.vz) / Math.SQRT2,
   };
 }
+
+/** The latest post or crossbar hit the match logged at this end since `seen`. */
+export function loggedFrameStrike<T extends { type: string; side: string }>(
+  events: readonly T[],
+  sequence: number,
+  seen: number,
+  end: number,
+) {
+  if (sequence <= seen) return undefined;
+  const attackers = end > 0 ? "home" : "away";
+  return events
+    .slice(seen - sequence)
+    .filter((event) => event.type === "post" && event.side === attackers)
+    .pop();
+}
+
+/**
+ * Strength (0-1) of a post or crossbar hit in a replay, which has no match log:
+ * the ball loses or turns its velocity right at the frame. A ball that only
+ * passes close by keeps its velocity and leaves the frame still.
+ */
+export function goalFrameStrike(previous: NetBall, ball: NetBall, side: number, fieldX: number) {
+  const depth = side * ball.x - fieldX;
+  // Recordings made before contact revision 10 rebound 1.6 m short of the line.
+  if (depth < -1.9 || depth > 0.5) return 0;
+  const wide = Math.abs(ball.z);
+  const post = Math.abs(wide - 3.66) < 0.8 && ball.height < 2.9;
+  const bar = wide < 3.9 && Math.abs(ball.height - 2.44) < 0.8;
+  const before = Math.hypot(previous.vx, previous.vz);
+  if ((!post && !bar) || before < 6 || Math.hypot(ball.vx, ball.vz) >= before) return 0;
+  const turned = Math.hypot(ball.vx - previous.vx, ball.vz - previous.vz);
+  return turned < 5 ? 0 : Math.min(1, turned / 25);
+}

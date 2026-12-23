@@ -7,6 +7,7 @@ import type { Quality } from "../Stadium3D";
 import { censusRef } from "@/game/scene-census";
 import { GoalNet } from "./GoalNet";
 import { ktx2, onKtx2Ready } from "@/game/textures/ktx2";
+import { goalFrameStrike, loggedFrameStrike, type NetBall } from "@/game/net-dynamics";
 import { presentationBall } from "./stadium-ball";
 import { StaticBatch } from "./StaticBatch";
 
@@ -130,11 +131,13 @@ export function Goal({ side, quality, sim }: { side: number; quality: Quality; s
     [side],
   );
   const post = <meshStandardMaterial color="#fdfdfd" roughness={0.22} metalness={0.08} />;
-  // trave viva: bola raspando poste/travessão treme a estrutura e pisca
+  // trave viva: só o toque real no poste/travessão treme a estrutura e pisca
   const frame = useRef<THREE.Group>(null);
   const flash = useRef<THREE.Mesh>(null);
   const pulse = useRef(0);
   const cool = useRef(0);
+  const previous = useRef<NetBall>({ x: 0, z: 0, height: 0, vx: 0, vz: 0 });
+  const seen = useRef(sim.eventSeq ?? 0);
   useFrame((_, rawDt) => {
     const g = frame.current;
     const f = flash.current;
@@ -142,15 +145,27 @@ export function Goal({ side, quality, sim }: { side: number; quality: Quality; s
     const dt = Math.min(rawDt, 0.05);
     cool.current = Math.max(0, cool.current - dt);
     const b = presentationBall(sim);
-    const dx = Math.abs(b.x - x);
-    const nearPost = Math.abs(Math.abs(b.z) - 3.66);
-    const nearBar = Math.hypot(Math.abs(b.z) > 3.66 ? Math.abs(b.z) - 3.66 : 0, b.height - 2.44);
-    const speed = Math.hypot(b.vx, b.vz);
-    if (cool.current <= 0 && dx < 1.4 && b.height < 3.1 && speed > 4) {
-      if (nearPost < 0.5 || nearBar < 0.45) {
-        pulse.current = 1;
-        cool.current = 1.2;
-      }
+    const last = previous.current;
+    let strike = 0;
+    let contact: NonNullable<SimView["events"]>[number]["contact"];
+    if (sim.events && sim.eventSeq !== undefined) {
+      const hit = loggedFrameStrike(sim.events, sim.eventSeq, seen.current, side);
+      if (hit) strike = 1;
+      contact = hit?.contact;
+      seen.current = sim.eventSeq;
+    } else if (cool.current <= 0) strike = goalFrameStrike(last, b, side, FIELD_X);
+    last.x = b.x;
+    last.z = b.z;
+    last.height = b.height;
+    last.vx = b.vx;
+    last.vz = b.vz;
+    if (strike > 0) {
+      pulse.current = strike;
+      cool.current = 1.2;
+      // The drawn ball trails the match, so the spark goes where the match says.
+      const { z, height } = contact ?? b;
+      const onBar = contact ? contact.part === "bar" : height > 2.1;
+      f.position.set(0, onBar ? 2.44 : height, onBar ? z : (z < 0 ? -1 : 1) * 3.66);
     }
     if (pulse.current > 0) {
       pulse.current = Math.max(0, pulse.current - dt * 2.4);
@@ -158,8 +173,7 @@ export function Goal({ side, quality, sim }: { side: number; quality: Quality; s
       g.position.x = Math.sin(s * 42) * 0.07 * s;
       g.position.z = Math.sin(s * 35) * 0.06 * s;
       f.visible = true;
-      f.position.set(b.x - x, 1.2 + b.height * 0.5, b.z);
-      f.scale.setScalar(1 + (1 - s) * 1.6);
+      f.scale.setScalar(0.25 + (1 - s) * 0.3);
       (f.material as THREE.MeshBasicMaterial).opacity = 0.5 * s;
     } else if (g.position.x !== 0 || g.position.z !== 0) {
       g.position.x = 0;
