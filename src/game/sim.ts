@@ -79,7 +79,7 @@ import {
   GOAL_PLANE_X,
   type GoalFrameContact,
   planGroundPassLaunch,
-  planShotLaunch,
+  planLaunch,
   quadraticDragDeceleration,
   settlesOnTurf,
   turfBounceResponse,
@@ -1908,7 +1908,9 @@ export class MatchSim {
       z,
       height: Math.abs(z) < GOAL_Z ? Math.min(2.1, height) : height,
     };
-    const launch = planShotLaunch(this.mutableBallPhysicsState(), target, this.wind.x, this.wind.z);
+    // Struck from the goal line itself, the ball would run along it into a post.
+    if (Math.abs(target.x - this.ball.x) < 0.6) return;
+    const launch = planLaunch(this.mutableBallPhysicsState(), target, this.wind.x, this.wind.z);
     if (!launch) return;
     this.ball.vx = launch.vx;
     this.ball.vz = launch.vz;
@@ -2241,12 +2243,35 @@ export class MatchSim {
       this.ball.height = 0.35;
       this.ballVy = 4.905 * t;
       this.ballSpin = wide ? (this.rnd() - 0.5) * 5 : 0;
+      if (this.solidGoals) this.loftPass(best, power, err);
     } else {
       this.ball.height = 0.12;
       this.ballVy = 0;
       this.ballSpin = 0;
     }
     this.synchronizeBallPhysics();
+  }
+
+  /** Drop a long ball or a cross where the receiver will be when it lands. */
+  private loftPass(receiver: SimPlayer, power: number, err: number) {
+    const ball = { ...this.mutableBallPhysicsState(), vx: power, vz: 0 };
+    let launch: ReturnType<typeof planLaunch> = null;
+    let lead = Math.hypot(receiver.x - ball.x, receiver.z - ball.z) / power;
+    // The run depends on the flight and the flight on the run: twice is enough.
+    for (let pass = 0; pass < 2; pass += 1) {
+      const target = {
+        x: receiver.x + receiver.vx * lead * 0.8,
+        z: receiver.z + receiver.vz * lead * 0.8,
+        height: 0.6,
+      };
+      launch = planLaunch(ball, target, this.wind.x, this.wind.z);
+      if (!launch) return;
+      lead = launch.flight;
+    }
+    if (!launch) return;
+    this.ball.vx = launch.vx + err * 0.18;
+    this.ball.vz = launch.vz + err;
+    this.ballVy = launch.vy;
   }
 
   /** @internal */ shoot(holder: SimPlayer, distGoal: number) {

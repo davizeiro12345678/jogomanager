@@ -832,60 +832,66 @@ export function confineBallToNet(ball: BallFlight, end: number): void {
 }
 
 /**
- * Aim a strike so that curve, drag and wind carry it to the chosen point on
- * the goal line. Null means it cannot get there; keep the original launch.
+ * Aim a strike so that curve, drag and wind carry it through the target point.
+ * The ball's own velocity gives the horizontal power, which is kept, and a
+ * first guess of the lift. Null means it cannot get there.
  */
-export function planShotLaunch(
+export function planLaunch(
   ball: BallFlight,
   target: BallPoint,
   windX: number,
   windZ: number,
-): { vx: number; vy: number; vz: number } | null {
-  const dx = target.x - ball.x;
-  if (Math.abs(dx) < 0.6) return null;
-  const dir = Math.sign(dx);
+): { vx: number; vy: number; vz: number; flight: number } | null {
+  const distance = Math.sqrt((target.x - ball.x) ** 2 + (target.z - ball.z) ** 2);
   const power = Math.sqrt(ball.vx * ball.vx + ball.vz * ball.vz);
+  if (distance < 0.6 || !(power > 4)) return null;
+  // Work along the line of the strike: "forward" to the target, "side" across.
+  const fx = (target.x - ball.x) / distance;
+  const fz = (target.z - ball.z) / distance;
   const h = 1 / 150;
   const spinKept = ballSpinDecay(h);
-  let aimZ = target.z;
-  let launchVy = ball.vy;
-  for (let pass = 0; pass < 4; pass += 1) {
-    const distance = Math.sqrt(dx * dx + (aimZ - ball.z) ** 2);
-    const vx = (dx / distance) * power;
-    const vz = ((aimZ - ball.z) / distance) * power;
-    const flight = { ...ball, vx, vy: launchVy, vz };
-    let time = 0;
-    let before: BallPoint = ball;
-    while ((target.x - flight.x) * dir > 0) {
-      if (time > 5 || flight.vx * dir < 1) return null;
-      before = { x: flight.x, z: flight.z, height: flight.height };
-      ballAirAcceleration(
-        flight.vx,
-        flight.vy,
-        flight.vz,
-        flight.spin,
-        windX,
-        windZ,
-        airAcceleration,
-      );
-      flight.vx += airAcceleration.x * h;
-      flight.vy += (airAcceleration.y - GRAVITY) * h;
-      flight.vz += airAcceleration.z * h;
-      flight.spin *= spinKept;
-      flight.x += flight.vx * h;
-      flight.z += flight.vz * h;
-      flight.height += flight.vy * h;
-      time += h;
+  let aimSide = 0;
+  let vy = ball.vy;
+  for (let pass = 0; ; pass += 1) {
+    const scale = power / Math.sqrt(distance * distance + aimSide * aimSide);
+    const vx = (fx * distance - fz * aimSide) * scale;
+    const vz = (fz * distance + fx * aimSide) * scale;
+    const ahead = { ...ball, vx, vy, vz };
+    let flight = 0;
+    let before = 0;
+    let side = 0;
+    let height = ball.height;
+    for (;;) {
+      if (flight > 6) return null;
+      ballAirAcceleration(ahead.vx, ahead.vy, ahead.vz, ahead.spin, windX, windZ, airAcceleration);
+      ahead.vx += airAcceleration.x * h;
+      ahead.vy += (airAcceleration.y - GRAVITY) * h;
+      ahead.vz += airAcceleration.z * h;
+      ahead.spin *= spinKept;
+      ahead.x += ahead.vx * h;
+      ahead.z += ahead.vz * h;
+      ahead.height += ahead.vy * h;
+      flight += h;
+      const dx = ahead.x - ball.x;
+      const dz = ahead.z - ball.z;
+      const forward = dx * fx + dz * fz;
+      const across = dz * fx - dx * fz;
+      if (forward >= distance) {
+        const part = (distance - before) / (forward - before);
+        side += (across - side) * part;
+        height += (ahead.height - height) * part;
+        break;
+      }
+      before = forward;
+      side = across;
+      height = ahead.height;
     }
-    const fraction = (target.x - before.x) / (flight.x - before.x);
-    const missZ = target.z - (before.z + (flight.z - before.z) * fraction);
-    const missHeight = target.height - (before.height + (flight.height - before.height) * fraction);
-    if (Math.abs(missZ) < 0.02 && Math.abs(missHeight) < 0.02) return { vx, vy: launchVy, vz };
-    if (pass === 3) return Math.abs(missZ) < 0.5 ? { vx, vy: launchVy, vz } : null;
-    aimZ += missZ;
-    launchVy = clamp(launchVy + missHeight / time, -2, 24);
+    const missHeight = target.height - height;
+    if (Math.abs(side) < 0.02 && Math.abs(missHeight) < 0.02) return { vx, vy, vz, flight };
+    if (pass === 4) return Math.abs(side) < 0.5 ? { vx, vy, vz, flight } : null;
+    aimSide -= side;
+    vy = clamp(vy + missHeight / flight, -2, 24);
   }
-  return null;
 }
 
 /** Strike a ground pass so it still has pace when it reaches the receiver. */

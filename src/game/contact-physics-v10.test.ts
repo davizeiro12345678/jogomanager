@@ -6,7 +6,7 @@ import {
   confineBallToNet,
   goalMouthCrossing,
   planGroundPassLaunch,
-  planShotLaunch,
+  planLaunch,
   savePlaneContact,
   sweptGoalFrameContact,
 } from "./match-physics-extras";
@@ -177,7 +177,7 @@ describe("revision 10 ball model", () => {
   it("aims a curling shot at the chosen point on the line", () => {
     const start = flight({ x: 30, z: -8, height: 0.25, vx: 25, vy: 4, vz: 4, spin: 6 });
     const target = { x: 52.5, z: 2.9, height: 1.7 };
-    const launch = planShotLaunch(start, target, 0.6, -1.1)!;
+    const launch = planLaunch(start, target, 0.6, -1.1)!;
     expect(Math.hypot(launch.vx, launch.vz)).toBeCloseTo(Math.hypot(25, 4), 6);
     const ball = { ...start, ...launch };
     let before = { ...ball };
@@ -188,7 +188,7 @@ describe("revision 10 ball model", () => {
     const k = (52.5 - before.x) / (ball.x - before.x);
     expect(before.z + (ball.z - before.z) * k).toBeCloseTo(2.9, 1);
     expect(before.height + (ball.height - before.height) * k).toBeCloseTo(1.7, 1);
-    expect(planShotLaunch(flight({ x: 52.2, vx: 20 }), target, 0, 0)).toBeNull();
+    expect(planLaunch(flight({ x: 52.2, z: 2.6, vx: 20 }), target, 0, 0)).toBeNull();
   });
 
   it("delivers a ground pass with pace left in both engines", async () => {
@@ -201,6 +201,90 @@ describe("revision 10 ball model", () => {
       expect(arrival.vx).toBeLessThan(12.8);
     }
   });
+});
+
+describe("revision 10 long passes", () => {
+  it("drops a lofted ball on its target through drag, wind and curl", () => {
+    for (let index = 0; index < 60; index += 1) {
+      const angle = index * 0.7;
+      const distance = 14 + (index % 12) * 3;
+      const target = {
+        x: Math.cos(angle) * distance * 0.9,
+        z: Math.sin(angle) * distance * 0.6,
+        height: 0.6,
+      };
+      const reach = Math.hypot(target.x, target.z);
+      const wind = { x: ((index % 5) - 2) * 0.9, z: ((index % 3) - 1) * 1.4 };
+      const power = Math.min(31, 10 + reach * 0.8);
+      const start = flight({
+        height: 0.35,
+        vx: power,
+        vy: (4.905 * reach) / power,
+        spin: ((index % 7) - 3) * 0.8,
+      });
+      const launch = planLaunch(start, target, wind.x, wind.z)!;
+      expect(launch, `pass ${index}`).not.toBeNull();
+      const ball = { ...start, vx: launch.vx, vy: launch.vy, vz: launch.vz };
+      let closest = Infinity;
+      while (ball.vy > 0 || ball.height > 0.3) {
+        advanceFreeBall(ball, 1 / 139, "clear", wind.x, wind.z);
+        closest = Math.min(
+          closest,
+          Math.hypot(ball.x - target.x, ball.z - target.z, ball.height - target.height),
+        );
+      }
+      expect(closest, `pass ${index}`).toBeLessThan(0.35);
+    }
+    expect(planLaunch(flight({ vx: 2 }), { x: 9, z: 1, height: 0.6 }, 0, 0)).toBeNull();
+  });
+
+  it.each(ENGINES)(
+    "aims the lofted passes of a real match at the receiver's run (%s)",
+    async (engine) => {
+      const misses: number[] = [];
+      for (let index = 0; index < 3; index += 1) {
+        const sim = await match(engine, `loft-${index}`);
+        try {
+          let seen = sim.pass;
+          while (!sim.finished) {
+            sim.step(MATCH_SIMULATION_STEP, 6);
+            const pass = sim.pass;
+            if (!pass || pass === seen) continue;
+            seen = pass;
+            const receiver = sim.players.find((player) => player.id === pass.to);
+            if (!receiver || sim.ball.holder || sim.ballVy < 2) continue;
+            // Let the ball fall alone and see how far it lands from the run.
+            const ball = flight({
+              x: sim.ball.x,
+              z: sim.ball.z,
+              height: sim.ball.height,
+              vx: sim.ball.vx,
+              vy: sim.ballVy,
+              vz: sim.ball.vz,
+              spin: sim.ballSpin,
+            });
+            let time = 0;
+            while (ball.vy > 0 || ball.height > 0.6) {
+              advanceFreeBall(ball, 1 / 139, "clear", sim.wind.x, sim.wind.z);
+              time += 1 / 139;
+            }
+            misses.push(
+              Math.hypot(
+                ball.x - (receiver.x + receiver.vx * time * 0.8),
+                ball.z - (receiver.z + receiver.vz * time * 0.8),
+              ),
+            );
+          }
+        } finally {
+          sim.dispose();
+        }
+      }
+      misses.sort((a, b) => a - b);
+      expect(misses.length).toBeGreaterThan(60);
+      // About 0.1 m in the median; without the planner it was 5.5 m.
+      expect(misses[misses.length >> 1]!).toBeLessThan(0.5);
+    },
+  );
 });
 
 describe("revision 10 set pieces and bookkeeping", () => {
