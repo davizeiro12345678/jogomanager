@@ -100,5 +100,5 @@ export function formatMoney(v: number, decimals = 1, locale = "pt-BR"): string {
 }
 
 export function formatWage(v: number, locale = "pt-BR"): string {
-  return `€${v.toLocaleString(locale)}k/${locale.startsWith("pt") ? "sem" : "week"}`;
+  return `€${v.toLocaleString(locale)}k/${/^(?:pt|es)/.test(locale) ? "sem" : "week"}`;
 }

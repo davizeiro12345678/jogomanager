@@ -24,7 +24,8 @@ export default function SquadMapCard({
   starters: readonly string[];
   onOpen: (player: Player) => void;
 }) {
-  const text = deskMessages(useT().lang);
+  const { lang } = useT();
+  const text = deskMessages(lang);
   const map = useMemo(() => squadMap(players), [players]);
   const byId = useMemo(() => new Map(players.map((p) => [p.id, p])), [players]);
   const [sector, setSector] = useState<(typeof SECTORS)[number]>("ALL");
@@ -179,11 +180,11 @@ export default function SquadMapCard({
             <dl>
               <div>
                 <dt>{text.value}</dt>
-                <dd>{formatMoney(player.value)}</dd>
+                <dd>{formatMoney(player.value, 1, lang)}</dd>
               </div>
               <div>
                 <dt>{text.wage}</dt>
-                <dd>{formatWage(player.wage)}</dd>
+                <dd>{formatWage(player.wage, lang)}</dd>
               </div>
               <div>
                 <dt>{text.contract}</dt>

@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { formatMoney } from "./economy";
+import { formatMoney, formatWage } from "./economy";
 import { spreadMarks, squadMap, squadNeighbour } from "./squad-map";
 import type { Player } from "./types";
 
@@ -53,4 +53,12 @@ it("writes a debt with the sign before the currency", () => {
   expect(formatMoney(-2.2)).toBe("-€2,2M");
   expect(formatMoney(78.2)).toBe("€78,2M");
   expect(formatMoney(-0.01)).toBe("€0,0M");
+});
+
+it("writes money and wages the way each language does", () => {
+  expect(formatMoney(24.3, 1, "en")).toBe("€24.3M");
+  expect(formatMoney(24.3, 1, "es")).toBe("€24,3M");
+  expect(formatWage(228)).toBe("€228k/sem");
+  expect(formatWage(228, "es")).toBe("€228k/sem");
+  expect(formatWage(228, "en")).toBe("€228k/week");
 });
