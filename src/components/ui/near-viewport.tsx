@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, type ComponentType } from "react";
 
+import { panelMessages } from "@/i18n/panel-messages";
+import { useT } from "@/i18n/provider";
 import { cn } from "@/lib/utils";
 
 /** Holds the space of something heavy, and downloads and renders it only when
@@ -16,6 +18,7 @@ export function NearViewport<Props extends object>({
   load: () => Promise<{ default: ComponentType<Props> }>;
   props: Props;
 }) {
+  const text = panelMessages(useT().lang);
   const slot = useRef<HTMLDivElement>(null);
   const [near, setNear] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -56,16 +59,13 @@ export function NearViewport<Props extends object>({
       {Content && <Content {...props} />}
       {failed && (
         <div role="status" className="surface-card grid gap-3 rounded-2xl p-5 text-sm">
-          <p>
-            Não foi possível carregar este painel. Verifique sua conexão e tente de novo. Se
-            continuar, recarregue a página.
-          </p>
+          <p>{text.loadFailed}</p>
           <button
             type="button"
             className="career-secondary-button justify-self-start"
             onClick={() => setFailed(false)}
           >
-            Tentar de novo
+            {text.retry}
           </button>
         </div>
       )}

@@ -5,6 +5,8 @@ import { HudCard } from "@/components/ui/hud";
 import { CLUBS } from "@/game/data/leagues";
 import { seasonRace } from "@/game/season-race";
 import type { CareerState } from "@/game/types";
+import { deskMessages } from "@/i18n/desk-messages";
+import { useT } from "@/i18n/provider";
 
 import { useElementWidth } from "./desk-hooks";
 import "./team-desk.css";
@@ -18,6 +20,7 @@ export default function SeasonRaceCard({
   /** Adds the way to the full table, for pages that do not show it. */
   linked?: boolean;
 }) {
+  const text = deskMessages(useT().lang);
   const race = useMemo(() => seasonRace(career), [career]);
   const [frame, width] = useElementWidth<HTMLDivElement>(720);
   const [pickedRound, setPickedRound] = useState<number | null>(null);
@@ -60,11 +63,8 @@ export default function SeasonRaceCard({
 
   if (rounds < 2)
     return (
-      <HudCard title="Corrida do campeonato" tone="neutral" className="desk-race">
-        <p className="desk-lead">
-          A linha do seu clube na tabela aparece aqui depois da segunda rodada. Meta da diretoria:{" "}
-          {career.objective}º lugar.
-        </p>
+      <HudCard title={text.race} tone="neutral" className="desk-race">
+        <p className="desk-lead">{text.raceSoon(career.objective)}</p>
       </HudCard>
     );
 
@@ -92,7 +92,7 @@ export default function SeasonRaceCard({
 
   return (
     <HudCard
-      title="Corrida do campeonato"
+      title={text.race}
       tone="neutral"
       interactive={false}
       className="desk-race"
@@ -102,7 +102,7 @@ export default function SeasonRaceCard({
             to="/league"
             className="whitespace-nowrap text-[11px] font-bold uppercase text-tone"
           >
-            Ver tabela
+            {text.table}
           </Link>
         )
       }
@@ -122,7 +122,12 @@ export default function SeasonRaceCard({
                 setRival(null);
               }}
               role="img"
-              aria-label={`Posição na tabela até a rodada ${rounds}. ${CLUBS[career.clubId]?.name}: ${mine?.position}º lugar na rodada ${round}.`}
+              aria-label={text.raceChart(
+                rounds,
+                CLUBS[career.clubId]?.name ?? "",
+                mine?.position ?? 0,
+                round,
+              )}
             >
               {ticks.map((value) => (
                 <g key={value}>
@@ -135,7 +140,7 @@ export default function SeasonRaceCard({
                     data-goal={value === career.objective || undefined}
                   />
                   <text x={left - 8} y={y(value)} dy="0.35em" textAnchor="end">
-                    {value}º
+                    {text.place(value)}
                   </text>
                 </g>
               ))}
@@ -146,7 +151,7 @@ export default function SeasonRaceCard({
                   y={height - 6}
                   textAnchor={value === 1 ? "start" : "end"}
                 >
-                  {value === 1 ? "Rodada 1" : `Rodada ${rounds}`}
+                  {text.round} {value}
                 </text>
               ))}
               <line
@@ -182,26 +187,28 @@ export default function SeasonRaceCard({
             </svg>
           </div>
           <label className="desk-race-slider">
-            <span>Rodada</span>
+            <span>{text.round}</span>
             <input
               type="range"
               min={1}
               max={rounds}
               value={round}
               onChange={(event) => setPickedRound(Number(event.target.value))}
-              aria-valuetext={`Rodada ${round}: ${mine?.position}º lugar, ${mine?.points} pontos`}
+              aria-valuetext={text.raceValue(round, mine?.position ?? 0, mine?.points ?? 0)}
             />
             <output className="hud-num">{round}</output>
           </label>
         </div>
         <table className="desk-race-table">
-          <caption className="sr-only">Classificação na rodada {round}</caption>
+          <caption className="sr-only">
+            {text.standing} {round}
+          </caption>
           <thead>
             <tr>
-              <th scope="col">Pos.</th>
-              <th scope="col">Clube</th>
-              <th scope="col">Pts</th>
-              <th scope="col">Mudou</th>
+              <th scope="col">{text.pos}</th>
+              <th scope="col">{text.club}</th>
+              <th scope="col">{text.pts}</th>
+              <th scope="col">{text.change}</th>
             </tr>
           </thead>
           <tbody>
@@ -209,7 +216,7 @@ export default function SeasonRaceCard({
               const change = entry.before === undefined ? 0 : entry.before - entry.position;
               return (
                 <tr key={entry.clubId} data-own={entry.clubId === career.clubId || undefined}>
-                  <td className="hud-num">{entry.position}º</td>
+                  <td className="hud-num">{text.place(entry.position)}</td>
                   <th scope="row">{CLUBS[entry.clubId]?.name ?? entry.clubId}</th>
                   <td className="hud-num">{entry.points}</td>
                   <td className="hud-num">

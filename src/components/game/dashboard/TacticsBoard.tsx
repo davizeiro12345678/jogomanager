@@ -3,7 +3,7 @@ import { Link } from "@tanstack/react-router";
 
 import { HudCard, HudChip } from "@/components/ui/hud";
 import { CLUBS } from "@/game/data/leagues";
-import { FORMATIONS, MENTALITIES, PRESSING, WIDTHS } from "@/game/formations";
+import { FORMATIONS } from "@/game/formations";
 import {
   ballOnPitch,
   blockMetrics,
@@ -17,31 +17,26 @@ import {
   type BoardPhase,
   type BoardPoint,
   type BoardView,
-  type PassLevel,
 } from "@/game/tactics-board";
 import { FIELD_X, FIELD_Z } from "@/game/sim-rules";
 import type { CareerState, Player } from "@/game/types";
 import { useCareer } from "@/hooks/useCareer";
+import { deskMessages } from "@/i18n/desk-messages";
+import { useT } from "@/i18n/provider";
 
 import { useElementWidth, useReducedMotion } from "./desk-hooks";
 import { Segment } from "./desk-parts";
 
-const PASS_LABEL: Record<PassLevel, string> = {
-  easy: "Passe fácil",
-  medium: "Passe médio",
-  hard: "Passe difícil",
-};
-
 const DEPTHS = [
-  { value: "back", label: "Saída", x: -34 },
-  { value: "middle", label: "Meio", x: 0 },
-  { value: "front", label: "Ataque", x: 34 },
+  { value: "back", x: -34 },
+  { value: "middle", x: 0 },
+  { value: "front", x: 34 },
 ] as const;
 
 const FLANKS = [
-  { value: "left", label: "Esquerda", z: -24 },
-  { value: "centre", label: "Centro", z: 0 },
-  { value: "right", label: "Direita", z: 24 },
+  { value: "left", z: -24 },
+  { value: "centre", z: 0 },
+  { value: "right", z: 24 },
 ] as const;
 
 const nearest = <T extends { value: string }>(
@@ -116,6 +111,7 @@ function markings(view: BoardView): { turf: string; lines: string; bands: string
 const surname = (player: Player) => player.name.split(" ").slice(-1)[0] ?? player.name;
 
 export function TacticsBoard({ career }: { career: CareerState }) {
+  const text = deskMessages(useT().lang);
   const { update, saving, settling } = useCareer();
   // The page keeps showing the old plan until the new one is stored.
   const storing = settling !== null;
@@ -324,18 +320,18 @@ export function TacticsBoard({ career }: { career: CareerState }) {
 
   return (
     <HudCard
-      title="Prancheta viva"
+      title={text.board}
       tone="neutral"
       interactive={false}
       className="desk-board"
       badge={<HudChip>{career.tactics.formation}</HudChip>}
       action={
         <Link to="/tactics" className="text-[11px] font-bold uppercase text-tone">
-          Escalação
+          {text.lineup}
         </Link>
       }
     >
-      <p className="desk-lead">Arraste a bola e veja onde sua equipe costuma ficar na partida.</p>
+      <p className="desk-lead">{text.boardLead}</p>
       <div className="desk-board-grid">
         <div>
           <div ref={frame} className="desk-pitch">
@@ -456,11 +452,11 @@ export function TacticsBoard({ career }: { career: CareerState }) {
           </div>
           <div className="desk-controls">
             <Segment
-              label="Momento"
+              label={text.moment}
               value={phase}
               options={[
-                { value: "attack", label: "Com a bola" },
-                { value: "defend", label: "Sem a bola" },
+                { value: "attack", label: text.withBall },
+                { value: "defend", label: text.withoutBall },
               ]}
               onChange={(next) => {
                 setKept(undefined);
@@ -468,23 +464,23 @@ export function TacticsBoard({ career }: { career: CareerState }) {
               }}
             />
             <Segment
-              label="Bola na altura"
+              label={text.depth}
               value={depth.value}
-              options={DEPTHS}
+              options={DEPTHS.map(({ value }, index) => ({ value, label: text.depths[index]! }))}
               onChange={(next) => place(DEPTHS.find((d) => d.value === next)!.x, ball.z)}
             />
             <Segment
-              label="Lado do campo"
+              label={text.flank}
               value={flank.value}
-              options={FLANKS}
+              options={FLANKS.map(({ value }, index) => ({ value, label: text.flanks[index]! }))}
               onChange={(next) => place(ball.x, FLANKS.find((f) => f.value === next)!.z)}
             />
             <Segment
-              label="Visão"
+              label={text.view}
               value={stand ? "stand" : "top"}
               options={[
-                { value: "stand", label: "Arquibancada" },
-                { value: "top", label: "De cima" },
+                { value: "stand", label: text.stand },
+                { value: "top", label: text.above },
               ]}
               onChange={(next) => setStand(next === "stand")}
             />
@@ -494,30 +490,33 @@ export function TacticsBoard({ career }: { career: CareerState }) {
         <div className="desk-side">
           <dl className="desk-metrics">
             <div>
-              <dt>Defesa a</dt>
+              <dt>{text.defenceAt}</dt>
               <dd>
-                {metrics.line} m<small>do seu gol</small>
+                {`${metrics.line} m`}
+                <small>{text.fromGoal}</small>
               </dd>
             </div>
             <div>
-              <dt>Comprimento</dt>
+              <dt>{text.length}</dt>
               <dd>
-                {metrics.depth} m<small>entre linhas</small>
+                {`${metrics.depth} m`}
+                <small>{text.betweenLines}</small>
               </dd>
             </div>
             <div>
-              <dt>Largura</dt>
+              <dt>{text.width}</dt>
               <dd>
-                {metrics.width} m<small>de 68 m</small>
+                {`${metrics.width} m`}
+                <small>{text.ofPitch}</small>
               </dd>
             </div>
           </dl>
           <div className="desk-holder">
             {phase === "attack" ? (
               <>
-                <p className="hud-label">Bola com</p>
+                <p className="hud-label">{text.ballWith}</p>
                 <p className="desk-holder-name" aria-live="polite">
-                  {owner?.name ?? "Escale jogadores de linha"}
+                  {owner?.name ?? text.pickPlayers}
                   {owner && <span className="hud-num">{Math.round(owner.ovr)}</span>}
                 </p>
                 <ul ref={receivers}>
@@ -536,8 +535,8 @@ export function TacticsBoard({ career }: { career: CareerState }) {
                           <span>
                             <strong>{mate?.name ?? slots[option.index]?.label}</strong>
                             <small>
-                              {PASS_LABEL[option.level]} · {option.metres} m
-                              {option.forward > 6 ? " para a frente" : ""}
+                              {text.passes[option.level]} · {`${option.metres} m`}
+                              {option.forward > 6 ? ` ${text.forward}` : ""}
                             </small>
                           </span>
                         </button>
@@ -548,34 +547,32 @@ export function TacticsBoard({ career }: { career: CareerState }) {
               </>
             ) : (
               <>
-                <p className="hud-label">Sem a bola</p>
+                <p className="hud-label">{text.withoutBall}</p>
                 <p className="desk-lead">
-                  Quem está a menos de 18 m aperta a bola. Neste plano (
-                  {PRESSING[plan.pressing]?.toLowerCase()}), a defesa espera a {metrics.line} m do
-                  seu gol.
+                  {text.press(text.pressings[plan.pressing]?.toLowerCase() ?? "", metrics.line)}
                 </p>
               </>
             )}
           </div>
           <div className="desk-plan">
             <Segment
-              label="Mentalidade"
+              label={text.mentality}
               value={plan.mentality}
-              options={MENTALITIES.map((label, value) => ({ value, label }))}
+              options={text.mentalities.map((label, value) => ({ value, label }))}
               onChange={(mentality) => setPlan((p) => ({ ...p, mentality }))}
               disabled={storing}
             />
             <Segment
-              label="Marcação"
+              label={text.marking}
               value={plan.pressing}
-              options={PRESSING.map((label, value) => ({ value, label }))}
+              options={text.pressings.map((label, value) => ({ value, label }))}
               onChange={(pressing) => setPlan((p) => ({ ...p, pressing }))}
               disabled={storing}
             />
             <Segment
-              label="Largura"
+              label={text.width}
               value={plan.width}
-              options={WIDTHS.map((label, value) => ({ value, label }))}
+              options={text.widths.map((label, value) => ({ value, label }))}
               onChange={(next) => setPlan((p) => ({ ...p, width: next }))}
               disabled={storing}
             />
@@ -583,12 +580,12 @@ export function TacticsBoard({ career }: { career: CareerState }) {
           <div className="desk-apply">
             <p role="status">
               {storing
-                ? "Salvando o plano…"
+                ? text.storing
                 : !changed
-                  ? "Este é o plano atual da equipe."
+                  ? text.current
                   : saving
-                    ? "A última alteração ainda está sendo enviada. Você poderá aplicar este plano em seguida."
-                    : "Você está testando um plano. Ele só vale depois de aplicar."}
+                    ? text.sending
+                    : text.testing}
             </p>
             <div>
               <button
@@ -597,7 +594,7 @@ export function TacticsBoard({ career }: { career: CareerState }) {
                 disabled={!changed || storing}
                 onClick={() => setPlan(saved)}
               >
-                Desfazer
+                {text.undo}
               </button>
               <button
                 type="button"
@@ -605,7 +602,7 @@ export function TacticsBoard({ career }: { career: CareerState }) {
                 disabled={!changed || storing || saving}
                 onClick={() => update({ ...career, tactics: { ...career.tactics, ...plan } })}
               >
-                Aplicar ao time
+                {text.apply}
               </button>
             </div>
           </div>

@@ -14,6 +14,10 @@ import { staffBill } from "@/game/events";
 
 import { useCareer } from "@/hooks/useCareer";
 
+import { panelMessages } from "@/i18n/panel-messages";
+
+import { useT } from "@/i18n/provider";
+
 import type { Staff } from "@/game/types";
 
 const STAFF_LABEL: Record<keyof Staff, string> = {
@@ -24,6 +28,7 @@ const STAFF_LABEL: Record<keyof Staff, string> = {
 };
 
 export function BoardPage() {
+  const text = panelMessages(useT().lang);
   const { career, update, isLoading } = useCareer();
   if (!career) return <NoCareer loading={isLoading} />;
 
@@ -91,7 +96,7 @@ export function BoardPage() {
                   onClick={() => update(upgradeStaff(career, role))}
                   className="ml-auto rounded-md bg-secondary px-3 py-1.5 text-xs uppercase tracking-wider disabled:opacity-40"
                 >
-                  Melhorar ({formatMoney((career.staff[role] + 1) * 1.2)})
+                  {text.improve} ({formatMoney((career.staff[role] + 1) * 1.2)})
                 </button>
               </li>
             ))}

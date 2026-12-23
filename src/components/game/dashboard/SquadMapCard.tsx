@@ -5,18 +5,14 @@ import { formatMoney, formatWage } from "@/game/economy";
 import { roleGroupOf } from "@/game/player-model";
 import { spreadMarks, squadMap, squadNeighbour } from "@/game/squad-map";
 import type { Player } from "@/game/types";
+import { deskMessages } from "@/i18n/desk-messages";
+import { useT } from "@/i18n/provider";
 
 import { useElementWidth } from "./desk-hooks";
 import { Segment } from "./desk-parts";
 import "./team-desk.css";
 
-const SECTORS = [
-  { value: "ALL", label: "Todos" },
-  { value: "GK", label: "Goleiros" },
-  { value: "DF", label: "Defesa" },
-  { value: "MF", label: "Meio" },
-  { value: "FW", label: "Ataque" },
-] as const;
+const SECTORS = ["ALL", "GK", "DF", "MF", "FW"] as const;
 
 /** The squad as a map of age and level; the stem shows how far a player can grow. */
 export default function SquadMapCard({
@@ -28,9 +24,10 @@ export default function SquadMapCard({
   starters: readonly string[];
   onOpen: (player: Player) => void;
 }) {
+  const text = deskMessages(useT().lang);
   const map = useMemo(() => squadMap(players), [players]);
   const byId = useMemo(() => new Map(players.map((p) => [p.id, p])), [players]);
-  const [sector, setSector] = useState<(typeof SECTORS)[number]["value"]>("ALL");
+  const [sector, setSector] = useState<(typeof SECTORS)[number]>("ALL");
   const [picked, setPicked] = useState<string | null>(null);
   const [frame, width] = useElementWidth<HTMLDivElement>(720);
   const marks = useRef(new Map<string, SVGGElement>());
@@ -69,12 +66,15 @@ export default function SquadMapCard({
   const drawn = [...map.points].sort((a, b) => Number(a.id === active) - Number(b.id === active));
 
   return (
-    <HudCard title="Mapa do elenco" tone="neutral" interactive={false} className="desk-squad">
-      <p className="desk-lead">
-        Cada jogador pela idade e pelo nível. A haste mostra até onde ele ainda pode crescer.
-      </p>
+    <HudCard title={text.squad} tone="neutral" interactive={false} className="desk-squad">
+      <p className="desk-lead">{text.squadLead}</p>
       <div className="desk-controls">
-        <Segment label="Setor" value={sector} options={SECTORS} onChange={setSector} />
+        <Segment
+          label={text.sector}
+          value={sector}
+          options={SECTORS.map((value, index) => ({ value, label: text.sectors[index]! }))}
+          onChange={setSector}
+        />
       </div>
       <div className="desk-race-grid mt-4">
         <div ref={frame}>
@@ -84,7 +84,7 @@ export default function SquadMapCard({
             height={height}
             className="desk-race-chart"
             role="group"
-            aria-label="Jogadores por idade e nível. Use as setas para passar de um jogador a outro."
+            aria-label={text.squadChart}
           >
             {levels.map((level) => (
               <g key={level}>
@@ -106,10 +106,10 @@ export default function SquadMapCard({
               </text>
             ))}
             <text x={left} y={11}>
-              Nível
+              {text.level}
             </text>
             <text x={width - right} y={height - 1} textAnchor="end">
-              Idade
+              {text.age}
             </text>
             {drawn.map((entry) => {
               const person = byId.get(entry.id)!;
@@ -125,7 +125,7 @@ export default function SquadMapCard({
                   role="button"
                   tabIndex={entry.id === active ? 0 : -1}
                   aria-pressed={entry.id === active}
-                  aria-label={`${person.name}, ${person.pos}, ${entry.age} anos, nível ${entry.ovr}, potencial ${entry.potential}`}
+                  aria-label={`${person.name}, ${person.pos}, ${text.person(entry.age, entry.ovr, entry.potential)}`}
                   className="desk-person"
                   data-active={entry.id === active || undefined}
                   data-starter={starters.includes(entry.id) || undefined}
@@ -163,7 +163,7 @@ export default function SquadMapCard({
             })}
           </svg>
           <p className="desk-key">
-            <span data-starter /> Titular <span /> Reserva
+            <span data-starter /> {text.starter} <span /> {text.reserve}
           </p>
         </div>
         {player && point && (
@@ -173,30 +173,28 @@ export default function SquadMapCard({
               <span className="hud-num">{point.ovr}</span>
             </p>
             <p className="desk-lead">
-              {player.pos} · {point.age} anos ·{" "}
-              {point.potential > point.ovr
-                ? `pode chegar a ${point.potential}`
-                : "já está no seu melhor nível"}
+              {player.pos} · {text.years(point.age)} ·{" "}
+              {point.potential > point.ovr ? text.canReach(point.potential) : text.atPeak}
             </p>
             <dl>
               <div>
-                <dt>Valor</dt>
+                <dt>{text.value}</dt>
                 <dd>{formatMoney(player.value)}</dd>
               </div>
               <div>
-                <dt>Salário</dt>
+                <dt>{text.wage}</dt>
                 <dd>{formatWage(player.wage)}</dd>
               </div>
               <div>
-                <dt>Contrato</dt>
+                <dt>{text.contract}</dt>
                 <dd>
                   {player.contractYears === undefined
-                    ? "Não informado"
-                    : `${player.contractYears} ${player.contractYears === 1 ? "ano" : "anos"}`}
+                    ? text.unknown
+                    : text.years(player.contractYears)}
                 </dd>
               </div>
               <div>
-                <dt>Condição</dt>
+                <dt>{text.condition}</dt>
                 <dd>{Math.round(player.condition)}%</dd>
               </div>
             </dl>
@@ -205,7 +203,7 @@ export default function SquadMapCard({
               className="career-secondary-button"
               onClick={() => onOpen(player)}
             >
-              Abrir ficha
+              {text.openProfile}
             </button>
           </div>
         )}

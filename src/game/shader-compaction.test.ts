@@ -1,8 +1,8 @@
 import { expect, it } from "vitest";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import ts from "typescript";
-import { compactThreeShader } from "../../scripts/compact-shader-source";
+import { compactProjectShader, compactThreeShader } from "../../scripts/compact-shader-source";
 
 it("compacts shipping shader indentation while preserving every token, line and engine licence", () => {
   const file = path.resolve("node_modules/three/build/three.module.js"),
@@ -40,4 +40,40 @@ it("leaves interpolation, escaped shaders and non-shader modules untouched", () 
     ),
   ).toBeNull();
   expect(compactThreeShader('export default "data";', "/project/src/app.ts")).toBeNull();
+});
+
+it("compacts every project shader without touching a token, a line or other text", () => {
+  const files = readdirSync("src", { recursive: true, encoding: "utf8" })
+    .filter((file) => /\.tsx?$/.test(file) && !/\.test\./.test(file))
+    .map((file) => path.join("src", file));
+  let saved = 0;
+  for (const file of files) {
+    const source = readFileSync(file, "utf8").replace(/\r\n/g, "\n");
+    const result = compactProjectShader(source, path.resolve(file));
+    if (result === null) continue;
+    saved += source.length - result.length;
+    const before = source.split("\n");
+    const after = result.split("\n");
+    expect(after, file).toHaveLength(before.length);
+    after.forEach((line, index) => {
+      if (line === before[index]) return;
+      const original = before[index]!.trim();
+      // Either the same line without its indentation, or a comment line emptied.
+      if (line === "") expect(original, `${file}:${index + 1}`).toMatch(/^(?:\/\/.*)?$/);
+      else expect(line, `${file}:${index + 1}`).toBe(before[index]!.replace(/^[ \t]+/, ""));
+    });
+    // Compacting twice must change nothing more.
+    expect(compactProjectShader(result, path.resolve(file)), file).toBeNull();
+  }
+  expect(saved).toBeGreaterThan(8000);
+});
+it("leaves prose, markup and escaped templates of the project untouched", () => {
+  const file = "/project/src/copy.ts";
+  expect(compactProjectShader("const a = `\n  Hello;\n  // not code\n`;", file)).toBeNull();
+  expect(compactProjectShader("const s = `\n  float a = 1.0;\\n  `;", file)).toBeNull();
+  const shader = "const s = `\n  // why\n  float a = ${\n    scale\n  };\n  a += 1.0; // keep\n`;";
+  expect(compactProjectShader(shader, file)).toBe(
+    "const s = `\n\nfloat a = ${\n    scale\n  };\na += 1.0; // keep\n`;",
+  );
+  expect(compactProjectShader(shader, "/project/node_modules/x/a.ts")).toBeNull();
 });
