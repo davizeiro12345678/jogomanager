@@ -1,3 +1,4 @@
+import { finishBuild } from "./build-steps";
 import * as THREE from "three";
 import type { PlayerLook, Proportions } from "./player-model";
 import { makeLookRng } from "./player-model";
@@ -407,6 +408,9 @@ export function sculptedHair(
 ) {
   const style = look.hairStyle;
   const f = faceMorphology(look.seed);
+  // Coarser shells cut chords through the skull: without extra clearance the
+  // parting and the nape sank under the skin and left bald patches.
+  const clearance = detail && (sampling?.columns ?? 96) < 90 ? 0.014 : 0.004;
   const geometry = gridSurface(
     // Spend the extra vertices on close athletes only. The scalp is one
     // continuous surface, so strand relief below does not add meshes/draws.
@@ -481,7 +485,7 @@ export function sculptedHair(
       const shell =
         1 +
         Math.max(
-          0.004,
+          clearance,
           0.007 +
             grain * sideFade +
             (volume * look.hairVolume * sideFade + quiff + strands) * fade * templeTaper -
@@ -496,8 +500,12 @@ export function sculptedHair(
         P.headR *
         ((textured ? texturedLift : ordinaryLift) +
           (style === "short" || style === "medium" ? 0.022 * front * v * (1 - v) * 4 : 0));
-      p.x +=
+      const sweep =
         P.headR * (0.044 + f.parting * 0.058) * Math.sin(v * Math.PI) * front * fade * templeTaper;
+      // Hair combed across leaves the scalp on one side only. Moving the whole
+      // shell pushed the other temple under the skin, down to a single line.
+      const towards = (Math.sign(sweep) * p.x) / P.headW;
+      p.x += sweep * THREE.MathUtils.smoothstep(towards, -0.55, 0.2);
       const radius = Math.hypot(p.x, p.z);
       if (radius < minimumRadius && radius > 1e-6) {
         p.x *= minimumRadius / radius;
@@ -535,7 +543,7 @@ function curve(points: THREE.Vector3[], radius: number, segments = 14) {
   return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), segments, radius, 5, false);
 }
 
-function eyePatch(P: Proportions, side: number, seed: number) {
+export function eyePatch(P: Proportions, side: number, seed: number) {
   const f = faceMorphology(seed);
   const eye = renderedEyeMetrics(f);
   // An almond shaped lens fitted into the socket; no protruding eyeball.
@@ -769,7 +777,7 @@ export function lipPatch(P: Proportions, seed: number, lower: boolean) {
  * pore/sweat atlas stretched across each tiny lip produced unrelated bumps
  * and bright stripes. Signed frontal U keeps the centre continuous through
  * the repeating scalp atlas instead of interpolating across its 0/1 seam. */
-function mapHeadSurfaceUv(geometry: THREE.BufferGeometry, P: HeadShape, seed: number) {
+export function mapHeadSurfaceUv(geometry: THREE.BufferGeometry, P: HeadShape, seed: number) {
   const points = geometry.getAttribute("position"),
     uv = geometry.getAttribute("uv");
   const normals = geometry.getAttribute("normal"),
@@ -1015,7 +1023,7 @@ export function eyelidPivot(P: Proportions, side: number, seed: number, upper: b
   return new THREE.Vector3(x, y, faceSurfaceZ(P, x, y, seed) + P.headR * 0.0008);
 }
 
-function eyebrowSurface(P: Proportions, side: number, seed: number) {
+export function eyebrowSurface(P: Proportions, side: number, seed: number) {
   const f = faceMorphology(seed);
   const eye = renderedEyeMetrics(f);
   return gridSurface(24, 4, (u, v) => {
@@ -1045,7 +1053,8 @@ function eyebrowSurface(P: Proportions, side: number, seed: number) {
   });
 }
 
-export function buildSculptedFace(
+/** Head, eyes, mouth and hair, pausing between parts. */
+export function* sculptedFaceSteps(
   P: Proportions,
   look: PlayerLook,
   mats: PlayerMaterials,
@@ -1077,6 +1086,7 @@ export function buildSculptedFace(
   const iris = irisMaterial(look.eyeColor, hi);
   const pupil = pupilMaterial();
   const skinDetail = skinDetailMaterial(look.skin);
+  yield;
   for (const side of [-1, 1]) {
     head.push(rigPart(sculptedEar(P, side, hi), mats.skin, undefined, true));
     const x = side * P.headW * f.eyeSpacing,
@@ -1117,6 +1127,7 @@ export function buildSculptedFace(
     }
     pupilGeometry.computeVertexNormals();
     face.push(rigPart(eyePatch(P, side, look.seed), eyeWhite));
+    yield;
     eyes.push(
       rigPart(irisGeometry, iris),
       // A limbal ring keeps a small iris legible in the ordinary match
@@ -1135,6 +1146,7 @@ export function buildSculptedFace(
         scale: [1, 1, 0.36],
       }),
     );
+    yield;
     const upperLid = eyelidSurface(P, side, look.seed, true);
     const lowerLid = eyelidSurface(P, side, look.seed, false);
     const upperPivot = eyelidPivot(P, side, look.seed, true);
@@ -1149,6 +1161,7 @@ export function buildSculptedFace(
     lowerParts.push(rigPart(lowerLid, mats.skin));
     // Eyelids and eyebrows now have fitted surfaces. Do not allocate the
     // abandoned tube paths or resample all their face landmarks at startup.
+    yield;
     const browGeometry = eyebrowSurface(P, side, look.seed);
     const detailMaterial = skinDetail as THREE.MeshStandardMaterial;
     const browColor = new THREE.Color(look.hairColor);
@@ -1187,6 +1200,7 @@ export function buildSculptedFace(
       }),
     );
   }
+  yield;
   const lips: THREE.Vector3[] = [];
   for (let i = 0; i <= 12; i++) {
     const t = (i / 12) * 2 - 1,
@@ -1219,6 +1233,7 @@ export function buildSculptedFace(
       }),
     );
 
+  yield;
   if (look.beard !== "none") {
     const moustache = look.beard === "moustache";
     const beard = sculptedBeard(P, look, hi);
@@ -1235,6 +1250,7 @@ export function buildSculptedFace(
       );
     }
   }
+  yield;
   if (look.hairStyle !== "bald") {
     // The fitted scalp remains fully lit in the beauty pass. Its thin shell
     // does not need to duplicate the head silhouette in the shadow map.
@@ -1244,7 +1260,7 @@ export function buildSculptedFace(
           P,
           look,
           hi,
-          hi ? (portrait ? { columns: 96, rows: 72 } : { columns: 36, rows: 24 }) : undefined,
+          hi ? (portrait ? { columns: 96, rows: 72 } : { columns: 72, rows: 32 }) : undefined,
         ),
         mats.hair,
       ),
@@ -1344,4 +1360,8 @@ export function buildSculptedFace(
     hair,
     hairSecondary,
   };
+}
+
+export function buildSculptedFace(...input: Parameters<typeof sculptedFaceSteps>) {
+  return finishBuild(sculptedFaceSteps(...input));
 }

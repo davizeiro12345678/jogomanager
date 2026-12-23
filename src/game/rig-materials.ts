@@ -13,7 +13,7 @@
 
 import * as THREE from "three";
 import { beardFiberColor, beardFiberMask, hairStrandNormal, irisColor } from "./textures/fabric";
-import { skinAlbedo } from "./player-morphology";
+import { clothAlbedo, skinAlbedo } from "./player-morphology";
 
 const MAX_ENTRIES = 64;
 const cache = new Map<string, THREE.Material>();
@@ -201,7 +201,7 @@ export function skinDetailMaterial(skin: string): THREE.Material {
 export function undershirtMaterial(color: string): THREE.Material {
   return sharedDetailMaterial(
     `undershirt:${color}`,
-    () => new THREE.MeshStandardMaterial({ color, roughness: 0.85 }),
+    () => new THREE.MeshStandardMaterial({ color: clothAlbedo(color), roughness: 0.85 }),
   );
 }
 

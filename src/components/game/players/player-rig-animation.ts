@@ -5,6 +5,7 @@ import {
   type PlayerAction,
   type SelectCtx,
 } from "@/game/animation";
+import { previewLoopSeconds } from "@/game/animation-extra4";
 import { GOAL_PRESENTATION_SECONDS } from "@/game/goal-choreography";
 import { GAIT_SPEED } from "./player-rig-contract";
 
@@ -16,6 +17,9 @@ export interface PlayerRigAnimationInput {
   previewAt?: number | undefined;
   goalProgress?: number | undefined;
   selection: SelectCtx;
+  /** Age of the clip on the athlete's own clock, which the instanced body also
+   * reads: a rest goes on when the camera swaps one body for the other. */
+  clipAge?: (clip: ClipName) => number;
 }
 
 export interface PlayerRigAnimationFrame {
@@ -45,25 +49,32 @@ export function resolvePlayerRigAnimationFrame({
   previewAt,
   goalProgress,
   selection,
+  clipAge,
 }: PlayerRigAnimationInput): PlayerRigAnimationFrame {
   const clip = previewClip ?? selectClip(selection);
   const baseTime = clip === currentClip ? currentTime : 0;
   const nominal = GAIT_SPEED[clip];
   const cadence = nominal ? Math.max(0.55, Math.min(1.7, selection.speed / nominal)) : 1;
-  const clipTime = baseTime + deltaSeconds * cadence;
+  const age = clipAge?.(clip);
+  const resting = !previewClip && !selection.action && selection.stopped;
+  const clipTime = resting && age !== undefined ? age : baseTime + deltaSeconds * cadence;
+  // A choreographed clip needs its whole length; 1.4 s is one everyday gesture.
+  const loop = previewClip ? previewLoopSeconds(previewClip) : 1.4;
   const progress =
     previewAt ??
     goalProgress ??
     (selection.action && selection.actionDur && selection.actionDur > 0
       ? 1 - Math.max(0, selection.actionT ?? 0) / selection.actionDur
-      : (clipTime % 1.4) / 1.4);
+      : (clipTime % loop) / loop);
   const context: ClipCtx = {
     t:
       previewAt !== undefined
         ? previewAt * (selection.actionDur || 1.4)
         : goalProgress !== undefined
           ? goalProgress * GOAL_PRESENTATION_SECONDS
-          : clipTime,
+          : previewClip && loop > 1.4
+            ? clipTime % loop
+            : clipTime,
     u: progress,
     speed: selection.speed,
     stride: Math.min(1, selection.speed / 7),

@@ -91,7 +91,7 @@ export function BoardPage() {
                   onClick={() => update(upgradeStaff(career, role))}
                   className="ml-auto rounded-md bg-secondary px-3 py-1.5 text-xs uppercase tracking-wider disabled:opacity-40"
                 >
-                  Melhorar (€{((career.staff[role] + 1) * 1.2).toFixed(1)}M)
+                  Melhorar ({formatMoney((career.staff[role] + 1) * 1.2)})
                 </button>
               </li>
             ))}

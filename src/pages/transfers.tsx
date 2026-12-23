@@ -399,7 +399,7 @@ function NegotiationDialog({
 }: {
   target: RealTarget;
   career: Career;
-  update: (s: Career) => void;
+  update: (s: Career) => boolean;
   onClose: () => void;
 }) {
   const ask = askingPrice(target, career);
@@ -442,10 +442,16 @@ function NegotiationDialog({
   }
 
   function close() {
-    update(
+    const signed = update(
       signRealPlayer(career, target, { fee, wage, loan, agentFee, agentName: conv.agent.name }),
     );
-    onClose();
+    // Closing would throw away an agreed deal that the career did not record.
+    if (signed) onClose();
+    else
+      setLog((l) => [
+        "A carreira ainda está sendo salva. Tente assinar de novo em instantes.",
+        ...l,
+      ]);
   }
 
   return (

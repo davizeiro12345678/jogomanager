@@ -106,9 +106,14 @@ vi.mock("@tanstack/react-query", () => ({
       refetch: vi.fn(),
     };
   },
-  useMutation: (options: { mutationFn: (input: unknown) => Promise<unknown> }) => ({
+  useMutation: (options: {
+    networkMode?: string;
+    mutationFn: (input: unknown) => Promise<unknown>;
+  }) => ({
     isPending: false,
     mutateAsync: (input: unknown) => {
+      // React Query holds a mutation of the default mode while there is no network.
+      if (!harness.online && options.networkMode !== "always") return new Promise(() => {});
       harness.mutation = options.mutationFn(input);
       return harness.mutation;
     },
@@ -242,6 +247,25 @@ describe("useCareer persistence lifecycle", () => {
     expect(harness.persisted).toHaveBeenCalled();
     expect(harness.save).not.toHaveBeenCalled();
     expect(harness.observers.size).toBe(0);
+  });
+
+  it("tells the caller whether a change was accepted", async () => {
+    const { result } = renderCareer();
+    expect(result.update({ ...harness.local!, round: 2 })).toBe(true);
+    // The first save is still on its way: this one is dropped, and says so.
+    expect(result.update({ ...harness.local!, round: 3 })).toBe(false);
+    await harness.mutation;
+    expect(harness.local?.round).toBe(2);
+  });
+
+  it("stores a change on the device when the connection drops with the page open", async () => {
+    harness.online = false;
+    const { result } = renderCareer();
+    expect(result.update({ ...harness.local!, round: 2 })).toBe(true);
+    await harness.mutation;
+    expect(harness.local?.round).toBe(2);
+    expect(harness.queue).toHaveBeenCalledTimes(1);
+    expect(harness.save).not.toHaveBeenCalled();
   });
 
   it("does not persist an account when its auth service is unavailable", async () => {

@@ -22,7 +22,8 @@
 import * as THREE from "three";
 import { mergeRigSurfaces } from "./rig-geometry";
 
-import { buildRigBody, type RigBody, type RigBodyContext } from "./rig-body";
+import { finishBuild, type BuildSteps } from "./build-steps";
+import { buildRigBody, rigBodySteps, type RigBody, type RigBodyContext } from "./rig-body";
 import { handBoneSpecs, FINGER_LENGTHS, type HandJoint } from "./player-hands";
 import { CORRECTIVE_DRIVERS, type CorrectiveJoint, type TwistJoint } from "./rig-correctives";
 import type { PlayerMaterials } from "./player-materials";
@@ -277,12 +278,15 @@ const CULL_MARGIN = 0.6;
  * @param ctx        mesmo contexto de `buildRigBody`
  * @param rootOffset posição do atleta no mundo (o grupo raiz da cena)
  */
-export function buildRigSkin(
+/** Body, skeleton and skinned surfaces, pausable between parts. */
+export function* rigSkinSteps(
   ctx: RigBodyContext,
   rootOffset: readonly [number, number, number],
   options?: { mergeLods?: boolean },
-): RigSkin {
-  const body = buildRigBody(ctx);
+  buildBody: (ctx: RigBodyContext) => BuildSteps<RigBody> = rigBodySteps,
+): BuildSteps<RigSkin> {
+  const body = yield* buildBody(ctx);
+  yield;
   const specs = jointSpecs(ctx.P, ctx.handR, ctx.look.seed);
 
   /* ------------------------------------------------------------- ossos */
@@ -351,6 +355,7 @@ export function buildRigSkin(
     const lod = options?.mergeLods ? "core" : MESH_LOD[key];
     const boneIndex = indexOf[owner];
     const rest = localRest.get(owner)!;
+    yield;
     for (const mesh of meshes) {
       const geometry =
         bodyReferences.get(mesh.geometry) === 1 ? mesh.geometry : mesh.geometry.clone();
@@ -428,6 +433,7 @@ export function buildRigSkin(
   );
   const groups: RigSkinGroup[] = [];
   for (const bucket of buckets.values()) {
+    yield;
     for (const merged of mergeRigSurfaces(bucket.geometries)) {
       merged.boundingSphere = bounds.clone();
       merged.computeBoundingBox();
@@ -472,6 +478,21 @@ export function buildRigSkin(
 
 /** Local blend bands keep elbows, knees and the waist continuous under
  * flexion. Face, fingers and boots retain rigid attachments. No extra draws. */
+/** The one-shot build used by tests, studios and officials. */
+export function buildRigSkin(
+  ctx: RigBodyContext,
+  rootOffset: readonly [number, number, number],
+  options?: { mergeLods?: boolean },
+): RigSkin {
+  return finishBuild(
+    // `buildRigBody` also offers its sections to the geometry worker.
+    // eslint-disable-next-line require-yield
+    rigSkinSteps(ctx, rootOffset, options, function* (body) {
+      return buildRigBody(body);
+    }),
+  );
+}
+
 function addSkinning(
   geometry: THREE.BufferGeometry,
   owner: RigJoint,
@@ -618,6 +639,21 @@ function addSkinning(
         const lumbarWeight = (1 - weight) * THREE.MathUtils.smoothstep(y, 0, hemBlendEnd);
         skinWeight[slot] = lumbarWeight;
         skinWeight[slot + 1] = 1 - lumbarWeight;
+      }
+      // A loose hem hangs over the shorts and moves exactly as they do, so a
+      // lifted knee pushes both cloths together instead of one through the other.
+      const pelvisY = y + p.hipH * 0.5;
+      if (!ctx.trousers && pelvisY < p.hipH * 0.1) {
+        const x = positions.getX(i);
+        const legWeight = 1 - THREE.MathUtils.smoothstep(pelvisY, -p.hipH * 0.85, p.hipH * 0.1);
+        const left = THREE.MathUtils.smoothstep(x, -p.hipW * 0.12, p.hipW * 0.12);
+        skinIndex[slot] = indexOf.legL;
+        skinIndex[slot + 1] = indexOf.hips;
+        skinIndex[slot + 2] = indexOf.legR;
+        skinWeight[slot] = legWeight * left;
+        skinWeight[slot + 1] = 1 - legWeight;
+        skinWeight[slot + 2] = legWeight * (1 - left);
+        continue;
       }
       const chestBlend = THREE.MathUtils.smoothstep(
         y,

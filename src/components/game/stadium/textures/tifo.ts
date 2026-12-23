@@ -82,6 +82,20 @@ export function mosaicTexture(a: string, b: string) {
 
 const _banner = new Map<string, THREE.Texture | null>();
 
+const light = (color: THREE.Color) => 0.2126 * color.r + 0.7152 * color.g + 0.0722 * color.b;
+
+/** Club colours are picked to sit side by side, not to be read on each other:
+ * red letters vanish on a green cloth. Then the letters turn white or black. */
+export function bannerInk(cloth: string, letters: string): string {
+  const ground = light(new THREE.Color(cloth));
+  const contrast = (ink: string) => {
+    const own = light(new THREE.Color(ink));
+    return (Math.max(own, ground) + 0.05) / (Math.min(own, ground) + 0.05);
+  };
+  if (contrast(letters) >= 4.5) return letters;
+  return contrast("#ffffff") >= contrast("#101418") ? "#ffffff" : "#101418";
+}
+
 /** Faixa horizontal de torcida organizada, com texto e barra de cor. */
 export function bannerTexture(text: string, bg: string, fg: string) {
   const key = `${text}|${bg}|${fg}`;
@@ -101,7 +115,7 @@ export function bannerTexture(text: string, bg: string, fg: string) {
   ctx.font = "bold 34px system-ui, sans-serif";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillStyle = fg;
+  ctx.fillStyle = bannerInk(bg, fg);
   ctx.fillText(text.toUpperCase().slice(0, 26), 256, 34);
   // sujeira e vinco do pano
   const rand = rng(0xba71);

@@ -1,7 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Dumbbell, Search } from "lucide-react";
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { GuestSignInButton } from "@/components/store/GuestSignInNotice";
@@ -13,25 +13,23 @@ import {
 } from "@/game/coin-services-training";
 import type { CareerState } from "@/game/types";
 import { useAuthUserId } from "@/hooks/useAuthUserId";
+import { PAID_CHANGE_LOST, type PaidCareer } from "@/hooks/usePaidCareerChanges";
 import { spendCoinsOnService } from "@/lib/coin-services.functions";
 import { CAREER_SERVICES } from "@/lib/wallet-rules";
 
 export function DevelopmentServicesCard({
   career,
-  onApply,
+  paid,
   mode,
 }: {
   career: CareerState;
-  onApply: (next: CareerState) => void;
+  paid: PaidCareer;
   mode: "training" | "scouting";
 }) {
   const userId = useAuthUserId();
   const spend = useServerFn(spendCoinsOnService);
   const queryClient = useQueryClient();
   const [busy, setBusy] = useState(false);
-  const inFlight = useRef(false);
-  const latest = useRef(career);
-  latest.current = career;
   const [target, setTarget] = useState("");
   const service = mode === "training" ? "training_upgrade" : "premium_scout";
   const rule = CAREER_SERVICES[service];
@@ -45,12 +43,12 @@ export function DevelopmentServicesCard({
       ? canUpgradeTraining(career)
       : candidates.some((player) => player.id === playerId);
   async function buy() {
-    if (!userId || inFlight.current || !valid) return;
-    inFlight.current = true;
+    if (!userId || busy || !valid || paid.locked) return;
     setBusy(true);
-    const source = latest.current;
     try {
-      const result = await spend({ data: { service, requestId: crypto.randomUUID() } });
+      const result = await paid.charge(() =>
+        spend({ data: { service, requestId: crypto.randomUUID() } }),
+      );
       if (!result.ok) {
         toast.error(
           result.reason === "weekly_limit"
@@ -61,21 +59,14 @@ export function DevelopmentServicesCard({
         );
         return;
       }
-      const current = latest.current;
-      if (
-        current.clubId !== source.clubId ||
-        current.season !== source.season ||
-        current.round !== source.round
-      ) {
-        toast.error(
-          "A carreira mudou durante o pedido. Confira seu histórico de moedas antes de tentar novamente.",
-        );
-        return;
-      }
-      onApply(
-        mode === "training" ? applyTrainingUpgrade(current) : applyPremiumScout(current, playerId),
+      const applied = await paid.apply(career, (c) =>
+        mode === "training" ? applyTrainingUpgrade(c) : applyPremiumScout(c, playerId),
       );
       await queryClient.invalidateQueries({ queryKey: ["wallet"] });
+      if (!applied) {
+        toast.error(PAID_CHANGE_LOST);
+        return;
+      }
       toast.success(
         mode === "training"
           ? "Próximo exercício desta rodada: +50% de evolução detalhada."
@@ -84,7 +75,6 @@ export function DevelopmentServicesCard({
     } catch {
       toast.error("Não foi possível concluir. Confira sua conexão e tente novamente.");
     } finally {
-      inFlight.current = false;
       setBusy(false);
     }
   }
@@ -130,7 +120,7 @@ export function DevelopmentServicesCard({
       <Button
         className="mt-3"
         variant="outline"
-        disabled={!userId || busy || !valid}
+        disabled={!userId || busy || paid.locked || !valid}
         onClick={() => void buy()}
       >
         {busy

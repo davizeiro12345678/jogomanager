@@ -10,10 +10,13 @@ export function Scoreboard({
   sim,
   replay,
   goalPulse,
+  rings = 0,
 }: {
   sim: SimView;
   replay: boolean;
   goalPulse: React.MutableRefObject<number>;
+  /** Size of the ground: tall stands and their roof used to cut the score in half. */
+  rings?: number;
 }) {
   const board = useMemo(() => {
     if (typeof document === "undefined") return null;
@@ -147,12 +150,18 @@ export function Scoreboard({
   });
   useEffect(() => () => board?.texture.dispose(), [board]);
   return (
-    <group position={[0, 22, -(FIELD_Z + 26)]}>
+    <group position={[0, Math.max(22, 15.6 + rings * 1.45), -(FIELD_Z + 26)]}>
       <StaticBatch immutable signature={`scoreboard-frame:${sim.home.primary}:${sim.away.primary}`}>
         <mesh>
           <boxGeometry args={[30, 11, 1]} />
           <meshStandardMaterial color="#0b0e12" roughness={0.55} metalness={0.25} />
         </mesh>
+        {[-9, 9].map((x) => (
+          <mesh key={x} position={[x, -6.4, 0]}>
+            <boxGeometry args={[0.5, 2.6, 0.7]} />
+            <meshStandardMaterial color="#0b0e12" roughness={0.55} metalness={0.25} />
+          </mesh>
+        ))}
         <mesh position={[0, 0, 0.55]}>
           <planeGeometry args={[28.6, 9.6]} />
           <meshStandardMaterial color="#04070b" emissive="#0a1a12" emissiveIntensity={0.5} />

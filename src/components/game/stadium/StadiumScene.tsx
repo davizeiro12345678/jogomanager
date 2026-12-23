@@ -356,8 +356,9 @@ export function StadiumScene({
         awayColor={sim.away.primary}
         sim={sim}
         night={time === "noite"}
+        modelled={backend === "webgl2" && budget.geometry.modelledSeats}
       />
-      <Scoreboard sim={sim} replay={replay} goalPulse={goalPulse} />
+      <Scoreboard sim={sim} replay={replay} goalPulse={goalPulse} rings={rings} />
       <SidelineLife goalPulse={goalPulse} fixtureKey={fixtureKey} />
       <CrowdReaction
         sim={sim}

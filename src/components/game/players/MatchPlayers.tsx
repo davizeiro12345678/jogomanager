@@ -46,7 +46,10 @@ export function MatchPlayers({
   quality: "alta" | "media" | "baixa";
   mode: CameraMode;
   replay: boolean;
-  budget: Pick<RuntimeSceneBudget, "heroPlayers" | "replayHeroPlayers" | "tier" | "maxDrawCalls">;
+  budget: Pick<
+    RuntimeSceneBudget,
+    "heroPlayers" | "replayHeroPlayers" | "tier" | "maxDrawCalls" | "geometry"
+  >;
   lightPosition?: readonly [number, number, number] | undefined;
   webgl2?: boolean;
   highRefresh?: boolean;
@@ -71,9 +74,13 @@ export function MatchPlayers({
     return callback;
   };
   const [dense, setDense] = useState<ReadonlySet<string>>(new Set());
+  // Pressure may lower the geometry budget during a match. Keep the first
+  // answer, because a new pool would rebuild every athlete at the worst time.
+  const [desktopRoster] = useState(budget.geometry.detail === "ultra");
+  const retainRoster = highRefresh || desktopRoster;
   const poolLifecycle = useMemo(
-    () => ({ cycle: 0, pool: createMatchRigPool(highRefresh) }),
-    [highRefresh],
+    () => ({ cycle: 0, pool: createMatchRigPool(retainRoster) }),
+    [retainRoster],
   );
   const rigPool = poolLifecycle.pool;
   const [prepared, setPrepared] = useState<ReadonlySet<string>>(new Set());
@@ -107,13 +114,12 @@ export function MatchPlayers({
   // starts. Do not start a roster rebuild after a mid-match camera change.
   const [startup, setStartup] = useState(true);
   useEffect(() => {
-    if (!DetailedRig || !highRefresh) return;
-    const timeout = setTimeout(() => {
-      setStartup(false);
-    }, 7500);
+    if (!DetailedRig || !retainRoster) return;
+    // Idle slices need longer than one blocking build, and cost no frames.
+    const timeout = setTimeout(() => setStartup(false), 20_000);
     return () => clearTimeout(timeout);
-  }, [DetailedRig, highRefresh]);
-  const preloading = highRefresh && quality === "alta" && heroesEnabled && !replay;
+  }, [DetailedRig, retainRoster]);
+  const preloading = retainRoster && quality === "alta" && heroesEnabled && !replay;
   const standby =
     preloading && startup
       ? sim.players.find((p) => !p.sentOff && !near.has(p.id) && !prepared.has(p.id))
@@ -326,6 +332,7 @@ export function MatchPlayers({
       <LowPlayers
         shirtPrints={quality !== "baixa"}
         compactGeometry={quality !== "alta"}
+        ultraGeometry={desktopRoster}
         sim={sim}
         homeKit={homeKit}
         awayKit={awayKit}

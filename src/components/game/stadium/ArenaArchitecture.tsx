@@ -15,16 +15,18 @@ export function ArenaArchitecture({
   roof,
   color,
   night,
+  stands,
 }: {
   family: import("@/game/venue-profile").VenueFamily;
   roof: import("@/game/customStyle").RoofKind;
   rings: number;
   color: string;
   night: boolean;
+  stands: "boxed" | "modelled";
 }) {
   const data = useMemo(
-    () => buildArenaArchitecture(rings, color, night, family, roof),
-    [rings, color, night, family, roof],
+    () => buildArenaArchitecture(rings, color, night, family, roof, stands),
+    [rings, color, night, family, roof, stands],
   );
   const cameraSide = useRef<THREE.Group>(null);
   const direction = useMemo(() => new THREE.Vector3(), []);

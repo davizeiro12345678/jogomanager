@@ -7,6 +7,7 @@
 import { EXTRA_CLIPS } from "./animation-extra";
 import { EXTRA2_CLIPS } from "./animation-extra2";
 import { EXTRA3_CLIPS } from "./animation-extra3";
+import { EXTRA4_CLIPS } from "./animation-extra4";
 import {
   JOINTS,
   emptyPose,
@@ -862,7 +863,13 @@ export const BASE_CLIPS = {
 } satisfies Record<string, Clip>;
 
 /** catálogo completo: clipes base + pacotes extras */
-const CLIPS = { ...BASE_CLIPS, ...EXTRA_CLIPS, ...EXTRA2_CLIPS, ...EXTRA3_CLIPS };
+const CLIPS = {
+  ...BASE_CLIPS,
+  ...EXTRA_CLIPS,
+  ...EXTRA2_CLIPS,
+  ...EXTRA3_CLIPS,
+  ...EXTRA4_CLIPS,
+};
 
 export type ClipName = keyof typeof CLIPS;
 
@@ -970,7 +977,7 @@ export interface SelectCtx {
   action: PlayerAction | null;
   actionT?: number;
   actionDur?: number;
-  actionSeed?: number;
+  actionSeed?: number | undefined;
   speed: number;
   hasBall: boolean;
   ballDist: number;
@@ -978,22 +985,32 @@ export interface SelectCtx {
   defending: boolean;
   stopped: boolean;
   seed: number;
+  /** Seconds of presentation. Match time runs six times faster live. */
   time: number;
 }
 
 /** sorteio determinístico e lento (troca a cada `every` segundos) */
 function pick<T>(list: T[], c: SelectCtx, every = 4): T {
-  const i = (c.seed + Math.floor(c.time / every)) % list.length;
+  const i = (c.seed + Math.floor(ambientBucket(c.seed, c.time, every))) % list.length;
   return list[i]!;
 }
 
+/** Each athlete changes at a personal moment. On one global tick, every
+ * resting player on the pitch used to change stance in the same frame. */
+const ambientBucket = (seed: number, time: number, every: number) =>
+  time / every + (Math.abs(seed) % 97) / 97;
+
+/** How long a stationary athlete keeps one rest, long enough for a gesture. */
+export const AMBIENT_SECONDS = 6;
+
 /** Keep a presentation variant for the whole action, even across a time
- * bucket boundary. These optional fields do not change simulation state. */
-function pickAction<T>(list: T[], c: SelectCtx): T {
+ * bucket boundary. These optional fields do not change simulation state.
+ * `shared` drops the athlete from the draw, so a group does the same thing. */
+function pickAction<T>(list: T[], c: SelectCtx, shared = false): T {
   const elapsed =
     c.actionDur !== undefined && c.actionT !== undefined ? Math.max(0, c.actionDur - c.actionT) : 0;
   const event = c.actionSeed ?? Math.round((c.time - elapsed) * 30 + 1e-6);
-  let hash = Math.imul((c.seed | 0) ^ Math.imul(event | 0, 0x9e3779b1), 0x85ebca6b);
+  let hash = Math.imul(((shared ? 0 : c.seed) | 0) ^ Math.imul(event | 0, 0x9e3779b1), 0x85ebca6b);
   hash ^= hash >>> 13;
   return list[(hash >>> 0) % list.length]!;
 }
@@ -1005,25 +1022,66 @@ export function selectClip(c: SelectCtx): ClipName {
   if (c.action === "saveHigh") return pickAction<ClipName>(["gkSaveHigh", "gkDiveHigh"], c);
   if (c.action === "celebrate")
     return pickAction<ClipName>(
-      ["celebrateArms", "celebrateArmsWide", "celebrateFistPump", "celebrateBadgeKiss"],
+      [
+        "celebrateArms",
+        "celebrateArmsWide",
+        "celebrateFistPump",
+        "celebrateBadgeKiss",
+        "celebrateJumpPunch",
+        "celebrateBow",
+        "celebrateSkyPoint",
+        "celebrateCrowdEar",
+        "celebrateSalute",
+        "celebrateSamba",
+        "celebrateGuitar",
+      ],
       c,
     );
   if (c.action === "celebrateRun")
-    return pickAction<ClipName>(["celebrateRun", "celebrateSiuu", "celebrateSlideStop"], c);
-  if (c.action === "kneeSlide") return pick<ClipName>(["kneeSlide", "celebrateKneeSlide"], c, 2.4);
+    return pickAction<ClipName>(
+      [
+        "celebrateRun",
+        "celebrateSiuu",
+        "celebrateSlideStop",
+        "celebrateAirplane",
+        "celebrateRunFist",
+        "celebrateRunPoint",
+      ],
+      c,
+    );
+  if (c.action === "kneeSlide") return pickAction<ClipName>(["kneeSlide", "celebrateKneeSlide"], c);
   if (c.action === "hug")
-    return pickAction<ClipName>(["groupHug", "celebrateJumpHug", "celebrateTeamLine"], c);
+    return pickAction<ClipName>(
+      ["groupHug", "celebrateJumpHug", "celebrateTeamLine", "celebrateHuddleJump"],
+      c,
+      true,
+    );
+  // Ten players of the side that conceded used to hold the same pose.
+  if (c.action === "dejected")
+    return pickAction<ClipName>(
+      ["dejected", "dejectedHandsOnKnees", "dejectedCrouch", "dejectedKickTurf"],
+      c,
+    );
+  if (c.action === "protest")
+    return pickAction<ClipName>(["protest", "protestHandsOut", "dissent"], c);
   if (c.action) return ACTION_CLIP[c.action];
 
   if (c.isGK) {
     if (c.speed > 5) return "gkSweeper";
     if (c.speed > 1.6) return pick<ClipName>(["gkShuffle", "gkSideShuffle"], c, 2);
-    if (c.ballDist < 14) return pick<ClipName>(["gkPenaltyReady", "gkStance"], c, 4);
+    if (c.ballDist < 14) return pick<ClipName>(["gkPenaltyReady", "gkStance", "gkClapReady"], c, 4);
     if (c.ballDist > 55)
       return pick<ClipName>(
-        ["gkStance", "gkWallSetup", "gkOrganize", "gkBounceBall", "handsOnHips"],
+        [
+          "gkStance",
+          "gkCommandLine",
+          "gkOrganize",
+          "restQuadStretch",
+          "handsOnHips",
+          "gkClapReady",
+        ],
         c,
-        6,
+        AMBIENT_SECONDS,
       );
     return pick<ClipName>(["gkStance", "gkOrganize"], c, 5);
   }
@@ -1041,9 +1099,14 @@ export function selectClip(c: SelectCtx): ClipName {
         "breathe",
         "weightShift",
         "checkShoulder",
+        "restSockPull",
+        "restShirtTug",
+        "restPointAndCall",
+        "restQuadStretch",
+        "restJumpWarm",
       ],
       c,
-      3,
+      AMBIENT_SECONDS,
     );
 
   const sp = c.speed;
@@ -1071,7 +1134,20 @@ export function selectClip(c: SelectCtx): ClipName {
       return pick<ClipName>(["mark", "markTight", "jockey", "checkShoulder"], c, 3);
     if (c.stamina < 30)
       return pick<ClipName>(["catchBreathKnees", "handsOnHips", "tired", "missSighs"], c, 3);
-    return pick<ClipName>(["idle", "breathe", "weightShift", "handsOnHips", "checkShoulder"], c);
+    return pick<ClipName>(
+      [
+        "idle",
+        "restPointAndCall",
+        "breathe",
+        "handsOnHips",
+        "restSockPull",
+        "weightShift",
+        "checkShoulder",
+        "restShirtTug",
+      ],
+      c,
+      AMBIENT_SECONDS,
+    );
   }
   if (sp < 1.2) {
     if (c.defending && c.ballDist < 12)

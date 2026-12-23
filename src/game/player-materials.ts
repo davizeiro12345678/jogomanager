@@ -50,7 +50,7 @@ import {
 const NEUTRAL_STEPS: SurfaceSteps = { sweat: 0, dirt: 0, wet: 0 };
 import { SKIN_TONES } from "@/game/kits";
 import { shade, skinShadow } from "@/game/player-model";
-import { skinAlbedo } from "./player-morphology";
+import { clothAlbedo, skinAlbedo } from "./player-morphology";
 
 export type MaterialQuality = "alta" | "media" | "baixa";
 
@@ -582,7 +582,7 @@ export function playerMaterials(
     }),
     jersey: hi
       ? new THREE.MeshPhysicalMaterial({
-          color: tex ? 0xffffff : kit.base,
+          color: tex ? 0xffffff : clothAlbedo(kit.base),
           vertexColors: true,
           map: tex,
           normalMap: weave,
@@ -599,13 +599,13 @@ export function playerMaterials(
           sheenColor: new THREE.Color(shade(kit.base, 0.4)),
         })
       : new THREE.MeshStandardMaterial({
-          color: tex ? 0xffffff : kit.base,
+          color: tex ? 0xffffff : clothAlbedo(kit.base),
           vertexColors: true,
           map: tex,
           roughness: 0.85,
         }),
     jerseyPlain: new (hi ? THREE.MeshPhysicalMaterial : THREE.MeshStandardMaterial)({
-      color: kit.pattern === "sleeves" ? kit.detail : kit.base,
+      color: clothAlbedo(kit.pattern === "sleeves" ? kit.detail : kit.base),
       vertexColors: true,
       roughness: 0.96 - sweat * 0.1,
       normalMap: weave,
@@ -629,7 +629,7 @@ export function playerMaterials(
     shorts: hi
       ? new THREE.MeshPhysicalMaterial({
           color: (() => {
-            const c = new THREE.Color(kit.shorts);
+            const c = new THREE.Color(clothAlbedo(kit.shorts));
             const lum = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
             if (lum > 0.8) c.multiplyScalar(0.84);
             return c;
@@ -644,10 +644,14 @@ export function playerMaterials(
           sheenRoughness: 0.8,
           sheenColor: new THREE.Color(shade(kit.shorts, 0.35)),
         })
-      : new THREE.MeshStandardMaterial({ color: kit.shorts, roughness: 0.86, vertexColors: true }),
+      : new THREE.MeshStandardMaterial({
+          color: clothAlbedo(kit.shorts),
+          roughness: 0.86,
+          vertexColors: true,
+        }),
     socks: hi
       ? new THREE.MeshPhysicalMaterial({
-          color: kit.socks,
+          color: clothAlbedo(kit.socks),
           roughness: 0.92,
           normalMap: rib,
           roughnessMap: maps.socksRough,
@@ -656,8 +660,11 @@ export function playerMaterials(
           sheenRoughness: 0.8,
           sheenColor: new THREE.Color(shade(kit.socks, 0.45)),
         })
-      : new THREE.MeshStandardMaterial({ color: kit.socks, roughness: 0.9 }),
-    trim: new THREE.MeshStandardMaterial({ color: kit.detail, roughness: hi ? 0.86 : 0.8 }),
+      : new THREE.MeshStandardMaterial({ color: clothAlbedo(kit.socks), roughness: 0.9 }),
+    trim: new THREE.MeshStandardMaterial({
+      color: clothAlbedo(kit.detail),
+      roughness: hi ? 0.86 : 0.8,
+    }),
     hair: hi
       ? new THREE.MeshPhysicalMaterial({
           color: look.hairColor,

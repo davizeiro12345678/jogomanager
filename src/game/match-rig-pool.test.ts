@@ -1,6 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import * as THREE from "three";
-import { createMatchRigPool, rigRetainedBytes, type PooledMatchRig } from "./match-rig-pool";
+import {
+  acquireRig,
+  createMatchRigPool,
+  rigRetainedBytes,
+  type PooledMatchRig,
+} from "./match-rig-pool";
 import type { RigSkin } from "./rig-skin";
 
 describe("match-owned dormant rig budget", () => {
@@ -56,5 +61,23 @@ describe("match-owned dormant rig budget", () => {
     expect(disposed).toBe(3);
     pool.dispose();
     expect(disposed).toBe(15);
+  });
+
+  it("frees a rig built while an equal one returned to the pool", () => {
+    const pool = createMatchRigPool();
+    const rig = () => ({ dispose: vi.fn() }) as unknown as RigSkin;
+    const take = (skin: RigSkin) =>
+      acquireRig(pool, "same", skin, () => ({
+        value: { skin, retainMaterials: vi.fn() },
+        estimatedBytes: 1,
+        dispose: () => skin.dispose(),
+      }));
+    const first = rig();
+    take(first).release();
+    const late = rig();
+    expect(take(late).value.skin).toBe(first);
+    expect(late.dispose).toHaveBeenCalledTimes(1);
+    expect(first.dispose).not.toHaveBeenCalled();
+    pool.dispose();
   });
 });

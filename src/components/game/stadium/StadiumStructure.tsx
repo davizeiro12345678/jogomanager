@@ -25,6 +25,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { Quality } from "../Stadium3D";
 import { ArenaArchitecture } from "./ArenaArchitecture";
+import { BowlStands } from "./BowlStands";
 import { CrowdLod } from "./CrowdLod";
 import { StaticBatch } from "./StaticBatch";
 import {
@@ -404,41 +405,87 @@ function Tiers({
   );
 }
 
-export function Stands({
-  homeColor,
-  awayColor,
-  quality,
-  goalPulse,
-  night,
-  time,
-  supporters,
-  venue,
-  ringLimit,
-  sim,
-  webgl2,
-}: {
-  sim: SimView;
+/** Lit concrete that keeps its albedo but skips the reflection path. */
+function useBackgroundConcrete(...options: Parameters<typeof useConcrete>) {
+  const source = useConcrete(...options);
+  const material = useMemo(() => {
+    const background = stadiumBackgroundMaterial(source);
+    background.vertexColors = true;
+    background.name = "bowl-concrete";
+    return background;
+  }, [source]);
+  useEffect(() => {
+    // The compressed albedo may arrive later and replaces the source texture.
+    const sync = () => {
+      if (material.map === source.map) return;
+      const appears = Boolean(material.map) !== Boolean(source.map);
+      material.map = source.map;
+      if (appears) material.needsUpdate = true;
+    };
+    const unsubscribe = onKtx2Ready(() => queueMicrotask(sync));
+    sync();
+    return unsubscribe;
+  }, [material, source]);
+  useEffect(() => () => material.dispose(), [material]);
+  return material;
+}
+
+type StandProps = {
   homeColor: string;
   awayColor: string;
   quality: Quality;
   goalPulse: React.MutableRefObject<number>;
   night: boolean;
-  time?: TimeOfDay | undefined;
-  venue: ReturnType<typeof import("@/game/venue-profile").venueProfile>;
-  ringLimit: number;
+  family: StadiumFamilySpec;
+  rings: number;
+  occupancy: number;
   supporters?: SupporterMatchday | undefined;
-  webgl2: boolean;
-}) {
+};
+
+function ModelledStands({ accent, ...props }: StandProps & { accent: string }) {
+  const { family, night } = props;
+  const concrete = useBackgroundConcrete(
+    night ? family.concreteNight : family.concreteDay,
+    10,
+    true,
+    false,
+    0.5,
+  );
+  return (
+    <BowlStands
+      rings={props.rings}
+      concrete={concrete}
+      homeColor={props.homeColor}
+      awayColor={props.awayColor}
+      accent={accent}
+      steel={family.steelColor}
+      occupancy={props.occupancy}
+      pulse={props.goalPulse}
+      supporters={props.supporters}
+    />
+  );
+}
+
+/** Stepped boxes, printed seat rows and crowd cards of the lighter profiles. */
+function BoxedStands({
+  homeColor,
+  awayColor,
+  quality,
+  goalPulse,
+  night,
+  family,
+  rings,
+  occupancy,
+  supporters,
+  webgl2,
+}: StandProps & { webgl2: boolean }) {
   const vis = useVisual();
   const budget = useRuntimeSceneBudget();
-  const occupancy = supporters?.occupancy ?? 1;
   const crowdBudget = useMemo(
     () => ({ ...budget, crowdInstances: Math.round(budget.crowdInstances * occupancy) }),
     [budget, occupancy],
   );
   const maximumDensity = quality === "alta" ? 460 : quality === "media" ? 240 : 100;
-  const family = stadiumMaterials(venue.family);
-  const rings = ringLimit;
   // Keep enough source people to fill visible tiles, without allocating the
   // former 20k-person global crowd before the renderer can cull it.
   const sourceDensity = Math.max(
@@ -575,10 +622,9 @@ export function Stands({
   }, [homeColor, awayColor, density, rings]);
 
   return (
-    <group>
+    <>
       {/* muro externo (atrás das arquibancadas) */}
       <mesh geometry={outerWalls} material={wallMat} />
-
       <Tiers
         rings={rings}
         homeColor={homeColor}
@@ -587,18 +633,6 @@ export function Stands({
         night={night}
         family={family}
       />
-      {venue.roof === "total" && (
-        <StadiumRoof rings={rings} time={time ?? (night ? "noite" : "dia")} />
-      )}
-      {quality !== "baixa" ? (
-        <ArenaArchitecture
-          family={venue.family}
-          roof={venue.roof}
-          rings={rings}
-          color={venue.accent || homeColor}
-          night={night}
-        />
-      ) : null}
       <CrowdBackdrop
         stepped={quality === "alta"}
         homeColor={homeColor}
@@ -607,7 +641,80 @@ export function Stands({
         occupancy={occupancy}
         night={night}
       />
-      <Banners color={homeColor} alt={awayColor} rings={rings} />
+      <CrowdLod
+        crowd={crowd}
+        pulse={goalPulse}
+        budget={crowdBudget}
+        supporters={supporters}
+        webgl2={webgl2}
+      />
+    </>
+  );
+}
+
+export function Stands({
+  homeColor,
+  awayColor,
+  quality,
+  goalPulse,
+  night,
+  time,
+  supporters,
+  venue,
+  ringLimit,
+  sim,
+  webgl2,
+}: {
+  sim: SimView;
+  homeColor: string;
+  awayColor: string;
+  quality: Quality;
+  goalPulse: React.MutableRefObject<number>;
+  night: boolean;
+  time?: TimeOfDay | undefined;
+  venue: ReturnType<typeof import("@/game/venue-profile").venueProfile>;
+  ringLimit: number;
+  supporters?: SupporterMatchday | undefined;
+  webgl2: boolean;
+}) {
+  const budget = useRuntimeSceneBudget();
+  const rings = ringLimit;
+  // GLSL hooks fold and animate the seated model, so WebGPU keeps the boxes.
+  const modelled = webgl2 && budget.geometry.modelledSeats;
+  const accent = venue.accent || homeColor;
+  const shared: StandProps = {
+    homeColor,
+    awayColor,
+    quality,
+    goalPulse,
+    night,
+    family: stadiumMaterials(venue.family),
+    rings,
+    occupancy: supporters?.occupancy ?? 1,
+    supporters,
+  };
+
+  return (
+    <group>
+      {modelled ? (
+        <ModelledStands {...shared} accent={accent} />
+      ) : (
+        <BoxedStands {...shared} webgl2={webgl2} />
+      )}
+      {venue.roof === "total" && (
+        <StadiumRoof rings={rings} time={time ?? (night ? "noite" : "dia")} />
+      )}
+      {quality !== "baixa" ? (
+        <ArenaArchitecture
+          family={venue.family}
+          roof={venue.roof}
+          rings={rings}
+          color={accent}
+          night={night}
+          stands={modelled ? "modelled" : "boxed"}
+        />
+      ) : null}
+      <Banners color={homeColor} alt={awayColor} rings={rings} modelled={modelled} />
       <CrowdFlags
         sim={sim}
         color={homeColor}
@@ -615,14 +722,7 @@ export function Stands({
         rings={rings}
         count={budget.flagCount}
         webgl2={webgl2}
-      />
-
-      <CrowdLod
-        crowd={crowd}
-        pulse={goalPulse}
-        budget={crowdBudget}
-        supporters={supporters}
-        webgl2={webgl2}
+        modelled={modelled}
       />
     </group>
   );

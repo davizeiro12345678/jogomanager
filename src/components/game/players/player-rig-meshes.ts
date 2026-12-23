@@ -3,6 +3,7 @@ import { AthleteCloth } from "@/game/athlete-cloth";
 import { kitTextureFor } from "@/game/graphics/kit-atlas";
 import { useMatchSurface } from "@/game/graphics/surface-context-state";
 import { retainKitTexture, type Kit } from "@/game/kits";
+import { matchFace } from "@/game/match-face";
 import { matchRigSegments } from "@/game/match-rig-detail";
 import { isCoarsePointer } from "@/game/device";
 import {
@@ -11,8 +12,16 @@ import {
   retainPlayerMaterials,
 } from "@/game/player-materials";
 import type { LodLevel, PlayerLook, Proportions } from "@/game/player-model";
-import { buildRigSkin, rebindRigSkinMaterials, type RigSkin } from "@/game/rig-skin";
-import { rigRetainedBytes, type MatchRigPool, type PooledMatchRig } from "@/game/match-rig-pool";
+import { finishOrDispose, runBuildInSlices } from "@/game/build-slices";
+import { finishBuild } from "@/game/build-steps";
+import { buildRigSkin, rebindRigSkinMaterials, rigSkinSteps, type RigSkin } from "@/game/rig-skin";
+import { reportSilent } from "@/lib/silent-errors";
+import {
+  acquireRig,
+  rigRetainedBytes,
+  type MatchRigPool,
+  type PooledMatchRig,
+} from "@/game/match-rig-pool";
 import type { SimPlayer } from "@/game/sim";
 import { requestKtx2 } from "@/game/textures/ktx2";
 import type React from "react";
@@ -99,13 +108,14 @@ export function usePlayerRigMeshes({
   // ossos e malhas são filhos do mesmo grupo raiz. Reconstruído só quando
   // aparência ou qualidade mudam.
   const createSkin = () =>
-    buildRigSkin(
+    rigSkinSteps(
       {
         P,
         look,
         segs: { radial: segs.radial, cap: segs.cap },
         hi,
         portrait,
+        matchFace,
         mats,
         jerseyInk,
         handR: look.gloves ? P.handR * 1.25 : P.handR,
@@ -114,13 +124,12 @@ export function usePlayerRigMeshes({
       [player.x, 0, player.z],
     );
   const buildCurrent = useRef(createSkin);
-  buildCurrent.current = () => {
-    const skin = createSkin();
+  buildCurrent.current = () =>
     // Prepare the retained immutable morph buffers before applying the dormant
     // byte budget. Mounted owners construct their own dynamics and bindings.
-    stagedCloth.set(skin, new AthleteCloth(skin, P, hi && clothPhysics));
-    return skin;
-  };
+    finishOrDispose(createSkin(), (skin) =>
+      stagedCloth.set(skin, new AthleteCloth(skin, P, hi && clothPhysics)),
+    );
   const poolKey = JSON.stringify([
     player.id,
     quality,
@@ -145,10 +154,13 @@ export function usePlayerRigMeshes({
     if (!rigPool) return undefined;
     let lease: ReturnType<MatchRigPool["acquire"]> | undefined;
     let cancelled = false;
-    const acquire = () => {
-      if (cancelled) return;
-      lease = rigPool.acquire(poolKey, () => {
-        const skin = buildCurrent.current();
+    const acquire = (built?: RigSkin) => {
+      if (cancelled) {
+        built?.dispose();
+        return;
+      }
+      lease = acquireRig(rigPool, poolKey, built, () => {
+        const skin = built ?? finishBuild(buildCurrent.current());
         let primary = matsCurrent.current;
         let release = retainPlayerMaterials(primary);
         const atlas = ("map" in primary.jersey ? primary.jersey.map : null) as typeof tex;
@@ -177,22 +189,16 @@ export function usePlayerRigMeshes({
       setPooled({ pool: rigPool, key: poolKey, resource: lease.value });
     };
     // Camera-cut reconciliation never constructs geometry/cloth inside a layout
-    // commit. The low batch remains visible through this bounded idle window.
-    if (rigPool.hasDormant(poolKey)) {
-      acquire();
-    }
-    const idle = typeof requestIdleCallback === "function";
-    const handle = lease
-      ? null
-      : idle
-        ? requestIdleCallback(acquire, { timeout: 120 })
-        : setTimeout(acquire, 0);
+    // commit. The low batch stays visible while the rig is built in idle slices.
+    let cancelBuild: (() => void) | undefined;
+    if (rigPool.hasDormant(poolKey)) acquire();
+    else
+      cancelBuild = runBuildInSlices(buildCurrent.current(), acquire, (error) =>
+        reportSilent("match.player-rig.build", error, { classification: "degradation" }),
+      );
     return () => {
       cancelled = true;
-      if (handle !== null) {
-        if (idle) cancelIdleCallback(handle as number);
-        else clearTimeout(handle);
-      }
+      cancelBuild?.();
       const owned = lease;
       if (!owned) return;
       // Returning a skeleton to the pool must never move it out of another
@@ -218,6 +224,7 @@ export function usePlayerRigMeshes({
               segs: { radial: segs.radial, cap: segs.cap },
               hi,
               portrait,
+              matchFace,
               mats,
               jerseyInk,
               handR: look.gloves ? P.handR * 1.25 : P.handR,

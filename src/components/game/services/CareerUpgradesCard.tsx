@@ -16,7 +16,9 @@ import {
 } from "@/game/coin-services";
 import type { CareerState } from "@/game/types";
 import { useAuthUserId } from "@/hooks/useAuthUserId";
+import { PAID_CHANGE_LOST, type PaidCareer } from "@/hooks/usePaidCareerChanges";
 import { spendCoinsOnService } from "@/lib/coin-services.functions";
+import type { CareerChange } from "@/lib/paid-career-changes";
 import {
   CAREER_SERVICES,
   CONTRACT_MAX_YEARS,
@@ -33,13 +35,7 @@ const stadium = CAREER_SERVICES.stadium_upgrade;
 const renewal = CAREER_SERVICES.contract_renewal;
 
 /** Coin investments: youth development and stadium expansion, charged by the server first. */
-export function CareerUpgradesCard({
-  career,
-  onApply,
-}: {
-  career: CareerState;
-  onApply: (next: CareerState) => void;
-}) {
+export function CareerUpgradesCard({ career, paid }: { career: CareerState; paid: PaidCareer }) {
   const userId = useAuthUserId();
   const spend = useServerFn(spendCoinsOnService);
   const queryClient = useQueryClient();
@@ -47,11 +43,13 @@ export function CareerUpgradesCard({
   const candidates = youthBoostCandidates(career).slice(0, 5);
   const expiring = contractRenewalCandidates(career).slice(0, 5);
 
-  async function buy(service: CareerService, key: string, apply: () => CareerState, done: string) {
-    if (busy) return;
+  async function buy(service: CareerService, key: string, apply: CareerChange, done: string) {
+    if (busy || paid.locked) return;
     setBusy(key);
     try {
-      const result = await spend({ data: { service, requestId: crypto.randomUUID() } });
+      const result = await paid.charge(() =>
+        spend({ data: { service, requestId: crypto.randomUUID() } }),
+      );
       if (!result.ok) {
         const { cost, weeklyLimit } = CAREER_SERVICES[service];
         toast.error(
@@ -63,8 +61,12 @@ export function CareerUpgradesCard({
         );
         return;
       }
-      onApply(apply());
+      const applied = await paid.apply(career, apply);
       await queryClient.invalidateQueries({ queryKey: ["wallet"] });
+      if (!applied) {
+        toast.error(PAID_CHANGE_LOST);
+        return;
+      }
       toast.success(`${done} Saldo: ${result.coins} moedas.`);
     } catch {
       toast.error("Não foi possível concluir agora. Tente de novo.");
@@ -113,12 +115,12 @@ export function CareerUpgradesCard({
                 <Button
                   variant="outline"
                   type="button"
-                  disabled={!userId || busy !== null}
+                  disabled={!userId || busy !== null || paid.locked}
                   onClick={() =>
                     void buy(
                       "youth_boost",
                       p.id,
-                      () => applyYouthBoost(career, p.id),
+                      (c) => applyYouthBoost(c, p.id),
                       `${p.name} ganhou +${YOUTH_BOOST_POTENTIAL} de potencial.`,
                     )
                   }
@@ -144,12 +146,12 @@ export function CareerUpgradesCard({
         <Button
           variant="outline"
           type="button"
-          disabled={!userId || busy !== null || !canUpgradeStadium(career)}
+          disabled={!userId || busy !== null || paid.locked || !canUpgradeStadium(career)}
           onClick={() =>
             void buy(
               "stadium_upgrade",
               "stadium",
-              () => applyStadiumUpgrade(career),
+              (c) => applyStadiumUpgrade(c),
               "Estádio ampliado.",
             )
           }
@@ -187,12 +189,12 @@ export function CareerUpgradesCard({
                 <Button
                   variant="outline"
                   type="button"
-                  disabled={!userId || busy !== null}
+                  disabled={!userId || busy !== null || paid.locked}
                   onClick={() =>
                     void buy(
                       "contract_renewal",
                       `c-${p.id}`,
-                      () => applyContractRenewal(career, p.id),
+                      (c) => applyContractRenewal(c, p.id),
                       `Contrato de ${p.name} renovado.`,
                     )
                   }

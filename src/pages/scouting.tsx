@@ -21,21 +21,25 @@ import { formatMoney } from "@/game/economy";
 
 import { useCareer } from "@/hooks/useCareer";
 
+import { PAID_CHANGE_LOST, usePaidCareerChanges } from "@/hooks/usePaidCareerChanges";
+
 import { spendScoutReportFn } from "@/lib/wallet-items.functions";
 
 import { PREMIUM_SCOUT_REPORT_SIZE } from "@/lib/wallet-rules";
 
 export function ScoutingPage() {
-  const { career, update, isLoading } = useCareer();
+  const { career, update, saving, status, isLoading } = useCareer();
+  const paid = usePaidCareerChanges({ career, saving, status, update });
+  const { locked } = paid;
   const spendReport = useServerFn(spendScoutReportFn);
   const [isUsingReport, setIsUsingReport] = useState(false);
   if (!career) return <NoCareer loading={isLoading} />;
 
   async function handlePremiumScouting() {
-    if (!career || isUsingReport) return;
+    if (!career || isUsingReport || locked) return;
     setIsUsingReport(true);
     try {
-      const result = await spendReport();
+      const result = await paid.charge(() => spendReport());
       if (!result.ok) {
         toast.error(
           result.reason === "no_report"
@@ -44,7 +48,14 @@ export function ScoutingPage() {
         );
         return;
       }
-      update(runPremiumScouting(career, `${Date.now()}`, PREMIUM_SCOUT_REPORT_SIZE));
+      const reportId = `${Date.now()}`;
+      const applied = await paid.apply(career, (c) =>
+        runPremiumScouting(c, reportId, PREMIUM_SCOUT_REPORT_SIZE),
+      );
+      if (!applied) {
+        toast.error(PAID_CHANGE_LOST);
+        return;
+      }
       toast.success(
         result.freeWithPass
           ? "Relatório do passe usado: 5 joias mapeadas."
@@ -68,7 +79,7 @@ export function ScoutingPage() {
           <button
             type="button"
             onClick={() => void handlePremiumScouting()}
-            disabled={isUsingReport}
+            disabled={isUsingReport || locked}
             className="rounded-lg border border-primary px-4 py-2 font-display text-sm uppercase tracking-wider text-primary disabled:opacity-50"
           >
             {isUsingReport ? "Mapeando…" : "Relatório premium"}
@@ -91,7 +102,7 @@ export function ScoutingPage() {
         e são ilimitados com o passe de temporada.
       </p>
 
-      <DevelopmentServicesCard career={career} onApply={update} mode="scouting" />
+      <DevelopmentServicesCard career={career} paid={paid} mode="scouting" />
       {career.scoutReports.length === 0 ? (
         <p className="mt-4 text-sm text-muted-foreground">
           Nenhum relatório ainda. Envie seus olheiros para mapear o mercado.

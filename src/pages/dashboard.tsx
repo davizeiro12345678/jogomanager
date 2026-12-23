@@ -56,11 +56,17 @@ import { useCareer } from "@/hooks/useCareer";
 import { ClubHeritagePanel, ClubHonoursPanel } from "@/components/game/ClubHeritagePanel";
 import { NextObjectivesCard } from "@/components/game/NextObjectivesCard";
 import { FirstMatchGuide } from "@/components/game/FirstMatchGuide";
+import { NearViewport } from "@/components/ui/near-viewport";
 import { careerAnalyticsId, claimCareerReturn } from "@/lib/career-analytics-id";
 import { recentCareerTitle, selectCareerCoverContext } from "@/game/cinematic-cover";
 
+const loadTeamDesk = () => import("@/components/game/dashboard/TeamDesk");
+
 export function Dashboard() {
-  const { career, isLoading } = useCareer();
+  const { career: ready, settling, isLoading } = useCareer();
+  // Applying a plan from the board saves the career. Swapping the page for its
+  // skeleton meanwhile would throw the reader back to the top.
+  const career = ready ?? settling;
   if (!career)
     return (
       <NoCareer
@@ -469,6 +475,8 @@ function TrainerDashboard({ career }: { career: CareerState }) {
           <ArrowRight size={15} aria-hidden="true" />
         </Link>
       </nav>
+
+      <NearViewport className="mt-6 min-h-[36rem]" load={loadTeamDesk} props={{ career }} />
 
       <div className="trainer-section-heading trainer-overview-heading">
         <div>

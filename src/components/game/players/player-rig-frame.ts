@@ -24,6 +24,8 @@ import type { FaceMorphology } from "@/game/player-morphology";
 import { AthleteCloth, type ClothMotion } from "@/game/athlete-cloth";
 import { airborneFactor, clampPoseAnatomy, solveGroundContact } from "@/game/ground-contact";
 import { gaitPoseAt, locomotionWeight } from "@/game/gait-kinematics";
+import { actionMoment, clipAge, presentationTime } from "@/game/presentation-moment";
+import { applyRunGesture, runGestureFor } from "@/game/run-gestures";
 import { visualMotionFor } from "@/game/visual-motion";
 import { goalPresentationFor, type GoalFocusRef } from "@/game/goal-choreography";
 import {
@@ -385,6 +387,7 @@ export function usePlayerRigFrame({ scene, resources }: PlayerRigFrameInput) {
     idleFor.current = idleSecondsAfter(idleFor.current, speed, adt);
     const stopped = idleFor.current > RIG_STOP_SECONDS;
 
+    const shown = presentationTime(sim, state.clock.elapsedTime, state.frameloop !== "demand");
     const animationFrame = resolvePlayerRigAnimationFrame({
       currentClip: clipName.current,
       currentTime: clipTime.current,
@@ -397,7 +400,9 @@ export function usePlayerRigFrame({ scene, resources }: PlayerRigFrameInput) {
         action,
         actionT: goalPresentation ? 1 - goalPresentation.progress : player.actionT,
         actionDur: goalPresentation ? 1 : player.actionDur,
-        ...(goalPresentation ? { actionSeed: goalPresentation.actionSeed } : {}),
+        actionSeed:
+          goalPresentation?.actionSeed ??
+          actionMoment(sim, player.id, action, player.actionT, sim.time),
         speed,
         hasBall: sim.ball.holder === player.id,
         ballDist: ballDistance,
@@ -405,8 +410,9 @@ export function usePlayerRigFrame({ scene, resources }: PlayerRigFrameInput) {
         defending: sim.possession !== player.side,
         stopped,
         seed,
-        time: sim.time,
+        time: shown,
       },
+      clipAge: (clip) => clipAge(sim, player.id, clip, shown),
     });
     clipName.current = animationFrame.clip;
     clipTime.current = animationFrame.clipTime;
@@ -503,6 +509,23 @@ export function usePlayerRigFrame({ scene, resources }: PlayerRigFrameInput) {
     });
 
     refineAthleticMechanics(p, motion, gaitWeight, sim.possession !== player.side);
+    applyRunGesture(
+      p,
+      runGestureFor(sim, player.id, {
+        seed: look.seed,
+        time: state.clock.elapsedTime,
+        speed,
+        ballDistance,
+        attacking: sim.possession === player.side,
+        eligible:
+          !action &&
+          !isGK &&
+          !goalPresentation &&
+          !previewClip &&
+          previewAt === undefined &&
+          sim.ball.holder !== player.id,
+      }),
+    );
 
     // ---- limites anatômicos
     // Clipe + transição cruzada + IK + olhar + cansaço + inclinação são camadas
@@ -516,6 +539,7 @@ export function usePlayerRigFrame({ scene, resources }: PlayerRigFrameInput) {
       action,
       progress: u,
       instant: paused || previewAt !== undefined,
+      resting: !action && speed < 0.35,
     });
     const c = clampPoseAnatomy(cur.current);
 

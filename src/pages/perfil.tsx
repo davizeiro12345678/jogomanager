@@ -358,8 +358,11 @@ export function Perfil() {
                 if (!file) return;
                 try {
                   const imported = importCareerFile(await file.text());
-                  update(imported);
-                  setTransferStatus("Carreira importada e salva neste aparelho.");
+                  setTransferStatus(
+                    update(imported)
+                      ? "Carreira importada e salva neste aparelho."
+                      : "A carreira atual ainda está sendo salva. Tente importar de novo em instantes.",
+                  );
                 } catch (error) {
                   setTransferStatus(
                     friendlyError(

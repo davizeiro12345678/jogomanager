@@ -19,6 +19,10 @@ import { formatMoney, formatWage, wageBill } from "@/game/economy";
 
 import { useCareer } from "@/hooks/useCareer";
 
+import { usePaidCareerChanges } from "@/hooks/usePaidCareerChanges";
+
+import { NearViewport } from "@/components/ui/near-viewport";
+
 import {
   applyTalk,
   detectUnhappy,
@@ -51,6 +55,8 @@ function statusBadge(p: Player) {
   return null;
 }
 
+const loadSquadMap = () => import("@/components/game/dashboard/SquadMapCard");
+
 type SortKey = "ovr" | "age" | "value" | "goals" | "condition";
 
 const SORT_LABEL: Record<SortKey, string> = {
@@ -62,7 +68,11 @@ const SORT_LABEL: Record<SortKey, string> = {
 };
 
 export function SquadPage() {
-  const { career, update, isLoading } = useCareer();
+  const { career: ready, settling, update, saving, status, isLoading } = useCareer();
+  const paid = usePaidCareerChanges({ career: ready, saving, status, update });
+  const { locked } = paid;
+  // Swapping a starter saves the career; keep the page in place meanwhile.
+  const career = ready ?? settling;
   const [sheet, setSheet] = useState<Player | null>(null);
   const [query, setQuery] = useState("");
   const [sector, setSector] = useState<"ALL" | "GK" | "DF" | "MF" | "FW">("ALL");
@@ -168,6 +178,12 @@ export function SquadPage() {
           <HudBar label="Condição média" value={avgCondition} tone={conditionTone} />
         </HudCard>
       </div>
+
+      <NearViewport
+        className="mt-4 min-h-[34rem]"
+        load={loadSquadMap}
+        props={{ players, starters: career.lineup, onOpen: setSheet }}
+      />
 
       <div className="mt-4 grid items-start gap-4 hud-stagger lg:grid-cols-[1.1fr_1fr]">
         <HudCard
@@ -368,8 +384,9 @@ export function SquadPage() {
                         ) : (
                           <select
                             aria-label={`Substituir titular por ${p.name}`}
-                            className="min-h-11 rounded-lg border border-input bg-background/60 px-2 text-xs"
+                            className="min-h-11 rounded-lg border border-input bg-background/60 px-2 text-xs disabled:opacity-50"
                             value=""
+                            disabled={locked}
                             onChange={(e) => e.target.value && swap(e.target.value, p.id)}
                           >
                             <option value="">Entrar por…</option>
@@ -389,9 +406,9 @@ export function SquadPage() {
           </div>
         </HudCard>
       </div>
-      <DressingRoom career={career} update={update} />
-      <InjuryRecoveryCard career={career} onApply={update} />
-      <CareerUpgradesCard career={career} onApply={update} />
+      <DressingRoom career={career} update={update} locked={locked} />
+      <InjuryRecoveryCard career={career} paid={paid} />
+      <CareerUpgradesCard career={career} paid={paid} />
       {sheet ? <PlayerSheet player={sheet} career={career} onClose={() => setSheet(null)} /> : null}
     </GameShell>
   );
@@ -404,7 +421,16 @@ type Career = NonNullable<ReturnType<typeof useCareer>["career"]>;
  * único por rodada (sem clicar até dar sorte) e promessa quebrada volta para
  * cobrar — com juros.
  */
-function DressingRoom({ career, update }: { career: Career; update: (s: Career) => void }) {
+function DressingRoom({
+  career,
+  update,
+  locked,
+}: {
+  career: Career;
+  update: (s: Career) => boolean;
+  /** A save is on its way, and the talk could not be recorded yet. */
+  locked: boolean;
+}) {
   const [result, setResult] = useState<{ pid: string; message: string; ok: boolean } | null>(null);
   const [expanded, setExpanded] = useState(false);
   const grievances = detectUnhappy(career);
@@ -420,8 +446,8 @@ function DressingRoom({ career, update }: { career: Career; update: (s: Career) 
     if (!p || !g) return;
     if (world.relationships[pid]?.lastTalk === talkStamp) return;
     const res = talkTo(career, p, g, action);
+    if (!update(applyTalk(career, pid, action, res))) return;
     setResult({ pid, message: res.message, ok: res.ok });
-    update(applyTalk(career, pid, action, res));
   }
 
   return (
@@ -494,7 +520,7 @@ function DressingRoom({ career, update }: { career: Career; update: (s: Career) 
                   {(Object.keys(TALK_LABEL) as TalkAction[]).map((a) => (
                     <button
                       key={a}
-                      disabled={alreadyTalked}
+                      disabled={alreadyTalked || locked}
                       onClick={() => talk(g.pid, a)}
                       className="min-h-11 rounded-md bg-secondary px-3 py-2 text-[11px] uppercase tracking-wider transition hover:brightness-125 disabled:opacity-40"
                     >

@@ -51,10 +51,12 @@ Os valores são definidos em `src/game/contracts/graphics-profile.ts` e continua
 | ------ | -------: | --------------------: | -----------------: | -----------------: |
 | Baixa  |       60 |                 22 ms |                 90 |            180.000 |
 | Média  |       60 |                 20 ms |                170 |            420.000 |
-| Alta   |       60 |                 20 ms |                260 |            850.000 |
-| Cinema |       30 |               33,3 ms |                340 |          1.200.000 |
+| Alta   |       60 |                 20 ms |                260 |          2.200.000 |
+| Cinema |       30 |               33,3 ms |                340 |          2.200.000 |
 
 O governador reduz o trabalho visual quando há pressão. Testes de contrato e imagens de um navegador com renderização por software não comprovam esses limites em um aparelho físico. Mudanças do rig ou do renderizador exigem comparação no mesmo cenário, semente, resolução, qualidade, dispositivo e caminho gráfico, com erros e perdas visuais examinados. Registrar explicitamente quando essa certificação não foi realizada.
+
+Em 22/12/2026 o dono pediu cerca de 2 milhões de triângulos na qualidade Alta. O teto da Alta passou de 850.000 para 2.200.000 (meta de 2 milhões mais 10% para câmeras próximas e replays). O Cinema usa os mesmos modelos e recebeu o mesmo teto. FPS, p95 e draw calls não mudaram. O perfil **Desempenho 120** mantém o contrato próprio de 850.000 triângulos (`performance-120-contract.ts`), e os tetos de celular continuam iguais. Sob pressão, o governador devolve essa geometria extra em etapas (`sceneGeometryBudget`): no estágio 1, metade da grama e um raio menor de torcida detalhada; no 2, as pernas e os braços da torcida distante; do 3 em diante, a grama padrão e nenhuma torcida detalhada. Nenhuma etapa remonta a arquibancada durante a partida.
 
 O teto complementar de draw calls em mobile é **75 no perfil baixa e 120 no perfil médio**. O limite médio foi elevado de 110 para 120 (+9,1%) por decisão explícita deste PR: a comparação visual CI mediu pico 112 e duas capturas do inventário local variaram de 113 a 114. O teto 120 mantém seis draws de folga sobre o pico local. O teto de triângulos mobile (130.000/260.000), os perfis Studio e os gates Lighthouse não foram alterados; isso é uma tolerância de software, não certificação em aparelho físico.
 

@@ -3,7 +3,11 @@ import {
   PERFORMANCE_120_SCALES,
   type Performance120State,
 } from "./performance-120-governor";
-import { resolveRuntimeSceneBudget, type RuntimeSceneBudget } from "./runtime-scene-budget";
+import {
+  resolveRuntimeSceneBudget,
+  STANDARD_GEOMETRY,
+  type RuntimeSceneBudget,
+} from "./runtime-scene-budget";
 import type { CameraMode } from "./camera-modes";
 
 export const MATCH_SCALES = PERFORMANCE_120_SCALES;
@@ -22,6 +26,8 @@ export function highRefreshBudget(
   const b = resolveRuntimeSceneBudget("alta", stage, false);
   return {
     ...b,
+    // This profile sells frame rate and keeps its own 850k triangle contract.
+    geometry: STANDARD_GEOMETRY,
     resolutionScale: scale3d,
     // Keep static architecture, textures and shadows stable while pressure changes.
     propRings: 9,

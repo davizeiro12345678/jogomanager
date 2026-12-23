@@ -6,8 +6,28 @@ import { GRAPHICS_PROFILES, type GraphicsTier } from "./contracts/graphics-profi
  * a stage that does not actually remove work from the scene.  Consumers use
  * this budget instead of inventing their own stage checks.
  */
+/** How much geometry a scene may spend. `ultra` is reserved for desktop Alta
+ * and Cinema: it only adds instanced or static vertices, never draw calls or
+ * per-frame JavaScript. Every other profile keeps the `standard` meshes. */
+export type GeometryDetail = "standard" | "ultra";
+
+/** Geometry levers. They change what an existing draw contains. */
+export type SceneGeometryBudget = Readonly<{
+  detail: GeometryDetail;
+  /** Metres around the lens where modelled supporters use the close mesh. */
+  crowdCloseReach: number;
+  /** Legs and arms of the distant modelled supporters. */
+  crowdLimbs: boolean;
+  /** Grass blades planted per visible chunk before the density setting. */
+  grassBladesPerChunk: number;
+  /** Rounded terraces, chairs and seated people instead of boxed printed rows.
+   * Fixed for a match: rebuilding a stadium under pressure would be a freeze. */
+  modelledSeats: boolean;
+}>;
+
 export type RuntimeSceneBudget = Readonly<{
   tier: GraphicsTier;
+  geometry: SceneGeometryBudget;
   maxDrawCalls: number;
   stage: number;
   resolutionScale: number;
@@ -27,9 +47,52 @@ export type RuntimeSceneBudget = Readonly<{
   post: "off" | "balanced" | "cinema";
 }>;
 
+/** The meshes every profile had before Alta received its own geometry budget. */
+export const STANDARD_GEOMETRY: SceneGeometryBudget = {
+  detail: "standard",
+  crowdCloseReach: 0,
+  crowdLimbs: false,
+  grassBladesPerChunk: 560,
+  modelledSeats: false,
+};
+
+const ULTRA_GEOMETRY: SceneGeometryBudget = {
+  detail: "ultra",
+  crowdCloseReach: 46,
+  crowdLimbs: true,
+  grassBladesPerChunk: 4_200,
+  modelledSeats: true,
+};
+
+/** Pressure gives geometry back before it lowers crowd counts or heroes. Each
+ * step only changes draw ranges or counts; no step rebuilds a mesh. */
+export function sceneGeometryBudget(
+  tier: GraphicsTier,
+  stage: number,
+  mobile: boolean,
+): SceneGeometryBudget {
+  if (mobile || (tier !== "alta" && tier !== "cinema")) return STANDARD_GEOMETRY;
+  if (stage >= 3) return { ...STANDARD_GEOMETRY, modelledSeats: true };
+  if (stage >= 1)
+    return {
+      ...ULTRA_GEOMETRY,
+      crowdCloseReach: 24,
+      crowdLimbs: stage < 2,
+      grassBladesPerChunk: 2_100,
+    };
+  return ULTRA_GEOMETRY;
+}
+
 type BudgetBase = Omit<
   RuntimeSceneBudget,
-  "tier" | "maxDrawCalls" | "stage" | "resolutionScale" | "textureScale" | "shadows" | "post"
+  | "tier"
+  | "geometry"
+  | "maxDrawCalls"
+  | "stage"
+  | "resolutionScale"
+  | "textureScale"
+  | "shadows"
+  | "post"
 > & {
   post: "off" | "balanced" | "cinema";
 };
@@ -132,8 +195,11 @@ export function resolveRuntimeSceneBudget(
   // medido em `MatchPlayers` (`draw-budget.ts`).
   const heroScale = stage >= 8 ? 0.5 : stage >= 7 ? 0.66 : 1;
 
+  const geometry = sceneGeometryBudget(tier, stage, mobile);
+
   return {
     tier,
+    geometry,
     maxDrawCalls: mobile ? (basic ? 75 : 110) : GRAPHICS_PROFILES[tier].maxDrawCalls,
     stage,
     resolutionScale,
@@ -144,7 +210,10 @@ export function resolveRuntimeSceneBudget(
     crowdVisibleTiles: Math.max(2, Math.round(base.crowdVisibleTiles * crowdScale)),
     crowdUpdateSeconds: base.crowdUpdateSeconds * (stage >= 5 ? 1.75 : 1),
     flagCount: Math.max(0, Math.round(base.flagCount * propScale)),
-    propRings: Math.max(3, Math.round(base.propRings * propScale)),
+    // Fewer rings rebuild every seat of the modelled bowl in the middle of play.
+    propRings: geometry.modelledSeats
+      ? base.propRings
+      : Math.max(3, Math.round(base.propRings * propScale)),
     heroPlayers: Math.max(0, Math.round(base.heroPlayers * heroScale)),
     replayHeroPlayers: Math.max(0, Math.round(base.replayHeroPlayers * heroScale)),
     weatherDensity: base.weatherDensity * effectsScale,

@@ -1,0 +1,255 @@
+import { useRuntimeSceneBudget } from "@/components/game/runtime-budget-context";
+import { useVisual } from "@/game/visual-settings";
+import { bowlAttendance, type BowlBlock } from "@/game/bowl-attendance";
+import { bowlCrowdMaterial, createBowlCrowdUniforms } from "@/game/bowl-crowd-material";
+import { BowlNearSeats } from "@/game/bowl-near-seats";
+import { bowlSupporterGeometry } from "@/game/bowl-supporter-geometry";
+import type { SupporterMatchday } from "@/game/career-world-types";
+import { censusRef } from "@/game/scene-census";
+import { bowlTerraceGeometry } from "@/game/stadium-bowl-geometry";
+import { bowlLayout, bowlSeats } from "@/game/stadium-bowl-layout";
+import { useFrame } from "@react-three/fiber";
+import { useEffect, useMemo, useRef } from "react";
+import * as THREE from "three";
+import type { CrowdReactionState } from "./crowd-reaction-context";
+
+/** Metres the lens may travel before the close seats are chosen again. */
+const REPACK_DISTANCE = 1.5;
+/** Close seats the buffer holds; `crowdCloseReach` decides how far they go. */
+const CLOSE_CAPACITY = 500;
+
+const SEAT_ATTRIBUTES = [
+  ["crowdShirt", "shirts", 3],
+  ["crowdSkin", "skins", 3],
+  ["crowdStyle", "styles", 2],
+  ["crowdChair", "chairs", 3],
+] as const;
+
+type SeatArrays = Pick<BowlBlock, "matrices" | "shirts" | "skins" | "styles" | "chairs">;
+
+/** Shares vertices with the model and owns only the per-seat buffers. */
+function seatedGeometry(model: THREE.BufferGeometry, seats: SeatArrays) {
+  const geometry = new THREE.BufferGeometry();
+  geometry.name = model.name;
+  geometry.setIndex(model.index);
+  for (const [name, attribute] of Object.entries(model.attributes))
+    geometry.setAttribute(name, attribute);
+  for (const [name, source, size] of SEAT_ATTRIBUTES)
+    geometry.setAttribute(name, new THREE.InstancedBufferAttribute(seats[source], size));
+  return geometry;
+}
+
+function emptySeats(count: number): SeatArrays {
+  return {
+    matrices: new Float32Array(count * 16),
+    shirts: new Float32Array(count * 3),
+    skins: new Float32Array(count * 3),
+    styles: new Float32Array(count * 2),
+    chairs: new Float32Array(count * 3),
+  };
+}
+
+/**
+ * The modelled ground of desktop Alta and Cinema: rounded two-tier terraces,
+ * real chairs and one low-poly person per occupied chair. Every buffer is
+ * uploaded once; a frame costs a few uniforms, and only a travelling lens
+ * refills the small close-up buffer.
+ */
+export function BowlStands({
+  rings,
+  concrete,
+  homeColor,
+  awayColor,
+  accent,
+  steel,
+  occupancy,
+  pulse,
+  supporters,
+}: {
+  rings: number;
+  concrete: THREE.Material;
+  homeColor: string;
+  awayColor: string;
+  accent: string;
+  steel: string;
+  occupancy: number;
+  pulse: React.MutableRefObject<number>;
+  supporters?: SupporterMatchday | undefined;
+}) {
+  const budget = useRuntimeSceneBudget();
+  const layout = useMemo(() => bowlLayout(rings), [rings]);
+  const terrace = useMemo(
+    () => bowlTerraceGeometry(layout, { accent, steel }),
+    [layout, accent, steel],
+  );
+  const paint = useMemo(
+    () => new THREE.MeshLambertMaterial({ vertexColors: true, name: "bowl-paint" }),
+    [],
+  );
+  useEffect(
+    () => () => {
+      terrace.concrete.dispose();
+      terrace.paint.dispose();
+    },
+    [terrace],
+  );
+  useEffect(() => () => paint.dispose(), [paint]);
+
+  // The match decides how full the ground is; the player's setting scales it.
+  const share = Math.min(0.97, occupancy * useVisual().crowdDensity);
+  const blocks = useMemo(
+    () => bowlAttendance(bowlSeats(layout), homeColor, awayColor, share),
+    [layout, homeColor, awayColor, share],
+  );
+  const shared = useMemo(() => {
+    const uniforms = createBowlCrowdUniforms();
+    const far = bowlSupporterGeometry("far");
+    const near = bowlSupporterGeometry("near");
+    return {
+      uniforms,
+      far,
+      near,
+      farMaterial: bowlCrowdMaterial(uniforms, false),
+      nearMaterial: bowlCrowdMaterial(uniforms, true),
+    };
+  }, []);
+  useEffect(
+    () => () => {
+      shared.far.dispose();
+      shared.near.dispose();
+      shared.farMaterial.dispose();
+      shared.nearMaterial.dispose();
+    },
+    [shared],
+  );
+  const farMeshes = useMemo(
+    () =>
+      blocks.map((block) => {
+        const geometry = seatedGeometry(shared.far, block);
+        const mesh = new THREE.InstancedMesh(geometry, shared.farMaterial, 0);
+        mesh.instanceMatrix = new THREE.InstancedBufferAttribute(block.matrices, 16);
+        mesh.count = block.count;
+        // Known bounds: Three would otherwise walk every matrix to find them.
+        mesh.boundingSphere = block.sphere;
+        mesh.matrixAutoUpdate = false;
+        return mesh;
+      }),
+    [blocks, shared],
+  );
+  useEffect(
+    () => () =>
+      farMeshes.forEach((mesh) => {
+        mesh.geometry.dispose();
+        mesh.dispose();
+      }),
+    [farMeshes],
+  );
+  const close = useMemo(() => {
+    const seats = emptySeats(CLOSE_CAPACITY);
+    const mesh = new THREE.InstancedMesh(
+      seatedGeometry(shared.near, seats),
+      shared.nearMaterial,
+      0,
+    );
+    mesh.instanceMatrix = new THREE.InstancedBufferAttribute(seats.matrices, 16);
+    mesh.count = 0;
+    mesh.visible = false;
+    // Its seats surround the lens, so testing one sphere would never cull it.
+    mesh.frustumCulled = false;
+    mesh.matrixAutoUpdate = false;
+    return {
+      mesh,
+      seats,
+      picker: new BowlNearSeats(CLOSE_CAPACITY),
+      eye: new THREE.Vector3(Infinity),
+    };
+  }, [shared]);
+  useEffect(
+    () => () => {
+      close.mesh.geometry.dispose();
+      close.mesh.dispose();
+    },
+    [close],
+  );
+  const { crowdCloseReach, crowdLimbs } = budget.geometry;
+  useEffect(() => {
+    // New colours or another reach: a still lens would keep the old seats.
+    close.eye.setX(Infinity);
+  }, [blocks, close, crowdCloseReach]);
+  useEffect(() => {
+    // Under pressure the far model keeps chair, trunk and head: legs and arms
+    // stand at the end of the index and are mostly hidden by the next row.
+    const kept = crowdLimbs ? Infinity : (shared.far.userData["essentialIndices"] as number);
+    farMeshes.forEach((mesh) => mesh.geometry.setDrawRange(0, kept));
+  }, [crowdLimbs, farMeshes, shared]);
+
+  const reach = useRef(crowdCloseReach);
+  reach.current = crowdCloseReach;
+  useFrame(({ camera, clock, scene }) => {
+    const { uniforms } = shared;
+    const time = clock.elapsedTime;
+    uniforms.crowdTime.value = time;
+    const state = scene.userData["crowdReactionState"] as
+      { reaction: React.MutableRefObject<CrowdReactionState>; night: boolean } | undefined;
+    const mood = state?.reaction.current;
+    const intensity = mood?.intensity ?? 0;
+    const surge =
+      mood?.mood === "erupt" ? 1 : mood?.mood === "chance" ? 0.8 : mood?.mood === "buzz" ? 0.18 : 0;
+    uniforms.crowdNight.value = state?.night ? 1 : 0;
+    uniforms.crowdReactionOrigin.value = mood?.side === "away" ? Math.PI : 0;
+    uniforms.crowdPulse.value = Math.max(pulse.current, intensity * surge);
+    const climate = supporters?.climate;
+    uniforms.crowdAgitation.value = Math.max(
+      climate === "protesto"
+        ? supporters!.intensity
+        : climate === "cobrança"
+          ? supporters!.intensity * 0.4
+          : 0,
+      intensity * (mood?.mood === "protest" ? 1 : mood?.mood === "chance" ? 0.55 : 0.22),
+    );
+    uniforms.crowdWave.value = (time * 0.22) % (Math.PI * 2);
+
+    const eye = camera.position;
+    const { picker, seats, mesh } = close;
+    if (close.eye.distanceTo(eye) > REPACK_DISTANCE || (reach.current === 0 && picker.count > 0)) {
+      close.eye.copy(eye);
+      picker.select(blocks, eye.x, eye.y, eye.z, reach.current);
+      for (let i = 0; i < picker.count; i++) {
+        const block = blocks[picker.seats[i * 2]!]!;
+        const slot = picker.seats[i * 2 + 1]!;
+        seats.matrices.set(block.matrices.subarray(slot * 16, slot * 16 + 16), i * 16);
+        for (const [, source, size] of SEAT_ATTRIBUTES)
+          seats[source].set(block[source].subarray(slot * size, slot * size + size), i * size);
+      }
+      mesh.count = picker.count;
+      mesh.visible = picker.count > 0;
+      if (picker.count > 0) {
+        const refresh = (attribute: THREE.BufferAttribute, size: number) => {
+          attribute.clearUpdateRanges();
+          attribute.addUpdateRange(0, picker.count * size);
+          attribute.needsUpdate = true;
+        };
+        refresh(mesh.instanceMatrix, 16);
+        for (const [name, , size] of SEAT_ATTRIBUTES)
+          refresh(mesh.geometry.getAttribute(name) as THREE.InstancedBufferAttribute, size);
+      }
+      // The boundary stays where the list was made; it follows on the next refill.
+      uniforms.crowdEye.value.set(eye.x, eye.y, eye.z, picker.radius);
+    }
+  });
+
+  return (
+    <group>
+      <group ref={censusRef("static")} dispose={null}>
+        <mesh geometry={terrace.concrete} material={concrete} receiveShadow />
+        <mesh geometry={terrace.paint} material={paint} />
+      </group>
+      <group ref={censusRef("crowd")} dispose={null}>
+        {farMeshes.map((mesh) => (
+          <primitive key={mesh.uuid} object={mesh} />
+        ))}
+        <primitive object={close.mesh} />
+      </group>
+    </group>
+  );
+}

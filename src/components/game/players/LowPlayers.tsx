@@ -26,6 +26,9 @@ import {
   type Pose,
 } from "@/game/animation";
 import { gaitPoseAt, locomotionWeight } from "@/game/gait-kinematics";
+import { previewLoopSeconds } from "@/game/animation-extra4";
+import { actionMoment, clipAge, presentationTime } from "@/game/presentation-moment";
+import { applyRunGesture, runGestureFor } from "@/game/run-gestures";
 import { airborneFactor, clampPoseAnatomy, solveGroundContact } from "@/game/ground-contact";
 import { useMatchSurface } from "@/game/graphics/surface-context-state";
 import type { Kit } from "@/game/kits";
@@ -41,7 +44,7 @@ import { createLowPlayerGeometries } from "@/game/player-lod-geometry";
 import { applyLowKitShader, lowKitPattern } from "@/game/player-lod-kit";
 import { LowShortsAnimator } from "@/game/player-lod-shorts";
 import { LowTorsoAnimator } from "@/game/player-lod-torso";
-import { skinAlbedo } from "@/game/player-morphology";
+import { armAlbedo, clothAlbedo, skinAlbedo } from "@/game/player-morphology";
 import {
   appendPlayerInstance,
   capturePlayerPalette,
@@ -80,6 +83,8 @@ type LowPlayersProps = {
   excluded?: ReadonlySet<string>;
   simplified?: boolean;
   compactGeometry?: boolean;
+  /** Desktop Alta: denser instanced meshes, same draws. */
+  ultraGeometry?: boolean;
   paused?: boolean;
   previewAt?: number | undefined;
   lookOverrides?: ReadonlyMap<string, PlayerLook> | undefined;
@@ -155,6 +160,7 @@ export function LowPlayers({
   previewClip,
   simplified = false,
   compactGeometry = simplified,
+  ultraGeometry = false,
   lightPosition,
   webgl2 = true,
   shirtPrints = false,
@@ -237,7 +243,10 @@ export function LowPlayers({
   const surface = useMatchSurface();
   const wetAmount = surface.wet > 0 ? 1 : 0;
   // Culling and pose cadence are independent of the silhouette resolution.
-  const geometries = useMemo(() => createLowPlayerGeometries(compactGeometry), [compactGeometry]);
+  const geometries = useMemo(
+    () => createLowPlayerGeometries(ultraGeometry ? "ultra" : compactGeometry),
+    [compactGeometry, ultraGeometry],
+  );
   const shadowTexture = useMemo(softShadowTexture, []);
   const prints = useMemo(
     () => (webgl2 && shirtPrints ? createShirtPrintAtlas() : null),
@@ -392,22 +401,22 @@ export function LowPlayers({
             : awayKit;
       const set = (batch: Batch, i: number, hex: string) =>
         refs.current[batch]?.setColorAt(i, color.set(hex));
-      set("torso", index, kit.base);
+      set("torso", index, clothAlbedo(kit.base));
       color.set(kit.detail);
       kitSource.set([color.r, color.g, color.b, lowKitPattern(kit.pattern)], index * 4);
-      set("hips", index, kit.shorts);
+      set("hips", index, clothAlbedo(kit.shorts));
       set("head", index, skinColor);
       set("neck", index, skinColor);
       for (const family of LOW_HAIR_FAMILIES) set(family, index, look.hairColor);
       for (let side = 0; side < 2; side++) {
         const i = index * 2 + side;
-        set("arms", i, skinColor);
-        set("forearms", i, look.sleeves === "long" ? kit.base : skinColor);
+        set("arms", i, armAlbedo(look, kit.base));
+        set("forearms", i, armAlbedo(look, kit.base));
         set("hands", i, look.gloves ? look.gloveColor : skinColor);
-        set("sleeves", i, kit.pattern === "sleeves" ? kit.detail : kit.base);
+        set("sleeves", i, clothAlbedo(kit.pattern === "sleeves" ? kit.detail : kit.base));
         set("thighs", i, skinColor);
         set("shins", i, skinColor);
-        for (const sockBatch of SOCK_BATCHES) set(sockBatch, i, kit.socks);
+        for (const sockBatch of SOCK_BATCHES) set(sockBatch, i, clothAlbedo(kit.socks));
         set("boots", i, look.bootColor);
       }
     });
@@ -434,13 +443,14 @@ export function LowPlayers({
     geometries,
     materials,
   ]);
-  useFrame(({ clock, camera }, rawDt) => {
+  useFrame(({ clock, camera, frameloop }, rawDt) => {
     // A model mounted while paused still needs its first set of matrices.
     if (paused && painted.current && sampled.current === previewAt) return;
     if (!palettes.current.torso) return;
     sampled.current = previewAt;
     painted.current = true;
     const dt = Math.min(rawDt, 0.1);
+    const shown = presentationTime(sim, clock.elapsedTime, frameloop !== "demand");
     visibility.projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     visibility.frustum.setFromProjectionMatrix(visibility.projection);
     const meshes = refs.current;
@@ -607,6 +617,7 @@ export function LowPlayers({
           sim.possession !== player.side && ballDistance < 12,
         );
         const speed = motion.speed;
+        const actionSeed = actionMoment(sim, player.id, action, player.actionT, sim.time);
         const clip =
           previewClip ??
           selectClip({
@@ -614,7 +625,7 @@ export function LowPlayers({
             action,
             actionT: goalPresentation ? 1 - goalPresentation.progress : player.actionT,
             actionDur: goalPresentation ? 1 : player.actionDur,
-            ...(goalPresentation ? { actionSeed: goalPresentation.actionSeed } : {}),
+            actionSeed: goalPresentation?.actionSeed ?? actionSeed,
             speed,
             hasBall: sim.ball.holder === player.id,
             ballDist: ballDistance,
@@ -622,21 +633,29 @@ export function LowPlayers({
             defending: sim.possession !== player.side,
             stopped: speed < 0.35,
             seed: look.seed % 97,
-            time: sim.time,
+            time: shown,
           });
+        const age = clipAge(sim, player.id, clip, shown);
+        // The studio plays a choreographed clip from start to end on both bodies.
+        const loop = previewClip ? previewLoopSeconds(previewClip) : 1.4;
+        const looped = (previewClip ? clock.elapsedTime : shown) % loop;
         const u =
           previewAt ??
           goalPresentation?.progress ??
           (action && player.actionDur > 0
             ? Math.max(0, Math.min(1, 1 - player.actionT / player.actionDur))
-            : (clock.elapsedTime % 1.4) / 1.4);
+            : looped / loop);
         const authored = getClip(clip)({
           t:
             previewAt !== undefined
               ? previewAt * (player.actionDur || 1.4)
               : goalPresentation
                 ? goalPresentation.progress * GOAL_PRESENTATION_SECONDS
-                : clock.elapsedTime,
+                : previewClip && loop > 1.4
+                  ? looped
+                  : !action && speed < 0.35
+                    ? age
+                    : clock.elapsedTime,
           u,
           speed,
           stride: Math.min(1, speed / 7),
@@ -688,12 +707,30 @@ export function LowPlayers({
           defending: sim.possession !== player.side,
         });
         refineAthleticMechanics(authored, motion, gaitWeight, sim.possession !== player.side);
+        applyRunGesture(
+          authored,
+          runGestureFor(sim, player.id, {
+            seed: look.seed,
+            time: clock.elapsedTime,
+            speed,
+            ballDistance,
+            attacking: sim.possession === player.side,
+            eligible:
+              !action &&
+              player.pos !== "GK" &&
+              !goalPresentation &&
+              !previewClip &&
+              previewAt === undefined &&
+              sim.ball.holder !== player.id,
+          }),
+        );
         pose = clampPoseAnatomy(
           poseBlenders[index]!.sample(clampPoseAnatomy(authored), sampleDt, {
             clip,
             action,
             progress: u,
             instant: !continuous || paused || previewAt !== undefined,
+            resting: !action && speed < 0.35,
           }),
         );
         const actionSupport = footballSupportFor(action, u, p.hipW, usedFoot);

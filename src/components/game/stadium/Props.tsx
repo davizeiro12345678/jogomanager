@@ -6,6 +6,7 @@ import { useDisposable } from "../useDisposable";
 import * as THREE from "three";
 import { censusRef } from "@/game/scene-census";
 import { FIELD_X, FIELD_Z, type SimView } from "@/game/sim";
+import { pressBox, roofCanopyBoxes } from "@/game/stadium-bowl-layout";
 import { metalAlbedo, metalRoughness, grilleTexture } from "./textures/metal";
 import { lightGlowTexture } from "./textures/light-glow";
 
@@ -330,8 +331,16 @@ function TvCameras({ sim }: { sim: SimView }) {
 
 /* -------------------------------------------------- imprensa e camarotes */
 
-function PressBoxes({ rings, night }: { rings: number; night: boolean }) {
-  const top = 2.0 + rings * 1.45;
+function PressBoxes({
+  rings,
+  night,
+  modelled,
+}: {
+  rings: number;
+  night: boolean;
+  modelled: boolean;
+}) {
+  const box = pressBox(rings, modelled);
   const glass = useDisposable(
     () =>
       new THREE.MeshStandardMaterial({
@@ -346,15 +355,20 @@ function PressBoxes({ rings, night }: { rings: number; night: boolean }) {
   return (
     <group>
       {[-1, 1].map((z) => (
-        <group key={z} position={[0, top - 1.2, z * (FIELD_Z + 7 + rings * 1.5 - 2)]}>
+        <group
+          key={z}
+          position={[0, box.y, z * box.z]}
+          scale={[1, box.height / 3, box.depth / 3.2]}
+        >
           <mesh>
             <boxGeometry args={[FIELD_X * 1.5, 3, 3.2]} />
             <meshStandardMaterial color="#2b333b" roughness={0.9} />
           </mesh>
-          {/* Recessed panels sit between the opaque frame and glass. At night
+          {/* Recessed panels sit between the opaque frame and glass, on the
+              side that looks over the pitch. At night
               they merge with the existing warm tunnel interior bucket. */}
           {[-3, -2, -1, 0, 1, 2, 3].map((bay) => (
-            <mesh key={bay} position={[bay * 10, 0.35, z * 1.63]} receiveShadow={night}>
+            <mesh key={bay} position={[bay * 10, 0.35, -z * 1.63]} receiveShadow={night}>
               <boxGeometry args={[8.7, 1.68, 0.035]} />
               <meshStandardMaterial
                 color={night ? "#26211c" : "#2b333b"}
@@ -364,7 +378,11 @@ function PressBoxes({ rings, night }: { rings: number; night: boolean }) {
               />
             </mesh>
           ))}
-          <mesh position={[0, 0.35, z * 1.68]} material={glass}>
+          <mesh
+            position={[0, 0.35, -z * 1.68]}
+            rotation={[0, z > 0 ? Math.PI : 0, 0]}
+            material={glass}
+          >
             <planeGeometry args={[FIELD_X * 1.5 - 2, 1.9]} />
           </mesh>
         </group>
@@ -443,19 +461,18 @@ function BroadcastJibs() {
 
 function RoofCanopy({ rings, color, partial }: { rings: number; color: string; partial: boolean }) {
   const metal = useMetal("#737e88", 4);
-  const top = 7 + rings * 1.45;
-  const edge = FIELD_Z + 11 + rings * 1.5;
+  const { slab, strip } = roofCanopyBoxes(rings);
   const length = FIELD_X * 2 + 34;
 
   return (
     <group>
       {(partial ? [-1] : [-1, 1]).map((side) => (
-        <group key={side} position={[0, top, side * edge]}>
+        <group key={side} position={[0, slab.y, side * slab.z]}>
           <mesh material={metal} castShadow>
-            <boxGeometry args={[length, 0.28, 5.8]} />
+            <boxGeometry args={[length, slab.height, slab.depth]} />
           </mesh>
-          <mesh position={[0, -0.16, -side * 2.55]}>
-            <boxGeometry args={[length - 2, 0.08, 0.08]} />
+          <mesh position={[0, strip.y - slab.y, side * (strip.z - slab.z)]}>
+            <boxGeometry args={[length - 2, strip.height, strip.depth]} />
             <meshBasicMaterial color={color} toneMapped={false} />
           </mesh>
           {[-1, -0.5, 0, 0.5, 1].map((fraction) => (
@@ -484,9 +501,12 @@ export function StadiumProps({
   awayColor,
   sim,
   night = false,
+  modelled = false,
 }: {
   rings: number;
   quality: PropsQuality;
+  /** The stands are the modelled bowl, not the boxed terraces. */
+  modelled?: boolean;
   roof?: import("@/game/customStyle").RoofKind;
   homeColor: string;
   awayColor: string;
@@ -502,14 +522,14 @@ export function StadiumProps({
       */}
       <StaticBatch
         immutable
-        signature={`props:${roof}:${rings}:${homeColor}:${awayColor}:${quality}:${night}`}
+        signature={`props:${roof}:${rings}:${homeColor}:${awayColor}:${quality}:${night}:${modelled}`}
       >
         <Dugout x={-14} color={homeColor} />
         <Dugout x={14} color={awayColor} />
         <Tunnel />
         {quality !== "baixa" && <SectorGrilles rings={rings} />}
         {quality !== "baixa" && <BroadcastJibs />}
-        {quality === "alta" && <PressBoxes rings={rings} night={night} />}
+        {quality === "alta" && <PressBoxes rings={rings} night={night} modelled={modelled} />}
         {quality === "alta" && <Gates rings={rings} color={homeColor} />}
         {quality === "alta" && roof !== "aberto" && (
           <RoofCanopy partial={roof === "parcial"} rings={rings} color={homeColor} />

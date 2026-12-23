@@ -1,0 +1,592 @@
+.desk-lead {
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: var(--muted-foreground);
+}
+.desk-board .desk-lead {
+  margin-top: -0.5rem;
+  max-width: 62ch;
+}
+.desk-holder .desk-lead {
+  margin-top: 0.5rem;
+}
+.desk-board-grid {
+  display: grid;
+  gap: 1.25rem;
+  margin-top: 1rem;
+}
+.desk-board-grid > *,
+.desk-race-grid > * {
+  min-width: 0;
+}
+.desk-pitch {
+  border-radius: 0.875rem;
+  overflow: hidden;
+  background: linear-gradient(180deg, oklch(0.2 0.03 165), oklch(0.13 0.02 170));
+}
+.desk-pitch svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  user-select: none;
+  cursor: crosshair;
+}
+.desk-turf {
+  fill: oklch(0.42 0.1 149);
+}
+.desk-bands {
+  fill: oklch(0.47 0.11 149);
+}
+.desk-lines {
+  fill: none;
+  stroke: oklch(1 0 0 / 0.62);
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+}
+.desk-area {
+  fill: oklch(1 0 0 / 0.075);
+  stroke: oklch(1 0 0 / 0.1);
+  stroke-width: 1;
+  pointer-events: none;
+}
+.desk-lane {
+  stroke: oklch(1 0 0 / 0.92);
+  stroke-width: 3;
+  stroke-linecap: round;
+  pointer-events: none;
+  animation: desk-flow 1s linear infinite;
+}
+.desk-lane[data-level="easy"] {
+  stroke-dasharray: 14 6;
+}
+.desk-lane[data-level="medium"] {
+  stroke-dasharray: 7 9;
+  opacity: 0.8;
+}
+.desk-lane[data-level="hard"] {
+  stroke-dasharray: 2 10;
+  opacity: 0.7;
+}
+.desk-hit {
+  fill: transparent;
+}
+.desk-shadow {
+  fill: oklch(0 0 0 / 0.34);
+}
+.desk-disc {
+  stroke: oklch(1 0 0 / 0.9);
+  stroke-width: 2;
+}
+.desk-player {
+  outline: none;
+}
+.desk-player[role="button"] {
+  cursor: pointer;
+}
+.desk-player[role="button"]:hover .desk-disc,
+.desk-player:focus-visible .desk-disc {
+  stroke: var(--primary);
+  stroke-width: 4;
+}
+.desk-player[data-holder] .desk-disc {
+  stroke: var(--primary);
+  stroke-width: 3.5;
+}
+.desk-number {
+  font: 800 12.5px/1 var(--font-mono, monospace);
+  text-anchor: middle;
+  pointer-events: none;
+}
+.desk-name {
+  font-size: 11.5px;
+  font-weight: 700;
+  text-anchor: middle;
+  fill: #fff;
+  stroke: oklch(0.16 0.03 160 / 0.85);
+  stroke-width: 3;
+  paint-order: stroke;
+  pointer-events: none;
+}
+.desk-ball {
+  /* "touch-action" is ignored on inline boxes, and an SVG group is one. */
+  display: block;
+  cursor: grab;
+  touch-action: none;
+}
+.desk-ball:active {
+  cursor: grabbing;
+}
+.desk-ball-core {
+  fill: #fff;
+  stroke: #10201a;
+  stroke-width: 1.5;
+}
+.desk-ball-ring {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 1.5;
+  opacity: 0.7;
+  animation: desk-pulse 1.8s ease-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.desk-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.875rem 1.25rem;
+  margin-top: 1rem;
+}
+.desk-segment {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.desk-segment legend {
+  margin-bottom: 0.375rem;
+  font-size: 0.75rem;
+  color: var(--muted-foreground);
+}
+.desk-segment > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  padding: 0.1875rem;
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  background: color-mix(in oklch, var(--foreground) 4%, transparent);
+}
+.desk-segment label {
+  position: relative;
+  flex: 1 1 auto;
+  display: grid;
+  place-items: center;
+  min-height: 2.25rem;
+  padding: 0 0.75rem;
+  border-radius: 0.5625rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  text-align: center;
+  color: var(--muted-foreground);
+  cursor: pointer;
+  transition:
+    background-color 0.16s,
+    color 0.16s;
+}
+.desk-segment:disabled > div {
+  opacity: 0.55;
+}
+.desk-segment:disabled :is(label, input) {
+  cursor: default;
+}
+.desk-segment label:hover {
+  color: var(--foreground);
+}
+.desk-segment label[data-on] {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+.desk-segment label:has(:focus-visible) {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+.desk-segment input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.desk-side {
+  display: grid;
+  align-content: start;
+  gap: 1rem;
+}
+.desk-holder {
+  min-height: 14.5rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border);
+}
+.desk-holder-name {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-top: 0.25rem;
+  font-family: var(--font-heading, inherit);
+  font-size: 1.25rem;
+  font-weight: 800;
+}
+.desk-holder ul {
+  display: grid;
+  gap: 0.25rem;
+  margin-top: 0.5rem;
+}
+.desk-holder li button {
+  display: grid;
+  grid-template-columns: 1.75rem 1fr;
+  align-items: center;
+  gap: 0.625rem;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.25rem 0.5rem;
+  border-radius: 0.625rem;
+  text-align: left;
+}
+.desk-holder li button:hover {
+  background: color-mix(in oklch, var(--foreground) 7%, transparent);
+}
+.desk-holder li button:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 1px;
+}
+.desk-holder li i {
+  height: 0;
+  border-top: 3px solid var(--foreground);
+}
+.desk-holder li i[data-level="medium"] {
+  border-top-style: dashed;
+}
+.desk-holder li i[data-level="hard"] {
+  border-top-style: dotted;
+}
+.desk-holder li strong,
+.desk-holder li small {
+  display: block;
+  line-height: 1.35;
+}
+.desk-holder li strong {
+  font-size: 0.875rem;
+}
+.desk-holder li small {
+  font-size: 0.75rem;
+  color: var(--muted-foreground);
+}
+.desk-plan {
+  display: grid;
+  gap: 0.75rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border);
+}
+.desk-apply {
+  display: grid;
+  gap: 0.625rem;
+}
+.desk-apply p {
+  font-size: 0.8125rem;
+  color: var(--muted-foreground);
+}
+.desk-apply > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.desk-apply button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.desk-race-grid {
+  display: grid;
+  gap: 1.25rem;
+}
+.desk-race-chart {
+  display: block;
+  width: 100%;
+  height: auto;
+  touch-action: pan-y;
+  cursor: crosshair;
+}
+.desk-race-chart text {
+  font-size: 11px;
+  font-weight: 600;
+  fill: var(--muted-foreground);
+}
+.desk-race-chart text[data-strong] {
+  font-size: 12px;
+  font-weight: 800;
+  fill: var(--foreground);
+}
+.desk-race-rule {
+  stroke: var(--border);
+}
+.desk-race-rule[data-goal] {
+  stroke: var(--muted-foreground);
+  stroke-dasharray: 4 5;
+}
+.desk-race-cursor {
+  stroke: var(--muted-foreground);
+  stroke-width: 1;
+}
+.desk-race-line {
+  fill: none;
+  stroke: color-mix(in oklch, var(--foreground) 17%, transparent);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+[data-picked] > .desk-race-line {
+  stroke: var(--foreground);
+  stroke-width: 2.25;
+}
+[data-own] > .desk-race-line {
+  stroke: var(--primary);
+  stroke-width: 3.25;
+}
+.desk-race-dot {
+  fill: var(--foreground);
+  stroke: var(--card);
+  stroke-width: 2;
+}
+[data-own] > .desk-race-dot {
+  fill: var(--primary);
+}
+.desk-race-slider {
+  display: grid;
+  grid-template-columns: auto 1fr 2rem;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 2.75rem;
+  margin-top: 0.5rem;
+  font-size: 0.8125rem;
+  color: var(--muted-foreground);
+}
+.desk-race-slider input {
+  width: 100%;
+  min-height: 1.75rem;
+  accent-color: var(--primary);
+}
+.desk-race-table {
+  width: 100%;
+  align-self: start;
+  font-size: 0.8125rem;
+  border-collapse: collapse;
+}
+.desk-race-table :is(th, td) {
+  padding: 0.5rem 0.375rem;
+  border-bottom: 1px solid var(--border);
+  text-align: right;
+  font-weight: 500;
+}
+.desk-race-table :is(th, td):nth-child(2) {
+  text-align: left;
+}
+.desk-race-table thead th {
+  font-size: 0.75rem;
+  color: var(--muted-foreground);
+}
+.desk-race-table tr[data-own] > * {
+  font-weight: 800;
+  color: var(--primary);
+}
+@media (min-width: 64rem) {
+  .desk-board-grid {
+    grid-template-columns: minmax(0, 1.75fr) minmax(18rem, 1fr);
+  }
+  .desk-race-grid {
+    grid-template-columns: minmax(0, 1.75fr) minmax(18rem, 1fr);
+  }
+}
+@keyframes desk-flow {
+  to {
+    stroke-dashoffset: -20;
+  }
+}
+@keyframes desk-pulse {
+  from {
+    transform: scale(0.7);
+    opacity: 0.8;
+  }
+  to {
+    transform: scale(1.9);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .desk-lane,
+  .desk-ball-ring {
+    animation: none;
+  }
+}
+
+.desk-player[data-empty] {
+  opacity: 0.4;
+}
+.desk-segment[data-many] label {
+  flex-basis: 30%;
+}
+/* Five short names fit one line; only the board needs the three-column wrap. */
+.desk-squad .desk-segment[data-many] label {
+  flex-basis: auto;
+}
+.desk-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+.desk-metrics dt {
+  font-size: 0.75rem;
+  color: var(--muted-foreground);
+}
+.desk-metrics dd {
+  font-family: var(--font-mono, monospace);
+  font-size: 1.375rem;
+  font-weight: 700;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+.desk-metrics small {
+  display: block;
+  font-family: var(--font-sans, inherit);
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--muted-foreground);
+}
+@media (max-width: 35.99rem) {
+  .desk-controls {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem 0.5rem;
+  }
+  .desk-controls .desk-segment label {
+    padding: 0 0.25rem;
+    min-height: 2.5rem;
+    font-size: 0.75rem;
+  }
+}
+
+/* The career shell styles every table header as a heading; these are plain rows. */
+.desk-race .desk-race-table {
+  min-width: 0;
+  table-layout: auto;
+}
+.desk-race .desk-race-table :is(th, td) {
+  font-family: inherit;
+  font-size: 0.8125rem;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--foreground);
+  background: none;
+  border-bottom: 1px solid var(--border);
+}
+.desk-race .desk-race-table tbody tr:last-child > * {
+  border-bottom: 0;
+}
+.desk-race .desk-race-table thead th {
+  font-size: 0.75rem;
+  color: var(--muted-foreground);
+}
+.desk-race .desk-race-table tr[data-own] > * {
+  color: var(--primary);
+}
+.desk-race .desk-race-table :is(th, td):nth-child(2) {
+  width: 99%;
+}
+.desk-race .desk-race-table :is(th, td):not(:nth-child(2)) {
+  white-space: nowrap;
+}
+
+.desk-person {
+  outline: none;
+  cursor: pointer;
+  transition: opacity 0.16s;
+}
+.desk-person-disc {
+  fill: var(--card);
+  stroke: var(--muted-foreground);
+  stroke-width: 1.75;
+}
+.desk-race-chart .desk-person text {
+  font: 700 11px/1 var(--font-mono, monospace);
+  fill: var(--foreground);
+  pointer-events: none;
+}
+.desk-person[data-starter] .desk-person-disc {
+  fill: color-mix(in oklch, var(--foreground) 82%, var(--card));
+  stroke: var(--card);
+}
+.desk-race-chart .desk-person[data-starter] text {
+  fill: var(--background);
+}
+.desk-stem {
+  fill: none;
+  stroke: var(--muted-foreground);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  opacity: 0.55;
+}
+.desk-person[data-active] .desk-person-disc {
+  fill: var(--primary);
+  stroke: var(--card);
+  stroke-width: 2;
+}
+.desk-race-chart .desk-person[data-active] text {
+  fill: var(--primary-foreground);
+}
+.desk-person[data-active] .desk-stem {
+  stroke: var(--primary);
+  stroke-width: 2.5;
+  opacity: 1;
+}
+.desk-person:focus-visible .desk-person-disc {
+  stroke: var(--foreground);
+  stroke-width: 3;
+}
+.desk-person[data-quiet] {
+  opacity: 0.16;
+}
+.desk-key {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+  font-size: 0.8125rem;
+  color: var(--muted-foreground);
+}
+.desk-key span {
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: 99px;
+  border: 1.75px solid var(--muted-foreground);
+}
+.desk-key span[data-starter] {
+  border: 0;
+  background: color-mix(in oklch, var(--foreground) 82%, var(--card));
+}
+.desk-key span + span,
+.desk-key span:nth-of-type(2) {
+  margin-left: 0.75rem;
+}
+.desk-person-card {
+  display: grid;
+  align-content: start;
+  gap: 0.5rem;
+}
+.desk-person-card dl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem 1rem;
+  margin: 0.5rem 0;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--border);
+}
+.desk-person-card dt {
+  font-size: 0.75rem;
+  color: var(--muted-foreground);
+}
+.desk-person-card dd {
+  font-size: 0.9375rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.desk-person-card .career-secondary-button {
+  justify-self: start;
+}
+
+/* The disc itself shows focus; a box around the growth stem would hide neighbours. */
+.desk-squad .desk-person.desk-person:focus-visible {
+  outline: none;
+}
+@media (max-width: 35.99rem) {
+  .desk-squad .desk-controls {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

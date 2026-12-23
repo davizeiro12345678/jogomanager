@@ -6,6 +6,8 @@ import type { Proportions } from "./player-model";
  * oversized sleeves. Vertices below the seat are weighted to the legs. */
 /** Depth of the rise in pelvis heights. Match shorts hang clear of the body. */
 export const SHORTS_RISE = 0.96;
+/** Share of the thigh covered: match shorts end a palm above the knee. */
+export const SHORTS_HEM = 0.58;
 
 export function footballShorts(
   p: Pick<Proportions, "hipW" | "hipH" | "chestD" | "thigh" | "legR">,
@@ -23,7 +25,7 @@ export function footballShorts(
   const crotchRadius = (centers + p.legR * 1.34 + 0.01) * 0.5;
   const top = p.hipH * 0.5;
   const crotch = -p.hipH * SHORTS_RISE;
-  const hem = -p.hipH * 0.4 - p.thigh * 0.49;
+  const hem = -p.hipH * 0.4 - p.thigh * SHORTS_HEM;
   const append = (x: number, y: number, z: number, u: number, leg = 0) => {
     positions.push(x, y, z);
     uvs.push(u, (y - hem) / (top - hem));
@@ -143,14 +145,17 @@ export function footballShorts(
     const panel =
       THREE.MathUtils.smoothstep(lateral, 0.89, 0.995) * 0.17 +
       0.068 * Math.exp(-(((v - 0.81) / 0.092) ** 2));
-    color.set(
-      [
-        1 - waistband - hemShade - panel,
-        1 - waistband - hemShade - panel,
-        1 - waistband - hemShade - panel,
-      ],
-      i * 3,
-    );
+    // White cloth without occlusion read as one inflated ball. The inside of
+    // each leg, the fold under the seat and the drape lines give it a body.
+    const y = positions[i * 3 + 1]!;
+    const below = 1 - THREE.MathUtils.smoothstep(y, crotch, crotch + p.hipH * 0.7);
+    const inside = (1 - THREE.MathUtils.smoothstep(lateral, 0.1, 0.52)) * below * 0.3;
+    const behind = positions[i * 3 + 2]! < 0 ? 1 : 0.55;
+    const fold = Math.exp(-(((y - crotch - p.hipH * 0.16) / (p.hipH * 0.13)) ** 2)) * 0.12 * behind;
+    const angle = Math.atan2(positions[i * 3 + 2]!, Math.abs(positions[i * 3]!) - centers);
+    const drape = (0.5 + 0.5 * Math.sin(angle * 6 + v * 5)) * 0.075 * (1 - v);
+    const cloth = Math.max(0.4, 1 - waistband - hemShade - panel - inside - fold - drape);
+    color.set([cloth, cloth, Math.min(1, cloth * 1.015)], i * 3);
   }
   geometry.setAttribute("color", new THREE.Float32BufferAttribute(color, 3));
   geometry.computeVertexNormals();

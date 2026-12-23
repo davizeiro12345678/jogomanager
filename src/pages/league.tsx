@@ -19,7 +19,11 @@ import { calendarYear } from "@/game/competition-regulations";
 
 import { useCareer } from "@/hooks/useCareer";
 
+import { NearViewport } from "@/components/ui/near-viewport";
+
 import { Flag } from "@/components/game/Flag";
+
+const loadSeasonRace = () => import("@/components/game/dashboard/SeasonRaceCard");
 
 export function LeaguePage() {
   const { career, isLoading } = useCareer();
@@ -125,6 +129,8 @@ export function LeaguePage() {
       </div>
 
       <CompetitionRules career={career} />
+
+      <NearViewport className="mt-4 min-h-[10rem]" load={loadSeasonRace} props={{ career }} />
 
       <div className="mt-4 grid items-start gap-4 hud-stagger 2xl:grid-cols-[minmax(0,1fr)_290px]">
         <LeagueStandings career={career} table={table} />

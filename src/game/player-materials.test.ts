@@ -1,3 +1,4 @@
+import { clothAlbedo } from "./player-morphology";
 import { expect, it, vi } from "vitest";
 import * as THREE from "three";
 import type { Kit } from "./kits";
@@ -140,7 +141,9 @@ it("keeps contrasting sleeves distinct when kits share every color and texture",
     const b = playerMaterials(look, sleeves, null, quality);
     expect(a).not.toBe(b);
     expect((a.jerseyPlain as THREE.MeshStandardMaterial).color.getHexString()).toBe("ad2030");
-    expect((b.jerseyPlain as THREE.MeshStandardMaterial).color.getHexString()).toBe("ffffff");
+    expect((b.jerseyPlain as THREE.MeshStandardMaterial).color.getHexString()).toBe(
+      clothAlbedo(sleeves.detail).slice(1),
+    );
     expect(playerMaterials(look, sleeves, null, quality)).toBe(b);
   }
 });

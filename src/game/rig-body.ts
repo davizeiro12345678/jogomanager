@@ -18,8 +18,9 @@ import * as THREE from "three";
 
 import type { Proportions, PlayerLook } from "./player-model";
 import type { PlayerMaterials } from "./player-materials";
-import { buildSculptedFace } from "./player-sculpt";
-import { footballShorts } from "./player-shorts";
+import { looseShirtHem, shadeUnderHem } from "./loose-shirt";
+import { sculptedFaceSteps } from "./player-sculpt";
+import { footballShorts, SHORTS_HEM } from "./player-shorts";
 import { FINGER_CENTERS_Y, FINGER_LENGTHS, FINGER_RADII, fingerX } from "./player-hands";
 import {
   armbandMaterial,
@@ -54,6 +55,7 @@ import {
   type RigMesh,
   type RigPart,
 } from "./rig-geometry";
+import { finishBuild, type BuildSteps } from "./build-steps";
 import { withRigGeometryContext } from "./rig-geometry-worker-client";
 
 /** Segmentação por qualidade, como no rig original. */
@@ -62,6 +64,13 @@ export interface RigSegments {
   cap: number;
 }
 
+export type MatchFace = (
+  head: RigPart[],
+  P: Proportions,
+  look: PlayerLook,
+  skin: THREE.Material,
+) => BuildSteps<void>;
+
 export interface RigBodyContext {
   P: Proportions;
   look: PlayerLook;
@@ -69,6 +78,9 @@ export interface RigBodyContext {
   /** qualidade alta: detalhes finos de rosto, músculos e mechas de cabelo */
   hi: boolean;
   portrait?: boolean;
+  /** Paints eyes, brows and mouth on a match head. Portraits and cutscenes own
+   * an animated face instead, so their download leaves this module out. */
+  matchFace?: MatchFace | undefined;
   /** Optional bounded facial tessellation for narrative close-ups. */
   headSampling?: { columns: number; rows: number } | undefined;
   /** Staff actors reuse the athlete skeleton with full-length cloth trousers. */
@@ -251,8 +263,12 @@ function garmentTopstitch(geometry: THREE.BufferGeometry, value: number) {
   return geometry;
 }
 
+/** Most players let the shirt hang; a stable minority tucks it in. */
+export const wearsShirtLoose = (look: Pick<PlayerLook, "seed">) => (look.seed >>> 3) % 7 !== 0;
+
 /** Constrói o corpo completo. Devolve malhas já mescladas por junta. */
-function buildRigBodyUnprepared(ctx: RigBodyContext): RigBody {
+/** The whole body, pausing between parts so a live match can build it in slices. */
+export function* rigBodySteps(ctx: RigBodyContext): BuildSteps<RigBody> {
   const { P, look, segs, hi, mats, handR, handMat } = ctx;
   const portrait = ctx.portrait ?? true;
   const skin = mats.skin;
@@ -323,7 +339,7 @@ function buildRigBodyUnprepared(ctx: RigBodyContext): RigBody {
       const panel = hips[0]!.geometry;
       const cloth = panel.getAttribute("position");
       const owner = panel.getAttribute("openingLeg");
-      const hemY = -P.hipH * 0.4 - P.thigh * 0.49;
+      const hemY = -P.hipH * 0.4 - P.thigh * SHORTS_HEM;
       for (const side of SIDES) {
         // Sew the outseam onto the outermost vertex of each cloth ring. A curve
         // through fixed landmarks floated clear of the hip as two loose wires.
@@ -459,6 +475,21 @@ function buildRigBodyUnprepared(ctx: RigBodyContext): RigBody {
       cast,
     ),
   );
+  if (hi && !ctx.trousers && wearsShirtLoose(look)) {
+    const hem = looseShirtHem(P, spine[0]!.geometry, hips[0]!.geometry, look.seed);
+    const position = hem.getAttribute("position");
+    const uv = hem.getAttribute("uv");
+    // Below the printed panel the atlas is read back upwards, so stripes and
+    // plain colours simply continue to the hem.
+    for (let i = 0; i < uv.count; i++)
+      uv.setXY(
+        i,
+        shirtPanelU(position.getX(i), position.getZ(i)),
+        Math.abs((position.getY(i) - torsoBottom) / torsoHeight),
+      );
+    shadeUnderHem(hips[0]!.geometry, P.hipH);
+    spine.push(rigPart(hem, jersey, undefined, cast));
+  }
   if (hi) {
     // Follow the sewn shirt surface, not fixed coordinates that float when
     // an athlete's chest or shoulder outline changes. Use the shirt atlas
@@ -527,6 +558,7 @@ function buildRigBodyUnprepared(ctx: RigBodyContext): RigBody {
       trim,
     ),
   ];
+  yield;
   if (look.collar === "v") {
     chest.push(
       rigPart(new THREE.BoxGeometry(P.neckR * 1.1, P.neckR * 1.1, P.neckR * 0.16), trim, {
@@ -638,8 +670,10 @@ function buildRigBodyUnprepared(ctx: RigBodyContext): RigBody {
 
   /* --------------------------------------------------------------- rosto */
 
-  const sculpt = buildSculptedFace(P, look, mats, hi, portrait, ctx.headSampling);
+  yield;
+  const sculpt = yield* sculptedFaceSteps(P, look, mats, hi, portrait, ctx.headSampling);
   const { head, face, eyes, jaw, eyelidUpperL, eyelidLowerL, eyelidUpperR, eyelidLowerR } = sculpt;
+  if (hi && !portrait && ctx.matchFace) yield* ctx.matchFace(head, P, look, skin);
   const hairParts = sculpt.hair;
   const hairSecondaryParts = sculpt.hairSecondary;
 
@@ -727,6 +761,7 @@ function buildRigBodyUnprepared(ctx: RigBodyContext): RigBody {
           armbandMaterial(),
         ),
       );
+    yield;
     const forearm = anatomicalLimb(
       "forearm",
       P.foreArm,
@@ -771,6 +806,7 @@ function buildRigBodyUnprepared(ctx: RigBodyContext): RigBody {
         ),
       );
 
+    yield;
     /* A flattened palm, four separate fingers and an opposed thumb. */
     hand.push(
       rigPart(
@@ -879,6 +915,7 @@ function buildRigBodyUnprepared(ctx: RigBodyContext): RigBody {
         ),
       );
     for (const i of [0, 1, 2, 3] as const) {
+      yield;
       const radius = handR * FINGER_RADII[i];
       const length = handR * FINGER_LENGTHS[i];
       const transform = {
@@ -905,6 +942,7 @@ function buildRigBodyUnprepared(ctx: RigBodyContext): RigBody {
     const thigh = ctx.trousers
       ? anatomicalLimb("thigh", P.thigh, P.legR, segs.radial, false, undefined, side)
       : footballThigh(P.thigh, P.legR, segs.radial, undefined, side);
+    yield;
     leg.push(rigPart(thigh, ctx.trousers ? shorts : skin, undefined, cast));
 
     /* Socks follow the real calf and taper into the ankle, including the
@@ -935,6 +973,7 @@ function buildRigBodyUnprepared(ctx: RigBodyContext): RigBody {
       0.065 *
       Math.sin(THREE.MathUtils.clamp(u, 0, 1) * Math.PI) ** 2 *
       Math.exp(-(((u - 0.32) / 0.22) ** 2));
+    yield;
     const sock = fittedLimbCover(
       "calf",
       P.shin,
@@ -978,6 +1017,7 @@ function buildRigBodyUnprepared(ctx: RigBodyContext): RigBody {
         ),
       );
 
+    yield;
     /* The boot is one sculpted last rather than three spheres and a box. */
     const upperPoint = (x: number, z: number, lift = P.footH * 0.017) =>
       new THREE.Vector3(x, footballBootUpperY(P.footLen, P.footH, x, z, side) + lift, z);
@@ -1117,6 +1157,7 @@ function buildRigBodyUnprepared(ctx: RigBodyContext): RigBody {
     }
   }
 
+  yield;
   /* ------------------------------------------------------------- merge */
 
   const merged = {
@@ -1193,7 +1234,7 @@ export function buildRigBody(ctx: RigBodyContext): RigBody {
     ...(ctx.headSampling ? [`head-${ctx.headSampling.columns}x${ctx.headSampling.rows}`] : []),
   ].join(":");
   return withRigGeometryContext(String(ctx.look.seed), style, lod, () =>
-    buildRigBodyUnprepared(ctx),
+    finishBuild(rigBodySteps(ctx)),
   );
 }
 

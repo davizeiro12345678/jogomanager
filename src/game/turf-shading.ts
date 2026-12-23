@@ -1,0 +1,173 @@
+import * as THREE from "three";
+import type { MowPattern } from "@/components/game/stadium/textures/grass";
+import { FIELD_X, FIELD_Z } from "./sim-rules";
+import { TURF_TILE_METRES } from "./turf-tile";
+
+/**
+ * Shading shared by the pitch surface and the blades that grow from it. Both
+ * programs evaluate the same functions at the same world position, so a blade
+ * can dissolve into the ground without a visible ring, and the mowing pattern,
+ * the paint and the roof shade agree on both.
+ */
+
+/** Angle in radians, stripe width in metres, share of the crossing and ring passes. */
+type MowLayout = readonly [angle: number, width: number, cross: number, rings: number];
+
+/** Widths divide the field so a stripe ends on the halfway and goal lines. */
+const MOW_LAYOUT: Record<MowPattern, MowLayout> = {
+  stripes: [0, 5.25, 0, 0],
+  checker: [0, 5.25, 0.42, 0],
+  rings: [0, 5.25, 0, 0.72],
+  diagonal: [-0.62, 5.25, 0.16, 0],
+  wide: [0, 10.5, 0, 0],
+  diamond: [Math.PI / 4, 4.6, 0.45, 0],
+  fine: [0, 2.625, 0.42, 0],
+  spiral: [0.1, 5.25, 0.18, 0.5],
+  bands: [Math.PI / 2, FIELD_Z / 6, 0, 0],
+};
+
+/** xy = direction across the stripes, z = stripes per metre, w = crossing pass. */
+export function mowUniforms(pattern: MowPattern): { mow: THREE.Vector4; rings: number } {
+  const [angle, width, cross, rings] = MOW_LAYOUT[pattern];
+  return { mow: new THREE.Vector4(Math.cos(angle), Math.sin(angle), 1 / width, cross), rings };
+}
+
+const n = (value: number) => value.toFixed(4);
+
+/**
+ * Metres from a point to the edge of the nearest painted line, negative inside
+ * the paint. Scalar arithmetic only: the test evaluates this same source.
+ */
+export const PITCH_LINE_GLSL = /* glsl */ `
+float pitchLineEdge(float px, float pz) {
+  float x = abs(px);
+  float z = abs(pz);
+  float ox = x - ${n(FIELD_X)};
+  float oz = z - ${n(FIELD_Z)};
+  float outline = max(ox, oz);
+  float line = abs(outline);
+  if (oz < 0.0) line = min(line, x);
+  line = min(line, abs(sqrt(x * x + z * z) - 9.15));
+  float area = ${n(FIELD_X - 16.5)} - x;
+  float small = ${n(FIELD_X - 5.5)} - x;
+  float spot = x - ${n(FIELD_X - 11)};
+  float arc = sqrt(spot * spot + z * z);
+  if (ox < 0.0) line = min(line, min(abs(max(area, z - 20.16)), abs(max(small, z - 9.16))));
+  if (area > 0.0) line = min(line, abs(arc - 9.15));
+  if (outline < 0.0) line = min(line, abs(sqrt(ox * ox + oz * oz) - 1.0));
+  float dots = min(sqrt(x * x + z * z), arc) - 0.13;
+  return min(line - 0.06, dots);
+}`;
+
+/** Requires `pitchUniforms` (see pitch-material) to be bound. */
+export const TURF_SHADING_GLSL = /* glsl */ `
+uniform sampler2D turfAlbedo; uniform vec3 turfTint;
+uniform vec4 turfMow; uniform float turfRings;
+uniform vec2 pitchHalf; uniform vec3 pitchKeyDirection;
+uniform vec4 pitchShade; uniform float pitchShadeStrength;
+uniform float pitchWet; uniform float pitchFloodlight;
+float turfHash(vec2 p) {
+  vec3 q = fract(p.xyx * vec3(0.1031, 0.1030, 0.0973));
+  q += dot(q, q.yzx + 33.33);
+  return fract((q.x + q.y) * q.z);
+}
+// Centred value noise. Unlike products of sines it has no lattice for a
+// long lens to alias into a moving grid.
+float turfNoise(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(turfHash(i), turfHash(i + vec2(1.0, 0.0)), f.x),
+    mix(turfHash(i + vec2(0.0, 1.0)), turfHash(i + vec2(1.0, 1.0)), f.x), f.y) * 2.0 - 1.0;
+}
+${PITCH_LINE_GLSL}
+// One roller pass: +1 and -1 stripes with a boundary as wide as the pixel.
+// A stripe narrower than a pixel settles on 0 instead of aliasing.
+float turfPass(float s, float soft) {
+  float wave = 0.5 - 2.0 * abs(fract(s * 0.5 + 0.25) - 0.5);
+  return clamp(wave / max(soft, 0.0001), -1.0, 1.0);
+}
+// footprint = metres one pixel spans across the stripes and along them.
+float turfMowing(vec2 xz, vec2 footprint, float ragged) {
+  vec2 soft = (0.10 + footprint) * turfMow.z;
+  float along = dot(xz, turfMow.xy) * turfMow.z + ragged;
+  float across = dot(xz, vec2(-turfMow.y, turfMow.x)) * turfMow.z + ragged;
+  float ring = length(xz) / 3.05 + ragged;
+  return turfPass(along, soft.x) * (1.0 - turfMow.w - turfRings)
+    + turfPass(across, soft.y) * turfMow.w
+    + turfPass(ring, (0.10 + max(footprint.x, footprint.y)) / 3.05) * turfRings;
+}
+// Terms the caller reuses for wetness, snow and roughness.
+float turfPatch; float turfStripe; float turfTraffic; float turfGrazing;
+vec3 turfColour(vec2 xz, vec2 footprint, float ragged) {
+  // The eighth mip keeps the club's authored green and drops its painted bands.
+  vec3 sward = textureLod(turfAlbedo, vec2(0.5 + xz.x / (pitchHalf.x * 2.0),
+    0.5 - xz.y / (pitchHalf.y * 2.0)), 7.0).rgb * turfTint;
+  turfPatch = turfNoise(xz * 0.13 + 7.3);
+  turfStripe = turfMowing(xz, footprint, ragged);
+  vec2 q = abs(xz);
+  vec2 field = pitchHalf - 5.0;
+  // Boots thin the six-yard box, the spots, the centre and the assistant's run.
+  float mouth = 1.0 - smoothstep(0.6, 5.4,
+    length(vec2(max(0.0, field.x - 1.4 - q.x), q.y * 0.56)) + turfPatch * 0.8);
+  float spots = 1.0 - smoothstep(0.2, 1.5, length(vec2(q.x - field.x + 11.0, q.y)));
+  float centre = 1.0 - smoothstep(0.4, 5.5, length(xz) + turfPatch);
+  float run = 1.0 - smoothstep(0.15, 0.85, abs(q.y - field.y - 1.0));
+  turfTraffic = clamp(max(max(mouth, spots * 0.6), max(centre * 0.32, run * 0.4)), 0.0, 1.0);
+  vec2 view = cameraPosition.xz - xz;
+  float reach = max(length(view), 0.2);
+  view /= reach;
+  turfGrazing = reach / (reach + max(abs(cameraPosition.y), 0.2));
+  // Leaves rolled away from the lens show their pale side, leaves rolled
+  // towards it show their shaded tips: the same stripe flips across the pitch.
+  float facing = dot(view, vec2(-turfMow.y, turfMow.x));
+  float sheen = turfStripe * (0.105 + 0.10 * facing * turfGrazing) * mix(1.0, 0.62, pitchWet);
+  vec3 colour = sward * vec3(1.02, 0.98, 0.80) * (1.0 + sheen + turfPatch * 0.035);
+  colour *= mix(vec3(0.95, 1.0, 1.03), vec3(1.05, 1.0, 0.94), 0.5 + 0.5 * turfStripe);
+  // Warm tips glow towards low sunlight.
+  float scatter = clamp(-dot(view, pitchKeyDirection.xz), 0.0, 1.0);
+  colour *= mix(vec3(1.0), vec3(1.18, 1.10, 0.90),
+    turfGrazing * turfGrazing * (0.25 + 0.75 * scatter) * mix(0.6, 0.18, pitchWet));
+  // Ryegrass is far less saturated than mower dye.
+  colour = mix(vec3(dot(colour, vec3(0.2126, 0.7152, 0.0722))) * vec3(1.08, 1.02, 0.74), colour, 0.78);
+  colour *= mix(vec3(1.0), vec3(0.74, 0.83, 0.82), pitchWet);
+  return colour * mix(vec3(1.0), vec3(1.22, 0.97, 0.80), turfTraffic * 0.55);
+}
+// Roof shade, stadium bowl and floodlight pool. mapCover is 1 where the real
+// shadow map already darkens the point; the analytic roof covers the rest.
+vec3 turfLightField(vec2 xz, float mapCover) {
+  float roofX = smoothstep(-3.0, 3.0, xz.x * pitchShade.z - pitchShade.x);
+  float roofZ = smoothstep(-3.0, 3.0, xz.y * pitchShade.w - pitchShade.y);
+  vec3 light = mix(vec3(1.0), vec3(0.41, 0.56, 0.74),
+    max(roofX, roofZ) * pitchShadeStrength * (1.0 - mapCover));
+  vec2 bowl = smoothstep(pitchHalf - 6.0, pitchHalf, abs(xz));
+  light *= 1.0 - max(bowl.x, bowl.y) * 0.14;
+  float pool = 1.0 - smoothstep(0.58, 1.16,
+    length(xz / max(pitchHalf - 4.0, vec2(1.0)) * vec2(0.88, 1.0)));
+  return light * mix(1.0, mix(0.80, 1.11, pool), pitchFloodlight);
+}`;
+
+/**
+ * The baked shadow map stops at its light frustum. Without a fade the stand's
+ * shadow ended there in a straight, hard diagonal across the grass.
+ */
+export function softenShadowFrustum(lightsChunk: string): string {
+  return lightsChunk.replace(
+    "directionalLightShadow.shadowIntensity,",
+    "directionalLightShadow.shadowIntensity * turfShadowCover( vDirectionalShadowCoord[ i ] ),",
+  );
+}
+
+export const TURF_SHADOW_COVER_GLSL = /* glsl */ `
+float turfShadowCover(vec4 coord) {
+  vec2 inside = min(coord.xy, 1.0 - coord.xy);
+  return smoothstep(0.0, 0.1, min(inside.x, inside.y));
+}
+float turfMapCover() {
+  #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
+    return receiveShadow ? turfShadowCover(vDirectionalShadowCoord[0]) : 0.0;
+  #else
+    return 0.0;
+  #endif
+}`;
+
+export const TURF_TILE_SCALE = 1 / TURF_TILE_METRES;

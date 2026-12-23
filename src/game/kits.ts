@@ -302,6 +302,10 @@ export function kitTexture(
   number: number,
   name?: string,
   detail: KitDetail = "hero",
+  /** Colour of the fabric for a club colour. Numbers and letters keep choosing
+   * their ink from the club colour itself, or yellow shirts would turn theirs
+   * white and unreadable. */
+  cloth: (color: string) => string = (color) => color,
 ): THREE.CanvasTexture | null {
   if (typeof document === "undefined") return null;
   const key = `${detail}|${kit.base}|${kit.detail}|${kit.pattern}|${number}|${detail === "hero" ? (name ?? "") : ""}`;
@@ -319,24 +323,25 @@ export function kitTexture(
   const ctx = canvas.getContext("2d");
   if (!ctx) return null;
 
-  ctx.fillStyle = kit.base;
+  const dye = { base: cloth(kit.base), detail: cloth(kit.detail) };
+  ctx.fillStyle = dye.base;
   ctx.fillRect(0, 0, size, size);
 
   switch (kit.pattern) {
     case "stripes":
-      ctx.fillStyle = kit.detail;
+      ctx.fillStyle = dye.detail;
       for (let i = 0; i < 8; i++) ctx.fillRect((i * 32 + 8) * s, 0, 16 * s, size);
       break;
     case "pin":
-      ctx.fillStyle = kit.detail;
+      ctx.fillStyle = dye.detail;
       for (let i = 0; i < 16; i++) ctx.fillRect((i * 16 + 6) * s, 0, 3 * s, size);
       break;
     case "hoops":
-      ctx.fillStyle = kit.detail;
+      ctx.fillStyle = dye.detail;
       for (let i = 0; i < 6; i++) ctx.fillRect(0, (i * 42 + 10) * s, size, 20 * s);
       break;
     case "sash":
-      ctx.fillStyle = kit.detail;
+      ctx.fillStyle = dye.detail;
       ctx.save();
       ctx.beginPath();
       ctx.moveTo(0, size * 0.35);
@@ -349,41 +354,41 @@ export function kitTexture(
       ctx.restore();
       break;
     case "halves":
-      ctx.fillStyle = kit.detail;
+      ctx.fillStyle = dye.detail;
       ctx.fillRect(size / 2, 0, size / 2, size);
       break;
     case "checks":
-      ctx.fillStyle = kit.detail;
+      ctx.fillStyle = dye.detail;
       for (let y = 0; y < 8; y++)
         for (let x = 0; x < 8; x++)
           if ((x + y) % 2 === 0) ctx.fillRect(x * 32 * s, y * 32 * s, 32 * s, 32 * s);
       break;
     case "band":
-      ctx.fillStyle = kit.detail;
+      ctx.fillStyle = dye.detail;
       ctx.fillRect(0, size * 0.28, size, 44 * s);
       ctx.fillRect(0, size * 0.28 - 8 * s, size, 4 * s);
       ctx.fillRect(0, size * 0.28 + 48 * s, size, 4 * s);
       break;
     case "sleeves":
-      ctx.fillStyle = kit.detail;
+      ctx.fillStyle = dye.detail;
       ctx.fillRect(0, 0, 40 * s, size);
       ctx.fillRect(size - 40 * s, 0, 40 * s, size);
       break;
     case "gradient": {
       const grad = ctx.createLinearGradient(0, 0, 0, size);
-      grad.addColorStop(0, kit.base);
-      grad.addColorStop(1, kit.detail);
+      grad.addColorStop(0, dye.base);
+      grad.addColorStop(1, dye.detail);
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, size, size);
       break;
     }
     case "quarters":
-      ctx.fillStyle = kit.detail;
+      ctx.fillStyle = dye.detail;
       ctx.fillRect(size / 2, 0, size / 2, size / 2);
       ctx.fillRect(0, size / 2, size / 2, size / 2);
       break;
     case "chevron": {
-      ctx.fillStyle = kit.detail;
+      ctx.fillStyle = dye.detail;
       for (let i = 0; i < 5; i++) {
         const y = size * 0.18 + i * 46 * s;
         ctx.beginPath();
@@ -400,7 +405,7 @@ export function kitTexture(
     }
     case "diagonal":
       ctx.save();
-      ctx.fillStyle = kit.detail;
+      ctx.fillStyle = dye.detail;
       ctx.translate(size / 2, size / 2);
       ctx.rotate(Math.PI / 5);
       for (let i = -10; i < 10; i++) ctx.fillRect(i * 34 * s, -size, 17 * s, size * 2);
@@ -408,11 +413,11 @@ export function kitTexture(
       break;
     case "shadow":
       // listras "sombra": mesmo tom do corpo, só um degrau mais escuro
-      ctx.fillStyle = shade(kit.base, 0.82);
+      ctx.fillStyle = shade(dye.base, 0.82);
       for (let i = 0; i < 10; i++) ctx.fillRect((i * 26 + 6) * s, 0, 13 * s, size);
       break;
     case "argyle": {
-      ctx.fillStyle = kit.detail;
+      ctx.fillStyle = dye.detail;
       const step = 64 * s;
       for (let y = 0; y < size + step; y += step) {
         for (let x = 0; x < size + step; x += step) {
@@ -429,10 +434,10 @@ export function kitTexture(
     }
     case "mesh": {
       // malha de goleiro: furos finos deixando o tom escuro aparecer
-      ctx.fillStyle = shade(kit.base, 0.7);
+      ctx.fillStyle = shade(dye.base, 0.7);
       for (let y = 0; y < size; y += 10 * s)
         for (let x = 0; x < size; x += 10 * s) ctx.fillRect(x, y, 4 * s, 4 * s);
-      ctx.fillStyle = kit.detail;
+      ctx.fillStyle = dye.detail;
       ctx.fillRect(0, size * 0.42, size, 10 * s);
       break;
     }
@@ -441,11 +446,11 @@ export function kitTexture(
   }
 
   // gola + vivos nos punhos
-  ctx.fillStyle = kit.detail;
+  ctx.fillStyle = dye.detail;
   ctx.fillRect(0, 0, size, 9 * s);
-  ctx.fillStyle = shade(kit.detail, 0.75);
+  ctx.fillStyle = shade(dye.detail, 0.75);
   ctx.fillRect(0, 9 * s, size, 2 * s);
-  ctx.fillStyle = kit.detail;
+  ctx.fillStyle = dye.detail;
   ctx.fillRect(0, size - 10 * s, size, 10 * s);
   ctx.fillRect(0, size * 0.5 - 2 * s, 8 * s, size * 0.5);
   ctx.fillRect(size - 8 * s, size * 0.5 - 2 * s, 8 * s, size * 0.5);
@@ -493,7 +498,7 @@ export function kitTexture(
       ctx.strokeStyle = "rgba(4,9,17,0.33)";
       ctx.lineWidth = 0.016;
       ctx.stroke();
-      ctx.strokeStyle = kit.detail;
+      ctx.strokeStyle = dye.detail;
       ctx.lineWidth = 0.006;
       ctx.stroke();
       ctx.beginPath();

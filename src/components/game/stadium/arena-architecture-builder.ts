@@ -12,7 +12,10 @@ export function buildArenaArchitecture(
   night: boolean,
   family: import("@/game/venue-profile").VenueFamily = "default",
   roof: import("@/game/customStyle").RoofKind = "total",
+  /** `modelled` stands bring their own stairs, rails, portals and corners. */
+  stands: "boxed" | "modelled" = "boxed",
 ) {
+  const boxed = stands === "boxed";
   rings = THREE.MathUtils.clamp(Math.round(rings), 4, 16);
   const materials = stadiumMaterials(family);
   const concrete = new THREE.MeshStandardMaterial({
@@ -49,7 +52,7 @@ export function buildArenaArchitecture(
       }),
     );
   for (const side of [-1, 1]) {
-    for (const lane of [-36, 0, 36])
+    for (const lane of boxed ? [-36, 0, 36] : [])
       for (let row = 0; row < rings; row++) {
         const y = 2 + row * 1.45,
           z = side * (FIELD_Z + 7 + row * 1.5);
@@ -67,7 +70,7 @@ export function buildArenaArchitecture(
             0,
           ]);
       }
-    for (const lane of [-24, 24])
+    for (const lane of boxed ? [-24, 24] : [])
       for (let row = 0; row < rings; row++) {
         const y = 2 + row * 1.45,
           x = side * (FIELD_X + 10 + row * 1.5);
@@ -129,36 +132,38 @@ export function buildArenaArchitecture(
     const concourseY = 2 + midRow * 1.45;
     const concourseZ = side * (FIELD_Z + 7 + midRow * 1.5);
     const concourseX = side * (FIELD_X + 10 + midRow * 1.5);
-    box([FIELD_X * 2 + 28, 0.22, 0.14], [0, concourseY + 0.08, concourseZ - side * 0.78], accent);
-    box([0.14, 0.22, FIELD_Z * 2 + 30], [concourseX - side * 0.78, concourseY + 0.08, 0], accent);
-    for (const lane of [-36, 0, 36]) {
-      for (const edge of [-1, 1])
-        box([0.13, 2.3, 0.22], [lane + edge * 0.92, concourseY + 1.15, concourseZ], metal);
-      box([1.96, 0.18, 0.28], [lane, concourseY + 2.32, concourseZ], accent);
+    if (boxed) {
+      box([FIELD_X * 2 + 28, 0.22, 0.14], [0, concourseY + 0.08, concourseZ - side * 0.78], accent);
+      box([0.14, 0.22, FIELD_Z * 2 + 30], [concourseX - side * 0.78, concourseY + 0.08, 0], accent);
+      for (const lane of [-36, 0, 36]) {
+        for (const edge of [-1, 1])
+          box([0.13, 2.3, 0.22], [lane + edge * 0.92, concourseY + 1.15, concourseZ], metal);
+        box([1.96, 0.18, 0.28], [lane, concourseY + 2.32, concourseZ], accent);
+      }
+      for (const span of [-1, 1]) {
+        box(
+          [FIELD_X - 2, 0.085, 0.085],
+          [span * (FIELD_X / 2 + 1), 2.92, side * (FIELD_Z + 6.3)],
+          metal,
+        );
+        box(
+          [FIELD_X - 2, 0.14, 0.18],
+          [span * (FIELD_X / 2 + 1), 2.03, side * (FIELD_Z + 6.3)],
+          accent,
+        );
+        for (let post = 0; post < 9; post++)
+          box([0.06, 0.85, 0.06], [span * (2 + post * 5.8), 2.47, side * (FIELD_Z + 6.3)], metal);
+      }
+      // Goal-end seating gets the same protective rails as the long stands.
+      const endX = side * (FIELD_X + 8.8);
+      for (const span of [-1, 1]) {
+        box([0.085, 0.085, FIELD_Z - 3], [endX, 2.92, span * (FIELD_Z / 2 + 2)], metal);
+        box([0.18, 0.18, FIELD_Z - 3], [endX, 2.03, span * (FIELD_Z / 2 + 2)], accent);
+        for (let post = 0; post < 6; post++)
+          box([0.055, 0.85, 0.055], [endX, 2.47, span * (3 + post * 6.0)], metal);
+      }
     }
-    for (const span of [-1, 1]) {
-      box(
-        [FIELD_X - 2, 0.085, 0.085],
-        [span * (FIELD_X / 2 + 1), 2.92, side * (FIELD_Z + 6.3)],
-        metal,
-      );
-      box(
-        [FIELD_X - 2, 0.14, 0.18],
-        [span * (FIELD_X / 2 + 1), 2.03, side * (FIELD_Z + 6.3)],
-        accent,
-      );
-      for (let post = 0; post < 9; post++)
-        box([0.06, 0.85, 0.06], [span * (2 + post * 5.8), 2.47, side * (FIELD_Z + 6.3)], metal);
-    }
-    // Goal-end seating gets the same protective rails as the long stands.
-    const endX = side * (FIELD_X + 8.8);
-    for (const span of [-1, 1]) {
-      box([0.085, 0.085, FIELD_Z - 3], [endX, 2.92, span * (FIELD_Z / 2 + 2)], metal);
-      box([0.18, 0.18, FIELD_Z - 3], [endX, 2.03, span * (FIELD_Z / 2 + 2)], accent);
-      for (let post = 0; post < 6; post++)
-        box([0.055, 0.85, 0.055], [endX, 2.47, span * (3 + post * 6.0)], metal);
-    }
-    if (family === "traditional") {
+    if (boxed && family === "traditional") {
       for (let lane = -54; lane <= 54; lane += 12)
         box([1.4, 2.8, 0.25], [lane, concourseY + 1.5, concourseZ - side * 0.9], accent);
     }
@@ -208,7 +213,7 @@ export function buildArenaArchitecture(
       );
     }
     // Braced entrance portals, with recessed lintels and club-colour edges.
-    for (const lane of [-48, -12, 12, 48]) {
+    for (const lane of boxed ? [-48, -12, 12, 48] : []) {
       const z = side * (FIELD_Z + 7.1);
       for (const edge of [-1, 1]) {
         box([0.32, 2.6, 1.4], [lane + edge * 1.15, 3.15, z], concrete);
@@ -240,52 +245,56 @@ export function buildArenaArchitecture(
   for (const sx of [-1, 1]) {
     for (const sz of [-1, 1]) {
       const rotY = (sx * sz * Math.PI) / 4;
-      for (let row = 0; row < rings; row += 2) {
-        const y = 2 + row * 1.45;
-        const mx = sx * (FIELD_X + 12.2 + row * 1.45);
-        const mz = sz * (FIELD_Z + 10.2 + row * 1.45);
-        box([cornerWidth, 2.95, 3.2], [mx, y, mz], concrete, [0, rotY, 0]);
-        if (row % 4 === 0 || row >= rings - 2) {
-          box([cornerWidth, 0.2, 0.22], [mx - sx * 0.95, y + 1.25, mz - sz * 0.95], accent, [
-            0,
-            rotY,
-            0,
-          ]);
+      if (boxed) {
+        for (let row = 0; row < rings; row += 2) {
+          const y = 2 + row * 1.45;
+          const mx = sx * (FIELD_X + 12.2 + row * 1.45);
+          const mz = sz * (FIELD_Z + 10.2 + row * 1.45);
+          box([cornerWidth, 2.95, 3.2], [mx, y, mz], concrete, [0, rotY, 0]);
+          if (row % 4 === 0 || row >= rings - 2) {
+            box([cornerWidth, 0.2, 0.22], [mx - sx * 0.95, y + 1.25, mz - sz * 0.95], accent, [
+              0,
+              rotY,
+              0,
+            ]);
+          }
         }
+        // Recessed corner vomitory portal frame on the mid-tier diagonal
+        const vomY = 2 + midCornerRow * 1.45 + 1.5;
+        const vomX = sx * (FIELD_X + 11.4 + midCornerRow * 1.45);
+        const vomZ = sz * (FIELD_Z + 9.4 + midCornerRow * 1.45);
+        for (const sideOff of [-1.45, 1.45]) {
+          const vx = Math.cos(rotY) * sideOff;
+          const vz = -Math.sin(rotY) * sideOff;
+          box([0.34, 2.7, 1.6], [vomX + vx, vomY, vomZ + vz], concrete, [0, rotY, 0]);
+        }
+        box([3.3, 0.34, 1.6], [vomX, vomY + 1.42, vomZ], concrete, [0, rotY, 0]);
+        box([2.7, 0.14, 0.14], [vomX - sx * 0.72, vomY + 1.2, vomZ - sz * 0.72], accent, [
+          0,
+          rotY,
+          0,
+        ]);
       }
-      // Recessed corner vomitory portal frame on the mid-tier diagonal
-      const vomY = 2 + midCornerRow * 1.45 + 1.5;
-      const vomX = sx * (FIELD_X + 11.4 + midCornerRow * 1.45);
-      const vomZ = sz * (FIELD_Z + 9.4 + midCornerRow * 1.45);
-      for (const sideOff of [-1.45, 1.45]) {
-        const vx = Math.cos(rotY) * sideOff;
-        const vz = -Math.sin(rotY) * sideOff;
-        box([0.34, 2.7, 1.6], [vomX + vx, vomY, vomZ + vz], concrete, [0, rotY, 0]);
-      }
-      box([3.3, 0.34, 1.6], [vomX, vomY + 1.42, vomZ], concrete, [0, rotY, 0]);
-      box([2.7, 0.14, 0.14], [vomX - sx * 0.72, vomY + 1.2, vomZ - sz * 0.72], accent, [
-        0,
-        rotY,
-        0,
-      ]);
 
       // Architectural dark-steel corner screen + club frieze bridging top terrace
       // to roof canopy without flat untextured grey concrete slabs at corners.
       if (roof !== "total") continue;
-      const topY = 2 + rings * 1.45 + 3.4;
-      const topX = sx * (FIELD_X + 12.6 + rings * 1.45);
-      const topZ = sz * (FIELD_Z + 10.6 + rings * 1.45);
-      box([cornerWidth + 4.5, 7.6, 1.1], [topX, topY, topZ], metal, [0, rotY, 0]);
-      box(
-        [cornerWidth + 4.2, 0.36, 0.24],
-        [topX - sx * 0.62, cornerRoofY - 1.15, topZ - sz * 0.62],
-        accent,
-        [0, rotY, 0],
-      );
-      for (const offset of [-7.5, 0, 7.5]) {
-        const dx = Math.cos(rotY) * offset;
-        const dz = -Math.sin(rotY) * offset;
-        box([0.28, 6.4, 0.42], [topX + dx, cornerRoofY - 3.3, topZ + dz], metal, [0, rotY, 0]);
+      if (boxed) {
+        const topY = 2 + rings * 1.45 + 3.4;
+        const topX = sx * (FIELD_X + 12.6 + rings * 1.45);
+        const topZ = sz * (FIELD_Z + 10.6 + rings * 1.45);
+        box([cornerWidth + 4.5, 7.6, 1.1], [topX, topY, topZ], metal, [0, rotY, 0]);
+        box(
+          [cornerWidth + 4.2, 0.36, 0.24],
+          [topX - sx * 0.62, cornerRoofY - 1.15, topZ - sz * 0.62],
+          accent,
+          [0, rotY, 0],
+        );
+        for (const offset of [-7.5, 0, 7.5]) {
+          const dx = Math.cos(rotY) * offset;
+          const dz = -Math.sin(rotY) * offset;
+          box([0.28, 6.4, 0.42], [topX + dx, cornerRoofY - 3.3, topZ + dz], metal, [0, rotY, 0]);
+        }
       }
       // 45-degree diagonal corner roof trusses & inner club fascia chord
       const trussX = sx * (FIELD_X + farOuter + 1.8);

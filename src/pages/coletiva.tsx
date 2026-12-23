@@ -285,14 +285,15 @@ export function PressPage() {
         : dominant === "Confiante"
           ? "Treinador banca o time antes do jogo"
           : "Treinador prega cautela antes do jogo";
-    update(
+    // A refused save keeps the last question open, so the answer can be sent again.
+    const accepted = update(
       recordLegacyInterview(
         applyChoiceEffect(career, { ...totals, headline }),
         dominant === "Provocador" ? "provoke" : dominant === "Confiante" ? "protect" : "diplomatic",
         headline,
       ),
     );
-    setDone(true);
+    if (accepted) setDone(true);
   }
 
   if (done || !q) {

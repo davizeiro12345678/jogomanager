@@ -9,6 +9,8 @@ import { DevelopmentServicesCard } from "@/components/game/services/DevelopmentS
 
 import { useCareer } from "@/hooks/useCareer";
 
+import { usePaidCareerChanges } from "@/hooks/usePaidCareerChanges";
+
 import { CLUBS, LEAGUES, getLeague } from "@/game/data/leagues";
 
 import { ATTR_LABELS } from "@/game/attributes";
@@ -41,7 +43,9 @@ const INTENSITY: { key: 0 | 1 | 2; label: string; desc: string }[] = [
 ];
 
 export function TrainingPage() {
-  const { career, update, isLoading } = useCareer();
+  const { career, update, saving, status, isLoading } = useCareer();
+  const paid = usePaidCareerChanges({ career, saving, status, update });
+  const { locked } = paid;
   const [friendlyLeague, setFriendlyLeague] = useState(() => career?.leagueId ?? LEAGUES[0]!.id);
   const [friendlyOpp, setFriendlyOpp] = useState("");
   const [friendlyMsg, setFriendlyMsg] = useState("");
@@ -75,8 +79,8 @@ export function TrainingPage() {
         O que você escolhe aqui vale para cada rodada até você mudar.
       </p>
 
-      <TrainingBoostCard career={career} onApply={update} />
-      <DevelopmentServicesCard career={career} onApply={update} mode="training" />
+      <TrainingBoostCard career={career} paid={paid} />
+      <DevelopmentServicesCard career={career} paid={paid} mode="training" />
 
       <div className="mt-5 grid gap-4 lg:grid-cols-2">
         <SectionCard className="rounded-2xl border border-border/60 surface-card p-5">
@@ -140,7 +144,7 @@ export function TrainingPage() {
               <button
                 key={d.id}
                 type="button"
-                disabled={Boolean(doneDrill)}
+                disabled={Boolean(doneDrill) || locked}
                 aria-pressed={applied}
                 onClick={() => update(runDrill(career, d.id))}
                 className={`rounded-xl border p-3 text-left transition disabled:cursor-not-allowed disabled:opacity-50 ${
@@ -238,11 +242,10 @@ export function TrainingPage() {
           </label>
           <button
             type="button"
-            disabled={!friendlyOpp || doneFriendly}
+            disabled={!friendlyOpp || doneFriendly || locked}
             onClick={() => {
               const res = playFriendly(career, friendlyOpp);
-              if (!res) return;
-              update(res.state);
+              if (!res || !update(res.state)) return;
               setFriendlyMsg(`${res.hg} x ${res.ag} contra ${res.opponent}.`);
             }}
             className="rounded-lg bg-primary px-4 py-2 font-display text-sm uppercase tracking-wide text-primary-foreground transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"

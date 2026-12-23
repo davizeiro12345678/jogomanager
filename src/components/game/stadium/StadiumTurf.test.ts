@@ -1,6 +1,7 @@
 import { act, createRoot, extend } from "@react-three/fiber";
 import { createElement, Fragment } from "react";
 import {
+  type Texture,
   CircleGeometry,
   Group,
   InstancedMesh,
@@ -12,7 +13,7 @@ import {
 import { expect, it, vi } from "vitest";
 import type { SimView } from "@/game/sim-contracts";
 import { Pitch } from "./StadiumTurf";
-import { turfDetailTextures } from "./textures/turf-detail";
+import { retainTurfTile } from "./textures/turf-tile";
 
 vi.mock("./GrassChunks", () => ({ GrassChunks: () => null }));
 vi.mock("./StadiumGoals", () => ({ Goal: () => null, CornerFlags: () => null }));
@@ -71,8 +72,14 @@ it("keeps procedural turf detail through preset promotion and releases it at the
     await act(async () => {
       root.render(pitches("media"));
     });
-    const { normal } = turfDetailTextures();
-    const dispose = vi.spyOn(normal, "dispose");
+    // The sward tile replaced the baked normal map as the shared turf detail.
+    let tile: Texture | undefined;
+    const release = retainTurfTile((texture) => {
+      tile = texture;
+    });
+    await vi.waitFor(() => expect(tile).toBeDefined(), { timeout: 10_000 });
+    release();
+    const dispose = vi.spyOn(tile!, "dispose");
     await act(async () => {
       root.render(pitches("media", true));
     });

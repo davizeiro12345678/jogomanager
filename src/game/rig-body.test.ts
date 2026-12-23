@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
 import * as THREE from "three";
 
-import { buildRigBody, countRigBody, shirtPanelU, type RigBodyContext } from "./rig-body";
+import {
+  buildRigBody,
+  countRigBody,
+  shirtPanelU,
+  type RigBodyContext,
+  wearsShirtLoose,
+} from "./rig-body";
 import { lookFor, proportionsFor } from "./player-model";
 import { playerMaterials } from "./player-materials";
 import { resetSharedDetailMaterials } from "./rig-materials";
@@ -59,7 +65,8 @@ describe("rig body", () => {
       const uv = geometry.getAttribute("uv");
       for (let i = 0; i < position.count; i++) {
         const u = shirtPanelU(position.getX(i), position.getZ(i));
-        const v = THREE.MathUtils.clamp((position.getY(i) - bottom) / height, 0, 1);
+        // A loose hem hangs below the printed panel and reads it back upwards.
+        const v = Math.min(1, Math.abs((position.getY(i) - bottom) / height));
         const d = Math.abs(uv.getX(i) - u);
         expect(Math.min(d, 1 - d)).toBeLessThan(0.00002);
         expect(uv.getY(i)).toBeCloseTo(v, 5);
@@ -443,7 +450,9 @@ describe("rig body", () => {
 
   it("keeps waistband snug, tucked tail inside shorts, sleeve cuff outside bicep, and dreads behind cheeks", () => {
     const base = lookFor("studio-fla-MF-1", "MF", true);
-    const look = { ...base, sleeves: "short" as const, hairStyle: "dreads" as const };
+    // Seed 0 belongs to the minority that tucks the shirt in.
+    const look = { ...base, seed: 0, sleeves: "short" as const, hairStyle: "dreads" as const };
+    expect(wearsShirtLoose(look)).toBe(false);
     const P = proportionsFor(look);
     const body = buildRigBody(
       context({ look, P, hi: true, portrait: true, segs: { radial: 16, cap: 6 } }),

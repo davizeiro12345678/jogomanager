@@ -9,6 +9,7 @@ import {
 import { createStadiumTifoGeometry, stadiumTifoLayout } from "@/game/stadium-tifo-geometry";
 import type { SimView } from "@/game/sim-contracts";
 import { FIELD_X, FIELD_Z } from "@/game/sim-rules";
+import { bowlHeightAt } from "@/game/stadium-bowl-layout";
 import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
@@ -20,7 +21,18 @@ import { bannerTexture, mosaicTexture } from "./textures/tifo";
  * Faixas de torcida organizada e mosaico de cartolinas dos setores atrás
  * dos gols — o que se vê primeiro numa panorâmica de transmissão.
  */
-export function Banners({ color, alt, rings }: { color: string; alt: string; rings: number }) {
+export function Banners({
+  color,
+  alt,
+  rings,
+  modelled = false,
+}: {
+  color: string;
+  alt: string;
+  rings: number;
+  /** The modelled bowl hangs them on its front wall and holds its own mosaic. */
+  modelled?: boolean;
+}) {
   const words = ["torcida fiel", "aqui é nosso", "amor eterno", "raça e paixão"];
   const banners = useMemo(
     () =>
@@ -62,25 +74,29 @@ export function Banners({ color, alt, rings }: { color: string; alt: string; rin
     windTime.value = clock.elapsedTime;
   });
   const bannerGeometries = useMemo(() => {
-    const zPos = FIELD_Z + 6.4;
+    const zPos = FIELD_Z + (modelled ? 6.1 : 6.4);
+    const height = modelled ? 1.72 : 2.2;
     return [0, 1, 2, 3].map((i) => {
       const x = (i - 1.5) * 26;
       const far = new THREE.PlaneGeometry(18, 2.2, 12, 2);
-      far.translate(x, 2.2, -zPos);
+      far.translate(x, height, -zPos);
       const near = new THREE.PlaneGeometry(18, 2.2, 12, 2);
       near.rotateY(Math.PI);
-      near.translate(x, 2.2, zPos);
+      near.translate(x, height, zPos);
       const merged = mergeGeometries([far, near], false)!;
       far.dispose();
       near.dispose();
       return merged;
     });
-  }, []);
+  }, [modelled]);
   useEffect(
     () => () => bannerGeometries.forEach((geometry) => geometry.dispose()),
     [bannerGeometries],
   );
-  const mosaic = useMemo(() => mosaicTexture(color, alt), [color, alt]);
+  const mosaic = useMemo(
+    () => (modelled ? null : mosaicTexture(color, alt)),
+    [color, alt, modelled],
+  );
   const tifo = useMemo(() => stadiumTifoLayout(rings, FIELD_X, FIELD_Z), [rings]);
   const tifoGeometry = useMemo(() => createStadiumTifoGeometry(tifo), [tifo]);
   useEffect(() => () => tifoGeometry.dispose(), [tifoGeometry]);
@@ -279,7 +295,10 @@ export function CrowdFlags({
   rings,
   count,
   webgl2,
+  modelled = false,
 }: {
+  /** Follow the two tiers of the modelled bowl. */
+  modelled?: boolean;
   color: string;
   alt: string;
   rings: number;
@@ -298,7 +317,8 @@ export function CrowdFlags({
       const behind = i % 2 === 0;
       const ring = 1 + ((i * 3) % Math.max(1, rings - 1));
       const t = ((i * 37) % 100) / 100;
-      const y = 3.4 + ring * 1.45;
+      // Boxed rows share one slope; the balcony of the modelled bowl sits higher.
+      const y = modelled ? bowlHeightAt(rings, ring * 1.5) + 1.9 : 3.4 + ring * 1.45;
       if (behind) {
         const zSide = i % 4 < 2 ? -1 : 1;
         out.push({
@@ -318,7 +338,7 @@ export function CrowdFlags({
       }
     }
     return out;
-  }, [count, rings, color, alt]);
+  }, [count, rings, color, alt, modelled]);
 
   const homeAccent = sim.home.secondary;
   const awayAccent = sim.away.secondary;
