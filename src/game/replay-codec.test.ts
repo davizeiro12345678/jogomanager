@@ -66,6 +66,15 @@ describe("versioned replay codec", () => {
     expect(quantizeReplayComponent(-400)).toBe(-32_768);
     expect(quantizeReplayComponent(327.68)).toBe(32_767);
     expect(quantizeReplayComponent(-327.69)).toBe(-32_768);
+    // Every centimetre a recorder can store, plus the ties halfway between two.
+    const wrong: number[] = [];
+    for (let half = -80_000; half <= 80_000; half += 1) {
+      const value = half / 200;
+      const exact = Math.max(-32_768, Math.min(32_767, Math.round(value * 100)));
+      // Both zeros are stored as the same integer.
+      if (quantizeReplayComponent(value) + 0 !== exact + 0) wrong.push(value);
+    }
+    expect(wrong).toEqual([]);
   });
 
   it("round-trips legacy-shaped replays with score, seek and visual context", () => {
