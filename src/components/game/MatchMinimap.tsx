@@ -112,7 +112,6 @@ function useFallbackPitch(view: SimView, paused = false) {
       ctx.fill();
     };
     draw(performance.now());
-    if (!paused) raf = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(raf);
   }, [view, paused]);
   return ref;
