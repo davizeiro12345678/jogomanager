@@ -100,7 +100,7 @@ export default function SeasonRaceCard({
         linked && (
           <Link
             to="/league"
-            className="whitespace-nowrap text-[11px] font-bold uppercase text-tone"
+            className="inline-flex min-h-11 items-center whitespace-nowrap text-xs font-bold uppercase text-tone"
           >
             {text.table}
           </Link>

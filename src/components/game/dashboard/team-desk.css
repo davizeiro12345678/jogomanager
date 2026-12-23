@@ -1,5 +1,5 @@
 .desk-lead {
-  font-size: 0.875rem;
+  font-size: var(--text-sm);
   line-height: 1.5;
   color: var(--muted-foreground);
 }
@@ -20,7 +20,7 @@
   min-width: 0;
 }
 .desk-pitch {
-  border-radius: 0.875rem;
+  border-radius: calc(var(--radius) + 4px);
   overflow: hidden;
   background: linear-gradient(180deg, oklch(0.2 0.03 165), oklch(0.13 0.02 170));
 }
@@ -93,12 +93,12 @@
   stroke-width: 3.5;
 }
 .desk-number {
-  font: 800 12.5px/1 var(--font-mono, monospace);
+  font: 800 var(--text-xs) / 1 var(--font-mono, monospace);
   text-anchor: middle;
   pointer-events: none;
 }
 .desk-name {
-  font-size: 11.5px;
+  font-size: var(--text-xs);
   font-weight: 700;
   text-anchor: middle;
   fill: #fff;
@@ -144,7 +144,7 @@
 }
 .desk-segment legend {
   margin-bottom: 0.375rem;
-  font-size: 0.75rem;
+  font-size: var(--text-xs);
   color: var(--muted-foreground);
 }
 .desk-segment > div {
@@ -153,7 +153,7 @@
   gap: 0.25rem;
   padding: 0.1875rem;
   border: 1px solid var(--border);
-  border-radius: 0.75rem;
+  border-radius: var(--radius);
   background: color-mix(in oklch, var(--foreground) 4%, transparent);
 }
 .desk-segment label {
@@ -163,8 +163,8 @@
   place-items: center;
   min-height: 2.25rem;
   padding: 0 0.75rem;
-  border-radius: 0.5625rem;
-  font-size: 0.8125rem;
+  border-radius: var(--radius);
+  font-size: var(--text-xs);
   font-weight: 600;
   text-align: center;
   color: var(--muted-foreground);
@@ -214,7 +214,7 @@
   gap: 0.75rem;
   margin-top: 0.25rem;
   font-family: var(--font-heading, inherit);
-  font-size: 1.25rem;
+  font-size: var(--text-xl);
   font-weight: 800;
 }
 .desk-holder ul {
@@ -230,7 +230,7 @@
   width: 100%;
   min-height: 2.75rem;
   padding: 0.25rem 0.5rem;
-  border-radius: 0.625rem;
+  border-radius: var(--radius);
   text-align: left;
 }
 .desk-holder li button:hover {
@@ -256,10 +256,10 @@
   line-height: 1.35;
 }
 .desk-holder li strong {
-  font-size: 0.875rem;
+  font-size: var(--text-sm);
 }
 .desk-holder li small {
-  font-size: 0.75rem;
+  font-size: var(--text-xs);
   color: var(--muted-foreground);
 }
 .desk-plan {
@@ -273,7 +273,7 @@
   gap: 0.625rem;
 }
 .desk-apply p {
-  font-size: 0.8125rem;
+  font-size: var(--text-sm);
   color: var(--muted-foreground);
 }
 .desk-apply > div {
@@ -297,12 +297,12 @@
   cursor: crosshair;
 }
 .desk-race-chart text {
-  font-size: 11px;
+  font-size: var(--text-xs);
   font-weight: 600;
   fill: var(--muted-foreground);
 }
 .desk-race-chart text[data-strong] {
-  font-size: 12px;
+  font-size: var(--text-xs);
   font-weight: 800;
   fill: var(--foreground);
 }
@@ -346,18 +346,18 @@
   gap: 0.75rem;
   min-height: 2.75rem;
   margin-top: 0.5rem;
-  font-size: 0.8125rem;
+  font-size: var(--text-sm);
   color: var(--muted-foreground);
 }
 .desk-race-slider input {
   width: 100%;
-  min-height: 1.75rem;
+  min-height: 2.75rem;
   accent-color: var(--primary);
 }
 .desk-race-table {
   width: 100%;
   align-self: start;
-  font-size: 0.8125rem;
+  font-size: var(--text-sm);
   border-collapse: collapse;
 }
 .desk-race-table :is(th, td) {
@@ -370,7 +370,7 @@
   text-align: left;
 }
 .desk-race-table thead th {
-  font-size: 0.75rem;
+  font-size: var(--text-xs);
   color: var(--muted-foreground);
 }
 .desk-race-table tr[data-own] > * {
@@ -423,12 +423,12 @@
   gap: 0.75rem;
 }
 .desk-metrics dt {
-  font-size: 0.75rem;
+  font-size: var(--text-xs);
   color: var(--muted-foreground);
 }
 .desk-metrics dd {
   font-family: var(--font-mono, monospace);
-  font-size: 1.375rem;
+  font-size: var(--text-xl);
   font-weight: 700;
   line-height: 1.2;
   font-variant-numeric: tabular-nums;
@@ -436,7 +436,7 @@
 .desk-metrics small {
   display: block;
   font-family: var(--font-sans, inherit);
-  font-size: 0.75rem;
+  font-size: var(--text-xs);
   font-weight: 500;
   color: var(--muted-foreground);
 }
@@ -449,7 +449,7 @@
   .desk-controls .desk-segment label {
     padding: 0 0.25rem;
     min-height: 2.5rem;
-    font-size: 0.75rem;
+    font-size: var(--text-xs);
   }
 }
 
@@ -460,7 +460,7 @@
 }
 .desk-race .desk-race-table :is(th, td) {
   font-family: inherit;
-  font-size: 0.8125rem;
+  font-size: var(--text-sm);
   letter-spacing: 0;
   text-transform: none;
   color: var(--foreground);
@@ -471,7 +471,7 @@
   border-bottom: 0;
 }
 .desk-race .desk-race-table thead th {
-  font-size: 0.75rem;
+  font-size: var(--text-xs);
   color: var(--muted-foreground);
 }
 .desk-race .desk-race-table tr[data-own] > * {
@@ -495,7 +495,7 @@
   stroke-width: 1.75;
 }
 .desk-race-chart .desk-person text {
-  font: 700 11px/1 var(--font-mono, monospace);
+  font: 700 var(--text-xs) / 1 var(--font-mono, monospace);
   fill: var(--foreground);
   pointer-events: none;
 }
@@ -538,13 +538,13 @@
   align-items: center;
   gap: 0.5rem;
   margin-top: 0.5rem;
-  font-size: 0.8125rem;
+  font-size: var(--text-sm);
   color: var(--muted-foreground);
 }
 .desk-key span {
   width: 0.75rem;
   height: 0.75rem;
-  border-radius: 99px;
+  border-radius: 999px;
   border: 1.75px solid var(--muted-foreground);
 }
 .desk-key span[data-starter] {
@@ -569,11 +569,11 @@
   border-top: 1px solid var(--border);
 }
 .desk-person-card dt {
-  font-size: 0.75rem;
+  font-size: var(--text-xs);
   color: var(--muted-foreground);
 }
 .desk-person-card dd {
-  font-size: 0.9375rem;
+  font-size: var(--text-base);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }

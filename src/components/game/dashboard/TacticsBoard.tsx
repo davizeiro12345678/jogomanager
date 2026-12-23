@@ -326,7 +326,10 @@ export function TacticsBoard({ career }: { career: CareerState }) {
       className="desk-board"
       badge={<HudChip>{career.tactics.formation}</HudChip>}
       action={
-        <Link to="/tactics" className="text-[11px] font-bold uppercase text-tone">
+        <Link
+          to="/tactics"
+          className="inline-flex min-h-11 items-center text-xs font-bold uppercase text-tone"
+        >
           {text.lineup}
         </Link>
       }
