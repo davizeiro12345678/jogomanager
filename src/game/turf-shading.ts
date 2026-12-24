@@ -232,13 +232,14 @@ vec2 turfRipples(vec2 p) {
   }
   return tilt;
 }
-// Roof shade, stadium bowl and floodlight pool. mapCover is 1 where the real
-// shadow map already darkens the point; the analytic roof covers the rest.
-vec3 turfLightField(vec2 xz, float mapCover) {
-  float roofX = smoothstep(-3.0, 3.0, xz.x * pitchShade.z - pitchShade.x);
-  float roofZ = smoothstep(-3.0, 3.0, xz.y * pitchShade.w - pitchShade.y);
-  vec3 light = mix(vec3(1.0), vec3(0.41, 0.56, 0.74),
-    max(roofX, roofZ) * pitchShadeStrength * (1.0 - mapCover));
+// Stand shade, stadium bowl and floodlight pool. The stands never enter the
+// shadow map, so their shade is the same on every tier that has this surface.
+vec3 turfLightField(vec2 xz) {
+  // The sun is half a degree wide: thirty metres of throw blur the edge little.
+  float roofX = smoothstep(-0.6, 0.6, xz.x * pitchShade.z - pitchShade.x);
+  float roofZ = smoothstep(-0.6, 0.6, xz.y * pitchShade.w - pitchShade.y);
+  vec3 light = mix(vec3(1.0), vec3(0.46, 0.56, 0.67),
+    max(roofX, roofZ) * pitchShadeStrength);
   vec2 bowl = smoothstep(pitchHalf - 6.0, pitchHalf, abs(xz));
   light *= 1.0 - max(bowl.x, bowl.y) * 0.14;
   float pool = 1.0 - smoothstep(0.58, 1.16,
@@ -261,13 +262,6 @@ export const TURF_SHADOW_COVER_GLSL = /* glsl */ `
 float turfShadowCover(vec4 coord) {
   vec2 inside = min(coord.xy, 1.0 - coord.xy);
   return smoothstep(0.0, 0.1, min(inside.x, inside.y));
-}
-float turfMapCover() {
-  #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
-    return receiveShadow ? turfShadowCover(vDirectionalShadowCoord[0]) : 0.0;
-  #else
-    return 0.0;
-  #endif
 }`;
 
 export const TURF_TILE_SCALE = 1 / TURF_TILE_METRES;

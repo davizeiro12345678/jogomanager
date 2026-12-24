@@ -280,9 +280,7 @@ it("merges the broadcast grass response and soft architectural shade only in Web
   // thing that tells two stripes apart: a baked tone would survive a camera cut.
   expect(shader.fragmentShader).toContain("-dot(turfLay, view * grazing + pitchKeyDirection.xz");
   expect(shader.fragmentShader.match(/colour[^;]*turfLay/g)).toBeNull();
-  expect(shader.fragmentShader).toContain(
-    "outgoingLight *= turfLightField(groundXZ, turfMapCover())",
-  );
+  expect(shader.fragmentShader).toContain("outgoingLight *= turfLightField(groundXZ)");
   expect(shader.fragmentShader).toContain("dot(view, pitchKeyDirection.xz)");
   expect(shader.fragmentShader).toContain("mix(0.6, 0.18, pitchWet)");
   expect(material.transparent).toBe(false);

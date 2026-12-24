@@ -89,7 +89,7 @@ export function createSwardMaterial(pitch: PitchUniforms, snow = false) {
       )
       .replace(
         "#include <opaque_fragment>",
-        `outgoingLight *= turfLightField(vGround, turfMapCover());
+        `outgoingLight *= turfLightField(vGround);
         outgoingLight += turfLamps(vGround, vec3(0.0, 1.0, 0.0), 0.0) * vLeaf.a;
         #include <opaque_fragment>`,
       );
