@@ -39,7 +39,7 @@ export function createSwardMaterial(pitch: PitchUniforms, snow = false) {
     envMapIntensity: turfOptics(wet).environment,
     side: THREE.DoubleSide,
   });
-  material.customProgramCacheKey = () => `match-sward-v4:${snow}`;
+  material.customProgramCacheKey = () => `match-sward-v5:${snow}`;
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, pitch, uniforms);
     shader.vertexShader = shader.vertexShader
@@ -56,7 +56,13 @@ export function createSwardMaterial(pitch: PitchUniforms, snow = false) {
         varying vec4 vLeaf; varying vec2 vGround;
         ${TURF_SHADING_GLSL}`,
       )
-      .replace("#include <beginnormal_vertex>", SWARD_VERTEX.replace("@SNOW@", snow ? SNOW : ""))
+      .replace(
+        "#include <beginnormal_vertex>",
+        SWARD_VERTEX.replace("@SNOW@", snow ? SNOW : "").replace(
+          "@BURY@",
+          snow ? " * (1.0 - 0.6 * buried)" : "",
+        ),
+      )
       .replace("#include <begin_vertex>", "vec3 transformed = leafPosition;");
     shader.fragmentShader = shader.fragmentShader
       .replace(
@@ -89,7 +95,9 @@ export function createSwardMaterial(pitch: PitchUniforms, snow = false) {
   return { material, uniforms };
 }
 
-const SNOW = "ground = mix(ground, vec3(0.50, 0.59, 0.67), 0.42 * (1.0 - turfTraffic * 0.8));";
+/** Snow buries the leaf and whitens what is left of it. */
+const SNOW = `float buried = turfSnow(root, pitchLineEdge(root.x, root.y), 0.0, 0.2);
+    ground = mix(ground, vec3(0.42, 0.485, 0.56), buried * 0.86);`;
 
 const SWARD_VERTEX = /* glsl */ `
   mat2 cellTurn = mat2(instanceMatrix[0].xz, instanceMatrix[2].xz);
@@ -119,7 +127,7 @@ const SWARD_VERTEX = /* glsl */ `
       + 0.48 * textureLod(turfTile, TURF_CLUMP_TURN * root * 0.137 + 0.31, 1.0).r;
     @SNOW@
     float h2 = t * t;
-    float tall = life * (1.0 + 0.24 * turfNoise(root * 1.7)) * (1.0 - 0.42 * turfTraffic) * (1.0 - 0.6 * turfPool);
+    float tall = life * (1.0 + 0.24 * turfNoise(root * 1.7)) * (1.0 - 0.42 * turfTraffic) * (1.0 - 0.6 * turfPool)@BURY@;
     // Shape in world axes, split into the centre line and the leaf's width.
     vec2 wide = cellTurn * (vec2(normal.z, -normal.x) / max(length(normal.xz), 0.001));
     vec2 centre = cellTurn * (position.xz - blade.xy) - wide * blade.w;

@@ -133,7 +133,7 @@ export function createPitchSurfaceMaterial(options: PitchSurfaceOptions) {
   const uniforms = pitchUniforms(options, wet, material.color);
   material.userData["pitchUniforms"] = uniforms;
   material.customProgramCacheKey = () =>
-    `match-pitch-layers-v20:${Boolean(options.snow)}:${options.mergeLayers !== false}:${Boolean(wear)}:${Boolean(markings)}:${Boolean(options.microRoughness)}:${Boolean(broadcast)}:${Boolean(broadcast?.lines)}`;
+    `match-pitch-layers-v21:${Boolean(options.snow)}:${options.mergeLayers !== false}:${Boolean(wear)}:${Boolean(markings)}:${Boolean(options.microRoughness)}:${Boolean(broadcast)}:${Boolean(broadcast?.lines)}`;
   if (options.mergeLayers === false) return material;
   if (broadcast)
     material.onBeforeCompile = (shader) => {
@@ -180,7 +180,13 @@ function compileFlatSurface(shader: PitchShader, options: PitchSurfaceOptions) {
         diffuseColor.rgb = mix(diffuseColor.rgb, soil.rgb, soil.a * pitchWearOpacity);`
             : ""
         }
-        ${snow ? "diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.50,0.59,0.67),0.44);" : ""}
+        ${
+          snow
+            ? `// A blurred mip of the paint sweeps the snow off a strip along the lines.
+        float snowCover = ${wear ? "(0.7 - soil.a * 0.5)" : "0.7"}${markings ? " * (1.0 - min(texture2D(pitchMarkings, vPitchUv, 3.5).a * 4.0, 0.9))" : ""};
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.42, 0.485, 0.56), snowCover);`
+            : ""
+        }
         ${
           markings
             ? `vec4 paint = texture2D(pitchMarkings, vPitchUv);
@@ -291,13 +297,15 @@ function compileBroadcastSurface(shader: PitchShader, { snow, wear, lines }: Sur
         ${
           snow
             ? `
-        // Accumulation in world space. Worn goal mouths, the centre and sprint
-        // marks leave the grass exposed, and leaf tips break the crust.
-        float drifts = 0.5 + turfNoise(groundXZ * vec2(0.34, 0.62)) * 0.29
-          + turfNoise(groundXZ * vec2(1.6, 2.9)) * 0.13 + clumpTone * 0.12;
-        float snowCover = clamp((0.19 + smoothstep(0.19, 0.81, drifts + turfPatch * 0.09) * 0.59)
-          * (1.0 - turfTraffic * 0.8) * (1.12 - leaf.g * 0.3), 0.0, 0.79);
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.50, 0.59, 0.67) * (0.91 + drifts * 0.12), snowCover);
+        // Leaf tips break the crust. Its rim is thin and lets the ground
+        // through in blue; the grass beside it lies in its shade.
+        float snowSoft = 0.09 + 0.3 * max(mowFootprint.x, mowFootprint.y);
+        float snowCover = turfSnow(groundXZ, pitchLineEdge(groundXZ.x, groundXZ.y),
+          (leaf.g - 0.45) * 0.5 + clumpTone * 0.42, snowSoft);
+        float snowRim = 4.0 * snowCover * (1.0 - snowCover);
+        diffuseColor.rgb = mix(diffuseColor.rgb * (1.0 - snowRim * 0.35),
+          vec3(0.42, 0.485, 0.56) * (0.96 + clumpTone * 0.12 + turfPatch * 0.05 + turfFleck * 0.04) * (1.0 - snowRim * 0.14),
+          snowCover * 0.94);
         `
             : ""
         }
@@ -326,6 +334,7 @@ function compileBroadcastSurface(shader: PitchShader, { snow, wear, lines }: Sur
       `// Leaf tilt plus the roller's lean. World axes need no tangent frame here.
           vec2 leafLean = (leaf.ba - 0.5) * 1.5 + ((clump.ba - 0.5) * TURF_CLUMP_TURN) * 0.55
             - turfLay * 0.16;
+          ${snow ? "leafLean *= 1.0 - snowCover * 0.6;" : ""}
           ${lines ? "leafLean *= 1.0 - pitchPaintCoverage * 0.55;" : ""}
           vec2 waterLean = leafLean * 0.12;
           if (turfPool > 0.0) {

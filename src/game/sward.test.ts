@@ -98,6 +98,59 @@ it("grows leaves from the tone, the water and the dry specular of their own grou
   material.dispose();
 });
 
+it("lays one snow field on ground and leaves, swept clean along the painted lines", () => {
+  const snowy = (broadcast: boolean) =>
+    createPitchSurfaceMaterial({
+      albedo: null,
+      roughness: null,
+      normal: null,
+      normalScale: new THREE.Vector2(),
+      markings: new THREE.Texture(),
+      wear: null,
+      wearOpacity: 0,
+      tint: new THREE.Color("white"),
+      wet: 0.25,
+      snow: true,
+      high: true,
+      ...(broadcast
+        ? {
+            broadcastSurface: {
+              fieldHalf: [57.5, 39] as const,
+              shade: { edgeX: 45, edgeZ: 25, sideX: 1, sideZ: 1, strength: 0 },
+            },
+          }
+        : {}),
+    });
+  const compile = (entry: THREE.Material) => {
+    const { vertexShader, fragmentShader } = THREE.ShaderLib.standard;
+    const shader = { uniforms: {}, vertexShader, fragmentShader };
+    entry.onBeforeCompile(
+      shader as unknown as Parameters<typeof entry.onBeforeCompile>[0],
+      {} as THREE.WebGLRenderer,
+    );
+    return shader;
+  };
+  const pitch = snowy(true);
+  const flat = snowy(false);
+  const { material: leaves } = createSwardMaterial(pitchSurfaceUniforms(pitch), true);
+  const { material: dry } = createSwardMaterial(pitchSurfaceUniforms(pitch), false);
+  const ground = compile(pitch).fragmentShader;
+  const leaf = compile(leaves).vertexShader;
+  // The same depth at the same place: a leaf cannot stand green in a white patch.
+  expect(ground).toContain("turfSnow(groundXZ, pitchLineEdge(groundXZ.x, groundXZ.y)");
+  expect(leaf).toContain("turfSnow(root, pitchLineEdge(root.x, root.y)");
+  expect(leaf).toContain("(1.0 - 0.6 * buried)");
+  expect(leaf).not.toContain("@");
+  expect(compile(dry).vertexShader).not.toMatch(/buried|@/);
+  // Nothing whitens the strip that carries the orange paint, veil included.
+  expect(ground).toMatch(/mix\(0\.\d+ \* \(1\.0 - swept\), 1\.0/);
+  // The low preset sweeps the same strip with a blurred mip of its line atlas.
+  const low = compile(flat).fragmentShader;
+  expect(low.indexOf("float snowCover")).toBeLessThan(low.indexOf("vec4 paint"));
+  expect(low).toMatch(/snowCover = [^;]*texture2D\(pitchMarkings, vPitchUv, 3\.5\)/);
+  for (const material of [pitch, flat, leaves, dry]) material.dispose();
+});
+
 /** The GLSL is scalar arithmetic only, so the shader source itself is executed. */
 const lineEdge = new Function(
   "px",
