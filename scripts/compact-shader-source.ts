@@ -1,3 +1,5 @@
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import path from "node:path";
 import type { Plugin } from "vite";
 import ts from "typescript";
 
@@ -86,6 +88,26 @@ export function tightenGlsl(parts: readonly string[], keep: readonly string[] = 
   });
 }
 
+/**
+ * Engine text that drei replaces at run time, such as the tint of its contact
+ * shadows. A replacement that finds nothing fails silently: the program still
+ * links and only the picture is wrong. Read from the installed copy, so an
+ * upgrade cannot leave the list behind.
+ */
+function engineLookups(threeBuild: string): string[] {
+  const drei = path.resolve(path.dirname(threeBuild), "../../@react-three/drei");
+  if (!existsSync(drei)) return [];
+  const found = new Set<string>();
+  for (const name of readdirSync(drei, { recursive: true, encoding: "utf8" })) {
+    if (!/(?<!\.cjs)\.js$/.test(name) || /node_modules/.test(name)) continue;
+    const source = readFileSync(path.join(drei, name), "utf8");
+    if (!/Shader/.test(source)) continue;
+    const tree = ts.createSourceFile(name, source, ts.ScriptTarget.Latest, false, ts.ScriptKind.JS);
+    for (const text of searchedText(tree)) found.add(text);
+  }
+  return [...found];
+}
+
 /** Compact the registered chunks and materials of the three.js build. */
 export function compactThreeShader(source: string, id: string): string | null {
   if (!/[\\/]node_modules[\\/]three[\\/]build[\\/]three\.(?:module|core)\.js$/.test(id))
@@ -107,6 +129,7 @@ export function compactThreeShader(source: string, id: string): string | null {
           : [],
     ),
   );
+  const keep = engineLookups(id);
   const edits: Edit[] = [];
   for (const declaration of declarations) {
     const literal = declaration.initializer;
@@ -117,7 +140,7 @@ export function compactThreeShader(source: string, id: string): string | null {
       literal.text.includes("\\")
     )
       continue;
-    const [value] = tightenGlsl([literal.text]);
+    const [value] = tightenGlsl([literal.text], keep);
     if (value !== literal.text)
       edits.push({ start: literal.getStart(file), end: literal.end, value: JSON.stringify(value) });
   }
