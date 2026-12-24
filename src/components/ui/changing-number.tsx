@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils";
 
 /**
  * A number that says which way it went. The new value is there at once, for the
- * eye and for a screen reader; it only arrives from below when it grew and from
+ * eye and for a screen reader; it only settles from below when it grew and from
  * above when it fell. The first value of a screen does not move.
  */
 export function ChangingNumber({
@@ -22,7 +22,7 @@ export function ChangingNumber({
   return (
     <span
       key={value}
-      className={cn("tabular inline-block", shown.from && "animate-in fade-in-0", className)}
+      className={cn("tabular inline-block", shown.from && "animate-in fade-in-50", className)}
       style={shown.from ? ({ "--tw-enter-translate-y": shown.from } as CSSProperties) : undefined}
     >
       {format(value)}

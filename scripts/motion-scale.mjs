@@ -32,10 +32,10 @@ export const FINISHED = readdirSync(path.join(ROOT, "scripts/motion-scale-finish
   );
 
 /** What the unfinished files still hold. These numbers may only go down. */
-export const CEILING = { time: 122, layout: 28 };
+export const CEILING = { time: 82, layout: 14 };
 
 /** A time that somebody would notice: the 0.01ms of a reduced-motion reset is not one. */
-const TIME = /(?<![\w.#-])(\d*\.?\d+)(ms|s)\b/g;
+const TIME = /(?<![\w.#]|\w-)(\d*\.?\d+)(ms|s)\b/g;
 const timesIn = (value) =>
   [...value.matchAll(TIME)]
     .filter(([, amount, unit]) => Number(amount) * (unit === "s" ? 1000 : 1) > 1)
@@ -64,11 +64,15 @@ function split(value, separator) {
   return [...parts, part].map((each) => each.trim()).filter(Boolean);
 }
 
-/** The properties a `transition` shorthand names; it moves all of them when it names none. */
+/**
+ * The properties a `transition` shorthand names; it moves all of them when it
+ * names none. One that takes `0s` moves nothing: it is a change that waits.
+ */
 function transitioned(value) {
-  return split(value, /,/).map(
-    (one) => split(one, /\s/).find((word) => word !== "!important" && !EASING.test(word)) ?? "all",
-  );
+  return split(value, /,/)
+    .map((one) => split(one, /\s/))
+    .filter((words) => !words.some((word) => /^0m?s$/.test(word)))
+    .map((words) => words.find((word) => word !== "!important" && !EASING.test(word)) ?? "all");
 }
 
 function property(name, add) {
@@ -78,7 +82,7 @@ function property(name, add) {
 
 function scanCss(source, report) {
   const css = source.replace(/\/\*[\s\S]*?\*\//g, (comment) => comment.replace(/[^\n]/g, " "));
-  const declarations = /(?<=[{;]\s*)(--)?([a-z-]+)\s*:\s*([^;{}]+)(?=[;}])/g;
+  const declarations = /(?<=[{;}]\s*)(--)?([\w-]+)\s*:\s*([^;{}]+)(?=[;}])/g;
   for (const match of css.matchAll(declarations)) {
     const [, custom, name, raw] = match;
     const value = raw.trim();
@@ -152,8 +156,9 @@ function scanClasses(tsx, report) {
     (match, add) => {
       const value = match[4].replace(/\$\{[^}]*\}(?=m?s\b)/g, "9");
       if (timesIn(value).length) add("time", match[0].slice(0, 60));
-      if (match[1] === "transition" && !match[2] && !value.includes("${"))
-        for (const name of transitioned(value)) property(name, add);
+      if (match[1] !== "transition" || value.includes("${")) return;
+      if (!match[2]) for (const name of transitioned(value)) property(name, add);
+      if (match[2] === "Property") for (const name of split(value, /,/)) property(name, add);
     },
   );
   if (/\.animate\(/.test(source))
@@ -177,9 +182,13 @@ function interfaceFiles(directory = "src") {
     if (entry.isDirectory()) return interfaceFiles(file);
     // Tests are where literal values belong; so is the scale itself.
     if (/\.test\.[jt]sx?$/.test(file)) return [];
-    return /\.(?:css|tsx)$/.test(file) || file.endsWith("-variants.ts") ? [file] : [];
+    return /\.(?:css|tsx?)$/.test(file) ? [file] : [];
   });
 }
+
+/** A script is only read when it starts animations itself. */
+const isInterface = (file, source) =>
+  !file.endsWith(".ts") || file.endsWith("-variants.ts") || /\.animate\(/.test(source);
 
 /** In the stylesheet that publishes the scale, only the tokens may hold a time. */
 const isToken = (finding, source) =>
@@ -189,6 +198,7 @@ const isToken = (finding, source) =>
 export function audit() {
   const findings = interfaceFiles().flatMap((file) => {
     const source = readFileSync(path.join(ROOT, file), "utf8").replaceAll("\r\n", "\n");
+    if (!isInterface(file, source)) return [];
     return scanSource(file, source).filter((finding) => !isToken(finding, source));
   });
   const finished = new Set(FINISHED);

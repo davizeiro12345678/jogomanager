@@ -19,6 +19,7 @@ import { HudBar } from "../src/components/ui/hud";
 import { Input } from "../src/components/ui/input";
 import { NativeSelect } from "../src/components/ui/native-select";
 import { Textarea } from "../src/components/ui/textarea";
+import { UiKitMotion } from "./UiKitMotion";
 
 const loading: ContentState = { kind: "loading", rows: 2 };
 const empty: ContentState = {
@@ -109,7 +110,8 @@ export function UiKitPage() {
         <h1 className="text-4xl">Componentes comuns</h1>
         <p className="mt-2 text-muted-foreground">
           Cada componente nos estados normal, foco, pressionado, carregando, vazio, erro e
-          desativado. Use a tecla Tab para ver o foco.
+          desativado. Use a tecla Tab para ver o foco. No fim da página, cada movimento tem um botão
+          que o dispara.
         </p>
 
         <Group title="Botão">
@@ -284,6 +286,8 @@ export function UiKitPage() {
             </State>
           ))}
         </Group>
+
+        <UiKitMotion />
       </main>
     </div>
   );

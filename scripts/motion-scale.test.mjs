@@ -32,6 +32,12 @@ test("a time written by hand is found where it is, in a stylesheet", () => {
     "time:120ms",
     "time:.5s",
   ]);
+  assert.deepEqual(kinds("a.css", ".a { &:hover { opacity: 1; } animation-delay: -200ms; }"), [
+    "time:200ms",
+  ]);
+  assert.deepEqual(kinds("a.css", ".a { --step-2: 80ms; margin: var(--motion-2s); }"), [
+    "time:80ms",
+  ]);
   assert.equal(scanSource("a.css", css)[2].line, 3);
 });
 
@@ -40,6 +46,7 @@ test("tokens, sums of tokens, no time at all and a reduced-motion reset are acce
 .a { transition: transform var(--motion-press) var(--motion-ease), opacity var(--motion-enter); }
 .b { animation: wait calc(var(--motion-wait) * 2) linear infinite; animation-delay: 0ms; }
 .c { transition: none; animation: none; }
+.w { transition: color 0s calc(var(--motion-press) / 2); }
 .d { animation-duration: 0.01ms !important; transition-duration: 0.001ms !important; }`;
   assert.deepEqual(kinds("a.css", css), []);
 });
@@ -94,7 +101,10 @@ test("times written straight on the element or in a script are found", () => {
     'time:transition: "width 300ms"',
     "layout:width",
   ]);
-  assert.deepEqual(kinds("a.tsx", `node.animate(frames, { duration: 300 });`), [
+  assert.deepEqual(kinds("a.tsx", `<p style={{ transitionProperty: "opacity, height" }} />`), [
+    "layout:height",
+  ]);
+  assert.deepEqual(kinds("a.ts", `node.animate(frames, { duration: 300 });`), [
     "time:duration: 300",
   ]);
   // A duration that belongs to the game, and not to the interface.
