@@ -342,6 +342,8 @@ export function StadiumScene({
         goalPulse={goalPulse}
         night={time !== "dia"}
         time={time}
+        weather={look.weather}
+        wet={look.wet}
         supporters={supporters}
         webgl2={backend === "webgl2"}
       />
