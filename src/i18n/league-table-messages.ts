@@ -1,4 +1,4 @@
-import { featureMessages, type FeatureMessages } from "./feature-messages";
+import { featureMessages, type FeatureMessages, fillMessage } from "./feature-messages";
 import type { Lang } from "./locale-catalog";
 
 /** Lists separated by "|" follow one order: the columns of LeagueStandings. */
@@ -36,6 +36,13 @@ const pt = {
   mayChange: "Vagas e acessos só são confirmados no fim da temporada.",
   none: "Nenhum clube encontrado",
   clear: "Limpar filtros",
+  count: "Clubes na lista: {x} de {y}",
+  byPlace: "{n}º na liga",
+  byCup: "Campeão da {cup}",
+  byFinal: "Vice da {cup}",
+  byTitle: "Campeão continental da temporada anterior",
+  byNext: "Próximo colocado com vaga na liga",
+  byRegion: "Classificação nacional para torneio regional",
 };
 
 const messages: FeatureMessages<keyof typeof pt> = {
@@ -74,6 +81,13 @@ const messages: FeatureMessages<keyof typeof pt> = {
     mayChange: "Places are only confirmed at the end of the season.",
     none: "No club found",
     clear: "Clear filters",
+    count: "Clubs listed: {x} of {y}",
+    byPlace: "#{n} in the league",
+    byCup: "Winners of {cup}",
+    byFinal: "Runners-up of {cup}",
+    byTitle: "Continental champions last season",
+    byNext: "Next in the league with a place",
+    byRegion: "National place in a regional tournament",
   },
   es: {
     search: "Buscar club",
@@ -109,7 +123,27 @@ const messages: FeatureMessages<keyof typeof pt> = {
     mayChange: "Las plazas solo se confirman al final de la temporada.",
     none: "Ningún club encontrado",
     clear: "Limpiar filtros",
+    count: "Clubes en la lista: {x} de {y}",
+    byPlace: "{n}.º en la liga",
+    byCup: "Campeón de {cup}",
+    byFinal: "Subcampeón de {cup}",
+    byTitle: "Campeón continental de la temporada anterior",
+    byNext: "Siguiente de la liga con plaza",
+    byRegion: "Plaza nacional para un torneo regional",
   },
 };
 
 export const leagueTableMessages = (lang: Lang) => featureMessages(lang, messages);
+
+/** The game writes in Portuguese why a club has its place; this says it in `lang`. */
+export function placeReason(reason: string, lang: Lang): string {
+  const words = leagueTableMessages(lang);
+  const place = /^(\d+)º na /.exec(reason)?.[1];
+  if (place) return fillMessage(words.byPlace, { n: place });
+  const cup = /^(Campeão|Vice) da (.+)$/.exec(reason);
+  if (cup) return fillMessage(cup[1] === "Vice" ? words.byFinal : words.byCup, { cup: cup[2]! });
+  if (reason.startsWith("Campeão continental")) return words.byTitle;
+  if (reason.startsWith("Próximo colocado")) return words.byNext;
+  if (reason.startsWith("Classificação nacional")) return words.byRegion;
+  return "";
+}

@@ -7,6 +7,7 @@ const pt = {
   refused: "Não foi possível concluir agora. Suas moedas não foram gastas.",
   failed: "Não foi possível concluir. Confira a conexão e o seu saldo antes de tentar de novo.",
   lost: "A carreira mudou durante o pedido. Confira seu histórico de moedas antes de tentar de novo.",
+  paid: "Pagamento feito. O efeito entra assim que a carreira puder ser salva. Se você saiu da página da compra, volte a ela para concluir.",
   balance: "Saldo: {n} moedas.",
   price: "{cost} moedas, até {limit} por semana.",
 
@@ -105,6 +106,7 @@ const messages: FeatureMessages<keyof typeof pt> = {
     refused: "This could not be done now. Your coins were not spent.",
     failed: "This could not be done. Check your connection and balance before trying again.",
     lost: "The career changed during the request. Check your coin history before trying again.",
+    paid: "Payment done. The effect applies as soon as the career can be saved. If you left the page of the purchase, go back to it to finish.",
     balance: "Balance: {n} coins.",
     price: "{cost} coins, up to {limit} a week.",
 
@@ -200,6 +202,7 @@ const messages: FeatureMessages<keyof typeof pt> = {
     refused: "No se pudo completar ahora. No se gastaron tus monedas.",
     failed: "No se pudo completar. Revisa la conexión y tu saldo antes de intentarlo de nuevo.",
     lost: "La carrera cambió durante el pedido. Revisa tu historial de monedas antes de intentarlo de nuevo.",
+    paid: "Pago hecho. El efecto entra en cuanto se pueda guardar la carrera. Si saliste de la página de la compra, vuelve a ella para terminar.",
     balance: "Saldo: {n} monedas.",
     price: "{cost} monedas, hasta {limit} por semana.",
 

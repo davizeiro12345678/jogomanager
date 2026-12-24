@@ -87,7 +87,10 @@ export function CareerWorldPanel({
         </SectionCard>
 
         <div>
-          <p className="mb-3 font-semibold">{words[climate]}</p>
+          <p className="font-semibold">{words[climate]}</p>
+          <p className="file-note mb-3" lang="pt-BR">
+            {world.fans.lastReaction}
+          </p>
           <div className="file-ledger">
             <LedgerEntry
               label={words.trust}

@@ -114,29 +114,31 @@ function Comparison({ players }: { players: Player[] }) {
         ))}
       </div>
       {a && b ? (
-        <ul className="stats-duel" role="status">
-          {AREAS.map((area, i) => {
-            const label = `${names[i]!}. ${fillMessage(words.versus, {
-              a: a.name,
-              x: a[area],
-              b: b.name,
-              y: b[area],
-            })}`;
-            return (
-              <li key={area}>
-                <strong data-ahead={a[area] > b[area] || undefined}>{a[area]}</strong>
-                <span>
-                  {names[i]}
-                  <span className="stats-duel-bars" aria-hidden="true">
-                    <Progress value={a[area]} aria-label={label} />
-                    <Progress value={b[area]} aria-label={label} />
+        <div role="status">
+          <ul className="stats-duel">
+            {AREAS.map((area, i) => {
+              const label = `${names[i]!}. ${fillMessage(words.versus, {
+                a: a.name,
+                x: a[area],
+                b: b.name,
+                y: b[area],
+              })}`;
+              return (
+                <li key={area}>
+                  <strong data-ahead={a[area] > b[area] || undefined}>{a[area]}</strong>
+                  <span>
+                    {names[i]}
+                    <span className="stats-duel-bars" aria-hidden="true">
+                      <Progress value={a[area]} aria-label={label} />
+                      <Progress value={b[area]} aria-label={label} />
+                    </span>
                   </span>
-                </span>
-                <strong data-ahead={b[area] > a[area] || undefined}>{b[area]}</strong>
-              </li>
-            );
-          })}
-        </ul>
+                  <strong data-ahead={b[area] > a[area] || undefined}>{b[area]}</strong>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
       ) : null}
     </SectionCard>
   );

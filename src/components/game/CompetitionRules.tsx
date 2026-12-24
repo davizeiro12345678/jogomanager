@@ -17,6 +17,7 @@ import { pyramidTiers, REGIONAL_LINKS } from "@/game/pyramid";
 import type { CareerState } from "@/game/types";
 import { competitionMessages } from "@/i18n/competition-messages";
 import { featureMessageLanguage, fillMessage } from "@/i18n/feature-messages";
+import { placeReason } from "@/i18n/league-table-messages";
 import { useT } from "@/i18n/provider";
 import "@/components/game/career-file.css";
 import "@/components/game/competition-interface.css";
@@ -138,7 +139,9 @@ export function CompetitionRules({ career }: { career: CareerState }) {
             {earned.map((e) => (
               <li key={e.competitionId}>
                 <strong className="flex-1">{e.name}</strong>
-                <span className="file-note">{words[e.phase]}</span>
+                <span className="file-note">
+                  {words[e.phase]} · {placeReason(e.reason, lang)}
+                </span>
               </li>
             ))}
           </ul>
@@ -172,9 +175,16 @@ export function CompetitionRules({ career }: { career: CareerState }) {
           <h3>{words.continent}</h3>
           <p>
             {continent
-              ? fillMessage(words.primary, { name: continent, n: rules.primary })
+              ? rules.primary
+                ? fillMessage(words.primary, { name: continent, n: rules.primary })
+                : rules.confederation === "CONCACAF"
+                  ? fillMessage(words.regionalPath, { name: continent })
+                  : rules.secondary
+                    ? null
+                    : words.suspended
               : words.noContinent}{" "}
-            {rules.secondary ? fillMessage(words.second, { n: rules.secondary }) : null}
+            {rules.secondary ? fillMessage(words.second, { n: rules.secondary }) : null}{" "}
+            {continent ? words.quotas : null}
           </p>
           <h3>{words.toWorld}</h3>
           <p>{words.worldRule}</p>

@@ -27,6 +27,12 @@ const matches = (purchase: PurchaseRow, filter: Filter) =>
   filter === "all" ||
   (filter === "review" ? purchase.paymentReview === "refund_review" : purchase.status === filter);
 
+/** A payment that has just been made is looked at again by itself; an old one is not. */
+const watched = (purchases: readonly PurchaseRow[] | undefined) =>
+  purchases?.some(
+    (row) => row.status === "pending" && Date.now() - Date.parse(row.createdAt) < 5 * 60_000,
+  ) ?? false;
+
 /** What was paid, whether it arrived, and what to do when it did not. */
 export function ComprasPage() {
   const { lang } = useT();
@@ -43,12 +49,7 @@ export function ComprasPage() {
     enabled: signedIn === true,
     queryFn: () => withPaymentTimeout(fetchPurchases()),
     staleTime: 20_000,
-    refetchInterval: ({ state }) =>
-      state.data?.purchases.some(
-        (row) => row.status === "pending" && Date.now() - Date.parse(row.createdAt) < 5 * 60_000,
-      )
-        ? 15_000
-        : false,
+    refetchInterval: ({ state }) => (watched(state.data?.purchases) ? 15_000 : false),
   });
 
   useEffect(() => {
@@ -115,7 +116,7 @@ export function ComprasPage() {
               <LedgerEntry
                 label={words.waiting}
                 value={data.pendingCount}
-                hint={words.waitingHint}
+                hint={watched(data.purchases) ? words.waitingHint : words.waitingIdle}
               />
               <LedgerEntry
                 label={words.coins}

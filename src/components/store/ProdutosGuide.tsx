@@ -9,7 +9,7 @@ import { formatPrice, PACK_BY_KEY, STORE_PACKS } from "@/game/store-catalog";
 import { TRAINING_BOOST_EVOLUTION_PCT, TRAINING_BOOST_RECOVERY } from "@/game/store-value";
 import { catalogMessages } from "@/i18n/catalog-messages";
 import { featureMessageLanguage, fillMessage } from "@/i18n/feature-messages";
-import { productName } from "@/i18n/product-messages";
+import { productMessages, productName } from "@/i18n/product-messages";
 import { useT } from "@/i18n/provider";
 import {
   COIN_EXCHANGE,
@@ -36,6 +36,7 @@ const LINKS = [
 export function ProdutosGuide() {
   const { lang } = useT();
   const words = catalogMessages(lang);
+  const bundle = productMessages(lang);
   const locale = featureMessageLanguage(lang);
   const pass = PACK_BY_KEY["season_pass"]!;
   const rows = Object.entries(EXTRAS).map(([key, [reports, boosts]]) => {
@@ -93,8 +94,16 @@ export function ProdutosGuide() {
         <ul className="store-prices">
           {STORE_PACKS.map((pack) => (
             <li key={pack.key}>
-              <span>{productName(pack.key, locale)}</span>
-              <strong>{formatPrice(pack.priceCents, pack.currency, locale)}</strong>
+              <span>
+                {productName(pack.key, locale)}
+                {pack.key === "starter_bundle" ? <small>{bundle.once}</small> : null}
+              </span>
+              <span>
+                <strong>{formatPrice(pack.priceCents, pack.currency, locale)}</strong>
+                {pack.recurring ? (
+                  <small>{pack.recurring === "year" ? bundle.annual : bundle.month}</small>
+                ) : null}
+              </span>
             </li>
           ))}
         </ul>

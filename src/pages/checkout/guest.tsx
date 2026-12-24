@@ -195,7 +195,7 @@ export function GuestCheckoutReturn() {
   const waitText = fillMessage(words.resendIn, { n: displayedCooldownSeconds });
   const [title, text] = {
     loading: [words.confirming, words.confirmingHint],
-    pending: [words.waiting, words.waitingHint],
+    pending: [words.waiting, words.guestWaitingHint],
     paid: sent ? [words.sent, words.sentHint] : [words.paid, words.paidHint],
     error: [words.notFound, answer],
   }[status] as [string, string];

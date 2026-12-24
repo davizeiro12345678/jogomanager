@@ -112,7 +112,7 @@
   border-color: var(--primary);
 }
 .career-content input[type="range"] {
-  min-height: 32px;
+  min-height: 44px;
   accent-color: var(--primary);
 }
 .career-content textarea {
@@ -148,18 +148,6 @@
 }
 .career-content table tbody tr:last-child td {
   border-bottom: 0;
-}
-.career-table-scroll {
-  width: 100%;
-  max-width: 100%;
-  overflow-x: auto;
-  overscroll-behavior-x: contain;
-  scrollbar-width: thin;
-  scrollbar-color: var(--input) var(--card);
-  border-radius: var(--radius-lg);
-}
-.career-table-scroll table {
-  min-width: 510px;
 }
 .career-shell[data-density="compact"] .career-content {
   padding-top: var(--space-6);

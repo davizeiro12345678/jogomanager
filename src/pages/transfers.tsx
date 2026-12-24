@@ -62,7 +62,7 @@ export function TransfersPage() {
           <p>
             {windowOpen(career)
               ? fillMessage(words.openNow, { n: round <= 4 ? 4 : 22 })
-              : round < 19
+              : round < 19 && career.fixtures.some((f) => f.round >= 19)
                 ? fillMessage(words.shut, { n: 19 })
                 : words.shutLong}
           </p>

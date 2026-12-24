@@ -12,6 +12,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import type { CareerState } from "@/game/types";
+import { careerScreenMessages } from "@/i18n/career-screen-messages";
 import { featureMessageLanguage } from "@/i18n/feature-messages";
 import { useT } from "@/i18n/provider";
 
@@ -21,7 +22,7 @@ export interface CareerChangeRequest {
   action: string;
   /** The way back, in words of the subject: "Keep him". */
   keep: string;
-  /** Said when the rules or the save do not accept it. */
+  /** Said when the rules do not allow it. */
   refused: string;
   /** Gives back the same career when the rules do not allow it. */
   apply: (career: CareerState) => CareerState;
@@ -59,7 +60,8 @@ export function ConfirmChange({
             onClick={() => {
               if (!life.open) return;
               const next = request.apply(career);
-              if (next === career || !update(next)) toast.error(request.refused);
+              if (next === career) toast.error(request.refused);
+              else if (!update(next)) toast.error(careerScreenMessages(lang).stillSaving);
             }}
           >
             {request.action}

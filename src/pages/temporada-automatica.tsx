@@ -10,6 +10,7 @@ import { achievementById } from "@/game/achievements";
 import type { AutoWeek } from "@/game/autoplay";
 import { autoSeasonAsync } from "@/game/simWorkerClient";
 import { useCareer } from "@/hooks/useCareer";
+import { careerScreenMessages } from "@/i18n/career-screen-messages";
 import { featureMessageLanguage, fillMessage } from "@/i18n/feature-messages";
 import { useT } from "@/i18n/provider";
 import { recordMessages } from "@/i18n/record-messages";
@@ -21,6 +22,7 @@ export function AutoSeasonPage() {
   const words = recordMessages(lang);
   const [weeks, setWeeks] = useState<AutoWeek[]>([]);
   const [running, setRunning] = useState<"week" | "end" | null>(null);
+  const [last, setLast] = useState<"week" | "end" | null>(null);
   // Each round saves the career; the summary stays in place while it lands.
   const career = ready ?? settling;
   if (!career) return <NoCareer loading={isLoading} />;
@@ -28,12 +30,15 @@ export function AutoSeasonPage() {
   const run = async (what: "week" | "end") => {
     if (running || !ready) return;
     setRunning(what);
+    setLast(what);
     try {
       const result = await autoSeasonAsync(ready, what === "week" ? 1 : undefined);
       const played = result.weeks;
       const next = what === "week" ? played[0]?.state : result.state;
       // The summary only shows rounds that the save has accepted.
-      if (played.length && next && update(next)) {
+      if (!played.length || !next) return;
+      if (!update(next)) toast.error(careerScreenMessages(lang).stillSaving);
+      else {
         setWeeks((shown) => [...[...played].reverse(), ...shown].slice(0, 60));
         const before = new Set(ready.achievements);
         for (const id of next.achievements ?? []) {
@@ -52,8 +57,9 @@ export function AutoSeasonPage() {
   const count = (letter: string) => letters.filter((l) => l === letter).length;
   const button = (what: "week" | "end") => ({
     type: "button" as const,
-    loading: running === what,
-    disabled: Boolean(running) || saving,
+    // The pressed button waits without being disabled, so it keeps the focus.
+    loading: running === what || (saving && last === what),
+    disabled: (Boolean(running) || saving) && last !== what,
     onClick: () => void run(what),
     children: running === what ? words.running : what === "week" ? words.week : words.toEnd,
   });

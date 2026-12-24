@@ -40,6 +40,8 @@ const pt = {
   otherGroups: "Outros grupos",
   club: "Clube",
   cols: "J|SG|Pts",
+  through: "Os 2 primeiros de cada grupo avançam.",
+  formatNote: "",
 
   rules: "Regulamento e vagas",
   country: "País",
@@ -69,9 +71,15 @@ const pt = {
   custom: "Seu save usa uma quantidade própria de vagas.",
   closed: "Sem acesso nem rebaixamento nesta edição.",
   alone: "Não há outra divisão nacional no catálogo. As vagas continentais seguem a classificação.",
+  zoneUp: "Zona de acesso",
+  zoneDown: "Zona de rebaixamento",
   continent: "Do país para o continente",
-  primary: "{name}: {n} vagas, contando a da copa quando houver.",
-  second: "Segunda competição continental: {n} vagas.",
+  primary: "Vagas na {name}: {n}, contando a da copa quando houver.",
+  regionalPath: "Os clubes daqui chegam à {name} por um torneio regional.",
+  suspended: "Os clubes deste país estão fora dos torneios continentais nesta edição.",
+  quotas:
+    "As vagas seguem o catálogo do jogo: fases locais, licenças e o ranking real não entram na conta.",
+  second: "Vagas na segunda competição continental: {n}.",
   noContinent: "País sem associação continental no jogo.",
   toWorld: "Do continente para o mundo",
   worldRule:
@@ -138,6 +146,8 @@ const messages: FeatureMessages<keyof typeof pt> = {
     otherGroups: "Other groups",
     club: "Club",
     cols: "P|GD|Pts",
+    through: "The top 2 of each group go through.",
+    formatNote: "This cup's format is adapted to the game.",
 
     rules: "Rules and places",
     country: "Country",
@@ -168,9 +178,15 @@ const messages: FeatureMessages<keyof typeof pt> = {
     closed: "No promotion or relegation this edition.",
     alone:
       "There is no other national division in the catalogue. Continental places follow the table.",
+    zoneUp: "Promotion zone",
+    zoneDown: "Relegation zone",
     continent: "From the country to the continent",
-    primary: "{name}: {n} places, counting the cup's when there is one.",
-    second: "Second continental competition: {n} places.",
+    primary: "Places in the {name}: {n}, counting the cup's when there is one.",
+    regionalPath: "Clubs from here reach the {name} through a regional tournament.",
+    suspended: "Clubs from this country are out of the continental tournaments in this edition.",
+    quotas:
+      "Places follow the game's catalogue: local stages, licences and the real ranking are not counted.",
+    second: "Places in the second continental competition: {n}.",
     noContinent: "Country with no continental association in the game.",
     toWorld: "From the continent to the world",
     worldRule:
@@ -235,6 +251,8 @@ const messages: FeatureMessages<keyof typeof pt> = {
     otherGroups: "Otros grupos",
     club: "Club",
     cols: "PJ|DG|Pts",
+    through: "Los 2 primeros de cada grupo avanzan.",
+    formatNote: "El formato de esta copa está adaptado al juego.",
 
     rules: "Reglamento y plazas",
     country: "País",
@@ -265,9 +283,15 @@ const messages: FeatureMessages<keyof typeof pt> = {
     closed: "Sin ascenso ni descenso en esta edición.",
     alone:
       "No hay otra división nacional en el catálogo. Las plazas continentales siguen la clasificación.",
+    zoneUp: "Zona de ascenso",
+    zoneDown: "Zona de descenso",
     continent: "Del país al continente",
-    primary: "{name}: {n} plazas, contando la de la copa cuando la hay.",
-    second: "Segunda competición continental: {n} plazas.",
+    primary: "Plazas en la {name}: {n}, contando la de la copa cuando la hay.",
+    regionalPath: "Los clubes de aquí llegan a la {name} por un torneo regional.",
+    suspended: "Los clubes de este país están fuera de los torneos continentales en esta edición.",
+    quotas:
+      "Las plazas siguen el catálogo del juego: fases locales, licencias y el ranking real no cuentan.",
+    second: "Plazas en la segunda competición continental: {n}.",
     noContinent: "País sin asociación continental en el juego.",
     toWorld: "Del continente al mundo",
     worldRule:

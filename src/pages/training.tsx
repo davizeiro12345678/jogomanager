@@ -251,11 +251,17 @@ function Friendly({ career, update, locked }: PartProps) {
   const all = career.friendlies ?? [];
   const now = all.find((f) => f.season === career.season && f.round === career.round);
   const before = all.filter((f) => f !== now).slice(0, 4);
+  const result = useRef<HTMLParagraphElement>(null);
+  const [played, setPlayed] = useState(false);
+  // The form leaves with the pressed button, so the score takes the focus.
+  useEffect(() => {
+    if (played && now) result.current?.focus({ preventScroll: true });
+  }, [played, now]);
 
   return (
     <SectionCard title={words.friendly}>
       {now ? (
-        <p role="status">
+        <p ref={result} tabIndex={-1}>
           {fillMessage(words.score, {
             score: score(now),
             club: CLUBS[now.opponentId]?.name ?? now.opponentId,
@@ -297,7 +303,7 @@ function Friendly({ career, update, locked }: PartProps) {
             disabled={!rival || locked}
             onClick={() => {
               const match = playFriendly(career, rival);
-              if (match) update(match.state);
+              if (match && update(match.state)) setPlayed(true);
             }}
           >
             {words.play}

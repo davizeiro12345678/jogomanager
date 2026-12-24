@@ -69,8 +69,10 @@ export function DevelopmentServicesCard({
           type="button"
           variant="outline"
           {...button(mode)}
-          {...(valid ? {} : { disabled: true })}
+          // Bought out, it stays in reach of the keyboard and says why.
+          aria-disabled={!valid || undefined}
           onClick={() =>
+            valid &&
             void buy({
               service,
               key: mode,

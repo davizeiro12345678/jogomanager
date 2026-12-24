@@ -88,8 +88,8 @@ function CupCard({ cup, clubId }: { cup: CupState; clubId: string }) {
       <p>
         <span className={`file-tag ${toneClass[tone]}`}>{status}</span>
       </p>
-      {cup.formatNote && lang.startsWith("pt") ? (
-        <p className="file-note mt-3">{cup.formatNote}</p>
+      {cup.formatNote ? (
+        <p className="file-note mt-3">{words.formatNote || cup.formatNote}</p>
       ) : null}
       {own.map((group) => (
         <GroupTable key={group.label} group={group} clubId={clubId} />
@@ -132,6 +132,7 @@ function GroupTable({ group, clubId }: { group: CupGroup; clubId: string }) {
   return (
     <div className="standings mt-4">
       <h3>{name}</h3>
+      <p className="file-note mb-2">{words.through}</p>
       <DataTable label={name} fit="pin">
         <thead>
           <tr>
@@ -146,7 +147,7 @@ function GroupTable({ group, clubId }: { group: CupGroup; clubId: string }) {
         <tbody>
           {groupTable(group).map((r, i) => (
             <tr key={r.clubId} data-mine={r.clubId === clubId || undefined}>
-              <th scope="row">
+              <th scope="row" data-zone={i < 2 ? "acesso" : "none"}>
                 {i + 1}. {CLUBS[r.clubId]?.name ?? r.clubId}
               </th>
               <td>{r.p}</td>

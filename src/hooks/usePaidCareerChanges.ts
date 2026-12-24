@@ -4,6 +4,8 @@ import { toast } from "sonner";
 import type { CareerState } from "@/game/types";
 import { useAuthUserId } from "@/hooks/useAuthUserId";
 import type { useCareer } from "@/hooks/useCareer";
+import { useT } from "@/i18n/provider";
+import { serviceMessages } from "@/i18n/service-messages";
 import { canMutateCareer } from "@/lib/career-hydration";
 import { PaidCareerChanges, type CareerChange } from "@/lib/paid-career-changes";
 
@@ -11,15 +13,14 @@ import { PaidCareerChanges, type CareerChange } from "@/lib/paid-career-changes"
 export interface PaidCareer {
   /** Wrap the request that charges, so nothing else changes the career meanwhile. */
   charge: <T>(request: () => Promise<T>) => Promise<T>;
-  /** False when the effect can no longer be used. See `PAID_CHANGE_LOST`. */
+  /** False when the effect can no longer be used: say so (`lost`), or somebody pays twice. */
   apply: (source: CareerState, change: CareerChange) => Promise<boolean>;
   /** Another change is on its way: do not charge for something that must wait. */
   locked: boolean;
 }
 
-/** Shown when a paid effect could not be used, so nobody pays twice. */
-export const PAID_CHANGE_LOST =
-  "A carreira mudou durante o pedido. Confira seu histórico de moedas antes de tentar novamente.";
+/** What a queue says when a paid effect has to wait, in the language on the screen. */
+let paidNotice = "";
 
 /** One queue per account, kept while the player moves between pages. */
 const queues = new Map<string | null, PaidCareerChanges>();
@@ -27,11 +28,7 @@ const queues = new Map<string | null, PaidCareerChanges>();
 function queueFor(owner: string | null): PaidCareerChanges {
   let queue = queues.get(owner);
   if (!queue) {
-    queue = new PaidCareerChanges(() =>
-      toast.message(
-        "Pagamento feito. O efeito entra assim que a carreira puder ser salva. Se você saiu da página da compra, volte a ela para concluir.",
-      ),
-    );
+    queue = new PaidCareerChanges(() => toast.message(paidNotice));
     queues.set(owner, queue);
   }
   return queue;
@@ -49,6 +46,10 @@ export function usePaidCareerChanges({
   update,
 }: Pick<ReturnType<typeof useCareer>, "career" | "saving" | "status" | "update">): PaidCareer {
   const queue = queueFor(useAuthUserId() ?? null);
+  const notice = serviceMessages(useT().lang).paid;
+  useEffect(() => {
+    paidNotice = notice;
+  }, [notice]);
   const busy = useSyncExternalStore(queue.subscribe, queue.isBusy, () => false);
   const refused = !career || saving || !canMutateCareer(status);
   useEffect(() => {

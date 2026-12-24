@@ -38,6 +38,14 @@ describe("the words of the goals", () => {
   });
 });
 
+it("has a sentence of its own for a target of first place", () => {
+  for (const lang of ["pt-BR", "en", "es"] as const) {
+    const words = objectivesMessages(lang);
+    expect(words.keepFirst + words.reachFirst).not.toMatch(/[{}]/);
+    expect(words.keepFirst).not.toBe(words.keep);
+  }
+});
+
 describe("return reminder", () => {
   const now = Date.UTC(2026, 10, 3, 12);
   it("stays silent before 12 hours away", () => {

@@ -65,6 +65,9 @@ const pt = {
   cosmetic: "Visual exclusivo",
   cosmeticHint: "Só aparência, não altera resultados: {list}.",
   equals: "Equivale a {n} moedas nas trocas do jogo.",
+  once: "Uma vez por conta.",
+  month: "por mês",
+  annual: "por ano",
 };
 
 const messages: FeatureMessages<keyof typeof pt> = {
@@ -101,6 +104,9 @@ const messages: FeatureMessages<keyof typeof pt> = {
     cosmetic: "Exclusive look",
     cosmeticHint: "Looks only, it does not change results: {list}.",
     equals: "Worth {n} coins in the game's own trades.",
+    once: "Once per account.",
+    month: "a month",
+    annual: "a year",
   },
   es: {
     inside: "Qué cambia en tu carrera",
@@ -134,6 +140,9 @@ const messages: FeatureMessages<keyof typeof pt> = {
     cosmetic: "Aspecto exclusivo",
     cosmeticHint: "Solo apariencia, no altera resultados: {list}.",
     equals: "Equivale a {n} monedas en los cambios del juego.",
+    once: "Una vez por cuenta.",
+    month: "al mes",
+    annual: "al año",
   },
 };
 export const productMessages = (lang: Lang) => featureMessages(lang, messages);

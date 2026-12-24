@@ -29,6 +29,14 @@
   padding-inline-start: var(--space-2);
   border-inline-start: 4px solid var(--zone);
 }
+/* The places that go on from a cup group; the others keep the same edge. */
+.standings [data-zone="none"] {
+  --zone: transparent;
+}
+.career-content .standings tbody th[data-zone] {
+  padding-inline-start: var(--space-2);
+  border-inline-start: 4px solid var(--zone);
+}
 .standings abbr {
   text-decoration: none;
 }
@@ -38,7 +46,7 @@
 .career-content .standings tbody th {
   padding-inline-start: 0;
 }
-.career-content .standings .file-table tr[data-mine] :is(th, td) {
+.career-content .standings .file-table[data-fit] tr[data-mine] :is(th, td) {
   background: var(--career-accent-soft);
 }
 .standings-club {

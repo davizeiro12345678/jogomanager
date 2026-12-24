@@ -5,6 +5,7 @@
  */
 import { Link } from "@tanstack/react-router";
 import { useMemo, useRef, useState } from "react";
+import { toast } from "sonner";
 
 import { ChoiceGroup } from "@/components/game/ChoiceGroup";
 import { GameShell } from "@/components/game/GameShell";
@@ -18,6 +19,7 @@ import { castFor } from "@/game/cast";
 import { applyChoiceEffect } from "@/game/choice-effects";
 import type { CareerState } from "@/game/types";
 import { useCareer } from "@/hooks/useCareer";
+import { careerScreenMessages } from "@/i18n/career-screen-messages";
 import { featureMessageLanguage, fillMessage } from "@/i18n/feature-messages";
 import { type PressMessages, pressMessages } from "@/i18n/press-messages";
 import { useT } from "@/i18n/provider";
@@ -44,7 +46,8 @@ export function PressPage() {
   const words = pressMessages(lang);
   const [answers, setAnswers] = useState<number[]>([]);
   const [step, setStep] = useState(0);
-  const [done, setDone] = useState(false);
+  /** What the answers added up to when they were saved: the deck changes with the career. */
+  const [done, setDone] = useState<Effect | null>(null);
   const question = useRef<HTMLHeadingElement>(null);
   // Closing the conference saves the career; the headline stays meanwhile.
   const career = ready ?? settling;
@@ -75,7 +78,8 @@ export function PressPage() {
         recordLegacyInterview(applyChoiceEffect(ready, { ...total, headline }), stance, headline),
       )
     )
-      setDone(true);
+      setDone(total);
+    else toast.error(careerScreenMessages(lang).stillSaving);
   }
 
   return (
@@ -90,7 +94,7 @@ export function PressPage() {
               })}
             />
             <SectionCard>
-              <EffectTags effect={total} words={words} />
+              <EffectTags effect={done} words={words} />
               <Back words={words} />
             </SectionCard>
           </>
@@ -135,7 +139,7 @@ export function PressPage() {
               {picked === undefined ? null : (
                 <div className="mt-6 flex flex-wrap items-center justify-between gap-4">
                   <EffectTags effect={q.answers[picked]!.effect} words={words} />
-                  <Button type="button" onClick={next}>
+                  <Button type="button" loading={!ready} onClick={next}>
                     {step + 1 < deck.length ? words.next : words.finish}
                   </Button>
                 </div>
@@ -179,15 +183,17 @@ function EffectTags({ effect, words }: { effect: Effect; words: PressMessages })
   const tone = (key: (typeof KEYS)[number], value: number): Tone =>
     (key === "pressure" ? value < 0 : value > 0) ? "good" : "bad";
   return (
-    <ul className="flex flex-wrap gap-1" role="status" aria-label={words.effect}>
-      {KEYS.map((key) => {
-        const value = effect[key];
-        return value ? (
-          <li key={key} className={`file-tag ${toneClass[tone(key, value)]}`}>
-            {words[key]} {value > 0 ? `+${value}` : value}
-          </li>
-        ) : null;
-      })}
-    </ul>
+    <div role="status" aria-label={words.effect}>
+      <ul className="flex flex-wrap gap-1">
+        {KEYS.map((key) => {
+          const value = effect[key];
+          return value ? (
+            <li key={key} className={`file-tag ${toneClass[tone(key, value)]}`}>
+              {words[key]} {value > 0 ? `+${value}` : value}
+            </li>
+          ) : null;
+        })}
+      </ul>
+    </div>
   );
 }

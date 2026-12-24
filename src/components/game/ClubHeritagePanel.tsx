@@ -4,6 +4,7 @@ import { useClubHeritage } from "@/hooks/useClubHeritage";
 import { clubMessages } from "@/i18n/club-messages";
 import { featureMessageLanguage, fillMessage } from "@/i18n/feature-messages";
 import { useT } from "@/i18n/provider";
+import "@/components/game/career-file.css";
 
 /** The club's own story, from the public catalogue. */
 export function ClubHeritagePanel({

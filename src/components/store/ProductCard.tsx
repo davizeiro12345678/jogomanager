@@ -4,7 +4,7 @@ import { CareerValueBox } from "@/components/store/CareerValueBox";
 import { productArt } from "@/components/store/store-art";
 import { salePrice, type StoreCatalogProduct } from "@/hooks/useStoreCatalog";
 import { featureMessageLanguage } from "@/i18n/feature-messages";
-import { productName } from "@/i18n/product-messages";
+import { productMessages, productName } from "@/i18n/product-messages";
 import { useT } from "@/i18n/provider";
 import "@/components/store/store.css";
 
@@ -41,7 +41,10 @@ export function ProductCard({
   children: ReactNode;
   onMouseEnter?: () => void;
 }) {
-  const locale = featureMessageLanguage(useT().lang);
+  const { lang } = useT();
+  const words = productMessages(lang);
+  const locale = featureMessageLanguage(lang);
+  const annual = product.key === "season_pass_annual";
   const { cents, percent } = salePrice(product);
   return (
     <article id={id} className="product-card" data-chosen={chosen || undefined} {...events}>
@@ -66,13 +69,14 @@ export function ProductCard({
         <CareerValueBox
           kind={product.kind}
           contents={product.contents}
-          annual={product.key === "season_pass_annual"}
+          annual={annual}
           // The catalogue is written in Portuguese only.
           description={locale === "pt" ? product.description : undefined}
         />
         <div className="product-buy">
           <p className="product-price">
             <strong>{price(cents, product.currency, locale)}</strong>
+            {product.kind === "pass" ? <span>{annual ? words.annual : words.month}</span> : null}
             {percent > 0 ? (
               <>
                 <s>{price(product.price_cents, product.currency, locale)}</s>
@@ -80,6 +84,7 @@ export function ProductCard({
               </>
             ) : null}
           </p>
+          {product.key === "starter_bundle" ? <p className="store-note">{words.once}</p> : null}
           {children}
         </div>
       </div>

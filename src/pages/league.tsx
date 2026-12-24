@@ -9,6 +9,7 @@ import { NoCareer, SectionCard } from "@/components/game/screen-kit";
 import { toneFor } from "@/components/ui/hud-tone";
 import { NearViewport } from "@/components/ui/near-viewport";
 import { CLUBS, getLeague } from "@/game/data/leagues";
+import { pyramidZones } from "@/game/pyramid";
 import { computeTable, roundFixtures } from "@/game/season";
 import type { CareerState } from "@/game/types";
 import { useCareer } from "@/hooks/useCareer";
@@ -32,6 +33,13 @@ export function LeaguePage() {
   const table = computeTable(career);
   const position = table.findIndex((r) => r.clubId === career.clubId) + 1;
   const row = table[position - 1];
+  const zone = pyramidZones(
+    career.leagueId,
+    table.length,
+    career.pyramidSlots,
+    career.calendarYear ?? career.season,
+  )[position - 1];
+  const falling = zone === "rebaixamento";
   const rate = row?.p ? (row.pts / (row.p * 3)) * 100 : 0;
   const diff = row ? row.gf - row.ga : 0;
 
@@ -59,7 +67,8 @@ export function LeaguePage() {
             <LedgerEntry
               label={words.position}
               value={fillMessage(words.place, { n: position })}
-              tone={position <= career.objective ? "good" : "warn"}
+              tone={falling ? "bad" : position <= career.objective ? "good" : "warn"}
+              note={falling ? words.zoneDown : zone === "acesso" ? words.zoneUp : undefined}
               hint={fillMessage(words.goal, { n: career.objective })}
             />
             <LedgerEntry

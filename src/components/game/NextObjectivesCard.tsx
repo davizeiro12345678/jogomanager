@@ -53,11 +53,18 @@ export function NextObjectivesCard({ career }: { career: CareerState }) {
     const title =
       text === "milestone"
         ? words.milestones.split("|")[MILESTONE_ORDER.indexOf(milestone ?? "")]!
-        : words[text];
+        : (text === "keep" || text === "reach") && values["target"] === 1
+          ? words[`${text}First`]
+          : words[text];
+    // Two of the landmarks count money, in millions.
+    const money = milestone === "caixa" || milestone === "contratacao";
     return {
       ...objective,
       title: fillMessage(title, values),
-      hint: fillMessage(words[`${text}Hint`], values),
+      hint: fillMessage(
+        words[`${text}Hint`],
+        money ? { ...values, left: `€${values["left"]}M` } : values,
+      ),
       go: text === "keep" || text === "reach" ? words.tableGo : words[`${text}Go`],
     };
   });

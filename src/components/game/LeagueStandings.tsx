@@ -17,7 +17,7 @@ import { tableDetails } from "@/game/standings";
 import type { CareerState, TableRow } from "@/game/types";
 import { featureMessageLanguage, fillMessage } from "@/i18n/feature-messages";
 import { useT } from "@/i18n/provider";
-import { leagueTableMessages } from "@/i18n/league-table-messages";
+import { leagueTableMessages, placeReason } from "@/i18n/league-table-messages";
 import "@/components/game/career-file.css";
 import "@/components/game/competition-interface.css";
 
@@ -92,6 +92,9 @@ export function LeagueStandings({ career, table }: { career: CareerState; table:
           </NativeSelect>
         </Field>
       </div>
+      <p className="file-note mt-3" role="status">
+        {fillMessage(words.count, { x: visible.length, y: rows.length })}
+      </p>
       <ul className="standings-legend" aria-label={words.legend}>
         {activeZones.map((zone) => (
           <li key={zone} data-zone={zone}>
@@ -199,6 +202,19 @@ export function LeagueStandings({ career, table }: { career: CareerState; table:
                   <tr>
                     <td colSpan={12}>
                       <dl id={`club-${clubId}`} className="file-facts standings-detail">
+                        {details.form.length ? (
+                          <div>
+                            <dt>{words.form}</dt>
+                            <dd>
+                              {details.form.map(({ fixture }) => (
+                                <span key={fixture.round} className="block">
+                                  {CLUBS[fixture.home]?.name} {fixture.homeGoals}–
+                                  {fixture.awayGoals} {CLUBS[fixture.away]?.name}
+                                </span>
+                              ))}
+                            </dd>
+                          </div>
+                        ) : null}
                         <div>
                           <dt>{words.split}</dt>
                           <dd>
@@ -231,6 +247,11 @@ export function LeagueStandings({ career, table }: { career: CareerState; table:
                           <dt>{words.projection}</dt>
                           <dd>
                             {entry ? `${entry.name} · ${target(zone)}` : target(zone)}
+                            {entry ? (
+                              <small className="file-note block">
+                                {placeReason(entry.reason, lang)}
+                              </small>
+                            ) : null}
                             <small className="file-note block">{words.mayChange}</small>
                           </dd>
                         </div>

@@ -87,30 +87,6 @@
 .career-command-dialog [cmdk-item][data-selected="true"] {
   box-shadow: inset 3px 0 var(--primary);
 }
-.league-filter-status {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--space-3);
-  margin-block: var(--space-3);
-  color: var(--muted-foreground);
-}
-.league-filter-status button {
-  margin-inline-start: auto;
-  padding-inline: var(--space-3);
-  border: 1px solid var(--career-line);
-  border-radius: var(--radius-sm);
-  color: var(--foreground);
-  font-size: var(--text-sm);
-}
-.league-filter-status button:hover {
-  background: var(--secondary);
-}
-.career-table-scroll {
-  overscroll-behavior-inline: contain;
-  scrollbar-color: var(--muted-foreground) var(--card);
-  scrollbar-width: auto;
-}
 @media (max-width: 40rem) {
   /* One row on phones. The bottom bar opens the same menu, search field
    * included, and the guide lives in preferences: pages start ~56px earlier. */

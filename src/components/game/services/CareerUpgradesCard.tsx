@@ -92,8 +92,10 @@ export function CareerUpgradesCard({ career, paid }: { career: CareerState; paid
         variant="outline"
         type="button"
         {...button("stadium")}
-        {...(canExpand ? {} : { disabled: true })}
+        // Bought out, it stays in reach of the keyboard and says why.
+        aria-disabled={!canExpand || undefined}
         onClick={() =>
+          canExpand &&
           void buy({
             service: "stadium_upgrade",
             key: "stadium",

@@ -8,6 +8,10 @@
   margin-inline: auto;
   padding: var(--space-8) var(--space-4);
 }
+/* The shop inside the game already has the margins of its page. */
+.store-stage > .store-page {
+  padding: var(--space-4) 0;
+}
 .store-page h1,
 .store-notice h1 {
   font-family: var(--font-display);
@@ -18,7 +22,8 @@
 .store-notice h1 {
   font-size: var(--text-2xl);
 }
-.store-page h2 {
+/* The same cards also stand in the narrow shop inside the match. */
+:is(.store-page, .store-panel, .product-card) h2 {
   font-family: var(--font-display);
   font-size: var(--text-xl);
   line-height: 1.25;
@@ -227,6 +232,14 @@ form.store-row {
 }
 .store-prices strong {
   font-family: var(--font-mono);
+}
+.store-prices small {
+  display: block;
+  color: var(--muted-foreground);
+  font-size: var(--text-xs);
+}
+.store-prices li > :last-child {
+  text-align: end;
 }
 .store-guide table {
   width: 100%;

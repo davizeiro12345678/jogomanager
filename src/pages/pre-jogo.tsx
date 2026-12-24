@@ -206,7 +206,11 @@ function PreMatch({ career, words }: { career: CareerState; words: PrematchMessa
                       {fillMessage(words.tired, { n: Math.round(p.condition) })}
                     </span>
                   ) : null}
-                  {p === star ? <span className="file-tag tone-good">{words.star}</span> : null}
+                  {p === star ? (
+                    <span className="file-tag tone-good">
+                      {p.goals ? fillMessage(words.starGoals, { n: p.goals }) : words.star}
+                    </span>
+                  ) : null}
                 </span>
                 <small>{p.pos}</small>
                 <strong className="hud-num">{Math.round(p.ovr)}</strong>

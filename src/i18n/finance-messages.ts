@@ -7,7 +7,7 @@ const pt = {
   atenção: "As contas pedem atenção.",
   crítico: "As contas estão em risco.",
   runway: "No ritmo atual, o caixa dura {n} semanas.",
-  growing: "O caixa cresce a cada semana.",
+  growing: "Uma semana com jogo em casa fecha no positivo.",
 
   cash: "Caixa",
   cashHint: "Folha: {n}% da receita",
@@ -68,7 +68,7 @@ const messages: FeatureMessages<keyof typeof pt> = {
     atenção: "The books need attention.",
     crítico: "The books are at risk.",
     runway: "At this pace, your cash lasts {n} weeks.",
-    growing: "Your cash grows every week.",
+    growing: "A week with a home match ends in the black.",
 
     cash: "Cash",
     cashHint: "Wages: {n}% of income",
@@ -126,7 +126,7 @@ const messages: FeatureMessages<keyof typeof pt> = {
     atenção: "Las cuentas piden atención.",
     crítico: "Las cuentas están en riesgo.",
     runway: "A este ritmo, la caja dura {n} semanas.",
-    growing: "La caja crece cada semana.",
+    growing: "Una semana con partido en casa cierra en positivo.",
 
     cash: "Caja",
     cashHint: "Salarios: {n}% de los ingresos",

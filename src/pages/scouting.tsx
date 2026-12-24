@@ -96,7 +96,7 @@ export function ScoutingPage() {
                 : { kind: "empty", title: words.none, hint: words.noneHint }
             }
           >
-            <ul className="file-rows file-pair-rows">
+            <ul className="file-rows file-pair grid gap-x-6">
               {reports.map((r) => {
                 const club = CLUBS[r.clubId];
                 return (

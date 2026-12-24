@@ -23,6 +23,8 @@ const pt = {
   confirmingHint: "Leva alguns segundos.",
   waiting: "Pagamento em confirmação",
   waitingHint: "Assim que o banco confirmar, a compra entra na sua conta.",
+  guestWaitingHint:
+    "Assim que o banco confirmar, volte aqui para pedir o link que entrega a compra.",
   delivered: "Compra entregue",
   deliveredHint: "Os itens já estão na sua conta.",
   balance: "Os itens já estão na sua conta. Moedas agora: {n}.",
@@ -38,7 +40,7 @@ const pt = {
 
   paid: "Pagamento confirmado",
   paidHint:
-    "Falta receber: enviamos um link para o e-mail do pagamento. Ele abre sua conta e entrega o item.",
+    "Falta receber. Peça um link para o e-mail do pagamento: ele abre sua conta e entrega o item.",
   email: "E-mail usado no pagamento",
   needEmail: "Escreva o e-mail usado no pagamento.",
   send: "Enviar link",
@@ -57,7 +59,7 @@ const messages: FeatureMessages<keyof typeof pt> = {
   en: {
     generic: "This could not be completed now. Try again.",
     known:
-      "Guest purchase not found.|The payment was not completed. Go back to the store to try again.|This checkout has expired. Go back to the store to try again.|Confirm your email address before you receive the purchase.|Sign in with the same email used for the payment.|This purchase is already linked to another account.|The payment is still being confirmed.|The payment email does not match this purchase.|This purchase does not belong to this account.|Your session has expired. Sign in again to open the payment.|Payments are temporarily unavailable. Try again later.|The payment session has expired. Go back to the store to start again.|Secure payment took too long to answer. Try again.|Coupon not found.|This coupon is not valid now.|This coupon has reached its limit of uses.|You have already used this coupon.|Sign in to use coupons.|Confirm your email to redeem coupons.|Confirm two-step verification to redeem coupons.|This coupon is not meant for your account.",
+      "Guest purchase not found.|The payment was not completed. Go back to the store to try again.|This checkout has expired. Go back to the store to try again.|Confirm your email address before you receive the purchase.|Sign in with the same email used for the payment.|This purchase is already linked to another account.|The payment is still being confirmed.|The payment email does not match this purchase.|This purchase does not belong to this account.|Your session has expired. Sign in again to open the payment.|Payments are temporarily unavailable. Try again later.|The payment session has expired. Go back to the store to start again.|Secure payment took too long to answer. Try again.|Coupon not found.|This coupon is not valid now.|This coupon has reached its limit of uses.|You have already used this coupon.|Sign in to use coupons.|Confirm your email to redeem coupons.|Confirm two-step verification to redeem coupons.|This coupon is not meant for your account.|The amount paid does not match the recorded purchase. Contact support.|This payment does not match the guest purchase. Contact support.|The debut bundle can be bought only once per account.",
 
     preparing: "Preparing the secure payment",
     opening: "Opening the Stripe screen",
@@ -72,6 +74,8 @@ const messages: FeatureMessages<keyof typeof pt> = {
     confirmingHint: "It takes a few seconds.",
     waiting: "Payment being confirmed",
     waitingHint: "As soon as the bank confirms, the purchase goes to your account.",
+    guestWaitingHint:
+      "As soon as the bank confirms, come back here to ask for the link that delivers the purchase.",
     delivered: "Purchase delivered",
     deliveredHint: "The items are already in your account.",
     balance: "The items are already in your account. Coins now: {n}.",
@@ -87,7 +91,7 @@ const messages: FeatureMessages<keyof typeof pt> = {
 
     paid: "Payment confirmed",
     paidHint:
-      "One step left: we send a link to the payment email. It opens your account and delivers the item.",
+      "One step left. Ask for a link to the payment email: it opens your account and delivers the item.",
     email: "Email used for the payment",
     needEmail: "Type the email used for the payment.",
     send: "Send link",
@@ -104,7 +108,7 @@ const messages: FeatureMessages<keyof typeof pt> = {
   es: {
     generic: "No se pudo completar ahora. Inténtalo de nuevo.",
     known:
-      "No encontramos esta compra de invitado.|El pago no se completó. Vuelve a la tienda para intentarlo de nuevo.|Este pago caducó. Vuelve a la tienda para intentarlo de nuevo.|Confirma tu correo antes de recibir la compra.|Entra con el mismo correo usado en el pago.|Esta compra ya está vinculada a otra cuenta.|El pago aún se está confirmando.|El correo del pago no coincide con esta compra.|Esta compra no es de esta cuenta.|Tu sesión caducó. Entra de nuevo para abrir el pago.|Los pagos no están disponibles temporalmente. Inténtalo más tarde.|La sesión de pago caducó. Vuelve a la tienda para empezar de nuevo.|El pago seguro tardó en responder. Inténtalo de nuevo.|Cupón no encontrado.|Este cupón no vale ahora.|Este cupón llegó a su límite de usos.|Ya usaste este cupón.|Entra en tu cuenta para usar cupones.|Confirma tu correo para canjear cupones.|Confirma la verificación en dos pasos para canjear cupones.|Este cupón no fue autorizado para tu cuenta.",
+      "No encontramos esta compra de invitado.|El pago no se completó. Vuelve a la tienda para intentarlo de nuevo.|Este pago caducó. Vuelve a la tienda para intentarlo de nuevo.|Confirma tu correo antes de recibir la compra.|Entra con el mismo correo usado en el pago.|Esta compra ya está vinculada a otra cuenta.|El pago aún se está confirmando.|El correo del pago no coincide con esta compra.|Esta compra no es de esta cuenta.|Tu sesión caducó. Entra de nuevo para abrir el pago.|Los pagos no están disponibles temporalmente. Inténtalo más tarde.|La sesión de pago caducó. Vuelve a la tienda para empezar de nuevo.|El pago seguro tardó en responder. Inténtalo de nuevo.|Cupón no encontrado.|Este cupón no vale ahora.|Este cupón llegó a su límite de usos.|Ya usaste este cupón.|Entra en tu cuenta para usar cupones.|Confirma tu correo para canjear cupones.|Confirma la verificación en dos pasos para canjear cupones.|Este cupón no fue autorizado para tu cuenta.|El importe pagado no coincide con la compra registrada. Contacta con soporte.|Este pago no corresponde a la compra de invitado. Contacta con soporte.|El paquete de estreno solo se puede comprar una vez por cuenta.",
 
     preparing: "Preparando el pago seguro",
     opening: "Abriendo la pantalla de Stripe",
@@ -119,6 +123,8 @@ const messages: FeatureMessages<keyof typeof pt> = {
     confirmingHint: "Tarda unos segundos.",
     waiting: "Pago en confirmación",
     waitingHint: "En cuanto el banco confirme, la compra entra en tu cuenta.",
+    guestWaitingHint:
+      "En cuanto el banco confirme, vuelve aquí para pedir el enlace que entrega la compra.",
     delivered: "Compra entregada",
     deliveredHint: "Los artículos ya están en tu cuenta.",
     balance: "Los artículos ya están en tu cuenta. Monedas ahora: {n}.",
@@ -134,7 +140,7 @@ const messages: FeatureMessages<keyof typeof pt> = {
 
     paid: "Pago confirmado",
     paidHint:
-      "Falta un paso: enviamos un enlace al correo del pago. Abre tu cuenta y entrega el artículo.",
+      "Falta un paso. Pide un enlace al correo del pago: abre tu cuenta y entrega el artículo.",
     email: "Correo usado en el pago",
     needEmail: "Escribe el correo usado en el pago.",
     send: "Enviar enlace",
@@ -175,6 +181,9 @@ export const KNOWN_PAYMENT_ANSWERS = [
   "Confirme seu e-mail para resgatar cupons.",
   "Confirme a autenticação em duas etapas para resgatar cupons.",
   "Este cupom não foi autorizado para sua conta.",
+  "O valor do pagamento não confere com a compra registrada.",
+  "A sessão não corresponde à compra visitante.",
+  "O Pacote de estreia só pode ser comprado uma vez por conta.",
 ] as const;
 
 /** An answer from the server, in the language of `words`. */

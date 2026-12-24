@@ -10,6 +10,7 @@ import { RealClubInfo } from "@/components/game/RealClubInfo";
 import { NoCareer, SectionCard } from "@/components/game/screen-kit";
 import { StadiumUpgradePreview } from "@/components/game/services/StadiumUpgradePreview";
 import { toneFor } from "@/components/ui/hud-tone";
+import { seasonStanding } from "@/game/career-desk";
 import { CLUBS } from "@/game/data/leagues";
 import { formatMoney, formatWage, wageBill } from "@/game/economy";
 import { windowOpen } from "@/game/realMarket";
@@ -30,6 +31,7 @@ export function ClubHub() {
 
   const club = CLUBS[career.clubId]!;
   const players = Object.values(career.players).filter((p) => p.clubId === career.clubId);
+  const standing = seasonStanding(career);
   const missing = players.filter((p) => p.injuryWeeks > 0 || p.suspended);
   const areas = [
     ["/finances", words.finances, words.financesHint],
@@ -46,7 +48,12 @@ export function ClubHub() {
           <Crest club={club} size={64} />
           <div className="min-w-0">
             <h1>{club.name}</h1>
-            <p>{fillMessage(words.goal, { n: career.objective })}</p>
+            <p>
+              {standing.position
+                ? `${fillMessage(words.standing, { n: standing.position, points: standing.points })} `
+                : null}
+              {fillMessage(words.goal, { n: career.objective })}
+            </p>
           </div>
         </header>
 

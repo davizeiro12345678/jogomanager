@@ -81,6 +81,7 @@ export function NegotiationDialog({
     // The agent answers first: he may warm to it, push back or walk away.
     const ratio = ask > 0 ? fee / ask : 1;
     const seed = `${target.id}-${career.season}-${career.round}-${attempt}`;
+    const warned = conv.deadlineGiven;
     const reply = agentReact(conv, target.name, ratio, ask, seed);
     setConv({ ...conv });
     setAttempt(attempt + 1);
@@ -90,9 +91,11 @@ export function NegotiationDialog({
         ? "yes"
         : reply.counter === undefined
           ? "insult"
-          : ratio >= 0.8
-            ? "close"
-            : "hard";
+          : conv.deadlineGiven && !warned
+            ? "last"
+            : ratio >= 0.8
+              ? "close"
+              : "hard";
     const line =
       locale === "pt"
         ? reply.line
@@ -100,12 +103,17 @@ export function NegotiationDialog({
     if (reply.walkedAway) return setLog([line, ...log]);
 
     const answer = negotiate(career, target, fee, attempt);
-    const next = answer.status === "counter" ? answer.counter : undefined;
-    setLog([fillMessage(words[answer.status], { club, fee: money(next ?? fee) }), line, ...log]);
+    // The club may accept less than the agent asked for; the deal closes at his number.
+    const next = (answer.status === "counter" && answer.counter) || reply.counter;
+    const said =
+      answer.status === "accepted" && next && next !== fee ? "acceptedAt" : answer.status;
+    const told = answer.status === "rejected" ? fee : (next ?? fee);
+    setLog([fillMessage(words[said], { club, fee: money(told) }), line, ...log]);
     if (answer.status === "accepted") {
       agreedAt.current = performance.now();
       setAgreed(true);
-    } else if (next ?? reply.counter) setFee((next ?? reply.counter)!);
+    }
+    if (next) setFee(next);
   }
 
   function sign() {
