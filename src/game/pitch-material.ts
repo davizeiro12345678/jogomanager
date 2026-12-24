@@ -334,7 +334,7 @@ function compileBroadcastSurface(shader: PitchShader, { snow, wear, lines }: Sur
     )
     .replace(
       "#include <opaque_fragment>",
-      `outgoingLight *= turfLightField(groundXZ, turfMapCover());
+      `outgoingLight *= turfLightField(groundXZ);
           ${perimeterLight(wear)}
           #include <opaque_fragment>`,
     );

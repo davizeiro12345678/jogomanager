@@ -283,7 +283,7 @@ export function StadiumScene({
         }
       />
 
-      <SkyDome time={time} weather={look.weather} />
+      <SkyDome time={time} weather={look.weather} fine={quality === "alta"} />
       <Pitch
         quality={quality}
         sim={sim}
@@ -292,13 +292,7 @@ export function StadiumScene({
         mow={look.mow}
         lightVector={lighting.keyPosition}
         standRings={rings}
-        shadeStrength={
-          time === "noite" || look.weather === "chuva" || look.weather === "neve"
-            ? 0
-            : time === "entardecer"
-              ? 0.44
-              : 0.32
-        }
+        shadeStrength={lighting.standShade}
         night={time === "noite"}
         floodlightGlow={time === "noite" ? 1 : time === "entardecer" ? 0.35 : 0}
         goalPulse={goalPulse}

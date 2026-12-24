@@ -468,7 +468,7 @@ function RoofCanopy({ rings, color, partial }: { rings: number; color: string; p
     <group>
       {(partial ? [-1] : [-1, 1]).map((side) => (
         <group key={side} position={[0, slab.y, side * slab.z]}>
-          <mesh material={metal} castShadow>
+          <mesh material={metal}>
             <boxGeometry args={[length, slab.height, slab.depth]} />
           </mesh>
           <mesh position={[0, strip.y - slab.y, side * (strip.z - slab.z)]}>

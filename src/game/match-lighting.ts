@@ -24,17 +24,20 @@ export function matchLighting(time: TimeOfDay, weather: Weather, low: boolean) {
   const keyColor = night ? "#eaf2ff" : cloud ? "#e4edf3" : sunset ? "#ffcf9a" : "#fff3dc";
   // The film curve needs a real distance between sun and shade: a key this strong
   // over a modest sky is what keeps the lit pitch vivid and the shadows legible.
-  const key = night ? 3 : cloud ? 2.2 : sunset ? 4.8 : 5.5;
+  const key = night ? 3 : cloud ? 2.2 : sunset ? 4.4 : 5.5;
   // The low tier has neither the reflected environment nor the final grade, so
   // the same lamps left its pitch at half the brightness of the other tiers.
-  const lowGain = low ? (night ? 1.75 : sunset ? 2.6 : 1.5) : 1;
+  const lowGain = low ? (night ? 1.75 : cloud ? 2.1 : sunset ? 2.6 : 1.5) : 1;
   return {
     sky,
     keyColor,
     keyIntensity: key * (low ? 1.04 : 1),
-    // Cloud scatters the sun, so the stands barely mark the pitch under it.
+    // Cloud scatters the sun, so nothing marks the pitch much under it.
     shadowStrength: cloud && !night ? 0.3 : 1,
-    keyPosition: (night ? [45, 42, 32] : sunset ? [64, 26, 58] : [52, 47, 68]) as [
+    // How much of the turf's shade tint the stands lay on the pitch. The tint
+    // keeps half the light; at dusk the sky holds a larger share of the total.
+    standShade: night ? 0 : (sunset ? 0.8 : 1) * (cloud ? 0.3 : 1),
+    keyPosition: (night ? [45, 42, 32] : sunset ? [64, 34, 58] : [52, 47, 68]) as [
       number,
       number,
       number,

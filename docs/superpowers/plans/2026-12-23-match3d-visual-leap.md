@@ -39,6 +39,13 @@ Medidas da base (média por quadro):
 
 `gol-noite` já passa do teto de 2.200.000 triângulos. É defeito existente e precisa ser corrigido pela frente Estádio.
 
+## Duas causas que achatavam a imagem
+
+Corrigidas no commit `5c3a47e5`. Todo ajuste de cor e reflexo anterior a ele foi feito em cima do defeito e precisa ser conferido de novo.
+
+1. **Alta e Média desenhavam sem curva de filme.** O compositor desliga o `toneMapping` do renderizador, então a exposição de cada horário não fazia nada. `post/FilmCurve.tsx` aplica o mesmo ACES depois do bloom.
+2. **`envMapIntensity` era ignorado.** O three.js 0.187 usa `scene.environmentIntensity` em material sem `envMap` próprio, e tudo refletia o estádio com força 1. `graphics/material-environment.ts` entrega a cada material a força que ele declara, sem mexer em `envMap` e sem quebrar lote.
+
 ## Direção de imagem
 
 Transmissão de futebol de verdade, não desenho animado: contraste entre campo iluminado e arquibancada escura, sombras com forma de gente, cor contida e material que reage à luz. O salto vem de **luz, sombra, material e movimento**. Os triângulos já estão no teto, então nenhuma frente aumenta geometria visível.
@@ -79,16 +86,17 @@ Um arquivo tem um só dono. Precisa mudar o arquivo de outro? Mande o pedido exa
 
 - **Direção da luz:** `matchLighting(...).keyPosition` e, à noite, os quatro `FLOODLIGHTS` de `floodlight-layout.ts`. Todos leem daí; ninguém inventa outra direção.
 - **Sombra dos atletas:** a frente Atletas desenha a silhueta como camada própria sobre o gramado, sem editar `pitch-material.ts`. A frente Gramado garante que tufos e poças convivam com ela.
-- **Sombra do estádio no campo:** continua no mapa assado e em `roofPitchShade`. A frente Estádio cuida só de escurecer a própria arquibancada.
+- **Sombra do estádio no campo:** só `roofPitchShade`, com a força de `matchLighting(...).standShade` e borda de ±0,6 m, igual em Alta e Média. Nenhuma parte da arquibancada usa `castShadow`: o mapa assado guarda apenas bancos e traves. Quem está dentro dessa sombra perde a luz principal pelo mesmo cálculo.
 - **Novas propriedades em `StadiumScene.tsx`:** peça à coordenação com o nome, o tipo e o valor. A ligação entra no ramo da coordenação.
-- **Exposição e cor final:** a coordenação vai aumentar o contraste entre dia e noite. Calibre os materiais em luz linear, com valores físicos plausíveis, sem compensar a correção de cor atual.
+- **Exposição e cor final:** prontas em `5c3a47e5`. Calibre os materiais em luz linear, com valores físicos plausíveis, sem compensar a correção de cor.
+- **Força da sombra:** `matchLighting(...).shadowStrength` vale 1 com sol ou refletor e 0,3 com céu fechado de dia. Toda sombra desenhada à parte usa o mesmo número.
 
 ## Limites desta entrega
 
 - **Triângulos:** nenhuma cena acima da base. `gol-noite` tem de cair para 2.200.000 ou menos.
 - **Desenhos em Alta:** no máximo +4 por frente em cada cena. Média: +1. Baixa e celular: zero.
 - **Tempo de quadro:** no máximo 5% pior que a base, medido com a trava do PC, as duas versões na mesma sessão de medição.
-- **JavaScript bruto** contra a base de `a171442e` (8.182.295 bytes em 565 arquivos): Gramado +3.000, Estádio +3.000, Atletas +4.500. O PR 179 tem só 7.925 bytes livres; a coordenação vai abrir cerca de 14.000 compactando shaders. Prefira trocar código a somar.
+- **JavaScript bruto** contra a base de `a171442e` (8.182.295 bytes em 565 arquivos): Gramado +5.000, Estádio +5.000, Atletas +7.000. O PR 179 tinha só 7.925 bytes livres; o compactador de shaders (`e561d703`) abriu mais 27.624. Ficam 4.000 reservados para a física. Prefira trocar código a somar.
 - **Abertura das rotas:** nada disto pode entrar no carregamento inicial.
 - `bundle:check`, lint sem avisos, tipos e testes verdes. Nunca afrouxe limite, pule teste nem transforme erro em aviso.
 
