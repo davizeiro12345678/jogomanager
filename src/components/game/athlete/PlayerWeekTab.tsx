@@ -1,8 +1,10 @@
 import { useState } from "react";
-import { Button } from "@/components/ui/button";
+
 import { Crest } from "@/components/game/Crest";
+import { Chips } from "@/components/game/creation-parts";
+import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/content-state";
 import { CLUBS } from "@/game/data/leagues";
-import { GROUP_LABEL } from "@/game/player-career/attributes";
 import {
   advanceWeek,
   opponentFor,
@@ -14,6 +16,13 @@ import type {
   PlayerCareerState,
   TrainingIntensity,
 } from "@/game/player-career/types";
+import { athletePanelMessages } from "@/i18n/athlete-panel-messages";
+import { fillMessage } from "@/i18n/feature-messages";
+import { useT } from "@/i18n/provider";
+import { Facts } from "./PlayerStats";
+
+const INTENSITIES: TrainingIntensity[] = ["leve", "normal", "pesado"];
+const percent = (risk: number) => (risk * 100).toFixed(1);
 
 export function WeekTab({
   state,
@@ -22,178 +31,169 @@ export function WeekTab({
   state: PlayerCareerState;
   commit: (s: PlayerCareerState) => void;
 }) {
+  const text = athletePanelMessages(useT().lang);
+  const keeper = state.position === "GOL";
+  const areas: AttributeGroup[] = keeper
+    ? ["goleiro", "fisico", "mental", "tecnico"]
+    : ["tecnico", "fisico", "mental", "defensivo"];
   const [focus, setFocus] = useState<AttributeGroup[]>(
-    state.position === "GOL" ? ["goleiro", "mental"] : ["tecnico", "fisico"],
+    keeper ? ["goleiro", "mental"] : ["tecnico", "fisico"],
   );
   const [intensity, setIntensity] = useState<TrainingIntensity>("normal");
   const [choices, setChoices] = useState<Record<string, string>>({});
+  if (state.retired) return <EmptyState title={text.over} hint={text.overHint} />;
+
   const outlook = trainingOutlook(state, intensity);
-  if (state.retired)
-    return (
-      <p className="athlete-card athlete-meta">Carreira encerrada. Veja o legado em Histórico.</p>
-    );
-  const { club: opp, home } = opponentFor(state);
+  const { club: opponent, home } = opponentFor(state);
+  const myClub = CLUBS[state.clubId];
   const moments = state.pendingMoment?.week === state.week ? state.pendingMoment.moments : null;
-  const options: AttributeGroup[] =
-    state.position === "GOL"
-      ? ["goleiro", "fisico", "mental", "tecnico"]
-      : ["tecnico", "fisico", "mental", "defensivo"];
-  const toggle = (g: AttributeGroup) =>
-    setFocus((f) => (f.includes(g) ? f.filter((x) => x !== g) : [...f.slice(-1), g]));
+  const last = state.lastMatch;
+  const lastOpponent = last ? CLUBS[last.opponentId] : undefined;
+
+  /** Two areas at most: a third choice takes the place of the older one. */
+  const toggle = (area: AttributeGroup) =>
+    setFocus((current) =>
+      current.includes(area)
+        ? current.filter((item) => item !== area)
+        : [...current.slice(-1), area],
+    );
   const play = () => {
-    commit(advanceWeek(state, { focus: focus.length ? focus : [options[0]!], intensity, choices }));
+    commit(advanceWeek(state, { focus: focus.length ? focus : [areas[0]!], intensity, choices }));
     setChoices({});
   };
-  const last = state.lastMatch;
-  const lastOpp = last ? CLUBS[last.opponentId] : undefined;
-  const myClub = CLUBS[state.clubId];
 
   return (
-    <div className="athlete-grid">
-      <section className="athlete-card grid gap-4">
-        <div>
-          <h2 className="font-bold">Próximo jogo</h2>
-          <div className="athlete-score my-2">
-            {myClub && <Crest club={myClub} size={44} />}
-            <span className="athlete-meta">{home ? "casa" : "fora"}</span>
-            <span>×</span>
-            {opp && <Crest club={opp} size={44} />}
+    <div className="athlete-week">
+      <div>
+        <section className="athlete-block">
+          <h2>{text.nextMatch}</h2>
+          <div className="athlete-versus">
+            {myClub ? <Crest club={myClub} size={48} /> : null}
+            <span aria-hidden="true">×</span>
+            {opponent ? <Crest club={opponent} size={48} /> : null}
+            <p>
+              <strong>{opponent?.name}</strong>
+              <span className="athlete-note">{home ? text.home : text.away}</span>
+            </p>
           </div>
-          <p className="athlete-meta text-center">
-            {myClub?.short} × {opp?.name}
+        </section>
+        <section className="athlete-block">
+          <h2>{text.training}</h2>
+          <p className="athlete-note">{state.injury ? text.injured : text.trainingHint}</p>
+          <fieldset disabled={Boolean(state.injury)}>
+            <div className="choices" role="group" aria-label={text.trainingAreas}>
+              <p aria-hidden="true">{text.trainingAreas}</p>
+              <div>
+                {areas.map((area) => (
+                  <button
+                    key={area}
+                    type="button"
+                    className="choice"
+                    aria-pressed={focus.includes(area)}
+                    onClick={() => toggle(area)}
+                  >
+                    {text[`group_${area}`]}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <Chips
+              label={text.intensity}
+              value={intensity}
+              onChange={setIntensity}
+              options={INTENSITIES.map((id) => ({
+                id,
+                label: text[`int_${id}`],
+                hint: fillMessage(text.injuryRisk, {
+                  n: percent(trainingOutlook(state, id).injuryRisk),
+                }),
+              }))}
+            />
+          </fieldset>
+          <p role="status">
+            {fillMessage(text.energyChange, {
+              now: Math.round(state.energy),
+              after: Math.round(outlook.energyAfter),
+            })}{" "}
+            {outlook.energyAfter < 40 ? text.lowEnergy : null}
           </p>
-        </div>
-        <div>
-          <h2 className="font-bold">
-            Treino da semana <span className="athlete-meta">(escolha 2 áreas)</span>
-          </h2>
-          {state.injury && (
-            <p className="athlete-meta mt-2" role="status">
-              Treinos suspensos durante a recuperação; avance a semana para continuar o tratamento.
-            </p>
-          )}
-          <div className="athlete-chips mt-2">
-            {options.map((g) => (
-              <button
-                key={g}
-                type="button"
-                disabled={Boolean(state.injury)}
-                className="athlete-chip"
-                aria-pressed={focus.includes(g)}
-                onClick={() => toggle(g)}
-              >
-                {GROUP_LABEL[g]}
-              </button>
-            ))}
-          </div>
-          <div className="athlete-chips mt-2">
-            {(["leve", "normal", "pesado"] as TrainingIntensity[]).map((i) => (
-              <button
-                key={i}
-                type="button"
-                disabled={Boolean(state.injury)}
-                className="athlete-chip"
-                aria-pressed={intensity === i}
-                onClick={() => setIntensity(i)}
-              >
-                {i[0]!.toUpperCase() + i.slice(1)}
-                <br />
-                <small className="athlete-meta">
-                  risco de lesão {(trainingOutlook(state, i).injuryRisk * 100).toFixed(1)}%
-                </small>
-              </button>
-            ))}
-          </div>
-          <div className="grid gap-1 mt-3" aria-live="polite">
-            <p className="athlete-meta">Energia atual: {Math.round(state.energy)}%</p>
-            <p className="athlete-meta">
-              Energia prevista após o treino: {Math.round(outlook.energyAfter)}%
-            </p>
-            <p className="athlete-meta">
-              Risco estimado de lesão: {(outlook.injuryRisk * 100).toFixed(1)}%
-            </p>
-            {outlook.energyAfter < 40 && (
-              <p className="athlete-meta" role="status">
-                Energia baixa: prefira treino leve ou recuperação antes de jogar.
-              </p>
-            )}
-          </div>
-        </div>
-        <div className="grid gap-2">
-          <h2 className="font-bold">Seus lances decisivos</h2>
-          {!moments ? (
-            <>
-              <p className="athlete-meta">
-                Decida você mesmo os momentos importantes do jogo, ou deixe a simulação decidir pelo
-                jeito mais seguro.
-              </p>
-              <Button variant="outline" onClick={() => commit(prepareMoments(state))}>
-                Decidir meus lances
-              </Button>
-            </>
-          ) : (
-            moments.map((m) => (
-              <div key={m.id} className="athlete-moment">
-                <strong>
-                  {m.minute}' — {m.prompt}
-                </strong>
-                <div className="athlete-chips">
-                  {m.options.map((o) => (
-                    <button
-                      key={o.id}
-                      type="button"
-                      className="athlete-chip"
-                      aria-pressed={choices[m.id] === o.id}
-                      onClick={() => setChoices((c) => ({ ...c, [m.id]: o.id }))}
-                    >
-                      {o.label}
-                      <br />
-                      <small className="athlete-meta">risco {Math.round(o.risk * 100)}%</small>
-                    </button>
-                  ))}
+        </section>
+        <section className="athlete-block">
+          <h2>{text.moments}</h2>
+          {moments ? (
+            moments.map((moment) => (
+              <div key={moment.id} className="athlete-moment" lang="pt-BR">
+                <p>
+                  <b>{moment.minute}’</b> {moment.prompt}
+                </p>
+                <div className="choices">
+                  <div data-cards role="group" aria-label={moment.prompt}>
+                    {moment.options.map((option) => (
+                      <button
+                        key={option.id}
+                        type="button"
+                        className="choice"
+                        aria-pressed={choices[moment.id] === option.id}
+                        onClick={() =>
+                          setChoices((current) => ({ ...current, [moment.id]: option.id }))
+                        }
+                      >
+                        <span>
+                          {option.label}
+                          <small>
+                            {fillMessage(text.risk, { n: Math.round(option.risk * 100) })}
+                          </small>
+                        </span>
+                      </button>
+                    ))}
+                  </div>
                 </div>
               </div>
             ))
+          ) : (
+            <>
+              <p className="athlete-note">{text.momentsHint}</p>
+              <Button variant="outline" onClick={() => commit(prepareMoments(state))}>
+                {text.decide}
+              </Button>
+            </>
           )}
-        </div>
-      </section>
-      <section className="athlete-card athlete-report" aria-live="polite">
-        <h2 className="font-bold">Último jogo</h2>
-        {!last ? (
-          <p className="athlete-meta">Ainda não houve jogo. Escolha o treino e jogue a semana.</p>
-        ) : (
+        </section>
+      </div>
+      <section className="athlete-block athlete-report" aria-live="polite">
+        <h2>{text.lastMatch}</h2>
+        {last ? (
           <>
-            <div className="athlete-score">
-              {myClub?.short} {last.goalsFor} × {last.goalsAgainst} {lastOpp?.short}
-            </div>
-            <p className="athlete-meta text-center">
-              {last.role === "titular"
-                ? "Titular"
-                : last.role === "reserva"
-                  ? "Reserva"
-                  : "Fora do jogo"}{" "}
-              · {last.minutes} min
+            <p className="athlete-score">
+              {fillMessage(text.versus, {
+                home: myClub?.short ?? "",
+                homeGoals: last.goalsFor,
+                awayGoals: last.goalsAgainst,
+                away: lastOpponent?.short ?? "",
+              })}
             </p>
-            {last.rating !== null && (
-              <div className="text-center">
-                <div className="athlete-rating">{last.rating.toFixed(1)}</div>
-                {last.motm && <p className="font-bold">Melhor em campo</p>}
-              </div>
-            )}
-            <p className="text-center">
-              {last.goals} gol(s) · {last.assists} assistência(s)
-            </p>
-            <ul className="athlete-news">
-              {last.reasons.map((r, i) => (
-                <li key={i}>{r}</li>
+            <Facts
+              rows={[
+                [text.rating, last.rating === null ? "—" : last.rating.toFixed(1)],
+                [text[`role_${last.role}`], fillMessage(text.minutes, { n: last.minutes })],
+                [text.goals, last.goals],
+                [text.assists, last.assists],
+              ]}
+            />
+            {last.motm ? <p className="athlete-star-line">{text.motm}</p> : null}
+            <ul className="athlete-news" lang="pt-BR">
+              {last.reasons.map((reason, index) => (
+                <li key={index}>{reason}</li>
               ))}
             </ul>
           </>
+        ) : (
+          <EmptyState title={text.noMatch} hint={text.noMatchHint} />
         )}
       </section>
       <div className="athlete-sticky">
         <Button size="lg" onClick={play}>
-          Jogar semana
+          {text.play}
         </Button>
       </div>
     </div>

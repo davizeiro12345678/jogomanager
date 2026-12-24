@@ -111,6 +111,20 @@ function flushAthleteSync(owner: string): Promise<AthleteFlushResult> {
   return flush;
 }
 
+/** What happened to the slots; the screens say it in the reader's language. */
+export type AthleteSlotsNotice =
+  | "conflict"
+  | "cloudDeleted"
+  | "cloudInvalid"
+  | "localWrite"
+  | "cloudUnreachable"
+  | "removePending"
+  | "removeConflict"
+  | "noBackup"
+  | "restoreFailed"
+  | "restoredOffline"
+  | "restoredConflict";
+
 /** Lista os 3 espaços de atleta. A nuvem só substitui o local se for mais nova. */
 export function useAthleteSlots() {
   const userId = useAuthUserId();
@@ -119,7 +133,7 @@ export function useAthleteSlots() {
   currentUser.current = userId;
   const epoch = useRef(0);
   const [slots, setSlots] = useState<(PlayerCareerState | null)[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<AthleteSlotsNotice | null>(null);
 
   const refresh = useCallback(
     (requestedOwner = owner) => {
@@ -154,18 +168,14 @@ export function useAthleteSlots() {
           if (pending) {
             // Never update the CAS baseline while a local offline mutation is waiting.
             if (readAthleteCloudRevision(row.slot, userId) === null) {
-              setError(
-                "Há uma carreira offline pendente e outra versão na nuvem. O progresso local foi preservado; resolva o conflito antes de sincronizar.",
-              );
+              setError("conflict");
             }
             continue;
           }
           if (row.deleted) {
             const knownRevision = readAthleteCloudRevision(row.slot, userId);
             if (local || (locallyDeleted && knownRevision !== row.revision)) {
-              setError(
-                "Carreira excluída na nuvem. O arquivo local não foi alterado automaticamente.",
-              );
+              setError("cloudDeleted");
             } else {
               recordAthleteCloudRevision(row.slot, row.revision, userId);
             }
@@ -176,27 +186,25 @@ export function useAthleteSlots() {
           try {
             parsed = JSON.parse(row.state);
           } catch {
-            setError("Um save da nuvem está inválido; a cópia local foi preservada.");
+            setError("cloudInvalid");
             continue;
           }
           const cloud = hydrateAthlete(parsed);
           if (!cloud || cloud.slot !== row.slot) {
-            setError("Um save da nuvem está inválido; a cópia local foi preservada.");
+            setError("cloudInvalid");
             continue;
           }
           if (!local && !locallyDeleted) {
             const persisted = writeAthlete(cloud, userId);
             if (!persisted) {
-              setError("Não foi possível gravar uma cópia local do atleta da nuvem.");
+              setError("localWrite");
               continue;
             }
             recordAthleteCloudRevision(row.slot, row.revision, userId);
           } else if (local && JSON.stringify(local) === JSON.stringify(cloud)) {
             recordAthleteCloudRevision(row.slot, row.revision, userId);
           } else {
-            setError(
-              "A carreira local e a versão da nuvem são diferentes. Nenhuma delas foi sobrescrita. Exporte a cópia local antes de resolver o conflito.",
-            );
+            setError("conflict");
           }
         }
 
@@ -204,7 +212,7 @@ export function useAthleteSlots() {
           if (remoteSlots.has(slot) || hasQueuedAthleteSync(slot, userId)) continue;
           const existingRevision = readAthleteCloudRevision(slot, userId);
           if (existingRevision !== null && existingRevision !== 0) {
-            setError("Um slot já sincronizado desapareceu da nuvem. A cópia local foi preservada.");
+            setError("cloudDeleted");
             continue;
           }
           const envelope = readAthleteEnvelope(slot, userId);
@@ -216,9 +224,7 @@ export function useAthleteSlots() {
       })
       .catch(() => {
         if (!disposed && currentUser.current === userId) {
-          setError(
-            "Não foi possível buscar seus atletas na nuvem. Os salvos no aparelho continuam disponíveis.",
-          );
+          setError("cloudUnreachable");
         }
       });
     return () => {
@@ -236,9 +242,7 @@ export function useAthleteSlots() {
       if (!removeUser) return;
       if (!tombstone || !queueAthleteDelete(tombstone, removeUser)) {
         if (currentUser.current === removeUser) {
-          setError(
-            "Não foi possível registrar a remoção para sincronização. A cópia local foi atualizada.",
-          );
+          setError("removePending");
         }
         return;
       }
@@ -249,11 +253,7 @@ export function useAthleteSlots() {
         conflict: false,
       }));
       if (currentUser.current === removeUser && (result.pending || result.failed)) {
-        setError(
-          result.conflict
-            ? "A exclusão encontrou um conflito na nuvem. A cópia local foi preservada como exclusão pendente."
-            : "A remoção será repetida quando a conexão com a nuvem voltar.",
-        );
+        setError(result.conflict ? "removeConflict" : "removePending");
       }
     },
     [owner, refresh, userId],
@@ -264,30 +264,28 @@ export function useAthleteSlots() {
       if (userId === undefined || !isAthleteSlot(slot)) return;
       const backup = readAthleteBackup(slot, owner);
       if (!backup) {
-        setError("Não há backup local disponível neste espaço.");
+        setError("noBackup");
         return;
       }
       const envelope = writeAthlete(backup, owner);
       if (!envelope) {
-        setError("O backup não pôde ser restaurado neste aparelho.");
+        setError("restoreFailed");
         return;
       }
       if (userId && !queueAthleteSave(envelope, userId)) {
-        setError("Backup restaurado localmente, mas a sincronização não pôde ser registrada.");
+        setError("restoredOffline");
       }
       refresh(owner);
       if (userId) {
         void flushAthleteSync(userId)
           .then((result) => {
             if (currentUser.current === userId && result.conflict) {
-              setError(
-                "Backup restaurado no aparelho. Há conflito com a nuvem; nada foi sobrescrito.",
-              );
+              setError("restoredConflict");
             }
           })
           .catch(() => {
             if (currentUser.current === userId) {
-              setError("Backup recuperado neste aparelho, mas a nuvem ainda está indisponível.");
+              setError("restoredOffline");
             }
           });
       }

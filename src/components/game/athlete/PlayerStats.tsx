@@ -1,31 +1,31 @@
-// Small, presentation-only statistics used across athlete panels.
+import { useId, type ReactNode } from "react";
+
+import { toneFor } from "@/components/ui/hud-tone";
+import { Progress } from "@/components/ui/progress";
+
+/** A condition from 0 to 100: the number is always written beside the bar. */
 export function Bar({ label, value }: { label: string; value: number }) {
+  const id = useId();
   const score = Math.max(0, Math.min(100, Math.round(value)));
   return (
     <div className="athlete-bar">
-      <div className="flex items-start justify-between gap-2">
-        <span className="min-w-0">{label}</span>
-        <b className="shrink-0">{score}</b>
-      </div>
-      <div
-        className="athlete-track"
-        role="meter"
-        aria-label={label}
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={score}
-      >
-        <span className="athlete-fill" style={{ width: `${score}%` }} />
-      </div>
+      <span id={id}>{label}</span>
+      <b>{score}</b>
+      <Progress value={score} tone={toneFor(score)} aria-labelledby={id} />
     </div>
   );
 }
 
-export function Stat({ label, value }: { label: string; value: string | number }) {
+/** Figures in ruled rows: what it is on one side, how much on the other. */
+export function Facts({ rows }: { rows: readonly (readonly [label: string, value: ReactNode])[] }) {
   return (
-    <div className="text-center">
-      <div className="text-2xl font-bold">{value}</div>
-      <div className="athlete-meta text-xs uppercase">{label}</div>
-    </div>
+    <dl className="athlete-facts">
+      {rows.map(([label, value]) => (
+        <div key={label}>
+          <dt>{label}</dt>
+          <dd>{value}</dd>
+        </div>
+      ))}
+    </dl>
   );
 }

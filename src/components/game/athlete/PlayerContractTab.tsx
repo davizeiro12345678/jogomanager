@@ -1,6 +1,8 @@
 import { useState } from "react";
-import { Button } from "@/components/ui/button";
+
 import { Crest } from "@/components/game/Crest";
+import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/content-state";
 import { CLUBS } from "@/game/data/leagues";
 import {
   acceptOffer,
@@ -10,8 +12,10 @@ import {
   retire,
 } from "@/game/player-career/engine";
 import type { PlayerCareerState } from "@/game/player-career/types";
-
-const money = (n: number) => `R$ ${Math.round(n).toLocaleString("pt-BR")}`;
+import { athletePanelMessages } from "@/i18n/athlete-panel-messages";
+import { fillMessage } from "@/i18n/feature-messages";
+import { useT } from "@/i18n/provider";
+import { Facts } from "./PlayerStats";
 
 export function ContractTab({
   state,
@@ -20,93 +24,108 @@ export function ContractTab({
   state: PlayerCareerState;
   commit: (s: PlayerCareerState) => void;
 }) {
-  const [msg, setMsg] = useState<string | null>(null);
+  const { lang } = useT();
+  const text = athletePanelMessages(lang);
+  const [answer, setAnswer] = useState<"improved" | "walked" | null>(null);
+  const [askRetire, setAskRetire] = useState(false);
+  const money = (value: number) =>
+    value.toLocaleString(lang, { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
+  const { contract } = state;
   return (
-    <div className="athlete-grid">
-      <section className="athlete-card grid gap-2">
-        <h2 className="font-bold">Contrato atual</h2>
-        <p>{CLUBS[state.contract.clubId]?.name}</p>
-        <p className="athlete-meta">
-          Salário {money(state.contract.salary)}/semana · bônus por gol{" "}
-          {money(state.contract.goalBonus)}
-        </p>
-        <p className="athlete-meta">
-          Até a temporada {state.contract.untilSeason} · multa {money(state.contract.releaseClause)}
-        </p>
-        <p className="athlete-meta">
-          Patrimônio {money(state.money)} · {state.followers.toLocaleString("pt-BR")} seguidores ·
-          reputação {Math.round(state.reputation)}
-        </p>
-        {!state.retired && state.age >= 30 && (
-          <Button
-            variant="outline"
-            onClick={() => {
-              if (window.confirm("Encerrar a carreira agora?")) commit(retire(state));
-            }}
-          >
-            Anunciar aposentadoria
-          </Button>
-        )}
-      </section>
-      <section className="athlete-card grid gap-3">
-        <h2 className="font-bold">Propostas</h2>
-        {msg && (
-          <p role="status" className="athlete-meta">
-            {msg}
-          </p>
-        )}
-        {!state.offers.length ? (
-          <p className="athlete-meta">
-            Nenhuma proposta agora. A janela abre no meio e no fim da temporada.
-          </p>
-        ) : (
-          state.offers.map((o) => {
-            const c = CLUBS[o.clubId];
-            return (
-              <div key={o.id} className="athlete-moment">
-                <div className="flex items-center gap-2">
-                  {c && <Crest club={c} size={32} />}
-                  <strong>{c?.name ?? o.clubId}</strong>
-                  <span className="athlete-meta ml-auto">nível {c?.strength}</span>
-                </div>
-                <p className="athlete-meta">
-                  {o.loan ? "Empréstimo" : "Contrato"} de {o.years} temporada(s) · {money(o.salary)}
-                  /semana
-                </p>
-                <p className="athlete-meta">
-                  Contrapropostas utilizadas: {o.negotiationRounds ?? 0}/{MAX_OFFER_NEGOTIATIONS}
-                </p>
-                <div className="flex flex-wrap gap-2">
-                  <Button size="sm" onClick={() => commit(acceptOffer(state, o.id))}>
-                    Aceitar
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    disabled={(o.negotiationRounds ?? 0) >= MAX_OFFER_NEGOTIATIONS}
-                    onClick={() => {
-                      const r = negotiateOffer(state, o.id);
-                      commit(r.state);
-                      setMsg(
-                        r.accepted
-                          ? "Proposta melhorada em 15%."
-                          : "O clube desistiu da negociação.",
-                      );
-                    }}
-                  >
-                    Pedir +15%
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    onClick={() => commit(declineOffer(state, o.id))}
-                  >
-                    Recusar
-                  </Button>
-                </div>
+    <div className="athlete-columns">
+      <section className="athlete-block">
+        <h2>{text.contract}</h2>
+        <p>{CLUBS[contract.clubId]?.name}</p>
+        <Facts
+          rows={[
+            [text.salary, money(contract.salary)],
+            [text.goalBonus, money(contract.goalBonus)],
+            [text.until, contract.untilSeason],
+            [text.clause, money(contract.releaseClause)],
+            [text.money, money(state.money)],
+            [text.followers, state.followers.toLocaleString(lang)],
+            [text.reputation, Math.round(state.reputation)],
+          ]}
+        />
+        {!state.retired && state.age >= 30 ? (
+          askRetire ? (
+            <div role="group" aria-label={text.retire}>
+              <p>{text.retireAsk}</p>
+              <div className="athlete-row">
+                <Button variant="destructive" onClick={() => commit(retire(state))}>
+                  {text.retireYes}
+                </Button>
+                <Button variant="outline" onClick={() => setAskRetire(false)}>
+                  {text.cancel}
+                </Button>
               </div>
-            );
-          })
+            </div>
+          ) : (
+            <Button variant="outline" onClick={() => setAskRetire(true)}>
+              {text.retire}
+            </Button>
+          )
+        ) : null}
+      </section>
+      <section className="athlete-block">
+        <h2>{text.offers}</h2>
+        <p role="status">{answer ? text[answer] : null}</p>
+        {state.offers.length ? (
+          <ul className="athlete-list athlete-offers">
+            {state.offers.map((offer) => {
+              const club = CLUBS[offer.clubId];
+              const rounds = offer.negotiationRounds ?? 0;
+              return (
+                <li key={offer.id}>
+                  {club ? <Crest club={club} size={40} /> : null}
+                  <div>
+                    <strong>{club?.name ?? offer.clubId}</strong>
+                    <Facts
+                      rows={[
+                        [
+                          offer.loan ? text.loan : text.transfer,
+                          fillMessage(text.seasons, { n: offer.years }),
+                        ],
+                        [text.salary, money(offer.salary)],
+                        ...(club
+                          ? [
+                              [
+                                text.club,
+                                fillMessage(text.clubLevel, { n: club.strength }),
+                              ] as const,
+                            ]
+                          : []),
+                      ]}
+                    />
+                    <p className="athlete-note">
+                      {fillMessage(text.rounds, { n: rounds, max: MAX_OFFER_NEGOTIATIONS })}
+                    </p>
+                    <div className="athlete-row">
+                      <Button onClick={() => commit(acceptOffer(state, offer.id))}>
+                        {text.accept}
+                      </Button>
+                      <Button
+                        variant="outline"
+                        disabled={rounds >= MAX_OFFER_NEGOTIATIONS}
+                        onClick={() => {
+                          const result = negotiateOffer(state, offer.id);
+                          commit(result.state);
+                          setAnswer(result.accepted ? "improved" : "walked");
+                        }}
+                      >
+                        {text.ask}
+                      </Button>
+                      <Button variant="ghost" onClick={() => commit(declineOffer(state, offer.id))}>
+                        {text.decline}
+                      </Button>
+                    </div>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        ) : (
+          <EmptyState title={text.noOffers} hint={text.noOffersHint} />
         )}
       </section>
     </div>

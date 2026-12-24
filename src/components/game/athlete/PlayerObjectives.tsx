@@ -1,65 +1,75 @@
+import { Check } from "lucide-react";
+
+import { Progress } from "@/components/ui/progress";
 import { seasonLength } from "@/game/player-career/engine";
-import { seasonObjectives } from "@/game/player-career/objectives";
+import { seasonObjectives, type SeasonObjective } from "@/game/player-career/objectives";
 import type { PlayerCareerState } from "@/game/player-career/types";
+import { athletePanelMessages, type AthletePanelText } from "@/i18n/athlete-panel-messages";
+import { fillMessage } from "@/i18n/feature-messages";
+import { useT } from "@/i18n/provider";
+
+/** The engine names each target; the words come from the reader's language. */
+function describe(objective: SeasonObjective, state: PlayerCareerState, text: AthletePanelText) {
+  const { id, current, target } = objective;
+  if (id === "regularidade") {
+    const missing = Math.max(0, 4 - state.current.apps);
+    return {
+      title: text.regularidade,
+      hint: text.regularidadeHint,
+      now: missing
+        ? fillMessage(text.regularidadeWait, { n: missing })
+        : fillMessage(text.regularidadeNow, { n: current.toFixed(2), total: target.toFixed(2) }),
+    };
+  }
+  const key =
+    id === "impacto" && /^(?:GOL|ZAG|LAT|VOL)$/.test(state.position)
+      ? "firme"
+      : id === "minutos" || id === "impacto"
+        ? id
+        : null;
+  if (!key) return { title: objective.title, hint: objective.detail, now: objective.display };
+  return {
+    title: text[key],
+    hint: text[`${key}Hint`],
+    now: fillMessage(text[`${key}Now`], { n: current, total: target }),
+  };
+}
+
 export function PlayerObjectives({ state }: { state: PlayerCareerState }) {
+  const { lang } = useT();
+  if (state.retired) return null;
+  const text = athletePanelMessages(lang);
   const objectives = seasonObjectives(state, seasonLength(state));
-  const finished = objectives.filter((objective) => objective.complete).length;
+  const done = objectives.filter((objective) => objective.complete).length;
+  const score = fillMessage(text.objectivesDone, { done, total: objectives.length });
   return (
-    <>
-      {" "}
-      {!state.retired && (
-        <section className="athlete-card athlete-objectives" aria-labelledby="career-goals-heading">
-          <div className="athlete-objectives-heading">
-            <div>
-              <p className="athlete-eyebrow">PLANO DA TEMPORADA</p>
-              <h2 id="career-goals-heading" className="text-xl font-bold">
-                Seus objetivos e consequências
-              </h2>
-              <p className="athlete-meta">
-                {finished} de {objectives.length} metas cumpridas. Resultados são avaliados no fim
-                da temporada e afetam moral, confiança e reputação.
+    <section className="athlete-block" aria-labelledby="career-goals-heading">
+      <h2 id="career-goals-heading">{text.objectives}</h2>
+      <p className="athlete-note">
+        <span aria-label={score}>{score}</span>. {text.objectivesHint}
+      </p>
+      <ul className="athlete-goals">
+        {objectives.map((objective) => {
+          const { title, hint, now } = describe(objective, state, text);
+          return (
+            <li key={objective.id} data-complete={objective.complete}>
+              <h3>{title}</h3>
+              <p>
+                {objective.complete ? <Check size={16} aria-hidden="true" /> : null}
+                {objective.complete ? text.reachedGoal : now}
               </p>
-            </div>
-            <span
-              className="athlete-objectives-score"
-              aria-label={`${finished} de ${objectives.length} metas alcançadas`}
-            >
-              {finished}/{objectives.length}
-            </span>
-          </div>
-          <div className="athlete-objectives-list">
-            {objectives.map((objective) => (
-              <article
-                key={objective.id}
-                className="athlete-objective"
-                data-complete={objective.complete}
-              >
-                <div className="athlete-objective-title">
-                  <h3 className="font-bold">{objective.title}</h3>
-                  <span>{objective.complete ? "Meta alcançada" : objective.display}</span>
-                </div>
-                <div
-                  className="athlete-objective-track"
-                  role="progressbar"
-                  aria-label={objective.title}
-                  aria-valuemin={0}
-                  aria-valuemax={objective.target}
-                  aria-valuenow={Math.max(0, Math.min(objective.current, objective.target))}
-                  aria-valuetext={objective.display}
-                >
-                  <span
-                    style={{
-                      width: `${Math.min(100, Math.max(0, (objective.current / objective.target) * 100))}%`,
-                    }}
-                  />
-                </div>
-                <p className="athlete-meta">{objective.detail}</p>
-                <p className="athlete-objective-impact">{objective.consequence}</p>
-              </article>
-            ))}
-          </div>
-        </section>
-      )}
-    </>
+              <Progress
+                value={objective.current}
+                max={objective.target}
+                valueText={now}
+                tone={objective.complete ? "good" : undefined}
+                aria-label={title}
+              />
+              <p className="athlete-note">{hint}</p>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }

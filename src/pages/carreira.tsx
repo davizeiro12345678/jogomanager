@@ -42,27 +42,24 @@ import { worldFor } from "@/game/career-world";
 import { useCareer } from "@/hooks/useCareer";
 import { track } from "@/lib/analytics";
 
-import type { ManagerLook } from "@/game/types";
-
-const DEFAULT_LOOK: ManagerLook = {
-  skin: 2,
-  hair: 1,
-  hairColor: "#2b1d14",
-  beard: 0,
-  outfit: 0,
-};
+import { DEFAULT_MANAGER_LOOK } from "@/game/manager-profile";
+import { SCENE_COLORS } from "@/game/manager-look-options";
+import { coachCareerMessages } from "@/i18n/coach-career-messages";
+import { fillMessage } from "@/i18n/feature-messages";
+import { useT } from "@/i18n/provider";
 
 export function CoachCareerPage() {
+  const text = coachCareerMessages(useT().lang);
   const { career, update, isLoading } = useCareer();
   const [scene, setScene] = useState<string | null>(null);
   const [gallery, setGallery] = useState(false);
   const [preview, setPreview] = useState(false);
   const [busy, setBusy] = useState(false);
   const running = useRef(false);
-  const [weekError, setWeekError] = useState("");
+  const [weekFailed, setWeekFailed] = useState(false);
 
   const club = career ? CLUBS[career.clubId] : undefined;
-  const look = career?.manager?.look ?? DEFAULT_LOOK;
+  const look = career?.manager?.look ?? DEFAULT_MANAGER_LOOK;
 
   const squad = useMemo(() => (career ? summarizeCoachSquad(career) : null), [career]);
   const clubPlayers = useMemo(() => squad?.players ?? [], [squad]);
@@ -109,7 +106,7 @@ export function CoachCareerPage() {
   if (isLoading)
     return (
       <GameShell career={null}>
-        <SkeletonRows label="Carregando sua carreira" />
+        <SkeletonRows label={text.loading} />
       </GameShell>
     );
   if (!career || !squad) return <NoCareer />;
@@ -118,7 +115,7 @@ export function CoachCareerPage() {
     if (!career || career.sacked || running.current) return;
     running.current = true;
     setBusy(true);
-    setWeekError("");
+    setWeekFailed(false);
     try {
       const w = await coachWeekAsync(career, action);
       if (!w) return;
@@ -126,9 +123,7 @@ export function CoachCareerPage() {
       setPreview(false);
       if (w.scene && CUTSCENES[w.scene]) setScene(w.scene);
     } catch {
-      setWeekError(
-        "Não foi possível concluir a semana. Sua carreira foi preservada; tente novamente.",
-      );
+      setWeekFailed(true);
     } finally {
       running.current = false;
       setBusy(false);
@@ -145,8 +140,8 @@ export function CoachCareerPage() {
           scene={scene}
           look={look}
           cinematic
-          accent={club?.primary ?? "#0a8f3c"}
-          accent2={club?.secondary ?? "#0b1220"}
+          accent={club?.primary ?? SCENE_COLORS[0]}
+          accent2={club?.secondary ?? SCENE_COLORS[1]}
           trophies={career.trophies.length}
           club={club}
           managerName={career.managerName}
@@ -169,8 +164,12 @@ export function CoachCareerPage() {
         <header className="coach-office-header">
           {club ? <Crest club={club} size={56} detail="simple" /> : null}
           <ScreenHeader
-            title="Carreira de treinador"
-            description={`Temporada ${career.season} · Rodada ${career.round} · ${club?.name ?? career.clubId}`}
+            title={text.title}
+            description={fillMessage(text.where, {
+              season: career.season,
+              round: career.round,
+              club: club?.name ?? career.clubId,
+            })}
           />
           <Button
             variant="outline"
@@ -179,16 +178,16 @@ export function CoachCareerPage() {
             disabled={busy}
             onClick={() => setGallery((open) => !open)}
           >
-            <Clapperboard size={16} /> Cenas
+            <Clapperboard aria-hidden="true" /> {text.scenes}
           </Button>
         </header>
-        <nav className="coach-office-nav" aria-label="Áreas da carreira">
-          <a href="#coach-decisions">Decisões</a>
-          <a href="#coach-week">Trabalho da semana</a>
-          <a href="#coach-club">Situação do clube</a>
-          <a href="#coach-table">Classificação</a>
-          <a href="#coach-story">Relações e imprensa</a>
-          <a href="#coach-results">Resultados</a>
+        <nav className="coach-office-nav" aria-label={text.areas}>
+          <a href="#coach-decisions">{text.decisions}</a>
+          <a href="#coach-week">{text.week}</a>
+          <a href="#coach-club">{text.club}</a>
+          <a href="#coach-table">{text.table}</a>
+          <a href="#coach-story">{text.story}</a>
+          <a href="#coach-results">{text.results}</a>
         </nav>
         <CoachDecisionDesk
           key={weekKey}
@@ -199,49 +198,46 @@ export function CoachCareerPage() {
             track("decisao_bastidor_confirmada");
           }}
         />
-        <CoachWeekPlanner key={weekKey} career={career} busy={busy} error={weekError} onRun={run} />
+        <CoachWeekPlanner
+          key={weekKey}
+          career={career}
+          busy={busy}
+          error={weekFailed ? text.weekFailed : ""}
+          onRun={run}
+        />
         <CoachClubOverview career={career} squad={squad} />
         <CoachLeagueTable career={career} />
         <section
           id="coach-story"
           className="coach-office-band"
-          aria-label="Relações e imprensa"
+          aria-label={text.story}
           inert={busy || undefined}
         >
           <CareerWorldPanel career={career} update={update} />
         </section>
         <CoachResults career={career} />
         {gallery ? (
-          <SectionCard id="coach-scenes" className="mt-4 p-5">
-            <h2 className="font-display text-lg uppercase tracking-wide">Galeria de cenas</h2>
-            <p className="mt-1 text-xs text-muted-foreground">
-              {seen.size} de {SCENE_LIST.length} cenas vistas nesta carreira. Reassistir não altera
-              o save.
+          <SectionCard id="coach-scenes" className="mt-4 p-4">
+            <h2 className="font-display text-xl">{text.gallery}</h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {fillMessage(text.galleryHint, { seen: seen.size, total: SCENE_LIST.length })}
             </p>
             <div className="mt-3 grid gap-2 sm:grid-cols-3">
-              {SCENE_LIST.map((s) => {
-                const unlocked = seen.has(s.id);
-                return (
-                  <Button
-                    variant="outline"
-                    disabled={busy}
-                    key={s.id}
-                    onClick={() => {
-                      setPreview(true);
-                      setScene(s.id);
-                    }}
-                    className={`h-auto whitespace-normal justify-start rounded-lg border p-3 text-left text-sm transition-colors ${
-                      unlocked
-                        ? "border-primary/40 bg-primary/10 hover:bg-primary/20"
-                        : "border-border/50 text-muted-foreground hover:bg-card"
-                    }`}
-                  >
-                    <span className="flex items-center gap-2">
-                      <Sparkles size={14} /> {s.title}
-                    </span>
-                  </Button>
-                );
-              })}
+              {SCENE_LIST.map((s) => (
+                <Button
+                  variant={seen.has(s.id) ? "outline" : "ghost"}
+                  disabled={busy}
+                  key={s.id}
+                  onClick={() => {
+                    setPreview(true);
+                    setScene(s.id);
+                  }}
+                  className="h-auto justify-start whitespace-normal text-start"
+                >
+                  <Sparkles aria-hidden="true" />
+                  <span lang="pt-BR">{s.title}</span>
+                </Button>
+              ))}
             </div>
           </SectionCard>
         ) : null}
