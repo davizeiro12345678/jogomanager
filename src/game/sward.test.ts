@@ -4,7 +4,7 @@ import { selectSwardCells, type SwardSelection } from "./grass-cells";
 import { createSwardCell, FAR_SWARD, NEAR_SWARD, swardBladeIndices } from "./grass-tuft";
 import { createSwardMaterial } from "./grass-tuft-material";
 import { createPitchSurfaceMaterial, pitchSurfaceUniforms } from "./pitch-material";
-import { PITCH_LINE_GLSL } from "./turf-shading";
+import { PITCH_LINE_GLSL, PITCH_PAINT_GLSL } from "./turf-shading";
 
 describe("ultra sward", () => {
   it.each([NEAR_SWARD, FAR_SWARD])("plants finite, grounded leaves inside a cell", (cell) => {
@@ -160,7 +160,60 @@ const lineEdge = new Function(
     .replaceAll("float ", "let ")}`,
 ) as (x: number, z: number) => number;
 
+type Ground = { x: number; y: number };
+const paint = new Function(
+  "pitchLineEdge",
+  "xz",
+  "dx",
+  "dy",
+  "edge",
+  "ragged",
+  `const { abs, max, min } = Math;
+  const dot = (a, b) => a.x * b.x + a.y * b.y, length = (a) => Math.hypot(a.x, a.y);
+  ${PITCH_PAINT_GLSL.replace(/float pitchPaint\(.*\{/, "")
+    .replace(/\}\s*$/, "")
+    .replace(/\b(?:float|vec2) (?=\w+ =)/g, "let ")}`,
+) as (
+  edge: typeof lineEdge,
+  xz: Ground,
+  dx: Ground,
+  dy: Ground,
+  distance: number,
+  ragged: number,
+) => number;
+const paintAt = (x: number, z: number, dx: Ground, dy: Ground) =>
+  paint(lineEdge, { x, y: z }, dx, dy, lineEdge(x, z), 0);
+
 describe("painted lines", () => {
+  it("keeps a far line unbroken however a pixel straddles it", () => {
+    // Seen from behind the goal, one pixel covers 5 cm across and 1.2 m in depth.
+    const [dx, dy] = [
+      { x: 0, y: 0.05 },
+      { x: 1.2, y: 0 },
+    ];
+    for (let step = 0; step <= 200; step++) {
+      const phase = (step / 200 - 0.5) * 1.2;
+      // Rows of pixels share the line; together they must show all of it.
+      const rows = [-1, 0, 1].map((row) => paintAt(phase + row * 1.2, 20, dx, dy));
+      const light = rows.reduce((sum, value) => sum + value, 0);
+      expect(light, `phase ${phase}`).toBeGreaterThan(0.13);
+      expect(light, `phase ${phase}`).toBeLessThan(0.23);
+    }
+  });
+
+  it("stays crisp up close and paints nothing beside the line", () => {
+    const [dx, dy] = [
+      { x: 0.002, y: 0 },
+      { x: 0, y: 0.002 },
+    ];
+    expect(paintAt(0, 20, dx, dy)).toBe(1);
+    expect(paintAt(0.055, 20, dx, dy)).toBe(1);
+    expect(paintAt(0.065, 20, dx, dy)).toBe(0);
+    expect(paintAt(41.5, 0, dx, dy)).toBe(1);
+    expect(paintAt(20, 15, { x: 1.2, y: 0 }, { x: 0, y: 0.05 })).toBe(0);
+    for (const flat of [{ x: 0, y: 0 }]) expect(paintAt(0, 20, flat, flat)).toBe(1);
+  });
+
   it.each([
     ["halfway line", 0, 20],
     ["touch line", 30, 34],

@@ -3,6 +3,7 @@ import type { MowPattern } from "@/components/game/stadium/textures/grass";
 import { turfOptics } from "./stadium-visual-calibration";
 import {
   mowUniforms,
+  PITCH_PAINT_GLSL,
   softenShadowFrustum,
   TURF_SHADING_GLSL,
   TURF_SHADOW_COVER_GLSL,
@@ -133,7 +134,7 @@ export function createPitchSurfaceMaterial(options: PitchSurfaceOptions) {
   const uniforms = pitchUniforms(options, wet, material.color);
   material.userData["pitchUniforms"] = uniforms;
   material.customProgramCacheKey = () =>
-    `match-pitch-layers-v21:${Boolean(options.snow)}:${options.mergeLayers !== false}:${Boolean(wear)}:${Boolean(markings)}:${Boolean(options.microRoughness)}:${Boolean(broadcast)}:${Boolean(broadcast?.lines)}`;
+    `match-pitch-layers-v22:${Boolean(options.snow)}:${options.mergeLayers !== false}:${Boolean(wear)}:${Boolean(markings)}:${Boolean(options.microRoughness)}:${Boolean(broadcast)}:${Boolean(broadcast?.lines)}`;
   if (options.mergeLayers === false) return material;
   if (broadcast)
     material.onBeforeCompile = (shader) => {
@@ -252,7 +253,8 @@ function compileBroadcastSurface(shader: PitchShader, { snow, wear, lines }: Sur
         uniform float pitchWearOpacity; uniform vec3 pitchPaintColor;
         uniform float pitchGoalFlash; uniform vec3 pitchGoalColor;
         uniform sampler2D turfTile;
-        ${TURF_SHADING_GLSL}`,
+        ${TURF_SHADING_GLSL}
+        ${lines ? PITCH_PAINT_GLSL : ""}`,
     )
     .replace(
       "#include <shadowmap_pars_fragment>",
@@ -290,7 +292,10 @@ function compileBroadcastSurface(shader: PitchShader, { snow, wear, lines }: Sur
           wear
             ? `vec4 soil = texture2D(pitchWear, vPitchUv);
         // WebGL2 sRGB texture formats already decode soil/paint into linear light.
-        soil.a *= clamp(1.5 - leaf.g * 1.1, 0.0, 1.4);
+        // Boots thin a sward leaf by leaf: the atlas says how likely bare ground
+        // is, clumps and leaves say where. Its soft halos never show as a stain.
+        soil.a *= 1.8 * smoothstep(-0.22, 0.26,
+          soil.a - 0.52 + turfFleck * 0.24 + clumpTone * 0.34 - (leaf.g - 0.45) * 0.6);
         diffuseColor.rgb = mix(diffuseColor.rgb, soil.rgb, clamp(soil.a * pitchWearOpacity, 0.0, 1.0));`
             : ""
         }
@@ -312,12 +317,10 @@ function compileBroadcastSurface(shader: PitchShader, { snow, wear, lines }: Sur
         ${
           lines
             ? `
-        // Chalk sits on the leaves: tall ones reach over the rim, gaps swallow
-        // it. The box filter keeps a line's energy when it is under a pixel.
+        // Chalk sits on the leaves: tall ones reach over the rim, gaps swallow it.
         float lineEdge = pitchLineEdge(groundXZ.x, groundXZ.y);
-        float lineWidth = max(length(vec2(dFdx(lineEdge), dFdy(lineEdge))), 0.0015);
-        vec4 paint = vec4(pitchPaintColor, clamp(0.5 - (lineEdge + leafTone * 0.012) / lineWidth, 0.0, 1.0)
-          * min(1.0, 0.16 / lineWidth));
+        vec4 paint = vec4(pitchPaintColor,
+          pitchPaint(groundXZ, dFdx(groundXZ), dFdy(groundXZ), lineEdge, leafTone * 0.012));
         float pitchPaintCoverage = paint.a * clamp(0.90 + leafTone * 0.34 - turfTraffic * 0.12, 0.0, 1.0);
         diffuseColor.rgb = mix(diffuseColor.rgb, paint.rgb * (0.95 + leafTone * 0.24), pitchPaintCoverage);`
             : ""

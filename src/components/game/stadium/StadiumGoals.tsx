@@ -6,6 +6,7 @@ import type { SimView } from "@/game/sim-contracts";
 import type { Quality } from "../Stadium3D";
 import { censusRef } from "@/game/scene-census";
 import { GoalNet } from "./GoalNet";
+import { lightNetCords, NET_ALPHA_TEST } from "@/game/goal-net-material";
 import { ktx2, onKtx2Ready } from "@/game/textures/ktx2";
 import { goalFrameStrike, loggedFrameStrike, type NetBall } from "@/game/net-dynamics";
 import { presentationBall } from "./stadium-ball";
@@ -58,7 +59,7 @@ function useNetMaterial(repeatX: number, repeatY: number, high = false) {
     const mat = new THREE.MeshStandardMaterial({
       color: "#f6f9ff",
       emissive: "#dfecfb",
-      emissiveIntensity: high ? 0.045 : 0.028,
+      emissiveIntensity: 0.015,
       roughness: high ? 0.52 : 0.64,
       metalness: 0,
       transparent: true,
@@ -67,12 +68,13 @@ function useNetMaterial(repeatX: number, repeatY: number, high = false) {
       depthWrite: false,
       opacity: 0.9,
     });
+    lightNetCords(mat);
     if (alpha) {
       alpha.userData["sourceTexture"] = source;
       alpha.repeat.set(repeatX, repeatY);
       alpha.needsUpdate = true;
       mat.alphaMap = alpha;
-      mat.alphaTest = 0.36;
+      mat.alphaTest = NET_ALPHA_TEST;
     } else {
       mat.opacity = 0.2;
     }
@@ -90,7 +92,7 @@ function useNetMaterial(repeatX: number, repeatY: number, high = false) {
       next.repeat.set(repeatX, repeatY);
       next.needsUpdate = true;
       material.alphaMap = next;
-      material.alphaTest = 0.36;
+      material.alphaTest = NET_ALPHA_TEST;
       material.opacity = 0.88;
       previous?.dispose();
       if (Boolean(previous) !== Boolean(next) || previous?.channel !== next.channel) {

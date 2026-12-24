@@ -59,6 +59,30 @@ float pitchLineEdge(float px, float pz) {
   return min(line - 0.06, dots);
 }`;
 
+/**
+ * Share of a pixel under paint. dx and dy are the metres the pixel spans on the
+ * ground. Seen low, one pixel can cover two metres of depth and a derivative of
+ * the distance itself flips sign on the line: far lines came out dashed.
+ * The test runs this source too, so vectors are only read by component.
+ */
+export const PITCH_PAINT_GLSL = /* glsl */ `
+float pitchPaint(vec2 xz, vec2 dx, vec2 dy, float edge, float ragged) {
+  vec2 deep = dot(dx, dx) > dot(dy, dy) ? dx : dy;
+  float depth = length(deep);
+  float across = abs(dx.x * dy.y - dx.y * dy.x) / max(depth, 0.0001);
+  if (edge > 0.5 * (depth + across) + 0.04) return 0.0;
+  // How much of that depth runs across the line. Two samples, because one
+  // could straddle its middle, where the distance folds.
+  float over = 25.0 * max(
+    abs(pitchLineEdge(xz.x + deep.x * 0.04, xz.y + deep.y * 0.04) - edge),
+    abs(pitchLineEdge(xz.x - deep.x * 0.04, xz.y - deep.y * 0.04) - edge));
+  float reach = max(0.5 * (min(over, depth) + across), 0.002);
+  float middle = max(edge + ragged + 0.06, 0.0);
+  float paint = max(0.0, min(middle + 0.06, reach) - max(middle - 0.06, -reach)) / (2.0 * reach);
+  // The eye finds a thin line more easily than its share of light says.
+  return min(1.0, paint * (1.0 + min(reach, 1.0)));
+}`;
+
 /** Requires `pitchUniforms` (see pitch-material) to be bound. */
 export const TURF_SHADING_GLSL = /* glsl */ `
 uniform sampler2D turfAlbedo; uniform vec3 turfTint;
@@ -122,7 +146,8 @@ vec3 turfColour(vec2 xz, vec2 footprint, float ragged) {
   float spots = 1.0 - smoothstep(0.2, 1.5, length(vec2(q.x - field.x + 11.0, q.y)));
   float centre = 1.0 - smoothstep(0.4, 5.5, length(xz) + turfPatch);
   float run = 1.0 - smoothstep(0.15, 0.85, abs(q.y - field.y - 1.0));
-  turfTraffic = clamp(max(max(mouth, spots * 0.6), max(centre * 0.32, run * 0.4)), 0.0, 1.0);
+  // Wear comes in patches a stride wide, never as an even stain.
+  turfTraffic = clamp(max(max(mouth, spots * 0.6), max(centre * 0.26, run * 0.4)) * (1.0 + turfFleck * 0.7), 0.0, 1.0);
   // Heavy rain stands where boots have pressed the ground down, never on the
   // open pitch. A merely damp one keeps water in its worst spots only.
   turfPool = pitchWet < 0.35 ? 0.0 : smoothstep(0.36, 0.46,
@@ -158,7 +183,7 @@ float turfSnow(vec2 xz, float edge, float tips, float soft) {
     turfNoise(vec2(xz.x * 0.26 - xz.y * 0.17, xz.y * 1.20 + xz.x * 0.21) + 31.0));
   float play = 1.0 - smoothstep(0.1, 1.05, length(xz / pitchHalf * vec2(0.8, 1.0)));
   // The ground staff sweep a strip along every line.
-  float swept = 1.0 - smoothstep(0.14, 0.46, edge + turfFleck * 0.09);
+  float swept = 1.0 - smoothstep(0.14, 0.37 + soft, edge + turfFleck * 0.09);
   float depth = 0.40 + turfPatch * 0.20 + turfNoise(xz * 0.52 + 5.1) * 0.20 + turfFleck * 0.20
     - turfTraffic * 0.7 - play * 0.24 - smoothstep(0.15, 0.7, runs) * (0.16 + 0.4 * play) - swept;
   // Trodden marks keep a frosted veil: bare green stripes would compete with
