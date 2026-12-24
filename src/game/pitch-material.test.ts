@@ -326,6 +326,10 @@ it("floods worn turf and mirrors the lamps inside the pitch program, with no wat
   // A pool drowns the leaf relief, so its mirror must win over the thin film.
   expect(source).toContain("mix(material.clearcoat * 0.4, 1.0, turfPool)");
   expect(source).toContain("material.clearcoatRoughness = mix(0.5, 0.18, turfPool)");
+  // However strong the sun, its mirror stays well below a white ball.
+  const glare = source.match(/clearcoatSpecularDirect \/= 1\.0 \+ ([\d.]+) \* max/);
+  expect(1 / Number(glare?.[1])).toBeLessThanOrEqual(0.5);
+  expect(glare?.index).toBeGreaterThan(source.lastIndexOf("RE_Direct("));
   expect(source).toContain("outgoingLight += turfLamps(groundXZ");
   // Neither a grazing lens nor a lamp overhead may divide by zero.
   expect(source).toContain("max(dot(n, v), 0.02)");

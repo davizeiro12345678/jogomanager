@@ -135,7 +135,7 @@ export function createPitchSurfaceMaterial(options: PitchSurfaceOptions) {
   const uniforms = pitchUniforms(options, wet, material.color);
   material.userData["pitchUniforms"] = uniforms;
   material.customProgramCacheKey = () =>
-    `match-pitch-layers-v23:${Boolean(options.snow)}:${options.mergeLayers !== false}:${Boolean(wear)}:${Boolean(markings)}:${Boolean(options.microRoughness)}:${Boolean(broadcast)}:${Boolean(broadcast?.lines)}`;
+    `match-pitch-layers-v24:${Boolean(options.snow)}:${options.mergeLayers !== false}:${Boolean(wear)}:${Boolean(markings)}:${Boolean(options.microRoughness)}:${Boolean(broadcast)}:${Boolean(broadcast?.lines)}`;
   if (options.mergeLayers === false) return material;
   if (broadcast)
     material.onBeforeCompile = (shader) => {
@@ -359,7 +359,12 @@ function compileBroadcastSurface(shader: PitchShader, { snow, wear, lines }: Sur
     )
     .replace(
       "#include <lights_fragment_begin>",
-      softenShadowFrustum(THREE.ShaderChunk.lights_fragment_begin),
+      `${softenShadowFrustum(THREE.ShaderChunk.lights_fragment_begin)}
+          #ifdef USE_CLEARCOAT
+          // A low sun in a puddle would burn out and swallow the white ball.
+          clearcoatSpecularDirect /= 1.0 + 2.0 * max(clearcoatSpecularDirect.r,
+            max(clearcoatSpecularDirect.g, clearcoatSpecularDirect.b));
+          #endif`,
     )
     .replace(
       "#include <opaque_fragment>",
