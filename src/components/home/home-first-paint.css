@@ -263,28 +263,8 @@
   padding: 0 var(--space-8);
 }
 
-/* The privacy question opens the page as a strip of its own instead of
-   floating over the hero. Same component, same buttons, nothing covered. */
-[data-pfm-consent-banner]:has(+ #conteudo > .football-home) {
-  position: static;
-  max-width: none;
-  margin: 0;
-}
-[data-pfm-consent-banner]:has(+ #conteudo > .football-home) > div {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-2) var(--space-6);
-  padding: var(--space-2) var(--space-4);
-  border: 0;
-  border-block-end: 1px solid var(--border);
-  border-radius: 0;
-  box-shadow: none;
-}
-[data-pfm-consent-banner]:has(+ #conteudo > .football-home) > div > div {
-  margin: 0;
-}
+/* The privacy question is a strip in the flow, so the corner controls of this
+   page have nothing to stay clear of. */
 :root:has([data-pfm-consent-banner] + #conteudo > .football-home):not(
     :has(#pfm-consent-bootstrap)
   ) {

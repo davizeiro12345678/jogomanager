@@ -1,7 +1,15 @@
 @import "tailwindcss" source(none);
 @import "./public-style-sources.css";
 @import "./design-system.css";
+@import "./components/article.css";
 @source "./components/ArticleShell.tsx";
+@source "./components/article-parts.tsx";
+@source "./components/ui/field.tsx";
+@source "./components/ui/input.tsx";
+@source "./components/ui/textarea.tsx";
+@source "./components/ui/native-select.tsx";
+@source "./components/ui/alert.tsx";
+@source "./components/ui/content-state.tsx";
 @source "./components/PublicLinks.tsx";
 @source "./components/StickyPlayCta.tsx";
 @source "./components/privacy/ConsentCenter.tsx";
@@ -33,9 +41,11 @@
 /* Long guides retain searchable, accessible content while the browser skips
    layout/paint of sections outside the viewport. Unsupported browsers render
    the same content normally; anchor navigation reveals the target section. */
-[data-public-shell] article > .space-y-8 > section,
+[data-public-shell] article > .article-body > section,
 [data-public-shell] article > section:not(:first-of-type) {
   content-visibility: auto;
+  /* The focus ring of a link at the edge of the column stays whole. */
+  overflow-clip-margin: 8px;
   contain-intrinsic-size: auto 560px;
 }
 
@@ -53,5 +63,9 @@
   [data-public-shell] article > h1 {
     font-weight: 800;
     letter-spacing: -0.025em;
+  }
+  /* The display face is heavy by itself; the system one needs the weight. */
+  [data-public-shell] .article :is(h2, h3) {
+    font-weight: 700;
   }
 }

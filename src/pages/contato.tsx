@@ -1,11 +1,14 @@
 import { Link, useLocation } from "@tanstack/react-router";
 import { lazy, Suspense, useEffect, useState } from "react";
 
+import { ArticleHome } from "@/components/article-parts";
+import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button-variants";
 import { PublicLinks } from "@/components/PublicLinks";
 
 import { SiteFooter } from "@/components/SiteFooter";
 
-import { DiscordLink } from "@/components/CommunityInvite";
+import { DiscordLink } from "@/components/DiscordLink";
 import { CREATOR } from "@/content/creator";
 import { CreatorDetails } from "@/components/creator/CreatorDetails";
 import { CONTATO_PATH as PATH, MODERATION_ANCHOR } from "@/lib/public-route-paths";
@@ -74,130 +77,97 @@ export function ContatoPage() {
     if (reportRoomFromSearch(window.location.search) !== null) setSupportOpen(true);
   }, []);
   return (
-    <main className="pitch-bg min-h-dvh px-4 py-10">
-      <div className="mx-auto max-w-3xl">
-        <Link to="/" className="text-xs uppercase tracking-widest text-primary">
-          ← Início
-        </Link>
-        <h1 className="mt-3 font-display text-3xl uppercase tracking-wide sm:text-4xl">
-          Contato e suporte
-        </h1>
-        <p className="mt-3 text-muted-foreground">
-          A equipe do Pro Football Manager 3D responde por estes canais. Escolha o assunto para
-          chegar mais rápido a quem resolve. Página atualizada em{" "}
-          <time dateTime="2026-11-08">{copy.updatedDate}</time>.
+    <main className="article-page">
+      <article className="article">
+        <ArticleHome />
+        <h1>Contato e suporte</h1>
+        <p className="article-intro">
+          Escolha o assunto para chegar mais rápido a quem resolve. O prazo de resposta depende do
+          volume de pedidos.
+        </p>
+        <p className="article-note">
+          Página atualizada em <time dateTime="2026-11-08">{copy.updatedDate}</time>.
         </p>
 
-        <section
-          className="surface-card mt-6 rounded-2xl border border-primary/40 p-5 sm:p-6"
-          aria-labelledby="support-ticket-title"
-        >
-          <p className="text-xs uppercase tracking-widest text-primary">{copy.supportEyebrow}</p>
-          <h2 id="support-ticket-title" className="mt-2 font-display text-2xl">
-            {copy.supportTitle}
-          </h2>
-          <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-            {copy.supportDescription}
-          </p>
+        <section aria-labelledby="support-ticket-title">
+          <h2 id="support-ticket-title">{copy.supportTitle}</h2>
+          <p>{copy.supportDescription}</p>
           {supportOpen ? (
-            <Suspense
-              fallback={
-                <p role="status" className="mt-4 text-sm">
-                  {copy.supportLoading}
-                </p>
-              }
-            >
+            <Suspense fallback={<p role="status">{copy.supportLoading}</p>}>
               <SupportTicketForm />
             </Suspense>
           ) : (
-            <button
-              type="button"
-              onClick={() => setSupportOpen(true)}
-              className="mt-4 min-h-11 rounded-lg bg-primary px-5 py-3 text-sm font-semibold text-primary-foreground"
-            >
+            <Button size="lg" onClick={() => setSupportOpen(true)}>
               {copy.supportStart}
-            </button>
+            </Button>
           )}
         </section>
 
-        <section
-          className="surface-card mt-6 rounded-xl border border-border/60 p-5"
-          id={MODERATION_ANCHOR}
-          aria-label={moderationCopy.sectionAria}
-        >
-          <h2 className="font-display text-xl">{moderationCopy.title}</h2>
-          <p className="mt-2 text-sm text-muted-foreground">{moderationCopy.centerIntro}</p>
+        <section id={MODERATION_ANCHOR} aria-label={moderationCopy.sectionAria}>
+          <h2>{moderationCopy.title}</h2>
+          <p>{moderationCopy.centerIntro}</p>
           {moderationOpen ? (
-            <Suspense
-              fallback={
-                <p role="status" className="mt-4 text-sm text-muted-foreground">
-                  {moderationCopy.loading}
-                </p>
-              }
-            >
+            <Suspense fallback={<p role="status">{moderationCopy.loading}</p>}>
               <ModerationReviewCenter />
             </Suspense>
           ) : (
-            <button
-              type="button"
-              onClick={() => setModerationOpen(true)}
-              className="mt-4 min-h-11 rounded-lg border border-border px-4 text-sm"
-            >
+            <Button variant="outline" onClick={() => setModerationOpen(true)}>
               {moderationCopy.open}
-            </button>
+            </Button>
           )}
         </section>
 
-        <section className="surface-card mt-6 rounded-xl border border-primary/30 p-5">
-          <h2 className="font-display text-xl uppercase">Contatos oficiais e comunidade</h2>
-          <p className="mt-2 text-sm text-muted-foreground">
-            Para problemas com carreira, compras ou privacidade, dê preferência ao e-mail principal.
-            Se não receber resposta ou tiver uma questão relacionada ao desenvolvimento, utilize o
-            contato secundário. O Discord é um espaço comunitário, não um canal privado para dados
-            de conta.
+        <section>
+          <h2>Contatos oficiais e comunidade</h2>
+          <p>
+            Para carreira, compras ou privacidade, prefira o e-mail principal. Se não receber
+            resposta ou quiser falar de desenvolvimento, use o secundário.
           </p>
-          <div className="mt-3 flex flex-wrap gap-3 text-sm">
-            <a
-              href="mailto:davizeiro10.jogos@gmail.com"
-              className="inline-flex min-h-11 items-center rounded-lg border border-border px-4 text-primary hover:bg-primary/10"
-            >
-              E-mail principal: davizeiro10.jogos@gmail.com
-            </a>
-            <a
-              href="mailto:davithomazini779@gmail.com"
-              className="inline-flex min-h-11 items-center rounded-lg border border-border px-4 text-primary hover:bg-primary/10"
-            >
-              E-mail secundário: davithomazini779@gmail.com
-            </a>
-            <a
-              href="https://wa.me/5527997294771"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex min-h-11 items-center rounded-lg border border-border px-4 text-primary hover:bg-primary/10"
-            >
-              WhatsApp: +55 27 99729-4771
-            </a>
-          </div>
-          <div className="mt-4 flex flex-wrap items-center gap-3">
-            <DiscordLink>Acessar servidor oficial do Discord</DiscordLink>
-            <p className="text-xs text-muted-foreground">
-              Comunidade para táticas, dúvidas gerais, novidades e sugestões. O convite oficial abre
-              em outra aba.
-            </p>
-          </div>
-          <p className="mt-3 text-xs text-muted-foreground">
-            Perfil do criador no Discord: {CREATOR.discordUsername} (nome visível:{" "}
-            {CREATOR.discordDisplayName}). O perfil pessoal não substitui o suporte oficial.
-          </p>
-          <p className="mt-3 text-xs text-muted-foreground">
-            Nunca envie senha, códigos de autenticação, dados completos de cartão ou comprovantes
-            com informações pessoais por e-mail, WhatsApp ou Discord.
+          <dl>
+            <div>
+              <dt>E-mail principal</dt>
+              <dd>
+                <a href={`mailto:${CREATOR.primaryEmail}`}>{CREATOR.primaryEmail}</a>
+              </dd>
+            </div>
+            <div>
+              <dt>E-mail secundário</dt>
+              <dd>
+                <a href={`mailto:${CREATOR.secondaryEmail}`}>{CREATOR.secondaryEmail}</a>
+              </dd>
+            </div>
+            <div>
+              <dt>WhatsApp</dt>
+              <dd>
+                <a href="https://wa.me/5527997294771" target="_blank" rel="noopener noreferrer">
+                  +55 27 99729-4771
+                </a>
+              </dd>
+            </div>
+            <div>
+              <dt>Comunidade no Discord</dt>
+              <dd>
+                <p>
+                  Para táticas, dúvidas gerais e sugestões. É um espaço público, não um canal para
+                  dados de conta. O perfil do criador lá é {CREATOR.discordUsername} (
+                  {CREATOR.discordDisplayName}) e não substitui o suporte.
+                </p>
+              </dd>
+            </div>
+          </dl>
+          <DiscordLink>Entrar no servidor oficial</DiscordLink>
+          <p>
+            <strong>
+              Nunca pedimos senha, código de verificação ou dados completos do cartão.
+            </strong>{" "}
+            Desconfie de qualquer pedido desse tipo em nome do jogo e não envie esses dados nem
+            comprovantes com informações pessoais.
           </p>
         </section>
 
-        <section className="surface-card mt-8 rounded-xl border border-border/60 p-5">
-          <h2 className="font-display text-xl">Ajude a reproduzir o problema</h2>
-          <ol className="mt-3 list-decimal space-y-2 pl-5 text-sm text-muted-foreground">
+        <section>
+          <h2>Ajude a reproduzir o problema</h2>
+          <ol>
             <li>Informe a página, o aparelho e o navegador em que aconteceu.</li>
             <li>Descreva a ação, o resultado esperado e o que apareceu na tela.</li>
             <li>Para uma carreira, anote clube, temporada e rodada; guarde uma cópia exportada.</li>
@@ -207,31 +177,21 @@ export function ContatoPage() {
             </li>
           </ol>
         </section>
-        <div className="mt-8 space-y-4">
-          {CHANNELS.map((c) => (
-            <section key={c.title} className="surface-card rounded-xl border border-border/60 p-5">
-              <h2 className="font-display text-lg uppercase tracking-wide">{c.title}</h2>
-              <p className="mt-2 text-sm text-muted-foreground">{c.body}</p>
-              <Link
-                to={c.to}
-                className="mt-3 inline-flex min-h-11 items-center rounded-lg border border-primary/40 px-4 text-xs uppercase tracking-widest text-primary hover:bg-primary/10"
-              >
-                {c.cta}
-              </Link>
-            </section>
-          ))}
-        </div>
 
-        <p className="mt-8 text-sm text-muted-foreground">
-          O prazo de resposta depende do volume de solicitações. Nunca pedimos senha, código de
-          verificação ou dados completos do cartão. Desconfie de qualquer solicitação desse tipo em
-          nome do jogo.
-        </p>
+        {CHANNELS.map((c) => (
+          <section key={c.title}>
+            <h2>{c.title}</h2>
+            <p>{c.body}</p>
+            <Link to={c.to} className={buttonVariants({ variant: "outline" })}>
+              {c.cta}
+            </Link>
+          </section>
+        ))}
 
         <CreatorDetails />
-        <PublicLinks exclude={PATH} />
-        <SiteFooter path={PATH} />
-      </div>
+      </article>
+      <PublicLinks exclude={PATH} />
+      <SiteFooter path={PATH} />
     </main>
   );
 }

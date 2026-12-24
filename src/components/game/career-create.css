@@ -32,6 +32,12 @@
 .career-top > span b {
   color: var(--primary);
 }
+/* Two links and the name do not fit in one line of a phone: the links stay. */
+@media (width < 640px) {
+  .career-top > span {
+    display: none;
+  }
+}
 /* The first thing to read is the question; the card follows it on a phone. */
 .career-create-save-note {
   display: block;

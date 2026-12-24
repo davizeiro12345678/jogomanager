@@ -308,7 +308,8 @@
   color: var(--muted-foreground);
   font-variant-numeric: tabular-nums;
 }
-.range-field input {
+/* Named in full to stay 44px inside the career shell, which sets 32px. */
+.range-field input[type="range"][aria-valuetext] {
   grid-column: 1 / -1;
   width: 100%;
   min-height: 44px;
