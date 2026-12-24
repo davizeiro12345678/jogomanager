@@ -16,7 +16,11 @@ import { Pitch } from "./StadiumTurf";
 import { retainTurfTile } from "./textures/turf-tile";
 
 vi.mock("./GrassChunks", () => ({ GrassChunks: () => null }));
-vi.mock("./StadiumGoals", () => ({ Goal: () => null, CornerFlags: () => null }));
+vi.mock("./StadiumGoals", () => ({
+  Goal: ({ webgl2 }: { webgl2?: boolean }) =>
+    createElement("group", { name: webgl2 === false ? "native-goal" : "glsl-goal" }),
+  CornerFlags: () => null,
+}));
 vi.mock("./Puddles", () => ({ Puddles: () => createElement("group", { name: "puddles" }) }));
 
 it("keeps procedural turf detail through preset promotion and releases it at the last downgrade", async () => {
@@ -123,7 +127,11 @@ it.each([
         }),
       );
       await vi.waitFor(() => expect(store.getState().scene.children.length).toBeGreaterThan(0));
-      expect(store.getState().scene.getObjectsByProperty("name", "puddles")).toHaveLength(layers);
+      const { scene } = store.getState();
+      expect(scene.getObjectsByProperty("name", "puddles")).toHaveLength(layers);
+      // Nets lit by GLSL need the settings made for it, and native ones theirs.
+      expect(scene.getObjectsByProperty("name", "glsl-goal")).toHaveLength(webgl2 ? 2 : 0);
+      expect(scene.getObjectsByProperty("name", "native-goal")).toHaveLength(webgl2 ? 0 : 2);
     });
   } finally {
     await act(async () => root.unmount());

@@ -71,7 +71,8 @@ void main() {
   vec3 span = shell * vec3(1.0, 0.62, 1.0);
   vec3 centre = cameraPosition + ahead * span * 0.9;
   // Seen from the pitch every box reaches the ground. A high camera lifts the
-  // small ones off it: there the drops fade before they wrap in mid-air.
+  // small ones off it: there the drops fade before they wrap in mid-air. The
+  // lens may cross that height, so the fade comes in gradually.
   centre.y = max(span.y * 0.94, min(centre.y, 34.0 - span.y));
   at = at * span + skyTravel.xyz * (0.82 + 0.18 * weatherMotion.x);
   bool splash = false;
@@ -91,7 +92,7 @@ void main() {
   vec3 off = mod(at - centre + span, span * 2.0) - span;
   vec3 rim = off / span;
   rim.xz = abs(rim.xz);
-  rim.y = splash ? 0.0 : centre.y > span.y ? abs(rim.y) : rim.y;
+  rim.y = splash ? 0.0 : max(rim.y, -rim.y * smoothstep(1.0, 1.15, centre.y / span.y));
   at = centre + off;
   if (splash) at.y = 0.0;
   vec3 look = at - cameraPosition;

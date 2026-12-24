@@ -148,7 +148,8 @@ it("lays one snow field on ground and leaves, swept clean along the painted line
   // The low preset sweeps the same strip with a blurred mip of its line atlas.
   const low = compile(flat).fragmentShader;
   expect(low.indexOf("float snowCover")).toBeLessThan(low.indexOf("vec4 paint"));
-  expect(low).toMatch(/snowCover = [^;]*textureLod\(pitchMarkings, vPitchUv, 2\.0\)/);
+  expect(low).toMatch(/snowCover = [^;]*textureLod\(pitchMarkings, vPitchUv, sweepLod\)/);
+  expect(low).toMatch(/sweepLod = max\(2\.0, log2\(max\(1\.0, /);
   for (const material of [pitch, flat, leaves, dry]) material.dispose();
 });
 

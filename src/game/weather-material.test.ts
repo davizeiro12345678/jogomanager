@@ -54,7 +54,7 @@ it("draws curtain and splashes in one see-through program that never writes dept
   // A raised camera lifts the small boxes off the ground: their floor is then
   // in frame, and a drop that wrapped there at full strength blinked out.
   for (const { vertexShader } of [rain, snow]) {
-    expect(vertexShader).toContain("centre.y > span.y ? abs(rim.y) : rim.y");
+    expect(vertexShader).toContain("-rim.y * smoothstep(1.0, 1.15, centre.y / span.y)");
     expect(vertexShader).toMatch(/smoothstep\(0\.78, 1\.0, max\(rim\.x, max\(rim\.y, rim\.z\)\)\)/);
   }
   // Coverage below zero would subtract light and print dark squares.

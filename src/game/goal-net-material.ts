@@ -20,7 +20,7 @@ const NET_ROUND = /* glsl */ `
 #endif`;
 
 export function lightNetCords(material: THREE.Material) {
-  material.customProgramCacheKey = () => "goal-net-cords-v1";
+  material.customProgramCacheKey = () => "goal-net-cords-v2";
   material.onBeforeCompile = (shader) => {
     shader.fragmentShader = shader.fragmentShader
       .replace("#include <alphamap_fragment>", NET_CORDS)

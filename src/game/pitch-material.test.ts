@@ -323,6 +323,21 @@ it("floods worn turf and mirrors the lamps inside the pitch program, with no wat
   // Water stands where boots pressed the ground down; a dry pitch has none.
   // Snow at night reaches 0.37 (matchLook) and must stay below the gate.
   expect(source).toMatch(/turfPool = pitchWet < 0\.5 \? 0\.0 : smoothstep\([^;]*turfTraffic/);
+  // Leaves only eat into the rim of a pool: no height or clump may open one on
+  // ground that has none, nor dry out its middle.
+  const rim = new Function(
+    "turfPool",
+    "leaf",
+    "clumpTone",
+    `const max = Math.max, clamp = (x, a, b) => Math.min(Math.max(x, a), b);
+    return ${source.match(/turfPool = (clamp\(turfPool \* [^;]+);/)?.[1]};`,
+  ) as (pool: number, leaf: { g: number }, clumpTone: number) => number;
+  for (const g of [0, 0.2, 0.5, 1])
+    for (const clump of [-1, -0.4, 0, 1]) {
+      expect(rim(0, { g }, clump)).toBe(0);
+      expect(rim(1, { g }, clump)).toBe(1);
+    }
+  expect(rim(0.4, { g: 0.8 }, 0.2)).toBeLessThan(rim(0.4, { g: 0.1 }, 0.2));
   // A pool drowns the leaf relief, so its mirror must win over the thin film.
   expect(source).toContain("mix(material.clearcoat * 0.4, 1.0, turfPool)");
   expect(source).toContain("material.clearcoatRoughness = mix(0.5, 0.18, turfPool)");

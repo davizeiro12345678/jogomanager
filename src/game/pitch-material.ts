@@ -135,7 +135,7 @@ export function createPitchSurfaceMaterial(options: PitchSurfaceOptions) {
   const uniforms = pitchUniforms(options, wet, material.color);
   material.userData["pitchUniforms"] = uniforms;
   material.customProgramCacheKey = () =>
-    `match-pitch-layers-v25:${Boolean(options.snow)}:${options.mergeLayers !== false}:${Boolean(wear)}:${Boolean(markings)}:${Boolean(options.microRoughness)}:${Boolean(broadcast)}:${Boolean(broadcast?.lines)}`;
+    `match-pitch-layers-v26:${Boolean(options.snow)}:${options.mergeLayers !== false}:${Boolean(wear)}:${Boolean(markings)}:${Boolean(options.microRoughness)}:${Boolean(broadcast)}:${Boolean(broadcast?.lines)}`;
   if (options.mergeLayers === false) return material;
   if (broadcast)
     material.onBeforeCompile = (shader) => {
@@ -185,7 +185,9 @@ function compileFlatSurface(shader: PitchShader, options: PitchSurfaceOptions) {
         ${
           snow
             ? `// A blurred mip of the paint sweeps the snow off a strip along the lines.
-        float snowCover = ${wear ? "(0.7 - soil.a * 0.5)" : "0.7"}${markings ? " * (1.0 - min(textureLod(pitchMarkings, vPitchUv, 2.0).a * 3.0, 0.9))" : ""};
+        // Far away the strip is thinner than a texel of it: follow the pixel.
+        ${markings ? "float sweepLod = max(2.0, log2(max(1.0, length(fwidth(vPitchUv * vec2(textureSize(pitchMarkings, 0)))))));" : ""}
+        float snowCover = ${wear ? "(0.7 - soil.a * 0.5)" : "0.7"}${markings ? " * (1.0 - min(textureLod(pitchMarkings, vPitchUv, sweepLod).a * 3.0, 0.9))" : ""};
         diffuseColor.rgb = mix(diffuseColor.rgb, ${SNOW_GLSL}, snowCover);`
             : ""
         }
@@ -286,7 +288,7 @@ function compileBroadcastSurface(shader: PitchShader, { snow, wear, lines }: Sur
         diffuseColor.rgb *= 1.0 - pitchWet * waterFilm * 0.24;
         // Tips of the leaves break the rim of a puddle; under it only drowned
         // leaves and dark soil are left.
-        turfPool = clamp(turfPool * 1.9 - (leaf.g * 1.5 + clumpTone * 0.5) * (1.0 - turfPool), 0.0, 1.0);
+        turfPool = clamp(turfPool * 1.9 - max(0.0, leaf.g * 1.5 + clumpTone * 0.5) * (1.0 - turfPool), 0.0, 1.0);
         diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 0.46 + vec3(0.012, 0.011, 0.007),
           turfPool * 0.9);
         ${
