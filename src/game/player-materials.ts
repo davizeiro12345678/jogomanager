@@ -48,10 +48,10 @@ import {
 
 /** Degrau neutro: sem suor, sem grama, sem chuva. */
 const NEUTRAL_STEPS: SurfaceSteps = { sweat: 0, dirt: 0, wet: 0 };
+import { applyClothSurface, applySkinSurface } from "./body-surface";
 import { SKIN_TONES } from "@/game/kits";
 import { shade, skinShadow } from "@/game/player-model";
-import { applySkinSurface } from "./body-surface";
-import { clothAlbedo, skinAlbedo } from "./player-morphology";
+import { bootAlbedo, clothAlbedo, skinAlbedo } from "./player-morphology";
 
 export type MaterialQuality = "alta" | "media" | "baixa";
 
@@ -297,51 +297,6 @@ function refreshPlayerTextureMaps(
   updateTexture(set.glove, "normalMap", gloveLatexNormal());
 }
 
-/** Garment-local UVs and native morph weight: no per-player material/uniform.
- * The sleeve and jersey share this program, while untouched anchors stay quiet. */
-function applyCreaseSurface(material: THREE.Material) {
-  material.onBeforeCompile = (shader) => {
-    shader.vertexShader = shader.vertexShader.replace(
-      "#include <common>",
-      "#include <common>\nvarying vec2 vCreaseUv;\nvarying float vCreaseLoad;",
-    );
-    shader.vertexShader = shader.vertexShader.replace(
-      "#include <begin_vertex>",
-      `#include <begin_vertex>
-      vCreaseUv = uv;
-      vCreaseLoad = 0.15;
-      #if defined(USE_MORPHTARGETS) && MORPHTARGETS_COUNT > 4
-        vCreaseLoad = clamp(morphTargetInfluences[4], 0.0, 1.0);
-      #endif`,
-    );
-    shader.fragmentShader = shader.fragmentShader.replace(
-      "#include <common>",
-      "#include <common>\nvarying vec2 vCreaseUv;\nvarying float vCreaseLoad;",
-    );
-    shader.fragmentShader = shader.fragmentShader.replace(
-      "#include <normal_fragment_maps>",
-      `#include <normal_fragment_maps>
-      float creasePhase = (vCreaseUv.y + vCreaseUv.x * 0.64) * 31.4159;
-      float creaseAnchor = sin(clamp(vCreaseUv.y, 0.0, 1.0) * 3.14159);
-      float sidePanel=abs(fract(vCreaseUv.x*2.0)-0.5)*2.0;
-      creasePhase += 2.8*sidePanel+1.6*sin(5.0*vCreaseUv.y);
-      float creaseLoad = (0.16*sidePanel + vCreaseLoad) * creaseAnchor * creaseAnchor;
-      creaseLoad *= 1.0-smoothstep(0.48,1.45,fwidth(creasePhase));
-      vec3 creaseTangent = dFdx(-vViewPosition);
-      creaseTangent /= max(0.001, length(creaseTangent));
-      normal = normalize(normal + creaseTangent * cos(creasePhase) * creaseLoad * 0.052);
-      diffuseColor.rgb *= 1.0 - pow(max(0.0, sin(creasePhase)), 7.0) * creaseLoad * 0.072;`,
-    );
-    shader.fragmentShader = shader.fragmentShader.replace(
-      "#include <lights_fragment_end>",
-      `#include <lights_fragment_end>
-      float fabricRim = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 2.8);
-      reflectedLight.indirectDiffuse += diffuseColor.rgb * fabricRim * 0.095;`,
-    );
-  };
-  material.customProgramCacheKey = () => "jersey-anatomical-crease-v9";
-}
-
 /** Tangent-aligned Kajiya-Kay dual-lobe anisotropic hair shader.
  * Gives jet-black, brown, and blonde hair crisp silky strand-bundle highlights
  * without crushing dark hair into a flat matte swim-cap silhouette. */
@@ -488,10 +443,10 @@ export function playerMaterials(
   const knitBoot = bootNormalName === "boot_knit_normal";
   const syntheticBoot = bootNormalName === "boot_synthetic_normal";
   const bootFinish = knitBoot
-    ? { roughness: 0.78, clearcoat: 0.025, coatRoughness: 0.72, normal: 0.28 }
+    ? { roughness: 0.84, clearcoat: 0.01, coatRoughness: 0.72, normal: 0.7 }
     : syntheticBoot
-      ? { roughness: 0.43, clearcoat: 0.2, coatRoughness: 0.4, normal: 0.34 }
-      : { roughness: 0.59, clearcoat: 0.12, coatRoughness: 0.54, normal: 0.24 };
+      ? { roughness: 0.52, clearcoat: 0.12, coatRoughness: 0.44, normal: 0.6 }
+      : { roughness: 0.66, clearcoat: 0.07, coatRoughness: 0.56, normal: 0.6 };
 
   const set: PlayerMaterials = {
     skin: hi
@@ -501,7 +456,7 @@ export function playerMaterials(
           roughness: 0.82 - sweat * 0.12,
           normalMap: pores,
           roughnessMap: skinRough,
-          normalScale: new THREE.Vector2(0.22, 0.22),
+          normalScale: new THREE.Vector2(0.44, 0.44),
           clearcoat: 0.02 + sweat * 0.07,
           clearcoatRoughness: 0.7 - sweat * 0.14,
           // gotas de suor: só o verniz recebe o relevo, a pele continua macia
@@ -529,16 +484,13 @@ export function playerMaterials(
           map: tex,
           normalMap: weave,
           roughnessMap: jerseyRough,
-          normalScale: new THREE.Vector2(0.38, 0.38),
+          normalScale: new THREE.Vector2(0.55, 0.55),
           roughness: 0.94 - sweat * 0.12,
           envMapIntensity: 0.54,
           clearcoat: sweat * 0.14,
           clearcoatRoughness: 0.64,
           clearcoatNormalMap: sweatNormal,
           clearcoatNormalScale: new THREE.Vector2(0.2 + sweat * 0.55, 0.2 + sweat * 0.55),
-          sheen: 0.33,
-          sheenRoughness: 0.76,
-          sheenColor: new THREE.Color(shade(kit.base, 0.4)),
         })
       : new THREE.MeshStandardMaterial({
           color: tex ? 0xffffff : clothAlbedo(kit.base),
@@ -552,7 +504,7 @@ export function playerMaterials(
       roughness: 0.96 - sweat * 0.1,
       normalMap: weave,
       roughnessMap: jerseyRough,
-      normalScale: new THREE.Vector2(hi ? 0.38 : 0.22, hi ? 0.38 : 0.22),
+      normalScale: new THREE.Vector2(hi ? 0.55 : 0.22, hi ? 0.55 : 0.22),
       envMapIntensity: 0.54,
       ...(hi
         ? {
@@ -560,31 +512,18 @@ export function playerMaterials(
             clearcoatRoughness: 0.64,
             clearcoatNormalMap: sweatNormal,
             clearcoatNormalScale: new THREE.Vector2(0.2 + sweat * 0.55, 0.2 + sweat * 0.55),
-            sheen: 0.33,
-            sheenRoughness: 0.76,
-            sheenColor: new THREE.Color(
-              shade(kit.pattern === "sleeves" ? kit.detail : kit.base, 0.4),
-            ),
           }
         : {}),
     }),
     shorts: hi
       ? new THREE.MeshPhysicalMaterial({
-          color: (() => {
-            const c = new THREE.Color(clothAlbedo(kit.shorts));
-            const lum = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
-            if (lum > 0.8) c.multiplyScalar(0.84);
-            return c;
-          })(),
+          color: clothAlbedo(kit.shorts),
           vertexColors: true,
           roughness: 0.93,
           normalMap: maps.shorts,
           roughnessMap: maps.shortsRough,
           normalScale: SHORTS_NORMAL_SCALE,
           envMapIntensity: 0.36,
-          sheen: 0.44,
-          sheenRoughness: 0.8,
-          sheenColor: new THREE.Color(shade(kit.shorts, 0.35)),
         })
       : new THREE.MeshStandardMaterial({
           color: clothAlbedo(kit.shorts),
@@ -598,9 +537,6 @@ export function playerMaterials(
           normalMap: rib,
           roughnessMap: maps.socksRough,
           normalScale: NORMAL_SCALE,
-          sheen: 0.6,
-          sheenRoughness: 0.8,
-          sheenColor: new THREE.Color(shade(kit.socks, 0.45)),
         })
       : new THREE.MeshStandardMaterial({ color: clothAlbedo(kit.socks), roughness: 0.9 }),
     trim: new THREE.MeshStandardMaterial({
@@ -643,7 +579,7 @@ export function playerMaterials(
         }),
     boot: hi
       ? new THREE.MeshPhysicalMaterial({
-          color: look.bootColor,
+          color: bootAlbedo(look.bootColor),
           roughness: bootFinish.roughness,
           normalMap: grain,
           roughnessMap: bootRough,
@@ -655,7 +591,7 @@ export function playerMaterials(
           clearcoatNormalScale: new THREE.Vector2(0.24, 0.24),
         })
       : new THREE.MeshStandardMaterial({
-          color: look.bootColor,
+          color: bootAlbedo(look.bootColor),
           roughness: bootFinish.roughness,
           normalMap: grain,
           metalness: 0,
@@ -706,9 +642,11 @@ export function playerMaterials(
   };
 
   if (hi) {
-    applyCreaseSurface(set.jersey);
-    applyCreaseSurface(set.jerseyPlain);
-    applySkinSurface(set.skin, surface ? surfaceFromSteps(surface).wet : 0);
+    const { dirt, wet } = surfaceFromSteps(surface ?? NEUTRAL_STEPS);
+    [set.jersey, set.jerseyPlain, set.shorts, set.socks, set.boot].forEach((cloth, garment) =>
+      applyClothSurface(cloth, [dirt, sweat, wet, Math.max(0, garment - 1)]),
+    );
+    applySkinSurface(set.skin, wet);
     applyHairAnisotropy(set.hair);
   }
   // Superfície da partida: suor, grama e chuva em cima dos materiais já
@@ -716,10 +654,12 @@ export function playerMaterials(
   if (surface && quality !== "baixa") {
     const state = surfaceFromSteps(surface);
     applySurface(set.skin, { ...state, sweat: Math.min(1, state.sweat * 1.25) }, "skin");
-    applySurface(set.jersey, state);
-    applySurface(set.jerseyPlain, state);
-    applySurface(set.shorts, state);
-    applySurface(set.socks, { ...state, dirt: state.dirt * 1.4 });
+    // In Alta the mud lies in stains of its own: the cloth takes only a veil.
+    const veil = { ...state, dirt: state.dirt * (hi ? 0.36 : 1) };
+    applySurface(set.jersey, veil);
+    applySurface(set.jerseyPlain, veil);
+    applySurface(set.shorts, veil);
+    applySurface(set.socks, { ...veil, dirt: veil.dirt * 1.4 });
     applySurface(set.trim, state);
     applySurface(set.shin, state);
   }

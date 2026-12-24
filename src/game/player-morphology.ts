@@ -1,4 +1,4 @@
-import { makeLookRng } from "./player-model";
+import { makeLookRng, shade } from "./player-model";
 
 export interface FaceMorphology {
   jaw: number;
@@ -67,6 +67,9 @@ export function clothAlbedo(color: string): string {
     )
     .join("")}`;
 }
+
+/** A neon upper is bright, not a lamp: at full pigment it lost all its shape. */
+export const bootAlbedo = (color: string): string => shade(color, -0.24);
 
 /** What covers an arm below the short sleeve: a long sleeve, a thermal layer or
  * nothing. The distant athlete painted only long forearms and forgot the

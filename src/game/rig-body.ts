@@ -710,7 +710,9 @@ export function* rigBodySteps(ctx: RigBodyContext): BuildSteps<RigBody> {
   // generated outfit asks for it.  It reuses the former skin owner, so the
   // thermal shirt is visible below a short sleeve without adding rig groups.
   const shortSleeveBase =
-    look.sleeves === "short" && look.undershirt ? undershirtMaterial(look.undershirtColor) : skin;
+    look.sleeves === "short" && look.undershirt
+      ? undershirtMaterial(look.undershirtColor, hi)
+      : skin;
 
   for (const side of SIDES) {
     const isLeft = side === 1;

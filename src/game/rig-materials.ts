@@ -14,6 +14,7 @@
 import * as THREE from "three";
 import { beardFiberColor, beardFiberMask, hairStrandNormal, irisColor } from "./textures/fabric";
 import { clothAlbedo, skinAlbedo } from "./player-morphology";
+import { applyClothSurface } from "./body-surface";
 
 const MAX_ENTRIES = 64;
 const cache = new Map<string, THREE.Material>();
@@ -198,11 +199,17 @@ export function skinDetailMaterial(skin: string): THREE.Material {
 }
 
 /** Segunda campa por baixo da camisa. */
-export function undershirtMaterial(color: string): THREE.Material {
-  return sharedDetailMaterial(
-    `undershirt:${color}`,
-    () => new THREE.MeshStandardMaterial({ color: clothAlbedo(color), roughness: 0.85 }),
-  );
+export function undershirtMaterial(color: string, hi: boolean): THREE.Material {
+  return sharedDetailMaterial(`undershirt:${hi}:${color}`, () => {
+    // The arm's own muscle shading and a few creases: flat white was porcelain.
+    const material = new THREE.MeshStandardMaterial({
+      color: clothAlbedo(color),
+      roughness: 0.85,
+      vertexColors: true,
+    });
+    if (hi) applyClothSurface(material, [0, 0, 0, 0]);
+    return material;
+  });
 }
 
 /** Faixa de cabeça. */

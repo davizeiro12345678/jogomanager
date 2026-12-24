@@ -47,8 +47,8 @@ import { createLowPlayerGeometries } from "@/game/player-lod-geometry";
 import { applyLowKitShader, lowKitPattern } from "@/game/player-lod-kit";
 import { LowShortsAnimator } from "@/game/player-lod-shorts";
 import { LowTorsoAnimator } from "@/game/player-lod-torso";
-import { armAlbedo, clothAlbedo, skinAlbedo } from "@/game/player-morphology";
-import { applySkinSurface, coveredLimb } from "@/game/body-surface";
+import { armAlbedo, bootAlbedo, clothAlbedo, skinAlbedo } from "@/game/player-morphology";
+import { applyClothSurface, applySkinSurface, coveredLimb } from "@/game/body-surface";
 import {
   appendPlayerInstance,
   capturePlayerPalette,
@@ -284,7 +284,7 @@ export function LowPlayers({
         ? { normalMap: jerseyWeaveNormal(), normalScale: new THREE.Vector2(0.28, 0.28) }
         : {}),
     });
-    if (webgl2) applyLowKitShader(torso, 0, prints?.texture);
+    if (webgl2) applyLowKitShader(torso, 0, prints?.texture, surfaces);
     const boots = new THREE.MeshStandardMaterial({
       color: "white",
       vertexColors: true,
@@ -310,9 +310,14 @@ export function LowPlayers({
         ? { normalMap: shortsPanelNormal(), normalScale: new THREE.Vector2(0.22, 0.22) }
         : {}),
     });
-    // The same skin as the detailed athlete: a promotion changes the
+    // Socks hug the calf and sleeves are too short to hang: cloth, no creases.
+    const knit = cloth.clone();
+    // The same skin and cloth as the detailed athlete: a promotion changes the
     // sharpness of the body, never its colour.
-    if (surfaces) applySkinSurface(skin);
+    if (surfaces) {
+      applySkinSurface(skin);
+      applyClothSurface(cloth, [0, 0, 0, 1]);
+    }
     const hair = new THREE.MeshStandardMaterial({
       color: "white",
       vertexColors: true,
@@ -323,7 +328,7 @@ export function LowPlayers({
         ? { normalMap: hairStrandNormal(), normalScale: new THREE.Vector2(0.14, 0.22) }
         : {}),
     });
-    return { shadow, torso, boots, skin, cloth, hair };
+    return { shadow, torso, boots, skin, cloth, knit, hair };
   }, [shadowTexture, webgl2, simplified, surfaces, prints]);
   const kitSource = useMemo(() => new Float32Array(MAX_PLAYERS * 4), []);
   const kitAttribute = useMemo(() => {
@@ -371,7 +376,7 @@ export function LowPlayers({
       { uLowWet?: { value: number } } | undefined;
     if (uniforms?.uLowWet) uniforms.uLowWet.value = wetAmount;
     materials.torso.roughness = 0.85 - wetAmount * 0.16;
-    materials.cloth.roughness = 0.88 - wetAmount * 0.16;
+    materials.cloth.roughness = materials.knit.roughness = 0.88 - wetAmount * 0.16;
     materials.skin.roughness = 0.86 - wetAmount * 0.12;
     materials.boots.roughness = 0.38 - wetAmount * 0.12;
     materials.shadow.opacity = 0.49 - wetAmount * 0.06;
@@ -430,7 +435,7 @@ export function LowPlayers({
         set("thighs", i, skinColor);
         set("shins", i, skinColor);
         for (const sockBatch of SOCK_BATCHES) set(sockBatch, i, clothAlbedo(kit.socks));
-        set("boots", i, look.bootColor);
+        set("boots", i, bootAlbedo(look.bootColor));
       }
     });
     for (const [name, mesh] of Object.entries(refs.current)) {
@@ -1021,7 +1026,9 @@ export function LowPlayers({
                   ? materials.hair
                   : SKIN_BATCH_SET.has(name)
                     ? materials.skin
-                    : materials.cloth;
+                    : name === "hips"
+                      ? materials.cloth
+                      : materials.knit;
         const maxCount =
           name === "shadow" || !BODY_BATCH_SET.has(name) ? MAX_PLAYERS * 2 : MAX_PLAYERS;
         return (
