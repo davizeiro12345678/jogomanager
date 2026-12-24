@@ -44,6 +44,7 @@ import { shadowMapSizeFor } from "@/game/graphics/shadow-map-budget";
 import { matchLook, type Weather } from "@/game/matchday";
 import type { SimView } from "@/game/sim-contracts";
 import { useVisual } from "@/game/visual-settings";
+import { honourMaterialEnvironment } from "@/game/graphics/material-environment";
 
 export function StadiumScene({
   sim,
@@ -113,6 +114,8 @@ export function StadiumScene({
       maxAniso,
     );
   }, [gl, time, quality, budget.textureScale]);
+
+  useEffect(() => honourMaterialEnvironment(scene), [scene]);
 
   const goalPulse = useRef(0);
   const lastGoals = useRef(sim.stats.home.goals + sim.stats.away.goals);
@@ -247,6 +250,7 @@ export function StadiumScene({
         color={sunColor}
         castShadow={shadows && budget.shadows}
         shadow-mapSize={[shadowResolution, shadowResolution]}
+        shadow-intensity={lighting.shadowStrength}
         shadow-bias={-0.00014}
         shadow-normalBias={quality === "alta" ? 0.014 : 0.03}
         shadow-radius={quality === "alta" ? 2.4 : 1.2}

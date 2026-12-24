@@ -18,6 +18,7 @@ import { useQualityPressure } from "@/components/game/runtime-budget-context";
 import { isCoarsePointer } from "@/game/device";
 import { postPreset } from "./presets";
 import type { PostMoment, PostQuality, PostTime } from "./presets";
+import { FilmCurve } from "./FilmCurve";
 import { GradeLut } from "./GradeLut";
 import type { GradeMoment, GradeTime, GradeWeather } from "@/game/graphics/grade";
 import { HdrSanitize } from "@/components/game/postfx/HdrSanitize";
@@ -107,6 +108,7 @@ export function PostFX({
         ) : (
           <BrightnessContrast brightness={p.brightness + 0.012} contrast={p.contrast * 1.2} />
         )}
+        <FilmCurve />
         {grading ? (
           <GradeLut time={grading.time} weather={grading.weather} moment={grading.moment} />
         ) : (
@@ -184,13 +186,13 @@ export function PostFX({
           <></>
         )}
         {/* Uma LUT 3D substitui brilho/contraste/saturação/temperatura de uma vez */}
+        <FilmCurve />
         {grading ? (
           <GradeLut time={grading.time} weather={grading.weather} moment={grading.moment} />
         ) : (
           <></>
         )}
         <Vignette offset={cinema ? 0.15 : 0.26} darkness={p.vignette} />
-        {/* O renderer já aplica ACES; uma segunda curva aqui esmagava médios e realces. */}
         {antialias ? <SMAA /> : <></>}
       </EffectComposer>
     </>
