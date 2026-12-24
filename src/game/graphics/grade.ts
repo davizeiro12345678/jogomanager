@@ -8,8 +8,9 @@
 //  ~55 KB de dados e zero shader novo; o passe `LUT3DEffect` já vem com a
 //  biblioteca de pós-processamento.
 //
-//  A curva é montada em cima do ACES que o renderer já aplica: ela só "pinta"
-//  a imagem final (temperatura, contraste, matiz de sombra), nunca reexpõe.
+//  A curva é montada em cima do ACES do passe FilmCurve: ela só "pinta" a
+//  imagem final (temperatura, contraste, matiz de sombra), nunca reexpõe. O ACES
+//  já dá contraste e cor; somar muito aqui fecha a sombra e deixa a torcida neon.
 // ============================================================================
 
 import * as THREE from "three";
@@ -47,8 +48,8 @@ const NEUTRAL: [number, number, number] = [1, 1, 1];
 const BY_TIME: Record<GradeTime, GradeRecipe> = {
   dia: {
     exposure: 1.0,
-    contrast: 1.14,
-    saturation: 1.1,
+    contrast: 1.06,
+    saturation: 0.98,
     shadowTint: [0.94, 0.98, 1.07],
     highlightTint: [1.04, 1.01, 0.96],
     temperature: -0.04,
@@ -57,20 +58,20 @@ const BY_TIME: Record<GradeTime, GradeRecipe> = {
   },
   entardecer: {
     exposure: 1.03,
-    contrast: 1.14,
-    saturation: 1.09,
+    contrast: 1.07,
+    saturation: 0.98,
     // Amber belongs to lit surfaces; a strong global temperature also dyed the
     // shaded turf and stands brown, so most of the warmth lives in highlights.
     shadowTint: [0.87, 0.95, 1.17],
     highlightTint: [1.13, 1.02, 0.86],
-    temperature: 0.085,
+    temperature: 0.02,
     tint: -0.004,
     lift: 0.004,
   },
   noite: {
     exposure: 1.07,
-    contrast: 1.24,
-    saturation: 1.16,
+    contrast: 1.16,
+    saturation: 1.06,
     shadowTint: [0.85, 0.92, 1.21],
     highlightTint: [1.09, 1.04, 0.94],
     temperature: 0.06,
