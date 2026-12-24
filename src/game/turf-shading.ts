@@ -128,6 +128,13 @@ vec2 turfMowing(vec2 xz, vec2 footprint, float ragged) {
 const mat2 TURF_CLUMP_TURN = mat2(0.6, 0.8, -0.8, 0.6);
 vec2 turfClump(vec2 xz) { return TURF_CLUMP_TURN * xz * 0.137 + 0.31; }
 float turfPatch; float turfFleck; vec2 turfLay; float turfTraffic; float turfPool;
+// Share of the sun that the stands take away. It never enters the shadow map,
+// so it is the same on every tier, and nothing lit by the sun may ignore it.
+float turfShade(vec2 xz) {
+  // The sun is half a degree wide: thirty metres of throw blur the edge little.
+  vec2 roof = smoothstep(-0.6, 0.6, xz * pitchShade.zw - pitchShade.xy);
+  return max(roof.x, roof.y) * pitchShadeStrength;
+}
 vec3 turfColour(vec2 xz, vec2 footprint, float ragged) {
   // The eighth mip keeps the club's authored green and drops its painted bands.
   vec3 sward = textureLod(turfAlbedo, vec2(0.5 + xz.x / (pitchHalf.x * 2.0),
@@ -163,17 +170,17 @@ vec3 turfColour(vec2 xz, vec2 footprint, float ragged) {
   // away from the lens and from the lamps look bright; the others show the
   // shaded gaps between them. Nothing else tells two stripes apart.
   float sheen = -dot(turfLay, view * grazing + pitchKeyDirection.xz * 0.7) * mix(1.0, 0.7, pitchWet);
-  vec3 colour = sward * vec3(1.12, 0.98, 0.60) * (1.0 + sheen * 0.165 + turfFleck * 0.04);
+  vec3 colour = sward * vec3(1.06, 0.98, 0.60) * (1.0 + sheen * 0.135 + turfFleck * 0.04);
   colour *= 1.0 + vec3(0.035, 0.0, 0.04) * sheen;
   // Damp ground grows a deeper, bluer green; dry ground pales to straw.
   colour *= 1.0 - vec3(0.13, 0.075, 0.03) * damp;
   // Warm tips glow towards low sunlight.
-  float scatter = clamp(-dot(view, pitchKeyDirection.xz), 0.0, 1.0);
+  float scatter = clamp(-dot(view, pitchKeyDirection.xz), 0.0, 1.0) * (1.0 - turfShade(xz));
   colour *= mix(vec3(1.0), vec3(1.34, 1.20, 0.78),
     grazing * grazing * (0.12 + 0.88 * scatter) * mix(0.6, 0.18, pitchWet));
   // Ryegrass is far less saturated than mower dye.
   colour = mix(vec3(dot(colour, vec3(0.2126, 0.7152, 0.0722))) * vec3(1.08, 1.02, 0.74), colour, 0.78);
-  colour *= mix(vec3(1.0), vec3(0.74, 0.83, 0.82), pitchWet);
+  colour *= mix(vec3(1.0), vec3(0.66, 0.76, 0.74), pitchWet);
   return colour * mix(vec3(1.0), vec3(1.22, 0.97, 0.80), turfTraffic * 0.55);
 }
 // Share of the ground under snow, after turfColour. edge = pitchLineEdge here,
@@ -215,7 +222,7 @@ vec3 turfLamps(vec2 xz, vec3 n, float still) {
     float mirror = 0.02 + 0.98 * slant2 * slant2 * slant;
     glare += a2 / (d * d) * nl * mirror / max(masked, 0.001) * 5000.0 / (reach + 1000.0);
   }
-  return vec3(0.88, 0.95, 1.0) * min(glare * 0.08, 1.5) * smoothstep(0.32, 0.82, pitchWet) * pitchFloodlight;
+  return vec3(0.88, 0.95, 1.0) * min(glare * mix(0.03, 0.08, still), 1.5) * smoothstep(0.32, 0.82, pitchWet) * pitchFloodlight;
 }
 // Raindrops on standing water: tilt of the rings that spread in each cell.
 vec2 turfRipples(vec2 p) {
@@ -232,14 +239,9 @@ vec2 turfRipples(vec2 p) {
   }
   return tilt;
 }
-// Stand shade, stadium bowl and floodlight pool. The stands never enter the
-// shadow map, so their shade is the same on every tier that has this surface.
+// Stand shade, stadium bowl and floodlight pool.
 vec3 turfLightField(vec2 xz) {
-  // The sun is half a degree wide: thirty metres of throw blur the edge little.
-  float roofX = smoothstep(-0.6, 0.6, xz.x * pitchShade.z - pitchShade.x);
-  float roofZ = smoothstep(-0.6, 0.6, xz.y * pitchShade.w - pitchShade.y);
-  vec3 light = mix(vec3(1.0), vec3(0.46, 0.56, 0.67),
-    max(roofX, roofZ) * pitchShadeStrength);
+  vec3 light = mix(vec3(1.0), vec3(0.46, 0.56, 0.67), turfShade(xz));
   vec2 bowl = smoothstep(pitchHalf - 6.0, pitchHalf, abs(xz));
   light *= 1.0 - max(bowl.x, bowl.y) * 0.14;
   float pool = 1.0 - smoothstep(0.58, 1.16,
@@ -275,4 +277,4 @@ export const SNOW_GLSL = "vec3(0.42, 0.485, 0.56)";
  * and dyed the darker stripes orange at sunset. Water brings it back.
  */
 export const TURF_SPECULAR_GLSL = /* glsl */ `#include <lights_physical_fragment>
-  material.specularF90 = mix(0.25, 0.6, pitchWet);`;
+  material.specularF90 = mix(0.25, 0.42, pitchWet);`;

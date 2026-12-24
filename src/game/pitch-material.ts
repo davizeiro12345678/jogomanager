@@ -135,7 +135,7 @@ export function createPitchSurfaceMaterial(options: PitchSurfaceOptions) {
   const uniforms = pitchUniforms(options, wet, material.color);
   material.userData["pitchUniforms"] = uniforms;
   material.customProgramCacheKey = () =>
-    `match-pitch-layers-v26:${Boolean(options.snow)}:${options.mergeLayers !== false}:${Boolean(wear)}:${Boolean(markings)}:${Boolean(options.microRoughness)}:${Boolean(broadcast)}:${Boolean(broadcast?.lines)}`;
+    `match-pitch-layers-v28:${Boolean(options.snow)}:${options.mergeLayers !== false}:${Boolean(wear)}:${Boolean(markings)}:${Boolean(options.microRoughness)}:${Boolean(broadcast)}:${Boolean(broadcast?.lines)}`;
   if (options.mergeLayers === false) return material;
   if (broadcast)
     material.onBeforeCompile = (shader) => {
@@ -313,7 +313,7 @@ function compileBroadcastSurface(shader: PitchShader, { snow, wear, lines }: Sur
           (leaf.g - 0.45) * 0.5 + clumpTone * 0.42, snowSoft);
         float snowRim = 4.0 * snowCover * (1.0 - snowCover);
         diffuseColor.rgb = mix(diffuseColor.rgb * (1.0 - snowRim * 0.35),
-          ${SNOW_GLSL} * (0.96 + clumpTone * 0.12 + turfPatch * 0.05 + turfFleck * 0.04) * (1.0 - snowRim * 0.14),
+          ${SNOW_GLSL} * (1.0 - pitchFloodlight * 0.3) * (0.96 + clumpTone * 0.12 + turfPatch * 0.05 + turfFleck * 0.04) * (1.0 - snowRim * 0.14),
           snowCover * 0.94);
         `
             : ""
@@ -354,7 +354,7 @@ function compileBroadcastSurface(shader: PitchShader, { snow, wear, lines }: Sur
       `${TURF_SPECULAR_GLSL}
           #ifdef USE_CLEARCOAT
           // A thin even film over the leaves, a mirror where water stands.
-          material.clearcoat = mix(material.clearcoat * 0.4, 1.0, turfPool)${lines ? " * (1.0 - pitchPaintCoverage * 0.45)" : ""};
+          material.clearcoat = mix(material.clearcoat * 0.25, 1.0, turfPool)${lines ? " * (1.0 - pitchPaintCoverage * 0.45)" : ""};
           material.clearcoatRoughness = mix(0.5, 0.18, turfPool);
           clearcoatNormal = normalize(mix(clearcoatNormal, normal, turfPool));
           #endif`,
@@ -363,9 +363,10 @@ function compileBroadcastSurface(shader: PitchShader, { snow, wear, lines }: Sur
       "#include <lights_fragment_begin>",
       `${softenShadowFrustum(THREE.ShaderChunk.lights_fragment_begin)}
           #ifdef USE_CLEARCOAT
-          // A low sun in a puddle would burn out and swallow the white ball.
-          clearcoatSpecularDirect /= 1.0 + 2.0 * max(clearcoatSpecularDirect.r,
-            max(clearcoatSpecularDirect.g, clearcoatSpecularDirect.b));
+          // A low sun in a puddle would burn out and swallow the white ball. In
+          // the shade of the stands there is no sun to mirror.
+          clearcoatSpecularDirect *= (1.0 - turfShade(groundXZ)) / (1.0 + 2.0 * max(clearcoatSpecularDirect.r,
+            max(clearcoatSpecularDirect.g, clearcoatSpecularDirect.b)));
           #endif`,
     )
     .replace(

@@ -33,7 +33,7 @@ export function broadcastFraming(bx: number, bz: number, nearGoal: number, heigh
 }
 export function turfOptics(wet: number) {
   const w = Math.max(0, Math.min(1, Number.isFinite(wet) ? wet : 0));
-  return { environment: 0.24 + w * 0.27, roughness: 0.96 - w * 0.17 };
+  return { environment: 0.24 + w * 0.12, roughness: 0.96 - w * 0.17 };
 }
 
 /** Keep recognizable home/away sections in the distant crowd atlas without

@@ -41,7 +41,7 @@ export function createSwardMaterial(pitch: PitchUniforms, snow = false) {
     envMapIntensity: turfOptics(wet).environment,
     side: THREE.DoubleSide,
   });
-  material.customProgramCacheKey = () => `match-sward-v7:${snow}`;
+  material.customProgramCacheKey = () => `match-sward-v9:${snow}`;
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, pitch, uniforms);
     shader.vertexShader = shader.vertexShader
@@ -99,7 +99,7 @@ export function createSwardMaterial(pitch: PitchUniforms, snow = false) {
 
 /** Snow buries the leaf and whitens what is left of it. */
 const SNOW = `float buried = turfSnow(root, pitchLineEdge(root.x, root.y), 0.0, 0.2);
-    ground = mix(ground, ${SNOW_GLSL}, buried * 0.86);`;
+    ground = mix(ground, ${SNOW_GLSL} * (1.0 - pitchFloodlight * 0.3), buried * 0.86);`;
 
 const SWARD_VERTEX = /* glsl */ `
   mat2 cellTurn = mat2(instanceMatrix[0].xz, instanceMatrix[2].xz);
@@ -160,7 +160,7 @@ const SWARD_VERTEX = /* glsl */ `
     leafPosition.y = max(0.0012 + 0.003 * t,
       position.y * tall - (nearBall * 0.012 + trample * 0.025) * t);
     float read = smoothstep(0.8, 4.5, leafPixels) * (1.0 - trample * 0.5);
-    float scatter = clamp(-dot(toEye.xz / eyeFlat, pitchKeyDirection.xz), 0.0, 1.0);
+    float scatter = clamp(-dot(toEye.xz / eyeFlat, pitchKeyDirection.xz), 0.0, 1.0) * (1.0 - turfShade(root));
     // As bright as the ground at the root and paler at the tip, where the light
     // of a low lamp behind the leaf also comes through it.
     vec3 tone = vec3(mix(1.02, 1.30, t) * (0.92 + 0.20 * chance));

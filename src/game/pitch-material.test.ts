@@ -281,7 +281,10 @@ it("merges the broadcast grass response and soft architectural shade only in Web
   expect(shader.fragmentShader).toContain("-dot(turfLay, view * grazing + pitchKeyDirection.xz");
   expect(shader.fragmentShader.match(/colour[^;]*turfLay/g)).toBeNull();
   expect(shader.fragmentShader).toContain("outgoingLight *= turfLightField(groundXZ)");
-  expect(shader.fragmentShader).toContain("dot(view, pitchKeyDirection.xz)");
+  // Whatever the sun lights by itself goes dark behind the stands.
+  expect(shader.fragmentShader).toMatch(
+    /dot\(view, pitchKeyDirection\.xz\)[^;]*\* \(1\.0 - turfShade\(xz\)\)/,
+  );
   expect(shader.fragmentShader).toContain("mix(0.6, 0.18, pitchWet)");
   expect(material.transparent).toBe(false);
   expect(material.depthWrite).toBe(true);
@@ -337,10 +340,12 @@ it("floods worn turf and mirrors the lamps inside the pitch program, with no wat
     }
   expect(rim(0.4, { g: 0.8 }, 0.2)).toBeLessThan(rim(0.4, { g: 0.1 }, 0.2));
   // A pool drowns the leaf relief, so its mirror must win over the thin film.
-  expect(source).toContain("mix(material.clearcoat * 0.4, 1.0, turfPool)");
+  expect(source).toContain("mix(material.clearcoat * 0.25, 1.0, turfPool)");
   expect(source).toContain("material.clearcoatRoughness = mix(0.5, 0.18, turfPool)");
   // However strong the sun, its mirror stays well below a white ball.
-  const glare = source.match(/clearcoatSpecularDirect \/= 1\.0 \+ ([\d.]+) \* max/);
+  const glare = source.match(
+    /clearcoatSpecularDirect \*= \(1\.0 - turfShade\(groundXZ\)\) \/ \(1\.0 \+ ([\d.]+) \* max/,
+  );
   expect(1 / Number(glare?.[1])).toBeLessThanOrEqual(0.5);
   expect(glare?.index).toBeGreaterThan(source.lastIndexOf("RE_Direct("));
   expect(source).toContain("outgoingLight += turfLamps(groundXZ");
