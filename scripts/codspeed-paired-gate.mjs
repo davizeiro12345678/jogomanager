@@ -42,10 +42,36 @@ function measurement(row, key) {
   return sample;
 }
 
-/** Gate real same-runner ABBA measurements, not cross-machine CodSpeed badges. */
+const SHA256 = /^[0-9a-f]{64}$/;
+
+/**
+ * How many files a suite executed when base and head ran exactly the same bytes,
+ * and 0 in every other case: a changed, added or removed file, or evidence that
+ * is missing, malformed or does not contain the suite's own entry file, which
+ * would mean that the recorder missed the modules. Zero keeps the gate blocking.
+ */
+function identicalFiles(report, suite) {
+  const base = report.code?.[suite]?.base ?? {};
+  const head = report.code?.[suite]?.head ?? {};
+  const files = Object.keys(base);
+  const identical =
+    Object.hasOwn(base, `src/game/benchmarks/${suite}.ts`) &&
+    files.length === Object.keys(head).length &&
+    files.every((file) => SHA256.test(base[file]) && head[file] === base[file]);
+  return identical ? files.length : 0;
+}
+
+/**
+ * Gate real same-runner ABBA measurements, not cross-machine CodSpeed badges.
+ *
+ * Code that is byte-identical on both sides cannot have become slower, so its
+ * findings measure the runner and are reported as warnings. Over 58 CI runs, six
+ * flagged such a benchmark, four of them for no other reason. Any difference in the recorded code keeps
+ * every limit blocking for all benchmarks of that suite.
+ */
 export function evaluatePairedReport(report) {
   assert.ok(report && typeof report === "object", "Missing paired report");
-  assert.match(report.protocol ?? "", /CodSpeed Walltime, ABBA, one runner/);
+  assert.match(report.protocol ?? "", /Standalone Walltime, ABBA, one runner/);
   assert.match(report.base ?? "", /^[0-9a-f]{40}$/);
   assert.match(report.head ?? "", /^[0-9a-f]{40}$/);
   assert.ok(report.base !== report.head, "Base and head must differ");
@@ -63,6 +89,16 @@ export function evaluatePairedReport(report) {
     assert.ok(typeof row.name === "string" && row.name.length > 0, "Missing benchmark name");
     assert.ok(!names.has(row.name), `Duplicate benchmark ${row.name}`);
     names.add(row.name);
+    const unchanged = identicalFiles(report, row.suite);
+    const reject = (finding) => {
+      if (unchanged === 0) failures.push(finding);
+      else {
+        warnings.push(
+          `${finding} — not blocking: all ${unchanged} files it executes are byte-identical ` +
+            `in base and head`,
+        );
+      }
+    };
     const baseA = measurement(row, "base-a");
     const baseB = measurement(row, "base-b");
     const headA = measurement(row, "head-a");
@@ -93,7 +129,7 @@ export function evaluatePairedReport(report) {
           `${MAX_CERTIFIABLE_NOISE_PERCENT}%; median not certifiable on this runner`,
       );
     } else if (regression > allowance && confirmedInBothRounds) {
-      failures.push(
+      reject(
         `${row.name}: median regression +${regression.toFixed(2)}% ` +
           `(${baseMedian.toFixed(6)} → ${headMedian.toFixed(6)} ms; ` +
           `noise floor ${noiseFloor.toFixed(2)}%: base ${baseSpread.toFixed(2)}%, ` +
@@ -122,7 +158,7 @@ export function evaluatePairedReport(report) {
         `${row.name}: repeated p99 spike (${spikeA.toFixed(1)}x/${spikeB.toFixed(1)}x; ` +
         `head ${headA.p99Ms.toFixed(3)}/${headB.p99Ms.toFixed(3)} ms)`;
       if (headA.samples >= MIN_P99_ROUNDS && headB.samples >= MIN_P99_ROUNDS) {
-        failures.push(message);
+        reject(message);
       } else {
         warnings.push(
           `${message}; too few samples to certify p99 (${headA.samples}/${headB.samples})`,
@@ -133,39 +169,18 @@ export function evaluatePairedReport(report) {
   return { benchmarks: names.size, failures, warnings };
 }
 
-/**
- * A benchmark result can only be attributed to the change when the change can
- * reach the code under measurement. `src/game/` is the import-graph root of all
- * 16 benchmarks, so a diff that never touches it cannot make them slower: the
- * observed difference is then a property of the runner or of the checkout
- * directory. Those runs are still reported, but as unattributed findings rather
- * than release-blocking regressions. Anything that does touch `src/game/` keeps
- * the full gate.
- */
-export function applyAttribution(result, unattributed) {
-  if (!unattributed || result.failures.length === 0) return result;
-  return {
-    benchmarks: result.benchmarks,
-    failures: [],
-    warnings: [
-      ...result.warnings,
-      ...result.failures.map(
-        (failure) =>
-          `${failure} — not attributable: this change does not touch src/game/, ` +
-          `so the benchmark cannot see it`,
-      ),
-    ],
-  };
-}
-
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   assert.ok(process.argv[2], "Usage: node codspeed-paired-gate.mjs REPORT.json");
   const report = JSON.parse(readFileSync(process.argv[2], "utf8"));
-  const unattributed = process.env.CODSPEED_UNATTRIBUTED === "1";
-  const result = applyAttribution(evaluatePairedReport(report), unattributed);
+  const result = evaluatePairedReport(report);
   console.log(`CodSpeed same-runner ABBA gate: ${result.benchmarks}/${EXPECTED_BENCHMARKS}`);
-  if (unattributed) {
-    console.log("This change does not touch src/game/; median findings are advisory only.");
+  for (const suite of new Set(report.benchmarks.map((row) => row.suite))) {
+    const unchanged = identicalFiles(report, suite);
+    console.log(
+      unchanged > 0
+        ? `${suite}: ${unchanged} files, byte-identical in base and head; findings are advisory`
+        : `${suite}: the measured code changed or was not recorded; every limit is blocking`,
+    );
   }
   for (const warning of result.warnings) console.warn(`WARNING ${warning}`);
   for (const failure of result.failures) console.error(`REGRESSION ${failure}`);

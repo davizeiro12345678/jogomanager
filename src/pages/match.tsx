@@ -1,4 +1,4 @@
-import { playGoalAnthem } from "@/game/goal-anthem";
+import "@/components/game/match-interface.css";
 
 import { Link, useNavigate } from "@tanstack/react-router";
 
@@ -51,7 +51,8 @@ import { Cutscene } from "@/components/game/Cutscene";
 
 import { useCinematicPreload } from "@/components/game/cinematic/cinematic-loading";
 
-import { ceremonyEnabled } from "@/game/ceremony-prefs";
+import { prefersReducedMotion } from "@/game/device";
+import { ceremonyMode } from "@/game/ceremony-prefs";
 import { shouldPauseMatch } from "@/game/match-visibility-pause";
 
 import { POSTMATCH_SCENE_IDS, PREMATCH_SCENE_IDS } from "@/content/cutscenes";
@@ -162,25 +163,34 @@ function buildOpponent(clubId: string): TeamSetup {
 
 export function MatchPage() {
   useCinematicPreload();
-  const { career, update } = useCareer();
+  const { career, update, isLoading } = useCareer();
   const navigate = useNavigate();
 
-  if (!career)
+  if (!career) {
+    const waiting = (
+      <main>
+        <MatchLoading />
+      </main>
+    );
+    // The empty state has its own download. Ask for it only once it is known
+    // that there is no career, never in competition with the save itself.
+    if (isLoading) return waiting;
     return (
-      <Suspense fallback={<p role="status">Carregando carreira…</p>}>
+      <Suspense fallback={waiting}>
         <NoCareer hint="Comece uma carreira para disputar os 90 minutos em 3D." />
       </Suspense>
     );
+  }
 
   const fixture = nextFixture(career);
   if (!fixture) {
     return (
-      <div className="flex min-h-dvh flex-col items-center justify-center gap-3">
-        <p>Temporada concluída.</p>
+      <main className="flex min-h-dvh flex-col items-center justify-center gap-3">
+        <h1 className="font-display text-2xl">Temporada concluída.</h1>
         <Link to="/league" className="text-primary underline">
           Ver tabela
         </Link>
-      </div>
+      </main>
     );
   }
 
@@ -280,10 +290,13 @@ function LiveMatch({
   const [postMatchStep, setPostMatchStep] = useState<number | null>(null);
   const [advancing, setAdvancing] = useState(false);
   /** sequência imersiva (vestiário → camisas → túnel → apito) antes do pontapé */
-  const [introStep, setIntroStep] = useState(() => (prematchIntroEnabled() ? 0 : -1));
+  const [opening] = useState(() => (prefersReducedMotion() ? "off" : ceremonyMode()));
+  const [introStep, setIntroStep] = useState(() =>
+    opening === "full" && prematchIntroEnabled() ? 0 : -1,
+  );
   const introActive = introStep >= 0 && introStep < PREMATCH_SCENE_IDS.length;
   /** cerimônia 3D (entorno → túnel → hino → mosaico → sorteio) após as cutscenes */
-  const [ceremony, setCeremony] = useState(() => ceremonyEnabled());
+  const [ceremony, setCeremony] = useState(() => opening !== "off");
   const ceremonyActive = ceremony && !introActive;
   const narrCursorRef = useRef(0);
   const [snap, setSnap] = useState<Snap>(() => snapshot(sim));
@@ -296,6 +309,13 @@ function LiveMatch({
     setCamera(next);
     setBroadcastPreferences({ camera: next, directorAuto: next === "director" });
   }, []);
+
+  useEffect(
+    () => () => {
+      void import("@/game/camera-interaction").then((m) => m.resetCameraInteraction());
+    },
+    [],
+  );
 
   const chooseQuality = useCallback((preference: QualityPref) => {
     qualityTouched.current = preference !== "auto";
@@ -439,7 +459,8 @@ function LiveMatch({
             ? "pressure"
             : "routine";
       if (ev === "goal" && importance !== "routine" && (e.side === "home" || e.side === "away")) {
-        playGoalAnthem((e.side === "home" ? sim.home : sim.away).clubId);
+        const clubId = (e.side === "home" ? sim.home : sim.away).clubId;
+        void import("@/game/goal-anthem").then((m) => m.playGoalAnthem(clubId));
       }
       n.speak(ev, team, {
         minute: e.minute,
@@ -530,9 +551,19 @@ function LiveMatch({
     controllerRef.current?.skip();
   }, []);
 
+  const halfHeldRef = useRef(halfHeld);
+  useEffect(() => {
+    halfHeldRef.current = halfHeld;
+  }, [halfHeld]);
+
+  const postMatchActiveRef = useRef(done || postMatchStep !== null);
+  postMatchActiveRef.current = done || postMatchStep !== null;
   // Atalhos de teclado
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
+      if (introActive || ceremonyActive || e.defaultPrevented) return;
+      if (postMatchActiveRef.current) return;
+      if (halfHeldRef.current) return;
       if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
       if (
         e.target instanceof HTMLElement &&
@@ -555,7 +586,7 @@ function LiveMatch({
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [camera, chooseCamera, skip]);
+  }, [camera, chooseCamera, skip, introActive, ceremonyActive]);
 
   function finish() {
     const perf = sim
@@ -573,28 +604,37 @@ function LiveMatch({
         injuryWeeks: r.injuryWeeks,
       }));
     setAdvancing(true);
-    void advanceRoundAsync(career, { hg: snap.hg, ag: snap.ag }, perf).then((next) => {
-      const before = new Set(career.achievements ?? []);
-      const unlocked = (next.achievements ?? []).filter((id) => !before.has(id));
-      if (unlocked.length > 0) {
-        void import("@/game/achievements")
-          .then(({ achievementById }) => {
-            for (const id of unlocked) {
-              const achievement = achievementById(id);
-              if (achievement) toast.success(`Conquista desbloqueada: ${achievement.title}`);
-            }
-          })
-          .catch((error: unknown) =>
-            reportSilent("match.achievement-notice", error, {
-              classification: "degradation",
-              feature: "achievements",
-            }),
-          );
-      }
-      update(next);
-      setAdvancing(false);
-      navigate({ to: "/club" });
-    });
+    void advanceRoundAsync(career, { hg: snap.hg, ag: snap.ag }, perf)
+      .then((next) => {
+        const before = new Set(career.achievements ?? []);
+        const unlocked = (next.achievements ?? []).filter((id) => !before.has(id));
+        if (unlocked.length > 0) {
+          void import("@/game/achievements")
+            .then(({ achievementById }) => {
+              for (const id of unlocked) {
+                const achievement = achievementById(id);
+                if (achievement) toast.success(`Conquista desbloqueada: ${achievement.title}`);
+              }
+            })
+            .catch((error: unknown) =>
+              reportSilent("match.achievement-notice", error, {
+                classification: "degradation",
+                feature: "achievements",
+              }),
+            );
+        }
+        update(next);
+        navigate({ to: "/club" });
+      })
+      .catch((error: unknown) => {
+        toast.error("Não foi possível concluir a rodada. Tente novamente.");
+        reportSilent("match.advance", error, {
+          classification: "degradation",
+          feature: "match-report",
+          phase: "advance",
+        });
+      })
+      .finally(() => setAdvancing(false));
   }
 
   function setMentality(v: number) {
@@ -631,7 +671,7 @@ function LiveMatch({
 
   if (lineupError)
     return (
-      <div className="flex min-h-dvh flex-col items-center justify-center gap-4 p-6 text-center">
+      <main className="flex min-h-dvh flex-col items-center justify-center gap-4 p-6 text-center">
         <h1 className="font-display text-2xl">Partida bloqueada</h1>
         <p role="alert" className="max-w-lg text-muted-foreground">
           {lineupError}
@@ -639,11 +679,11 @@ function LiveMatch({
         <Link to="/squad" className="text-primary underline">
           Corrigir escalação
         </Link>
-      </div>
+      </main>
     );
 
   return (
-    <div className="match-interface relative h-[100dvh] w-full overflow-hidden bg-[#070b12]">
+    <main className="match-interface relative h-[100dvh] w-full overflow-hidden bg-[#070b12]">
       {introActive || ceremonyActive ? (
         <div className="absolute inset-0 bg-[#070b12]" aria-hidden="true" />
       ) : (
@@ -652,21 +692,25 @@ function LiveMatch({
           mode={camera}
           quality={quality}
           supporters={supporters}
+          venueCapacity={isHome ? career.capacity : undefined}
           paused={!measurementActive}
+          showStartupOverlay
           measurementKey={measurementContextKey}
           onRenderedFrame={measurementActive ? onRenderedMatchFrame : undefined}
         />
       )}
-      <div className="match-fps pointer-events-none absolute right-3 top-3 z-20">
-        <FpsPanel
-          quality={quality}
-          source="rendered"
-          active={measurementActive}
-          phase={measurementPhase}
-          measurementKey={measurementContextKey}
-          detail={{ [t("match.camera")]: camera, [t("match.speed")]: speed }}
-        />
-      </div>
+      {visual.showFps ? (
+        <div className="match-fps pointer-events-none absolute right-3 top-3 z-20">
+          <FpsPanel
+            quality={quality}
+            source="rendered"
+            active={measurementActive}
+            phase={measurementPhase}
+            measurementKey={measurementContextKey}
+            detail={{ [t("match.camera")]: camera, [t("match.speed")]: speed }}
+          />
+        </div>
+      ) : null}
 
       {narrating && caption ? (
         <div
@@ -704,7 +748,7 @@ function LiveMatch({
             trophies={career.trophies.length}
             narrate
             cinematic
-            onDone={() => setIntroStep((s) => s + 1)}
+            onDone={() => setIntroStep((s) => (s === introStep ? s + 1 : s))}
             sequenceActions={
               <>
                 <button
@@ -740,6 +784,7 @@ function LiveMatch({
       {ceremonyActive ? (
         <Suspense fallback={<MatchLoading />}>
           <PrematchCeremony
+            short={opening === "short"}
             home={setups.home}
             away={setups.away}
             onDone={() => {
@@ -764,7 +809,7 @@ function LiveMatch({
           fallback={
             <p
               role="status"
-              className="absolute right-3 top-24 z-30 bg-card p-3 text-sm text-foreground"
+              className="absolute right-3 top-[6.75rem] z-30 rounded-xl border border-white/15 bg-card/95 p-3 text-sm text-foreground shadow-xl backdrop-blur-xl"
             >
               Carregando estatísticas…
             </p>
@@ -812,6 +857,7 @@ function LiveMatch({
           deviceQuality={quality}
           onCameraChange={chooseCamera}
           onQualityPreferenceChange={chooseQuality}
+          sim={sim}
           className="match-camera-control"
         />
         <div className="match-transport-secondary">
@@ -921,7 +967,7 @@ function LiveMatch({
               onClick={() => setSpeed(s)}
               aria-label={`Velocidade ${s}x`}
               aria-pressed={speed === s}
-              className={`w-9 rounded-lg py-1.5 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+              className={`min-w-11 rounded-lg py-1.5 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
                 speed === s
                   ? "bg-white/25 text-white"
                   : "bg-white/10 text-white/70 hover:bg-white/20"
@@ -934,14 +980,15 @@ function LiveMatch({
           <button
             onClick={() => setNarrating((v) => !v)}
             aria-label={t(narrating ? "narration.off" : "narration.on")}
-            className={`grid w-9 place-items-center rounded-lg py-1.5 ${narrating ? "bg-primary/30 text-primary" : "bg-white/10 text-white/60"}`}
+            aria-pressed={narrating}
+            className={`grid min-w-11 place-items-center rounded-lg py-1.5 ${narrating ? "bg-primary/30 text-primary" : "bg-white/10 text-white/60"}`}
           >
             {narrating ? <Volume2 size={13} /> : <VolumeX size={13} />}
           </button>
           <button
             onClick={skip}
             aria-label="Pular partida"
-            className="grid w-9 place-items-center rounded-lg bg-white/10 py-1.5 text-white/80"
+            className="grid min-w-11 place-items-center rounded-lg bg-white/10 py-1.5 text-white/80"
           >
             <FastForward size={14} />
           </button>
@@ -986,7 +1033,7 @@ function LiveMatch({
             <MessageCircle size={16} /> Chat
           </button>
         </div>
-        <p className="hidden text-[10px] leading-relaxed text-white/40 md:block">
+        <p className="hidden text-[11px] leading-relaxed text-white/40 md:block">
           Espaço pausa · 1–4 velocidade · C câmera · E estatísticas · S pular
         </p>
       </section>
@@ -1019,7 +1066,7 @@ function LiveMatch({
           className="absolute inset-0 z-30 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
         >
           <div className="w-full max-w-md rounded-2xl border border-white/10 bg-[#0c1322] p-5 shadow-2xl">
-            <p className="font-display text-[10px] uppercase tracking-[0.25em] text-amber-300/80">
+            <p className="font-display text-[11px] uppercase tracking-[0.25em] text-amber-300/80">
               Intervalo · vestiário
             </p>
             <h2 className="mt-1 font-display text-xl text-white">
@@ -1091,6 +1138,6 @@ function LiveMatch({
           />
         </Suspense>
       ) : null}
-    </div>
+    </main>
   );
 }

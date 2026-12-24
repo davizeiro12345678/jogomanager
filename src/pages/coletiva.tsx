@@ -214,7 +214,7 @@ function buildDeck(career: CareerState, journos: [string, string, string]): Pres
 type Career = NonNullable<ReturnType<typeof useCareer>["career"]>;
 
 export function PressPage() {
-  const { career, update } = useCareer();
+  const { career, update, isLoading } = useCareer();
   const [step, setStep] = useState(0);
   const [picked, setPicked] = useState<number | null>(null);
   const [totals, setTotals] = useState({ morale: 0, approval: 0, fanApproval: 0, pressure: 0 });
@@ -231,7 +231,7 @@ export function PressPage() {
     return buildDeck(career, [cast.press.name, extra[0]!, extra[1]!]);
   }, [career, cast]);
 
-  if (!career) return <NoCareer />;
+  if (!career) return <NoCareer loading={isLoading} />;
   const alreadyInterviewed =
     career.pressRound === career.round ||
     worldFor(career).interviewedAt === `${career.clubId}:${career.season}:${career.round}`;
@@ -285,14 +285,15 @@ export function PressPage() {
         : dominant === "Confiante"
           ? "Treinador banca o time antes do jogo"
           : "Treinador prega cautela antes do jogo";
-    update(
+    // A refused save keeps the last question open, so the answer can be sent again.
+    const accepted = update(
       recordLegacyInterview(
         applyChoiceEffect(career, { ...totals, headline }),
         dominant === "Provocador" ? "provoke" : dominant === "Confiante" ? "protect" : "diplomatic",
         headline,
       ),
     );
-    setDone(true);
+    if (accepted) setDone(true);
   }
 
   if (done || !q) {
@@ -408,7 +409,7 @@ function Delta({
     <div
       className={`rounded-xl border p-3 ${good ? "border-primary/40 bg-primary/10" : bad ? "border-destructive/40 bg-destructive/10" : "border-border/40"}`}
     >
-      <p className="text-[10px] uppercase tracking-widest text-muted-foreground">{label}</p>
+      <p className="text-[11px] uppercase tracking-widest text-muted-foreground">{label}</p>
       <p className="font-display text-xl">{value > 0 ? `+${value}` : value}</p>
     </div>
   );

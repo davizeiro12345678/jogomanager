@@ -42,7 +42,7 @@ const BLOCKS: { title: string; body: string }[] = [
 
 export function TermosPage() {
   return (
-    <div className="pitch-bg min-h-dvh px-4 py-10">
+    <main className="pitch-bg min-h-dvh px-4 py-10">
       <div className="mx-auto max-w-3xl">
         <Link to="/" className="text-xs uppercase tracking-widest text-primary">
           ← Início
@@ -67,6 +67,6 @@ export function TermosPage() {
         <PublicLinks exclude={PATH} />
         <SiteFooter path={PATH} />
       </div>
-    </div>
+    </main>
   );
 }

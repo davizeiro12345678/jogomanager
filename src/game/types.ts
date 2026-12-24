@@ -593,4 +593,6 @@ export interface MatchEventLog {
     | "shootout";
   side: "home" | "away" | "neutral";
   text: string;
+  /** Where the ball met the frame, on "post" events from contact revision 10. */
+  contact?: { part: "post" | "bar"; z: number; height: number };
 }

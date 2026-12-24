@@ -14,6 +14,10 @@ import { staffBill } from "@/game/events";
 
 import { useCareer } from "@/hooks/useCareer";
 
+import { panelMessages } from "@/i18n/panel-messages";
+
+import { useT } from "@/i18n/provider";
+
 import type { Staff } from "@/game/types";
 
 const STAFF_LABEL: Record<keyof Staff, string> = {
@@ -24,8 +28,10 @@ const STAFF_LABEL: Record<keyof Staff, string> = {
 };
 
 export function BoardPage() {
-  const { career, update } = useCareer();
-  if (!career) return <NoCareer />;
+  const { lang } = useT();
+  const text = panelMessages(lang);
+  const { career, update, isLoading } = useCareer();
+  if (!career) return <NoCareer loading={isLoading} />;
 
   const club = CLUBS[career.clubId]!;
   const risk = career.pressure >= 80 ? "alto" : career.pressure >= 50 ? "médio" : "baixo";
@@ -91,7 +97,7 @@ export function BoardPage() {
                   onClick={() => update(upgradeStaff(career, role))}
                   className="ml-auto rounded-md bg-secondary px-3 py-1.5 text-xs uppercase tracking-wider disabled:opacity-40"
                 >
-                  Melhorar (€{((career.staff[role] + 1) * 1.2).toFixed(1)}M)
+                  {text.improve} ({formatMoney((career.staff[role] + 1) * 1.2, 1, lang)})
                 </button>
               </li>
             ))}
@@ -126,7 +132,7 @@ export function BoardPage() {
                     </div>
                     <button
                       onClick={() => update(takeJob(career, j.id))}
-                      className="ml-auto rounded-md bg-primary px-3 py-1.5 text-xs uppercase tracking-wider text-primary-foreground"
+                      className="ml-auto shrink-0 whitespace-nowrap rounded-md bg-primary px-3 py-1.5 text-xs uppercase tracking-wider text-primary-foreground"
                     >
                       Assinar
                     </button>

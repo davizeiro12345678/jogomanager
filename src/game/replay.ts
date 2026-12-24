@@ -215,7 +215,7 @@ export class ReplaySim implements SimView {
 
   seek(t: number) {
     this.time = Math.max(0, Math.min(this.duration, t));
-    this.finished = false;
+    this.finished = this.duration > 0 && this.time >= this.duration;
     this.i = 0;
     this.sync();
   }

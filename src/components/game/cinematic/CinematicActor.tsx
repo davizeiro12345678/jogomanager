@@ -30,7 +30,7 @@ import {
 } from "@/game/player-materials";
 import { requestKtx2 } from "@/game/textures/ktx2";
 import { buildRigSkin } from "@/game/rig-skin";
-import { updateRigCorrectives } from "@/game/rig-correctives";
+import { RELAXED_PRONATION, updateRigCorrectives } from "@/game/rig-correctives";
 import { AthleteCloth } from "@/game/athlete-cloth";
 import { shoulderPose } from "@/game/athlete-posture";
 import { applyHandPose } from "@/game/player-hands";
@@ -314,9 +314,12 @@ export function CinematicActor({
           : 0;
       // Palms rotate toward the listener during a question/explanation, then
       // settle. The existing forearm twist distributes that rotation.
+      // An idle hand hangs with the palm on the thigh, as it does on the pitch.
+      const relaxed =
+        exercise || holdingTrophy || (clipboard && left) ? 0 : (1 - openness) * (1 - cross);
       b[`hand${s}`].rotation.set(
         -openness * 0.12,
-        (left ? 1 : -1) * openness * 0.48,
+        (left ? 1 : -1) * (openness * 0.48 - relaxed * RELAXED_PRONATION),
         (left ? 1 : -1) * openness * 0.075,
       );
       b[`leg${s}`].rotation.set(

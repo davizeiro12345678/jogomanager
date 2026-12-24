@@ -1,0 +1,1202 @@
+{
+  "capturedAt": "2026-12-16T19:00:26.921Z",
+  "results": [
+    {
+      "id": "rules2-day-broadcast",
+      "label": "Alta · Transmissão · Dia Seco (rules2)",
+      "shotFile": "rules2-day-broadcast.jpg",
+      "canvasWidth": 1280,
+      "canvasHeight": 720,
+      "gpuRenderer": "ANGLE (NVIDIA, Vulkan 1.4.357 (NVIDIA NVIDIA GeForce RTX 4060 Laptop GPU (0x000028A0)), NVIDIA)",
+      "rendererClass": "hardware",
+      "elapsed": 20.615099999964237,
+      "frames": 1665,
+      "fps": 106.62755922176697,
+      "meanMs": 9.378438438416959,
+      "p50": 8.899999976158142,
+      "p95": 12.5,
+      "p99": 15.5,
+      "onePercentLow": 30.115146147032775,
+      "draws": 161.409009009009,
+      "maxDraws": 171,
+      "triangles": 285594.45405405405,
+      "geometries": 368,
+      "textures": 141,
+      "programs": 155,
+      "materials": 140,
+      "firstFrameMs": 1518.5,
+      "longTasks": 8,
+      "censusTotal": {
+        "meshes": 154,
+        "draws": 154,
+        "triangles": 301202,
+        "shadowCasters": 6,
+        "geometryBytes": 12538334,
+        "textureBytes": 27088901
+      },
+      "censusBuckets": {
+        "player": {
+          "meshes": 34,
+          "draws": 34,
+          "triangles": 104088,
+          "shadowCasters": 0,
+          "geometryBytes": 5859496,
+          "textureBytes": 5882258
+        },
+        "playerLow": {
+          "meshes": 18,
+          "draws": 18,
+          "triangles": 30172,
+          "shadowCasters": 0,
+          "geometryBytes": 127312,
+          "textureBytes": 0
+        },
+        "crowd": {
+          "meshes": 3,
+          "draws": 3,
+          "triangles": 77692,
+          "shadowCasters": 0,
+          "geometryBytes": 273806,
+          "textureBytes": 174763
+        },
+        "grass": {
+          "meshes": 1,
+          "draws": 1,
+          "triangles": 256,
+          "shadowCasters": 0,
+          "geometryBytes": 652,
+          "textureBytes": 21846
+        },
+        "props": {
+          "meshes": 41,
+          "draws": 41,
+          "triangles": 24466,
+          "shadowCasters": 4,
+          "geometryBytes": 3542096,
+          "textureBytes": 2643291
+        },
+        "static": {
+          "meshes": 11,
+          "draws": 11,
+          "triangles": 10814,
+          "shadowCasters": 0,
+          "geometryBytes": 273476,
+          "textureBytes": 1398130
+        },
+        "goal": {
+          "meshes": 6,
+          "draws": 6,
+          "triangles": 7824,
+          "shadowCasters": 2,
+          "geometryBytes": 255808,
+          "textureBytes": 699104
+        },
+        "ball": {
+          "meshes": 2,
+          "draws": 2,
+          "triangles": 1080,
+          "shadowCasters": 0,
+          "geometryBytes": 26544,
+          "textureBytes": 1065072
+        },
+        "sky": {
+          "meshes": 1,
+          "draws": 1,
+          "triangles": 960,
+          "shadowCasters": 0,
+          "geometryBytes": 23712,
+          "textureBytes": 2796203
+        },
+        "other": {
+          "meshes": 37,
+          "draws": 37,
+          "triangles": 43850,
+          "shadowCasters": 0,
+          "geometryBytes": 2155432,
+          "textureBytes": 12408234
+        }
+      },
+      "budgetUse": 0.5923076923076923,
+      "fitsBudget": true,
+      "staticBatches": [
+        {
+          "eligible": 8,
+          "merged": 8,
+          "draws": 2,
+          "visibleSources": 0,
+          "detachedSources": 0
+        },
+        {
+          "eligible": 8,
+          "merged": 8,
+          "draws": 2,
+          "visibleSources": 0,
+          "detachedSources": 0
+        },
+        {
+          "eligible": 56,
+          "merged": 56,
+          "draws": 3,
+          "visibleSources": 0,
+          "detachedSources": 0
+        },
+        {
+          "eligible": 19,
+          "merged": 18,
+          "draws": 4,
+          "visibleSources": 0,
+          "detachedSources": 0
+        },
+        {
+          "eligible": 154,
+          "merged": 149,
+          "draws": 15,
+          "visibleSources": 0,
+          "detachedSources": 0
+        },
+        {
+          "eligible": 8,
+          "merged": 6,
+          "draws": 1,
+          "visibleSources": 0,
+          "detachedSources": 0
+        }
+      ],
+      "pageErrors": [],
+      "consoleErrors": [],
+      "failedRequests": [],
+      "canvasBox": {
+        "x": 0,
+        "y": 80,
+        "width": 1280,
+        "height": 720
+      }
+    },
+    {
+      "id": "baseline-tactical",
+      "label": "Alta · Tática · Dia Seco (baseline)",
+      "shotFile": "baseline-tactical.jpg",
+      "canvasWidth": 1280,
+      "canvasHeight": 720,
+      "gpuRenderer": "ANGLE (NVIDIA, Vulkan 1.4.357 (NVIDIA NVIDIA GeForce RTX 4060 Laptop GPU (0x000028A0)), NVIDIA)",
+      "rendererClass": "hardware",
+      "elapsed": 20.086,
+      "frames": 2087,
+      "fps": 138.34018295108046,
+      "meanMs": 7.2285577383804505,
+      "p50": 7,
+      "p95": 10.100000023841858,
+      "p99": 12.599999964237213,
+      "onePercentLow": 73.09432650012324,
+      "draws": 133.68136080498323,
+      "maxDraws": 135,
+      "triangles": 133165.61188308577,
+      "geometries": 283,
+      "textures": 74,
+      "programs": 140,
+      "materials": 108,
+      "firstFrameMs": 1009,
+      "longTasks": 5,
+      "censusTotal": {
+        "meshes": 125,
+        "draws": 125,
+        "triangles": 134120,
+        "shadowCasters": 6,
+        "geometryBytes": 6769794,
+        "textureBytes": 21206643
+      },
+      "censusBuckets": {
+        "player": {
+          "meshes": 0,
+          "draws": 0,
+          "triangles": 0,
+          "shadowCasters": 0,
+          "geometryBytes": 0,
+          "textureBytes": 0
+        },
+        "playerLow": {
+          "meshes": 18,
+          "draws": 18,
+          "triangles": 39080,
+          "shadowCasters": 0,
+          "geometryBytes": 127312,
+          "textureBytes": 0
+        },
+        "crowd": {
+          "meshes": 3,
+          "draws": 3,
+          "triangles": 5116,
+          "shadowCasters": 0,
+          "geometryBytes": 273806,
+          "textureBytes": 174763
+        },
+        "grass": {
+          "meshes": 1,
+          "draws": 1,
+          "triangles": 256,
+          "shadowCasters": 0,
+          "geometryBytes": 652,
+          "textureBytes": 21846
+        },
+        "props": {
+          "meshes": 40,
+          "draws": 40,
+          "triangles": 23794,
+          "shadowCasters": 4,
+          "geometryBytes": 3538832,
+          "textureBytes": 2643291
+        },
+        "static": {
+          "meshes": 11,
+          "draws": 11,
+          "triangles": 10814,
+          "shadowCasters": 0,
+          "geometryBytes": 273476,
+          "textureBytes": 1398130
+        },
+        "goal": {
+          "meshes": 6,
+          "draws": 6,
+          "triangles": 7824,
+          "shadowCasters": 2,
+          "geometryBytes": 255808,
+          "textureBytes": 699104
+        },
+        "ball": {
+          "meshes": 2,
+          "draws": 2,
+          "triangles": 1080,
+          "shadowCasters": 0,
+          "geometryBytes": 26544,
+          "textureBytes": 1065072
+        },
+        "sky": {
+          "meshes": 1,
+          "draws": 1,
+          "triangles": 960,
+          "shadowCasters": 0,
+          "geometryBytes": 23712,
+          "textureBytes": 2796203
+        },
+        "other": {
+          "meshes": 43,
+          "draws": 43,
+          "triangles": 45196,
+          "shadowCasters": 0,
+          "geometryBytes": 2249652,
+          "textureBytes": 12408234
+        }
+      },
+      "budgetUse": 0.4807692307692308,
+      "fitsBudget": true,
+      "staticBatches": [
+        {
+          "eligible": 8,
+          "merged": 8,
+          "draws": 2,
+          "visibleSources": 0,
+          "detachedSources": 0
+        },
+        {
+          "eligible": 8,
+          "merged": 8,
+          "draws": 2,
+          "visibleSources": 0,
+          "detachedSources": 0
+        },
+        {
+          "eligible": 56,
+          "merged": 56,
+          "draws": 3,
+          "visibleSources": 0,
+          "detachedSources": 0
+        },
+        {
+          "eligible": 19,
+          "merged": 18,
+          "draws": 4,
+          "visibleSources": 0,
+          "detachedSources": 0
+        },
+        {
+          "eligible": 154,
+          "merged": 149,
+          "draws": 15,
+          "visibleSources": 0,
+          "detachedSources": 0
+        },
+        {
+          "eligible": 8,
+          "merged": 6,
+          "draws": 1,
+          "visibleSources": 0,
+          "detachedSources": 0
+        }
+      ],
+      "pageErrors": [],
+      "consoleErrors": [],
+      "failedRequests": [],
+      "canvasBox": {
+        "x": 0,
+        "y": 45,
+        "width": 1280,
+        "height": 720
+      }
+    },
+    {
+      "id": "director-night-rain",
+      "label": "Cinema · Diretor · Noite + Chuva",
+      "shotFile": "director-night-rain.jpg",
+      "canvasWidth": 1280,
+      "canvasHeight": 720,
+      "gpuRenderer": "ANGLE (NVIDIA, Vulkan 1.4.357 (NVIDIA NVIDIA GeForce RTX 4060 Laptop GPU (0x000028A0)), NVIDIA)",
+      "rendererClass": "hardware",
+      "elapsed": 20.4005,
+      "frames": 856,
+      "fps": 55.582610954189796,
+      "meanMs": 17.99123831775701,
+      "p50": 15.600000023841858,
+      "p95": 22.69999998807907,
+      "p99": 157.70000004768372,
+      "onePercentLow": 6.044325050369375,
+      "draws": 218.7231308411215,
+      "maxDraws": 266,
+      "triangles": 379506.8714953271,
+      "geometries": 478,
+      "textures": 200,
+      "programs": 181,
+      "materials": 174,
+      "firstFrameMs": 596.4000000357628,
+      "longTasks": 20,
+      "censusTotal": {
+        "meshes": 224,
+        "draws": 224,
+        "triangles": 312683,
+        "shadowCasters": 6,
+        "geometryBytes": 15909066,
+        "textureBytes": 33353187
+      },
+      "censusBuckets": {
+        "player": {
+          "meshes": 73,
+          "draws": 73,
+          "triangles": 158332,
+          "shadowCasters": 0,
+          "geometryBytes": 8618008,
+          "textureBytes": 10644570
+        },
+        "playerLow": {
+          "meshes": 18,
+          "draws": 18,
+          "triangles": 17744,
+          "shadowCasters": 0,
+          "geometryBytes": 127312,
+          "textureBytes": 0
+        },
+        "crowd": {
+          "meshes": 3,
+          "draws": 3,
+          "triangles": 6288,
+          "shadowCasters": 0,
+          "geometryBytes": 335246,
+          "textureBytes": 174763
+        },
+        "grass": {
+          "meshes": 13,
+          "draws": 13,
+          "triangles": 30424,
+          "shadowCasters": 0,
+          "geometryBytes": 944,
+          "textureBytes": 21846
+        },
+        "props": {
+          "meshes": 41,
+          "draws": 41,
+          "triangles": 23883,
+          "shadowCasters": 4,
+          "geometryBytes": 3542736,
+          "textureBytes": 2577755
+        },
+        "static": {
+          "meshes": 11,
+          "draws": 11,
+          "triangles": 12706,
+          "shadowCasters": 0,
+          "geometryBytes": 313076,
+          "textureBytes": 2097234
+        },
+        "goal": {
+          "meshes": 6,
+          "draws": 6,
+          "triangles": 7824,
+          "shadowCasters": 2,
+          "geometryBytes": 255808,
+          "textureBytes": 699104
+        },
+        "ball": {
+          "meshes": 2,
+          "draws": 2,
+          "triangles": 1080,
+          "shadowCasters": 0,
+          "geometryBytes": 26544,
+          "textureBytes": 1065072
+        },
+        "sky": {
+          "meshes": 1,
+          "draws": 1,
+          "triangles": 960,
+          "shadowCasters": 0,
+          "geometryBytes": 23712,
+          "textureBytes": 2796203
+        },
+        "other": {
+          "meshes": 56,
+          "draws": 56,
+          "triangles": 53442,
+          "shadowCasters": 0,
+          "geometryBytes": 2665680,
+          "textureBytes": 13276640
+        }
+      },
+      "budgetUse": 0.6588235294117647,
+      "fitsBudget": true,
+      "staticBatches": [
+        {
+          "eligible": 8,
+          "merged": 8,
+          "draws": 2,
+          "visibleSources": 0,
+          "detachedSources": 0
+        },
+        {
+          "eligible": 8,
+          "merged": 8,
+          "draws": 2,
+          "visibleSources": 0,
+          "detachedSources": 0
+        },
+        {
+          "eligible": 81,
+          "merged": 81,
+          "draws": 3,
+          "visibleSources": 0,
+          "detachedSources": 0
+        },
+        {
+          "eligible": 19,
+          "merged": 18,
+          "draws": 4,
+          "visibleSources": 0,
+          "detachedSources": 0
+        },
+        {
+          "eligible": 154,
+          "merged": 150,
+          "draws": 16,
+          "visibleSources": 0,
+          "detachedSources": 0
+        },
+        {
+          "eligible": 8,
+          "merged": 6,
+          "draws": 1,
+          "visibleSources": 0,
+          "detachedSources": 0
+        }
+      ],
+      "pageErrors": [],
+      "consoleErrors": [],
+      "failedRequests": [],
+      "canvasBox": {
+        "x": 0,
+        "y": 80,
+        "width": 1280,
+        "height": 720
+      }
+    },
+    {
+      "id": "player-rain-closeup",
+      "label": "Alta · Câmera Jogador · Dia + Chuva",
+      "shotFile": "player-rain-closeup.jpg",
+      "canvasWidth": 1280,
+      "canvasHeight": 720,
+      "gpuRenderer": "ANGLE (NVIDIA, Vulkan 1.4.357 (NVIDIA NVIDIA GeForce RTX 4060 Laptop GPU (0x000028A0)), NVIDIA)",
+      "rendererClass": "hardware",
+      "elapsed": 20.2055,
+      "frames": 1051,
+      "fps": 69.11972641478413,
+      "meanMs": 14.467649857278783,
+      "p50": 13.099999964237213,
+      "p95": 18.899999976158142,
+      "p99": 29.600000023841858,
+      "onePercentLow": 9.084152282710106,
+      "draws": 179.42245480494768,
+      "maxDraws": 209,
+      "triangles": 215060.05518553758,
+      "geometries": 421,
+      "textures": 180,
+      "programs": 163,
+      "materials": 146,
+      "firstFrameMs": 346.4000000357628,
+      "longTasks": 17,
+      "censusTotal": {
+        "meshes": 179,
+        "draws": 179,
+        "triangles": 226208,
+        "shadowCasters": 6,
+        "geometryBytes": 11593026,
+        "textureBytes": 29535553
+      },
+      "censusBuckets": {
+        "player": {
+          "meshes": 36,
+          "draws": 36,
+          "triangles": 80624,
+          "shadowCasters": 0,
+          "geometryBytes": 4450920,
+          "textureBytes": 8225144
+        },
+        "playerLow": {
+          "meshes": 18,
+          "draws": 18,
+          "triangles": 10832,
+          "shadowCasters": 0,
+          "geometryBytes": 127312,
+          "textureBytes": 0
+        },
+        "crowd": {
+          "meshes": 3,
+          "draws": 3,
+          "triangles": 9370,
+          "shadowCasters": 0,
+          "geometryBytes": 273806,
+          "textureBytes": 174763
+        },
+        "grass": {
+          "meshes": 10,
+          "draws": 10,
+          "triangles": 28348,
+          "shadowCasters": 0,
+          "geometryBytes": 944,
+          "textureBytes": 21846
+        },
+        "props": {
+          "meshes": 41,
+          "draws": 41,
+          "triangles": 24466,
+          "shadowCasters": 4,
+          "geometryBytes": 3542096,
+          "textureBytes": 2643291
+        },
+        "static": {
+          "meshes": 11,
+          "draws": 11,
+          "triangles": 10814,
+          "shadowCasters": 0,
+          "geometryBytes": 273476,
+          "textureBytes": 1398130
+        },
+        "goal": {
+          "meshes": 6,
+          "draws": 6,
+          "triangles": 7824,
+          "shadowCasters": 2,
+          "geometryBytes": 255808,
+          "textureBytes": 699104
+        },
+        "ball": {
+          "meshes": 2,
+          "draws": 2,
+          "triangles": 1080,
+          "shadowCasters": 0,
+          "geometryBytes": 26544,
+          "textureBytes": 1065072
+        },
+        "sky": {
+          "meshes": 1,
+          "draws": 1,
+          "triangles": 960,
+          "shadowCasters": 0,
+          "geometryBytes": 23712,
+          "textureBytes": 2796203
+        },
+        "other": {
+          "meshes": 51,
+          "draws": 51,
+          "triangles": 51890,
+          "shadowCasters": 0,
+          "geometryBytes": 2618408,
+          "textureBytes": 12512000
+        }
+      },
+      "budgetUse": 0.6884615384615385,
+      "fitsBudget": true,
+      "staticBatches": [
+        {
+          "eligible": 8,
+          "merged": 8,
+          "draws": 2,
+          "visibleSources": 0,
+          "detachedSources": 0
+        },
+        {
+          "eligible": 8,
+          "merged": 8,
+          "draws": 2,
+          "visibleSources": 0,
+          "detachedSources": 0
+        },
+        {
+          "eligible": 56,
+          "merged": 56,
+          "draws": 3,
+          "visibleSources": 0,
+          "detachedSources": 0
+        },
+        {
+          "eligible": 19,
+          "merged": 18,
+          "draws": 4,
+          "visibleSources": 0,
+          "detachedSources": 0
+        },
+        {
+          "eligible": 154,
+          "merged": 149,
+          "draws": 15,
+          "visibleSources": 0,
+          "detachedSources": 0
+        },
+        {
+          "eligible": 8,
+          "merged": 6,
+          "draws": 1,
+          "visibleSources": 0,
+          "detachedSources": 0
+        }
+      ],
+      "pageErrors": [],
+      "consoleErrors": [],
+      "failedRequests": [],
+      "canvasBox": {
+        "x": 0,
+        "y": 45,
+        "width": 1280,
+        "height": 720
+      }
+    },
+    {
+      "id": "sunset-broadcast",
+      "label": "Alta · Transmissão · Entardecer Seco",
+      "shotFile": "sunset-broadcast.jpg",
+      "canvasWidth": 1280,
+      "canvasHeight": 720,
+      "gpuRenderer": "ANGLE (NVIDIA, Vulkan 1.4.357 (NVIDIA NVIDIA GeForce RTX 4060 Laptop GPU (0x000028A0)), NVIDIA)",
+      "rendererClass": "hardware",
+      "elapsed": 20.339600000023843,
+      "frames": 1649,
+      "fps": 107.49954366459602,
+      "meanMs": 9.302365069753694,
+      "p50": 8.5,
+      "p95": 11.600000023841858,
+      "p99": 16.30000001192093,
+      "onePercentLow": 14.606065814261386,
+      "draws": 156.4990903577926,
+      "maxDraws": 167,
+      "triangles": 257322.53001819283,
+      "geometries": 391,
+      "textures": 153,
+      "programs": 159,
+      "materials": 142,
+      "firstFrameMs": 376.9000000357628,
+      "longTasks": 9,
+      "censusTotal": {
+        "meshes": 159,
+        "draws": 159,
+        "triangles": 297309,
+        "shadowCasters": 6,
+        "geometryBytes": 12579786,
+        "textureBytes": 27088901
+      },
+      "censusBuckets": {
+        "player": {
+          "meshes": 34,
+          "draws": 34,
+          "triangles": 104088,
+          "shadowCasters": 0,
+          "geometryBytes": 5859496,
+          "textureBytes": 5882258
+        },
+        "playerLow": {
+          "meshes": 18,
+          "draws": 18,
+          "triangles": 30172,
+          "shadowCasters": 0,
+          "geometryBytes": 127312,
+          "textureBytes": 0
+        },
+        "crowd": {
+          "meshes": 3,
+          "draws": 3,
+          "triangles": 73395,
+          "shadowCasters": 0,
+          "geometryBytes": 273806,
+          "textureBytes": 174763
+        },
+        "grass": {
+          "meshes": 1,
+          "draws": 1,
+          "triangles": 256,
+          "shadowCasters": 0,
+          "geometryBytes": 652,
+          "textureBytes": 21846
+        },
+        "props": {
+          "meshes": 42,
+          "draws": 42,
+          "triangles": 24562,
+          "shadowCasters": 4,
+          "geometryBytes": 3543856,
+          "textureBytes": 2577755
+        },
+        "static": {
+          "meshes": 11,
+          "draws": 11,
+          "triangles": 11114,
+          "shadowCasters": 0,
+          "geometryBytes": 313076,
+          "textureBytes": 1398130
+        },
+        "goal": {
+          "meshes": 6,
+          "draws": 6,
+          "triangles": 7824,
+          "shadowCasters": 2,
+          "geometryBytes": 255808,
+          "textureBytes": 699104
+        },
+        "ball": {
+          "meshes": 2,
+          "draws": 2,
+          "triangles": 1080,
+          "shadowCasters": 0,
+          "geometryBytes": 26544,
+          "textureBytes": 1065072
+        },
+        "sky": {
+          "meshes": 1,
+          "draws": 1,
+          "triangles": 960,
+          "shadowCasters": 0,
+          "geometryBytes": 23712,
+          "textureBytes": 2796203
+        },
+        "other": {
+          "meshes": 41,
+          "draws": 41,
+          "triangles": 43858,
+          "shadowCasters": 0,
+          "geometryBytes": 2155524,
+          "textureBytes": 12473770
+        }
+      },
+      "budgetUse": 0.6115384615384616,
+      "fitsBudget": true,
+      "staticBatches": [
+        {
+          "eligible": 8,
+          "merged": 8,
+          "draws": 2,
+          "visibleSources": 0,
+          "detachedSources": 0
+        },
+        {
+          "eligible": 8,
+          "merged": 8,
+          "draws": 2,
+          "visibleSources": 0,
+          "detachedSources": 0
+        },
+        {
+          "eligible": 81,
+          "merged": 81,
+          "draws": 3,
+          "visibleSources": 0,
+          "detachedSources": 0
+        },
+        {
+          "eligible": 19,
+          "merged": 18,
+          "draws": 4,
+          "visibleSources": 0,
+          "detachedSources": 0
+        },
+        {
+          "eligible": 154,
+          "merged": 149,
+          "draws": 15,
+          "visibleSources": 0,
+          "detachedSources": 0
+        },
+        {
+          "eligible": 8,
+          "merged": 6,
+          "draws": 1,
+          "visibleSources": 0,
+          "detachedSources": 0
+        }
+      ],
+      "pageErrors": [],
+      "consoleErrors": [],
+      "failedRequests": [],
+      "canvasBox": {
+        "x": 0,
+        "y": 80,
+        "width": 1280,
+        "height": 720
+      }
+    },
+    {
+      "id": "mobile-media",
+      "label": "Média · Mobile 1280×720",
+      "shotFile": "mobile-media.jpg",
+      "canvasWidth": 1280,
+      "canvasHeight": 720,
+      "gpuRenderer": "ANGLE (NVIDIA, Vulkan 1.4.357 (NVIDIA NVIDIA GeForce RTX 4060 Laptop GPU (0x000028A0)), NVIDIA)",
+      "rendererClass": "hardware",
+      "elapsed": 18.047700000047683,
+      "frames": 1858,
+      "fps": 142.40057634626868,
+      "meanMs": 7.022443487646762,
+      "p50": 6.800000011920929,
+      "p95": 9.800000011920929,
+      "p99": 12.600000023841858,
+      "onePercentLow": 60.6447494275849,
+      "draws": 98.53606027987082,
+      "maxDraws": 107,
+      "triangles": 104380.0613562971,
+      "geometries": 250,
+      "textures": 46,
+      "programs": 66,
+      "materials": 94,
+      "firstFrameMs": 32.10000002384186,
+      "longTasks": 3,
+      "censusTotal": {
+        "meshes": 107,
+        "draws": 107,
+        "triangles": 112050,
+        "shadowCasters": 3,
+        "geometryBytes": 5010634,
+        "textureBytes": 27497830
+      },
+      "censusBuckets": {
+        "player": {
+          "meshes": 0,
+          "draws": 0,
+          "triangles": 0,
+          "shadowCasters": 0,
+          "geometryBytes": 0,
+          "textureBytes": 0
+        },
+        "playerLow": {
+          "meshes": 18,
+          "draws": 18,
+          "triangles": 37324,
+          "shadowCasters": 0,
+          "geometryBytes": 127312,
+          "textureBytes": 0
+        },
+        "crowd": {
+          "meshes": 3,
+          "draws": 3,
+          "triangles": 7468,
+          "shadowCasters": 0,
+          "geometryBytes": 150926,
+          "textureBytes": 174763
+        },
+        "grass": {
+          "meshes": 1,
+          "draws": 1,
+          "triangles": 128,
+          "shadowCasters": 0,
+          "geometryBytes": 396,
+          "textureBytes": 21846
+        },
+        "props": {
+          "meshes": 32,
+          "draws": 32,
+          "triangles": 17446,
+          "shadowCasters": 3,
+          "geometryBytes": 2287452,
+          "textureBytes": 1944239
+        },
+        "static": {
+          "meshes": 11,
+          "draws": 11,
+          "triangles": 6038,
+          "shadowCasters": 0,
+          "geometryBytes": 273476,
+          "textureBytes": 2446680
+        },
+        "goal": {
+          "meshes": 4,
+          "draws": 4,
+          "triangles": 3536,
+          "shadowCasters": 0,
+          "geometryBytes": 157376,
+          "textureBytes": 699052
+        },
+        "ball": {
+          "meshes": 2,
+          "draws": 2,
+          "triangles": 412,
+          "shadowCasters": 0,
+          "geometryBytes": 10952,
+          "textureBytes": 2113537
+        },
+        "sky": {
+          "meshes": 1,
+          "draws": 1,
+          "triangles": 960,
+          "shadowCasters": 0,
+          "geometryBytes": 23712,
+          "textureBytes": 2796203
+        },
+        "other": {
+          "meshes": 35,
+          "draws": 35,
+          "triangles": 38738,
+          "shadowCasters": 0,
+          "geometryBytes": 1979032,
+          "textureBytes": 17301510
+        }
+      },
+      "budgetUse": 0.6294117647058823,
+      "fitsBudget": true,
+      "staticBatches": [
+        {
+          "eligible": 8,
+          "merged": 8,
+          "draws": 1,
+          "visibleSources": 0,
+          "detachedSources": 0
+        },
+        {
+          "eligible": 8,
+          "merged": 8,
+          "draws": 1,
+          "visibleSources": 0,
+          "detachedSources": 0
+        },
+        {
+          "eligible": 56,
+          "merged": 56,
+          "draws": 3,
+          "visibleSources": 0,
+          "detachedSources": 0
+        },
+        {
+          "eligible": 19,
+          "merged": 18,
+          "draws": 4,
+          "visibleSources": 0,
+          "detachedSources": 0
+        },
+        {
+          "eligible": 104,
+          "merged": 98,
+          "draws": 9,
+          "visibleSources": 0,
+          "detachedSources": 0
+        },
+        {
+          "eligible": 8,
+          "merged": 6,
+          "draws": 1,
+          "visibleSources": 0,
+          "detachedSources": 0
+        }
+      ],
+      "pageErrors": [],
+      "consoleErrors": [],
+      "failedRequests": [],
+      "canvasBox": {
+        "x": 0,
+        "y": 45,
+        "width": 1280,
+        "height": 720
+      }
+    },
+    {
+      "id": "mobile-baixa",
+      "label": "Baixa · Mobile 960×540 (DPR 0.9)",
+      "shotFile": "mobile-baixa.jpg",
+      "canvasWidth": 864,
+      "canvasHeight": 486,
+      "gpuRenderer": "ANGLE (NVIDIA, Vulkan 1.4.357 (NVIDIA NVIDIA GeForce RTX 4060 Laptop GPU (0x000028A0)), NVIDIA)",
+      "rendererClass": "hardware",
+      "elapsed": 18.086400000035763,
+      "frames": 1876,
+      "fps": 143.35493336554538,
+      "meanMs": 6.975692963771729,
+      "p50": 7,
+      "p95": 9.400000035762787,
+      "p99": 11.400000035762787,
+      "onePercentLow": 67.30428618906969,
+      "draws": 67.92377398720683,
+      "maxDraws": 73,
+      "triangles": 50705.921108742004,
+      "geometries": 186,
+      "textures": 29,
+      "programs": 39,
+      "materials": 63,
+      "firstFrameMs": 281.9000000357628,
+      "longTasks": 4,
+      "censusTotal": {
+        "meshes": 76,
+        "draws": 76,
+        "triangles": 57266,
+        "shadowCasters": 3,
+        "geometryBytes": 1293322,
+        "textureBytes": 25356985
+      },
+      "censusBuckets": {
+        "player": {
+          "meshes": 0,
+          "draws": 0,
+          "triangles": 0,
+          "shadowCasters": 0,
+          "geometryBytes": 0,
+          "textureBytes": 0
+        },
+        "playerLow": {
+          "meshes": 18,
+          "draws": 18,
+          "triangles": 37324,
+          "shadowCasters": 0,
+          "geometryBytes": 127312,
+          "textureBytes": 0
+        },
+        "crowd": {
+          "meshes": 3,
+          "draws": 3,
+          "triangles": 520,
+          "shadowCasters": 0,
+          "geometryBytes": 74126,
+          "textureBytes": 174763
+        },
+        "grass": {
+          "meshes": 0,
+          "draws": 0,
+          "triangles": 0,
+          "shadowCasters": 0,
+          "geometryBytes": 0,
+          "textureBytes": 0
+        },
+        "props": {
+          "meshes": 18,
+          "draws": 18,
+          "triangles": 8422,
+          "shadowCasters": 3,
+          "geometryBytes": 501568,
+          "textureBytes": 1572867
+        },
+        "static": {
+          "meshes": 11,
+          "draws": 11,
+          "triangles": 4446,
+          "shadowCasters": 0,
+          "geometryBytes": 273476,
+          "textureBytes": 2446680
+        },
+        "goal": {
+          "meshes": 4,
+          "draws": 4,
+          "triangles": 1616,
+          "shadowCasters": 0,
+          "geometryBytes": 112064,
+          "textureBytes": 699052
+        },
+        "ball": {
+          "meshes": 2,
+          "draws": 2,
+          "triangles": 412,
+          "shadowCasters": 0,
+          "geometryBytes": 10952,
+          "textureBytes": 1414486
+        },
+        "sky": {
+          "meshes": 1,
+          "draws": 1,
+          "triangles": 960,
+          "shadowCasters": 0,
+          "geometryBytes": 23712,
+          "textureBytes": 2796203
+        },
+        "other": {
+          "meshes": 19,
+          "draws": 19,
+          "triangles": 3566,
+          "shadowCasters": 0,
+          "geometryBytes": 170112,
+          "textureBytes": 16252934
+        }
+      },
+      "budgetUse": 0.8444444444444444,
+      "fitsBudget": true,
+      "staticBatches": [
+        {
+          "eligible": 8,
+          "merged": 8,
+          "draws": 1,
+          "visibleSources": 0,
+          "detachedSources": 0
+        },
+        {
+          "eligible": 8,
+          "merged": 8,
+          "draws": 1,
+          "visibleSources": 0,
+          "detachedSources": 0
+        },
+        {
+          "eligible": 56,
+          "merged": 56,
+          "draws": 3,
+          "visibleSources": 0,
+          "detachedSources": 0
+        },
+        {
+          "eligible": 19,
+          "merged": 18,
+          "draws": 4,
+          "visibleSources": 0,
+          "detachedSources": 0
+        },
+        {
+          "eligible": 76,
+          "merged": 70,
+          "draws": 7,
+          "visibleSources": 0,
+          "detachedSources": 0
+        },
+        {
+          "eligible": 8,
+          "merged": 6,
+          "draws": 1,
+          "visibleSources": 0,
+          "detachedSources": 0
+        }
+      ],
+      "pageErrors": [],
+      "consoleErrors": [],
+      "failedRequests": [],
+      "canvasBox": {
+        "x": 0,
+        "y": 45,
+        "width": 960,
+        "height": 540
+      }
+    }
+  ]
+}

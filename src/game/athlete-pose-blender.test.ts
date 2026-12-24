@@ -67,3 +67,13 @@ describe("athlete transitions", () => {
     );
   });
 });
+
+it("retains the last valid action phase across a corrupt progress sample", () => {
+  const mixer = new AthletePoseBlender();
+  const old = { ...emptyPose(), armLPitch: 0.8 };
+  const next = { ...emptyPose(), armLPitch: -0.7 };
+  const action = { clip: "shotPower", action: "shotPower" };
+  mixer.sample(old, 0, { ...action, progress: 0.85 });
+  mixer.sample(old, 0.02, { ...action, progress: NaN });
+  expect(mixer.sample(next, 0.02, { ...action, progress: 0.1 }).armLPitch).toBe(0.8);
+});

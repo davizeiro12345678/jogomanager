@@ -447,8 +447,8 @@ try {
       id: "mobile-basic",
       scenario: "broadcast",
       quality: "baixa",
-      // Preserve the existing baixa DPR ceiling0.9 on BOTH revisions.
-      // Physical864x486 is the fixed comparison, below the additional960x540 cap.
+      // Preserve the historical baixa DPR of 0.9 and the 864×486 physical target.
+      // The old baseline ignored captureViewport, so the CSS size is also set below.
       canvas: [864, 486],
       css: [960, 540],
       cores: 4,
@@ -477,10 +477,13 @@ try {
         Object.defineProperty(navigator, "deviceMemory", { get: () => memory });
       }, config);
     await observe(match, `match-${config.id}`);
-    await match.goto(
-      `http://127.0.0.1:${port}/graphics-benchmark.html?scenario=${scenario}${config.quality ? `&quality=${config.quality}` : ""}&manual=1&warmup=5&duration=30`,
-      { waitUntil: "domcontentloaded", timeout: 60000 },
-    );
+    const search = new URLSearchParams({ scenario, manual: "1", warmup: "5", duration: "30" });
+    if (config.quality) search.set("quality", config.quality);
+    if (config.canvas) search.set("captureViewport", config.id);
+    await match.goto(`http://127.0.0.1:${port}/graphics-benchmark.html?${search}`, {
+      waitUntil: "domcontentloaded",
+      timeout: 60000,
+    });
     await match.waitForFunction(
       () => {
         const scene = window.render_game_to_text?.();
@@ -497,10 +500,22 @@ try {
           element.style.width = `${dimensions[0]}px`;
           element.style.height = `${dimensions[1]}px`;
         }, config.css ?? config.canvas);
-      await match.waitForFunction(([width, height]) => {
-        const canvas = document.querySelector("canvas");
-        return canvas?.width === width && canvas?.height === height;
-      }, config.canvas);
+      try {
+        await match.waitForFunction(([width, height]) => {
+          const canvas = document.querySelector("canvas");
+          return canvas?.width === width && canvas?.height === height;
+        }, config.canvas);
+      } catch (cause) {
+        const actual = await match
+          .locator("canvas")
+          .first()
+          .evaluate((canvas) => [canvas.width, canvas.height], undefined, { timeout: 3000 })
+          .catch(() => null);
+        throw new Error(
+          `${config.id}: expected framebuffer ${config.canvas.join("×")}, got ${actual?.join("×") ?? "no canvas"}`,
+          { cause },
+        );
+      }
     }
     await match.waitForFunction(() => window.__match3dQA.fixtureSnapshot !== null);
     const sequence = await match.evaluate(() => window.__match3dQA.fixtureSnapshot.seq);

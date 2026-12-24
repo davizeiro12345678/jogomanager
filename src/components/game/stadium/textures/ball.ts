@@ -53,15 +53,18 @@ export function footballTextures() {
       const grain = (((Math.imul(x + 13, 73856093) ^ Math.imul(y + 7, 19349663)) >>> 0) % 17) / 17;
       const base = dark ? 28 : 237;
       const shade = base - seam * (dark ? 12 : 100) + grain * 6;
+      const bump = 190 - seam * 110 + grain * 18;
+      const rough = 175 + seam * 50 + grain * 8;
       const i = (y * width + x) * 4;
-      const values = [shade, 190 - seam * 110 + grain * 18, 175 + seam * 50 + grain * 8];
-      images.forEach((image, index) => {
-        const value = values[index]!;
-        image.data[i] = value;
-        image.data[i + 1] = value;
-        image.data[i + 2] = value;
-        image.data[i + 3] = 255;
-      });
+      const d0 = images[0]!.data;
+      const d1 = images[1]!.data;
+      const d2 = images[2]!.data;
+      d0[i] = d0[i + 1] = d0[i + 2] = shade;
+      d0[i + 3] = 255;
+      d1[i] = d1[i + 1] = d1[i + 2] = bump;
+      d1[i + 3] = 255;
+      d2[i] = d2[i + 1] = d2[i + 2] = rough;
+      d2[i + 3] = 255;
     }
   }
   const textures = canvases.map((canvas, index) => {

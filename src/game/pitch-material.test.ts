@@ -139,11 +139,189 @@ it("uses one fine fibre sample for high-tier diffuse and roughness without tinti
     {} as THREE.WebGLRenderer,
   );
   expect(shader.fragmentShader.match(/texture2D\(pitchDetailRoughness,/g)).toHaveLength(1);
-  expect(shader.fragmentShader).toContain("diffuseColor.rgb *= mix(0.94, 1.06, pitchFibre)");
-  expect(shader.fragmentShader).toContain("roughnessFactor *= mix(0.88, 1.0, pitchFibre)");
-  expect(shader.fragmentShader.indexOf("diffuseColor.rgb *= mix(0.94")).toBeLessThan(
+  expect(shader.fragmentShader).toContain(
+    "diffuseColor.rgb *= mix(vec3(0.88, 0.91, 0.89), vec3(1.12, 1.09, 1.11), contrastFibre)",
+  );
+  expect(shader.fragmentShader).toContain("roughnessFactor *= mix(0.82, 1.0, contrastFibre)");
+  expect(shader.fragmentShader.indexOf("diffuseColor.rgb *= mix(vec3(0.88")).toBeLessThan(
     shader.fragmentShader.indexOf("vec4 paint"),
   );
   material.dispose();
   texture.dispose();
+});
+
+it("fades subpixel turf fibre detail instead of shimmering at broadcast distance", () => {
+  const map = new THREE.Texture();
+  const mat = createPitchSurfaceMaterial({
+    albedo: map,
+    roughness: map,
+    microRoughness: map,
+    normal: map,
+    normalScale: new THREE.Vector2(0.4, 0.4),
+    markings: null,
+    wear: null,
+    wearOpacity: 0.2,
+    tint: new THREE.Color("white"),
+    wet: 0,
+    high: true,
+  });
+  const source = THREE.ShaderLib.standard;
+  const shader = {
+    uniforms: { ...source.uniforms },
+    vertexShader: source.vertexShader,
+    fragmentShader: source.fragmentShader,
+  };
+  mat.onBeforeCompile(
+    shader as Parameters<typeof mat.onBeforeCompile>[0],
+    {} as THREE.WebGLRenderer,
+  );
+  expect(shader.fragmentShader).toContain("fwidth(pitchFibreUv)");
+  expect(shader.fragmentShader).toContain("mix(0.5, pitchFibreSample, pitchFibreVisibility)");
+  expect(shader.fragmentShader.match(/texture2D\(pitchDetailRoughness,/g)).toHaveLength(1);
+  mat.dispose();
+  map.dispose();
+});
+
+it("preserves the requested turf tint when albedo is unavailable", () => {
+  const tint = new THREE.Color("#80b090");
+  const before = tint.clone();
+  const material = createPitchSurfaceMaterial({
+    albedo: null,
+    roughness: null,
+    normal: null,
+    normalScale: new THREE.Vector2(0.4, 0.4),
+    markings: null,
+    wear: null,
+    wearOpacity: 0,
+    tint,
+    wet: 0,
+    high: true,
+  });
+  expect(material.color.toArray()).toEqual(new THREE.Color("#2a5c32").multiply(before).toArray());
+  expect(tint.toArray()).toEqual(before.toArray());
+  material.dispose();
+});
+
+it.each([NaN, Infinity, -Infinity])(
+  "keeps non-finite weather and wear out of the shader (%s)",
+  (invalid) => {
+    const map = new THREE.Texture();
+    const material = createPitchSurfaceMaterial({
+      albedo: map,
+      roughness: map,
+      normal: null,
+      normalScale: new THREE.Vector2(0.4, 0.4),
+      markings: null,
+      wear: map,
+      wearOpacity: invalid,
+      tint: new THREE.Color("white"),
+      wet: invalid,
+      high: true,
+    });
+    const source = THREE.ShaderLib.standard;
+    const shader = {
+      uniforms: { ...source.uniforms },
+      vertexShader: source.vertexShader,
+      fragmentShader: source.fragmentShader,
+    };
+    material.onBeforeCompile(
+      shader as Parameters<typeof material.onBeforeCompile>[0],
+      {} as THREE.WebGLRenderer,
+    );
+    expect(material).not.toBeInstanceOf(THREE.MeshPhysicalMaterial);
+    expect(shader.uniforms).toHaveProperty("pitchWet", { value: 0 });
+    expect(shader.uniforms).toHaveProperty("pitchWearOpacity", { value: 0 });
+    material.dispose();
+    map.dispose();
+  },
+);
+
+it("merges the broadcast grass response and soft architectural shade only in WebGL", () => {
+  const fallback = {
+    albedo: null,
+    roughness: null,
+    normal: null,
+    normalScale: new THREE.Vector2(),
+    markings: null,
+    wear: null,
+    wearOpacity: 0,
+    tint: new THREE.Color("white"),
+    wet: 0,
+    high: false,
+  };
+  const broadcastSurface = {
+    fieldHalf: [57.5, 39] as const,
+    shade: { edgeX: 45, edgeZ: 25, sideX: 1, sideZ: 1, strength: 0.36 },
+  };
+  const material = createPitchSurfaceMaterial({ ...fallback, broadcastSurface });
+  const plain = createPitchSurfaceMaterial(fallback);
+  const native = createPitchSurfaceMaterial({ ...fallback, broadcastSurface, mergeLayers: false });
+  expect(material.customProgramCacheKey()).not.toBe(plain.customProgramCacheKey());
+  expect(native.onBeforeCompile).toBe(THREE.Material.prototype.onBeforeCompile);
+  const lib = THREE.ShaderLib.physical;
+  const shader = {
+    uniforms: { ...lib.uniforms },
+    vertexShader: lib.vertexShader,
+    fragmentShader: lib.fragmentShader,
+  };
+  material.onBeforeCompile(
+    shader as Parameters<typeof material.onBeforeCompile>[0],
+    {} as THREE.WebGLRenderer,
+  );
+  // The sward answers to the lens position, from the point being shaded.
+  expect(shader.fragmentShader).toContain("vec2 view = cameraPosition.xz - xz");
+  expect(shader.fragmentShader).toContain("turfColour(groundXZ, mowFootprint");
+  // Sine products over world space drew a lattice that moved with the lens.
+  expect(shader.fragmentShader).toContain("float turfNoise(vec2 p)");
+  expect(shader.fragmentShader).not.toMatch(/(tuft|leaf|turf)\w* = sin\(/);
+  // Stripes soften by the metres one pixel covers instead of aliasing.
+  expect(shader.fragmentShader).toContain("(0.10 + footprint) * turfMow.z");
+  expect(shader.fragmentShader).toContain(
+    "outgoingLight *= turfLightField(groundXZ, turfMapCover())",
+  );
+  expect(shader.fragmentShader).toContain("dot(view, pitchKeyDirection.xz)");
+  expect(shader.fragmentShader).toContain("mix(0.6, 0.18, pitchWet)");
+  expect(material.transparent).toBe(false);
+  expect(material.depthWrite).toBe(true);
+  [material, plain, native].forEach((entry) => entry.dispose());
+});
+
+it("keeps snow before paint and out of the normal pitch program", () => {
+  const tex = new THREE.Texture();
+  const options = {
+    albedo: tex,
+    normal: null,
+    roughness: null,
+    wear: null,
+    markings: tex,
+    wearOpacity: 0.1,
+    tint: new THREE.Color(),
+    wet: 0,
+    normalScale: new THREE.Vector2(),
+    high: true,
+    broadcastSurface: {
+      fieldHalf: [57.5, 39] as const,
+      shade: { edgeX: 1, edgeZ: 1, sideX: 1, sideZ: 1, strength: 0 },
+    },
+  };
+  const snow = createPitchSurfaceMaterial({ ...options, snow: true });
+  const dry = createPitchSurfaceMaterial(options);
+  expect(snow.customProgramCacheKey()).not.toBe(dry.customProgramCacheKey());
+  for (const mat of [dry, snow]) {
+    const shader = {
+      ...THREE.ShaderLib.standard,
+      uniforms: { ...THREE.ShaderLib.standard.uniforms },
+    };
+    mat.onBeforeCompile(
+      shader as Parameters<typeof mat.onBeforeCompile>[0],
+      {} as THREE.WebGLRenderer,
+    );
+    const idx = shader.fragmentShader.indexOf("float snowCover");
+    if (mat === snow) {
+      expect(idx).toBeGreaterThan(0);
+      expect(idx).toBeLessThan(shader.fragmentShader.indexOf("vec4 paint"));
+    } else expect(idx).toBe(-1);
+    mat.dispose();
+  }
+  tex.dispose();
 });

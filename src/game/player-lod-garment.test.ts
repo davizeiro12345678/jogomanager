@@ -2,10 +2,11 @@ import { expect, it } from "vitest";
 import * as THREE from "three";
 import { createLowPlayerGeometries } from "./player-lod-geometry";
 import { LowShortsAnimator } from "./player-lod-shorts";
-import { lookFor, lookWithPhysique, proportionsFor } from "./player-model";
+import { lookFor, lookWithPhysique, lowDetailBodyFor, proportionsFor } from "./player-model";
 import { getClip, type ClipName, type PlayerAction } from "./animation";
 import { refineFootballAction } from "./football-action";
 import { placeScaledInstancePart } from "./instance-transform";
+import { armAlbedo, skinAlbedo } from "./player-morphology";
 
 it.each([false, true])(
   "backs the proximal sleeve and leaves the cuff open (compact=%s)",
@@ -27,6 +28,46 @@ it.each([false, true])(
     }
   },
 );
+
+it("keeps distant torso shoulder contour tucked below the collar band and clear of sleeves", () => {
+  const geometries = createLowPlayerGeometries(false);
+  try {
+    const torso = geometries["torso"]!;
+    const sleeves = geometries["sleeves"]!;
+    const torsoPos = torso.getAttribute("position");
+    const torsoUv = torso.getAttribute("uv");
+    torso.computeBoundingBox();
+    sleeves.computeBoundingBox();
+    // Lateral shoulder vertices around y = 0.38 in normalized torso coordinates
+    // must keep UV.y strictly below the collar smoothstep (0.945..0.985) so
+    // distant players never show white triangular patches on their shoulders.
+    let shoulderSamples = 0;
+    for (let i = 0; i < torsoPos.count; i++) {
+      const y = torsoPos.getY(i);
+      if (y >= 0.35 && y <= 0.41 && Math.abs(torsoPos.getX(i)) > 0.25) {
+        shoulderSamples++;
+        expect(torsoUv.getY(i)).toBeLessThan(0.94);
+      }
+    }
+    expect(shoulderSamples).toBeGreaterThan(0);
+
+    // Compare posed lateral torso reach vs outer sleeve cap envelope in chest space.
+    for (const id of [0, 3, 7]) {
+      const p = proportionsFor(lookFor(`lod-shoulder-${id}`, "MF", false));
+      const shape = lowDetailBodyFor(p);
+      const maxTorsoLateralShoulderX = Math.max(
+        ...Array.from({ length: torsoPos.count }, (_, i) => {
+          const y = torsoPos.getY(i);
+          return y >= 0.35 && y <= 0.41 ? Math.abs(torsoPos.getX(i)) * shape.torsoWidth : 0;
+        }),
+      );
+      const sleeveOuterX = p.shoulderW * 0.52 + sleeves.boundingBox!.max.x * p.armR * 2.44;
+      expect(maxTorsoLateralShoulderX).toBeLessThan(sleeveOuterX);
+    }
+  } finally {
+    for (const geometry of Object.values(geometries)) geometry.dispose();
+  }
+});
 
 // Evaluate the actual native instanced morph texture and instance matrices.
 // This tests the low-LOD geometry/upload contract, not React or GPU playback.
@@ -264,3 +305,78 @@ it.each([false, true])(
     }
   },
 );
+
+it.each(["compact", "standard", "ultra"] as const)(
+  "keeps the bare arm inside the short sleeve all the way to the shoulder (%s)",
+  (detail) => {
+    const geometries = createLowPlayerGeometries(detail);
+    const material = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
+    try {
+      // The proportions `LowPlayers` gives each batch, for a unit arm radius.
+      const upperArm = 5.2;
+      const arm = new THREE.Mesh(geometries["arms"]!, material);
+      arm.position.y = -upperArm * 0.5;
+      arm.scale.set(2, upperArm, 2);
+      const sleeve = new THREE.Mesh(geometries["sleeves"]!, material);
+      sleeve.position.y = -upperArm * 0.21;
+      sleeve.scale.set(2.66, upperArm * 0.635, 2.66);
+      arm.updateMatrixWorld();
+      sleeve.updateMatrixWorld();
+      const reach = (mesh: THREE.Mesh, height: number, angle: number) => {
+        const direction = new THREE.Vector3(Math.cos(angle), 0, Math.sin(angle));
+        const ray = new THREE.Raycaster(new THREE.Vector3(0, height, 0), direction);
+        return ray.intersectObject(mesh).at(-1)?.distance ?? 0;
+      };
+      for (let u = 0.01; u <= 0.46; u += 0.05)
+        for (let angle = 0; angle < Math.PI * 2; angle += 0.37)
+          expect(
+            reach(sleeve, -upperArm * u, angle) - reach(arm, -upperArm * u, angle),
+            `${u} ${angle}`,
+          ).toBeGreaterThan(0.02);
+    } finally {
+      material.dispose();
+      for (const geometry of Object.values(geometries)) geometry.dispose();
+    }
+  },
+);
+
+it("dresses the distant arm like the detailed one", () => {
+  const bare = { sleeves: "short", undershirt: false, undershirtColor: "#141414", skin: "#8d5a3a" };
+  expect(armAlbedo(bare, "#0a6b3d")).toBe(skinAlbedo("#8d5a3a"));
+  expect(armAlbedo({ ...bare, undershirt: true }, "#0a6b3d")).toBe("#141414");
+  expect(armAlbedo({ ...bare, sleeves: "long", undershirt: true }, "#0a6b3d")).toBe("#0a6b3d");
+});
+
+it("covers the waistband with the loose shirt from every side", () => {
+  const geometries = createLowPlayerGeometries("ultra");
+  const material = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
+  const still = (name: string) => {
+    const geometry = geometries[name]!.clone();
+    geometry.morphAttributes = {};
+    return new THREE.Mesh(geometry, material);
+  };
+  for (const id of ["a", "b", "c", "d"]) {
+    const p = proportionsFor(lookFor(id, "MF"));
+    const shape = lowDetailBodyFor(p);
+    const shirt = still("torso");
+    shirt.position.y = shape.torsoCenterY;
+    shirt.scale.set(shape.torsoWidth, shape.torsoHeight, shape.torsoDepth);
+    const shorts = still("hips");
+    shorts.position.y = p.hipY;
+    shorts.scale.set(p.hipW, p.hipH, p.chestD / 0.47);
+    shirt.updateMatrixWorld();
+    shorts.updateMatrixWorld();
+    const hem = shape.torsoCenterY - 0.635 * shape.torsoHeight;
+    for (let y = hem + 0.012; y < hem + 0.09; y += 0.015)
+      for (let angle = 0; angle < Math.PI * 2; angle += 0.3) {
+        const ray = new THREE.Raycaster(
+          new THREE.Vector3(0, y, 0),
+          new THREE.Vector3(Math.sin(angle), 0, Math.cos(angle)),
+        );
+        const reach = (mesh: THREE.Mesh) => ray.intersectObject(mesh).at(-1)?.distance ?? 0;
+        expect(reach(shirt) - reach(shorts), `${id} ${y - hem} ${angle}`).toBeGreaterThan(0);
+      }
+  }
+  material.dispose();
+  for (const geometry of Object.values(geometries)) geometry.dispose();
+});

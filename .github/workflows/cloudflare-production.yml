@@ -1,7 +1,11 @@
 name: Publish JogoManager to Cloudflare
 
 on:
-  workflow_run:
+  # Publishing waits for a finished run on purpose, so its credentials never enter
+  # the workflow that also runs pull requests. The job below only accepts a push to
+  # this repository's main, checks out main and compares its SHA; that contract is
+  # held by scripts/verify-cloudflare-deploy-provenance.test.mjs.
+  workflow_run: # zizmor: ignore[dangerous-triggers]
     workflows: ["Quality gates"]
     types: [completed]
 
@@ -64,12 +68,13 @@ jobs:
       - name: Verify browser Supabase and Stripe build-time env references
         run: node --test scripts/supabase-public-env-static-access.test.mjs scripts/stripe-public-env-static-access.test.mjs
       - name: Load the existing live Stripe publishable key
+        id: stripe
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: 31b4ec9dfe5281c893ccfaaaefcfc88d
         run: |
           set -euo pipefail
-          public_key="$(curl --fail --silent --show-error \
+          public_key="$(curl --fail --silent --show-error --max-time 30 \
             --header "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" \
             "https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/workers/scripts/jogomanager-web/settings" \
             | jq -r '[.result.bindings[] | select(.name == "VITE_PAYMENTS_CLIENT_TOKEN" and .type == "plain_text") | .text] | if length == 1 then .[0] else "" end')"
@@ -77,7 +82,8 @@ jobs:
             echo "Missing or invalid live Stripe publishable key in Worker settings."
             exit 1
           fi
-          printf 'VITE_PAYMENTS_CLIENT_TOKEN=%s\n' "$public_key" >> "$GITHUB_ENV"
+          # An output reaches only the step that names it, unlike GITHUB_ENV.
+          printf 'publishable_key=%s\n' "$public_key" >> "$GITHUB_OUTPUT"
       - name: Refuse publication of a superseded main revision
         env:
           GH_TOKEN: ${{ github.token }}
@@ -94,8 +100,10 @@ jobs:
           SITE_URL: https://jogomanager.com
           VITE_SUPABASE_PROJECT_ID: ${{ env.EXPECTED_PRODUCTION_SUPABASE_REF }}
           PAYMENTS_ENVIRONMENT: live
+          VITE_PAYMENTS_CLIENT_TOKEN: ${{ steps.stripe.outputs.publishable_key }}
           SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           VITE_AUTH_PROVIDER_ALLOWLIST: ${{ vars.VITE_AUTH_PROVIDER_ALLOWLIST }}
+          VITE_AUTH_TURNSTILE_SITE_KEY: ${{ vars.VITE_AUTH_TURNSTILE_SITE_KEY }}
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           SUPABASE_PUBLISHABLE_KEY: ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}
           VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}

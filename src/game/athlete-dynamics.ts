@@ -13,6 +13,18 @@ export interface AthleteBody {
   weightKg?: number;
 }
 const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, n));
+/** `Math.hypot(a, b)` with the arithmetic V8 uses, so every bit and every replay
+ * hash stay the same. The built-in is an uninlined call, and the live match
+ * makes it twice for each athlete in each physics slice. */
+export function planarLength(a: number, b: number): number {
+  const absA = Math.abs(a);
+  const absB = Math.abs(b);
+  const largest = Math.max(absA, absB);
+  if (!(largest > 0 && largest < Infinity)) return largest;
+  const scaledA = absA / largest;
+  const scaledB = absB / largest;
+  return Math.sqrt(scaledA * scaledA + scaledB * scaledB) * largest;
+}
 const mass = (p: AthleteBody) => (Number.isFinite(p.weightKg) ? clamp(p.weightKg!, 45, 130) : 78);
 // A 1 / 15 spatial tick plus the retained <1/139 remainder can need eleven
 // slices. This applies only to live motion; long recovery intervals still use
@@ -79,7 +91,7 @@ export function advanceAthlete(
   for (let i = 0; i < steps; i++) {
     const dx = tx - x,
       dz = tz - z,
-      distance = Math.hypot(dx, dz);
+      distance = planarLength(dx, dz);
     const desiredSpeed = Math.min(
       maxDesired,
       Math.sqrt(brakingTwice * Math.max(0, distance - 0.08)),
@@ -92,7 +104,7 @@ export function advanceAthlete(
     }
     const dvx = ux - vx,
       dvz = uz - vz,
-      change = Math.hypot(dvx, dvz);
+      change = planarLength(dvx, dvz);
     // Deceleration may use more force than launch, but never teleports velocity.
     const slowing = dvx * vx + dvz * vz < 0;
     const limit = slowing ? brakingStepLimit : accelerationStepLimit;

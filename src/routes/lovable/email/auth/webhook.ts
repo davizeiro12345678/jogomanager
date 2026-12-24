@@ -1,3 +1,4 @@
+import { rejectNonPost } from "@/lib/post-only";
 import "@tanstack/react-start/server-only";
 import * as React from "react";
 import { createAuthEmailHandler } from "@lovable.dev/email-js";
@@ -9,6 +10,7 @@ import { RecoveryEmail } from "@/lib/email-templates/recovery";
 import { EmailChangeEmail } from "@/lib/email-templates/email-change";
 import { ReauthenticationEmail } from "@/lib/email-templates/reauthentication";
 import { validateEmailAddress, validateLovableSendUrl } from "@/lib/email-templates/send-email-url";
+import { getServerEnv } from "@/lib/cloudflare-env.server";
 
 // Configuration
 const SITE_NAME = "Pro Football Manager 3D";
@@ -28,13 +30,19 @@ function validateAuthRecipient(data: { email: unknown }): void {
 export const Route = createFileRoute("/lovable/email/auth/webhook")({
   server: {
     handlers: {
+      GET: rejectNonPost,
+      HEAD: rejectNonPost,
       POST: ({ request }) => {
+        const apiKey = getServerEnv("LOVABLE_API_KEY", request);
+        if (!apiKey) {
+          return Response.json({ error: "Server configuration error" }, { status: 500 });
+        }
         const handler = createAuthEmailHandler({
-          apiKey: process.env["LOVABLE_API_KEY"]!,
+          apiKey,
           from: { name: SITE_NAME, address: FROM_ADDRESS },
           replyTo: { name: "Suporte Pro Football Manager 3D", address: REPLY_TO_ADDRESS },
           senderDomain: SENDER_DOMAIN,
-          sendUrl: validateLovableSendUrl(process.env["LOVABLE_SEND_URL"]),
+          sendUrl: validateLovableSendUrl(getServerEnv("LOVABLE_SEND_URL", request)),
           emails: {
             signup: {
               subject: "Confirme seu e-mail no Pro Football Manager 3D",

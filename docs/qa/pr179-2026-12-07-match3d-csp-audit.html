@@ -1,0 +1,1449 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <title>PFM3D · Auditoria Visual Match 3D, CSP &amp; Perf (PR #179)</title>
+    <style>
+      :root {
+        font-family:
+          Inter,
+          ui-sans-serif,
+          system-ui,
+          -apple-system,
+          "Segoe UI",
+          Arial,
+          sans-serif;
+        color-scheme: dark;
+        --bg: #090e18;
+        --panel: #121d2c;
+        --panel2: #162437;
+        --border: #2d4156;
+        --text: #f0f5ff;
+        --muted: #a9bdd0;
+        --accent: #79dec7;
+        --danger: #f3a19b;
+        --warning: #ffcf85;
+        --blue: #91b8ff;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        color: var(--text);
+        background:
+          radial-gradient(ellipse 60% 28% at 85% 0%, #1d3c5c 0%, transparent 100%), var(--bg);
+        line-height: 1.55;
+      }
+      button,
+      input,
+      select {
+        font: inherit;
+      }
+      button:focus-visible,
+      a:focus-visible,
+      select:focus-visible,
+      input:focus-visible {
+        outline: 3px solid var(--accent);
+        outline-offset: 3px;
+      }
+      a {
+        color: #a3d8ff;
+      }
+      .app {
+        max-width: 1380px;
+        margin: auto;
+        padding: 20px clamp(14px, 3vw, 34px) 64px;
+      }
+      .top {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 14px;
+        align-items: center;
+        justify-content: space-between;
+        border-bottom: 1px solid var(--border);
+        padding: 12px 0 18px;
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        font-weight: 800;
+        font-size: 14px;
+      }
+      .mark {
+        background: var(--accent);
+        color: #09261f;
+        border-radius: 11px;
+        padding: 9px 11px;
+        font-size: 15px;
+      }
+      .quiet {
+        color: var(--muted);
+      }
+      .small {
+        font-size: 13px;
+      }
+      .pill {
+        border: 1px solid #4c6d80;
+        background: #172b3a;
+        padding: 6px 13px;
+        border-radius: 999px;
+        font-size: 12px;
+        color: #d6f5ec;
+      }
+      .tabs {
+        display: flex;
+        gap: 8px;
+        overflow-x: auto;
+        padding: 14px 0;
+        position: sticky;
+        top: 0;
+        background: linear-gradient(90deg, #090e18f8, #090e18ee);
+        z-index: 5;
+      }
+      .tabs button {
+        white-space: nowrap;
+        border: 1px solid var(--border);
+        background: #172536;
+        color: #c2d4e7;
+        border-radius: 10px;
+        padding: 11px 16px;
+        min-height: 44px;
+        cursor: pointer;
+      }
+      .tabs button[aria-selected="true"] {
+        background: var(--accent);
+        color: #09261f;
+        border-color: var(--accent);
+        font-weight: 750;
+      }
+      .hero {
+        border: 1px solid #315c67;
+        background: linear-gradient(125deg, #15383d, #142338 62%, #171f33);
+        border-radius: 20px;
+        padding: clamp(20px, 3.4vw, 34px);
+        margin-bottom: 16px;
+      }
+      .eyebrow {
+        font-size: 12px;
+        font-weight: 800;
+        color: var(--accent);
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        margin: 0 0 6px;
+      }
+      h1 {
+        font-size: clamp(26px, 3.6vw, 42px);
+        line-height: 1.12;
+        margin: 4px 0 14px;
+        letter-spacing: -0.035em;
+      }
+      h2 {
+        font-size: 19px;
+        margin: 0 0 12px;
+      }
+      h3 {
+        font-size: 15px;
+        margin: 0 0 6px;
+      }
+      .metrics {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 12px;
+        margin: 16px 0;
+      }
+      .metric,
+      .box {
+        border: 1px solid var(--border);
+        background: #121e2dd9;
+        border-radius: 14px;
+        padding: 16px;
+        min-width: 0;
+      }
+      .metric strong {
+        display: block;
+        font-size: clamp(22px, 2.5vw, 31px);
+        letter-spacing: -0.03em;
+      }
+      .metric small {
+        color: var(--muted);
+        display: block;
+      }
+      .good {
+        color: var(--accent);
+      }
+      .warn {
+        color: var(--warning);
+      }
+      .bad {
+        color: var(--danger);
+      }
+      .grid2 {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 14px;
+        margin: 14px 0;
+      }
+      .scenario-bar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin: 12px 0 16px;
+      }
+      .scenario-bar button {
+        border: 1px solid var(--border);
+        background: var(--panel2);
+        color: var(--text);
+        padding: 9px 13px;
+        border-radius: 10px;
+        cursor: pointer;
+        min-height: 42px;
+        font-size: 13px;
+      }
+      .scenario-bar button[aria-pressed="true"] {
+        background: #1f4f4b;
+        border-color: var(--accent);
+        color: #dffef5;
+        font-weight: 700;
+      }
+      .compare-card {
+        border: 1px solid var(--border);
+        background: var(--panel);
+        border-radius: 16px;
+        padding: 16px;
+      }
+      .compare-head {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 12px;
+      }
+      .slider-controls {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+      .slider-controls input[type="range"] {
+        width: 210px;
+        max-width: 100%;
+      }
+      .split-stage {
+        position: relative;
+        width: 100%;
+        aspect-ratio: 16/9;
+        overflow: hidden;
+        border-radius: 12px;
+        border: 1px solid #355069;
+        background: #081018;
+        user-select: none;
+      }
+      .split-stage img {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        display: block;
+      }
+      .split-after-wrap {
+        position: absolute;
+        inset: 0;
+        overflow: hidden;
+      }
+      .split-handle {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        width: 2px;
+        background: #79dec7;
+        box-shadow: 0 0 12px #000;
+      }
+      .split-tag {
+        position: absolute;
+        top: 12px;
+        padding: 4px 10px;
+        border-radius: 999px;
+        font-size: 12px;
+        font-weight: 700;
+        background: #090e18d9;
+        border: 1px solid #3b5872;
+      }
+      .split-tag.left {
+        left: 12px;
+      }
+      .split-tag.right {
+        right: 12px;
+        color: var(--accent);
+        border-color: #3a7e6e;
+      }
+      .delta-grid {
+        display: grid;
+        grid-template-columns: repeat(6, minmax(0, 1fr));
+        gap: 10px;
+        margin-top: 14px;
+      }
+      .delta-pill {
+        border: 1px solid #2b4056;
+        background: #101a28;
+        border-radius: 10px;
+        padding: 10px;
+      }
+      .delta-pill span {
+        display: block;
+        font-size: 11px;
+        color: var(--muted);
+      }
+      .delta-pill strong {
+        display: block;
+        font-size: 15px;
+        margin-top: 2px;
+      }
+      .toolbar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        align-items: flex-end;
+        margin: 14px 0;
+      }
+      .toolbar label {
+        color: var(--muted);
+        font-size: 13px;
+        min-width: 135px;
+        flex: 1;
+      }
+      .toolbar input,
+      .toolbar select {
+        width: 100%;
+        display: block;
+        margin-top: 5px;
+        padding: 10px 12px;
+        border-radius: 10px;
+        background: #16263a;
+        border: 1px solid #486783;
+        color: var(--text);
+        min-height: 44px;
+      }
+      .toolbar label.search {
+        flex: 2 1 220px;
+      }
+      button.action {
+        min-height: 44px;
+        background: #224251;
+        color: #dffef6;
+        border: 1px solid #639c98;
+        border-radius: 10px;
+        padding: 10px 15px;
+        cursor: pointer;
+      }
+      .table-scroll {
+        max-width: 100%;
+        overflow-x: auto;
+        border: 1px solid var(--border);
+        border-radius: 14px;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        min-width: 660px;
+        background: var(--panel);
+        text-align: left;
+      }
+      th,
+      td {
+        padding: 11px 13px;
+        border-bottom: 1px solid #27394c;
+        font-size: 13px;
+        vertical-align: top;
+      }
+      th {
+        background: #19293b;
+        color: #cde0f2;
+        font-size: 12px;
+      }
+      th:first-child,
+      td:first-child {
+        white-space: nowrap;
+      }
+      td button.linkish {
+        border: 0;
+        background: transparent;
+        color: #bfe4ff;
+        text-decoration: underline;
+        cursor: pointer;
+        padding: 2px 0;
+        text-align: left;
+      }
+      .badge {
+        display: inline-flex;
+        align-items: center;
+        padding: 2px 8px;
+        border-radius: 6px;
+        border: 1px solid #4d6982;
+        background: #203449;
+        font-size: 11px;
+        font-weight: 800;
+      }
+      .badge.P1 {
+        color: var(--danger);
+        border-color: #915d58;
+        background: #362326;
+      }
+      .badge.P2 {
+        color: var(--warning);
+        border-color: #9b7742;
+        background: #393023;
+      }
+      .badge.P3 {
+        color: var(--accent);
+        border-color: #397e6e;
+        background: #16362f;
+      }
+      .mono {
+        font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+        overflow-wrap: anywhere;
+      }
+      .direct-link {
+        display: inline-block;
+        margin: 8px 10px 0 0;
+        border: 1px solid #425d78;
+        border-radius: 9px;
+        padding: 9px 13px;
+        text-decoration: none;
+      }
+      dialog {
+        max-width: min(700px, calc(100% - 24px));
+        width: 100%;
+        border: 1px solid #6a889f;
+        border-radius: 18px;
+        background: #101d2d;
+        color: var(--text);
+        padding: 22px;
+        box-shadow: 0 24px 80px #000c;
+      }
+      dialog::backdrop {
+        background: #000b;
+      }
+      .dialoghead {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      .foot {
+        color: var(--muted);
+        font-size: 12px;
+        margin-top: 12px;
+      }
+      @media (max-width: 860px) {
+        .delta-grid {
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
+      }
+      @media (max-width: 720px) {
+        .metrics {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+        .grid2 {
+          grid-template-columns: 1fr;
+        }
+        .delta-grid {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+        .toolbar {
+          display: grid;
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+        .toolbar label.search,
+        .toolbar button {
+          grid-column: 1/-1;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="app">
+      <header class="top">
+        <div class="brand">
+          <span class="mark">PFM</span>
+          <span
+            >PRO FOOTBALL MANAGER 3D<br /><small class="quiet"
+              >Auditoria Visual Match 3D, CSP &amp; Perf · PR #179</small
+            ></span
+          >
+        </div>
+        <span class="pill">WINDOWS 11 RTX 4060 VULKAN + TESTES LOCAIS</span>
+      </header>
+
+      <nav class="tabs" role="tablist" aria-label="Seções da auditoria PR 179">
+        <button role="tab" aria-selected="true" data-tab="match3d">Match 3D Visual</button>
+        <button role="tab" aria-selected="false" data-tab="csp">CSP &amp; Segurança</button>
+        <button role="tab" aria-selected="false" data-tab="bench">CodSpeed &amp; Bundle</button>
+        <button role="tab" aria-selected="false" data-tab="infra">CI &amp; Infraestrutura</button>
+      </nav>
+
+      <main>
+        <section id="panel-match3d" role="tabpanel">
+          <div class="hero">
+            <p class="eyebrow">EVOLUÇÃO VISUAL + TELEMETRIA HARDWARE DESKTOP (DEZ 2026)</p>
+            <h1>Match 3D, CSP &amp; Perf — Auditoria Interativa PR #179</h1>
+            <p class="quiet">
+              Comparação lado a lado ANTES (<span class="mono">88ccc9b7</span>) vs DEPOIS (PR #179
+              Dez 2026) em GPU NVIDIA GeForce RTX 4060 Laptop (ANGLE/Vulkan 1.4.357, Windows 11,
+              1280×720 / perfis mobile simulados).
+              <strong
+                >Estas medições de GPU desktop não substituem certificação em aparelho Android
+                físico.</strong
+              >
+            </p>
+          </div>
+
+          <div class="metrics">
+            <div class="metric">
+              <strong class="good">142,5–143,6 fps</strong
+              ><small
+                >Mobile Média (142,5 fps · maxDraws 107 ≤ 110) e Mobile Baixa (143,6 fps · maxDraws
+                73 ≤ 75) · fitsBudget: true</small
+              >
+            </div>
+            <div class="metric">
+              <strong class="good">96,9 / 61,6 fps</strong
+              ><small
+                >rules2 e Cinema Noite+Chuva sob SW Power Cap 12,83 W (vs 84,3 / 49,9 fps em
+                38434160; 138,8 fps tática)</small
+              >
+            </div>
+            <div class="metric">
+              <strong class="good">72/72 · 15/15</strong
+              ><small
+                >Rotas desktop/mobile no preview Wrangler+Nitro + 5/5 APIs · 0 erros console/WebGL ·
+                0 404s /__l5e/ e benchmark</small
+              >
+            </div>
+            <div class="metric">
+              <strong class="good">+2.021 B · 21,7×</strong
+              ><small
+                >Startup Match 3D (575,4 → 577,4 KiB gzip na closure da rota match-, ≤ +2.048 B) ·
+                WorkerMatchView.apply 1.500 ns</small
+              >
+            </div>
+          </div>
+
+          <div
+            class="scenario-bar"
+            id="scenario-buttons"
+            role="group"
+            aria-label="Cenários Match 3D"
+          ></div>
+
+          <article class="compare-card">
+            <div class="compare-head">
+              <div>
+                <h2 id="scenario-title">—</h2>
+                <p class="small quiet" id="scenario-note"></p>
+              </div>
+              <div class="slider-controls">
+                <label for="split-slider" class="small"
+                  >Divisor Antes / Depois: <strong id="split-value">50%</strong></label
+                >
+                <input
+                  id="split-slider"
+                  type="range"
+                  min="0"
+                  max="100"
+                  value="50"
+                  aria-label="Comparador visual Antes e Depois"
+                />
+              </div>
+            </div>
+
+            <div class="split-stage" id="split-stage">
+              <img id="compare-before" alt="Captura Match 3D Antes" />
+              <div class="split-after-wrap" id="after-wrap">
+                <img id="compare-after" alt="Captura Match 3D Depois" />
+              </div>
+              <div class="split-handle" id="split-handle" aria-hidden="true"></div>
+              <span class="split-tag left">ANTES (88ccc9b7)</span>
+              <span class="split-tag right">DEPOIS (PR #179)</span>
+            </div>
+
+            <div class="delta-grid" id="scenario-metrics"></div>
+          </article>
+
+          <div class="box" style="margin-top: 14px">
+            <h3>
+              Nota técnica — Telemetria RTX 4060 (Onda 9 · 720p + 1080p performance120)
+            </h3>
+            <p class="small quiet" style="margin: 0">
+              Todas as capturas (<span class="mono"
+                >docs/qa/pr179-2026-12-14/rtx4060-summary.json</span
+              >) foram executadas no mesmo host RTX 4060 Laptop (<span class="mono">Current Power Limit: 60.00 W</span> no
+              <span class="mono">nvidia-smi</span>; ambiente em regime térmico/energia de notebook).
+              Em 720p (Onda 9), todos os 7 cenários rodaram com <strong>0</strong> erros e
+              <span class="mono">fitsBudget: true</span>: <span class="mono">rules2-day-broadcast</span> a
+              <strong>106,63 fps</strong> (p95 12,5 ms; 161,4 draws), <span class="mono">baseline-tactical</span> a
+              <strong>138,34 fps</strong> (p95 10,1 ms; 133,7 draws), <span class="mono">director-night-rain</span> a
+              <strong>55,58 fps</strong> (p95 22,7 ms; 218,7 draws), <span class="mono">player-rain-closeup</span> a
+              <strong>69,12 fps</strong> (p95 18,9 ms; 179,4 draws), <span class="mono">sunset-broadcast</span> a
+              <strong>107,50 fps</strong> (p95 11,6 ms; 156,5 draws), <span class="mono">mobile-media</span> em
+              <strong>142,40 fps</strong> (<strong>98,5 draws</strong> &le; 110; 104,4k tris) e
+              <span class="mono">mobile-baixa</span> em <strong>143,35 fps</strong> (<strong>67,9 draws</strong> &le; 75; 50,7k tris).
+              Na suíte <strong>1920&times;1080 performance120</strong> (escala dinâmica 3D 80%&ndash;100%, HUD em 1080p nativo,
+              <span class="mono">gpuTimingAvailable: true</span>): <span class="mono">baseline-tactical</span>
+              atingiu <strong>140,78 fps</strong> (p95 9,9 ms), <span class="mono">sunset-broadcast</span>
+              <strong>102,64 fps</strong> (p95 12,3 ms), <span class="mono">rules2-day-broadcast</span>
+              <strong>97,70 fps</strong> (p95 13,0 ms), <span class="mono">player-rain-closeup</span>
+              <strong>70,10 fps</strong> (p95 18,5 ms) e <span class="mono">director-night-rain</span>
+              <strong>69,47 fps</strong> (p95 19,4 ms), com <strong>0</strong> erros. Visualmente, a Onda 9
+              trouxe 5 famílias de estádio, billboarding cilíndrico e propagação determinística na torcida,
+              zona de proteção de chuva/respingos perto da câmera, calibração de entardecer, interpolação
+              de pose em 120/144 Hz, trava de corte em finalização e prioridade de câmera manual,
+              cerimônia completa/curta/desligada e capas editoriais dinâmicas.
+            </p>
+          </div>
+        </section>
+
+        <section id="panel-csp" role="tabpanel" hidden>
+          <p class="eyebrow">HARDENING DE BORDA, CSP, WORKERS &amp; AUTH</p>
+          <h2>Matriz de Endurecimento de Segurança (CSP + Código)</h2>
+          <div class="toolbar">
+            <label class="search"
+              >Pesquisar controle<input
+                id="sec-search"
+                type="search"
+                placeholder="CSP, origin, host, constant-time..."
+                aria-label="Pesquisar controle"
+            /></label>
+            <label
+              >Severidade<select id="sec-sev" aria-label="Severidade">
+                <option value="all">Todas</option>
+                <option value="P1">P1 Alta</option>
+                <option value="P2">P2 Média</option>
+                <option value="P3">P3 Reforço</option>
+              </select></label
+            >
+            <label
+              >Área<select id="sec-area" aria-label="Área">
+                <option value="all">Todas</option>
+              </select></label
+            >
+            <button id="sec-clear" class="action" type="button">Limpar filtros</button>
+            <button id="sec-export" class="action" type="button">Exportar relatório JSON</button>
+          </div>
+          <div class="table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Sev</th>
+                  <th>Controle</th>
+                  <th>Área</th>
+                  <th>Estado</th>
+                  <th>Detalhes</th>
+                </tr>
+              </thead>
+              <tbody id="sec-rows"></tbody>
+            </table>
+          </div>
+          <p class="foot" id="sec-count" role="status" aria-live="polite"></p>
+        </section>
+
+        <section id="panel-bench" role="tabpanel" hidden>
+          <p class="eyebrow">TINYBENCH / CODSPEED + BUNDLE CHECK</p>
+          <h2>Benchmarks CPU &amp; Orçamento de Startup</h2>
+          <div class="grid2">
+            <article class="box">
+              <h3>Match 3D &amp; Stadium3D Startup + Build Total</h3>
+              <p class="small">
+                <strong>Total do build:</strong> <span class="mono">7.946.380 B</span> (gzip
+                <span class="mono">2.635.940 B</span> · brotli
+                <span class="mono">2.488.446 B</span> · +37.228 B raw / +14.520 B gzip &le; +400.000
+                B).
+              </p>
+              <p class="small">
+                <strong>Match 3D startup (M3):</strong>
+                <span class="mono">575,4 KiB → 577,4 KiB</span> gzip (<span class="mono"
+                  >589.187 → 591.208 B</span
+                >, delta <span class="mono">+2.021 B</span> / <span class="mono">+1,97 KiB</span> ·
+                +0,34%; Brotli Q6 <span class="mono">545,2 → 547,0 KiB</span> /
+                <span class="mono">+1.851 B</span> com
+                <span class="mono">BroadcastCameraControls</span> e
+                <span class="mono">LiveMinimap</span> lazy). Mede a
+                <strong
+                  >closure completa de dependências de startup da rota
+                  <span class="mono">match</span></strong
+                >
+                (<span class="mono">measureBrowserRoute(report, &quot;match-&quot;)</span>),
+                distinta de um chunk <span class="mono">match-*</span> isolado.
+              </p>
+              <p class="small good" style="margin: 0">
+                npm run bundle:check e compare-bundle-reports.mjs aprovados dentro da margem estrita
+                (&lt;= +2.048 B startup).
+              </p>
+            </article>
+            <article class="box">
+              <h3>Destaques CPU (Antes vs Depois)</h3>
+              <p class="small">
+                <strong>WorkerMatchView.apply:</strong> mediana
+                <span class="mono">32.700 ns → 1.500 ns</span> (<strong>-95,4%</strong> · 648k
+                ops/s).
+              </p>
+              <p class="small">
+                <strong>buildTeamSetup:</strong> mediana
+                <span class="mono">2.700 ns → 2.400 ns</span> (+15,2% throughput médio).
+              </p>
+              <p class="small" style="margin: 0">
+                <strong>decodeReplay:</strong> média
+                <span class="mono">15,06 ms → 12,50 ms</span> (<strong>-17,0%</strong>), sem mudar
+                quantização.
+              </p>
+            </article>
+          </div>
+          <div class="table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>Benchmark</th>
+                  <th>Média Antes</th>
+                  <th>Média Depois</th>
+                  <th>Mediana Antes</th>
+                  <th>Mediana Depois</th>
+                  <th>Delta Mediana</th>
+                </tr>
+              </thead>
+              <tbody id="bench-rows"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section id="panel-infra" role="tabpanel" hidden>
+          <p class="eyebrow">WINDOWS 11 · UBUNTU VPS · GATEWAY · CLOUDFLARE · GITHUB</p>
+          <h2>Operações, CI/CodeQL &amp; Workers Builds</h2>
+          <div class="grid2" id="infra-cards"></div>
+        </section>
+      </main>
+
+      <footer class="foot">
+        Relatório auditável do PR #179 (<span class="mono">fix/audit-vps-ui-20261126</span>) · Sem
+        alterações em produção, DNS, WAF ou banco. Exportações JSON são geradas localmente.
+      </footer>
+    </div>
+
+    <dialog id="sec-dialog" aria-labelledby="sec-dlg-title">
+      <div class="dialoghead">
+        <h2 id="sec-dlg-title">Detalhe</h2>
+        <button id="sec-close" class="action" type="button" aria-label="Fechar">Fechar</button>
+      </div>
+      <p class="small quiet" id="sec-meta"></p>
+      <p id="sec-desc"></p>
+      <p class="small"><strong>Arquivos:</strong> <span class="mono" id="sec-files"></span></p>
+      <p class="small"><strong>Validação:</strong> <span id="sec-verify"></span></p>
+      <a id="sec-link" class="direct-link" target="_blank" rel="noopener noreferrer"
+        >Abrir referência</a
+      >
+    </dialog>
+
+    <script type="application/json" id="audit-payload">
+      {
+        "scenarios": [
+          {
+            "id": "rules2-day-broadcast",
+            "label": "Alta · Transmissão · Dia (rules2)",
+            "note": "Onda 9 (fitsBudget: true, 0 erros): 106,63 fps (p95 12,5 ms) em 720p e 97,70 fps em 1080p performance120; 161,4 draws (-6,5 vs 88ccc9b7) e 285,6k triângulos (-37,4%), 5 famílias de estádio e billboarding cilíndrico da torcida.",
+            "before": {
+              "fps": 134.06,
+              "p95": 9.2,
+              "draws": 167.9,
+              "tris": 456301,
+              "textures": 145,
+              "programs": 106
+            },
+            "after": {
+              "fps": 106.63,
+              "p95": 12.5,
+              "draws": 161.4,
+              "tris": 285594,
+              "textures": 141,
+              "programs": 155
+            }
+          },
+          {
+            "id": "baseline-tactical",
+            "label": "Alta · Tática · Dia (baseline)",
+            "note": "Onda 9 (fitsBudget: true, 0 erros): 138,34 fps em 720p (p95 10,1 ms) e 140,78 fps em 1080p performance120 (p95 9,9 ms), 133,7 draws (-20,5 vs 88ccc9b7) e 133,2k triângulos.",
+            "before": {
+              "fps": 120.0,
+              "p95": 11.6,
+              "draws": 154.2,
+              "tris": 138355,
+              "textures": 66,
+              "programs": 92
+            },
+            "after": {
+              "fps": 138.34,
+              "p95": 10.1,
+              "draws": 133.7,
+              "tris": 133166,
+              "textures": 74,
+              "programs": 140
+            }
+          },
+          {
+            "id": "director-night-rain",
+            "label": "Cinema · Diretor · Noite + Chuva",
+            "note": "Onda 9 (fitsBudget: true, 0 erros): 22,12 -> 55,58 fps em 720p (69,47 fps em 1080p performance120), 218,7 draws (-54,7 vs 88ccc9b7), 379,5k tris, zona de proteção de chuva na câmera e poças de luz dos 4 refletores.",
+            "before": {
+              "fps": 22.12,
+              "p95": 201.4,
+              "draws": 273.4,
+              "tris": 496656,
+              "textures": 170,
+              "programs": 132
+            },
+            "after": {
+              "fps": 55.58,
+              "p95": 22.7,
+              "draws": 218.7,
+              "tris": 379507,
+              "textures": 200,
+              "programs": 181
+            }
+          },
+          {
+            "id": "player-rain-closeup",
+            "label": "Alta · Jogador · Dia + Chuva",
+            "note": "Onda 9 (fitsBudget: true, 0 erros): Close-up a 69,12 fps em 720p (70,10 fps em 1080p performance120), 179,4 draws (-13,9 vs 88ccc9b7), 215,1k tris, tecido/pele PBR, grama 3D densa e zero riscos gigantes de chuva perto da lente.",
+            "before": {
+              "fps": 93.67,
+              "p95": 15.0,
+              "draws": 193.3,
+              "tris": 230952,
+              "textures": 160,
+              "programs": 125
+            },
+            "after": {
+              "fps": 69.12,
+              "p95": 18.9,
+              "draws": 179.4,
+              "tris": 215060,
+              "textures": 180,
+              "programs": 163
+            }
+          },
+          {
+            "id": "sunset-broadcast",
+            "label": "Alta · Transmissão · Entardecer",
+            "note": "Onda 9 (fitsBudget: true, 0 erros): 107,50 fps em 720p (102,64 fps em 1080p performance120), -43,9% triângulos (458k -> 257,3k), 156,5 draws e highlightTint calibrado protegendo brancos da bola, linhas e camisas.",
+            "before": {
+              "fps": 77.24,
+              "p95": 18.9,
+              "draws": 173.3,
+              "tris": 458491,
+              "textures": 124,
+              "programs": 112
+            },
+            "after": {
+              "fps": 107.5,
+              "p95": 11.6,
+              "draws": 156.5,
+              "tris": 257323,
+              "textures": 153,
+              "programs": 159
+            }
+          },
+          {
+            "id": "mobile-media",
+            "label": "Média · Mobile 1280×720",
+            "note": "Onda 9 (fitsBudget: true, 0 erros): 142,40 fps (+29,2% vs 110,2 fps), p95 9,8 ms, -39,0% triângulos (171k -> 104,4k) e teto mobile respeitado (98,5 draws <= 110).",
+            "before": {
+              "fps": 110.2,
+              "p95": 12.4,
+              "draws": 97.9,
+              "tris": 171082,
+              "textures": 44,
+              "programs": 50
+            },
+            "after": {
+              "fps": 142.4,
+              "p95": 9.8,
+              "draws": 98.5,
+              "tris": 104380,
+              "textures": 46,
+              "programs": 66
+            }
+          },
+          {
+            "id": "mobile-baixa",
+            "label": "Baixa · Mobile 960×540",
+            "note": "Onda 9 (fitsBudget: true, 0 erros): 143,35 fps (p95 9,4 ms), 50.706 triângulos (-7,1% vs antes) e teto estrito mobile respeitado (67,9 draws <= 75).",
+            "before": {
+              "fps": 141.57,
+              "p95": 9.1,
+              "draws": 68.5,
+              "tris": 54582,
+              "textures": 31,
+              "programs": 38
+            },
+            "after": {
+              "fps": 143.35,
+              "p95": 9.4,
+              "draws": 67.9,
+              "tris": 50706,
+              "textures": 29,
+              "programs": 39
+            }
+          }
+        ],
+        "security": [
+          {
+            "id": "SEC-01",
+            "sev": "P1",
+            "title": "Flag CSP_ENFORCE_CONNECT_ALLOWLIST lida do env do Worker",
+            "area": "Cloudflare Edge",
+            "status": "Corrigido + Testado",
+            "desc": "secureResponse passa a receber env de platform.env em server.ts e start.ts em vez de depender só de process.env.",
+            "files": "src/lib/security-headers.ts, src/server.ts, src/start.ts",
+            "verify": "security-headers.test.ts (34 testes)",
+            "url": "https://github.com/davizeiro12345678/jogomanager/pull/179"
+          },
+          {
+            "id": "SEC-02",
+            "sev": "P1",
+            "title": "Fixação de x-forwarded-host e x-forwarded-proto na borda Cloudflare",
+            "area": "Host / OAuth",
+            "status": "Corrigido + Testado",
+            "desc": "Impede envenenamento de URLs em /.well-known/oauth-protected-resource e /mcp sem quebrar proxies Lovable.",
+            "files": "src/server.ts",
+            "verify": "security-headers.test.ts",
+            "url": "https://github.com/davizeiro12345678/jogomanager/pull/179"
+          },
+          {
+            "id": "SEC-03",
+            "sev": "P1",
+            "title": "Allowlist connect-src completa e sem curingas",
+            "area": "CSP",
+            "status": "Corrigido + Testado",
+            "desc": "Inclui cloudflareinsights.com, analytics.google.com, firebaseinstallations, fcmregistrations e m.stripe.network mantendo bloqueio de https:/wss:/blob:/data:.",
+            "files": "src/lib/security-headers.ts",
+            "verify": "security-headers.test.ts",
+            "url": "https://github.com/davizeiro12345678/jogomanager/pull/179"
+          },
+          {
+            "id": "SEC-04",
+            "sev": "P1",
+            "title": "Comparação em tempo constante (SHA-256 + XOR) e Bearer estrito",
+            "area": "Auth APIs",
+            "status": "Corrigido + Testado",
+            "desc": "Substitui !== em sync-football e previews de e-mail por digest SHA-256 Web Crypto + XOR constante e exige prefixo Bearer.",
+            "files": "src/lib/constant-time-secret.ts, src/routes/api/public/sync-football.ts, src/routes/lovable/email/*/preview.ts",
+            "verify": "npm test + typecheck",
+            "url": "https://github.com/davizeiro12345678/jogomanager/pull/179"
+          },
+          {
+            "id": "SEC-05",
+            "sev": "P1",
+            "title": "Guardas origin e isTrusted inline nos Web Workers e Service Worker",
+            "area": "Workers / CodeQL",
+            "status": "Corrigido + Testado",
+            "desc": "crowd-atlas.worker, match.worker, crowd-visibility.worker, shared-seat-transforms.worker e public/sw.js validam isTrusted !== false e mesma origem.",
+            "files": "src/game/crowd-atlas.worker.ts, src/game/wasm/*.worker.ts, src/game/match.worker.ts, public/sw.js",
+            "verify": "4 suítes Vitest de workers",
+            "url": "https://github.com/davizeiro12345678/jogomanager/pull/179"
+          },
+          {
+            "id": "SEC-06",
+            "sev": "P1",
+            "title": "Bloqueio CodeQL XSS sink + bypass de autoridade em sim.ts",
+            "area": "CodeQL",
+            "status": "Corrigido + Testado",
+            "desc": "Validador safeReferenceUrl em operations.html, parsing exato new URL() em E2E e checagem direta this.ballPhysics === null em sim.ts.",
+            "files": "docs/qa/pr179-2026-12-07-operations.html, scripts/qa/pr179-visual-dashboard.e2e.cjs, src/game/sim.ts",
+            "verify": "Vitest + Node security checks",
+            "url": "https://github.com/davizeiro12345678/jogomanager/pull/179"
+          },
+          {
+            "id": "SEC-07",
+            "sev": "P2",
+            "title": "CSP default-src 'none' em JSON/XML/SVG/Redirects sem quebrar Workers",
+            "area": "CSP",
+            "status": "Corrigido + Testado",
+            "desc": "Aplica default-src 'none' + XFO DENY a APIs, SVG e redirects 3xx preservando scripts JS/MJS, WASM e CSS.",
+            "files": "src/lib/security-headers.ts, public/_headers",
+            "verify": "security-headers.test.ts",
+            "url": "https://github.com/davizeiro12345678/jogomanager/pull/179"
+          },
+          {
+            "id": "SEC-08",
+            "sev": "P2",
+            "title": "media-src restrito a 'self' data: blob: e child-src alinhado",
+            "area": "CSP",
+            "status": "Corrigido + Testado",
+            "desc": "Remove https: de media-src, alinha child-src com Checkout Stripe + desafios Cloudflare e ativa X-Permitted-Cross-Domain-Policies: none.",
+            "files": "src/lib/security-headers.ts",
+            "verify": "security-headers.test.ts",
+            "url": "https://github.com/davizeiro12345678/jogomanager/pull/179"
+          },
+          {
+            "id": "SEC-09",
+            "sev": "P2",
+            "title": "Validação de esquema em redirecionamento OAuth + erro sanitizado",
+            "area": "OAuth Consent",
+            "status": "Corrigido + Testado",
+            "desc": "Aceita apenas https: ou http: localhost/loopback sem credenciais embutidas; oculta error.message bruto no cliente.",
+            "files": "src/pages/[.]lovable.oauth.consent.tsx, src/routes/[.]lovable.oauth.consent.tsx",
+            "verify": "oauth-consent-loading.test.ts",
+            "url": "https://github.com/davizeiro12345678/jogomanager/pull/179"
+          },
+          {
+            "id": "SEC-10",
+            "sev": "P2",
+            "title": "Nonce na página de erro estática + validação/limpeza no Edge HTML Cache",
+            "area": "Edge Cache",
+            "status": "Corrigido + Testado",
+            "desc": "renderErrorPage aceita nonce Base64 24B validado no <style>; Edge cache valida nonce no read() e remove CSP em cache.",
+            "files": "src/lib/error-page.ts, src/lib/public-html-edge-cache.ts",
+            "verify": "public-html-edge-cache.test.ts",
+            "url": "https://github.com/davizeiro12345678/jogomanager/pull/179"
+          },
+          {
+            "id": "SEC-11",
+            "sev": "P2",
+            "title": "Desbloqueio do build Cloudflare Workers (websocket-driver 0.8.3)",
+            "area": "Supply Chain / CI",
+            "status": "Corrigido + Testado",
+            "desc": "Adicionada exceção documentada para websocket-driver (GHSA-mxfr-rg9v-vp3c) em bunfig.toml preservando quarentena de 7 dias (604800s).",
+            "files": "bunfig.toml",
+            "verify": "verify-security-scan-ci-pins.test.mjs",
+            "url": "https://dash.cloudflare.com"
+          },
+          {
+            "id": "SEC-12",
+            "sev": "P3",
+            "title": "Asserções de headers em verify-public-deployment + pins CI SHA",
+            "area": "CI / CD",
+            "status": "Corrigido + Testado",
+            "desc": "Exige nosniff, HSTS, no-store em /api/health, XFO/CSP em HTML, --ignore-scripts e --max-time 30 em workflows.",
+            "files": "scripts/verify-public-deployment.mjs, scripts/verify-security-scan-ci-pins.test.mjs, .github/workflows/*",
+            "verify": "63 testes Node",
+            "url": "https://github.com/davizeiro12345678/jogomanager/actions"
+          },
+          {
+            "id": "SEC-13",
+            "sev": "P1",
+            "title": "Dependabot minimatch 11.0.10 + sincronização integral do bun.lock",
+            "area": "Supply Chain / CI",
+            "status": "Corrigido + Testado",
+            "desc": "Atualiza minimatch para 11.0.10 (>7d, GHSA-cf2h-pxjq-68xw / GHSA-c859-jr93-m5j4) e sincroniza bun.lock com websocket-driver 0.8.3 validado via bun@1.4.4 --frozen-lockfile.",
+            "files": "package.json, package-lock.json, bun.lock, scripts/qa/pr179-minimatch-security.test.mjs",
+            "verify": "pr179-minimatch-security + bun 1.4.4",
+            "url": "https://github.com/davizeiro12345678/jogomanager/pull/179"
+          },
+          {
+            "id": "SEC-14",
+            "sev": "P2",
+            "title": "Stack Workers: compatibility_date 2026-11-11, traces, waitUntil e secureResponse único",
+            "area": "Cloudflare Edge",
+            "status": "Corrigido + Testado",
+            "desc": "Habilita traces (5%) e logs em jogomanager-web, elimina dupla execução de secureResponse e envia cache.put de /api/public/football-assets via ctx.waitUntil.",
+            "files": "vite.config.ts, scripts/cloudflare-deploy.mjs, src/server.ts, src/start.ts, src/lib/official-assets-response.server.ts",
+            "verify": "75 Vitest + 27 Node + Workers Builds",
+            "url": "https://dash.cloudflare.com"
+          },
+          {
+            "id": "SEC-15",
+            "sev": "P2",
+            "title": "CodeQL 0 alertas: URL literal nos painéis HTML e erro genérico em sync-football",
+            "area": "CodeQL",
+            "status": "Corrigido + Testado",
+            "desc": "Allowlist estática de URLs literais quebra DOM taint em QA HTML e sync-football retorna erro genérico sem expor stack/mensagem interna no HTTP 500.",
+            "files": "docs/qa/pr179-*.html, src/routes/api/public/sync-football.ts, scripts/rapier-wasm-asset.ts",
+            "verify": "CodeQL CheckRun + Chrome E2E",
+            "url": "https://github.com/davizeiro12345678/jogomanager/pull/179"
+          },
+          {
+            "id": "SEC-16",
+            "sev": "P2",
+            "title": "UI Home responsiva: nav em linha única e ConsentBanner ancorado sem sobreposição",
+            "area": "UX / A11y",
+            "status": "Corrigido + Testado",
+            "desc": "Previne quebra em 2 linhas no header desktop (<=960px hamburger), ancora ConsentBanner à direita e eleva .public-reading-controls via --pfm-consent-height.",
+            "files": "src/components/home/home-first-paint.css, src/components/accessibility/accessibility.css, src/components/privacy/ConsentBanner.tsx",
+            "verify": "ConsentBanner.test.ts (18 testes) + Chrome audit",
+            "url": "https://github.com/davizeiro12345678/jogomanager/pull/179"
+          },
+          {
+            "id": "SEC-17",
+            "sev": "P1",
+            "title": "Bindings Cloudflare Workers centralizados + redirect: 'manual' em fetches com segredo",
+            "area": "Cloudflare Edge",
+            "status": "Corrigido + Testado",
+            "desc": "src/lib/cloudflare-env.server.ts combina requestCloudflareBindings, cloudflare:workers e process.env em rotas/APIs/cron/email/Stripe/Supabase e aplica redirect: 'manual' em chamadas autenticadas.",
+            "files": "src/lib/cloudflare-env.server.ts, src/lib/*.server.ts, src/routes/api/**, src/integrations/supabase/cron-auth.ts",
+            "verify": "cloudflare-env.server.test.ts + Vitest",
+            "url": "https://github.com/davizeiro12345678/jogomanager/pull/179"
+          },
+          {
+            "id": "SEC-18",
+            "sev": "P1",
+            "title": "Asset manifest em /textures/match-v2/ e zero 404s /__l5e/assets-v1/",
+            "area": "Assets / CSP",
+            "status": "Corrigido + Testado",
+            "desc": "Atualiza asset-manifest.ts para caminhos locais /textures/match-v2/ e /textures/studio-v1/, removendo referências órfãs /__l5e/assets-v1/ validadas em todas as 72 rotas desktop e 15 mobile.",
+            "files": "src/game/contracts/asset-manifest.ts, src/game/contracts/asset-manifest.test.ts",
+            "verify": "asset-manifest.test.ts + route-audit.json",
+            "url": "https://github.com/davizeiro12345678/jogomanager/pull/179"
+          },
+          {
+            "id": "SEC-19",
+            "sev": "P2",
+            "title": "Fallback gracioso para Supabase não configurado + /api/public/football-assets 200",
+            "area": "Resiliência / API",
+            "status": "Corrigido + Testado",
+            "desc": "Evita HTTP 500 quando segredos Supabase não estão configurados no preview local e garante resposta 200 resiliente em /api/public/football-assets.",
+            "files": "src/lib/football-assets.server.ts, src/integrations/supabase/auth-middleware.ts, src/lib/supabase-client-graceful.test.ts",
+            "verify": "football-assets.server.test.ts + supabase-client-graceful.test.ts",
+            "url": "https://github.com/davizeiro12345678/jogomanager/pull/179"
+          },
+          {
+            "id": "SEC-20",
+            "sev": "P2",
+            "title": "Autoridade física determinística M2 (contactPhysicsRevision 9, tacticalAiRevision 4)",
+            "area": "Engine / Simulação",
+            "status": "Corrigido + Testado",
+            "desc": "Adiciona side?: Side em RapierBallHolder, normaliza impulsos Magnus/vento por massa, inclui janela de voo no shootout com guarda Z nas traves e mantém sim.ts zero-alloc no hot loop.",
+            "files": "src/game/sim.ts, src/game/rapier-ball-authority.ts, src/game/match-physics-extras.ts, src/game/contact-physics-v9.test.ts",
+            "verify": "sim.stress.test.ts (200 seeds) + contact-physics-v9.test.ts",
+            "url": "https://github.com/davizeiro12345678/jogomanager/pull/179"
+          }
+        ],
+        "benchmarks": [
+          {
+            "name": "live match: WorkerMatchView.apply",
+            "avgBefore": "35.570 ns",
+            "avgAfter": "1.640 ns",
+            "medBefore": "32.700 ns",
+            "medAfter": "1.500 ns",
+            "delta": "-95,4% (21,7×)"
+          },
+          {
+            "name": "match setup: new MatchSim",
+            "avgBefore": "369.828 ns",
+            "avgAfter": "256.281 ns",
+            "medBefore": "324.400 ns",
+            "medAfter": "250.800 ns",
+            "delta": "-22,7%"
+          },
+          {
+            "name": "match simulation: 120 coarse steps",
+            "avgBefore": "7,70 ms",
+            "avgAfter": "5,69 ms",
+            "medBefore": "7,21 ms",
+            "medAfter": "5,52 ms",
+            "delta": "-23,4%"
+          },
+          {
+            "name": "replay codec: decodeReplay",
+            "avgBefore": "15,06 ms",
+            "avgAfter": "12,50 ms",
+            "medBefore": "14,21 ms",
+            "medAfter": "12,86 ms",
+            "delta": "-9,5% med / -17% avg"
+          },
+          {
+            "name": "replay codec: encodeReplay",
+            "avgBefore": "23,48 ms",
+            "avgAfter": "20,34 ms",
+            "medBefore": "22,41 ms",
+            "medAfter": "19,23 ms",
+            "delta": "-14,2%"
+          },
+          {
+            "name": "live match: snapshotMatch",
+            "avgBefore": "3.417 ns",
+            "avgAfter": "2.877 ns",
+            "medBefore": "2.900 ns",
+            "medAfter": "2.500 ns",
+            "delta": "-13,8%"
+          },
+          {
+            "name": "match setup: buildTeamSetup",
+            "avgBefore": "3.212 ns",
+            "avgAfter": "3.174 ns",
+            "medBefore": "2.700 ns",
+            "medAfter": "2.400 ns",
+            "delta": "-11,1%"
+          },
+          {
+            "name": "season: simulateDivisionTable",
+            "avgBefore": "4,80 ms",
+            "avgAfter": "4,17 ms",
+            "medBefore": "4,39 ms",
+            "medAfter": "3,85 ms",
+            "delta": "-12,3%"
+          }
+        ],
+        "infra": [
+          {
+            "title": "Windows 11 Local (RTX 4060 Vulkan)",
+            "badge": "ATIVO · FITSBUDGET TRUE · 0 ERROS",
+            "sev": "P3",
+            "body": "Chrome ANGLE/Vulkan 1.4.357 sob nvidia-smi SW Power Cap: Active / SW Thermal Slowdown: Active (12,46–12,83 W): branch PR #179 pós-Gate 2 atingiu 96,90 fps (rules2) e 61,61 fps (director-night-rain) vs 84,32 / 49,95 fps na baseline 38434160, mais 138,80 fps (tática), 108,02 fps (entardecer), 75,61 fps (close-up), 142,46 fps (mobile-media, maxDraws 107 <= 110) e 143,60 fps (mobile-baixa, maxDraws 73 <= 75), com 0 consoleErrors e 0 pageErrors nos 7 cenários."
+          },
+          {
+            "title": "Preview Wrangler + Nitro (http://127.0.0.1:4173)",
+            "badge": "72/72 DESKTOP · 15/15 MOBILE",
+            "sev": "P1",
+            "body": "Auditoria completa em http://127.0.0.1:4173 validou 72/72 rotas desktop, 15/15 rotas mobile, 5/5 checks de API/feed (/api/public/football-assets 200, .well-known, robots, sitemap, /api/health), fluxo de carreira /new, /partida-rapida 3D ao vivo e /criador com 0 erros de página/console/WebGL e 0 404s em /__l5e/assets-v1/."
+          },
+          {
+            "title": "M2 Determinismo & M3 Câmera/Bundle",
+            "badge": "DELTA +2.021 B GZIP",
+            "sev": "P2",
+            "body": "M2: contactPhysicsRevision: 9, tacticalAiRevision: 4, side?: Side em RapierBallHolder, impulsos Magnus/vento normalizados por massa, janela de voo no shootout + guarda Z e hot loop sim.ts zero-alloc. M3: BroadcastCameraControls + LiveMinimap lazy com Match 3D startup 575,4 -> 577,4 KiB gzip (589.187 -> 591.208 B, +2.021 B / +0,34% <= +2048 B na closure completa de dependências da rota match- via measureBrowserRoute; Brotli Q6 +1.851 B)."
+          },
+          {
+            "title": "M4 Segurança, Gate 2 & GitHub PR #179",
+            "badge": "PR DRAFT PRESERVADO",
+            "sev": "P1",
+            "body": "cloudflare-env.server.ts, redirect: 'manual' (stripe.server.ts com chave nativa, Supabase api-fetch.ts/auth-middleware.ts), repasse de request em payments/webhook.ts, headers no-store em erros (support-dispatch.ts/sync-football.ts), asset-manifest.ts em /textures/match-v2/, fallback gracioso para Supabase, Gate 2 (uWetApron em StadiumTurf.tsx, rAF único em LiveMinimap.tsx, pointer-capture/demand-mode em StadiumCameraRig.tsx, reset lastSlideIds + eixo yaw de slide em PitchResponse.tsx, favicon em graphics-benchmark.html) e evidências arquivadas em docs/qa/pr179-2026-12-14/ sem merge nem deploy de produção."
+          }
+        ]
+      }
+    </script>
+
+    <script>
+      (() => {
+        "use strict";
+        const payload = JSON.parse(document.getElementById("audit-payload").textContent);
+        const $ = (id) => document.getElementById(id);
+
+        const VERIFIED_REFERENCE_URLS = [
+          "https://dash.cloudflare.com",
+          "https://github.com/davizeiro12345678/jogomanager/actions",
+          "https://github.com/davizeiro12345678/jogomanager/pull/179",
+        ];
+        const SAFE_IMG_RE = /^pr179-match3d-leap\/[a-z0-9-]+-(?:before|after)\.jpg$/;
+
+        function safeReferenceUrl(raw) {
+          for (const allowed of VERIFIED_REFERENCE_URLS) {
+            if (raw === allowed) return allowed;
+          }
+          return "#";
+        }
+
+        function safeImagePath(pathStr) {
+          return SAFE_IMG_RE.test(pathStr) ? pathStr : "";
+        }
+
+        function el(tag, className, text) {
+          const node = document.createElement(tag);
+          if (className) node.className = className;
+          if (text !== undefined) node.textContent = String(text);
+          return node;
+        }
+
+        // Tabs
+        const tabs = [...document.querySelectorAll('[role="tab"]')];
+        const panels = ["match3d", "csp", "bench", "infra"];
+        function activateTab(key) {
+          tabs.forEach((btn) => btn.setAttribute("aria-selected", String(btn.dataset.tab === key)));
+          panels.forEach((p) => {
+            $("panel-" + p).hidden = p !== key;
+          });
+        }
+        tabs.forEach((btn) => btn.addEventListener("click", () => activateTab(btn.dataset.tab)));
+
+        // Split comparator
+        let activeScenarioId = payload.scenarios[0].id;
+        const scenarioButtons = $("scenario-buttons");
+        const splitSlider = $("split-slider");
+
+        function updateSplit(pct) {
+          const parsed = Number(pct);
+          const clamped = Math.max(0, Math.min(100, Number.isFinite(parsed) ? parsed : 50));
+          $("split-value").textContent = clamped + "%";
+          $("after-wrap").style.clipPath = "inset(0 0 0 " + clamped + "%)";
+          $("split-handle").style.left = clamped + "%";
+        }
+
+        function renderScenario(id) {
+          activeScenarioId = id;
+          const item = payload.scenarios.find((s) => s.id === id) || payload.scenarios[0];
+          [...scenarioButtons.children].forEach((b) =>
+            b.setAttribute("aria-pressed", String(b.dataset.scenario === item.id)),
+          );
+          $("scenario-title").textContent = item.label;
+          $("scenario-note").textContent = item.note;
+          $("compare-before").setAttribute(
+            "src",
+            safeImagePath("pr179-match3d-leap/" + item.id + "-before.jpg"),
+          );
+          $("compare-after").setAttribute(
+            "src",
+            safeImagePath("pr179-match3d-leap/" + item.id + "-after.jpg"),
+          );
+
+          const grid = $("scenario-metrics");
+          grid.replaceChildren();
+          const specs = [
+            [
+              "FPS (RTX 4060)",
+              item.before.fps.toFixed(1) + " → " + item.after.fps.toFixed(1),
+              item.after.fps >= item.before.fps ? "good" : "warn",
+            ],
+            [
+              "P95 Frame Time",
+              item.before.p95.toFixed(1) + " ms → " + item.after.p95.toFixed(1) + " ms",
+              item.after.p95 <= item.before.p95 ? "good" : "warn",
+            ],
+            [
+              "Draw Calls / quadro",
+              item.before.draws.toFixed(1) + " → " + item.after.draws.toFixed(1),
+              item.after.draws <= item.before.draws ? "good" : "",
+            ],
+            [
+              "Triângulos",
+              item.before.tris.toLocaleString("pt-BR") +
+                " → " +
+                item.after.tris.toLocaleString("pt-BR"),
+              "",
+            ],
+            ["Texturas ativas", item.before.textures + " → " + item.after.textures, ""],
+            ["Shaders / Programs", item.before.programs + " → " + item.after.programs, ""],
+          ];
+          for (const [k, v, cls] of specs) {
+            const box = el("div", "delta-pill");
+            box.append(el("span", "", k), el("strong", cls, v));
+            grid.append(box);
+          }
+        }
+
+        payload.scenarios.forEach((s) => {
+          const btn = el("button", "", s.label);
+          btn.type = "button";
+          btn.dataset.scenario = s.id;
+          btn.addEventListener("click", () => renderScenario(s.id));
+          scenarioButtons.append(btn);
+        });
+        splitSlider.addEventListener("input", (e) => updateSplit(e.target.value));
+        splitSlider.addEventListener("change", (e) => updateSplit(e.target.value));
+        renderScenario(activeScenarioId);
+        updateSplit(50);
+
+        // Security Matrix
+        const areas = [...new Set(payload.security.map((x) => x.area))];
+        const areaSelect = $("sec-area");
+        areas.forEach((a) => {
+          const opt = document.createElement("option");
+          opt.value = a;
+          opt.textContent = a;
+          areaSelect.append(opt);
+        });
+
+        const secBody = $("sec-rows");
+        const dialog = $("sec-dialog");
+        const rowRefs = payload.security.map((item) => {
+          const tr = document.createElement("tr");
+          tr.dataset.secRow = item.id;
+          const tdId = el("td", "mono", item.id);
+          const tdSev = document.createElement("td");
+          tdSev.append(el("span", "badge " + item.sev, item.sev));
+          const tdTitle = el("td", "", item.title);
+          const tdArea = el("td", "", item.area);
+          const tdStatus = el("td", "good", item.status);
+          const tdBtn = document.createElement("td");
+          const openBtn = el("button", "linkish", "Inspecionar");
+          openBtn.type = "button";
+          openBtn.addEventListener("click", () => {
+            $("sec-dlg-title").textContent = item.id + " · " + item.title;
+            $("sec-meta").textContent = item.sev + " · " + item.area + " · " + item.status;
+            $("sec-desc").textContent = item.desc;
+            $("sec-files").textContent = item.files;
+            $("sec-verify").textContent = item.verify;
+            $("sec-link").setAttribute("href", safeReferenceUrl(item.url));
+            dialog.showModal();
+          });
+          tdBtn.append(openBtn);
+          tr.append(tdId, tdSev, tdTitle, tdArea, tdStatus, tdBtn);
+          secBody.append(tr);
+          return { item, tr };
+        });
+
+        function applySecFilters() {
+          const q = $("sec-search").value.trim().toLowerCase();
+          const sev = $("sec-sev").value;
+          const area = $("sec-area").value;
+          let shown = 0;
+          for (const { item, tr } of rowRefs) {
+            const ok =
+              (sev === "all" || item.sev === sev) &&
+              (area === "all" || item.area === area) &&
+              (!q ||
+                (item.title + " " + item.desc + " " + item.files + " " + item.area)
+                  .toLowerCase()
+                  .includes(q));
+            tr.hidden = !ok;
+            if (ok) shown += 1;
+          }
+          $("sec-count").textContent =
+            shown + " de " + payload.security.length + " controles exibidos.";
+        }
+        $("sec-search").addEventListener("input", applySecFilters);
+        $("sec-sev").addEventListener("change", applySecFilters);
+        $("sec-area").addEventListener("change", applySecFilters);
+        $("sec-clear").addEventListener("click", () => {
+          $("sec-search").value = "";
+          $("sec-sev").value = "all";
+          $("sec-area").value = "all";
+          applySecFilters();
+        });
+        $("sec-close").addEventListener("click", () => dialog.close());
+        $("sec-export").addEventListener("click", () => {
+          const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = "pr179-match3d-csp-audit-2026-12-14.json";
+          document.body.append(a);
+          a.click();
+          a.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+        });
+        applySecFilters();
+
+        // Benchmarks table
+        const benchBody = $("bench-rows");
+        payload.benchmarks.forEach((b) => {
+          const tr = document.createElement("tr");
+          tr.append(
+            el("td", "mono", b.name),
+            el("td", "mono", b.avgBefore),
+            el("td", "mono", b.avgAfter),
+            el("td", "mono", b.medBefore),
+            el("td", "mono", b.medAfter),
+            el("td", "good", b.delta),
+          );
+          benchBody.append(tr);
+        });
+
+        // Infra cards
+        const infraBox = $("infra-cards");
+        payload.infra.forEach((card) => {
+          const art = el("article", "box");
+          const head = el("div", "compare-head");
+          head.append(el("h3", "", card.title), el("span", "badge " + card.sev, card.badge));
+          art.append(head, el("p", "small quiet", card.body));
+          infraBox.append(art);
+        });
+      })();
+    </script>
+  </body>
+</html>

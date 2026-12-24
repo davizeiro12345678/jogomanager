@@ -1,4 +1,6 @@
 import { friendlyError } from "@/lib/friendly-error";
+import { careerScreenMessages } from "@/i18n/career-screen-messages";
+import { useT } from "@/i18n/provider";
 import { ScreenHeader } from "@/components/game/screen-kit";
 
 import { Link } from "@tanstack/react-router";
@@ -65,13 +67,14 @@ const FALLBACK_LOOK = {
 };
 
 export function Perfil() {
+  const { lang } = useT();
   const { career, update, signedIn } = useCareer();
   const importRef = useRef<HTMLInputElement>(null);
   const [transferStatus, setTransferStatus] = useState("");
 
   if (!career)
     return (
-      <div className="flex min-h-dvh items-center justify-center px-6">
+      <main className="flex min-h-dvh items-center justify-center px-6">
         <div className="surface-card w-full max-w-md p-8 text-center">
           <ScreenHeader title="Perfil vazio" />
           <p className="mt-2 text-sm text-muted-foreground">
@@ -84,7 +87,7 @@ export function Perfil() {
             Criar treinador
           </Link>
         </div>
-      </div>
+      </main>
     );
 
   const club = CLUBS[career.clubId];
@@ -170,7 +173,7 @@ export function Perfil() {
           title="Progresso"
           tone="neutral"
           action={
-            <Link to="/conquistas" className="text-[10px] font-bold uppercase text-tone">
+            <Link to="/conquistas" className="text-[11px] font-bold uppercase text-tone">
               Conquistas
             </Link>
           }
@@ -348,14 +351,18 @@ export function Perfil() {
               ref={importRef}
               type="file"
               accept="application/json,.json"
-              className="sr-only"
+              aria-label={careerScreenMessages(lang).chooseCareerFile}
+              hidden
               onChange={async (event) => {
                 const file = event.target.files?.[0];
                 if (!file) return;
                 try {
                   const imported = importCareerFile(await file.text());
-                  update(imported);
-                  setTransferStatus("Carreira importada e salva neste aparelho.");
+                  setTransferStatus(
+                    update(imported)
+                      ? "Carreira importada e salva neste aparelho."
+                      : "A carreira atual ainda está sendo salva. Tente importar de novo em instantes.",
+                  );
                 } catch (error) {
                   setTransferStatus(
                     friendlyError(

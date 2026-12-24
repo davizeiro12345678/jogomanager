@@ -1,0 +1,697 @@
+{
+  "base": "f1c51f9d9838e17ab10e66d71cd3792462d8ef66",
+  "audio": {
+    "before": {
+      "events": [],
+      "oscillators": 0,
+      "starts": 0,
+      "closed": 0,
+      "contextState": null
+    },
+    "kickoff": {
+      "events": [
+        "kickoff"
+      ],
+      "oscillators": 1,
+      "starts": 1,
+      "closed": 0,
+      "contextState": "running"
+    },
+    "fulltime": {
+      "events": [
+        "kickoff",
+        "fulltime"
+      ],
+      "oscillators": 4,
+      "starts": 4,
+      "closed": 0,
+      "contextState": "running"
+    },
+    "afterDispose": {
+      "events": [
+        "kickoff",
+        "fulltime"
+      ],
+      "oscillators": 4,
+      "starts": 4,
+      "closed": 1,
+      "contextState": "closed"
+    },
+    "actualContextState": "closed",
+    "exceptions": [],
+    "networkFailures": []
+  },
+  "match": {
+    "scope": "manual fixed tick advances in real Chrome fixture, low profile, v3 compat, not continuous rendering",
+    "samples": [
+      {
+        "label": "start",
+        "simulation": {
+          "execution": {
+            "revision": 2,
+            "physics": "compat",
+            "perception": "compat",
+            "rulesRevision": 2,
+            "contactPhysicsRevision": 3
+          },
+          "minute": 0,
+          "finished": false,
+          "eventSeq": 1,
+          "events": [
+            {
+              "type": "kickoff",
+              "minute": 0
+            }
+          ],
+          "ball": {
+            "x": 0,
+            "z": 0,
+            "height": 0.12
+          },
+          "score": [
+            0,
+            0
+          ],
+          "possession": "home"
+        }
+      },
+      {
+        "label": "minute-44",
+        "simulation": {
+          "execution": {
+            "revision": 2,
+            "physics": "compat",
+            "perception": "compat",
+            "rulesRevision": 2,
+            "contactPhysicsRevision": 3
+          },
+          "minute": 44,
+          "finished": false,
+          "eventSeq": 19,
+          "events": [
+            {
+              "type": "kickoff",
+              "minute": 0
+            },
+            {
+              "type": "foul",
+              "minute": 1
+            },
+            {
+              "type": "shot",
+              "minute": 9
+            },
+            {
+              "type": "shot",
+              "minute": 14
+            },
+            {
+              "type": "shot",
+              "minute": 15
+            },
+            {
+              "type": "foul",
+              "minute": 17
+            },
+            {
+              "type": "freekick",
+              "minute": 17
+            },
+            {
+              "type": "shot",
+              "minute": 22
+            },
+            {
+              "type": "shot",
+              "minute": 30
+            },
+            {
+              "type": "foul",
+              "minute": 33
+            },
+            {
+              "type": "yellow",
+              "minute": 33
+            },
+            {
+              "type": "freekick",
+              "minute": 33
+            },
+            {
+              "type": "shot",
+              "minute": 36
+            },
+            {
+              "type": "shot",
+              "minute": 36
+            },
+            {
+              "type": "shot",
+              "minute": 36
+            },
+            {
+              "type": "goal",
+              "minute": 36
+            },
+            {
+              "type": "save",
+              "minute": 38
+            },
+            {
+              "type": "foul",
+              "minute": 39
+            },
+            {
+              "type": "yellow",
+              "minute": 39
+            }
+          ],
+          "ball": {
+            "x": -26.31,
+            "z": 0.15,
+            "height": 0.86
+          },
+          "score": [
+            0,
+            1
+          ],
+          "possession": "home"
+        }
+      },
+      {
+        "label": "minute-89",
+        "simulation": {
+          "execution": {
+            "revision": 2,
+            "physics": "compat",
+            "perception": "compat",
+            "rulesRevision": 2,
+            "contactPhysicsRevision": 3
+          },
+          "minute": 89,
+          "finished": false,
+          "eventSeq": 34,
+          "events": [
+            {
+              "type": "kickoff",
+              "minute": 0
+            },
+            {
+              "type": "foul",
+              "minute": 1
+            },
+            {
+              "type": "shot",
+              "minute": 9
+            },
+            {
+              "type": "shot",
+              "minute": 14
+            },
+            {
+              "type": "shot",
+              "minute": 15
+            },
+            {
+              "type": "foul",
+              "minute": 17
+            },
+            {
+              "type": "freekick",
+              "minute": 17
+            },
+            {
+              "type": "shot",
+              "minute": 22
+            },
+            {
+              "type": "shot",
+              "minute": 30
+            },
+            {
+              "type": "foul",
+              "minute": 33
+            },
+            {
+              "type": "yellow",
+              "minute": 33
+            },
+            {
+              "type": "freekick",
+              "minute": 33
+            },
+            {
+              "type": "shot",
+              "minute": 36
+            },
+            {
+              "type": "shot",
+              "minute": 36
+            },
+            {
+              "type": "shot",
+              "minute": 36
+            },
+            {
+              "type": "goal",
+              "minute": 36
+            },
+            {
+              "type": "save",
+              "minute": 38
+            },
+            {
+              "type": "foul",
+              "minute": 39
+            },
+            {
+              "type": "yellow",
+              "minute": 39
+            },
+            {
+              "type": "shot",
+              "minute": 45
+            },
+            {
+              "type": "shot",
+              "minute": 45
+            },
+            {
+              "type": "halftime",
+              "minute": 45
+            },
+            {
+              "type": "talk",
+              "minute": 45
+            },
+            {
+              "type": "kickoff",
+              "minute": 45
+            },
+            {
+              "type": "foul",
+              "minute": 54
+            },
+            {
+              "type": "red",
+              "minute": 54
+            },
+            {
+              "type": "shot",
+              "minute": 59
+            },
+            {
+              "type": "shot",
+              "minute": 64
+            },
+            {
+              "type": "shot",
+              "minute": 70
+            },
+            {
+              "type": "save",
+              "minute": 70
+            },
+            {
+              "type": "goal",
+              "minute": 74
+            },
+            {
+              "type": "crowd",
+              "minute": 75
+            },
+            {
+              "type": "save",
+              "minute": 84
+            },
+            {
+              "type": "foul",
+              "minute": 85
+            }
+          ],
+          "ball": {
+            "x": 29.89,
+            "z": 12.87,
+            "height": 0.12
+          },
+          "score": [
+            1,
+            1
+          ],
+          "possession": "away"
+        }
+      },
+      {
+        "label": "minute-96",
+        "simulation": {
+          "execution": {
+            "revision": 2,
+            "physics": "compat",
+            "perception": "compat",
+            "rulesRevision": 2,
+            "contactPhysicsRevision": 3
+          },
+          "minute": 96,
+          "finished": true,
+          "eventSeq": 35,
+          "events": [
+            {
+              "type": "kickoff",
+              "minute": 0
+            },
+            {
+              "type": "foul",
+              "minute": 1
+            },
+            {
+              "type": "shot",
+              "minute": 9
+            },
+            {
+              "type": "shot",
+              "minute": 14
+            },
+            {
+              "type": "shot",
+              "minute": 15
+            },
+            {
+              "type": "foul",
+              "minute": 17
+            },
+            {
+              "type": "freekick",
+              "minute": 17
+            },
+            {
+              "type": "shot",
+              "minute": 22
+            },
+            {
+              "type": "shot",
+              "minute": 30
+            },
+            {
+              "type": "foul",
+              "minute": 33
+            },
+            {
+              "type": "yellow",
+              "minute": 33
+            },
+            {
+              "type": "freekick",
+              "minute": 33
+            },
+            {
+              "type": "shot",
+              "minute": 36
+            },
+            {
+              "type": "shot",
+              "minute": 36
+            },
+            {
+              "type": "shot",
+              "minute": 36
+            },
+            {
+              "type": "goal",
+              "minute": 36
+            },
+            {
+              "type": "save",
+              "minute": 38
+            },
+            {
+              "type": "foul",
+              "minute": 39
+            },
+            {
+              "type": "yellow",
+              "minute": 39
+            },
+            {
+              "type": "shot",
+              "minute": 45
+            },
+            {
+              "type": "shot",
+              "minute": 45
+            },
+            {
+              "type": "halftime",
+              "minute": 45
+            },
+            {
+              "type": "talk",
+              "minute": 45
+            },
+            {
+              "type": "kickoff",
+              "minute": 45
+            },
+            {
+              "type": "foul",
+              "minute": 54
+            },
+            {
+              "type": "red",
+              "minute": 54
+            },
+            {
+              "type": "shot",
+              "minute": 59
+            },
+            {
+              "type": "shot",
+              "minute": 64
+            },
+            {
+              "type": "shot",
+              "minute": 70
+            },
+            {
+              "type": "save",
+              "minute": 70
+            },
+            {
+              "type": "goal",
+              "minute": 74
+            },
+            {
+              "type": "crowd",
+              "minute": 75
+            },
+            {
+              "type": "save",
+              "minute": 84
+            },
+            {
+              "type": "foul",
+              "minute": 85
+            },
+            {
+              "type": "fulltime",
+              "minute": 96
+            }
+          ],
+          "ball": {
+            "x": 9.7,
+            "z": 17.35,
+            "height": 0.19
+          },
+          "score": [
+            1,
+            1
+          ],
+          "possession": "home"
+        }
+      }
+    ],
+    "finished": true,
+    "final": {
+      "execution": {
+        "revision": 2,
+        "physics": "compat",
+        "perception": "compat",
+        "rulesRevision": 2,
+        "contactPhysicsRevision": 3
+      },
+      "minute": 96,
+      "finished": true,
+      "eventSeq": 35,
+      "events": [
+        {
+          "type": "kickoff",
+          "minute": 0
+        },
+        {
+          "type": "foul",
+          "minute": 1
+        },
+        {
+          "type": "shot",
+          "minute": 9
+        },
+        {
+          "type": "shot",
+          "minute": 14
+        },
+        {
+          "type": "shot",
+          "minute": 15
+        },
+        {
+          "type": "foul",
+          "minute": 17
+        },
+        {
+          "type": "freekick",
+          "minute": 17
+        },
+        {
+          "type": "shot",
+          "minute": 22
+        },
+        {
+          "type": "shot",
+          "minute": 30
+        },
+        {
+          "type": "foul",
+          "minute": 33
+        },
+        {
+          "type": "yellow",
+          "minute": 33
+        },
+        {
+          "type": "freekick",
+          "minute": 33
+        },
+        {
+          "type": "shot",
+          "minute": 36
+        },
+        {
+          "type": "shot",
+          "minute": 36
+        },
+        {
+          "type": "shot",
+          "minute": 36
+        },
+        {
+          "type": "goal",
+          "minute": 36
+        },
+        {
+          "type": "save",
+          "minute": 38
+        },
+        {
+          "type": "foul",
+          "minute": 39
+        },
+        {
+          "type": "yellow",
+          "minute": 39
+        },
+        {
+          "type": "shot",
+          "minute": 45
+        },
+        {
+          "type": "shot",
+          "minute": 45
+        },
+        {
+          "type": "halftime",
+          "minute": 45
+        },
+        {
+          "type": "talk",
+          "minute": 45
+        },
+        {
+          "type": "kickoff",
+          "minute": 45
+        },
+        {
+          "type": "foul",
+          "minute": 54
+        },
+        {
+          "type": "red",
+          "minute": 54
+        },
+        {
+          "type": "shot",
+          "minute": 59
+        },
+        {
+          "type": "shot",
+          "minute": 64
+        },
+        {
+          "type": "shot",
+          "minute": 70
+        },
+        {
+          "type": "save",
+          "minute": 70
+        },
+        {
+          "type": "goal",
+          "minute": 74
+        },
+        {
+          "type": "crowd",
+          "minute": 75
+        },
+        {
+          "type": "save",
+          "minute": 84
+        },
+        {
+          "type": "foul",
+          "minute": 85
+        },
+        {
+          "type": "fulltime",
+          "minute": 96
+        }
+      ],
+      "ball": {
+        "x": 9.7,
+        "z": 17.35,
+        "height": 0.19
+      },
+      "score": [
+        1,
+        1
+      ],
+      "possession": "home"
+    },
+    "exceptions": [],
+    "httpErrors": [
+      {
+        "status": 404,
+        "path": "/favicon.ico"
+      }
+    ],
+    "networkFailures": []
+  },
+  "tests": {
+    "whistle": 52,
+    "dismissed": 88,
+    "suites": 13,
+    "overlappingCampaigns": true,
+    "typescript": true,
+    "eslint": true,
+    "redDismissed": 1
+  },
+  "limitations": "Manual fixed-tick browser fixture, low profile, compat v3; no physical audio output certification; no multiplayer authenticated, full CI or GPU physical; v3 event numbering changes pre-fix experimental checkpoints. Legacy revisions preserved. No merge or production deployment.",
+  "sheetSha256": "ea05e3d19fb5debd3c6b27917301a7bc1b962a3ec4f6a9c58033e9b34a9e0bb9"
+}

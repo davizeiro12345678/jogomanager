@@ -6,25 +6,50 @@ import appCss from "../styles.css?url";
  * so every game page linked a missing stylesheet and painted unstyled. */
 export const GAME_STYLESHEET_URL = appCss;
 
-let pending: Promise<void> | undefined;
+let pending: Promise<boolean> | undefined;
+const STYLESHEET_ATTEMPT_MS = 4500;
 
-/** Adds the full game stylesheet on lightweight pages and waits until it applies. */
-export function ensureGameStylesheet(): Promise<void> {
-  if (typeof document === "undefined") return Promise.resolve();
-  return (pending ??= new Promise<void>((resolve) => {
-    const existing = Array.from(
-      document.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]'),
-    ).find((link) => link.getAttribute("href") === GAME_STYLESHEET_URL);
-    if (existing) {
-      resolve();
-      return;
+/** Adds the full game stylesheet on lightweight pages, with one bounded retry. */
+export function ensureGameStylesheet(): Promise<boolean> {
+  if (typeof document === "undefined") return Promise.resolve(true);
+  if (pending) return pending;
+  const existing = Array.from(
+    document.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]'),
+  ).find((link) => link.getAttribute("href") === GAME_STYLESHEET_URL);
+  if (existing?.sheet) return Promise.resolve(true);
+
+  pending = new Promise<boolean>((resolve) => {
+    function watch(retry: boolean, activeLink?: HTMLLinkElement) {
+      const link = activeLink ?? document.createElement("link");
+      if (!activeLink) {
+        link.rel = "stylesheet";
+        link.href = GAME_STYLESHEET_URL;
+      }
+      const timer = window.setTimeout(onError, STYLESHEET_ATTEMPT_MS);
+      function clearHandlers() {
+        window.clearTimeout(timer);
+        link.removeEventListener("load", onLoad);
+        link.removeEventListener("error", onError);
+      }
+      function finish(loaded: boolean) {
+        pending = undefined;
+        resolve(loaded);
+      }
+      function onLoad() {
+        clearHandlers();
+        finish(true);
+      }
+      function onError() {
+        clearHandlers();
+        if (!activeLink) link.remove();
+        if (retry) watch(false);
+        else finish(false);
+      }
+      link.addEventListener("load", onLoad);
+      link.addEventListener("error", onError);
+      if (!activeLink) document.head.appendChild(link);
     }
-    const link = document.createElement("link");
-    link.rel = "stylesheet";
-    link.href = GAME_STYLESHEET_URL;
-    // A failed stylesheet must not block the match; it still plays unstyled.
-    link.onload = () => resolve();
-    link.onerror = () => resolve();
-    document.head.appendChild(link);
-  }));
+    watch(true, existing);
+  });
+  return pending;
 }

@@ -1,9 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import {
-  checkBackendHealth,
-  requestCloudflareBindings,
-  selectBackendHealthEnvironment,
-} from "./backend-health.server";
+import { selectSupabaseRuntimeEnvironment } from "@/integrations/supabase/runtime-environment.server";
+import { checkBackendHealth, requestCloudflareBindings } from "./backend-health.server";
 
 const env = {
   SUPABASE_URL: "https://project.supabase.co",
@@ -57,6 +54,45 @@ describe("backend readiness", () => {
     expect(result.checks).toEqual({ auth: true, serverCredentials: false, database: false });
     expect(fetcher).toHaveBeenCalledTimes(2);
   });
+  it.each([429, 500, 503, 302])(
+    "does not misclassify admin upstream status %i as invalid credentials",
+    async (status) => {
+      const fetcher = vi
+        .fn()
+        .mockResolvedValueOnce(Response.json({ external: { email: true } }))
+        .mockResolvedValueOnce(new Response(null, { status }));
+      const result = await checkBackendHealth(env, fetcher);
+      expect(result.failureStage).toBe("admin_upstream_http_error");
+      expect(result.status).toBe("degraded");
+      expect(fetcher).toHaveBeenCalledTimes(2);
+    },
+  );
+  it.each([
+    "http://project.supabase.co",
+    "https://user:password@project.supabase.co",
+    "https://project.supabase.co/path",
+    "https://project.supabase.co/?unexpected=1",
+    "https://project.supabase.co/#fragment",
+  ])("does not transmit credentials to invalid backend origin %s", async (url) => {
+    const fetcher = vi.fn();
+    const result = await checkBackendHealth({ ...env, SUPABASE_URL: url }, fetcher);
+    expect(result.failureStage).toBe("invalid_backend_url");
+    expect(result.status).toBe("degraded");
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+  it.each(["https://project.supabase.co/", "http://127.0.0.1:54321"])(
+    "normalizes a valid backend origin %s",
+    async (url) => {
+      const fetcher = vi
+        .fn()
+        .mockResolvedValueOnce(Response.json({ external: {} }))
+        .mockResolvedValueOnce(Response.json({ users: [] }))
+        .mockResolvedValueOnce(Response.json([]));
+      const result = await checkBackendHealth({ ...env, SUPABASE_URL: url }, fetcher);
+      expect(result.status).toBe("ready");
+      expect(fetcher.mock.calls[0]![0]).toBe(new URL(url).origin + "/auth/v1/settings");
+    },
+  );
   it("requires the migrated database and does not disclose admin account data", async () => {
     const fetcher = vi
       .fn()
@@ -141,7 +177,7 @@ describe("request-scoped Cloudflare health bindings", () => {
       value: { name: "cloudflare", cloudflare: { env } },
     });
     expect(requestCloudflareBindings(request)).toBe(env);
-    expect(selectBackendHealthEnvironment({}, requestCloudflareBindings(request))).toEqual(env);
+    expect(selectSupabaseRuntimeEnvironment({}, requestCloudflareBindings(request))).toEqual(env);
   });
 
   it("accepts adapter-attached Cloudflare env when Nitro omits runtime.name", () => {
@@ -170,7 +206,7 @@ describe("request-scoped Cloudflare health bindings", () => {
 
 describe("backend health runtime environment", () => {
   it("reads native Worker bindings when process.env lacks the backend keys", () => {
-    const selected = selectBackendHealthEnvironment(
+    const selected = selectSupabaseRuntimeEnvironment(
       {},
       {
         SUPABASE_URL: "https://isolated.supabase.co",
@@ -192,9 +228,9 @@ describe("backend health runtime environment", () => {
       SUPABASE_PUBLISHABLE_KEY: "node-public",
       SUPABASE_SERVICE_ROLE_KEY: "node-secret",
     };
-    expect(selectBackendHealthEnvironment(nodeEnvironment)).toBe(nodeEnvironment);
+    expect(selectSupabaseRuntimeEnvironment(nodeEnvironment)).toBe(nodeEnvironment);
     expect(
-      selectBackendHealthEnvironment(nodeEnvironment, {
+      selectSupabaseRuntimeEnvironment(nodeEnvironment, {
         SUPABASE_URL: "",
         SUPABASE_PUBLISHABLE_KEY: null,
         SUPABASE_SERVICE_ROLE_KEY: 42,
@@ -203,11 +239,63 @@ describe("backend health runtime environment", () => {
   });
 
   it("prefers Worker over stale Node process.env only for explicit health keys", () => {
-    const selected = selectBackendHealthEnvironment(
+    const selected = selectSupabaseRuntimeEnvironment(
       { SUPABASE_URL: "https://wrong.supabase.co", OTHER: "unmodified" },
       { SUPABASE_URL: "https://correct.supabase.co", OTHER: "do-not-overwrite" },
     );
     expect(selected["SUPABASE_URL"]).toBe("https://correct.supabase.co");
     expect(selected["OTHER"]).toBe("unmodified");
+  });
+});
+
+describe("backend health credential isolation", () => {
+  const production = {
+    SUPABASE_URL: "https://production.supabase.co",
+    SUPABASE_PUBLISHABLE_KEY: "production-public",
+    SUPABASE_SERVICE_ROLE_KEY: "production-private",
+    OTHER: "preserved",
+  };
+
+  it("never inherits private credentials across Supabase projects", async () => {
+    const selected = selectSupabaseRuntimeEnvironment(production, {
+      SUPABASE_URL: "https://staging.supabase.co",
+      SUPABASE_PUBLISHABLE_KEY: "staging-public",
+    });
+    expect(selected["SUPABASE_SERVICE_ROLE_KEY"]).toBeUndefined();
+    expect(selected["OTHER"]).toBe("preserved");
+    const fetcher = vi.fn().mockResolvedValue(Response.json({ external: {} }));
+    const result = await checkBackendHealth(selected, fetcher);
+    expect(result.failureStage).toBe("missing_service_role_key");
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    expect(JSON.stringify(fetcher.mock.calls)).not.toContain("production-private");
+  });
+
+  it("does not inherit a public key across Supabase projects", () => {
+    expect(
+      selectSupabaseRuntimeEnvironment(production, {
+        SUPABASE_URL: "https://staging.supabase.co",
+      }),
+    ).toEqual({ SUPABASE_URL: "https://staging.supabase.co", OTHER: "preserved" });
+  });
+
+  it("rejects orphan Worker credentials without an explicit Worker URL", async () => {
+    const selected = selectSupabaseRuntimeEnvironment(production, {
+      SUPABASE_SERVICE_ROLE_KEY: "unknown-project-private",
+    });
+    expect(selected).toEqual({ OTHER: "preserved" });
+    const fetcher = vi.fn();
+    expect((await checkBackendHealth(selected, fetcher)).failureStage).toBe(
+      "missing_configuration",
+    );
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+
+  it("keeps Node fallback when the Worker explicitly identifies the same project", () => {
+    expect(
+      selectSupabaseRuntimeEnvironment(production, {
+        SUPABASE_URL: production.SUPABASE_URL,
+        SUPABASE_PUBLISHABLE_KEY: "replacement-public",
+      }),
+    ).toEqual({ ...production, SUPABASE_PUBLISHABLE_KEY: "replacement-public" });
   });
 });

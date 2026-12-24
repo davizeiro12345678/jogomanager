@@ -322,7 +322,7 @@ function PlayerDialog({
               </SelectContent>
             </Select>
             {league && (
-              <p className="mt-1 text-[10px] text-muted-foreground">Liga: {league.name}</p>
+              <p className="mt-1 text-[11px] text-muted-foreground">Liga: {league.name}</p>
             )}
           </div>
           <div>

@@ -1,5 +1,6 @@
 import "@tanstack/react-start/server-only";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { getServerEnv } from "./cloudflare-env.server";
 import {
   deliverEmailAutomationEvent,
   parseEmailAutomationLease,
@@ -35,7 +36,7 @@ export type EmailAutomationDispatchResult = {
 /** Called only by the authenticated internal route; no recipient/event input. */
 export async function dispatchEmailAutomations(): Promise<EmailAutomationDispatchResult> {
   const result: EmailAutomationDispatchResult = {
-    enabled: process.env["EMAIL_AUTOMATIONS_ENABLED"] === "true",
+    enabled: getServerEnv("EMAIL_AUTOMATIONS_ENABLED") === "true",
     attempted: 0,
     accepted: 0,
     retryQueued: 0,
@@ -43,7 +44,7 @@ export async function dispatchEmailAutomations(): Promise<EmailAutomationDispatc
     uncertain: 0,
   };
   if (!result.enabled) return result;
-  const key = process.env["RESEND_API_KEY"];
+  const key = getServerEnv("RESEND_API_KEY");
   if (!validEmailAutomationKey(key)) {
     throw new Error("Email automation provider is not configured.");
   }

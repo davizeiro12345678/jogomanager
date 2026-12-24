@@ -1,0 +1,364 @@
+{
+  "base": "2293c24418119d6b1de59f3272564748b0fab2bb",
+  "source": "c7a87d1aa8895bfc8cc3d5e34578728ea0f31cb9",
+  "reports": {
+    "initial": {
+      "results": [
+        {
+          "path": "/partida-rapida",
+          "width": 1440,
+          "locale": "en-US",
+          "storageFaultInjected": false,
+          "before": {
+            "lang": "en",
+            "browserLang": "en-US",
+            "main": [],
+            "banner": "We use only essentials to save your game. Help improve performance with anonymous data? Learn more\n\nAccept\nEssential only",
+            "bannerReady": true,
+            "position": "fixed",
+            "blocked": [],
+            "bodyPadding": "154px",
+            "viewport": 1440,
+            "overflow": false
+          },
+          "hydrationObserved": true,
+          "after": {
+            "lang": "en",
+            "browserLang": "en-US",
+            "main": [],
+            "bannerReady": false,
+            "position": null,
+            "blocked": [],
+            "bodyPadding": "0px",
+            "viewport": 1440,
+            "overflow": false
+          },
+          "accessibleMainCount": 0,
+          "http": 200,
+          "httpErrors": [],
+          "networkFailures": [],
+          "exceptions": []
+        },
+        {
+          "path": "/partida-rapida",
+          "width": 390,
+          "locale": "pt-BR",
+          "storageFaultInjected": false,
+          "before": {
+            "lang": "pt-BR",
+            "browserLang": "pt-BR",
+            "main": [],
+            "banner": "Usamos só o essencial para salvar seu jogo. Quer ajudar a melhorar o desempenho com dados anônimos? Saiba mais\n\nAceitar\nSó o essencial",
+            "bannerReady": true,
+            "position": "relative",
+            "blocked": [],
+            "bodyPadding": "0px",
+            "viewport": 390,
+            "overflow": false
+          },
+          "hydrationObserved": true,
+          "after": {
+            "lang": "pt-BR",
+            "browserLang": "pt-BR",
+            "main": [],
+            "bannerReady": false,
+            "position": null,
+            "blocked": [],
+            "bodyPadding": "0px",
+            "viewport": 390,
+            "overflow": false
+          },
+          "accessibleMainCount": 0,
+          "http": 200,
+          "httpErrors": [],
+          "networkFailures": [],
+          "exceptions": []
+        },
+        {
+          "path": "/loja",
+          "width": 390,
+          "locale": "en-US",
+          "storageFaultInjected": false,
+          "before": {
+            "lang": "en",
+            "browserLang": "en-US",
+            "main": [],
+            "banner": "We use only essentials to save your game. Help improve performance with anonymous data? Learn more\n\nAccept\nEssential only",
+            "bannerReady": true,
+            "position": "relative",
+            "blocked": [],
+            "bodyPadding": "0px",
+            "viewport": 390,
+            "overflow": false
+          },
+          "hydrationObserved": true,
+          "after": {
+            "lang": "en",
+            "browserLang": "en-US",
+            "main": [],
+            "bannerReady": false,
+            "position": null,
+            "blocked": [],
+            "bodyPadding": "0px",
+            "viewport": 390,
+            "overflow": false
+          },
+          "accessibleMainCount": 0,
+          "http": 200,
+          "httpErrors": [],
+          "networkFailures": [],
+          "exceptions": []
+        },
+        {
+          "path": "/auth",
+          "width": 390,
+          "locale": "pt-BR",
+          "storageFaultInjected": true,
+          "before": {
+            "lang": "pt-BR",
+            "browserLang": "pt-BR",
+            "main": [],
+            "banner": "Usamos só o essencial para salvar seu jogo. Quer ajudar a melhorar o desempenho com dados anônimos? Saiba mais\n\nAceitar\nSó o essencial",
+            "bannerReady": true,
+            "position": "relative",
+            "blocked": [],
+            "bodyPadding": "0px",
+            "viewport": 390,
+            "overflow": false
+          },
+          "hydrationObserved": true,
+          "after": {
+            "lang": "pt-BR",
+            "browserLang": "pt-BR",
+            "main": [],
+            "banner": "Usamos só o essencial para salvar seu jogo. Quer ajudar a melhorar o desempenho com dados anônimos? Saiba mais\n\nNão foi possível salvar a escolha. A coleta opcional está desativada nesta página. Você pode tentar novamente ou continuar usando o jogo.\n\nAceitar\nSó o essencial",
+            "bannerReady": true,
+            "position": "relative",
+            "alert": "Não foi possível salvar a escolha. A coleta opcional está desativada nesta página. Você pode tentar novamente ou continuar usando o jogo.",
+            "blocked": [],
+            "bodyPadding": "0px",
+            "viewport": 390,
+            "overflow": false
+          },
+          "accessibleMainCount": 0,
+          "http": 200,
+          "httpErrors": [],
+          "networkFailures": [],
+          "exceptions": []
+        }
+      ],
+      "chrome": "Chrome/158.0.8127.88",
+      "tabs": 4,
+      "isolatedContexts": true
+    },
+    "recheck": {
+      "results": [
+        {
+          "path": "/auth",
+          "width": 390,
+          "locale": "pt-BR",
+          "storageFaultInjected": true,
+          "before": {
+            "lang": "pt-BR",
+            "browserLang": "pt-BR",
+            "main": [
+              {
+                "visible": true,
+                "heading": "Acesso à conta indisponível"
+              }
+            ],
+            "banner": "Usamos só o essencial para salvar seu jogo. Quer ajudar a melhorar o desempenho com dados anônimos? Saiba mais\n\nAceitar\nSó o essencial",
+            "bannerReady": true,
+            "position": "relative",
+            "blocked": [],
+            "bodyPadding": "0px",
+            "viewport": 390,
+            "overflow": false
+          },
+          "hydrationObserved": true,
+          "after": {
+            "lang": "pt-BR",
+            "browserLang": "pt-BR",
+            "main": [
+              {
+                "visible": true,
+                "heading": "Acesso à conta indisponível"
+              }
+            ],
+            "banner": "Usamos só o essencial para salvar seu jogo. Quer ajudar a melhorar o desempenho com dados anônimos? Saiba mais\n\nNão foi possível salvar a escolha. A coleta opcional está desativada nesta página. Você pode tentar novamente ou continuar usando o jogo.\n\nAceitar\nSó o essencial",
+            "bannerReady": true,
+            "position": "relative",
+            "alert": "Não foi possível salvar a escolha. A coleta opcional está desativada nesta página. Você pode tentar novamente ou continuar usando o jogo.",
+            "blocked": [],
+            "bodyPadding": "0px",
+            "viewport": 390,
+            "overflow": false
+          },
+          "accessibleMainCount": 1,
+          "http": 200,
+          "httpErrors": [],
+          "networkFailures": [],
+          "exceptions": []
+        },
+        {
+          "path": "/partida-rapida",
+          "width": 390,
+          "locale": "pt-BR",
+          "storageFaultInjected": false,
+          "before": {
+            "lang": "pt-BR",
+            "browserLang": "pt-BR",
+            "main": [
+              {
+                "visible": true,
+                "heading": "Partida rápida"
+              }
+            ],
+            "banner": "Usamos só o essencial para salvar seu jogo. Quer ajudar a melhorar o desempenho com dados anônimos? Saiba mais\n\nAceitar\nSó o essencial",
+            "bannerReady": true,
+            "position": "relative",
+            "blocked": [],
+            "bodyPadding": "0px",
+            "viewport": 390,
+            "overflow": false
+          },
+          "hydrationObserved": true,
+          "after": {
+            "lang": "pt-BR",
+            "browserLang": "pt-BR",
+            "main": [
+              {
+                "visible": true,
+                "heading": "Partida rápida"
+              }
+            ],
+            "bannerReady": false,
+            "position": null,
+            "blocked": [],
+            "bodyPadding": "0px",
+            "viewport": 390,
+            "overflow": false
+          },
+          "accessibleMainCount": 1,
+          "http": 200,
+          "httpErrors": [
+            {
+              "status": 503,
+              "path": "/api/public/football-assets"
+            }
+          ],
+          "networkFailures": [],
+          "exceptions": []
+        },
+        {
+          "path": "/partida-rapida",
+          "width": 1440,
+          "locale": "en-US",
+          "storageFaultInjected": false,
+          "before": {
+            "lang": "en",
+            "browserLang": "en-US",
+            "main": [
+              {
+                "visible": true,
+                "heading": "Quick match"
+              }
+            ],
+            "banner": "We use only essentials to save your game. Help improve performance with anonymous data? Learn more\n\nAccept\nEssential only",
+            "bannerReady": true,
+            "position": "fixed",
+            "blocked": [],
+            "bodyPadding": "154px",
+            "viewport": 1440,
+            "overflow": false
+          },
+          "hydrationObserved": true,
+          "after": {
+            "lang": "en",
+            "browserLang": "en-US",
+            "main": [
+              {
+                "visible": true,
+                "heading": "Quick match"
+              }
+            ],
+            "bannerReady": false,
+            "position": null,
+            "blocked": [],
+            "bodyPadding": "0px",
+            "viewport": 1440,
+            "overflow": false
+          },
+          "accessibleMainCount": 1,
+          "http": 200,
+          "httpErrors": [
+            {
+              "status": 503,
+              "path": "/api/public/football-assets"
+            }
+          ],
+          "networkFailures": [],
+          "exceptions": []
+        },
+        {
+          "path": "/loja",
+          "width": 390,
+          "locale": "en-US",
+          "storageFaultInjected": false,
+          "before": {
+            "lang": "en",
+            "browserLang": "en-US",
+            "main": [
+              {
+                "visible": true,
+                "heading": "Store"
+              }
+            ],
+            "banner": "We use only essentials to save your game. Help improve performance with anonymous data? Learn more\n\nAccept\nEssential only",
+            "bannerReady": true,
+            "position": "relative",
+            "blocked": [],
+            "bodyPadding": "0px",
+            "viewport": 390,
+            "overflow": false
+          },
+          "hydrationObserved": true,
+          "after": {
+            "lang": "en",
+            "browserLang": "en-US",
+            "main": [
+              {
+                "visible": true,
+                "heading": "Store"
+              }
+            ],
+            "bannerReady": false,
+            "position": null,
+            "blocked": [],
+            "bodyPadding": "0px",
+            "viewport": 390,
+            "overflow": false
+          },
+          "accessibleMainCount": 1,
+          "http": 200,
+          "httpErrors": [],
+          "networkFailures": [],
+          "exceptions": []
+        }
+      ],
+      "chrome": "Chrome/158.0.8127.88",
+      "tabs": 4,
+      "isolatedContexts": true
+    }
+  },
+  "archiveSHA256": "d122702b22b8f64fa29d915742f8f9505e294e6998de6c4bc3564b61d97d5ed8",
+  "diagnosticOnlyConfig": {
+    "cacheDir": ".vite-qa-isolated",
+    "optimizeDeps": {
+      "exclude": [
+        "cloudflare:workers"
+      ]
+    }
+  },
+  "limitations": "Local dev environment without full staging bindings; two football-assets 503 responses. Config changes not committed because cacheDir and exclude were changed together. First run lacked main; recheck had main and accessibility tree in all four cases."
+}

@@ -3,6 +3,8 @@ import { rendererMetadata } from "@/game/graphics-renderer-metadata";
 import { reportSilent } from "@/lib/silent-errors";
 import { useThree } from "@react-three/fiber";
 import { useEffect, useRef } from "react";
+import { gpuFrameSample } from "./RefreshBudget";
+import { RefreshCampaign } from "@/game/refresh-campaign";
 import { FrameMetrics, heapUsedBytes } from "@/game/frame-metrics";
 import { FrameCampaign } from "@/game/frame-campaign";
 import { validMatchRulesRevision, type MatchRulesRevision } from "@/game/match-execution-contract";
@@ -141,6 +143,21 @@ export function FrameProbe({
     const timing = nativeMeasurementTiming(location.search);
     const endMs = timing.warmupMs + timing.measurementMs;
     const campaign = new FrameCampaign(90000);
+    const fast =
+      new URLSearchParams(location.search).get("profile") === "120" &&
+      benchmarkMetadata()?.viewport.width === 1920 &&
+      effective.current.adaptive;
+    const refresh = fast ? new RefreshCampaign() : null;
+    let runtimeErrors = 0;
+    const recordError = () => {
+      runtimeErrors++;
+    };
+    if (refresh) {
+      window.addEventListener("error", recordError);
+      window.addEventListener("unhandledrejection", recordError);
+    }
+    let refreshKey = "";
+    let stable = true;
     const start = performance.now();
     let last = start;
     let report = start;
@@ -223,12 +240,22 @@ export function FrameProbe({
           rulesRevision: scenario ? (scenario.rulesRevision ?? 1) : undefined,
         };
         currentContract = JSON.stringify(contractCache);
+        if (refresh) {
+          const id = JSON.stringify([
+            state.quality,
+            state.adaptive,
+            state.measurementKey,
+            scenario,
+          ]);
+          if (refreshKey && id !== refreshKey) stable = false;
+          refreshKey = id;
+        }
       }
       if (initialContract === null) initialContract = currentContract;
       else if (initialContract !== currentContract) contractChanged = true;
       const previousCampaign = campaign.switchContext({
         phase: "match",
-        key: currentContract,
+        key: refresh ? refreshKey : currentContract,
         quality: effective.current.quality,
         rulesRevision: scenario ? (scenario.rulesRevision ?? 1) : undefined,
       });
@@ -248,6 +275,14 @@ export function FrameProbe({
       );
       if (!document.hidden && !effective.current.suspended && !previousCampaign && interval > 0) {
         campaign.recordInterval(interval);
+        if (refresh) {
+          refresh.record(frame.width, frame.height, interval, frame.triangles);
+          const gpu = gpuFrameSample(gl);
+          if (gpu?.ms != null) campaign.recordGpuMs(gpu.ms);
+          const scale = frame.width / 1920;
+          campaign.recordScaleChange(scale, "framebuffer", now - interval);
+          campaign.recordScaleChange(scale, "framebuffer", now);
+        }
         drawSum += frame.draws;
         triangleSum += frame.triangles;
         maxDraws = Math.max(maxDraws, frame.draws);
@@ -348,6 +383,23 @@ export function FrameProbe({
           new CustomEvent("graphics-sample", {
             detail: {
               ...frameSummary,
+              ...(refresh
+                ? {
+                    gpuTimingAvailable: gpuFrameSample(gl)?.available ?? false,
+                    gpuSummary: campaignSummary.gpuSummary,
+                    performance120: refresh.report(frameSummary, {
+                      physical:
+                        renderer.rendererClass === "hardware" &&
+                        !/HeadlessChrome/.test(navigator.userAgent),
+                      errors: runtimeErrors,
+                      uninterrupted: !interruptions,
+                      complete,
+                      stable,
+                      maxDraws,
+                      ...timing,
+                    }),
+                  }
+                : {}),
               phase: "match",
               quality: effective.current.quality,
               campaign: {
@@ -442,6 +494,8 @@ export function FrameProbe({
         );
       if (interruptMeasurement.current === onSuspend) interruptMeasurement.current = null;
       stop();
+      window.removeEventListener("error", recordError);
+      window.removeEventListener("unhandledrejection", recordError);
       document.removeEventListener("visibilitychange", onVisibility);
       observer?.disconnect();
     };

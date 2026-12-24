@@ -64,17 +64,17 @@ export function advanceAthleteHairMotion(
           : 0;
   const cadence = clamp(input.speed / 7, 0, 1);
   const targetPitch = clamp(
-    (-input.accelerationLean * 1.7 + Math.sin(input.phase * 2) * cadence * 0.024) * styleWeight,
+    (-input.accelerationLean * 1.85 + Math.sin(input.phase * 2) * cadence * 0.03) * styleWeight,
     -0.15,
     0.15,
   );
   const targetYaw = clamp(
-    (-input.turnRate * 0.03 + Math.sin(input.phase) * cadence * 0.018) * styleWeight,
+    (-input.turnRate * 0.035 + Math.sin(input.phase) * cadence * 0.022) * styleWeight,
     -0.15,
     0.15,
   );
   const targetRoll = clamp(
-    (input.turnRate * 0.018 + Math.sin(input.phase + 1) * cadence * 0.012) * styleWeight,
+    (input.turnRate * 0.022 + Math.sin(input.phase + 1) * cadence * 0.015) * styleWeight,
     -0.11,
     0.11,
   );

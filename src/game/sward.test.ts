@@ -1,0 +1,99 @@
+import { describe, expect, it } from "vitest";
+import * as THREE from "three";
+import { selectSwardCells, type SwardSelection } from "./grass-cells";
+import { createSwardCell, FAR_SWARD, NEAR_SWARD, swardBladeIndices } from "./grass-tuft";
+import { PITCH_LINE_GLSL } from "./turf-shading";
+
+describe("ultra sward", () => {
+  it.each([NEAR_SWARD, FAR_SWARD])("plants finite, grounded leaves inside a cell", (cell) => {
+    const geometry = createSwardCell(cell);
+    const position = geometry.getAttribute("position");
+    const normal = geometry.getAttribute("normal");
+    expect(geometry.index!.count).toBe(cell.blades * swardBladeIndices(cell));
+    expect(Math.max(...geometry.index!.array)).toBeLessThan(position.count);
+    let lowest = Infinity;
+    let highest = 0;
+    for (let i = 0; i < position.count; i++) {
+      const length = Math.hypot(normal.getX(i), normal.getY(i), normal.getZ(i));
+      if (Math.abs(length - 1) > 1e-3) throw new Error(`normal ${i} has length ${length}`);
+      lowest = Math.min(lowest, position.getY(i));
+      highest = Math.max(highest, position.getY(i));
+      expect(Math.abs(position.getX(i))).toBeLessThan(cell.size * 0.5 + 0.06);
+    }
+    expect(lowest).toBe(0);
+    // A mown professional pitch stands between about 25 and 45 mm.
+    expect(highest).toBeGreaterThan(0.03);
+    expect(highest).toBeLessThan(0.05);
+    expect(createSwardCell(cell).getAttribute("position").array).toEqual(position.array);
+    geometry.dispose();
+  });
+
+  it("selects only cells in view and drops a ring whole when capacity ends", () => {
+    const camera = new THREE.PerspectiveCamera(50, 16 / 9, 0.1, 200);
+    camera.position.set(0, 1.7, 0);
+    camera.lookAt(20, 0, 0);
+    camera.updateMatrixWorld();
+    const frustum = new THREE.Frustum().setFromProjectionMatrix(
+      new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
+    );
+    const planes = new Float32Array(24);
+    frustum.planes.forEach((plane, i) =>
+      planes.set([plane.normal.x, plane.normal.y, plane.normal.z, plane.constant], i * 4),
+    );
+    const out: SwardSelection = { count: 0, reach: 0 };
+    const matrices = new Float32Array(400 * 16);
+    selectSwardCells(camera.position, planes, 2, 57.5, 39, 14, 400, matrices, out);
+    expect(out.count).toBeGreaterThan(10);
+    expect(out.reach).toBe(14);
+    for (let i = 0; i < out.count; i++) expect(matrices[i * 16 + 12]!).toBeGreaterThan(-4);
+    const all = out.count;
+    selectSwardCells(camera.position, planes, 2, 57.5, 39, 14, 9, matrices, out);
+    expect(out.count).toBeLessThanOrEqual(9);
+    expect(out.count).toBeLessThan(all);
+    // Leaves must already be gone where the dropped ring would have started.
+    expect(out.reach).toBeLessThan(14);
+    selectSwardCells({ x: NaN, y: 1, z: 0 }, planes, 2, 57.5, 39, 14, 400, matrices, out);
+    expect(out.count).toBe(0);
+  });
+});
+
+/** The GLSL is scalar arithmetic only, so the shader source itself is executed. */
+const lineEdge = new Function(
+  "px",
+  "pz",
+  `const { abs, max, min, sqrt } = Math;${PITCH_LINE_GLSL.replace(/float pitchLineEdge\(.*\{/, "")
+    .replace(/\}\s*$/, "")
+    .replaceAll("float ", "let ")}`,
+) as (x: number, z: number) => number;
+
+describe("painted lines", () => {
+  it.each([
+    ["halfway line", 0, 20],
+    ["touch line", 30, 34],
+    ["goal line", 52.5, 10],
+    ["centre circle", 9.15, 0],
+    ["centre spot", 0.05, 0.05],
+    ["penalty area front", 36, 10],
+    ["penalty area side", 45, 20.16],
+    ["goal area front", 47, 5],
+    ["penalty spot", 41.5, 0],
+    ["penalty arc", 41.5 - 9.15, 0],
+  ])("paints the %s on both halves", (_name, x, z) => {
+    for (const sx of [-1, 1])
+      for (const sz of [-1, 1]) expect(lineEdge(sx * x, sz * z)).toBeLessThan(0);
+  });
+
+  it.each([
+    ["open midfield", 20, 15],
+    ["arc inside the area", 41.5 + 9.15, 0.6],
+    ["halfway line past the touch line", 0, 36],
+    ["behind the goal", 56, 3],
+  ])("leaves %s unpainted", (_name, x, z) => {
+    expect(lineEdge(x, z)).toBeGreaterThan(0.1);
+  });
+
+  it("paints lines 12 cm wide", () => {
+    expect(lineEdge(0.059, 20)).toBeLessThan(0);
+    expect(lineEdge(0.061, 20)).toBeGreaterThan(0);
+  });
+});

@@ -2,7 +2,7 @@ import { Link } from "@tanstack/react-router";
 
 import { Check, Copy, Share2 } from "lucide-react";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 
@@ -10,20 +10,56 @@ import { COPY_FIRST_DESTINATIONS, SHARE_MESSAGE, SHARE_URL, shareDestinations } 
 
 export function SharePage() {
   const [copied, setCopied] = useState(false);
+  const copyTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+        copyTimerRef.current = null;
+      }
+    };
+  }, []);
 
   async function copyMessage() {
-    await navigator.clipboard.writeText(`${SHARE_MESSAGE}\n\n${SHARE_URL}`);
-    setCopied(true);
-    window.setTimeout(() => setCopied(false), 1800);
+    try {
+      if (!navigator.clipboard?.writeText) return false;
+      await navigator.clipboard.writeText(`${SHARE_MESSAGE}\n\n${SHARE_URL}`);
+      setCopied(true);
+      if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = window.setTimeout(() => {
+        copyTimerRef.current = null;
+        setCopied(false);
+      }, 1800);
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   async function nativeShare() {
-    if (!navigator.share) return copyMessage();
-    await navigator.share({
-      title: "Pro Football Manager 3D",
-      text: SHARE_MESSAGE,
-      url: SHARE_URL,
-    });
+    if (!navigator.share) {
+      await copyMessage();
+      return;
+    }
+    try {
+      await navigator.share({
+        title: "Pro Football Manager 3D",
+        text: SHARE_MESSAGE,
+        url: SHARE_URL,
+      });
+    } catch (error) {
+      if (
+        (error instanceof DOMException && error.name === "AbortError") ||
+        (typeof error === "object" &&
+          error !== null &&
+          "name" in error &&
+          (error as { name?: unknown }).name === "AbortError")
+      ) {
+        return;
+      }
+      await copyMessage();
+    }
   }
 
   return (

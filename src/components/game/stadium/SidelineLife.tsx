@@ -16,67 +16,27 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 
 import { censusRef } from "@/game/scene-census";
 import { SidelineFlashBatch } from "@/game/sideline-flash-batch";
+import { sidelineFigureParts, type SidelineFigure } from "@/game/sideline-figure";
 import { FIELD_X, FIELD_Z } from "@/game/sim";
 import { createStadiumCosmeticRng, DEFAULT_STADIUM_FIXTURE } from "./stadium-cosmetics";
 
-type FigureOpts = {
-  /** altura total aproximada */
-  h: number;
-  /** cores: torso, pernas, cabeça/câmara extra */
-  torso: string;
-  legs: string;
-  skin?: string;
-  /** agachado (fotógrafo) ou em pé */
-  kneel?: boolean;
-  /** com câmera na frente do rosto */
-  camera?: boolean;
-};
-
-/** Enfileira as peças de um boneco simples com cor por vértice. */
-function pushFigure(geos: THREE.BufferGeometry[], x: number, z: number, ry: number, o: FigureOpts) {
-  const tmp = new THREE.Color();
-  const paint = (g: THREE.BufferGeometry, color: string) => {
-    tmp.set(color);
-    const n = g.getAttribute("position").count;
-    const colors = new Float32Array(n * 3);
-    for (let i = 0; i < n; i++) tmp.toArray(colors, i * 3);
-    g.setAttribute("color", new THREE.BufferAttribute(colors, 3));
-    return g;
-  };
-  const put = (g: THREE.BufferGeometry, y: number, sx = 1, sy = 1, sz = 1) => {
-    g.scale(sx, sy, sz);
-    g.rotateY(ry);
-    g.translate(x, y, z);
-    geos.push(g);
-  };
-  const s = o.h / 1.8;
-  const skin = o.skin ?? "#c98f62";
-  if (o.kneel) {
-    // torso inclinado à frente, pernas dobradas (só o volume aparece)
-    put(paint(new THREE.CapsuleGeometry(0.21 * s, 0.3 * s, 3, 8), o.torso), 0.62 * s, 1, 1, 0.9);
-    put(paint(new THREE.BoxGeometry(0.34 * s, 0.22 * s, 0.3 * s), o.legs), 0.2 * s);
-    put(paint(new THREE.SphereGeometry(0.14 * s, 8, 8), skin), 1.02 * s);
-  } else {
-    put(paint(new THREE.CapsuleGeometry(0.2 * s, 0.52 * s, 3, 8), o.torso), 1.05 * s);
-    put(paint(new THREE.BoxGeometry(0.3 * s, 0.5 * s, 0.24 * s), o.legs), 0.32 * s);
-    put(paint(new THREE.SphereGeometry(0.15 * s, 8, 8), skin), 1.62 * s);
-  }
-  if (o.camera) {
-    // corpo da câmera + teleobjetiva apontando para o campo
-    const camY = (o.kneel ? 0.92 : 1.5) * s;
-    const lens = new THREE.CylinderGeometry(0.07 * s, 0.09 * s, 0.34 * s, 8);
-    lens.rotateX(Math.PI / 2);
-    lens.rotateY(ry);
-    const fx = x - Math.sin(ry) * 0.3 * s;
-    const fz = z - Math.cos(ry) * 0.3 * s;
-    lens.translate(fx, camY, fz);
-    geos.push(paint(lens, "#15181c"));
-    const body = new THREE.BoxGeometry(0.22 * s, 0.16 * s, 0.18 * s);
-    body.rotateY(ry);
-    body.translate(x - Math.sin(ry) * 0.12 * s, camY, z - Math.cos(ry) * 0.12 * s);
-    geos.push(paint(body, "#22262b"));
-  }
+/** Enfileira uma pessoa da beira do campo já orientada e posicionada. */
+function pushFigure(
+  geos: THREE.BufferGeometry[],
+  x: number,
+  z: number,
+  ry: number,
+  options: SidelineFigure,
+) {
+  for (const part of sidelineFigureParts(options)) geos.push(part.rotateY(ry).translate(x, 0, z));
 }
+
+const SKINS = ["#c98f62", "#8d5a3a", "#e2b48c", "#5f3c27", "#b07a4e"] as const;
+const HAIR = ["#1d1613", "#3b2516", "#0f0d0c", "#5a3b1f"] as const;
+const person = (index: number) => ({
+  skin: SKINS[(index * 3 + 1) % SKINS.length]!,
+  hair: HAIR[(index * 5 + 2) % HAIR.length]!,
+});
 
 function mergeFigures(geos: THREE.BufferGeometry[]) {
   const merged = mergeGeometries(geos, false)!;
@@ -117,7 +77,7 @@ export const SidelineLife = memo(function SidelineLife({
   goalPulse: React.MutableRefObject<number>;
   fixtureKey?: string;
 }) {
-  const photographers = useMemo(() => {
+  const figures = useMemo(() => {
     const geos: THREE.BufferGeometry[] = [];
     for (const side of [-1, 1]) {
       for (const z of [-4.2, 0, 4.2]) {
@@ -127,14 +87,10 @@ export const SidelineLife = memo(function SidelineLife({
           legs: "#1d2126",
           kneel: true,
           camera: true,
+          ...person(geos.length),
         });
       }
     }
-    return mergeFigures(geos);
-  }, []);
-
-  const ballBoys = useMemo(() => {
-    const geos: THREE.BufferGeometry[] = [];
     const spots: [number, number, number][] = [
       [FIELD_X + 2.6, FIELD_Z * 0.55, -Math.PI / 2],
       [-(FIELD_X + 2.6), -FIELD_Z * 0.55, Math.PI / 2],
@@ -144,32 +100,38 @@ export const SidelineLife = memo(function SidelineLife({
       [FIELD_X * 0.55, -(FIELD_Z + 2.6), 0],
     ];
     for (const [x, z, ry] of spots) {
-      pushFigure(geos, x, z, ry, { h: 1.35, torso: "#f2c20d", legs: "#23262b" });
+      pushFigure(geos, x, z, ry, {
+        h: 1.42,
+        torso: "#d9b21f",
+        legs: "#23262b",
+        ...person(geos.length),
+      });
     }
-    return mergeFigures(geos);
-  }, []);
-
-  const stewards = useMemo(() => {
-    const geos: THREE.BufferGeometry[] = [];
     // anel de seguranças entre o gramado e a arquibancada
     for (let i = 0; i < 6; i++) {
       const t = -0.8 + (i / 5) * 1.6;
       pushFigure(geos, t * FIELD_X, FIELD_Z + 4.4, Math.PI, {
         h: 1.8,
-        torso: "#ff7a1a",
+        torso: "#d9691e",
+        band: "#dfe5dc",
         legs: "#23262b",
+        ...person(geos.length),
       });
       pushFigure(geos, t * FIELD_X, -(FIELD_Z + 4.4), 0, {
         h: 1.8,
-        torso: "#ff7a1a",
+        torso: "#d9691e",
+        band: "#dfe5dc",
         legs: "#23262b",
+        ...person(geos.length),
       });
     }
     for (const side of [-1, 1]) {
       pushFigure(geos, side * (FIELD_X + 6.2), 0, side > 0 ? -Math.PI / 2 : Math.PI / 2, {
         h: 1.8,
-        torso: "#ff7a1a",
+        torso: "#d9691e",
+        band: "#dfe5dc",
         legs: "#23262b",
+        ...person(geos.length),
       });
     }
     // 4º árbitro com a placa, na altura do meio-campo
@@ -179,19 +141,16 @@ export const SidelineLife = memo(function SidelineLife({
 
   const board = useMemo(() => subBoardTexture(), []);
   const cloth = useMemo(() => skinMaterial(), []);
-  useEffect(
-    () => () => {
-      photographers.dispose();
-      ballBoys.dispose();
-      stewards.dispose();
+  const flashes = useRef<THREE.InstancedMesh>(null);
+  useEffect(() => {
+    const flashMesh = flashes.current;
+    return () => {
+      figures.dispose();
       board.dispose();
       cloth.dispose();
-    },
-    [photographers, ballBoys, stewards, board, cloth],
-  );
-
-  // ---- flashes: 6 fotógrafos, cada um com ciclo próprio; no gol, rajada
-  const flashes = useRef<THREE.InstancedMesh>(null);
+      flashMesh?.dispose();
+    };
+  }, [figures, board, cloth]);
   const flashState = useMemo(
     () =>
       Array.from({ length: 6 }, (_, i) => {
@@ -228,9 +187,7 @@ export const SidelineLife = memo(function SidelineLife({
 
   return (
     <group ref={censusRef("props")} name="sideline-life">
-      <mesh geometry={photographers} material={cloth} />
-      <mesh geometry={ballBoys} material={cloth} />
-      <mesh geometry={stewards} material={cloth} />
+      <mesh geometry={figures} material={cloth} />
       {/* placa de substituição na mão do 4º árbitro */}
       <mesh position={[2.2, 1.75, FIELD_Z + 2.85]} rotation={[0, Math.PI, 0]}>
         <planeGeometry args={[0.52, 0.65]} />

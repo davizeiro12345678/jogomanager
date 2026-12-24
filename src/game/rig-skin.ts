@@ -22,7 +22,8 @@
 import * as THREE from "three";
 import { mergeRigSurfaces } from "./rig-geometry";
 
-import { buildRigBody, type RigBody, type RigBodyContext } from "./rig-body";
+import { finishBuild, type BuildSteps } from "./build-steps";
+import { buildRigBody, rigBodySteps, type RigBody, type RigBodyContext } from "./rig-body";
 import { handBoneSpecs, FINGER_LENGTHS, type HandJoint } from "./player-hands";
 import { CORRECTIVE_DRIVERS, type CorrectiveJoint, type TwistJoint } from "./rig-correctives";
 import type { PlayerMaterials } from "./player-materials";
@@ -277,12 +278,15 @@ const CULL_MARGIN = 0.6;
  * @param ctx        mesmo contexto de `buildRigBody`
  * @param rootOffset posição do atleta no mundo (o grupo raiz da cena)
  */
-export function buildRigSkin(
+/** Body, skeleton and skinned surfaces, pausable between parts. */
+export function* rigSkinSteps(
   ctx: RigBodyContext,
   rootOffset: readonly [number, number, number],
   options?: { mergeLods?: boolean },
-): RigSkin {
-  const body = buildRigBody(ctx);
+  buildBody: (ctx: RigBodyContext) => BuildSteps<RigBody> = rigBodySteps,
+): BuildSteps<RigSkin> {
+  const body = yield* buildBody(ctx);
+  yield;
   const specs = jointSpecs(ctx.P, ctx.handR, ctx.look.seed);
 
   /* ------------------------------------------------------------- ossos */
@@ -351,29 +355,42 @@ export function buildRigSkin(
     const lod = options?.mergeLods ? "core" : MESH_LOD[key];
     const boneIndex = indexOf[owner];
     const rest = localRest.get(owner)!;
+    yield;
     for (const mesh of meshes) {
       const geometry =
         bodyReferences.get(mesh.geometry) === 1 ? mesh.geometry : mesh.geometry.clone();
       if (geometry === mesh.geometry) transferred.add(geometry);
       // rigPart already normalizes pigment; the consumed geometry is exclusive.
       if (mesh.material === ctx.mats.glove) {
-        // Latex palm, coloured backhand and a dark wrist closure share one
-        // material. Bake their albedo once, including articulated fingers.
+        // Latex grip palm, embossed punch-zone backhand and dark wrap-around
+        // wrist strap share one material with baked anatomical albedo contrast.
         const positions = geometry.getAttribute("position");
         const color = new Float32Array(positions.count * 3);
         const base = (ctx.mats.glove as THREE.MeshStandardMaterial).color;
-        const latex = new THREE.Color("#e0dfd7");
+        const latex = new THREE.Color("#ecebe4");
         for (let i = 0; i < positions.count; i++) {
-          const palm = THREE.MathUtils.smoothstep(positions.getZ(i), 0, ctx.handR * 0.2);
+          const y = positions.getY(i);
+          const z = positions.getZ(i);
+          const palm = THREE.MathUtils.smoothstep(z, 0, ctx.handR * 0.18);
           const cuff = /hand[LR]/.test(key)
-            ? THREE.MathUtils.smoothstep(positions.getY(i), 0, ctx.handR * 0.18)
+            ? THREE.MathUtils.smoothstep(y, -ctx.handR * 0.02, ctx.handR * 0.18)
             : 0;
-          color[i * 3] =
-            THREE.MathUtils.lerp(1, latex.r / Math.max(0.002, base.r), palm) * (1 - cuff * 0.68);
+          const punchRibs =
+            (1 - palm) *
+            (1 - cuff) *
+            // Keep the flat panel between embossed ribs in the original club colour.
+            Math.max(0, Math.sin((y / Math.max(0.01, ctx.handR)) * Math.PI * 5.5)) *
+            0.12;
+          const shade = (1 - cuff * 0.72) * (1 - punchRibs);
+          color[i * 3] = THREE.MathUtils.lerp(1, latex.r / Math.max(0.002, base.r), palm) * shade;
           color[i * 3 + 1] =
-            THREE.MathUtils.lerp(1, latex.g / Math.max(0.002, base.g), palm) * (1 - cuff * 0.62);
+            THREE.MathUtils.lerp(1, latex.g / Math.max(0.002, base.g), palm) *
+            shade *
+            (1 + cuff * 0.05);
           color[i * 3 + 2] =
-            THREE.MathUtils.lerp(1, latex.b / Math.max(0.002, base.b), palm) * (1 - cuff * 0.55);
+            THREE.MathUtils.lerp(1, latex.b / Math.max(0.002, base.b), palm) *
+            shade *
+            (1 + cuff * 0.12);
         }
         geometry.setAttribute("color", new THREE.Float32BufferAttribute(color, 3));
       }
@@ -416,6 +433,7 @@ export function buildRigSkin(
   );
   const groups: RigSkinGroup[] = [];
   for (const bucket of buckets.values()) {
+    yield;
     for (const merged of mergeRigSurfaces(bucket.geometries)) {
       merged.boundingSphere = bounds.clone();
       merged.computeBoundingBox();
@@ -460,6 +478,21 @@ export function buildRigSkin(
 
 /** Local blend bands keep elbows, knees and the waist continuous under
  * flexion. Face, fingers and boots retain rigid attachments. No extra draws. */
+/** The one-shot build used by tests, studios and officials. */
+export function buildRigSkin(
+  ctx: RigBodyContext,
+  rootOffset: readonly [number, number, number],
+  options?: { mergeLods?: boolean },
+): RigSkin {
+  return finishBuild(
+    // `buildRigBody` also offers its sections to the geometry worker.
+    // eslint-disable-next-line require-yield
+    rigSkinSteps(ctx, rootOffset, options, function* (body) {
+      return buildRigBody(body);
+    }),
+  );
+}
+
 function addSkinning(
   geometry: THREE.BufferGeometry,
   owner: RigJoint,
@@ -495,6 +528,7 @@ function addSkinning(
   const otherIndex = band ? indexOf[band[0]] : boneIndex;
   const positions = geometry.getAttribute("position");
   const openingLeg = geometry.getAttribute("openingLeg");
+  const fingerOwner = geometry.getAttribute("fingerOwner");
   const count = positions.count;
   const skinIndex = new Uint16Array(count * 4);
   const skinWeight = new Float32Array(count * 4);
@@ -556,7 +590,7 @@ function addSkinning(
       if (ankleWeight > 0) blendJoint(owner, `ankle${side}`, `ankleVolume${side}`, ankleWeight);
     } else if (family === "hand") {
       const wristWeight =
-        1 - THREE.MathUtils.smoothstep(positions.getY(i), -ctx.handR * 0.4, ctx.handR * 0.3);
+        1 - THREE.MathUtils.smoothstep(positions.getY(i), -p.armR * 0.45, p.armR * 0.8);
       blendJoint(`forearmTwist${side}`, owner, `wristVolume${side}`, wristWeight);
     } else if (family === "ankle") {
       // Only the sock/socket follows ankle flexion; the boot last stays rigid.
@@ -596,8 +630,33 @@ function addSkinning(
     if (part === "spine") {
       // One continuous shirt spans the lumbar and chest bones. Its upper
       // rows must follow the chest, including arm raises and torso twists.
+      const y = positions.getY(i);
+      // The tucked hem follows the same hips as the shorts waistband. Blend
+      // back to the lumbar motion above the waist so a kick can still bend
+      // the shirt without lifting the tucked fabric through the waistband.
+      const hemBlendEnd = p.spineLen * 0.28;
+      if (!ctx.trousers && y < hemBlendEnd) {
+        const lumbarWeight = (1 - weight) * THREE.MathUtils.smoothstep(y, 0, hemBlendEnd);
+        skinWeight[slot] = lumbarWeight;
+        skinWeight[slot + 1] = 1 - lumbarWeight;
+      }
+      // A loose hem hangs over the shorts and moves exactly as they do, so a
+      // lifted knee pushes both cloths together instead of one through the other.
+      const pelvisY = y + p.hipH * 0.5;
+      if (!ctx.trousers && pelvisY < p.hipH * 0.1) {
+        const x = positions.getX(i);
+        const legWeight = 1 - THREE.MathUtils.smoothstep(pelvisY, -p.hipH * 0.85, p.hipH * 0.1);
+        const left = THREE.MathUtils.smoothstep(x, -p.hipW * 0.12, p.hipW * 0.12);
+        skinIndex[slot] = indexOf.legL;
+        skinIndex[slot + 1] = indexOf.hips;
+        skinIndex[slot + 2] = indexOf.legR;
+        skinWeight[slot] = legWeight * left;
+        skinWeight[slot + 1] = 1 - legWeight;
+        skinWeight[slot + 2] = legWeight * (1 - left);
+        continue;
+      }
       const chestBlend = THREE.MathUtils.smoothstep(
-        positions.getY(i),
+        y,
         p.spineLen * 0.6,
         p.spineLen + p.chestLen * 0.2,
       );
@@ -607,7 +666,7 @@ function addSkinning(
       skinWeight[i * 4 + 2] = chestBlend;
       const shoulderBlend =
         THREE.MathUtils.smoothstep(
-          positions.getY(i),
+          y,
           p.spineLen + p.chestLen * 0.3,
           p.spineLen + p.chestLen * 0.8,
         ) *
@@ -649,12 +708,32 @@ function addSkinning(
     if (part === "armL" || part === "armR") {
       const shoulderBlend = THREE.MathUtils.smoothstep(
         positions.getY(i),
-        -p.armR * 1.5,
-        p.armR * 0.9,
+        -p.armR * 1.8,
+        p.armR * 1.0,
       );
       if (shoulderBlend > 0) {
         const side = part === "armL" ? "L" : "R";
-        blendJoint(`clav${side}`, `arm${side}`, `shoulderVolume${side}`, 1 - shoulderBlend * 0.65);
+        // Match the shirt's chest/clavicle weights at the medial seam.
+        // The lateral deltoid follows the upper arm, including when raised.
+        const x = positions.getX(i) * (side === "L" ? 1 : -1);
+        const medial = 1 - THREE.MathUtils.smoothstep(x, -p.armR * 1.32, -p.armR * 0.28);
+        const seam = medial * THREE.MathUtils.smoothstep(positions.getY(i), -p.armR * 1.36, 0);
+        const anchor =
+          seam *
+          (1 -
+            0.68 *
+              THREE.MathUtils.smoothstep(
+                x + p.shoulderW * 0.52,
+                p.chestW * 0.56,
+                p.shoulderW * 0.49,
+              ));
+        blendJoint(`clav${side}`, `arm${side}`, `shoulderVolume${side}`, 1 - shoulderBlend * 0.72);
+        // Only redirect the proximal influence. Scaling all three weights
+        // also attenuates the volume correction on a deep shoulder bend.
+        const chestShare = skinWeight[slot]! * anchor;
+        skinWeight[slot] = skinWeight[slot]! - chestShare;
+        skinIndex[slot + 3] = indexOf.chest;
+        skinWeight[slot + 3] = chestShare;
       }
     }
     if (part === "neck") {
@@ -667,13 +746,7 @@ function addSkinning(
     }
     if (part === "handDetailL" || part === "handDetailR") {
       const side = part === "handDetailL" ? "L" : "R";
-      const finger = Math.max(
-        0,
-        Math.min(
-          3,
-          Math.round(((side === "L" ? 1 : -1) * positions.getX(i)) / (ctx.handR * 0.36) + 1.5),
-        ),
-      ) as 0 | 1 | 2 | 3;
+      const finger = fingerOwner.getX(i) as 0 | 1 | 2 | 3;
       const knuckleY = -ctx.handR * 1.29;
       const tipY = knuckleY - ctx.handR * (0.25 + FINGER_LENGTHS[finger] * 0.32);
       const tipWeight =
@@ -702,6 +775,7 @@ function addSkinning(
   // Authoring metadata is consumed above. Every sibling surface must expose
   // the same attribute layout before the material/LOD geometry merge.
   geometry.deleteAttribute("waistBand");
+  geometry.deleteAttribute("fingerOwner");
 }
 
 /**

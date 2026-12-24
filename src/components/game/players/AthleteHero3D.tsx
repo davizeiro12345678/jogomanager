@@ -175,36 +175,62 @@ function AthletePortraitScene({ athlete }: { athlete: AthleteHeroData }) {
 
   return (
     <>
-      <color attach="background" args={["#111d26"]} />
-      <fog attach="fog" args={["#111d26", 5.5, 12]} />
-      <hemisphereLight args={["#e7f1f7", "#17232c", 0.72]} />
+      <color attach="background" args={["#0f1922"]} />
+      <fog attach="fog" args={["#0f1922", 5.5, 12]} />
+      <hemisphereLight args={["#dfeefa", "#15212a", 0.42]} />
       <directionalLight
-        position={[-2.6, 5.5, 3.5]}
-        color="#fff3e5"
-        intensity={3.2}
+        position={[-2.7, 5.2, 3.3]}
+        color="#fff4e8"
+        intensity={3.5}
         castShadow
-        shadow-mapSize={[1024, 1024]}
+        shadow-mapSize={[2048, 2048]}
         shadow-camera-left={-2}
         shadow-camera-right={2}
         shadow-camera-top={3}
         shadow-camera-bottom={-1}
-        shadow-bias={-0.0002}
-        shadow-normalBias={0.02}
+        shadow-bias={-0.00018}
+        shadow-normalBias={0.018}
+        shadow-radius={4}
       />
-      <directionalLight position={[2.8, 3.8, -2.5]} color="#8fc9ff" intensity={2.1} />
-      <Environment frames={1} resolution={128}>
-        <Lightformer position={[-2, 3, 4]} scale={[5, 4, 1]} intensity={1.5} color="#edf7ff" />
+      <directionalLight position={[2.6, 3.5, -2.8]} color="#9ad0ff" intensity={2.6} />
+      <directionalLight position={[3.2, 2.0, 3.4]} color="#c9dff2" intensity={0.58} />
+      <Environment frames={1} resolution={256}>
         <Lightformer
-          position={[3, 2, -1]}
-          rotation-y={-Math.PI / 2}
-          scale={[4, 3, 1]}
-          intensity={1}
+          position={[0, 4.8, 1.2]}
+          rotation-x={Math.PI / 2}
+          scale={[4.2, 1.3, 1]}
+          intensity={1.65}
+          color="#f2f7ff"
+        />
+        <Lightformer
+          position={[-2.6, 2.8, 3.6]}
+          rotation-y={0.55}
+          scale={[4, 3.2, 1]}
+          intensity={1.55}
+          color="#edf7ff"
+        />
+        <Lightformer
+          position={[3.2, 2.2, -1.8]}
+          rotation-y={-Math.PI * 0.65}
+          scale={[3.2, 3.2, 1]}
+          intensity={1.2}
           color={club.primary}
+        />
+        <Lightformer
+          position={[0, -2.4, 0.5]}
+          rotation-x={-Math.PI / 2}
+          scale={[5, 5, 1]}
+          intensity={0.3}
+          color="#224534"
         />
       </Environment>
       <mesh rotation-x={-Math.PI / 2} position-y={-0.008} receiveShadow>
         <circleGeometry args={[2.2, 64]} />
-        <meshStandardMaterial color="#1c2b35" roughness={0.82} />
+        <meshStandardMaterial color="#182630" roughness={0.78} metalness={0.08} />
+      </mesh>
+      <mesh rotation-x={-Math.PI / 2} position-y={-0.006}>
+        <ringGeometry args={[1.55, 1.59, 64]} />
+        <meshBasicMaterial color={club.primary} transparent opacity={0.35} />
       </mesh>
       <ContactShadows
         position={[0, 0.003, 0]}

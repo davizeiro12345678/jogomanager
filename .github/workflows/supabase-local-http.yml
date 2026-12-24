@@ -1,0 +1,119 @@
+name: Supabase local HTTP integration
+
+on:
+  pull_request:
+    paths:
+      - 'supabase/**'
+      - 'drizzle/**'
+      - 'src/integrations/supabase/**'
+      - 'src/lib/backend-health.server.ts'
+      - '.github/workflows/supabase-local-http.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: supabase-local-http-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  local-http:
+    name: Disposable Supabase Auth and Data API
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: supabase/setup-cli@1dedf2c611547ede7232d26866dd3c56ab903bbb # v1
+        with:
+          version: 2.75.2
+      - name: Verify migration provenance
+        run: node scripts/verify-migration-history.mjs
+      - name: Start disposable Docker stack
+        run: supabase start
+      - name: Replay canonical SQL locally
+        run: |
+          supabase db reset --local --no-seed --yes
+          psql postgresql://postgres:postgres@127.0.0.1:54322/postgres -v ON_ERROR_STOP=1 <<'SQL'
+          DO $$ BEGIN
+            ASSERT current_setting('server_version_num')::int / 10000 = 17,
+              'Expected production PostgreSQL major version 17';
+          END $$;
+          INSERT INTO public.competitions(id,name,country,tier,club_count)
+          VALUES ('http-ci-league','HTTP CI league','Fixture',1,1);
+          INSERT INTO public.clubs(id,competition_id,name,short_name,primary_color,secondary_color,strength,data_source,source_id)
+          VALUES ('http-ci-club','http-ci-league','HTTP CI FC','HCI','#111111','#ffffff',50,'bundled',NULL);
+          INSERT INTO public.players(id,club_id,name,position,source,source_id,source_kind,birth_date)
+          VALUES
+            ('33333333-3333-4333-8333-333333333311','http-ci-club','HTTP CI athlete','MF','thesportsdb','999999911','player','1999-02-25'),
+            ('33333333-3333-4333-8333-333333333312','http-ci-club','HTTP CI staff','MF','api-football','999999912','staff',NULL);
+          SQL
+      - name: Verify real HTTP catalog, authentication and cross-user isolation
+        shell: bash
+        run: |
+          umask 077
+          status_file="$(mktemp)"
+          trap 'rm -f -- "$status_file"' EXIT
+          supabase status -o json > "$status_file"
+          LOCAL_STATUS_FILE="$status_file" node --input-type=module <<'JS'
+          import assert from "node:assert/strict";
+          import { readFileSync } from "node:fs";
+          import { randomUUID } from "node:crypto";
+          const config = JSON.parse(readFileSync(process.env.LOCAL_STATUS_FILE, "utf8"));
+          const base = new URL(config.API_URL);
+          assert.equal(base.origin, "http://127.0.0.1:54321", "Refusing any non-local API");
+          assert.equal(base.href, "http://127.0.0.1:54321/");
+          const anon = config.ANON_KEY;
+          const service = config.SERVICE_ROLE_KEY;
+          assert.ok(typeof anon === "string" && typeof service === "string" && anon !== service,
+            "Local keys missing");
+          const role = (token) => JSON.parse(Buffer.from(token.split(".")[1], "base64url")).role;
+          assert.ok(role(anon) === "anon" && role(service) === "service_role", "Unexpected local key roles");
+          const call = (path, { key = anon, token = key, method = "GET", body } = {}) =>
+            fetch(new URL(path, base), {
+              method, redirect: "error", cache: "no-store", signal: AbortSignal.timeout(15000),
+              headers: { apikey: key, Authorization: "Bearer " + token, "Content-Type": "application/json" },
+              ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+            });
+          async function ok(path, options) {
+            const response = await call(path, options);
+            assert.ok(response.ok, "Local API request failed: " + path.split("?")[0] + " HTTP " + response.status);
+            return response.json();
+          }
+          await ok("/auth/v1/settings");
+          const clubs = await ok("/rest/v1/clubs?select=id&id=eq.http-ci-club");
+          assert.deepEqual(clubs, [{ id: "http-ci-club" }]);
+          const players = await ok("/rest/v1/players_catalog?select=id&club_id=eq.http-ci-club");
+          assert.deepEqual(players, [{ id: "33333333-3333-4333-8333-333333333311" }],
+            "Public playable catalog must return athlete, not staff");
+          const privateArchive = await call("/rest/v1/api_football_data?select=ref&limit=1");
+          assert.ok([401, 403].includes(privateArchive.status), "Anonymous provider archive access");
+          const password = randomUUID() + "Aa1!";
+          async function user() {
+            const email = randomUUID() + "@example.invalid";
+            const account = await ok("/auth/v1/admin/users", {
+              key: service, method: "POST", body: { email, password, email_confirm: true },
+            });
+            const session = await ok("/auth/v1/token?grant_type=password", {
+              method: "POST", body: { email, password },
+            });
+            assert.ok(account.id && session.user?.id === account.id && session.access_token,
+              "Local Auth did not issue the expected user session");
+            return { id: account.id, token: session.access_token };
+          }
+          const first = await user();
+          const second = await user();
+          assert.notEqual(first.id, second.id);
+          for (const [owner, other] of [[first, second], [second, first]]) {
+            const own = await ok("/rest/v1/profiles?select=user_id&user_id=eq." + owner.id, { token: owner.token });
+            assert.deepEqual(own, [{ user_id: owner.id }], "Own profile inaccessible");
+            const foreign = await ok("/rest/v1/profiles?select=user_id&user_id=eq." + other.id, { token: owner.token });
+            assert.deepEqual(foreign, [], "Cross-user profile access");
+          }
+          console.log("PASS: local Auth, public clubs/athletes, private archive and two-user RLS");
+          JS
+      - name: Stop disposable stack
+        if: always()
+        run: supabase stop --no-backup

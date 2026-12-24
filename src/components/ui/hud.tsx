@@ -129,7 +129,7 @@ export function HudChip({
   return (
     <span
       className={cn(
-        "hud-num border-tone rounded-full border px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-tone",
+        "hud-num border-tone rounded-full border px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider text-tone",
         className,
       )}
     >
@@ -261,7 +261,7 @@ export function SparkBars({
 /** Anel de porcentagem (confiança, condição, objetivo). */
 export function HudRing({
   value,
-  size = 88,
+  size = 104,
   label,
   sub,
 }: {
@@ -312,7 +312,7 @@ export function HudRing({
         </div>
       </div>
       {sub && (
-        <p className="mt-1 text-center text-[10px] leading-tight text-muted-foreground">{sub}</p>
+        <p className="mt-1 text-center text-[11px] leading-tight text-muted-foreground">{sub}</p>
       )}
     </div>
   );
@@ -359,11 +359,11 @@ export function HudStat({
 }) {
   return (
     <div className={cn("min-w-0", tone && toneClass[tone])}>
-      <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+      <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
         {label}
       </p>
       <div className="hud-num mt-0.5 truncate text-xl font-bold text-foreground">{value}</div>
-      {hint && <p className="truncate text-[10px] text-muted-foreground">{hint}</p>}
+      {hint && <p className="truncate text-[11px] text-muted-foreground">{hint}</p>}
     </div>
   );
 }

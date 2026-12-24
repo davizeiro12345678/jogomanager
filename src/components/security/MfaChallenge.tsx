@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { supabase } from "@/integrations/supabase/client";
+import { getConfiguredSupabaseClient, supabase } from "@/integrations/supabase/client";
 import { needsMfaChallenge } from "@/lib/mfa-session";
+import { requestSignOut } from "@/lib/request-sign-out";
 
 type Factor = { id: string; factor_type: string; friendly_name?: string; status: string };
 
@@ -14,8 +15,13 @@ export function MfaChallenge({ onVerified }: { onVerified: () => void | Promise<
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("Carregando seus fatores de segurança…");
   useEffect(() => {
+    const client = getConfiguredSupabaseClient();
+    if (!client) {
+      setNotice("Não foi possível consultar seus fatores de segurança.");
+      return;
+    }
     let active = true;
-    void supabase.auth.mfa
+    void client.auth.mfa
       .listFactors()
       .then(({ data, error }) => {
         if (!active) return;
@@ -160,10 +166,9 @@ export function MfaChallenge({ onVerified }: { onVerified: () => void | Promise<
         disabled={busy}
         className="min-h-11 underline"
         onClick={() =>
-          void import("@/lib/logout").then(async (m) => {
-            const result = await m.signOutAndCleanDevice();
-            if (result.error) {
-              setNotice(result.error.message);
+          void requestSignOut().then(({ error }) => {
+            if (error) {
+              setNotice(error.message);
               return;
             }
             window.location.assign("/auth");

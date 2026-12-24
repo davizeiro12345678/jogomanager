@@ -797,6 +797,9 @@ export function useCareer() {
   );
 
   const mutation = useMutation({
+    // The default holds the whole save until the connection returns, the write on
+    // this device included. The function itself queues only the upload.
+    networkMode: "always",
     mutationFn: async ({
       state,
       previous,
@@ -1180,8 +1183,9 @@ export function useCareer() {
   }, [flush]);
 
   const mutateAsync = mutation.mutateAsync;
+  /** Returns whether the change was accepted; a refused one is not kept. */
   const update = useCallback(
-    (next: CareerState) => {
+    (next: CareerState): boolean => {
       const operationGeneration = identityGeneration;
       const operationOwner = owner;
       const currentEpoch = readCareerEpoch(operationOwner);
@@ -1202,8 +1206,8 @@ export function useCareer() {
         tombstoneRef.current !== null ||
         !isCurrentOwner(operationOwner, operationGeneration)
       )
-        return;
-      if (!operationGate.tryAcquire(operationGeneration)) return;
+        return false;
+      if (!operationGate.tryAcquire(operationGeneration)) return false;
       let retainedSave: RetainedCareerSave;
       try {
         retainedSave = retainCareerSave({
@@ -1225,7 +1229,7 @@ export function useCareer() {
         });
       } catch {
         operationGate.release(operationGeneration);
-        return;
+        return false;
       }
       // An older reconciliation must not replace this optimistic update or
       // enqueue its stale local snapshot after a slow cloud read finishes.
@@ -1294,6 +1298,7 @@ export function useCareer() {
           if (isCurrentOperation(operationOwner, operationGeneration))
             activeSaveCount.current = Math.max(0, activeSaveCount.current - 1);
         });
+      return true;
     },
     [
       careerStatus,
@@ -1614,6 +1619,9 @@ export function useCareer() {
 
   return {
     career: (awaitingLocalWrite ? null : (query.data?.career ?? null)) as CareerState | null,
+    /** The snapshot this hook hides while its own save lands. Only for a page
+     * that must stay on screen meanwhile: `update` is refused until it settles. */
+    settling: (awaitingLocalWrite ? (query.data?.career ?? null) : null) as CareerState | null,
     isLoading: careerStatus === "loading",
     saving: mutation.isPending,
     signedIn,

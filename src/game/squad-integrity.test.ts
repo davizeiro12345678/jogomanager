@@ -20,30 +20,33 @@ describe("base de jogadores", () => {
   it("todo clube do catálogo gera elenco válido", () => {
     const ids = Object.keys(CLUBS);
     expect(ids.length).toBeGreaterThan(1000);
+    // Mais de 5 mil clubes: um expect por atributo são mais de um milhão de
+    // chamadas e o teste encostava no limite de tempo. As mesmas regras valem
+    // para todos; as falhas são juntadas e conferidas de uma vez.
+    const problems: string[] = [];
+    const check = (ok: boolean, problem: () => string) => {
+      if (!ok) problems.push(problem());
+    };
     for (const id of ids) {
       const squad = buildSquad(id);
-      expect(squad.length, `elenco de ${id}`).toBe(SQUAD_SIZE);
+      check(squad.length === SQUAD_SIZE, () => `elenco de ${id}: ${squad.length}`);
       const numbers = new Set<number>();
       const names = new Set<string>();
       for (const p of squad) {
-        expect(POSITIONS.has(p.pos), `${id}/${p.name} pos=${p.pos}`).toBe(true);
-        expect(Number.isFinite(p.age) && p.age >= 16 && p.age <= 45, `${id}/${p.name} age`).toBe(
-          true,
-        );
-        expect(Number.isFinite(p.ovr) && p.ovr >= 40 && p.ovr <= 99, `${id}/${p.name} ovr`).toBe(
-          true,
-        );
-        for (const a of ["pace", "shooting", "passing", "defending", "physical"] as const) {
-          expect(p[a] >= 35 && p[a] <= 99, `${id}/${p.name} ${a}`).toBe(true);
-        }
-        expect(p.number).toBeGreaterThanOrEqual(1);
-        expect(p.number).toBeLessThanOrEqual(99);
-        expect(numbers.has(p.number), `camisa repetida ${p.number} em ${id}`).toBe(false);
+        const who = () => `${id}/${p.name}`;
+        check(POSITIONS.has(p.pos), () => `${who()} pos=${p.pos}`);
+        check(p.age >= 16 && p.age <= 45, () => `${who()} age=${p.age}`);
+        check(p.ovr >= 40 && p.ovr <= 99, () => `${who()} ovr=${p.ovr}`);
+        for (const a of ["pace", "shooting", "passing", "defending", "physical"] as const)
+          check(p[a] >= 35 && p[a] <= 99, () => `${who()} ${a}=${p[a]}`);
+        check(p.number >= 1 && p.number <= 99, () => `${who()} camisa=${p.number}`);
+        check(!numbers.has(p.number), () => `camisa repetida ${p.number} em ${id}`);
         numbers.add(p.number);
-        expect(names.has(p.name), `nome repetido ${p.name} em ${id}`).toBe(false);
+        check(!names.has(p.name), () => `nome repetido ${p.name} em ${id}`);
         names.add(p.name);
       }
     }
+    expect(problems).toEqual([]);
   });
 
   it("nenhum clube fica sem goleiro", () => {

@@ -42,10 +42,12 @@ export function CinematicCrowd({
   );
   const materials = useMemo(
     () => ({
-      torso: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }),
-      heads: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.94 }),
+      // Tint comes from setColorAt. These primitives carry no colour attribute, so
+      // vertexColors would read zeros and turn the whole audience black.
+      torso: new THREE.MeshStandardMaterial({ roughness: 0.9 }),
+      heads: new THREE.MeshStandardMaterial({ roughness: 0.94 }),
       hair: new THREE.MeshStandardMaterial({ color: "#302621", roughness: 0.97 }),
-      arms: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }),
+      arms: new THREE.MeshStandardMaterial({ roughness: 0.9 }),
       legs: new THREE.MeshStandardMaterial({ color: "#23303b", roughness: 0.95 }),
     }),
     [],

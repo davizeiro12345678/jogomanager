@@ -26,10 +26,11 @@ const ModeratorActionResult = z
   })
   .strict();
 
-function accessEnabled(): boolean {
+async function accessEnabled(): Promise<boolean> {
   // Both frontend calls and server RPCs fail closed until the dedicated
   // staging DB, reviewer allowlist and operation runbook are verified.
-  return process.env["MODERATION_REVIEW_ENABLED"] === "true";
+  const { getServerEnv } = await import("./cloudflare-env.server");
+  return getServerEnv("MODERATION_REVIEW_ENABLED") === "true";
 }
 
 function unavailable(error: { code?: string } | null): ModerationReviewResult {
@@ -44,7 +45,7 @@ export const openModerationCaseFromReport = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((input: unknown) => OpenModerationCaseInput.parse(input))
   .handler(async ({ data, context }): Promise<ModerationReviewResult> => {
-    if (!accessEnabled()) return { ok: false, reason: "unavailable" };
+    if (!(await accessEnabled())) return { ok: false, reason: "unavailable" };
     const { verifiedAccount } = await import("./verified-identity.server");
     const user = await verifiedAccount(context.supabase, context.userId);
     if (!user) return { ok: false, reason: "verification_required" };
@@ -87,7 +88,7 @@ export const submitModerationAppeal = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((input: unknown) => ModerationAppealInput.parse(input))
   .handler(async ({ data, context }): Promise<ModerationReviewResult> => {
-    if (!accessEnabled()) return { ok: false, reason: "unavailable" };
+    if (!(await accessEnabled())) return { ok: false, reason: "unavailable" };
     const { verifiedAccount } = await import("./verified-identity.server");
     const user = await verifiedAccount(context.supabase, context.userId);
     if (!user) return { ok: false, reason: "verification_required" };
@@ -118,7 +119,7 @@ export const decideModerationCase = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((input: unknown) => ModerationCaseReviewInput.parse(input))
   .handler(async ({ data, context }): Promise<ModerationReviewResult> => {
-    if (!accessEnabled()) return { ok: false, reason: "unavailable" };
+    if (!(await accessEnabled())) return { ok: false, reason: "unavailable" };
     const { verifiedAccount } = await import("./verified-identity.server");
     const user = await verifiedAccount(context.supabase, context.userId);
     if (!user) return { ok: false, reason: "verification_required" };
@@ -146,7 +147,7 @@ export const decideModerationAppeal = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((input: unknown) => ModerationAppealReviewInput.parse(input))
   .handler(async ({ data, context }): Promise<ModerationReviewResult> => {
-    if (!accessEnabled()) return { ok: false, reason: "unavailable" };
+    if (!(await accessEnabled())) return { ok: false, reason: "unavailable" };
     const { verifiedAccount } = await import("./verified-identity.server");
     const user = await verifiedAccount(context.supabase, context.userId);
     if (!user) return { ok: false, reason: "verification_required" };
@@ -211,7 +212,7 @@ export const listOpenModerationCases = createServerFn({ method: "GET" })
   .validator((input: unknown) => ModerationListRequest.parse(input))
   .handler(
     async ({ data, context }): Promise<ModerationListResponse<z.infer<typeof ModeratorCase>>> => {
-      if (!accessEnabled()) return { ok: false, reason: "unavailable" };
+      if (!(await accessEnabled())) return { ok: false, reason: "unavailable" };
       const { verifiedAccount } = await import("./verified-identity.server");
       if (!(await verifiedAccount(context.supabase, context.userId)))
         return { ok: false, reason: "verification_required" };
@@ -240,7 +241,7 @@ export const listOwnModerationDecisions = createServerFn({ method: "GET" })
   .validator((input: unknown) => ModerationListRequest.parse(input))
   .handler(
     async ({ data, context }): Promise<ModerationListResponse<z.infer<typeof OwnDecision>>> => {
-      if (!accessEnabled()) return { ok: false, reason: "unavailable" };
+      if (!(await accessEnabled())) return { ok: false, reason: "unavailable" };
       const { verifiedAccount } = await import("./verified-identity.server");
       if (!(await verifiedAccount(context.supabase, context.userId)))
         return { ok: false, reason: "verification_required" };
@@ -273,7 +274,7 @@ export const listPendingModerationAppeals = createServerFn({ method: "GET" })
   .validator((input: unknown) => ModerationListRequest.parse(input))
   .handler(
     async ({ data, context }): Promise<ModerationListResponse<z.infer<typeof PendingAppeal>>> => {
-      if (!accessEnabled()) return { ok: false, reason: "unavailable" };
+      if (!(await accessEnabled())) return { ok: false, reason: "unavailable" };
       const { verifiedAccount } = await import("./verified-identity.server");
       if (!(await verifiedAccount(context.supabase, context.userId)))
         return { ok: false, reason: "verification_required" };

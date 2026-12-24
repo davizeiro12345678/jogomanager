@@ -85,7 +85,7 @@ export function FpsPanel({
         <span className={`tabular font-display text-sm ${tone(sample.now)}`}>
           {sample.now || "--"}
         </span>
-        <span className="text-[10px] uppercase tracking-[0.2em] text-white/50">fps</span>
+        <span className="text-[11px] uppercase tracking-[0.2em] text-white/50">fps</span>
       </button>
 
       {open ? (

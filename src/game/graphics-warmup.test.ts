@@ -4,6 +4,7 @@ import {
   invalidateScenePrograms,
   prepareScenePrograms,
   promoteScenePrograms,
+  warmupScenePrograms,
 } from "./graphics-warmup";
 
 function fixture() {
@@ -240,5 +241,94 @@ describe("scene program preparation", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe("warmupScenePrograms", () => {
+  it("temporarily reveals hidden warmup targets during compileAsync and restores them immediately", async () => {
+    const camera = new PerspectiveCamera();
+    const scene = new Scene();
+    const hiddenChunk = new Group();
+    hiddenChunk.visible = false;
+    const skippedHero = new Group();
+    skippedHero.visible = false;
+    skippedHero.userData["skipSceneWarmup"] = true;
+    const staticGenerated = new Group();
+    staticGenerated.visible = false;
+    staticGenerated.userData["staticBatchGenerated"] = true;
+    const staticSource = new Group();
+    staticSource.visible = false;
+    const nestedStaticSource = new Group();
+    nestedStaticSource.visible = false;
+    staticSource.add(nestedStaticSource);
+    const staticParent = new Group();
+    staticParent.userData["staticBatch"] = { sources: [staticSource] };
+    staticParent.add(staticSource);
+    scene.add(hiddenChunk, skippedHero, staticGenerated, staticParent);
+
+    let observedChunkVisible: boolean | null = null;
+    let observedSkippedVisible: boolean | null = null;
+    let observedGeneratedVisible: boolean | null = null;
+    let observedSourceVisible: boolean | null = null;
+    let observedNestedSourceVisible: boolean | null = null;
+    let resolveCompile!: () => void;
+    const renderer = {
+      compileAsync(subject: Object3D, view: Camera, target?: Scene) {
+        expect(subject).toBe(scene);
+        expect(view).toBe(camera);
+        expect(target).toBe(scene);
+        observedChunkVisible = hiddenChunk.visible;
+        observedSkippedVisible = skippedHero.visible;
+        observedGeneratedVisible = staticGenerated.visible;
+        observedSourceVisible = staticSource.visible;
+        observedNestedSourceVisible = nestedStaticSource.visible;
+        return new Promise<void>((resolve) => {
+          resolveCompile = resolve;
+        });
+      },
+    };
+
+    const pending = warmupScenePrograms(renderer, scene, camera, new AbortController().signal);
+    expect(observedChunkVisible).toBe(true);
+    expect(observedSkippedVisible).toBe(false);
+    expect(observedGeneratedVisible).toBe(false);
+    expect(observedSourceVisible).toBe(false);
+    expect(observedNestedSourceVisible).toBe(false);
+    // Visibility must already be restored synchronously after compileAsync submission.
+    expect(hiddenChunk.visible).toBe(false);
+
+    resolveCompile();
+    expect(await pending).toBe("ready");
+    expect(hiddenChunk.visible).toBe(false);
+  });
+
+  it("restores visibility even if compileAsync throws synchronously or rejects", async () => {
+    const camera = new PerspectiveCamera();
+    const scene = new Scene();
+    const hidden = new Group();
+    hidden.visible = false;
+    scene.add(hidden);
+
+    const throwingRenderer = {
+      compileAsync() {
+        expect(hidden.visible).toBe(true);
+        throw new Error("sync failure");
+      },
+    };
+    expect(
+      await warmupScenePrograms(throwingRenderer, scene, camera, new AbortController().signal),
+    ).toBe("failed");
+    expect(hidden.visible).toBe(false);
+
+    const rejectingRenderer = {
+      compileAsync() {
+        expect(hidden.visible).toBe(true);
+        return Promise.reject(new Error("async failure"));
+      },
+    };
+    expect(
+      await warmupScenePrograms(rejectingRenderer, scene, camera, new AbortController().signal),
+    ).toBe("failed");
+    expect(hidden.visible).toBe(false);
   });
 });

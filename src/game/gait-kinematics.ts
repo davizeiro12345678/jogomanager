@@ -2,9 +2,16 @@ import { emptyPose, JOINTS, type Pose } from "./animation-core";
 import type { Proportions } from "./player-model";
 
 const TAU = Math.PI * 2;
+/** Ankle to the ball of the foot, the pivot of toe-off, in metres. */
+const TOE_LEVER = 0.15;
 const clamp = (n: number, lo: number, hi: number) =>
   Math.min(hi, Math.max(lo, Number.isFinite(n) ? n : lo));
 const smooth = (u: number) => u * u * u * (u * (u * 6 - 15) + 10);
+
+/** Unit slope at both ends of a swing, spent within its first and last tenth.
+ * Spread over the whole swing it threw a sprinting foot 43% past the stride,
+ * out of reach, and the knee snapped to follow. */
+const carry = (u: number) => u * (1 - u) ** 7 - (1 - u) * u ** 7;
 
 /** Full strides per second, scaled to each athlete's actual leg length. */
 export function gaitCadence(speed: number, legLength = 0.86, stamina = 100): number {
@@ -91,12 +98,28 @@ export function gaitPoseAt(
   const cadence = gaitCadence(s, length, direction?.stamina);
   const duty = 0.64 - amount * 0.38;
   const halfStride = Math.min(length * 0.48 * (1 - fatigue * 0.18), (s * duty) / (2 * cadence));
+  // Up on the ball of the foot the ankle gains height, so the trailing leg can
+  // stay long without the pelvis sinking: a run without it looks crouched.
+  const toeOff = (0.16 + amount * 0.5) * active;
+  const heelRise = TOE_LEVER * Math.sin(toeOff);
+  // A runner lands closer to the hips than the foot is when it leaves.
+  const trail = amount * 0.08 * active;
+  const reachFor = (z: number) =>
+    length - Math.sqrt(Math.max(0.001, length * length - Math.min(length * 0.98, z) ** 2));
   // Leave enough vertical reach for the entire stance sweep. Asking for a
   // nearly straight leg and a long stride forced IK to shorten the step,
   // which made the planted foot slide at heel strike and toe-off.
-  const reachDrop = length - Math.sqrt(Math.max(0.001, length * length - halfStride * halfStride));
+  const reachDrop = Math.max(
+    reachFor(halfStride - trail),
+    reachFor(halfStride * 0.6 + trail),
+    reachFor(halfStride + trail) - heelRise,
+  );
   const drop = (reachDrop + 0.014 + amount * 0.02) * active;
-  const bob = Math.cos(phase * 2) * (0.003 + amount * 0.012) * active;
+  // Walking vaults over the supporting leg; running sinks onto it and is
+  // highest between footfalls. Both turn around the middle of the stance.
+  const running = smooth(clamp((s - 1.9) / 1.7, 0, 1));
+  const bob =
+    Math.cos((phase - duty * Math.PI) * 2) * (0.007 * (1 - running) - 0.015 * running) * active;
   const foot = (offset: number) => {
     const cycle = (((phase / TAU + offset) % 1) + 1) % 1;
     const stance = cycle < duty;
@@ -104,33 +127,44 @@ export function gaitPoseAt(
     // Match the stance velocity at toe-off and heel strike. A zero velocity
     // swing curve made the ankle jerk each time its foot touched the turf.
     const swingVelocity = (2 * (1 - duty)) / duty;
-    const z = stance
+    const travel = stance
       ? halfStride * (1 - 2 * u)
-      : halfStride * (2 * smooth(u) - 1 - swingVelocity * u * (1 - u) * (1 - 2 * u));
+      : halfStride * (2 * smooth(u) - 1 - swingVelocity * carry(u));
+    const z = travel - trail;
+    const heel = stance ? smooth(clamp((u - 0.8) / 0.2, 0, 1)) : 1 - smooth(clamp(u / 0.7, 0, 1));
+    // The recovering heel folds early under the hip and unfolds to land.
     const lift = stance
       ? 0
-      : Math.sin(Math.PI * u) ** 1.4 * (0.04 + amount * 0.23) * active * (1 - fatigue * 0.18);
-    const down = length - drop + bob - lift;
+      : Math.sin(Math.PI * u ** 0.86) ** 1.4 *
+        (0.04 + amount * 0.25) *
+        active *
+        (1 - fatigue * 0.18);
+    const down = length - drop + bob - lift - heel * heelRise;
     const leg = solveLegTarget(z * forward, down, p.thigh, p.shin, z * lateral);
     // Toe-off and heel strike roll only at the edges of support.
     const roll = stance
-      ? Math.max(0, u - 0.8) * 0.7 - Math.max(0, 0.14 - u) * 0.5
-      : 0.14 - 0.21 * smooth(u);
+      ? heel * toeOff - Math.max(0, 0.14 - u) * 0.5
+      : toeOff * (1 - smooth(clamp(u / 0.7, 0, 1))) - 0.07 * smooth(u);
+    // In the air the foot hangs from the shin; held level with the turf, the
+    // ankle of a folded leg bent further than a joint can.
+    const hang = stance ? 0 : Math.sin(Math.PI * u) ** 1.5 * (0.35 + amount * 0.5) * active;
     return {
       ...leg,
-      travel: z,
-      ankle: leg.ankle + roll,
+      travel,
+      ankle: (leg.ankle + roll) * (1 - hang) + 0.1 * hang,
       contact: stance ? 1 : 0,
     };
   };
   const left = foot(0);
   const right = foot(0.5);
   out.hipY = -drop + bob;
-  out.hipRoll = Math.sin(phase) * 0.022 * active;
-  out.hipYaw = -Math.sin(phase) * (0.035 + amount * 0.055) * active;
-  out.spine = (0.025 + amount * 0.055) * forward + fatigue * 0.065;
-  out.chest = -out.hipYaw * 0.2;
-  out.headPitch = -amount * 0.055;
+  out.hipRoll = Math.sin(phase) * 0.026 * active;
+  out.hipYaw = -Math.sin(phase) * (0.04 + amount * 0.065) * active;
+  out.spine = (0.03 + amount * 0.072) * forward + fatigue * 0.072;
+  // `chest` is sagittal pitch. Tied to the pelvis yaw it nodded forward on one
+  // foot and back on the other; the ribs give a little on every footfall.
+  out.chest = -Math.cos(phase * 2) * (0.004 + amount * 0.016) * active;
+  out.headPitch = -amount * 0.065;
   out.legLPitch = left.pitch;
   out.legRPitch = right.pitch;
   out.legLRoll = left.roll;
@@ -143,26 +177,29 @@ export function gaitPoseAt(
   // wave. The two arms need not be exact opposites during double support.
   const style = direction?.style;
   const individual = style !== undefined && Number.isFinite(style) ? (style % 101) / 100 - 0.5 : 0;
-  const armAmplitude = (0.14 + amount * 0.62) * active * (1 + individual * 0.12);
+  const armAmplitude = (0.16 + amount * 0.68) * active * (1 + individual * 0.12);
   out.armLPitch = halfStride > 0.001 ? (left.travel / halfStride) * armAmplitude : 0.04;
   out.armRPitch = halfStride > 0.001 ? (right.travel / halfStride) * armAmplitude : 0.04;
-  out.armLRoll = 0.13;
-  out.armRRoll = -0.13;
-  out.elbowL = -0.26 - amount * 0.74 - Math.max(0, -out.armLPitch) * 0.22;
-  out.elbowR = -0.26 - amount * 0.74 - Math.max(0, -out.armRPitch) * 0.22;
+  // The forward swing closes towards the breastbone and the back swing opens;
+  // two arms on parallel rails are what makes a run look mechanical.
+  out.armLRoll = 0.14 + out.armLPitch * 0.11;
+  out.armRRoll = -0.14 - out.armRPitch * 0.11;
+  out.elbowL = -0.28 - amount * 0.78 - Math.max(0, -out.armLPitch) * 0.24;
+  out.elbowR = -0.28 - amount * 0.78 - Math.max(0, -out.armRPitch) * 0.24;
   out.elbowL -= individual * 0.08 * active;
   out.elbowR -= individual * 0.08 * active;
   if (direction) {
-    const turning = clamp(direction.turnRate, -3, 3) * 0.045 * active;
-    out.armLRoll += Math.max(0, -turning) + Math.abs(lateral) * 0.13;
-    out.armRRoll -= Math.max(0, turning) + Math.abs(lateral) * 0.13;
-    out.hipRoll += turning * 0.35;
+    const turning = clamp(direction.turnRate, -3, 3) * 0.05 * active;
+    out.armLRoll += Math.max(0, -turning) + Math.abs(lateral) * 0.14;
+    out.armRRoll -= Math.max(0, turning) + Math.abs(lateral) * 0.14;
+    out.hipRoll += turning * 0.45;
     // Dribbling leaves one arm open to protect space, while the opposite arm
     // follows the gait. Pelvis and torso counter-rotate independently.
     if (direction.hasBall) {
-      out.armLRoll += 0.13 * active;
-      out.armRPitch *= 0.78;
-      out.elbowL -= 0.14 * active;
+      out.armLRoll += 0.06 * active;
+      out.armRRoll -= 0.04 * active;
+      out.armRPitch *= 0.84;
+      out.elbowL -= 0.08 * active;
     }
   }
   return {

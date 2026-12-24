@@ -5,6 +5,7 @@
 
 import type { Pose } from "./animation-core";
 import { SOLE_CONTACT_PROFILE } from "./boot-profile";
+import { projectSoleBasis } from "./sole-height-projection";
 
 const clamp = (v: number, lo: number, hi: number) =>
   Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : 0;
@@ -73,6 +74,8 @@ export interface GroundContactInput {
   dt: number;
   /** The free foot retains its authored orientation at ball contact. */
   plantedFoot?: "left" | "right" | undefined;
+  /** Rendering-only gait envelopes; absent on authored action poses. */
+  gaitSupport?: { left: number; right: number; flight: number } | undefined;
   /** Landing on the hip/seat during a slide or goalkeeper recovery. */
   bodyContact?: number | undefined;
 }
@@ -88,16 +91,28 @@ export interface GroundContactResult {
 
 type Point = { x: number; y: number; z: number };
 /** Same XYZ order as the skeleton's local rotations. */
-function rotate(v: Point, pitch: number, yaw: number, roll: number): Point {
-  const x1 = v.x * Math.cos(roll) - v.y * Math.sin(roll);
-  const y1 = v.x * Math.sin(roll) + v.y * Math.cos(roll);
-  const x2 = x1 * Math.cos(yaw) + v.z * Math.sin(yaw);
-  const z2 = -x1 * Math.sin(yaw) + v.z * Math.cos(yaw);
-  return {
-    x: x2,
-    y: y1 * Math.cos(pitch) - z2 * Math.sin(pitch),
-    z: y1 * Math.sin(pitch) + z2 * Math.cos(pitch),
+function prepareRotation(pitch: number, yaw: number, roll: number): (v: Point) => Point {
+  const cosRoll = Math.cos(roll);
+  const sinRoll = Math.sin(roll);
+  const cosYaw = Math.cos(yaw);
+  const sinYaw = Math.sin(yaw);
+  const cosPitch = Math.cos(pitch);
+  const sinPitch = Math.sin(pitch);
+  return (v: Point): Point => {
+    const x1 = v.x * cosRoll - v.y * sinRoll;
+    const y1 = v.x * sinRoll + v.y * cosRoll;
+    const x2 = x1 * cosYaw + v.z * sinYaw;
+    const z2 = -x1 * sinYaw + v.z * cosYaw;
+    return {
+      x: x2,
+      y: y1 * cosPitch - z2 * sinPitch,
+      z: y1 * sinPitch + z2 * cosPitch,
+    };
   };
+}
+
+function rotate(v: Point, pitch: number, yaw: number, roll: number): Point {
+  return prepareRotation(pitch, yaw, roll)(v);
 }
 
 /** FK for sole, ankle and toe. Includes pelvis shift, hip roll, leg abduction
@@ -105,29 +120,12 @@ function rotate(v: Point, pitch: number, yaw: number, roll: number): Point {
 export function soleHeightFor(input: GroundContactInput, left: boolean, ankleDelta = 0) {
   const { P, pose } = input;
   const pitch = left ? pose.legLPitch : pose.legRPitch;
-  const roll = left ? pose.legLRoll : pose.legRRoll;
   const knee = left ? pose.kneeL : pose.kneeR;
-  const ankle = (left ? pose.ankleL : pose.ankleR) + ankleDelta;
   const footH = P.footH ?? 0.07;
   const footLen = P.footLen ?? 0.26;
-  const transform = (point: Point) => {
-    let v = rotate(point, ankle, 0, 0);
-    v.y -= P.shin;
-    v = rotate(v, -knee, 0, 0);
-    v.y -= P.thigh;
-    v = rotate(v, pitch, 0, roll);
-    v.x += (left ? 1 : -1) * (P.hipW ?? 0.255) * 0.36;
-    v.y -= P.hipH * 0.4;
-    v = rotate(v, pose.hipPitch, pose.hipYaw, pose.hipRoll + (input.hipRollOffset ?? 0));
-    v.x += input.hipShiftX;
-    v.y += P.hipY + pose.hipY;
-    // YXZ root yaw has no effect on height: roll then pitch are sufficient.
-    return rotate(v, input.leanX, 0, input.leanZ).y;
-  };
-  const origin = transform({ x: 0, y: 0, z: 0 });
-  const axisX = transform({ x: 1, y: 0, z: 0 }) - origin;
-  const axisY = transform({ x: 0, y: 1, z: 0 }) - origin;
-  const axisZ = transform({ x: 0, y: 0, z: 1 }) - origin;
+  // The same articulated FK basis without allocating 20 temporary vectors
+  // and five per-joint closures for every sole / ankle correction.
+  const { origin, axisX, axisY, axisZ } = projectSoleBasis(input, left, ankleDelta);
   const lateralScale = axisX * footH;
   const depthSquared = (axisY * footH * 0.045) ** 2;
   const centreY = origin - axisY * footH * 0.64;
@@ -171,12 +169,16 @@ export function solveGroundContact(input: GroundContactInput): GroundContactResu
   // Feet remain protected against penetration while the seat/side of the
   // pelvis becomes the support surface. Flight remains an authored offset.
   const supported = planted + (Math.max(planted, bodyPlanted) - planted) * bodyContact;
-  const target = supported * (1 - air);
+  // Suspension is a bounded offset above the collision-safe result rather
+  // than disabling the sole clamp (which could push a sprint leg through turf).
+  const strideFlight = clamp(input.gaitSupport?.flight ?? 0, 0, 1);
+  const target = supported * (1 - air) + strideFlight * 0.035;
   // A missing clock sample freezes suspension rather than snapping the root
   // to zero or permanently contaminating subsequent ankle/support samples.
   const elapsed = Number.isFinite(dt) ? Math.max(0, dt) : 0;
   const k = 1 - Math.exp(-20 * elapsed);
-  const eased = previousRootY + (target - previousRootY) * k;
+  const previous = Number.isFinite(previousRootY) ? previousRootY : 0;
+  const eased = previous + (target - previous) * k;
   // Ground penetration must be corrected immediately; upward/downward
   // suspension can settle smoothly when the sole has clearance.
   let rootY = air < 0.1 ? Math.max(eased, supported) : eased;
@@ -185,11 +187,13 @@ export function solveGroundContact(input: GroundContactInput): GroundContactResu
   const contactL =
     clamp(1 - Math.max(0, l.y + rootY - 0.008) / band, 0, 1) *
     (1 - air) *
-    (input.plantedFoot === "right" ? 0 : 1);
+    (input.plantedFoot === "right" ? 0 : 1) *
+    clamp(input.gaitSupport?.left ?? 1, 0, 1);
   const contactR =
     clamp(1 - Math.max(0, r.y + rootY - 0.008) / band, 0, 1) *
     (1 - air) *
-    (input.plantedFoot === "left" ? 0 : 1);
+    (input.plantedFoot === "left" ? 0 : 1) *
+    clamp(input.gaitSupport?.right ?? 1, 0, 1);
 
   const ankleLFix = clamp(-l.footAngle - pose.ankleL, -0.6, 0.6) * contactL * 0.5;
   const ankleRFix = clamp(-r.footAngle - pose.ankleR, -0.6, 0.6) * contactR * 0.5;

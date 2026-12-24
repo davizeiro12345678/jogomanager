@@ -263,7 +263,7 @@ export function LiveRoom({
 
   return (
     <main className="relative h-[100dvh] w-full overflow-hidden bg-background">
-      <Stadium3D sim={sim} mode={camera} quality={quality} />
+      <Stadium3D sim={sim} mode={camera} quality={quality} showStartupOverlay />
       <h1 className="sr-only">
         {copy.title} {home.name} {copy.versus} {away.name}
       </h1>

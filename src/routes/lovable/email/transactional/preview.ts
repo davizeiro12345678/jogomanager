@@ -1,5 +1,7 @@
+import { rejectNonPost } from "@/lib/post-only";
 import * as React from "react";
 import { createFileRoute } from "@tanstack/react-router";
+import { constantTimeSecretMatch, extractBearerToken } from "@/lib/constant-time-secret";
 
 // Renders all registered templates with their previewData.
 // Gated by LOVABLE_API_KEY — only the Go API calls this.
@@ -7,16 +9,18 @@ import { createFileRoute } from "@tanstack/react-router";
 export const Route = createFileRoute("/lovable/email/transactional/preview")({
   server: {
     handlers: {
+      GET: rejectNonPost,
+      HEAD: rejectNonPost,
       POST: async ({ request }) => {
-        const apiKey = process.env["LOVABLE_API_KEY"];
+        const { getServerEnv } = await import("@/lib/cloudflare-env.server");
+        const apiKey = getServerEnv("LOVABLE_API_KEY", request);
         if (!apiKey) {
           return Response.json({ error: "Server configuration error" }, { status: 500 });
         }
 
         // Verify the caller is authorized with LOVABLE_API_KEY
-        const authHeader = request.headers.get("Authorization");
-        const token = authHeader?.replace(/^Bearer\s+/i, "");
-        if (token !== apiKey) {
+        const token = extractBearerToken(request.headers.get("Authorization"));
+        if (!(await constantTimeSecretMatch(token, apiKey))) {
           return Response.json({ error: "Unauthorized" }, { status: 401 });
         }
 
@@ -83,7 +87,7 @@ export const Route = createFileRoute("/lovable/email/transactional/preview")({
           }
         }
 
-        return Response.json({ templates: results });
+        return Response.json({ templates: results }, { headers: { "Cache-Control": "no-store" } });
       },
     },
   },

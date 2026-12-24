@@ -19,6 +19,8 @@ import {
 
 export type SetPieceHost = Pick<
   MatchSim,
+  | "aimShot"
+  | "solidGoals"
   | "attackDir"
   | "ball"
   | "ballSpin"
@@ -136,8 +138,11 @@ export function takePenalty(sim: SetPieceHost) {
   sim.stats[side].xg += XG_PENALTY;
   taker.shots++;
   taker.xg += XG_PENALTY;
-  if (out.scored) taker.pensScored++;
-  else taker.pensMissed++;
+  // From revision 10 the ball decides, so the count waits for the outcome.
+  if (!sim.solidGoals) {
+    if (out.scored) taker.pensScored++;
+    else taker.pensMissed++;
+  }
   const targetZ = out.skied
     ? Math.sign(out.takerSide || 1) * (GOAL_Z + 1.5 + sim.rnd() * 2)
     : out.takerSide * GOAL_Z * 0.72;
@@ -152,6 +157,7 @@ export function takePenalty(sim: SetPieceHost) {
   const flight = Math.max(0.15, d / power);
   sim.ballVy = (targetH - 0.25) / flight + 4.905 * flight;
   sim.ballSpin = 0;
+  sim.aimShot(dir, targetZ, targetH);
   sim.lastTouch = side;
   sim.pendingShot = {
     side,
@@ -163,8 +169,9 @@ export function takePenalty(sim: SetPieceHost) {
     xg: XG_PENALTY,
     bigChance: true,
     bodyPart: "foot",
+    ...(sim.solidGoals ? { penalty: true as const } : {}),
   };
-  if (!out.scored && out.skied) {
+  if (!sim.solidGoals && !out.scored && out.skied) {
     sim.recordShot({
       x: sim.ball.x,
       z: sim.ball.z,
@@ -279,7 +286,8 @@ export function takeDirectFK(sim: SetPieceHost) {
     sim.ball.vz = (dz / d) * 12;
     sim.ballVy = 2.5;
     sim.lastTouch = side;
-    sim.looseTime = 0;
+    // Give the ball time to reach the wall before anyone may trap it.
+    sim.looseTime = sim.solidGoals ? -0.75 : 0;
     sim.pushEvent({
       minute: sim.minute(),
       type: "freekick",
@@ -310,6 +318,7 @@ export function takeDirectFK(sim: SetPieceHost) {
   const flight = Math.max(0.15, d / power);
   sim.ballVy = (out.targetH - 0.25) / flight + 4.905 * flight;
   sim.ballSpin = (sim.rnd() - 0.5) * 6;
+  sim.aimShot(dir, out.targetZ, out.targetH, wall > 0);
   sim.lastTouch = side;
   sim.pendingShot = {
     side,
@@ -322,7 +331,7 @@ export function takeDirectFK(sim: SetPieceHost) {
     bigChance: false,
     bodyPart: "foot",
   };
-  if (out.result === "off") {
+  if (!sim.solidGoals && out.result === "off") {
     sim.recordShot({
       x: fx,
       z: fz,
@@ -491,6 +500,7 @@ export function takeCorner(sim: SetPieceHost) {
   sim.ball.height = 1.9;
   sim.ballVy = 0.5 + sim.rnd() * 1.5;
   sim.ballSpin = 0;
+  if (outcome !== "off") sim.aimShot(dir, targetZ, 1);
   sim.lastTouch = side;
   if (outcome === "goal" && gk) {
     const dive = targetZ - gk.z;
@@ -509,6 +519,8 @@ export function takeCorner(sim: SetPieceHost) {
   };
   if (outcome === "off") {
     if (sim.rnd() < 0.2) sim.lastTouch = side === "home" ? "away" : "home";
+  }
+  if (outcome === "off" && !sim.solidGoals) {
     sim.recordShot({
       x: header.x,
       z: header.z,

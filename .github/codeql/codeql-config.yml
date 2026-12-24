@@ -1,0 +1,5 @@
+name: "JogoManager CodeQL configuration"
+paths-ignore:
+  # Manual offline maintainer scrapers; not executed in runtime or CI.
+  - scripts/catalog-source-probe.mjs
+  - scripts/catalog-source-collect.mjs

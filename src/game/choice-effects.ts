@@ -108,8 +108,14 @@ export function applyChoiceEffect(
   }
   const news: NewsItem[] = [...state.news];
   if (effect.headline) {
+    // Numbered from the save itself: the clock gave the same choice a different
+    // save each time, and could repeat an id within a round.
+    const prefix = `escolha-${state.season}-${state.round}-`;
+    const used = news.flatMap((item) =>
+      item.id.startsWith(prefix) ? [Number(item.id.slice(prefix.length)) || 0] : [],
+    );
     news.unshift({
-      id: `escolha-${state.season}-${state.round}-${Date.now() % 100000}`,
+      id: `${prefix}${Math.max(0, ...used) + 1}`,
       season: state.season,
       round: state.round,
       kind: "vestiario",

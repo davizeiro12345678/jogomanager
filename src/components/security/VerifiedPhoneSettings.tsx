@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { supabase } from "@/integrations/supabase/client";
+import { getConfiguredSupabaseClient, supabase } from "@/integrations/supabase/client";
 
 const E164 = /^\+[1-9]\d{7,14}$/;
 
@@ -12,8 +12,10 @@ export function VerifiedPhoneSettings() {
   const [notice, setNotice] = useState("");
 
   useEffect(() => {
+    const client = getConfiguredSupabaseClient();
+    if (!client) return;
     let active = true;
-    void supabase.auth.getUser().then(({ data }) => {
+    void client.auth.getUser().then(({ data }) => {
       if (active) setHasPhone(Boolean(data.user?.phone));
     });
     return () => {

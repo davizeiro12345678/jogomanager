@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import * as THREE from "three";
 import { lookFor, lookWithPhysique, proportionsFor } from "./player-model";
-import { footballShorts } from "./player-shorts";
+import { footballShorts, SHORTS_RISE, SHORTS_HEM } from "./player-shorts";
 import { anatomicalLimb } from "./rig-geometry";
 import { buildRigSkin } from "./rig-skin";
 import { playerMaterials } from "./player-materials";
@@ -204,7 +204,7 @@ describe("tailored player shorts", () => {
         thigh = anatomicalLimb("thigh", p.thigh, p.legR, radial);
       const cloth = shorts.getAttribute("position"),
         leg = thigh.getAttribute("position");
-      const hem = -p.hipH * 0.4 - p.thigh * 0.49;
+      const hem = -p.hipH * 0.4 - p.thigh * SHORTS_HEM;
       const opening = shorts.getAttribute("openingLeg");
       const polygon: [number, number][] = [];
       for (let i = 0; i < cloth.count; i++)
@@ -212,7 +212,7 @@ describe("tailored player shorts", () => {
           polygon.push([cloth.getX(i) - p.hipW * 0.36, cloth.getZ(i)]);
       polygon.pop(); // duplicated UV seam
       const rows = leg.count / (radial + 1);
-      const skinY = -p.thigh * 0.49;
+      const skinY = -p.thigh * SHORTS_HEM;
       let row = 0;
       while (row < rows - 2 && leg.getY((row + 1) * (radial + 1)) < skinY) row++;
       const y0 = leg.getY(row * (radial + 1)),
@@ -242,7 +242,7 @@ describe("tailored player shorts", () => {
       );
       const geometry = footballShorts(p, 16);
       const pos = geometry.getAttribute("position");
-      const splitY = -p.hipH * 0.73;
+      const splitY = -p.hipH * SHORTS_RISE;
       let outer = 0,
         front = 0;
       for (let i = 0; i < pos.count; i++) {
@@ -331,6 +331,56 @@ describe("tailored player shorts", () => {
     rig.dispose();
   });
 
+  it.each([8, 24])(
+    "keeps the tucked jersey aligned with the waist through a kick at %i sides",
+    (radial) => {
+      // Seed 0 belongs to the minority that tucks the shirt in.
+      const look = { ...lookFor("shorts-kick-jersey", "FW"), seed: 0 };
+      const p = proportionsFor(look);
+      const mats = playerMaterials(look, kitFor("fla", "#cc1e32", "#161b21"), null, "alta");
+      const rig = buildRigSkin(
+        {
+          P: p,
+          look,
+          mats,
+          hi: radial > 8,
+          segs: { radial, cap: 4 },
+          handR: p.handR,
+          handMat: mats.skin,
+          jerseyInk: "#fff",
+        },
+        [0, 0, 0],
+      );
+      try {
+        const jersey = rig.groups.find(
+          (group) => group.material === mats.jersey && group.lod === "core",
+        )!;
+        const mesh = new THREE.SkinnedMesh(jersey.geometry, jersey.material);
+        mesh.bind(rig.skeleton, rig.bindMatrix);
+        const position = jersey.geometry.getAttribute("position");
+        const waist = p.hipY + p.hipH * 0.5;
+        const hemVertices = Array.from({ length: position.count }, (_, index) => index).filter(
+          (index) => position.getY(index) < waist,
+        );
+        expect(hemVertices.length).toBeGreaterThan(25);
+        const sample = (index: number) =>
+          mesh.applyBoneTransform(index, new THREE.Vector3().fromBufferAttribute(position, index));
+        rig.root.updateMatrixWorld(true);
+        const before = hemVertices.map(sample);
+        rig.boneOf.spine.rotation.set(-0.24, 0.18, -0.34);
+        rig.boneOf.legL.rotation.x = -0.9;
+        rig.root.updateMatrixWorld(true);
+        rig.skeleton.update();
+        const displacement = Math.max(
+          ...hemVertices.map((index, offset) => sample(index).distanceTo(before[offset]!)),
+        );
+        expect(displacement).toBeLessThan(0.001);
+      } finally {
+        rig.dispose();
+      }
+    },
+  );
+
   it("keeps both inner hems on their own femur when the openings cross the centre plane", () => {
     const look = lookFor("shorts-inner-hem", "MF"),
       p = proportionsFor(look),
@@ -397,7 +447,7 @@ describe("tailored player shorts", () => {
       [0, 0, 0],
     );
     const { geometry } = rig.groups.find((g) => g.material === mats.shorts && g.lod === "core")!;
-    const hemY = p.hipY - p.hipH * 0.4 - p.thigh * 0.49;
+    const hemY = p.hipY - p.hipH * 0.4 - p.thigh * SHORTS_HEM;
     const position = geometry.getAttribute("position");
     const skinIndex = geometry.getAttribute("skinIndex");
     const skinWeight = geometry.getAttribute("skinWeight");

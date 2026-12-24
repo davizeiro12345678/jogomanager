@@ -14,6 +14,8 @@ import { SectionCard } from "@/components/game/screen-kit";
 
 import type { CareerState } from "@/game/types";
 
+import type { PaidCareer } from "@/hooks/usePaidCareerChanges";
+
 import { activateTrainingBoost, boostActive, getBoostState } from "@/lib/boost.functions";
 
 const BOOST_QUERY_KEY = ["training-boost"] as const;
@@ -23,13 +25,7 @@ function formatDay(iso: string): string {
 }
 
 /** Shows stored training boosts and applies one to the current career. */
-export function TrainingBoostCard({
-  career,
-  onApply,
-}: {
-  career: CareerState;
-  onApply: (next: CareerState) => void;
-}) {
+export function TrainingBoostCard({ career, paid }: { career: CareerState; paid: PaidCareer }) {
   const queryClient = useQueryClient();
   const fetchState = useServerFn(getBoostState);
   const activate = useServerFn(activateTrainingBoost);
@@ -41,10 +37,10 @@ export function TrainingBoostCard({
   const boostsLeft = boostQuery.data?.boostsLeft ?? 0;
 
   async function handleActivate() {
-    if (isActivating) return;
+    if (isActivating || paid.locked) return;
     setIsActivating(true);
     try {
-      const result = await activate();
+      const result = await paid.charge(() => activate());
       if (!result.ok) {
         toast.error(
           result.reason === "no_boost"
@@ -53,9 +49,15 @@ export function TrainingBoostCard({
         );
         return;
       }
-      if (result.activeUntil) onApply({ ...career, boostUntil: result.activeUntil });
+      const boostUntil = result.activeUntil;
+      const applied = !boostUntil || (await paid.apply(career, (c) => ({ ...c, boostUntil })));
       await queryClient.invalidateQueries({ queryKey: BOOST_QUERY_KEY });
       await queryClient.invalidateQueries({ queryKey: ["wallet"] });
+      if (!applied) {
+        // The card then offers "Aplicar nesta carreira" for the active boost.
+        toast.error("O impulso foi ativado, mas ainda não chegou a esta carreira.");
+        return;
+      }
       toast.success("Impulso ativado: +25% de evolução e +5 de recuperação por 7 dias.");
     } catch {
       toast.error("Entre na sua conta para usar impulsos de treino.");
@@ -89,7 +91,7 @@ export function TrainingBoostCard({
         <button
           type="button"
           onClick={() => void handleActivate()}
-          disabled={isActivating || boostsLeft < 1}
+          disabled={isActivating || paid.locked || boostsLeft < 1}
           className="rounded-lg bg-primary px-4 py-2 font-display text-sm uppercase tracking-wider text-primary-foreground disabled:opacity-50"
         >
           {isActivating ? "Ativando…" : active ? "Somar mais 7 dias" : "Ativar impulso"}
@@ -97,8 +99,9 @@ export function TrainingBoostCard({
         {careerBoostStale ? (
           <button
             type="button"
-            onClick={() => onApply({ ...career, boostUntil: careerBoostStale })}
-            className="rounded-lg border border-border px-4 py-2 text-sm"
+            disabled={isActivating || paid.locked}
+            onClick={() => void paid.apply(career, (c) => ({ ...c, boostUntil: careerBoostStale }))}
+            className="rounded-lg border border-border px-4 py-2 text-sm disabled:opacity-50"
           >
             Aplicar nesta carreira
           </button>

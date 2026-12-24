@@ -4,7 +4,11 @@ import {
   syncSubscriptionForUser,
 } from "@/lib/fulfillment.server";
 import { type StripeEnv, createStripeClient } from "@/lib/stripe.server";
-import { getStoreServiceSupabase, parseStoreProductContents } from "@/lib/store-products.server";
+import {
+  getStoreServiceSupabase,
+  parseNonNegativeStoreInteger,
+  parseStoreProductContents,
+} from "@/lib/store-products.server";
 
 interface ClaimedIntentRow {
   id: string;
@@ -30,7 +34,7 @@ export async function deliverClaimedGuestPurchase(
   intentId: string,
   sessionId: string,
   environment: StripeEnv,
-): Promise<void> {
+): Promise<"delivered" | "pending"> {
   const db = getStoreServiceSupabase();
   const { data, error } = await db
     .from("guest_checkout_intents")
@@ -46,7 +50,7 @@ export async function deliverClaimedGuestPurchase(
   }
   // Sem conta vinculada ainda não há carteira para creditar; o webhook tenta
   // de novo quando o vínculo acontecer.
-  if (intent.state !== "claimed" || !intent.claimed_by_user_id) return;
+  if (intent.state !== "claimed" || !intent.claimed_by_user_id) return "pending";
   const userId = intent.claimed_by_user_id;
 
   const stripe = createStripeClient(environment);
@@ -54,42 +58,54 @@ export async function deliverClaimedGuestPurchase(
     expand: ["line_items.data.price", "subscription"],
   });
   if (
+    session.id !== sessionId ||
+    session.livemode !== (environment === "live") ||
     session.metadata?.["guestCheckoutIntentId"] !== intent.id ||
     session.metadata?.["productKey"] !== intent.product_key
   ) {
     throw new Error("A sessão não corresponde à compra visitante.");
   }
   if (session.payment_status !== "paid" && session.payment_status !== "no_payment_required") {
-    return;
+    return "pending";
   }
 
-  const lineItem = session.line_items?.data?.[0];
-  // Preço de tabela antes dos descontos da Stripe; promoções baixam só o total.
-  const amount = lineItem?.amount_subtotal ?? session.amount_subtotal ?? 0;
-  const paymentCurrency = lineItem?.price?.currency ?? session.currency;
+  const lineItems = session.line_items;
+  const lineItem = lineItems?.data[0];
+  const listAmount = lineItem?.amount_subtotal;
   const snapshotContents = parseStoreProductContents(intent.contents_snapshot);
   if (
     !intent.stripe_price_id ||
     !snapshotContents ||
+    lineItems?.data.length !== 1 ||
+    lineItems.has_more ||
+    lineItem?.quantity !== 1 ||
     lineItem?.price?.id !== intent.stripe_price_id ||
-    amount !== intent.amount_cents ||
-    paymentCurrency?.toUpperCase() !== intent.currency
+    listAmount !== intent.amount_cents ||
+    session.currency?.toUpperCase() !== intent.currency ||
+    lineItem.price.currency.toUpperCase() !== intent.currency
   ) {
     throw new Error("O valor do pagamento não confere com a compra registrada.");
   }
 
   if (session.mode === "payment") {
-    await recordPendingPurchase(userId, intent.product_key, session.id, amount);
-    await fulfillOneTimePurchase(userId, intent.product_key, session.id, amount, {
-      priceCents: intent.amount_cents,
-      contents: snapshotContents,
-    });
-    return;
+    // Use the subtotal to validate the offer and the settled total for the receipt.
+    const paidAmount = parseNonNegativeStoreInteger(session.amount_total);
+    if (paidAmount === null) throw new Error("O total do pagamento é inválido.");
+    await recordPendingPurchase(userId, intent.product_key, session.id, paidAmount);
+    await fulfillOneTimePurchase(
+      userId,
+      intent.product_key,
+      session.id,
+      listAmount,
+      { priceCents: intent.amount_cents, contents: snapshotContents },
+      paidAmount,
+    );
+    return "delivered";
   }
 
   const subscriptionId =
     typeof session.subscription === "string" ? session.subscription : session.subscription?.id;
-  if (!subscriptionId) return;
+  if (!subscriptionId) return "pending";
   const subscription = await stripe.subscriptions.retrieve(subscriptionId);
   await stripe.subscriptions.update(subscription.id, {
     metadata: {
@@ -99,4 +115,5 @@ export async function deliverClaimedGuestPurchase(
     },
   });
   await syncSubscriptionForUser(subscription, userId, environment);
+  return "delivered";
 }

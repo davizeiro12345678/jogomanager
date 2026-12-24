@@ -13,6 +13,15 @@ describe("createGrassBladeMaterial", () => {
     }
   });
 
+  it.each([true, false])(
+    "takes blade colour from the instance, not a missing attribute (%s)",
+    (webgl2) => {
+      const { material } = createGrassBladeMaterial("#46824b", { webgl2 });
+      expect(material.vertexColors).toBe(false);
+      material.dispose();
+    },
+  );
+
   it("uses a standard material on the native WebGPU path", () => {
     const { material } = createGrassBladeMaterial("#46824b", { webgl2: false });
     try {
@@ -21,6 +30,24 @@ describe("createGrassBladeMaterial", () => {
       expect(material.customProgramCacheKey()).toContain("webgpu-standard");
     } finally {
       material.dispose();
+    }
+  });
+
+  it.each([true, false])("uses darker, smoother grass when wet (WebGL2=%s)", (webgl2) => {
+    const dry = createGrassBladeMaterial("#46824b", { webgl2 }).material;
+    const rain = createGrassBladeMaterial("#46824b", { webgl2, wet: 0.85 }).material;
+    const invalid = createGrassBladeMaterial("#46824b", { webgl2, wet: NaN }).material;
+    try {
+      expect(rain.color.g).toBeLessThan(dry.color.g);
+      expect(rain.roughness).toBeLessThan(dry.roughness);
+      expect(rain.roughness).toBeGreaterThan(0.7);
+      expect(rain.transparent).toBe(false);
+      expect(invalid.color.equals(dry.color)).toBe(true);
+      expect(invalid.roughness).toBe(dry.roughness);
+    } finally {
+      dry.dispose();
+      rain.dispose();
+      invalid.dispose();
     }
   });
 });
@@ -44,7 +71,7 @@ it("rejects grass contacts outside the influence radius before normalization", (
     expect(guardIndex).toBeLessThan(shader.vertexShader.indexOf("normalize(offset"));
     expect(shader.vertexShader).toContain("smoothstep(0.12, 0.56, length(offset))");
     expect(shader.vertexShader).toContain("contact * 0.033 * h * h");
-    expect(material.customProgramCacheKey()).toContain("v5:");
+    expect(material.customProgramCacheKey()).toContain("v6:");
   } finally {
     material.dispose();
   }

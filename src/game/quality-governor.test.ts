@@ -55,3 +55,21 @@ it("does not treat an isolated long stall as sustained low-frame-rate pressure",
   governor.sample(1.5);
   expect(governor.stage).toBe(0);
 });
+
+it.each([750, 1100, 1800, 2400])(
+  "adapts to sustained %s ms frames instead of discarding sparse windows",
+  (ms) => {
+    const governor = new QualityGovernor(20);
+    expect(runWindow(governor, ms, 2)).toBe(0);
+    expect(runWindow(governor, ms, 1)).toBe(3);
+    expect(runWindow(governor, ms, 20)).toBe(8);
+  },
+);
+
+it("does not carry sparse pressure across an explicit window reset", () => {
+  const governor = new QualityGovernor(20);
+  runWindow(governor, 1100, 2);
+  governor.resetWindow();
+  expect(runWindow(governor, 1100, 1)).toBe(0);
+  expect(runWindow(governor, 10, 160)).toBe(0);
+});

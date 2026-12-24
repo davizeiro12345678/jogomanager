@@ -18,5 +18,5 @@ export function GoalNet({
   const surface = useMemo(() => createGoalNetSurface(side, quality, sim), [side, quality, sim]);
   useEffect(() => () => surface.dispose(), [surface]);
   useFrame(({ clock }, dt) => surface.update(sim, dt, clock.elapsedTime));
-  return <mesh geometry={surface.geometry} material={material} frustumCulled={false} />;
+  return <mesh geometry={surface.geometry} material={material} frustumCulled />;
 }

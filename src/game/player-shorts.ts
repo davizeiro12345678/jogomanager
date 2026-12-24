@@ -4,6 +4,11 @@ import type { Proportions } from "./player-model";
 /** One garment: a continuous waist branches into two tailored openings.
  * The crotch is part of the topology rather than a capped pelvis plus two
  * oversized sleeves. Vertices below the seat are weighted to the legs. */
+/** Depth of the rise in pelvis heights. Match shorts hang clear of the body. */
+export const SHORTS_RISE = 0.96;
+/** Share of the thigh covered: match shorts end a palm above the knee. */
+export const SHORTS_HEM = 0.58;
+
 export function footballShorts(
   p: Pick<Proportions, "hipW" | "hipH" | "chestD" | "thigh" | "legR">,
   radial = 16,
@@ -19,8 +24,8 @@ export function footballShorts(
   // was too narrow and let triangular patches of thigh pierce the garment.
   const crotchRadius = (centers + p.legR * 1.34 + 0.01) * 0.5;
   const top = p.hipH * 0.5;
-  const crotch = -p.hipH * 0.73;
-  const hem = -p.hipH * 0.4 - p.thigh * 0.49;
+  const crotch = -p.hipH * SHORTS_RISE;
+  const hem = -p.hipH * 0.4 - p.thigh * SHORTS_HEM;
   const append = (x: number, y: number, z: number, u: number, leg = 0) => {
     positions.push(x, y, z);
     uvs.push(u, (y - hem) / (top - hem));
@@ -37,18 +42,19 @@ export function footballShorts(
     // Keep a full front/seat panel until the lower rise. Collapsing its centre
     // from the waistband made a deep artificial cleft on both sides. Only
     // depth changes here; branch endpoints and leg skinning stay identical.
-    const depthSplit = THREE.MathUtils.smoothstep(t, 0.42, 1);
+    const depthSplit = THREE.MathUtils.smoothstep(t, 0.7, 1);
     for (let i = 0; i <= radial * 2; i++) {
       const right = i > radial;
       const phase = ((right ? i - radial : i) / radial) * Math.PI * 2;
       const sign = right ? -1 : 1;
-      // Keep room over the seat without the inflated mid-pelvis bulge that
-      // made the front silhouette read as two cylindrical balloons. The
-      // branch and opening still use the seated quadriceps coverage envelope.
-      const xWaist = sign * Math.sin(phase / 2) * p.hipW * (0.62 + Math.sin(t * Math.PI) * 0.024);
-      const zWaist = sign * Math.cos(phase / 2) * p.chestD * (0.87 + Math.sin(t * Math.PI) * 0.032);
+      // Keep room over the seat with natural posterior gluteal curvature and
+      // cleaner anterior hip drape instead of a flat cardboard pelvis silhouette.
+      const cosHalf = sign * Math.cos(phase / 2);
+      const gluteCurve = Math.max(0, -cosHalf) * Math.sin(t * Math.PI) * p.chestD * 0.14;
+      const xWaist = sign * Math.sin(phase / 2) * p.hipW * (0.618 + Math.sin(t * Math.PI) * 0.01);
+      const zWaist = cosHalf * p.chestD * (0.87 + Math.sin(t * Math.PI) * 0.012) - gluteCurve;
       const xLeg = sign * crotchRadius * (1 - Math.cos(phase));
-      const zLeg = sign * Math.sin(phase) * (p.legR * 1.34 + 0.007);
+      const zLeg = sign * Math.sin(phase) * (p.legR * 1.34 + 0.007) - gluteCurve * 0.4;
       append(
         xWaist + (xLeg - xWaist) * split,
         top + (crotch - top) * t,
@@ -71,8 +77,8 @@ export function footballShorts(
       const t = row / legRows;
       const y = crotch + (hem - crotch) * t;
       const center = crotchRadius + (centers - crotchRadius) * t;
-      const width = crotchRadius * (1 - t) + (p.legR * 1.16 + 0.007) * t;
-      const depth = p.legR * (1.34 - t * 0.1) + 0.007;
+      const width = crotchRadius * (1 - t) + (p.legR * 1.26 + 0.007) * t;
+      const depth = p.legR * (1.34 + t * 0.03) + 0.007;
       const turn = THREE.MathUtils.smoothstep(t, 0, 0.55) * openingTurn;
       const fold = Math.sin(Math.PI * t);
       const hemRoll = Math.exp(-(((t - 0.97) / 0.07) ** 2)) * 0.0022;
@@ -80,7 +86,10 @@ export function footballShorts(
       for (let i = 0; i <= radial; i++) {
         const phase = i * angleStep + turn;
         const panel = Math.cos(phase * 2) * fold * 0.001;
-        const crease = Math.sin(phase * 5 + t * 4) * fold * 0.0018 + hemRoll + panel;
+        const seam = Math.exp(-(((Math.cos(phase) + 1) / 0.18) ** 2)) * fold * 0.002;
+        const tension = Math.cos(phase * 7 + sign * t * 2.5 + 0.45 * Math.sin(phase * 2));
+        const drape = (Math.sin(phase * 3 - t * 3) * 0.0024 + (1 + tension) * 0.0014) * fold;
+        const crease = Math.sin(phase * 5 + t * 4) * fold * 0.0025 + hemRoll + panel + seam + drape;
         append(
           sign * (center - Math.cos(phase) * (width + crease)),
           y,
@@ -103,7 +112,7 @@ export function footballShorts(
         [thickness, p.thigh * 0.18],
       ] as const) {
         const start = positions.length / 3;
-        const scale = 1 - inset / (p.legR * 1.24 + 0.007);
+        const scale = 1 - inset / (p.legR * 1.37 + 0.007);
         for (let i = 0; i <= radial; i++) {
           const vertex = rim + i;
           append(
@@ -130,17 +139,23 @@ export function footballShorts(
   const attributes = geometry.getAttribute("uv");
   for (let i = 0; i < attributes.count; i++) {
     const v = attributes.getY(i);
-    const waistband = Math.exp(-(((v - 0.965) / 0.027) ** 2)) * 0.13;
-    const hemShade = Math.exp(-(((v - 0.015) / 0.025) ** 2)) * 0.12;
-    const panel = Math.exp(-((Math.cos(attributes.getX(i) * Math.PI * 4) / 0.07) ** 2)) * 0.055;
-    color.set(
-      [
-        1 - waistband - hemShade - panel,
-        1 - waistband - hemShade - panel,
-        1 - waistband - hemShade - panel,
-      ],
-      i * 3,
-    );
+    const waistband = Math.exp(-(((v - 0.96) / 0.028) ** 2)) * 0.1;
+    const hemShade = Math.exp(-(((v - 0.015) / 0.036) ** 2)) * 0.225;
+    const lateral = Math.abs(positions[i * 3]!) / (p.hipW * 0.36 + p.legR * 1.16 + 0.007);
+    const panel =
+      THREE.MathUtils.smoothstep(lateral, 0.89, 0.995) * 0.17 +
+      0.068 * Math.exp(-(((v - 0.81) / 0.092) ** 2));
+    // White cloth without occlusion read as one inflated ball. The inside of
+    // each leg, the fold under the seat and the drape lines give it a body.
+    const y = positions[i * 3 + 1]!;
+    const below = 1 - THREE.MathUtils.smoothstep(y, crotch, crotch + p.hipH * 0.7);
+    const inside = (1 - THREE.MathUtils.smoothstep(lateral, 0.1, 0.52)) * below * 0.3;
+    const behind = positions[i * 3 + 2]! < 0 ? 1 : 0.55;
+    const fold = Math.exp(-(((y - crotch - p.hipH * 0.16) / (p.hipH * 0.13)) ** 2)) * 0.12 * behind;
+    const angle = Math.atan2(positions[i * 3 + 2]!, Math.abs(positions[i * 3]!) - centers);
+    const drape = (0.5 + 0.5 * Math.sin(angle * 6 + v * 5)) * 0.075 * (1 - v);
+    const cloth = Math.max(0.4, 1 - waistband - hemShade - panel - inside - fold - drape);
+    color.set([cloth, cloth, Math.min(1, cloth * 1.015)], i * 3);
   }
   geometry.setAttribute("color", new THREE.Float32BufferAttribute(color, 3));
   geometry.computeVertexNormals();

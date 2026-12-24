@@ -1,6 +1,7 @@
 import { expect, it, vi } from "vitest";
 import {
   canRequestTexture,
+  isPermanentTextureDecodeError,
   needsProceduralTextureFallback,
   scheduleTextureRetry,
   textureFailureAfter,
@@ -61,4 +62,22 @@ it("schedules transient texture retries and cancels them when the scene is dispo
   } finally {
     vi.useRealTimers();
   }
+});
+
+it("treats malformed KTX2 / Basis headers and HTML fallbacks as permanent failures", () => {
+  expect(
+    isPermanentTextureDecodeError("THREE.KTX2Loader:\tInvalid or unsupported .ktx2 file"),
+  ).toBe(true);
+  expect(isPermanentTextureDecodeError(new Error("Missing KTX 2.0 identifier."))).toBe(true);
+  expect(isPermanentTextureDecodeError(new Error("THREE.KTX2Loader: Unknown Basis encoding"))).toBe(
+    true,
+  );
+  expect(isPermanentTextureDecodeError(new Error("Unexpected token '<'"))).toBe(true);
+  expect(isPermanentTextureDecodeError(new Error("texture loader unavailable"))).toBe(false);
+  expect(isPermanentTextureDecodeError(new Error("offline"))).toBe(false);
+
+  const permanent = textureFailureAfter(undefined, 1_000, undefined, true);
+  expect(permanent.permanent).toBe(true);
+  expect(canRequestTexture(permanent, 10_000_000)).toBe(false);
+  expect(needsProceduralTextureFallback(permanent)).toBe(true);
 });

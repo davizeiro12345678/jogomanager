@@ -2,7 +2,7 @@ import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import type { CameraMode } from "@/game/camera-modes";
-import { allocateHeroes } from "@/game/draw-budget";
+import { allocateHeroes, HERO_MESH_COST, MATCH_HERO_MESH_COST } from "@/game/draw-budget";
 import { denseMatchRig, legacyMatchRigRequested } from "@/game/match-rig-detail";
 import { createNonHeroDrawCounter } from "@/game/scene-census";
 import { HeroSelectionBuffer, stageHeroMembership, heroPriorityScore } from "@/game/hero-selection";
@@ -11,6 +11,7 @@ import type { SimView } from "@/game/sim";
 import { goalPresentationFor, type GoalFocusRef } from "@/game/goal-choreography";
 import { gkKitFor, type Kit } from "@/game/kits";
 import { reportSilent } from "@/lib/silent-errors";
+import { hasPendingStaticBatches } from "../stadium/static-batch-context";
 import { LowPlayers } from "./LowPlayers";
 import { createMatchRigPool } from "@/game/match-rig-pool";
 
@@ -33,6 +34,9 @@ export function MatchPlayers({
   mode,
   replay,
   budget,
+  lightPosition,
+  webgl2 = true,
+  highRefresh = false,
 }: {
   sim: SimView;
   homeKit: Kit;
@@ -42,12 +46,49 @@ export function MatchPlayers({
   quality: "alta" | "media" | "baixa";
   mode: CameraMode;
   replay: boolean;
-  budget: Pick<RuntimeSceneBudget, "heroPlayers" | "replayHeroPlayers" | "tier" | "maxDrawCalls">;
+  budget: Pick<
+    RuntimeSceneBudget,
+    "heroPlayers" | "replayHeroPlayers" | "tier" | "maxDrawCalls" | "geometry"
+  >;
+  lightPosition?: readonly [number, number, number] | undefined;
+  webgl2?: boolean;
+  highRefresh?: boolean;
 }) {
   const [near, setNear] = useState<ReadonlySet<string>>(new Set());
+  const [ready, setReady] = useState<ReadonlySet<string>>(new Set());
+  const readiness = useMemo(() => new Map<string, (value: boolean) => void>(), []);
+  const excluded = useMemo(() => new Set([...near].filter((id) => ready.has(id))), [near, ready]);
+  const onReadyFor = (id: string) => {
+    let callback = readiness.get(id);
+    if (!callback) {
+      callback = (value) =>
+        setReady((previous) => {
+          if (previous.has(id) === value) return previous;
+          const next = new Set(previous);
+          if (value) next.add(id);
+          else next.delete(id);
+          return next;
+        });
+      readiness.set(id, callback);
+    }
+    return callback;
+  };
   const [dense, setDense] = useState<ReadonlySet<string>>(new Set());
-  const rigPool = useMemo(createMatchRigPool, []);
-  const poolLifecycle = useMemo(() => ({ cycle: 0 }), []);
+  // Pressure may lower the geometry budget during a match. Keep the first
+  // answer, because a new pool would rebuild every athlete at the worst time.
+  const [desktopRoster] = useState(budget.geometry.detail === "ultra");
+  const retainRoster = highRefresh || desktopRoster;
+  const poolLifecycle = useMemo(
+    () => ({ cycle: 0, pool: createMatchRigPool(retainRoster) }),
+    [retainRoster],
+  );
+  const rigPool = poolLifecycle.pool;
+  const [prepared, setPrepared] = useState<ReadonlySet<string>>(new Set());
+  const rememberRig = useMemo(
+    () => (id: string) =>
+      setPrepared((previous) => (previous.has(id) ? previous : new Set(previous).add(id))),
+    [],
+  );
   const promotions = useRef(0);
   useEffect(() => {
     const cycle = ++poolLifecycle.cycle;
@@ -60,12 +101,31 @@ export function MatchPlayers({
     };
   }, [rigPool, poolLifecycle]);
   // Do not fetch the articulated geometry, skinning, IK, textures and clips
-  // until the match camera has actually selected its first visible hero.
+  // until a tier with hero budget mounts in a non-wide camera mode.
   const [DetailedRig, setDetailedRig] = useState<
     (typeof import("./PlayerRig"))["PlayerRig"] | null
   >(null);
+  const wideCamera = mode === "tactical" || mode === "skycam" || mode === "fan";
+  const heroesEnabled =
+    quality !== "baixa" &&
+    !wideCamera &&
+    (replay ? budget.replayHeroPlayers : budget.heroPlayers) > 0;
+  // Prepare a single off-scene skeleton per idle acquisition while the scene
+  // starts. Do not start a roster rebuild after a mid-match camera change.
+  const [startup, setStartup] = useState(true);
   useEffect(() => {
-    if (quality === "baixa" || near.size === 0 || DetailedRig) return;
+    if (!DetailedRig || !retainRoster) return;
+    // Idle slices need longer than one blocking build, and cost no frames.
+    const timeout = setTimeout(() => setStartup(false), 20_000);
+    return () => clearTimeout(timeout);
+  }, [DetailedRig, retainRoster]);
+  const preloading = retainRoster && quality === "alta" && heroesEnabled && !replay;
+  const standby =
+    preloading && startup
+      ? sim.players.find((p) => !p.sentOff && !near.has(p.id) && !prepared.has(p.id))
+      : undefined;
+  useEffect(() => {
+    if ((!heroesEnabled && near.size === 0) || quality === "baixa" || DetailedRig) return;
     let mounted = true;
     void import("./PlayerRig")
       .then(({ PlayerRig }) => {
@@ -78,7 +138,7 @@ export function MatchPlayers({
     return () => {
       mounted = false;
     };
-  }, [DetailedRig, near.size, quality]);
+  }, [DetailedRig, heroesEnabled, near.size, quality]);
 
   const legacyTopology = useMemo(
     () =>
@@ -91,7 +151,8 @@ export function MatchPlayers({
   );
   const timer = useRef(0);
   const firstDraw = useRef(false);
-  const drawTimer = useRef(0);
+  // First headroom probe fires after 0.5s (fast mobile protection), then every 1.5s.
+  const drawTimer = useRef(1.0);
   const direction = useMemo(() => new THREE.Vector3(), []);
   const visibility = useMemo(
     () => ({
@@ -109,40 +170,50 @@ export function MatchPlayers({
   // histerese para subir heróis: só aumenta depois de 3 amostras seguidas
   const headroom = useRef(0);
 
-  useFrame(({ camera, scene }, dt) => {
+  useFrame(({ camera, scene, gl }, dt) => {
     // Let the instanced team complete one draw before mounting detailed rigs.
     if (!firstDraw.current) {
       firstDraw.current = true;
       return;
     }
-    // ---- orçamento medido: quantos heróis cabem no que sobrou
-    drawTimer.current += dt;
-    if (drawTimer.current >= 0.5) {
-      drawTimer.current = 0;
-      const base = quality === "baixa" ? 0 : replay ? budget.replayHeroPlayers : budget.heroPlayers;
-      if (base > 0) {
-        const maxDraws = budget.maxDrawCalls;
-        // Renderer counters can be reset by post-processing or FrameProbe.
-        // Measure actual non-player surfaces instead of treating zero as headroom.
-        const otherDraws = countNonHeroDraws(scene);
-        // A detailed rig is optional; its athlete remains in LowPlayers when
-        // there is no room. A forced minimum defeated the measured ceiling.
-        const wanted = allocateHeroes(maxDraws, otherDraws, base).count;
-        if (wanted < heroLimit) {
-          headroom.current = 0;
-          setHeroLimit(wanted);
-        } else if (wanted > heroLimit) {
-          headroom.current += 1;
-          if (headroom.current >= 3) {
+    // Wait until staggered StaticBatch commits settle before probing headroom,
+    // otherwise unbatched stadium/crowd meshes look over-budget and demote heroes.
+    if (!hasPendingStaticBatches()) {
+      drawTimer.current += dt;
+      if (drawTimer.current >= 1.5) {
+        drawTimer.current = 0;
+        const base =
+          quality === "baixa" ? 0 : replay ? budget.replayHeroPlayers : budget.heroPlayers;
+        if (base > 0) {
+          const maxDraws = budget.maxDrawCalls;
+          // Renderer counters can be reset by post-processing or FrameProbe.
+          // Measure actual non-player surfaces instead of treating zero as headroom.
+          const shadowsActive =
+            (gl as { shadowMap?: { enabled?: boolean } } | undefined)?.shadowMap?.enabled ??
+            quality === "alta";
+          const otherDraws = countNonHeroDraws(scene, shadowsActive);
+          // A detailed rig is optional; its athlete remains in LowPlayers when
+          // there is no room. A forced minimum defeated the measured ceiling.
+          // Alta/Cinema match rigs do not cast shadow-map passes (MATCH_HERO_MESH_COST);
+          // Media retains the conservative HERO_MESH_COST for mobile headroom.
+          const heroCost = quality === "alta" ? MATCH_HERO_MESH_COST : HERO_MESH_COST;
+          const wanted = allocateHeroes(maxDraws, otherDraws, base, 0, heroCost).count;
+          if (wanted < heroLimit) {
             headroom.current = 0;
-            setHeroLimit(Math.min(wanted, base));
+            setHeroLimit(wanted);
+          } else if (wanted > heroLimit) {
+            headroom.current += 1;
+            if (headroom.current >= 3) {
+              headroom.current = 0;
+              setHeroLimit(Math.min(wanted, base));
+            }
+          } else {
+            headroom.current = 0;
           }
-        } else {
+        } else if (heroLimit !== 0) {
           headroom.current = 0;
+          setHeroLimit(0);
         }
-      } else if (heroLimit !== 0) {
-        headroom.current = 0;
-        setHeroLimit(0);
       }
     }
 
@@ -183,6 +254,15 @@ export function MatchPlayers({
         // Approximate vertical screen coverage. This follows the current lens
         // and retains a small hysteresis for an athlete already promoted.
         const coverage = inFront ? (1.78 * lens) / Math.max(1, distance) : 0;
+        // Reserve skinned rigs for actual close shots in the high refresh profile.
+        // Wide shots keep all 22 athletes in the instanced passes during possession changes.
+        if (
+          highRefresh &&
+          !replay &&
+          goalPulse.current <= 0.01 &&
+          coverage < (near.has(player.id) ? 0.16 : mode === "player" ? 0.22 : 0.32)
+        )
+          continue;
         if (denseMatchRig(coverage, dense.has(player.id))) denseCandidates.add(player.id);
         const progress = player.actionDur > 0 ? 1 - player.actionT / player.actionDur : 0;
         const actionLive = player.actionT > 0;
@@ -206,19 +286,30 @@ export function MatchPlayers({
     let changed = selection.count !== near.size;
     for (let index = 0; index < selection.count && !changed; index += 1)
       changed = !near.has(sim.players[selection.indices[index]!]!.id);
+    let promotedThisTick = false;
     // Allocate a React snapshot only when membership really changes.
     if (changed) {
       const desired: string[] = [];
       for (let index = 0; index < selection.count; index += 1)
         desired.push(sim.players[selection.indices[index]!]!.id);
-      const staged = stageHeroMembership(near, desired);
+      const maxAdds =
+        replay || (!highRefresh && (mode === "player" || mode === "director")) ? 2 : 1;
+      const staged = stageHeroMembership(near, desired, maxAdds);
       setNear(staged);
-      for (const id of staged) promotions.current += Number(!near.has(id));
+      for (const id of staged) {
+        if (!near.has(id)) {
+          promotions.current += 1;
+          promotedThisTick = true;
+        }
+      }
       if (promotions.current >= Math.max(1, budget.heroPlayers)) {
         promotions.current = 0;
         rigPool.advanceCycle();
       }
     }
+    // Defer dense-topology reconciliation by one selection tick whenever a new
+    // hero rig was just promoted, preventing double React/GPU work on camera cuts.
+    if (promotedThisTick) return;
     // Only mounted heroes can consume dense geometry. Changes to offscreen
     // or unselected candidates must not reconcile the player tree.
     for (const id of denseCandidates) {
@@ -239,6 +330,9 @@ export function MatchPlayers({
   return (
     <group userData={{ matchRigPool: rigPool }}>
       <LowPlayers
+        shirtPrints={quality !== "baixa"}
+        compactGeometry={quality !== "alta"}
+        ultraGeometry={desktopRoster}
         sim={sim}
         homeKit={homeKit}
         awayKit={awayKit}
@@ -246,12 +340,17 @@ export function MatchPlayers({
         awayGkKit={awayGkKit}
         goalPulse={goalPulse}
         goalFocus={goalFocus}
-        excluded={DetailedRig ? near : NO_DETAILED_RIGS}
-        simplified
+        excluded={DetailedRig ? excluded : NO_DETAILED_RIGS}
+        simplified={quality === "baixa"}
+        lightPosition={lightPosition}
+        webgl2={webgl2}
       />
       {DetailedRig &&
         sim.players
-          .filter((player) => !player.sentOff && quality !== "baixa" && near.has(player.id))
+          .filter(
+            (player) =>
+              !player.sentOff && quality !== "baixa" && (near.has(player.id) || player === standby),
+          )
           .map((player) => (
             <DetailedRig
               key={player.id}
@@ -272,6 +371,9 @@ export function MatchPlayers({
               denseGeometry={legacyTopology || dense.has(player.id)}
               matchTopology={!legacyTopology}
               rigPool={rigPool}
+              prepareOnly={player === standby}
+              onPrepared={preloading ? rememberRig : undefined}
+              onReady={onReadyFor(player.id)}
             />
           ))}
     </group>

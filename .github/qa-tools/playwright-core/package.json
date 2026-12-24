@@ -1,0 +1,8 @@
+{
+  "name": "jogomanager-qa-playwright-core",
+  "private": true,
+  "description": "Locked browser tooling for the read-only QA workflows; never shipped.",
+  "dependencies": {
+    "playwright-core": "1.58.2"
+  }
+}

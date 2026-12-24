@@ -48,6 +48,8 @@ try {
   for (let i = 0; i < 120; i++) {
     if (server.exitCode !== null) throw Error(`Preview exited: ${serverLog}`);
     try {
+      // Loopback only: this script started the server itself.
+      // nosemgrep: typescript.react.security.react-insecure-request.react-insecure-request
       if ((await fetch("http://127.0.0.1:4197/player-studio.html")).ok) {
         ready = true;
         break;
@@ -73,7 +75,7 @@ try {
   // Keep this allocation comparison hermetic while exercising both the real
   // worker transcoder and the procedural fallback for an immutable miss.
   const fixtureRequests = new Set();
-  await page.route("**/__l5e/assets-v1/**", async (route) => {
+  await page.route("**/textures/studio-v1/**", async (route) => {
     const name = path.basename(new URL(route.request().url()).pathname);
     fixtureRequests.add(name);
     if (name === streamedFixture) {
