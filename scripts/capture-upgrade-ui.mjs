@@ -278,11 +278,11 @@ try {
         if (route === "/new") {
           await careerWizard(viewport);
         }
-        const support = page.getByRole("button", { name: "Abrir formulário de suporte" });
-        if (route === "/contato" && (await support.count())) {
-          await support.click();
-          await page.getByText(/formulário está temporariamente indisponível/).waitFor();
-          const supportFile = `support-unavailable-${viewport.width}.png`;
+        if (route === "/contato") {
+          // Without an account the form asks the visitor to sign in first.
+          await page.getByRole("button", { name: "Começar atendimento", exact: true }).click();
+          await page.getByText(/Entre na sua conta para abrir um pedido/).waitFor();
+          const supportFile = `support-signed-out-${viewport.width}.png`;
           await page.screenshot({
             path: path.join(output, supportFile),
             fullPage: true,
@@ -292,7 +292,7 @@ try {
             file: supportFile,
             route,
             viewport,
-            supportUnavailableFallback: true,
+            supportSignedOut: true,
           });
         }
         journey.status = "passed";
