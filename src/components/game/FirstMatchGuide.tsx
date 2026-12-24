@@ -3,7 +3,10 @@ import { ArrowRight, Check, Compass, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { onboardingProgress, type OnboardingVisit } from "@/game/onboarding";
 import type { CareerState } from "@/game/types";
+import { buttonVariants } from "@/components/ui/button-variants";
+import { Progress } from "@/components/ui/progress";
 import { readOnboardingVisits } from "@/lib/onboarding-progress";
+import { cn } from "@/lib/utils";
 
 const dismissKey = (clubId: string) => `onboard-done:${clubId}:1`;
 
@@ -38,11 +41,11 @@ export function FirstMatchGuide({ career }: { career: CareerState }) {
   return (
     <section
       aria-labelledby="first-match-guide-title"
-      className="mb-6 rounded-2xl border border-primary/40 bg-primary/10 p-4"
+      className="mb-8 rounded-xl border border-border bg-card p-4 sm:p-6"
     >
       <div className="flex items-start justify-between gap-3">
         <div>
-          <p className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.2em] text-primary">
+          <p className="flex items-center gap-2 font-semibold text-muted-foreground">
             <Compass size={14} aria-hidden="true" /> Primeiros passos
           </p>
           <h2 id="first-match-guide-title" className="mt-1 font-display text-lg text-foreground">
@@ -61,27 +64,18 @@ export function FirstMatchGuide({ career }: { career: CareerState }) {
           <X size={18} />
         </button>
       </div>
-      <div
-        className="mt-3 h-1.5 overflow-hidden rounded-full bg-muted"
-        role="progressbar"
-        aria-label="Progresso dos primeiros passos"
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={pct}
-      >
-        <div className="h-full rounded-full bg-primary" style={{ width: `${pct}%` }} />
-      </div>
+      <Progress value={pct} aria-label="Progresso dos primeiros passos" className="mt-3" />
 
       {progress.next ? (
-        <div className="mt-4 flex flex-col gap-3 rounded-xl border border-border/60 bg-card/70 p-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="mt-4 flex flex-col gap-3 border-y border-border py-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <p className="text-xs uppercase tracking-wide text-primary">Próximo passo</p>
+            <p className="text-muted-foreground">Próximo passo</p>
             <p className="font-medium text-foreground">{progress.next.title}</p>
             <p className="text-sm text-muted-foreground">{progress.next.hint}</p>
           </div>
           <Link
             to={progress.next.to}
-            className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground"
+            className={cn(buttonVariants({ variant: "outline" }), "shrink-0")}
           >
             {progress.next.cta} <ArrowRight size={16} aria-hidden="true" />
           </Link>
@@ -93,7 +87,7 @@ export function FirstMatchGuide({ career }: { career: CareerState }) {
           <li key={step.id}>
             <Link
               to={step.to}
-              className="flex min-h-11 items-center gap-2 rounded-lg px-2 py-1.5 text-sm hover:bg-background/40"
+              className="flex min-h-11 items-center gap-2 rounded-lg px-2 py-2 text-sm hover:bg-background/40"
             >
               <span
                 className={`inline-flex size-6 shrink-0 items-center justify-center rounded-full text-xs ${

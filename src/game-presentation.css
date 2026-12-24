@@ -257,10 +257,10 @@
   --hud-tone: var(--color-primary);
 }
 @utility tone-warn {
-  --hud-tone: var(--color-accent);
+  --hud-tone: var(--color-warning);
 }
 @utility tone-bad {
-  --hud-tone: var(--color-destructive);
+  --hud-tone: var(--color-danger);
 }
 @utility tone-neutral {
   --hud-tone: var(--color-muted-foreground);
@@ -354,20 +354,42 @@
   animation: hud-pulse 2.6s ease-in-out infinite;
 }
 
-/* barra de progresso do HUD */
+/* Progress bar. The fill is a full-width strip scaled by --value (0 to 1), so
+ * a change repaints on the compositor instead of laying the page out again. */
 @utility hud-bar {
   height: 0.375rem;
   border-radius: 999px;
-  background-color: color-mix(in oklab, var(--color-foreground) 10%, transparent);
+  background-color: color-mix(in oklab, var(--color-foreground) 14%, transparent);
   overflow: hidden;
 }
 @utility hud-bar-fill {
   height: 100%;
   border-radius: 999px;
   background-color: var(--hud-tone, var(--color-primary));
-  box-shadow: 0 0 10px -1px
-    color-mix(in oklab, var(--hud-tone, var(--color-primary)) 70%, transparent);
-  transition: width 700ms cubic-bezier(0.22, 1, 0.36, 1);
+  transform: scaleX(var(--value, 0));
+  transform-origin: left;
+  transition: transform var(--motion-enter) var(--motion-ease);
+  [dir="rtl"] &:not([dir="ltr"] *) {
+    transform-origin: right;
+  }
+}
+/* Waiting for a value: a short strip travels along the track. */
+@keyframes hud-bar-wait {
+  from {
+    transform: translateX(-100%) scaleX(0.35);
+  }
+  to {
+    transform: translateX(65%) scaleX(0.35);
+  }
+}
+@utility hud-bar-waiting {
+  transform-origin: left;
+  animation: hud-bar-wait 1.2s ease-in-out infinite alternate;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+    transform: none;
+    opacity: 0.4;
+  }
 }
 
 /* corte suave entre falas das cutscenes: dissolve, sem mexer no transform */
@@ -383,10 +405,4 @@
 }
 @utility cs-anim-cut {
   animation: cs-cut 420ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
-}
-.hud-ring-label {
-  font-size: 0.6875rem !important;
-  letter-spacing: 0;
-  white-space: nowrap;
-  max-width: 100%;
 }

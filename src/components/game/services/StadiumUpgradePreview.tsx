@@ -1,3 +1,4 @@
+import { Progress } from "@/components/ui/progress";
 import { applyStadiumUpgrade, canUpgradeStadium } from "@/game/coin-services";
 import type { CareerState } from "@/game/types";
 import { STADIUM_UPGRADE_MAX_LEVEL } from "@/lib/wallet-rules";
@@ -16,23 +17,22 @@ export function StadiumUpgradePreview({ career }: { career: CareerState }) {
           {canUpgrade ? "Expansão disponível" : "Todas as ampliações concluídas"}
         </span>
       </div>
-      <progress
+      <Progress
         value={level}
         max={STADIUM_UPGRADE_MAX_LEVEL}
         aria-label="Ampliações do estádio concluídas"
-        className="h-2 w-full accent-primary"
       />
       <dl className="mt-3 grid grid-cols-2 gap-3 text-sm">
         <div>
           <dt className="text-muted-foreground">Capacidade atual</dt>
-          <dd className="font-display text-lg">
+          <dd className="hud-num text-lg font-bold">
             {career.capacity.toLocaleString("pt-BR")} lugares
           </dd>
         </div>
         {canUpgrade && (
           <div>
             <dt className="text-muted-foreground">Após ampliação</dt>
-            <dd className="font-display text-lg text-primary">
+            <dd className="hud-num text-lg font-bold text-primary">
               {nextCapacity.toLocaleString("pt-BR")} lugares
             </dd>
           </div>

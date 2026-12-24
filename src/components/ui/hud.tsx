@@ -5,25 +5,25 @@
  * classes `tone-good`/`tone-warn`/`tone-bad`/`tone-neutral`), para que o
  * mesmo componente sirva a qualquer seção sem cor fixa no código.
  */
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
 import { Tone, toneClass } from "@/components/ui/hud-tone";
+import { Progress } from "@/components/ui/progress";
+import { prefersReducedMotion, watchReducedMotion } from "@/game/device";
 import { cn } from "@/lib/utils";
 
 function usePrefersReducedMotion() {
   const [reduced, setReduced] = useState(false);
   useEffect(() => {
-    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
-    setReduced(mq.matches);
-    const onChange = () => setReduced(mq.matches);
-    mq.addEventListener("change", onChange);
-    return () => mq.removeEventListener("change", onChange);
+    // The game's own motion setting counts too, not only the system's.
+    setReduced(prefersReducedMotion());
+    return watchReducedMotion(setReduced);
   }, []);
   return reduced;
 }
 
 /** Número que conta até o valor final quando muda. */
-export function CountUp({
+function CountUp({
   value,
   decimals = 0,
   format,
@@ -129,7 +129,7 @@ export function HudChip({
   return (
     <span
       className={cn(
-        "hud-num border-tone rounded-full border px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider text-tone",
+        "hud-chip hud-num border-tone rounded-full border px-2 py-1 text-xs font-bold uppercase tracking-wider text-tone",
         className,
       )}
     >
@@ -138,7 +138,7 @@ export function HudChip({
   );
 }
 
-/** Barra de progresso com rótulo e valor. */
+/** Barra de progresso com rótulo e valor. `value={null}`: ainda não se sabe. */
 export function HudBar({
   label,
   value,
@@ -146,23 +146,28 @@ export function HudBar({
   tone,
 }: {
   label: string;
-  value: number;
+  value: number | null;
   suffix?: string;
   tone?: Tone;
 }) {
-  const pct = Math.max(0, Math.min(100, value));
+  const id = useId();
+  const pct = value === null ? null : Math.max(0, Math.min(100, value));
   return (
-    <div className={cn("space-y-1.5", tone && toneClass[tone])}>
-      <div className="flex items-baseline justify-between text-xs">
-        <span className="text-muted-foreground">{label}</span>
-        <span className="hud-num font-bold text-tone">
-          <CountUp value={pct} />
-          {suffix}
+    <div className={cn("space-y-2", tone && toneClass[tone])}>
+      <div className="flex items-baseline justify-between gap-2 text-sm">
+        <span id={id} className="text-muted-foreground">
+          {label}
+        </span>
+        <span className="hud-num font-bold text-tone" aria-hidden="true">
+          {pct === null ? "—" : <CountUp value={pct} />}
+          {pct === null ? "" : suffix}
         </span>
       </div>
-      <div className="hud-bar">
-        <div className="hud-bar-fill" style={{ width: `${Math.max(2, pct)}%` }} />
-      </div>
+      <Progress
+        value={pct}
+        aria-labelledby={id}
+        {...(pct === null ? {} : { valueText: `${Math.round(pct)}${suffix}` })}
+      />
     </div>
   );
 }
@@ -258,93 +263,6 @@ export function SparkBars({
   );
 }
 
-/** Anel de porcentagem (confiança, condição, objetivo). */
-export function HudRing({
-  value,
-  size = 104,
-  label,
-  sub,
-}: {
-  value: number;
-  size?: number;
-  label?: string;
-  sub?: string;
-}) {
-  const pct = Math.max(0, Math.min(100, Number.isFinite(value) ? value : 0));
-  const r = size / 2 - 6;
-  const c = 2 * Math.PI * r;
-  return (
-    <div className="flex flex-col items-center" style={{ width: size }}>
-      <div
-        className="relative grid shrink-0 place-items-center"
-        style={{ width: size, height: size }}
-      >
-        <svg width={size} height={size} className="-rotate-90 text-tone" aria-hidden="true">
-          <circle
-            cx={size / 2}
-            cy={size / 2}
-            r={r}
-            fill="none"
-            stroke="currentColor"
-            strokeOpacity={0.14}
-            strokeWidth={6}
-          />
-          <circle
-            cx={size / 2}
-            cy={size / 2}
-            r={r}
-            fill="none"
-            stroke="currentColor"
-            strokeWidth={6}
-            strokeLinecap="round"
-            strokeDasharray={c}
-            strokeDashoffset={c - (pct / 100) * c}
-            style={{ transition: "stroke-dashoffset 800ms cubic-bezier(.22,1,.36,1)" }}
-          />
-        </svg>
-        <div className="absolute text-center leading-none" style={{ maxWidth: size * 0.68 }}>
-          <p className="hud-num text-xl font-bold">
-            <CountUp value={pct} />
-          </p>
-          {label && (
-            <p className="hud-ring-label mt-1 truncate uppercase text-muted-foreground">{label}</p>
-          )}
-        </div>
-      </div>
-      {sub && (
-        <p className="mt-1 text-center text-[11px] leading-tight text-muted-foreground">{sub}</p>
-      )}
-    </div>
-  );
-}
-
-/** Sequência de resultados V/E/D. */
-export function FormPips({ results }: { results: string[] }) {
-  if (results.length === 0)
-    return <span className="text-sm text-muted-foreground">Sem jogos ainda.</span>;
-  return (
-    <div className="flex gap-1.5" role="list" aria-label="Resultados recentes">
-      {results.map((r, i) => (
-        <span
-          key={i}
-          role="listitem"
-          className={cn(
-            "grid h-9 w-9 place-items-center rounded-lg border font-display text-sm font-bold",
-            r === "V"
-              ? "border-primary/60 bg-primary/15 text-primary"
-              : r === "E"
-                ? "border-border bg-muted/40 text-muted-foreground"
-                : "border-destructive/60 bg-destructive/15 text-destructive",
-          )}
-          title={r === "V" ? "Vitória" : r === "E" ? "Empate" : "Derrota"}
-        >
-          {r}
-        </span>
-      ))}
-    </div>
-  );
-}
-
 /** Valor grande com rótulo, usado em faixas de estatística. */
 export function HudStat({
   label,
@@ -359,11 +277,9 @@ export function HudStat({
 }) {
   return (
     <div className={cn("min-w-0", tone && toneClass[tone])}>
-      <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-        {label}
-      </p>
+      <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">{label}</p>
       <div className="hud-num mt-0.5 truncate text-xl font-bold text-foreground">{value}</div>
-      {hint && <p className="truncate text-[11px] text-muted-foreground">{hint}</p>}
+      {hint && <p className="truncate text-xs text-muted-foreground">{hint}</p>}
     </div>
   );
 }

@@ -1,0 +1,118 @@
+/*
+ * The career record: headings, ruled figures and rows shared by the pages that
+ * already follow the scale (dashboard and squad). Body text here is 14px; the
+ * pages not migrated yet keep the 15px of career-typography-shell.css.
+ */
+.file-page {
+  --career-body-size: var(--text-sm);
+  --career-label-size: var(--text-sm);
+}
+.file-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+  margin-block: var(--space-8) var(--space-3);
+}
+.career-content .file-heading h2 {
+  font-size: var(--text-2xl);
+}
+.file-card-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  color: var(--primary);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+.file-card-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.file-ledger {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-block-end: var(--space-8);
+  overflow: hidden;
+  border-block: 1px solid var(--border);
+}
+.file-ledger-entry {
+  display: grid;
+  align-content: start;
+  gap: var(--space-1);
+  padding: var(--space-4);
+  /* Drawn outward and clipped, so no stray line survives a wrap. */
+  box-shadow: -1px -1px 0 var(--border);
+}
+/* The block clips what is outside, so the focus ring is drawn inside. */
+a.file-ledger-entry:focus-visible {
+  outline-offset: -3px;
+}
+a.file-ledger-entry:hover {
+  background: var(--card);
+}
+a.file-ledger-entry:active {
+  background: var(--muted);
+}
+.file-ledger-label,
+.file-ledger-hint {
+  color: var(--muted-foreground);
+  font-size: var(--text-sm);
+  line-height: 1.5;
+}
+.file-ledger-value {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-3);
+  font-family: var(--font-mono);
+  font-size: var(--text-3xl);
+  font-weight: 700;
+  line-height: 1.2;
+}
+.file-ledger-value small {
+  color: var(--hud-tone);
+  font-family: var(--font-sans);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.file-rows li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding-block: var(--space-2);
+  border-block-end: 1px solid var(--border);
+  font-size: var(--text-sm);
+  line-height: 1.5;
+}
+.file-rows li:last-child {
+  padding-block-end: 0;
+  border-block-end: 0;
+}
+.file-rows small {
+  display: block;
+  color: var(--muted-foreground);
+  font-size: var(--text-xs);
+}
+.file-pip {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--hud-tone);
+  border-radius: var(--radius-sm);
+  color: var(--hud-tone);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  font-weight: 700;
+}
+
+@container career-content (min-width: 64rem) {
+  .file-ledger {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}

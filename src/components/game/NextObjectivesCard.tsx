@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { ArrowRight, Flag, Hourglass, Target, Trophy, TriangleAlert } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { CareerState } from "@/game/types";
+import { Progress } from "@/components/ui/progress";
 import { nextObjectives, returnReminder, type NextObjective } from "@/game/next-objectives";
 
 const ICONS: Record<NextObjective["id"], typeof Target> = {
@@ -18,7 +19,10 @@ const previousVisit = new Map<string, number | null>();
 
 /** Next clear goals for the season plus a welcome-back reminder after a break. */
 export function NextObjectivesCard({ career }: { career: CareerState }) {
-  const objectives = nextObjectives(career);
+  // The next match already leads the page; the goals here are the longer ones.
+  const objectives = nextObjectives(career, 4)
+    .filter((objective) => objective.id !== "match")
+    .slice(0, 3);
   const [reminder, setReminder] = useState<string | null>(null);
 
   useEffect(() => {
@@ -40,60 +44,34 @@ export function NextObjectivesCard({ career }: { career: CareerState }) {
 
   if (objectives.length === 0) return null;
   return (
-    <section
-      aria-labelledby="next-objectives-title"
-      className="mb-6 rounded-2xl border border-primary/30 bg-primary/5 p-4"
-    >
+    <section aria-labelledby="next-objectives-title" className="file-goals">
+      <h2 id="next-objectives-title">Próximos objetivos</h2>
       {reminder ? (
-        <p
-          role="status"
-          className="mb-3 flex items-start gap-2 rounded-lg bg-background/60 p-3 text-sm text-foreground"
-        >
-          <Hourglass size={16} className="mt-0.5 shrink-0 text-primary" aria-hidden="true" />
+        <p role="status" className="file-return">
+          <Hourglass size={16} className="mt-1 shrink-0 text-primary" aria-hidden="true" />
           <span>
             {reminder} Seu próximo objetivo: <strong>{objectives[0]!.title}</strong>.
           </span>
         </p>
       ) : null}
-      <h2
-        id="next-objectives-title"
-        className="font-display text-sm uppercase tracking-[0.2em] text-primary"
-      >
-        Próximos objetivos
-      </h2>
-      <ol className="mt-3 grid gap-3 md:grid-cols-3">
+      <ol>
         {objectives.map((objective) => {
           const Icon = ICONS[objective.id];
           return (
-            <li
-              key={objective.id}
-              className="flex flex-col rounded-xl border border-border/60 bg-card/60 p-3"
-            >
-              <p className="flex items-center gap-2 font-medium text-foreground">
-                <Icon size={16} className="shrink-0 text-primary" aria-hidden="true" />
+            <li key={objective.id}>
+              <p className="file-goal-title flex items-center gap-2">
+                <Icon size={16} className="shrink-0 text-muted-foreground" aria-hidden="true" />
                 {objective.title}
               </p>
-              <p className="mt-1 text-xs text-muted-foreground">{objective.detail}</p>
+              <p className="text-muted-foreground">{objective.detail}</p>
               {objective.progress !== null ? (
-                <div
-                  className="mt-3 h-1.5 overflow-hidden rounded-full bg-muted"
-                  role="progressbar"
+                <Progress
+                  value={Math.round(objective.progress * 100)}
                   aria-label={`Progresso: ${objective.title}`}
-                  aria-valuemin={0}
-                  aria-valuemax={100}
-                  aria-valuenow={Math.round(objective.progress * 100)}
-                >
-                  <div
-                    className="h-full rounded-full bg-primary"
-                    style={{ width: `${Math.round(objective.progress * 100)}%` }}
-                  />
-                </div>
+                />
               ) : null}
-              <Link
-                to={objective.to}
-                className="mt-3 inline-flex min-h-11 items-center gap-1 text-sm font-medium text-primary hover:underline"
-              >
-                {objective.cta} <ArrowRight size={14} aria-hidden="true" />
+              <Link to={objective.to} className="file-card-link justify-self-start">
+                {objective.cta} <ArrowRight size={16} aria-hidden="true" />
               </Link>
             </li>
           );

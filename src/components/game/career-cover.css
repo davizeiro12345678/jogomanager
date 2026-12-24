@@ -4,10 +4,10 @@
   display: flex;
   align-items: center;
   min-height: 112px;
-  padding: 16px clamp(18px, 3vw, 44px);
-  margin-bottom: 24px;
+  padding: var(--space-4) clamp(18px, 3vw, 44px);
+  margin-bottom: var(--space-6);
   overflow: hidden;
-  border-radius: 18px;
+  border-radius: var(--radius-2xl);
   background: #0b151a;
   color: #fff;
   border: 1px solid #91afbb35;
@@ -16,7 +16,7 @@
 .career-content .jm-cover-large {
   min-height: clamp(310px, 39svh, 480px);
   align-items: flex-end;
-  padding-block: 80px 36px;
+  padding-block: 80px var(--space-8);
 }
 .jm-cover .jm-cover-image,
 .jm-cover-camera,
@@ -50,13 +50,14 @@
     linear-gradient(90deg, #09131bf7 0%, #09131bee 24%, #09131b9e 50%, #09131b12 88%),
     linear-gradient(0deg, #08161ee8, transparent 70%);
 }
-/* The text sits on the right here, so the shade and the scene swap sides. */
-[dir="rtl"] .jm-cover-camera {
+/* The text sits on the right here, so the shade and the scene swap sides. A
+   page still read left to right inside it keeps them where they were. */
+[dir="rtl"] .jm-cover-camera:not([dir="ltr"] *) {
   left: 0;
   mask-image: linear-gradient(270deg, transparent, black 27%);
 }
 @media (min-width: 581px) {
-  [dir="rtl"] .jm-cover::before {
+  [dir="rtl"] .jm-cover:not([dir="ltr"] *)::before {
     background:
       linear-gradient(270deg, #09131bf7 0%, #09131bee 24%, #09131b9e 50%, #09131b12 88%),
       linear-gradient(0deg, #08161ee8, transparent 70%);
@@ -76,65 +77,34 @@
   width: 100%;
   min-width: 0;
 }
-.jm-cover .trainer-heading {
-  margin: 0;
-  align-items: flex-end;
-  flex-wrap: wrap;
-  gap: 20px;
-}
-.jm-cover .trainer-heading-club {
-  display: flex;
-  align-items: flex-start;
-  max-width: min(100%, 39rem);
-  min-width: 0;
-  gap: 18px;
-}
-.jm-cover .trainer-heading-club > div {
-  min-width: 0;
-}
-.jm-cover .trainer-heading h1 {
-  color: white;
-  font-size: clamp(2.2rem, 4vw, 3.8rem);
-  letter-spacing: -0.045em;
-  line-height: 1.03;
-  text-wrap: balance;
-  margin: 10px 0 16px;
-}
-.jm-cover .trainer-heading p,
-.jm-cover .trainer-heading a {
-  color: #edf2f4;
-  text-shadow: 0 2px 6px #0009;
-}
-.jm-cover .trainer-heading .trainer-eyebrow,
 .jm-compact small {
   font-weight: 750;
   color: #aceec6;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  font-size: 0.75rem;
+  font-size: var(--text-xs);
 }
 .jm-cover-controls {
   position: absolute;
   display: flex;
-  gap: 8px;
+  gap: var(--space-2);
   inset-block-start: 16px;
   inset-inline-end: 18px;
 }
-.jm-cover-controls button,
-.jm-cover .trainer-league-link {
+.jm-cover-controls button {
   background: #09121ee0;
   border: 1px solid #deeeff52;
   color: white;
   border-radius: 999px;
   min-height: 44px;
-  padding: 9px 16px;
-  font-size: 0.86rem;
+  padding: var(--space-2) var(--space-4);
+  font-size: var(--text-sm);
   font-weight: 650;
 }
 .jm-cover-controls .jm-cover-scene {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
 }
 .jm-cover-controls button:hover,
 .jm-cover-controls button:focus-visible {
@@ -180,11 +150,11 @@
 }
 .jm-cover .jm-cover-shortcut {
   display: inline-flex;
-  gap: 8px;
+  gap: var(--space-2);
   align-items: center;
   min-height: 44px;
   font-weight: 650;
-  font-size: 0.9rem;
+  font-size: var(--text-sm);
   color: #c1ffdb;
 }
 .jm-cover-shortcut:hover {
@@ -194,10 +164,10 @@
 .jm-match-badges {
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: var(--space-4);
   inset-inline-end: 7%;
   top: 44%;
-  font-size: 2rem;
+  font-size: var(--text-3xl);
   font-weight: 400;
   text-shadow: 0 3px 6px #060f16;
 }
@@ -210,12 +180,6 @@
   opacity: 0;
 }
 @media (min-width: 1260px) {
-  .jm-cover .trainer-heading-club {
-    max-width: 59%;
-  }
-  .jm-cover .trainer-heading h1 {
-    font-size: clamp(2.65rem, 4vw, 4.6rem);
-  }
   .jm-compact > div:nth-child(2) {
     max-width: 56%;
   }
@@ -253,7 +217,7 @@
 .jm-compact {
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: var(--space-4);
   padding-inline-end: 252px;
   overflow-wrap: anywhere;
 }
@@ -276,25 +240,13 @@
   font-size: clamp(1.5rem, 2.3vw, 2.4rem);
   letter-spacing: -0.035em;
   line-height: 1.12;
-  margin-top: 6px;
-}
-.jm-cover-actions {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 18px;
-  margin-top: 18px;
-}
-.jm-cover .trainer-heading .jm-cover-actions .career-primary-button {
-  color: #09201a;
-  background: #a4f3c6;
-  text-shadow: none;
+  margin-top: var(--space-1);
 }
 @media (max-width: 960px) {
   .career-content .jm-cover:not(.jm-cover-large) {
     min-height: 80px;
-    padding: 10px 14px;
-    margin-bottom: 18px;
+    padding: var(--space-2) var(--space-3);
+    margin-bottom: var(--space-4);
   }
   .jm-compact {
     padding-inline-end: 0;
@@ -305,13 +257,7 @@
     flex-shrink: 0;
   }
   .jm-cover:not(.jm-cover-large) {
-    gap: 12px;
-  }
-  .jm-cover .trainer-heading-club {
-    flex-wrap: wrap;
-  }
-  .jm-cover .trainer-heading h1 {
-    font-size: clamp(1.9rem, 6vw, 2.7rem);
+    gap: var(--space-3);
   }
 }
 @media (max-width: 580px) {
@@ -322,10 +268,10 @@
   .career-content .jm-cover-large {
     min-height: 0;
     padding-top: 92px;
-    padding-bottom: 20px;
+    padding-bottom: var(--space-4);
   }
   .jm-compact {
-    gap: 12px;
+    gap: var(--space-3);
   }
   .jm-compact-crests > * {
     width: 34px;
@@ -333,17 +279,17 @@
   }
   .jm-compact small {
     display: block;
-    font-size: 0.6875rem;
+    font-size: var(--text-xs);
     letter-spacing: 0.08em;
     line-height: 1.4;
   }
   .jm-cover .jm-compact strong {
-    margin-top: 2px;
-    font-size: 1.25rem;
+    margin-top: var(--space-1);
+    font-size: var(--text-xl);
   }
   .jm-cover .jm-cover-shortcut {
     margin-block: -6px -10px;
-    font-size: 0.8125rem;
+    font-size: var(--text-xs);
   }
   /* An icon on inner pages: the label stays available to assistive tech. */
   .jm-cover:not(.jm-cover-large) .jm-cover-scene {
@@ -357,19 +303,12 @@
   .jm-cover-large::before {
     background: linear-gradient(0deg, #09131b 9%, #09131bde 61%, #09131b24 95%);
   }
-  .jm-cover-large .trainer-heading-club > :first-child {
-    display: none;
-  }
-  .jm-cover .trainer-heading .trainer-league-link {
-    max-width: 100%;
-    overflow-wrap: anywhere;
-  }
   .jm-cover-controls {
-    gap: 4px;
+    gap: var(--space-1);
     inset-inline-end: 10px;
   }
   .jm-cover-controls button {
-    padding-inline: 10px;
+    padding-inline: var(--space-2);
   }
 }
 @media (prefers-reduced-motion: no-preference) {
@@ -399,39 +338,5 @@
   }
   to {
     transform: scale(1);
-  }
-}
-
-.jm-cover .trainer-heading .jm-cover-story {
-  margin-top: 0.65rem;
-  font-size: 1rem;
-  font-weight: 600;
-  color: #d0f4de;
-}
-.jm-cover-task {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.45rem;
-  min-height: 44px;
-  padding: 8px 14px;
-  background: #07131be6;
-  border: 1px solid #d0f4de75;
-  border-radius: 10px;
-  font-weight: 650;
-}
-.jm-cover-task:hover,
-.jm-cover-task:focus-visible {
-  border-color: #d0f4de;
-}
-@media (max-width: 600px) {
-  .jm-cover-actions {
-    gap: 6px 12px;
-  }
-  .jm-cover-task {
-    padding-inline: 10px;
-    font-size: 0.88rem;
-  }
-  .jm-cover .trainer-heading .jm-cover-story {
-    font-size: 0.89rem;
   }
 }

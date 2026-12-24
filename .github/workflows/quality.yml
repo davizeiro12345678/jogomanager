@@ -48,6 +48,7 @@ jobs:
         run: python3 -m py_compile infra/vps/catalog/gateway.py infra/vps/catalog/smoke_test.py
       - run: node --test scripts/verify-public-deployment.test.mjs
       - run: node --test scripts/font-loading.test.mjs
+      - run: node --test scripts/design-scale.test.mjs
       - run: node --test scripts/benchmark-edge-ttfb.test.mjs
       - name: Verify comparable physical-GPU frame campaign contracts
         run: node --test scripts/compare-frame-campaigns.test.mjs

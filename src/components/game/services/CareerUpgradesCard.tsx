@@ -76,11 +76,11 @@ export function CareerUpgradesCard({ career, paid }: { career: CareerState; paid
   }
 
   return (
-    <section aria-labelledby="upgrades-title" className="mb-6 border-y border-border py-4">
-      <h2
-        id="upgrades-title"
-        className="font-display text-sm uppercase tracking-[0.2em] text-primary"
-      >
+    <section
+      aria-labelledby="upgrades-title"
+      className="rounded-xl border border-border bg-card p-4 sm:p-6"
+    >
+      <h2 id="upgrades-title" className="font-display text-lg">
         Investimentos com moedas
       </h2>
       {userId === null ? (
@@ -115,7 +115,8 @@ export function CareerUpgradesCard({ career, paid }: { career: CareerState; paid
                 <Button
                   variant="outline"
                   type="button"
-                  disabled={!userId || busy !== null || paid.locked}
+                  loading={busy === p.id}
+                  disabled={!userId || (busy !== p.id && (busy !== null || paid.locked))}
                   onClick={() =>
                     void buy(
                       "youth_boost",
@@ -124,7 +125,8 @@ export function CareerUpgradesCard({ career, paid }: { career: CareerState; paid
                       `${p.name} ganhou +${YOUTH_BOOST_POTENTIAL} de potencial.`,
                     )
                   }
-                  className="min-h-11 shrink-0 rounded-lg border border-primary/50 px-3 text-xs font-semibold text-primary disabled:opacity-50"
+                  size="sm"
+                  className="shrink-0"
                 >
                   {busy === p.id ? "Aplicando…" : `Evoluir · ${youth.cost} moedas`}
                 </Button>
@@ -134,7 +136,7 @@ export function CareerUpgradesCard({ career, paid }: { career: CareerState; paid
         </ul>
       )}
 
-      <h3 className="mt-5 flex items-center gap-2 text-sm font-semibold text-foreground">
+      <h3 className="mt-6 flex items-center gap-2 text-sm font-semibold text-foreground">
         <Building2 size={16} aria-hidden="true" /> Melhoria do estádio
       </h3>
       <p className="mt-1 text-sm text-muted-foreground">
@@ -146,7 +148,12 @@ export function CareerUpgradesCard({ career, paid }: { career: CareerState; paid
         <Button
           variant="outline"
           type="button"
-          disabled={!userId || busy !== null || paid.locked || !canUpgradeStadium(career)}
+          loading={busy === "stadium"}
+          disabled={
+            !userId ||
+            (busy !== "stadium" && (busy !== null || paid.locked)) ||
+            !canUpgradeStadium(career)
+          }
           onClick={() =>
             void buy(
               "stadium_upgrade",
@@ -155,7 +162,8 @@ export function CareerUpgradesCard({ career, paid }: { career: CareerState; paid
               "Estádio ampliado.",
             )
           }
-          className="min-h-11 shrink-0 rounded-lg border border-primary/50 px-3 text-xs font-semibold text-primary disabled:opacity-50"
+          size="sm"
+          className="shrink-0"
         >
           {!canUpgradeStadium(career)
             ? "Nível máximo"
@@ -164,7 +172,7 @@ export function CareerUpgradesCard({ career, paid }: { career: CareerState; paid
               : `Ampliar · ${stadium.cost} moedas`}
         </Button>
       </div>
-      <h3 className="mt-5 flex items-center gap-2 text-sm font-semibold text-foreground">
+      <h3 className="mt-6 flex items-center gap-2 text-sm font-semibold text-foreground">
         <FileSignature size={16} aria-hidden="true" /> Renegociar contrato
       </h3>
       <p className="mt-1 text-sm text-muted-foreground">
@@ -189,7 +197,8 @@ export function CareerUpgradesCard({ career, paid }: { career: CareerState; paid
                 <Button
                   variant="outline"
                   type="button"
-                  disabled={!userId || busy !== null || paid.locked}
+                  loading={busy === `c-${p.id}`}
+                  disabled={!userId || (busy !== `c-${p.id}` && (busy !== null || paid.locked))}
                   onClick={() =>
                     void buy(
                       "contract_renewal",
@@ -198,7 +207,8 @@ export function CareerUpgradesCard({ career, paid }: { career: CareerState; paid
                       `Contrato de ${p.name} renovado.`,
                     )
                   }
-                  className="min-h-11 shrink-0 rounded-lg border border-primary/50 px-3 text-xs font-semibold text-primary disabled:opacity-50"
+                  size="sm"
+                  className="shrink-0"
                 >
                   {busy === `c-${p.id}` ? "Renovando…" : `Renovar · ${renewal.cost} moedas`}
                 </Button>

@@ -4,6 +4,7 @@ import { HeartPulse } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { GuestSignInButton } from "@/components/store/GuestSignInNotice";
+import { Button } from "@/components/ui/button";
 import { applyInjuryRecovery } from "@/game/coin-services";
 import type { CareerState } from "@/game/types";
 import { useAuthUserId } from "@/hooks/useAuthUserId";
@@ -64,12 +65,9 @@ export function InjuryRecoveryCard({ career, paid }: { career: CareerState; paid
   return (
     <section
       aria-labelledby="medical-title"
-      className="mb-6 rounded-2xl border border-border/60 bg-card/60 p-4"
+      className="rounded-xl border border-border bg-card p-4 sm:p-6"
     >
-      <h2
-        id="medical-title"
-        className="flex items-center gap-2 font-display text-sm uppercase tracking-[0.2em] text-primary"
-      >
+      <h2 id="medical-title" className="flex items-center gap-2 font-display text-lg">
         <HeartPulse size={16} aria-hidden="true" /> Departamento médico
       </h2>
       <p className="mt-1 text-sm text-muted-foreground">
@@ -93,18 +91,21 @@ export function InjuryRecoveryCard({ career, paid }: { career: CareerState; paid
                 {p.injuryWeeks} {p.injuryWeeks === 1 ? "semana" : "semanas"} fora · OVR {p.ovr}
               </span>
             </span>
-            <button
+            <Button
               type="button"
-              disabled={!userId || busy !== null || paid.locked}
+              size="sm"
+              variant="outline"
+              loading={busy === p.id}
+              disabled={!userId || (busy !== p.id && (busy !== null || paid.locked))}
               onClick={() => void treat(p.id)}
-              className="min-h-11 shrink-0 rounded-lg border border-primary/50 px-3 text-xs font-semibold text-primary disabled:opacity-50"
+              className="shrink-0"
             >
               {busy === p.id
                 ? "Tratando…"
                 : stored > 0
                   ? "Tratar · guardado"
                   : `Tratar · ${cost} moedas`}
-            </button>
+            </Button>
           </li>
         ))}
       </ul>
