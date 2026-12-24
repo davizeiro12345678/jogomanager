@@ -56,7 +56,6 @@ import {
   type RigPart,
 } from "./rig-geometry";
 import { finishBuild, type BuildSteps } from "./build-steps";
-import { withRigGeometryContext } from "./rig-geometry-worker-client";
 
 /** Segmentação por qualidade, como no rig original. */
 export interface RigSegments {
@@ -1219,23 +1218,8 @@ export function* rigBodySteps(ctx: RigBodyContext): BuildSteps<RigBody> {
   return { ...merged, all };
 }
 
-/**
- * The presentation worker may warm only the exact sections requested by this
- * deterministic identity/style/LOD tuple. Until its full-flow benchmark passes
- * the release gate, this wrapper remains a zero-behaviour synchronous call.
- */
 export function buildRigBody(ctx: RigBodyContext): RigBody {
-  const lod = ctx.hi ? 0 : ctx.segs.radial >= 8 ? 1 : 2;
-  const style = [
-    ctx.trousers ? "trousers" : "shorts",
-    ctx.staffStyle ?? "athlete",
-    ctx.look.hairStyle,
-    ctx.look.gloves ? "gloves" : "hands",
-    ...(ctx.headSampling ? [`head-${ctx.headSampling.columns}x${ctx.headSampling.rows}`] : []),
-  ].join(":");
-  return withRigGeometryContext(String(ctx.look.seed), style, lod, () =>
-    finishBuild(rigBodySteps(ctx)),
-  );
+  return finishBuild(rigBodySteps(ctx));
 }
 
 /** Malhas visíveis no LOD 0 (todas) — usado no teste de orçamento. */

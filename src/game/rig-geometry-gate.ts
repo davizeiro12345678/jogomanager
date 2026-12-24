@@ -31,6 +31,8 @@ export function evaluateGeometryReleaseGate(measurements: readonly GeometryFlowM
         : "accepted",
   };
 }
-/** Full-flow evidence must include Worker transfer and BufferGeometry construction.
+/** The game builds its sections on the main thread and does not load this path:
+ * the client, the worker and this gate serve the benchmark and its tests.
+ * Full-flow evidence must include Worker transfer and BufferGeometry construction.
  * No environment toggle can silently bypass this shipping gate. */
 export const RUST_GEOMETRY_RELEASE = evaluateGeometryReleaseGate([]);

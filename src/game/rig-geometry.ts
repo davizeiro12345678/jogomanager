@@ -19,8 +19,8 @@
 import * as THREE from "three";
 import { FOOTBALL_BOOT_PROFILE, bootCrossSectionAt } from "./boot-profile";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { rigSectionData } from "./rig-geometry-worker-client";
 import {
+  generateRigSectionFallback,
   rigSectionIndices,
   rigSectionVertexCount,
   type RigSectionInput,
@@ -172,11 +172,7 @@ export function anatomicalSection(
     roundness,
     caps: capBits,
   };
-  // The synchronous fallback is always available. When the measured Rust gate
-  // is accepted, the same flat input can be warmed in the bounded worker and
-  // reused here without changing topology, UVs or the first rendered frame.
-  const packed = rigSectionData(packedInput);
-  return rigSectionGeometry(packedInput, packed);
+  return rigSectionGeometry(packedInput, generateRigSectionFallback(packedInput));
 }
 
 export function rigSectionGeometry(
