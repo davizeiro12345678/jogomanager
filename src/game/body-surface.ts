@@ -143,7 +143,7 @@ uniform float skinRainWet;${SURFACE_NOISE}`,
       .replace(
         "#include <lights_physical_pars_fragment>",
         THREE.ShaderChunk.lights_physical_pars_fragment.replace(
-          "reflectedLight.directDiffuse += irradiance *",
+          /reflectedLight\.directDiffuse ?\+= ?irradiance ?\*/,
           `vec3 wrap = vec3(0.3, 0.1, 0.05) * vSkinKind.y;
 	vec3 scatter = max(vec3(0.0), (dot(geometryNormal, directLight.direction) + wrap) / (1.0 + wrap));
 	reflectedLight.directDiffuse += scatter * mix(vec3(1.0), sqrt(scatter), vSkinKind.y) * directLight.color *`,

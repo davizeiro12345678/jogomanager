@@ -15,6 +15,7 @@ import * as THREE from "three";
 import { beardFiberColor, beardFiberMask, hairStrandNormal, irisColor } from "./textures/fabric";
 import { clothAlbedo, skinAlbedo } from "./player-morphology";
 import { applyClothSurface } from "./body-surface";
+import { underStands } from "./stand-shade";
 
 const MAX_ENTRIES = 64;
 const cache = new Map<string, THREE.Material>();
@@ -64,7 +65,7 @@ export function sharedDetailMaterial(key: string, make: () => THREE.Material): T
     cache.set(key, hit);
     return hit;
   }
-  const material = make();
+  const material = underStands(make());
   cache.set(key, material);
   if (cache.size > MAX_ENTRIES) {
     const oldest = cache.keys().next().value;

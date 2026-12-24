@@ -49,6 +49,7 @@ import {
 /** Degrau neutro: sem suor, sem grama, sem chuva. */
 const NEUTRAL_STEPS: SurfaceSteps = { sweat: 0, dirt: 0, wet: 0 };
 import { applyClothSurface, applySkinSurface } from "./body-surface";
+import { underStands } from "./stand-shade";
 import { SKIN_TONES } from "@/game/kits";
 import { shade, skinShadow } from "@/game/player-model";
 import { bootAlbedo, clothAlbedo, skinAlbedo } from "./player-morphology";
@@ -663,6 +664,8 @@ export function playerMaterials(
     applySurface(set.trim, state);
     applySurface(set.shin, state);
   }
+
+  new Set<THREE.Material>(Object.values(set)).forEach(underStands);
 
   textureRefreshers.set(set, () =>
     refreshPlayerTextureMaps(set, hi, playerTextureMaps(hi, detailNames)),

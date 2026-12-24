@@ -4,6 +4,7 @@ import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { censusRef } from "@/game/scene-census";
 import { footballTextures, seamRelief } from "./textures/ball";
+import { dimUnderStands } from "@/game/stand-shade";
 import { ktx2, needsKtx2ProceduralFallback, onKtx2Ready } from "@/game/textures/ktx2";
 import { BallResponse } from "@/game/ball-response";
 import type { SimView } from "@/game/sim-contracts";
@@ -16,7 +17,7 @@ import {
   presentationBall,
   rotatePresentationBall,
 } from "./stadium-ball";
-import { castOnPitch } from "../players/pitch-shadows";
+import { castOnPitch, OVER_SHADOWS } from "../players/pitch-shadows";
 import { softShadowTexture } from "../players/soft-shadow";
 
 function constantBallMap(
@@ -308,7 +309,7 @@ export function Ball({
     }
   });
   const ball = (
-    <mesh ref={ref} castShadow={false} position={[0, 0.13, 0]}>
+    <mesh ref={ref} castShadow={false} position={[0, 0.13, 0]} renderOrder={OVER_SHADOWS}>
       <sphereGeometry args={[0.12, high ? 40 : 18, high ? 26 : 12]} />
       {high ? (
         <meshPhysicalMaterial
@@ -331,6 +332,7 @@ export function Ball({
       ) : (
         <meshStandardMaterial
           ref={matRef as RefObject<THREE.MeshStandardMaterial>}
+          onBeforeCompile={dimUnderStands}
           map={textures?.map ?? null}
           emissive={night ? (hiVis ? "#d6e635" : "#e2ebf5") : "#000000"}
           emissiveMap={night ? (textures?.map ?? null) : null}

@@ -2,9 +2,9 @@ import * as THREE from "three";
 import { describe, expect, it } from "vitest";
 import { lookFor, proportionsFor } from "@/game/player-model";
 import { matchLighting } from "@/game/match-lighting";
-import { castOnPitch, castRigOnPitch, PitchShadows } from "./pitch-shadows";
+import { castOnPitch, castRigOnPitch, OVER_SHADOWS, PitchShadows } from "./pitch-shadows";
 
-const light = { time: "dia", weather: "seco", standRings: 14 } as const;
+const light = { time: "dia", weather: "seco" } as const;
 const p = proportionsFor(lookFor("7", "MF", false));
 
 /** The capsules live in the first two columns of each instance matrix. */
@@ -120,6 +120,19 @@ describe("pitch silhouettes", () => {
       expect(shadows.bounds.containsPoint(new THREE.Vector3())).toBe(true);
       shadows.dispose();
     }
+  });
+
+  it("lies on the leaves and is drawn before whoever stands in them", () => {
+    const shadows = new PitchShadows(light, 0.5);
+    // An opaque object with its own blending: three draws those before every
+    // transparent one, in the order asked for, so a boot is never cut in two.
+    expect(shadows.material.transparent).toBe(false);
+    expect(shadows.material.blending).toBe(THREE.CustomBlending);
+    expect(shadows.material.depthWrite).toBe(false);
+    expect(shadows.renderOrder).toBeGreaterThan(0);
+    expect(shadows.renderOrder).toBeLessThan(OVER_SHADOWS);
+    expect(shadows.position.y).toBeGreaterThanOrEqual(0.045);
+    shadows.dispose();
   });
 
   it("ignores casters past its capacity instead of writing out of bounds", () => {

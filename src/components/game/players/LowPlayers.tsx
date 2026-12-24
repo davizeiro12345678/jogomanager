@@ -9,7 +9,7 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import type { MutableRefObject } from "react";
 import * as THREE from "three";
-import { PitchShadows, type PitchLight } from "./pitch-shadows";
+import { OVER_SHADOWS, PitchShadows, type PitchLight } from "./pitch-shadows";
 import { softShadowTexture } from "./soft-shadow";
 import {
   bootGrainNormal,
@@ -49,6 +49,7 @@ import { LowShortsAnimator } from "@/game/player-lod-shorts";
 import { LowTorsoAnimator } from "@/game/player-lod-torso";
 import { armAlbedo, bootAlbedo, clothAlbedo, skinAlbedo } from "@/game/player-morphology";
 import { applyClothSurface, applySkinSurface, coveredLimb } from "@/game/body-surface";
+import { underStands } from "@/game/stand-shade";
 import {
   appendPlayerInstance,
   capturePlayerPalette,
@@ -328,6 +329,7 @@ export function LowPlayers({
         ? { normalMap: hairStrandNormal(), normalScale: new THREE.Vector2(0.14, 0.22) }
         : {}),
     });
+    [torso, boots, skin, cloth, knit, hair].forEach(underStands);
     return { shadow, torso, boots, skin, cloth, knit, hair };
   }, [shadowTexture, webgl2, simplified, surfaces, prints]);
   const kitSource = useMemo(() => new Float32Array(MAX_PLAYERS * 4), []);
@@ -1040,7 +1042,7 @@ export function LowPlayers({
             ref={meshRefs[name]}
             args={[geometries[name], material, maxCount]}
             frustumCulled={false}
-            renderOrder={name === "shadow" ? 1 : 0}
+            renderOrder={name === "shadow" ? 1 : OVER_SHADOWS}
           />
         );
       })}

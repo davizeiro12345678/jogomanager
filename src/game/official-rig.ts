@@ -6,6 +6,7 @@ import type { GroundContactResult } from "./ground-contact";
 import { lookFor, lookWithPhysique, proportionsFor } from "./player-model";
 import type { PlayerMaterials } from "./player-materials";
 import { applyClothSurface, applySkinSurface } from "./body-surface";
+import { underStands } from "./stand-shade";
 import { officialShirt, type OfficialRole } from "./official-presentation";
 
 /** The production official keeps anatomy, planted gait and three core draws.
@@ -53,6 +54,7 @@ export function buildOfficialRig(
     applyClothSurface(shirt, [0, 0.4, 0, 0]);
     applySkinSurface(skinMaterial);
   }
+  [shirt, skinMaterial, dark].forEach(underStands);
   // Material identity lets the actual skin builder merge core anatomy.
   const mats: PlayerMaterials = {
     skin: skinMaterial,

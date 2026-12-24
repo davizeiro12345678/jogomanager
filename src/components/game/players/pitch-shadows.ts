@@ -1,16 +1,19 @@
 import * as THREE from "three";
-import { roofPitchShade } from "@/game/broadcast-surface";
 import { matchLighting } from "@/game/match-lighting";
 import type { TimeOfDay, Weather } from "@/game/matchday";
 import type { Proportions } from "@/game/player-model";
 import { FIELD_X, FIELD_Z } from "@/game/sim-rules";
-import { TURF_SHADOW_COVER_GLSL } from "@/game/turf-shading";
+import { STAND_SHADE_GLSL, standShadeUniforms } from "@/game/stand-shade";
 import { FLOODLIGHTS } from "../stadium/floodlight-layout";
 
 /** What the shadow needs to know about the match around the athletes. */
-export type PitchLight = Readonly<{ time: TimeOfDay; weather: Weather; standRings: number }>;
+export type PitchLight = Readonly<{ time: TimeOfDay; weather: Weather }>;
 
 type Joint = THREE.Matrix4;
+
+/** Draw order of whoever stands on the pitch: after the shadows, or the sheet
+ * would cut a dark line across every boot at the height of the leaves. */
+export const OVER_SHADOWS = 2;
 
 /** Twenty-two athletes and three officials of thirteen capsules, and the ball. */
 const CAPSULES = 326;
@@ -80,18 +83,30 @@ void main() {
   gl_FragColor = vInk * mix(vFade.x, vFade.y, t) * (1.0 - smoothstep(-soft, soft, edge));
 }`;
 
-/** Multiplies the pitch by the light that is left. One sun: an athlete takes
- * nothing away where the stand already covers it. */
+const SHEET_VERTEX = /* glsl */ `
+varying vec2 vGround;
+void main() {
+  vGround = vec2(position.x, -position.y);
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+}`;
+
+/** Multiplies the pitch by the light that is left. By day an athlete leaves the
+ * same tint as the stands and takes nothing away where they already cover it, so
+ * the two shades meet without a seam. Contact darkens the leaves under a boot. */
 const sheetFragment = (resolution: number) => /* glsl */ `
+varying vec2 vGround; uniform sampler2D shadowMask;
+${STAND_SHADE_GLSL}
+void main() {
   vec4 mask = texture2D(shadowMask, gl_FragCoord.xy * ${resolution} / vec2(textureSize(shadowMask, 0)));
   vec3 left = vec3(1.0 - min(0.92, dot(mask, vec4(1.0))));
   #if LAMPS < 2
-    float cover = turfMapCover();
-    vec2 roof = smoothstep(-3.0, 3.0, vGround * shade.zw - shade.xy);
-    vec3 direct = sun * min(mix(1.0, getShadowMask(), cover), 1.0 - max(roof.x, roof.y) * (1.0 - cover));
-    left = (direct * (1.0 - max(mask.r, mask.g * 0.6)) + sky * (1.0 - mask.g * 0.75)) / (direct + sky);
+    float roof = 1.0 - standLight(vec3(vGround.x, 0.0, vGround.y));
+    left = mix(vec3(1.0), standTint, max(roof, mask.r * standSun.z)) / mix(vec3(1.0), standTint, roof)
+      * (1.0 - mask.g * 0.6);
   #endif
-  gl_FragColor = vec4(left, 1.0);`;
+  gl_FragColor = vec4(left, 1.0);
+  #include <colorspace_fragment>
+}`;
 
 /**
  * Silhouettes of everyone on the pitch, for every lamp that lights it.
@@ -101,69 +116,46 @@ const sheetFragment = (resolution: number) => /* glsl */ `
  * instead of adding up. One sheet over the grass then applies the target. Two
  * draws in total, and they replace the round blobs of the athletes and the ball.
  */
-export class PitchShadows extends THREE.Mesh<THREE.PlaneGeometry, THREE.ShadowMaterial> {
+export class PitchShadows extends THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial> {
   /** Capsules written this frame. Rigs and the ball add theirs before the draw. */
   used = 0;
   /** Where a shadow lies from the boots: athletes just out of frame still cast. */
   readonly bounds: THREE.Sphere;
-  private readonly target = new THREE.WebGLRenderTarget(1, 1, { depthBuffer: false });
+  private readonly target: THREE.WebGLRenderTarget;
   /** Each matrix holds two ends of a capsule: position and radius. */
   private readonly mask: THREE.InstancedMesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
 
   constructor(
-    { time, weather, standRings }: PitchLight,
+    { time, weather }: PitchLight,
     private readonly resolution: number,
   ) {
     const night = time === "noite";
     const cloud = weather === "chuva" || weather === "neve";
-    const lighting = matchLighting(time, weather, false);
-    const [x, y, z] = lighting.keyPosition;
+    const [x, y, z] = matchLighting(time, weather, false).keyPosition;
     const reach = Math.hypot(x, z) / y;
     const LAMPS = night ? 4 : 1;
-    // Irradiance on flat grass; the sky term includes the reflected bowl.
-    const irradiance = (color: string, amount: number) =>
-      new THREE.Color(color).multiplyScalar(amount).toArray();
-    const shade = roofPitchShade([x, y, z], [FIELD_X, FIELD_Z], standRings, 1);
-    const light = `varying vec2 vGround; uniform sampler2D shadowMask;
-      const vec4 shade = vec4(${[shade.edgeX, shade.edgeZ, shade.sideX, shade.sideZ]});
-      const vec3 sun = vec3(${irradiance(
-        lighting.keyColor,
-        lighting.keyIntensity * Math.max(0.4, 1 / Math.hypot(1, reach)) * (cloud ? 0.2 : 1),
-      )});
-      const vec3 sky = vec3(${irradiance(
-        lighting.hemiColor,
-        lighting.hemiIntensity +
-          lighting.ambientIntensity +
-          lighting.fillIntensity * 0.4 +
-          lighting.environmentKey * 0.35,
-      )});`;
-    const material = new THREE.ShadowMaterial({
-      fog: false,
-      toneMapped: false,
-      depthWrite: false,
-      blending: THREE.CustomBlending,
-      blendSrc: THREE.ZeroFactor,
-      blendDst: THREE.SrcColorFactor,
-    });
-    super(new THREE.PlaneGeometry(FIELD_X * 2 + 18, FIELD_Z * 2 + 16), material);
-    material.defines = { LAMPS };
-    material.customProgramCacheKey = () => light + resolution;
-    material.onBeforeCompile = (shader) => {
-      shader.uniforms["shadowMask"] = { value: this.target.texture };
-      shader.vertexShader = shader.vertexShader.replace(
-        "void main() {",
-        "varying vec2 vGround; void main() { vGround = vec2(position.x, -position.y);",
-      );
-      shader.fragmentShader = shader.fragmentShader
-        .replace("void main() {", `${light + TURF_SHADOW_COVER_GLSL} void main() {`)
-        .replace(/gl_FragColor = .*;/, sheetFragment(resolution));
-    };
+    const target = new THREE.WebGLRenderTarget(1, 1, { depthBuffer: false });
+    super(
+      new THREE.PlaneGeometry(FIELD_X * 2 + 18, FIELD_Z * 2 + 16),
+      // Not marked transparent: it goes with the solid ground, before the boots
+      // and the ball that stand in it.
+      new THREE.ShaderMaterial({
+        defines: { LAMPS },
+        uniforms: { ...standShadeUniforms, shadowMask: { value: target.texture } },
+        vertexShader: SHEET_VERTEX,
+        fragmentShader: sheetFragment(resolution),
+        depthWrite: false,
+        blending: THREE.CustomBlending,
+        blendSrc: THREE.ZeroFactor,
+        blendDst: THREE.SrcColorFactor,
+      }),
+    );
+    this.target = target;
     this.rotation.x = -Math.PI / 2;
-    // Above the leaf tips. The mask is read by screen position, so the height of
-    // the sheet decides what it covers and never moves a shadow.
-    this.position.y = 0.035;
-    this.renderOrder = 1.5;
-    this.receiveShadow = true;
+    // Above the leaf tips, which reach 4.5 cm. The mask is read by screen position,
+    // so the height of the sheet decides what it covers and never moves a shadow.
+    this.position.y = 0.05;
+    this.renderOrder = OVER_SHADOWS - 0.5;
     this.bounds = new THREE.Sphere(
       night ? undefined : new THREE.Vector3((-0.9 * x) / y, 0, (-0.9 * z) / y),
       night ? 7 : 1 + 0.9 * reach,

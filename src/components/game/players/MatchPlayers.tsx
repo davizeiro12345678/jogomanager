@@ -16,6 +16,7 @@ import { reportSilent } from "@/lib/silent-errors";
 import { hasPendingStaticBatches } from "../stadium/static-batch-context";
 import { LowPlayers } from "./LowPlayers";
 import { createMatchRigPool } from "@/game/match-rig-pool";
+import { setStandShade } from "@/game/stand-shade";
 
 /** Full articulated geometry is mounted only for visible, nearby athletes.
  * Distant athletes share the existing instance batches; the pitch shadows of both
@@ -95,11 +96,15 @@ export function MatchPlayers({
   // Phones and the low profile keep the round blob: no extra render target.
   const pitchLight = useMemo(
     () =>
-      time && webgl2 && quality !== "baixa" && !isCoarsePointer()
-        ? { time, weather, standRings }
-        : undefined,
-    [time, weather, standRings, webgl2, quality],
+      time && webgl2 && quality !== "baixa" && !isCoarsePointer() ? { time, weather } : undefined,
+    [time, weather, webgl2, quality],
   );
+  // The grass of the low profile has no shade of the stands to agree with.
+  const shadeTime = quality === "baixa" ? undefined : time;
+  useEffect(() => {
+    setStandShade(shadeTime, weather, standRings);
+    return () => setStandShade();
+  }, [shadeTime, weather, standRings]);
   const [prepared, setPrepared] = useState<ReadonlySet<string>>(new Set());
   const rememberRig = useMemo(
     () => (id: string) =>

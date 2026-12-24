@@ -18,7 +18,7 @@ import {
   type OfficialRole,
 } from "@/game/official-presentation";
 import { FIELD_X, FIELD_Z, type SimView } from "@/game/sim";
-import { castRigOnPitch } from "./pitch-shadows";
+import { castRigOnPitch, OVER_SHADOWS } from "./pitch-shadows";
 import { censusRef } from "@/game/scene-census";
 
 /** Officials share the athlete's anatomical skeleton, joint corrections and
@@ -43,6 +43,7 @@ export function OfficialRig({
       .filter((group) => group.lod === "core" || group.lod === "near")
       .map((part) => {
         const mesh = new THREE.SkinnedMesh(part.geometry, part.material);
+        mesh.renderOrder = OVER_SHADOWS;
         mesh.name = `official-${part.lod}`;
         mesh.visible = part.lod === "core";
         mesh.skeleton = skin.skeleton;

@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { dimUnderStands } from "@/game/stand-shade";
 
 let cached: { map: THREE.Texture; bumpMap: THREE.Texture; roughnessMap: THREE.Texture } | null =
   null;
@@ -81,11 +82,12 @@ export function footballTextures() {
 /** three measures a bump per pixel, so the seams went flat as the camera came
  * closer. Without the normalisation the height is in metres at any distance. */
 export const seamRelief = {
-  onBeforeCompile: (shader: { fragmentShader: string }) => {
+  onBeforeCompile: (shader: Parameters<typeof dimUnderStands>[0]) => {
+    dimUnderStands(shader);
     shader.fragmentShader = shader.fragmentShader.replace(
       "#include <bumpmap_pars_fragment>",
       THREE.ShaderChunk.bumpmap_pars_fragment.replace(
-        /normalize\( (dFd[xy]\( surf_pos.xyz \)) \)/g,
+        /normalize\( ?(dFd[xy]\( ?surf_pos.xyz ?\)) ?\)/g,
         "$1",
       ),
     );
