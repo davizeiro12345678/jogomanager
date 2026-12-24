@@ -65,7 +65,7 @@ uniform sampler2D turfAlbedo; uniform vec3 turfTint;
 uniform vec4 turfMow; uniform float turfRings;
 uniform vec2 pitchHalf; uniform vec3 pitchKeyDirection;
 uniform vec4 pitchShade; uniform float pitchShadeStrength;
-uniform float pitchWet; uniform float pitchFloodlight;
+uniform float pitchWet; uniform float pitchFloodlight; uniform float pitchTime;
 float turfHash(vec2 p) {
   vec3 q = fract(p.xyx * vec3(0.1031, 0.1030, 0.0973));
   q += dot(q, q.yzx + 33.33);
@@ -102,7 +102,7 @@ vec2 turfMowing(vec2 xz, vec2 footprint, float ragged) {
 }
 // Terms the caller reuses for wetness, snow and roughness.
 const mat2 TURF_CLUMP_TURN = mat2(0.6, 0.8, -0.8, 0.6);
-float turfPatch; float turfFleck; vec2 turfLay; float turfTraffic; float turfGrazing;
+float turfPatch; float turfFleck; vec2 turfLay; float turfTraffic; float turfGrazing; float turfPool;
 vec3 turfColour(vec2 xz, vec2 footprint, float ragged) {
   // The eighth mip keeps the club's authored green and drops its painted bands.
   vec3 sward = textureLod(turfAlbedo, vec2(0.5 + xz.x / (pitchHalf.x * 2.0),
@@ -123,6 +123,10 @@ vec3 turfColour(vec2 xz, vec2 footprint, float ragged) {
   float centre = 1.0 - smoothstep(0.4, 5.5, length(xz) + turfPatch);
   float run = 1.0 - smoothstep(0.15, 0.85, abs(q.y - field.y - 1.0));
   turfTraffic = clamp(max(max(mouth, spots * 0.6), max(centre * 0.32, run * 0.4)), 0.0, 1.0);
+  // Heavy rain stands where boots have pressed the ground down, never on the
+  // open pitch. A merely damp one keeps water in its worst spots only.
+  turfPool = pitchWet < 0.35 ? 0.0 : smoothstep(0.36, 0.46,
+    turfTraffic * 0.56 + turfPatch * 0.26 + turfFleck * 0.13 + (pitchWet - 1.0) * 0.5);
   vec2 view = cameraPosition.xz - xz;
   float reach = max(length(view), 0.2);
   view /= reach;
@@ -143,6 +147,45 @@ vec3 turfColour(vec2 xz, vec2 footprint, float ragged) {
   colour = mix(vec3(dot(colour, vec3(0.2126, 0.7152, 0.0722))) * vec3(1.08, 1.02, 0.74), colour, 0.78);
   colour *= mix(vec3(1.0), vec3(0.74, 0.83, 0.82), pitchWet);
   return colour * mix(vec3(1.0), vec3(1.22, 0.97, 0.80), turfTraffic * 0.55);
+}
+// The four corner racks mirrored by water: still = 0 for the film over the
+// leaves, 1 for a puddle. Seen low, the half vector alone draws each lamp out
+// into an upright streak below it, stronger the closer the view is to grazing.
+vec3 turfLamps(vec2 xz, vec3 n, float still) {
+  if (pitchWet < 0.35 || pitchFloodlight < 0.05) return vec3(0.0);
+  vec3 v = normalize(cameraPosition - vec3(xz.x, 0.0, xz.y));
+  float a2 = mix(0.075, 0.003, still);
+  float nv = max(dot(n, v), 0.02);
+  float glare = 0.0;
+  for (int i = 0; i < 4; i++) {
+    vec2 corner = vec2(i < 2 ? -1.0 : 1.0, i == 0 || i == 2 ? -1.0 : 1.0) * (pitchHalf + vec2(15.0, 17.0));
+    vec3 l = vec3(corner - xz, 28.5).xzy;
+    float reach = dot(l, l);
+    l /= sqrt(reach);
+    vec3 h = normalize(l + v);
+    float nl = max(dot(n, l), 0.0);
+    float nh = max(dot(n, h), 0.0);
+    float d = nh * nh * (a2 - 1.0) + 1.0;
+    float masked = nl * sqrt(nv * nv * (1.0 - a2) + a2) + nv * sqrt(nl * nl * (1.0 - a2) + a2);
+    float mirror = 0.02 + 0.98 * pow(clamp(1.0 - dot(v, h), 0.0, 1.0), 5.0);
+    glare += a2 / (d * d) * nl * mirror / max(masked, 0.001) * 5000.0 / (reach + 1000.0);
+  }
+  return vec3(0.88, 0.95, 1.0) * min(glare * 0.08, 1.5) * smoothstep(0.32, 0.82, pitchWet) * pitchFloodlight;
+}
+// Raindrops on standing water: tilt of the rings that spread in each cell.
+vec2 turfRipples(vec2 p) {
+  vec2 tilt = vec2(0.0);
+  for (int i = 0; i < 2; i++) {
+    p = p * 1.31 + 17.3;
+    vec2 cell = floor(p);
+    float drop = turfHash(cell);
+    float age = fract(pitchTime * (0.8 + drop * 0.5) + drop * 9.0);
+    vec2 away = fract(p) - 0.5 - (vec2(turfHash(cell + 5.3), turfHash(cell + 9.1)) - 0.5) * 0.4;
+    float reach = length(away) + 0.001;
+    float front = reach - age * 0.42;
+    tilt += away / reach * sin(clamp(front * 52.0, -6.2832, 6.2832)) * exp(-front * front * 420.0) * (1.0 - age);
+  }
+  return tilt;
 }
 // Roof shade, stadium bowl and floodlight pool. mapCover is 1 where the real
 // shadow map already darkens the point; the analytic roof covers the rest.
@@ -190,4 +233,4 @@ export const TURF_TILE_SCALE = 1 / TURF_TILE_METRES;
  * and dyed the darker stripes orange at sunset. Water brings it back.
  */
 export const TURF_SPECULAR_GLSL = /* glsl */ `#include <lights_physical_fragment>
-  material.specularF90 = mix(0.25, 1.0, pitchWet);`;
+  material.specularF90 = mix(0.25, 0.6, pitchWet);`;

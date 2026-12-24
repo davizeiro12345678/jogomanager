@@ -93,7 +93,7 @@ it("grows leaves from the tone, the water and the dry specular of their own grou
   expect(leaf.uniforms).toHaveProperty("turfTile", uniforms.turfTile);
   expect(leaf.vertexShader).toContain("textureLod(turfTile");
   for (const { fragmentShader } of programs)
-    expect(fragmentShader).toContain("material.specularF90 = mix(0.25, 1.0, pitchWet)");
+    expect(fragmentShader).toContain("material.specularF90 = mix(0.25, 0.6, pitchWet)");
   pitch.dispose();
   material.dispose();
 });

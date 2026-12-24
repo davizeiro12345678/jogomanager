@@ -413,13 +413,10 @@ export function Pitch({
       goalUniforms.pitchGoalColor.value.set(goalColor);
     }
   }, [surface, wearOpacity, shadeStrength, lx, ly, lz, standRings, floodlightGlow, goalColor]);
-  useFrame(() => {
-    const uniforms = surface.userData["pitchUniforms"] as
-      { pitchGoalFlash?: { value: number } } | undefined;
-    if (uniforms?.pitchGoalFlash) {
-      const next = goalPulse ? THREE.MathUtils.clamp(goalPulse.current, 0, 1) : 0;
-      if (uniforms.pitchGoalFlash.value !== next) uniforms.pitchGoalFlash.value = next;
-    }
+  useFrame(({ clock }) => {
+    const uniforms = pitchSurfaceUniforms(surface);
+    uniforms.pitchTime.value = clock.elapsedTime;
+    uniforms.pitchGoalFlash.value = goalPulse ? THREE.MathUtils.clamp(goalPulse.current, 0, 1) : 0;
   });
   useEffect(() => () => surface.dispose(), [surface]);
 
@@ -554,9 +551,8 @@ export function Pitch({
       {quality !== "baixa" && (
         <Sward sim={sim} surface={surface} snow={snow} webgl2={webgl2} wet={wet} night={night} />
       )}
-      {quality !== "baixa" && wet > 0.52 ? (
-        <Puddles wet={wet} webgl2={webgl2} night={night} />
-      ) : null}
+      {/* WebGL2 floods the worn turf inside the pitch shader. */}
+      {!webgl2 && quality !== "baixa" && wet > 0.52 ? <Puddles wet={wet} night={night} /> : null}
       <Goal side={1} quality={quality} sim={sim} />
       <Goal side={-1} quality={quality} sim={sim} />
       <CornerFlags sim={sim} webgl2={webgl2} />

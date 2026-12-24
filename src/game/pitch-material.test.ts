@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import * as THREE from "three";
-import { createPitchSurfaceMaterial } from "./pitch-material";
+import { createPitchSurfaceMaterial, pitchSurfaceUniforms } from "./pitch-material";
 
 it("separates native and merged shader programs even with identical cached maps", () => {
   const texture = new THREE.Texture();
@@ -290,6 +290,49 @@ it("merges the broadcast grass response and soft architectural shade only in Web
   expect(material.transparent).toBe(false);
   expect(material.depthWrite).toBe(true);
   [material, plain, native].forEach((entry) => entry.dispose());
+});
+
+it("floods worn turf and mirrors the lamps inside the pitch program, with no water layer", () => {
+  const rain = createPitchSurfaceMaterial({
+    albedo: null,
+    roughness: null,
+    normal: null,
+    normalScale: new THREE.Vector2(),
+    markings: null,
+    wear: null,
+    wearOpacity: 0,
+    tint: new THREE.Color("white"),
+    wet: 1,
+    high: true,
+    broadcastSurface: {
+      fieldHalf: [57.5, 39],
+      shade: { edgeX: 45, edgeZ: 25, sideX: 1, sideZ: 1, strength: 0.36 },
+    },
+  });
+  const lib = THREE.ShaderLib.physical;
+  const shader = {
+    uniforms: {},
+    vertexShader: lib.vertexShader,
+    fragmentShader: lib.fragmentShader,
+  };
+  rain.onBeforeCompile(
+    shader as Parameters<typeof rain.onBeforeCompile>[0],
+    {} as THREE.WebGLRenderer,
+  );
+  const source = shader.fragmentShader;
+  // The frame loop drives the drops through this very object.
+  expect(shader.uniforms).toHaveProperty("pitchTime", pitchSurfaceUniforms(rain).pitchTime);
+  // Water stands where boots pressed the ground down; a dry pitch has none.
+  expect(source).toMatch(/turfPool = pitchWet < 0\.35 \? 0\.0 : smoothstep\([^;]*turfTraffic/);
+  // A pool drowns the leaf relief, so its mirror must win over the thin film.
+  expect(source).toContain("mix(material.clearcoat * 0.4, 1.0, turfPool)");
+  expect(source).toContain("material.clearcoatRoughness = mix(0.5, 0.06, turfPool)");
+  expect(source).toContain("outgoingLight += turfLamps(groundXZ");
+  // Neither a grazing lens nor a lamp overhead may divide by zero.
+  expect(source).toContain("max(dot(n, v), 0.02)");
+  expect(source).toContain("/ max(masked, 0.001)");
+  expect(rain.transparent).toBe(false);
+  rain.dispose();
 });
 
 it("keeps snow before paint and out of the normal pitch program", () => {

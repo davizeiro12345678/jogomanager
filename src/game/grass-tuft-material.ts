@@ -39,7 +39,7 @@ export function createSwardMaterial(pitch: PitchUniforms, snow = false) {
     envMapIntensity: turfOptics(wet).environment,
     side: THREE.DoubleSide,
   });
-  material.customProgramCacheKey = () => `match-sward-v3:${snow}`;
+  material.customProgramCacheKey = () => `match-sward-v4:${snow}`;
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, pitch, uniforms);
     shader.vertexShader = shader.vertexShader
@@ -82,7 +82,7 @@ export function createSwardMaterial(pitch: PitchUniforms, snow = false) {
       .replace(
         "#include <opaque_fragment>",
         `outgoingLight *= turfLightField(vGround, turfMapCover());
-        outgoingLight += vec3(0.82, 0.92, 1.0) * vLeaf.a * pitchWet * (0.02 + 0.05 * pitchFloodlight);
+        outgoingLight += turfLamps(vGround, vec3(0.0, 1.0, 0.0), 0.0) * vLeaf.a;
         #include <opaque_fragment>`,
       );
   };
@@ -112,14 +112,14 @@ const SWARD_VERTEX = /* glsl */ `
   if (life > 0.0) {
     float chance = fract(blade.z * 7.31);
     vec3 ground = turfColour(root, vec2(pixel), 0.0);
-    ground = mix(ground, vec3(0.128, 0.104, 0.052), turfTraffic * 0.24) * (1.0 - pitchWet * 0.11);
+    ground = mix(ground, vec3(0.128, 0.104, 0.052), turfTraffic * 0.24) * (1.0 - pitchWet * 0.11) * (1.0 - turfPool * 0.45);
     // The ground around the root, blurred to the width of a tuft: without it,
     // every leaf standing on a pale clump read as a speck of dirt.
     ground *= 0.36 + 0.80 * textureLod(turfTile, root * 0.66667, 2.0).r
       + 0.48 * textureLod(turfTile, TURF_CLUMP_TURN * root * 0.137 + 0.31, 1.0).r;
     @SNOW@
     float h2 = t * t;
-    float tall = life * (1.0 + 0.24 * turfNoise(root * 1.7)) * (1.0 - 0.42 * turfTraffic);
+    float tall = life * (1.0 + 0.24 * turfNoise(root * 1.7)) * (1.0 - 0.42 * turfTraffic) * (1.0 - 0.6 * turfPool);
     // Shape in world axes, split into the centre line and the leaf's width.
     vec2 wide = cellTurn * (vec2(normal.z, -normal.x) / max(length(normal.xz), 0.001));
     vec2 centre = cellTurn * (position.xz - blade.xy) - wide * blade.w;
@@ -160,7 +160,7 @@ const SWARD_VERTEX = /* glsl */ `
     ground *= mix(vec3(1.0), tone, read);
     float chalk = smoothstep(0.014, -0.010, pitchLineEdge(root.x, root.y) + (chance - 0.5) * 0.016);
     ground = mix(ground, pitchPaintColor * mix(0.62, 1.05, t), chalk * 0.94);
-    vLeaf = vec4(ground, h2 * read * turfGrazing);
+    vLeaf = vec4(ground, 0.9 + 0.8 * t);
     vec2 face = cellTurn * normal.xz * (normal.y < 0.0 ? -1.0 : 1.0);
     // Leaves are translucent: under a low sun an opaque face would turn black.
     float relief = 0.30 * read * clamp(pitchKeyDirection.y * 1.3, 0.12, 1.0);
