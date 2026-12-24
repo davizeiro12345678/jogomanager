@@ -9,18 +9,8 @@ on:
       candidate_ref:
         required: true
         type: string
+  # By hand it always compares main with the commit before it.
   workflow_dispatch:
-    inputs:
-      baseline_ref:
-        description: Baseline commit to compare on the same runner
-        default: main~1
-        required: true
-        type: string
-      candidate_ref:
-        description: Candidate commit
-        default: main
-        required: true
-        type: string
 
 permissions:
   contents: read
@@ -37,7 +27,8 @@ jobs:
       - name: Checkout candidate with complete base history
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
-          ref: ${{ inputs.candidate_ref }}
+          persist-credentials: false
+          ref: ${{ inputs.candidate_ref || 'main' }}
           fetch-depth: 0
       - name: Setup Node
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
@@ -59,7 +50,7 @@ jobs:
           npm ci
       - name: Build baseline using the candidate dependency graph
         env:
-          BASE_SHA: ${{ inputs.baseline_ref }}
+          BASE_SHA: ${{ inputs.baseline_ref || 'main~1' }}
         run: |
           git checkout --detach "$BASE_SHA"
           # The baseline still imports an auth package removed by the candidate.
@@ -94,7 +85,7 @@ jobs:
           git clean -fd
       - name: Build candidate using the same dependency graph
         env:
-          HEAD_SHA: ${{ inputs.candidate_ref }}
+          HEAD_SHA: ${{ inputs.candidate_ref || 'main' }}
         run: |
           git checkout --detach "$HEAD_SHA"
           cmp package.json "$RUNNER_TEMP/bundle-package.json"

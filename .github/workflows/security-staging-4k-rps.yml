@@ -2,6 +2,7 @@ name: Security - 4k RPS isolated staging load test
 
 on:
   workflow_dispatch:
+    # checkov:skip=CKV_GHA_7:A human attestation that only allows the test; it never reaches a build.
     inputs:
       confirm_isolation:
         description: "I verified independent staging Worker, database, auth, payments and no production traffic"
@@ -27,6 +28,8 @@ jobs:
     steps:
       - name: Checkout immutable commit
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
       - name: Test strict non-production allowlist and only safe GET paths
         run: node --test scripts/security/staging-load-policy.test.mjs
       - name: Verify isolated staging response; no production fallback

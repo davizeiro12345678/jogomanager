@@ -48,6 +48,8 @@ try {
   for (let i = 0; i < 120; i++) {
     if (server.exitCode !== null) throw Error(`Preview exited: ${serverLog}`);
     try {
+      // Loopback only: this script started the server itself.
+      // nosemgrep: typescript.react.security.react-insecure-request.react-insecure-request
       if ((await fetch("http://127.0.0.1:4197/player-studio.html")).ok) {
         ready = true;
         break;

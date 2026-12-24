@@ -64,7 +64,8 @@ jobs:
           python3 scripts/prepare-studio-qa-textures.py --from-git 2>&1 | tee "$RUNNER_TEMP/pr132-nine-axis/studio-textures.log"
       - name: Install isolated browser evidence runtime
         run: |
-          npm install --prefix "$RUNNER_TEMP/pr132-qa-tools" --no-package-lock --no-save playwright@1.62.1
+          cp -r .github/qa-tools/playwright "$RUNNER_TEMP/pr132-qa-tools"
+          npm ci --prefix "$RUNNER_TEMP/pr132-qa-tools" --ignore-scripts --no-audit --no-fund
           command -v google-chrome
           # Playwright's recordVideo needs the matching FFmpeg build. The
           # system Chromium binary alone does not provide it.
