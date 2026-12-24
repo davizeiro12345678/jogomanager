@@ -11,7 +11,7 @@
 //   - falta/cartão   → protesto: agito curto e denso;
 //   - bola no ataque → zumbido: brilho baixo e constante.
 //
-//  Custo: 3 nuvens de pontos + 6 sprites de fumaça, todos reciclados. Nenhum
+//  Custo: 1 nuvem de pontos + 6 sprites de fumaça, todos reciclados. Nenhum
 //  objeto é criado durante a partida — o lixo de memória derruba o quadro mais
 //  do que qualquer shader.
 // ============================================================================
@@ -40,13 +40,15 @@ import {
   CrowdMood,
   CrowdReactionContext,
   CrowdReactionState,
+  CrowdSceneState,
   EMPTY,
 } from "@/components/game/stadium/crowd-reaction-context";
 import type { SupporterMatchday } from "@/game/career-world-types";
+import { olaPlans, setOla } from "@/game/crowd-motion";
+import { useReducedMotionRef } from "./crowd-reduced-motion";
 
 const POINT_CAP = capPointSize(14);
 export const FLASH_POOL_CAPACITY = 240;
-const FLASH_PHASES = [0, 0.37, 0.71] as const;
 
 /** Decaimento por segundo de cada humor. */
 const DECAY: Record<CrowdMood, number> = {
@@ -274,106 +276,86 @@ function SmokePlumes({
 }
 
 /**
- * Flashes de celular na arquibancada. Três nuvens com fases diferentes dão a
- * impressão de milhares de pontos sem um único ponto novo durante a partida.
+ * Flashes de celular na arquibancada: um desenho só, e cada ponto acende
+ * sozinho e por um instante. Em bloco, a arquibancada inteira piscava junta.
  */
 function FlashBursts({
   reaction,
   count,
   seed,
-  enabled,
   fixtureKey,
 }: {
   reaction: React.MutableRefObject<CrowdReactionState>;
   count: number;
-  seed: number | string;
-  enabled: boolean;
+  seed: string;
   fixtureKey: string;
 }) {
-  const groups = useRef<(THREE.Object3D | null)[]>([]);
-  const phases = FLASH_PHASES;
-
-  const clouds = useMemo(() => {
-    const per = FLASH_POOL_CAPACITY / phases.length;
-    return phases.map((_, index) => {
-      const positions = new Float32Array(per * 3);
-      for (let i = 0; i < per; i++) {
-        // anel da arquibancada: atrás dos gols e nas laterais
-        const rand = createStadiumCosmeticRng(fixtureKey, "crowd-flash", seed, index, i);
-        const along = rand() * 2 - 1;
-        const side = rand() < 0.5 ? -1 : 1;
-        const depth = 0.86 + rand() * 0.22;
-        positions[i * 3] = along * FIELD_X * 0.96;
-        positions[i * 3 + 1] = 6 + rand() * 12;
-        positions[i * 3 + 2] = side * FIELD_Z * depth;
-      }
-      const geometry = new THREE.BufferGeometry();
-      geometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
-      return geometry;
-    });
-  }, [fixtureKey, phases, seed]);
-  useEffect(() => () => clouds.forEach((geometry) => geometry.dispose()), [clouds]);
-
-  useFrame((state) => {
-    if (!enabled) return;
-    const reactionState = reaction.current;
-    const t = state.clock.elapsedTime;
-    for (let g = 0; g < groups.current.length; g++) {
-      const points = groups.current[g];
-      if (!points) continue;
-      const pointCloud = points as THREE.Points;
-      pointCloud.geometry.setDrawRange(
-        0,
-        poolVisibleCount(Math.floor(count / phases.length), FLASH_POOL_CAPACITY / phases.length),
-      );
-      const material = pointCloud.material as THREE.PointsMaterial;
-      const phase = phases[g]!;
-      // pisca rápido e irregular: três fases bastam para não parecer um só flash
-      const flicker = 0.5 + 0.5 * Math.sin(t * 9 + phase * 12) * Math.sin(t * 3.7 + phase * 5);
-      const base =
-        reactionState.mood === "erupt"
-          ? 1
-          : reactionState.mood === "chance"
-            ? 0.45
-            : reactionState.mood === "protest"
-              ? 0.18
-              : reactionState.mood === "buzz"
-                ? 0.12
-                : 0.05;
-      material.opacity = Math.min(1, base * reactionState.intensity * flicker * 1.6);
-      points.visible = material.opacity > 0.01;
+  const ref = useRef<THREE.Points>(null);
+  const time = useMemo(() => ({ value: 0 }), []);
+  const cloud = useMemo(() => {
+    const positions = new Float32Array(FLASH_POOL_CAPACITY * 3);
+    for (let i = 0; i < FLASH_POOL_CAPACITY; i++) {
+      const rand = createStadiumCosmeticRng(fixtureKey, "crowd-flash", seed, i);
+      const along = rand() * 2 - 1;
+      const side = rand() < 0.5 ? -1 : 1;
+      // Sobre as cabeças do anel inferior, que sobe quase um metro por metro.
+      const back = rand() * 8;
+      const end = rand() < 0.36;
+      positions[i * 3] = end ? side * (FIELD_X + 10 + back) : along * FIELD_X;
+      positions[i * 3 + 1] = 3.4 + back * 0.967;
+      positions[i * 3 + 2] = end ? along * FIELD_Z : side * (FIELD_Z + 7 + back);
     }
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+    return geometry;
+  }, [fixtureKey, seed]);
+  useEffect(() => () => cloud.dispose(), [cloud]);
+  const compile = useMemo<THREE.PointsMaterial["onBeforeCompile"]>(
+    () => (shader) => {
+      shader.uniforms["flashTime"] = time;
+      POINT_CAP.onBeforeCompile(shader);
+      shader.vertexShader = shader.vertexShader
+        .replace("#include <common>", "#include <common>\nuniform float flashTime;")
+        .replace(
+          "#include <fog_vertex>",
+          `#include <fog_vertex>
+float flashSeat = fract(position.x * 7.13 + position.z * 3.71);
+gl_PointSize *= smoothstep(0.93, 1.0, sin(flashTime * (1.1 + flashSeat) + flashSeat * 97.0));`,
+        );
+    },
+    [time],
+  );
+
+  useFrame(({ clock }) => {
+    const points = ref.current;
+    if (!points) return;
+    time.value = clock.elapsedTime;
+    points.geometry.setDrawRange(0, count);
+    const { mood, intensity } = reaction.current;
+    const base = mood === "erupt" ? 1.5 : mood === "chance" ? 0.7 : 0.2;
+    const material = points.material as THREE.PointsMaterial;
+    material.opacity = Math.min(1, base * intensity);
+    points.visible = material.opacity > 0.01;
   });
 
-  if (!enabled) return null;
   return (
-    <group>
-      {clouds.map((geometry, index) => (
-        <points
-          key={`flash-${index}`}
-          geometry={geometry}
-          ref={(node) => {
-            groups.current[index] = node;
-          }}
-          frustumCulled={false}
-          renderOrder={6}
-        >
-          <pointsMaterial
-            {...POINT_CAP}
-            size={0.55}
-            sizeAttenuation
-            color="#ffffff"
-            transparent
-            opacity={0}
-            depthWrite={false}
-            blending={THREE.AdditiveBlending}
-            toneMapped={false}
-          />
-        </points>
-      ))}
-    </group>
+    <points ref={ref} geometry={cloud} frustumCulled={false} renderOrder={6}>
+      <pointsMaterial
+        size={0.55}
+        sizeAttenuation
+        color="#ffffff"
+        transparent
+        opacity={0}
+        depthWrite={false}
+        blending={THREE.AdditiveBlending}
+        toneMapped={false}
+        onBeforeCompile={compile}
+        customProgramCacheKey={FLASH_PROGRAM_KEY}
+      />
+    </points>
   );
 }
+const FLASH_PROGRAM_KEY = () => "crowd-flash-v2";
 
 /**
  * Reação completa. `night` liga os flashes (de dia eles não fazem sentido) e
@@ -397,14 +379,24 @@ export const CrowdReaction = memo(function CrowdReaction({
   const budget = useRuntimeSceneBudget();
   const reaction = useReactionTracker(sim, supporters);
   const scene = useThree((state) => state.scene);
+  const reducedMotion = useReducedMotionRef();
+  const plans = useMemo(() => olaPlans(createStadiumCosmeticRng(fixtureKey, "ola")), [fixtureKey]);
+  const shared = useMemo<CrowdSceneState>(
+    () => ({ reaction, ola: { x: 0, y: 0 }, still: false }),
+    [reaction],
+  );
   useEffect(() => {
-    const state = { reaction, night };
-    scene.userData["crowdReactionState"] = state;
+    scene.userData["crowdReactionState"] = shared;
     return () => {
-      if (scene.userData["crowdReactionState"] === state)
+      if (scene.userData["crowdReactionState"] === shared)
         delete scene.userData["crowdReactionState"];
     };
-  }, [scene, reaction, night]);
+  }, [scene, shared]);
+  useFrame(({ clock }) => {
+    shared.still = reducedMotion.current === true;
+    setOla(shared.ola, plans, clock.elapsedTime);
+    if (shared.still) shared.ola.y = 0;
+  }, -1);
 
   const flashes =
     quality === "baixa" || budget.stage >= 7
@@ -423,7 +415,6 @@ export const CrowdReaction = memo(function CrowdReaction({
             reaction={reaction}
             count={flashes}
             seed={`stadium-crowd:${sim.home.clubId}:${sim.away.clubId}`}
-            enabled
             fixtureKey={fixtureKey}
           />
         ) : null}

@@ -13,7 +13,7 @@ import type { TimeOfDay, Weather } from "@/game/matchday";
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
-import type { CrowdReactionState } from "./crowd-reaction-context";
+import { feedCrowd } from "./crowd-reaction-context";
 
 /** Metres the lens may travel before the close seats are chosen again. */
 const REPACK_DISTANCE = 1.5;
@@ -259,29 +259,9 @@ export function BowlStands({
     };
     return group;
   }, [blocks, close, farMeshes, shared]);
-  useFrame(({ clock, scene }) => {
-    const { uniforms } = shared;
-    const time = clock.elapsedTime;
-    uniforms.crowdTime.value = time;
-    const state = scene.userData["crowdReactionState"] as
-      { reaction: React.MutableRefObject<CrowdReactionState> } | undefined;
-    const mood = state?.reaction.current;
-    const intensity = mood?.intensity ?? 0;
-    const surge =
-      mood?.mood === "erupt" ? 1 : mood?.mood === "chance" ? 0.8 : mood?.mood === "buzz" ? 0.18 : 0;
-    uniforms.crowdReactionOrigin.value = mood?.side === "away" ? Math.PI : 0;
-    uniforms.crowdPulse.value = Math.max(pulse.current, intensity * surge);
-    const climate = supporters?.climate;
-    uniforms.crowdAgitation.value = Math.max(
-      climate === "protesto"
-        ? supporters!.intensity
-        : climate === "cobrança"
-          ? supporters!.intensity * 0.4
-          : 0,
-      intensity * (mood?.mood === "protest" ? 1 : mood?.mood === "chance" ? 0.55 : 0.22),
-    );
-    uniforms.crowdWave.value = (time * 0.22) % (Math.PI * 2);
-  });
+  useFrame(({ clock, scene }, dt) =>
+    feedCrowd(shared.uniforms, scene, clock.elapsedTime, dt, pulse.current, supporters),
+  );
 
   return (
     <group>

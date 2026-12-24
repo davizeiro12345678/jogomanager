@@ -53,7 +53,11 @@ type Data = {
   geometries: THREE.BufferGeometry[];
   materials: THREE.Material[];
   card: THREE.Texture;
-  uniforms: { pulse: { value: number }; agitation: { value: number }; night: { value: number } };
+  uniforms: {
+    crowdPulse: { value: number };
+    crowdAgitation: { value: number };
+    crowdOla: { value: THREE.Vector4 };
+  };
 };
 function select(indices: number[], tier = 1) {
   observed.selected = {
@@ -155,16 +159,25 @@ describe("persistent crowd slots", () => {
     state.scene.userData["crowdReactionState"] = {
       reaction: { current: { mood: "chance", intensity: 0.6 } },
     };
-    frame();
+    // The stand rises over a few frames instead of snapping to the mood.
+    for (let i = 0; i < 4; i++) frame();
     expect(meshes[0]!.count).toBe(384);
     expect(meshes[1]!.count).toBe(116);
     expect(observed.thresholds).toMatchObject({ detailedPixels: 68, meshPixels: 38 });
-    expect(data.uniforms.pulse.value).toBeCloseTo(0.48);
+    expect(data.uniforms.crowdPulse.value).toBeCloseTo(0.48);
     state.scene.userData["crowdReactionState"] = {
       reaction: { current: { mood: "protest", intensity: 0.7 } },
     };
     frame();
-    expect(data.uniforms.agitation.value).toBeCloseTo(0.7);
+    expect(data.uniforms.crowdAgitation.value).toBeCloseTo(0.7);
+    // A goal of the visitors lifts their corner and leaves the home stands down.
+    state.scene.userData["crowdReactionState"] = {
+      reaction: { current: { mood: "erupt", intensity: 1, side: "away" } },
+      ola: { x: 2, y: 1 },
+      still: true,
+    };
+    frame();
+    expect(data.uniforms.crowdOla.value.toArray()).toEqual([2, 0, 0.15, 1]);
     expect(data.materials[1]).toBeInstanceOf(THREE.MeshLambertMaterial);
     const shader = {
       uniforms: {},

@@ -24,7 +24,7 @@ import { presentationWorkerCount } from "@/game/device-workload";
 import { prepareCrowdSeatUpload } from "@/game/prepare-crowd-seat-upload";
 import { acquirePresentationLanes } from "@/game/presentation-lanes";
 
-import type { CrowdReactionState } from "./crowd-reaction-context";
+import { feedCrowd } from "./crowd-reaction-context";
 type CrowdData = { positions: THREE.Vector3[]; colors: THREE.Color[]; skins: THREE.Color[] };
 type CrowdTile = { indices: number[]; sphere: THREE.Sphere; distance: number };
 type CrowdSeatUpload = Readonly<{
@@ -376,34 +376,28 @@ export function CrowdLod({
   const data = useMemo(() => {
     const card = crowdCard(webgl2);
     const uniforms = {
-      time: { value: 0 },
-      pulse: { value: 0 },
-      wave: { value: 0 },
-      agitation: { value: 0 },
-      reactionOrigin: { value: 0 },
+      crowdTime: { value: 0 },
+      crowdPulse: { value: 0 },
+      crowdAgitation: { value: 0 },
+      crowdOla: { value: new THREE.Vector4(0, 0, 1, 0) },
     };
     const standLight = light ?? createStandLight();
     const materials = [0, 1, 2].map((tier) => {
       const material = crowdLodMaterial(tier, card);
       if (webgl2) {
-        material.customProgramCacheKey = () => `crowd-lod-v9:${tier}`;
+        material.customProgramCacheKey = () => `crowd-lod-v10:${tier}`;
         material.onBeforeCompile = (shader) => {
-          Object.assign(shader.uniforms, standLight);
-          shader.uniforms["crowdTime"] = uniforms.time;
-          shader.uniforms["crowdPulse"] = uniforms.pulse;
-          shader.uniforms["crowdWave"] = uniforms.wave;
-          shader.uniforms["crowdAgitation"] = uniforms.agitation;
-          shader.uniforms["crowdReactionOrigin"] = uniforms.reactionOrigin;
+          Object.assign(shader.uniforms, standLight, uniforms);
           shader.vertexShader = shader.vertexShader
             .replace(
               "#include <common>",
-              "#include <common>\nuniform float crowdTime; uniform float crowdPulse; uniform float crowdWave; uniform float crowdAgitation; uniform float crowdReactionOrigin; attribute vec3 crowdSkin; attribute vec2 crowdStyle; attribute float crowdRegion; varying vec2 vStandLight;\n" +
+              "#include <common>\nattribute vec3 crowdSkin; attribute vec2 crowdStyle; attribute float crowdRegion; varying vec2 vStandLight;\n" +
                 STAND_LIGHT_GLSL +
                 CROWD_MOTION_GLSL,
             )
             .replace(
               "#include <beginnormal_vertex>",
-              `#include <beginnormal_vertex>\n${tier < 2 ? "objectNormal = crowdArticulate(objectNormal, true);" : ""}`,
+              `#include <beginnormal_vertex>\ncrowdFeel();\n${tier < 2 ? "objectNormal = crowdArticulate(objectNormal, true);" : ""}`,
             )
             .replace(
               "#include <begin_vertex>",
@@ -428,14 +422,7 @@ export function CrowdLod({
               transformed.y += (crowdStyle.y - 0.5) * 0.21 * max(0.,position.y + 0.62);
               transformed.x += sin(crowdTime * (1.46 + 0.78*crowdStyle.x) + phase) * 0.042 * max(0.0, position.y + 0.6);
               transformed.z += sin(crowdTime * 5.4 + phase) * crowdAgitation * 0.058 * max(0.0, position.y + 0.6);
-              float ang = atan(instanceMatrix[3].z, instanceMatrix[3].x);
-              float sectorDist = abs(mod(ang - crowdReactionOrigin + 3.14159265, 6.2831853) - 3.14159265);
-              float reactionRipple = 0.65 + 0.35 * sin(crowdTime * 5.2 - sectorDist * 2.4);
-              transformed.y += abs(sin(crowdTime * (6.0 + crowdStyle.x) + phase)) * crowdPulse * 0.28 * reactionRipple;
-              // ola mexicana: corcova que viaja ao redor do anel (uma volta a
-              // cada ~28 s); sutil no jogo corrido, erupção quando sai o gol
-              float dw = abs(mod(ang - crowdWave + 3.14159265, 6.2831853) - 3.14159265);
-              transformed.y += exp(-dw * dw * 5.0) * (0.12 + crowdPulse * 0.72);`,
+              transformed.y += crowdLift();`,
             );
           if (tier === 2) {
             shader.vertexShader = injectCrowdCardAtlasUv(shader.vertexShader)
@@ -562,26 +549,7 @@ export function CrowdLod({
   }, [crowd, data]);
   useFrame(({ camera, clock, size, scene }, dt) => {
     if (!seatUpload) return;
-    data.uniforms.time.value = clock.elapsedTime;
-    const reaction = scene.userData["crowdReactionState"] as
-      { reaction: React.MutableRefObject<CrowdReactionState> } | undefined;
-    const mood = reaction?.reaction.current;
-    const intensity = mood?.intensity ?? 0;
-    const surge =
-      mood?.mood === "erupt" ? 1 : mood?.mood === "chance" ? 0.8 : mood?.mood === "buzz" ? 0.18 : 0;
-    data.uniforms.reactionOrigin.value = mood?.side === "away" ? Math.PI : 0;
-    data.uniforms.pulse.value = Math.max(pulse.current, intensity * surge);
-    data.uniforms.agitation.value =
-      supporters?.climate === "protesto"
-        ? supporters.intensity
-        : supporters?.climate === "cobrança"
-          ? supporters.intensity * 0.4
-          : 0;
-    data.uniforms.agitation.value = Math.max(
-      data.uniforms.agitation.value,
-      intensity * (mood?.mood === "protest" ? 1 : mood?.mood === "chance" ? 0.55 : 0.22),
-    );
-    data.uniforms.wave.value = (clock.elapsedTime * 0.22) % (Math.PI * 2);
+    feedCrowd(data.uniforms, scene, clock.elapsedTime, dt, pulse.current, supporters);
     elapsed.current += dt;
     if (elapsed.current < budget.crowdUpdateSeconds) return;
     elapsed.current = 0;

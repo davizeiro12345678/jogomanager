@@ -16,7 +16,8 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { applyFlagCloth, FLAG_PATTERNS, flagAccent } from "./crowd-flag-cloth";
+import { applyFlagCloth, FLAG_PATTERNS, flagAccent, flagGeometry } from "./crowd-flag-cloth";
+import { crowdSceneState } from "./crowd-reaction-context";
 import { bannerTexture, mosaicTexture } from "./textures/tifo";
 
 /**
@@ -51,22 +52,31 @@ export function Banners({
           roughness: 0.92,
           side: THREE.DoubleSide,
         });
-        material.customProgramCacheKey = () => "rail-banner-wind-v6";
+        material.customProgramCacheKey = () => `rail-banner-wind-v7:${modelled}`;
         material.onBeforeCompile = (shader) => {
           shader.uniforms["bannerTime"] = windTime;
           shader.vertexShader = shader.vertexShader
             .replace("#include <common>", "#include <common>\nuniform float bannerTime;")
             .replace(
+              "#include <beginnormal_vertex>",
+              `#include <beginnormal_vertex>
+          // Tied to the rail along the top; the hem swings slowly, being heavy.
+          float bannerFree = 1.0 - uv.y;
+          float bannerA = bannerTime * 1.1 + position.x * 0.9;
+          float bannerB = bannerTime * 1.7 - position.x * 2.1;
+          objectNormal.x += bannerFree * (0.12 * cos(bannerA) + 0.2 * cos(bannerB));`,
+            )
+            .replace(
               "#include <begin_vertex>",
               `#include <begin_vertex>
           // UV anchoring survives StaticBatch's world-space geometry merge.
-          transformed.z += sin(bannerTime * 1.8 + position.x * 0.7) * 0.065 * pow(1.0 - uv.y, 2.0);
-        `,
+          transformed.z += bannerFree * (0.06 * sin(bannerA) + 0.03 * sin(bannerB));
+          ${modelled ? "transformed.y -= 0.09 * uv.y * abs(sin(uv.x * 25.1327));" : ""}`,
             );
         };
         return material;
       }),
-    [banners, windTime],
+    [banners, windTime, modelled],
   );
   useEffect(
     () => () => bannerMaterials.forEach((material) => material.dispose()),
@@ -80,9 +90,9 @@ export function Banners({
     const height = modelled ? 1.72 : 2.2;
     return [0, 1, 2, 3].map((i) => {
       const x = (i - 1.5) * 26;
-      const far = new THREE.PlaneGeometry(18, 2.2, 12, 2);
+      const far = new THREE.PlaneGeometry(18, 2.2, modelled ? 32 : 12, 2);
       far.translate(x, height, -zPos);
-      const near = new THREE.PlaneGeometry(18, 2.2, 12, 2);
+      const near = new THREE.PlaneGeometry(18, 2.2, modelled ? 32 : 12, 2);
       near.rotateY(Math.PI);
       near.translate(x, height, zPos);
       const merged = mergeGeometries([far, near], false)!;
@@ -314,6 +324,7 @@ export function CrowdFlags({
   const ref = useRef<THREE.InstancedMesh>(null);
   const uTime = useRef({ value: 0 });
   const uWind = useRef({ value: 0.3 });
+  const uCheer = useRef({ value: new THREE.Vector2() });
   const dummy = useMemo(() => new THREE.Object3D(), []);
 
   const flags = useMemo(() => {
@@ -345,7 +356,7 @@ export function CrowdFlags({
   const homeAccent = sim.home.secondary;
   const awayAccent = sim.away.secondary;
   const geometry = useMemo(() => {
-    const plane = new THREE.PlaneGeometry(2.4, 1.5, 12, 6);
+    const plane = flagGeometry();
     const accents = new Float32Array(Math.max(1, flags.length) * 3);
     const patterns = new Float32Array(Math.max(1, flags.length));
     flags.forEach((flag, index) => {
@@ -365,10 +376,14 @@ export function CrowdFlags({
       // vertexColors multiplied every flag in the stands by black.
       vertexColors: false,
     });
-    value.customProgramCacheKey = () => `crowd-flags-v3:${webgl2 ? "cloth" : "static"}`;
+    value.customProgramCacheKey = () => `crowd-flags-v4:${webgl2 ? "cloth" : "static"}`;
     if (webgl2)
       value.onBeforeCompile = (shader) =>
-        applyFlagCloth(shader, { time: uTime.current, wind: uWind.current });
+        applyFlagCloth(shader, {
+          time: uTime.current,
+          wind: uWind.current,
+          cheer: uCheer.current,
+        });
     return value;
   }, [webgl2]);
   useEffect(() => {
@@ -397,8 +412,14 @@ export function CrowdFlags({
     mesh.frustumCulled = false;
   }, [dummy, flags]);
 
-  useFrame(({ clock }) => {
+  useFrame(({ clock, scene }, dt) => {
     uTime.current.value = clock.elapsedTime;
+    const state = crowdSceneState(scene);
+    const mood = state?.reaction.current;
+    const cheer = uCheer.current.value;
+    const joy = mood && (mood.mood === "erupt" || mood.mood === "chance") ? mood.intensity : 0;
+    cheer.x += ((state?.still ? 0 : joy) - cheer.x) * (1 - Math.exp(-dt * 4));
+    cheer.y = mood?.side === "away" ? 1 : 0;
     uWind.current.value =
       (0.12 + (sim.wind?.strength01 ?? 0.25) * 1.6) *
       (0.75 + 0.25 * Math.sin(clock.elapsedTime * 0.9));
