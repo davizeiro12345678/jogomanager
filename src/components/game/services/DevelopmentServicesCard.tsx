@@ -1,10 +1,10 @@
-import { useQueryClient } from "@tanstack/react-query";
-import { useServerFn } from "@tanstack/react-start";
-import { Dumbbell, Search } from "lucide-react";
 import { useMemo, useState } from "react";
-import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
+
+import { SectionCard } from "@/components/game/screen-parts";
 import { GuestSignInButton } from "@/components/store/GuestSignInNotice";
+import { Button } from "@/components/ui/button";
+import { Field } from "@/components/ui/field";
+import { NativeSelect } from "@/components/ui/native-select";
 import {
   applyPremiumScout,
   applyTrainingUpgrade,
@@ -12,10 +12,12 @@ import {
   premiumScoutCandidates,
 } from "@/game/coin-services-training";
 import type { CareerState } from "@/game/types";
-import { useAuthUserId } from "@/hooks/useAuthUserId";
-import { PAID_CHANGE_LOST, type PaidCareer } from "@/hooks/usePaidCareerChanges";
-import { spendCoinsOnService } from "@/lib/coin-services.functions";
+import type { PaidCareer } from "@/hooks/usePaidCareerChanges";
+import { fillMessage } from "@/i18n/feature-messages";
+import { useT } from "@/i18n/provider";
+import { serviceMessages } from "@/i18n/service-messages";
 import { CAREER_SERVICES } from "@/lib/wallet-rules";
+import { useCoinService } from "./useCoinService";
 
 export function DevelopmentServicesCard({
   career,
@@ -26,111 +28,65 @@ export function DevelopmentServicesCard({
   paid: PaidCareer;
   mode: "training" | "scouting";
 }) {
-  const userId = useAuthUserId();
-  const spend = useServerFn(spendCoinsOnService);
-  const queryClient = useQueryClient();
-  const [busy, setBusy] = useState(false);
+  const words = serviceMessages(useT().lang);
+  const { userId, buy, button } = useCoinService(career, paid, words);
   const [target, setTarget] = useState("");
-  const service = mode === "training" ? "training_upgrade" : "premium_scout";
-  const rule = CAREER_SERVICES[service];
+  const training = mode === "training";
+  const service = training ? "training_upgrade" : "premium_scout";
+  const { cost, weeklyLimit } = CAREER_SERVICES[service];
   const candidates = useMemo(
-    () => (mode === "scouting" ? premiumScoutCandidates(career).slice(0, 40) : []),
-    [mode, career],
+    () => (training ? [] : premiumScoutCandidates(career).slice(0, 40)),
+    [training, career],
   );
-  const playerId = target || candidates[0]?.id || "";
-  const valid =
-    mode === "training"
-      ? canUpgradeTraining(career)
-      : candidates.some((player) => player.id === playerId);
-  async function buy() {
-    if (!userId || busy || !valid || paid.locked) return;
-    setBusy(true);
-    try {
-      const result = await paid.charge(() =>
-        spend({ data: { service, requestId: crypto.randomUUID() } }),
-      );
-      if (!result.ok) {
-        toast.error(
-          result.reason === "weekly_limit"
-            ? "Limite semanal atingido."
-            : result.reason === "not_enough_coins"
-              ? `Você precisa de ${rule.cost} moedas.`
-              : "Não foi possível concluir o serviço.",
-        );
-        return;
-      }
-      const applied = await paid.apply(career, (c) =>
-        mode === "training" ? applyTrainingUpgrade(c) : applyPremiumScout(c, playerId),
-      );
-      await queryClient.invalidateQueries({ queryKey: ["wallet"] });
-      if (!applied) {
-        toast.error(PAID_CHANGE_LOST);
-        return;
-      }
-      toast.success(
-        mode === "training"
-          ? "Próximo exercício desta rodada: +50% de evolução detalhada."
-          : "Relatório individual revelado.",
-      );
-    } catch {
-      toast.error("Não foi possível concluir. Confira sua conexão e tente novamente.");
-    } finally {
-      setBusy(false);
-    }
-  }
-  const Icon = mode === "training" ? Dumbbell : Search;
+  const player = candidates.find((p) => p.id === target) ?? candidates[0];
+  const valid = training ? canUpgradeTraining(career) : Boolean(player);
+
   return (
-    <section className="my-4 border-y border-border py-4" aria-labelledby={`service-${mode}`}>
-      <h2 id={`service-${mode}`} className="flex items-center gap-2 font-display text-lg">
-        <Icon size={20} aria-hidden />
-        {mode === "training" ? "Aprimorar treino" : "Olheiro individual premium"}
-      </h2>
-      <p className="mt-2 text-sm text-muted-foreground">
-        {mode === "training"
-          ? "+50% de ganho nos atributos detalhados do exercício desta rodada; não acumula e não altera o desgaste."
-          : "Revela a força e o potencial reais de um jogador desta carreira, sem sortear outro atleta."}{" "}
-        {rule.cost} moedas · até {rule.weeklyLimit} usos em 7 dias.
+    <SectionCard title={training ? words.upgrade : words.scout}>
+      <p className="file-note">
+        {training ? words.upgradeHint : words.scoutHint}{" "}
+        {fillMessage(words.price, { cost, limit: weeklyLimit })}
       </p>
-      {!userId ? (
-        <div className="mt-3">
-          <GuestSignInButton />
-        </div>
-      ) : null}
-      {mode === "scouting" ? (
-        <label className="mt-3 block text-sm">
-          Jogador observado
-          <select
-            className="mt-1 block min-h-11 w-full max-w-md rounded-md border border-input bg-background px-3"
-            value={playerId}
+      {training ? null : (
+        <Field label={words.target} className="mt-3 max-w-md">
+          <NativeSelect
+            value={player?.id ?? ""}
             onChange={(event) => setTarget(event.target.value)}
-            disabled={busy || candidates.length === 0}
+            disabled={!player}
           >
-            {candidates.length === 0 ? (
-              <option value="">Todos os alvos já têm relatório</option>
-            ) : (
-              candidates.map((player) => (
-                <option key={player.id} value={player.id}>
-                  {player.name} · {player.pos} · {player.age} anos
-                </option>
-              ))
-            )}
-          </select>
-        </label>
-      ) : null}
-      <Button
-        className="mt-3"
-        variant="outline"
-        disabled={!userId || busy || paid.locked || !valid}
-        onClick={() => void buy()}
-      >
-        {busy
-          ? "Aplicando…"
-          : valid
-            ? `Aplicar · ${rule.cost} moedas`
-            : mode === "training"
-              ? "Treino aplicado ou aprimoramento já ativo"
-              : "Sem alvo disponível"}
-      </Button>
-    </section>
+            {player ? null : <option value="">{words.targetNone}</option>}
+            {candidates.map((p) => (
+              <option key={p.id} value={p.id}>
+                {fillMessage(words.targetRow, { name: p.name, pos: p.pos, age: p.age })}
+              </option>
+            ))}
+          </NativeSelect>
+        </Field>
+      )}
+      <div className="mt-3 flex flex-wrap gap-2">
+        {userId === null ? <GuestSignInButton /> : null}
+        <Button
+          type="button"
+          variant="outline"
+          {...button(mode)}
+          {...(valid ? {} : { disabled: true })}
+          onClick={() =>
+            void buy({
+              service,
+              key: mode,
+              apply: (c) =>
+                training ? applyTrainingUpgrade(c) : applyPremiumScout(c, player?.id ?? ""),
+              done: training ? words.upgradeDone : words.scoutDone,
+            })
+          }
+        >
+          {valid
+            ? fillMessage(words.buy, { cost })
+            : training
+              ? words.upgradeOff
+              : words.targetNone}
+        </Button>
+      </div>
+    </SectionCard>
   );
 }

@@ -101,7 +101,7 @@ export function SquadPage() {
   return (
     <GameShell career={career}>
       <div className="file-page" lang={locale} dir="ltr">
-        <header className="squad-head">
+        <header className="file-head">
           <h1>{words.title}</h1>
           <p>
             {fillMessage(words.summary, {

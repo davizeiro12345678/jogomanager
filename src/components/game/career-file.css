@@ -1,11 +1,137 @@
 /*
- * The career record: headings, ruled figures and rows shared by the pages that
- * already follow the scale (dashboard and squad). Body text here is 14px; the
- * pages not migrated yet keep the 15px of career-typography-shell.css.
+ * The career record: headings, cards, choices, ruled figures, rows and tables
+ * shared by every career page. Body text here is 14px; the pages of other
+ * groups keep the 15px of career-typography-shell.css until they move.
  */
 .file-page {
   --career-body-size: var(--text-sm);
   --career-label-size: var(--text-sm);
+}
+/* One title per page, one line saying where things stand, then the decision. */
+.file-head {
+  margin-block-end: var(--space-6);
+}
+.career-content .file-head h1 {
+  font-size: var(--text-4xl);
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+.career-content .file-head p {
+  max-width: 75ch;
+  margin-block-start: var(--space-2);
+  color: var(--muted-foreground);
+}
+
+/* Cards: one flat surface, one title size. */
+.career-content .file-page .game-section {
+  border-radius: var(--radius-xl);
+  box-shadow: none;
+}
+.career-content .file-page .screen-section-title {
+  font-size: var(--text-lg);
+  letter-spacing: 0;
+}
+.career-content .file-page .game-section h3 {
+  font-family: var(--font-sans);
+  font-size: var(--text-base);
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.file-stack {
+  display: grid;
+  gap: var(--space-4);
+}
+.file-stack + .file-stack {
+  margin-block-start: var(--space-4);
+}
+.file-note {
+  color: var(--muted-foreground);
+  font-size: var(--text-sm);
+  line-height: 1.5;
+}
+.file-tag {
+  display: inline-flex;
+  align-items: center;
+  margin-inline-end: var(--space-1);
+  padding: 0 var(--space-2);
+  border: 1px solid var(--hud-tone, var(--border));
+  border-radius: var(--radius-sm);
+  color: var(--hud-tone, var(--foreground));
+  font-family: var(--font-sans);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  line-height: 1.75;
+  white-space: nowrap;
+}
+
+/* A choice kept at once: cards with a reason, or short words in a row. */
+:not(.file-stack) > .choice + .choice {
+  margin-block-start: var(--space-4);
+}
+.career-content .choice-label {
+  margin-block-end: var(--space-2);
+  color: var(--foreground);
+  font-weight: 600;
+}
+.choice-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: var(--space-2);
+}
+.choice-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.choice :is(.choice-cards, .choice-row) button {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  font-size: var(--text-sm);
+  line-height: 1.5;
+  cursor: pointer;
+}
+.choice-cards button {
+  display: grid;
+  align-content: start;
+  gap: var(--space-1);
+  padding: var(--space-3);
+  text-align: start;
+}
+.choice-row button {
+  flex: 1 1 auto;
+  padding: var(--space-2) var(--space-4);
+}
+.choice button span {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  font-weight: 600;
+}
+.choice-row button span {
+  justify-content: center;
+}
+.choice button small {
+  color: var(--muted-foreground);
+  font-size: var(--text-sm);
+}
+.choice button svg {
+  flex-shrink: 0;
+  color: var(--primary);
+}
+.choice button:not([aria-pressed="true"]) svg {
+  visibility: hidden;
+}
+.choice button:hover {
+  border-color: var(--input);
+  background: var(--secondary);
+}
+.choice button[aria-pressed="true"] {
+  border-color: var(--primary);
+  background: var(--career-accent-soft);
+}
+.choice button[aria-disabled="true"] {
+  cursor: progress;
 }
 .file-heading {
   display: flex;
@@ -111,8 +237,164 @@ a.file-ledger-entry:active {
   font-weight: 700;
 }
 
+/* A ruled table. `data-fit` says what it does without room: "cards" turns each
+   row into a card with its column names, "pin" keeps the first column in place
+   and scrolls the figures inside the table, never the page. */
+.career-content .file-table.screen-table-wrap {
+  overflow-x: auto;
+  border-radius: 0;
+}
+.career-content .file-table table {
+  min-width: 0;
+  overflow: visible;
+}
+.career-content .file-table :is(th, td) {
+  padding: var(--space-2) var(--space-3);
+  border-block-end: 1px solid var(--border);
+  background: transparent;
+  font-size: var(--text-sm);
+  letter-spacing: 0;
+  text-align: start;
+  text-transform: none;
+}
+.career-content .file-table tbody tr:last-child th {
+  border-block-end: 0;
+}
+.career-content .file-table thead th {
+  color: var(--muted-foreground);
+  font-family: var(--font-sans);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+.career-content .file-table tbody th {
+  color: var(--foreground);
+  font-family: var(--font-sans);
+  font-weight: 400;
+  white-space: normal;
+}
+.career-content .file-table td {
+  font-family: var(--font-mono);
+}
+
+/* Rows that open one at a time: the summary is the choice, the inside its reason. */
+.file-folds {
+  display: grid;
+  align-items: start;
+  gap: 0 var(--space-6);
+}
+.file-folds details {
+  border-block-end: 1px solid var(--border);
+}
+.file-folds details[open] {
+  padding-block-end: var(--space-4);
+}
+.file-folds summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 56px;
+  padding-block: var(--space-2);
+  list-style: none;
+  cursor: pointer;
+}
+.file-folds summary::-webkit-details-marker {
+  display: none;
+}
+.file-folds summary:hover strong {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.file-folds summary small {
+  display: block;
+  color: var(--muted-foreground);
+  font-size: var(--text-sm);
+}
+.file-folds summary svg {
+  flex-shrink: 0;
+  color: var(--muted-foreground);
+  transition: transform var(--motion-press) var(--motion-ease);
+}
+.file-folds [open] > summary svg {
+  transform: rotate(180deg);
+}
+.file-facts {
+  display: grid;
+  gap: var(--space-3) var(--space-6);
+}
+.file-facts dt {
+  color: var(--muted-foreground);
+  font-size: var(--text-sm);
+}
+.career-content .file-facts dd {
+  text-align: start;
+  white-space: normal;
+}
+.file-form {
+  display: flex;
+  gap: var(--space-1);
+  max-width: 100%;
+}
+.file-form .file-pip {
+  flex-shrink: 1;
+  min-width: 0;
+}
+
 @container career-content (min-width: 64rem) {
   .file-ledger {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
+}
+@container career-content (min-width: 52rem) {
+  :is(.file-pair, .file-facts, .file-folds) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container career-content (max-width: 40rem) {
+  .career-content .file-table[data-fit="cards"] :is(table, tbody) {
+    display: block;
+  }
+  .file-table[data-fit="cards"] thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .file-table[data-fit="cards"] tbody tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 var(--space-4);
+    padding-block: var(--space-3);
+    border-block-end: 1px solid var(--border);
+  }
+  .career-content .file-table[data-fit="cards"] tbody :is(th, td) {
+    min-width: 0;
+    min-height: 0;
+    padding: 0;
+    border: 0;
+  }
+  .career-content .file-table[data-fit="cards"] tbody th {
+    flex: 1 1 100%;
+  }
+  .file-table[data-fit="cards"] td[data-label]::before {
+    color: var(--muted-foreground);
+    font-family: var(--font-sans);
+    content: attr(data-label) " ";
+  }
+}
+.career-content .file-table[data-fit="pin"] table {
+  display: table;
+  max-width: none;
+}
+.career-content .file-table[data-fit="pin"] tbody th,
+.career-content .file-table[data-fit="pin"] thead th:first-child {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 1;
+  background: var(--background);
+}
+.career-content .game-section .file-table[data-fit="pin"] tbody th,
+.career-content .game-section .file-table[data-fit="pin"] thead th:first-child {
+  background: var(--card);
 }

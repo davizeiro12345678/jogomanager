@@ -201,12 +201,15 @@ export function ScreenTabs({
 export function DataTable({
   label,
   state,
+  fit,
   children,
   className,
 }: {
   label: string;
   /** Shown in place of the table while there are no rows to read. */
   state?: ContentState | undefined;
+  /** On a phone: a card for each row, or the first column kept in place. */
+  fit?: "cards" | "pin";
   children?: ReactNode;
   className?: string;
 }) {
@@ -222,7 +225,8 @@ export function DataTable({
   );
   return (
     <div
-      className={cn("screen-table-wrap", className)}
+      className={cn("screen-table-wrap", fit && "file-table", className)}
+      data-fit={fit}
       role="region"
       aria-label={label}
       tabIndex={0}

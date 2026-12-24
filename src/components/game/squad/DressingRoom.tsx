@@ -58,7 +58,7 @@ export function DressingRoom({
       title={words.room}
       action={
         grievances.length ? (
-          <span className="squad-tag tone-warn">
+          <span className="file-tag tone-warn">
             {fillMessage(grievances.length === 1 ? words.complaintsOne : words.complaintsMany, {
               n: grievances.length,
             })}
@@ -85,7 +85,7 @@ export function DressingRoom({
                   <span className="text-muted-foreground">
                     {p.pos} · {Math.round(p.ovr)}
                   </span>{" "}
-                  <span className={`squad-tag ${g.level === 3 ? "tone-bad" : "tone-warn"}`}>
+                  <span className={`file-tag ${g.level === 3 ? "tone-bad" : "tone-warn"}`}>
                     {REASON_LABEL[g.reason]}
                   </span>
                 </p>

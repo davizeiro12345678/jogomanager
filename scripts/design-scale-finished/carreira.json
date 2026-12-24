@@ -1,0 +1,22 @@
+[
+  "src/components/game/ChoiceGroup.tsx",
+  "src/components/game/FormPips.tsx",
+  "src/components/game/RealClubInfo.tsx",
+  "src/components/game/TrainingBoostCard.tsx",
+  "src/components/game/coach/CoachClubOverview.tsx",
+  "src/components/game/coach/CoachDecisionDesk.tsx",
+  "src/components/game/coach/CoachLeagueTable.tsx",
+  "src/components/game/coach/CoachResults.tsx",
+  "src/components/game/coach/CoachWeekPlanner.tsx",
+  "src/components/game/coach/coach-office.css",
+  "src/components/game/prematch.css",
+  "src/components/game/screen-parts.tsx",
+  "src/components/game/services/DevelopmentServicesCard.tsx",
+  "src/components/game/services/OpponentReportCard.tsx",
+  "src/components/game/services/ServiceRow.tsx",
+  "src/components/game/squad/LineupPitch.tsx",
+  "src/components/game/squad/pitch.css",
+  "src/pages/pre-jogo.tsx",
+  "src/pages/tactics.tsx",
+  "src/pages/training.tsx"
+]

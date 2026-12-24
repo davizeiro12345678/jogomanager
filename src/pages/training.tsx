@@ -1,328 +1,322 @@
-import { useMemo, useState } from "react";
+import { ChevronDown } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 
+import { ChoiceGroup } from "@/components/game/ChoiceGroup";
 import { GameShell } from "@/components/game/GameShell";
-
-import { NoCareer, ScreenHeader, SectionCard } from "@/components/game/screen-kit";
-
-import { TrainingBoostCard } from "@/components/game/TrainingBoostCard";
+import { leagueLabel } from "@/components/game/league-label";
+import { NoCareer, SectionCard } from "@/components/game/screen-kit";
 import { DevelopmentServicesCard } from "@/components/game/services/DevelopmentServicesCard";
-
-import { useCareer } from "@/hooks/useCareer";
-
-import { usePaidCareerChanges } from "@/hooks/usePaidCareerChanges";
-
-import { CLUBS, LEAGUES, getLeague } from "@/game/data/leagues";
-
-import { ATTR_LABELS } from "@/game/attributes";
-
+import { TrainingBoostCard } from "@/components/game/TrainingBoostCard";
+import { Button } from "@/components/ui/button";
+import { Field } from "@/components/ui/field";
+import { HudBar } from "@/components/ui/hud";
+import { toneFor } from "@/components/ui/hud-tone";
+import { NativeSelect } from "@/components/ui/native-select";
+import { CLUBS, getLeague, LEAGUES } from "@/game/data/leagues";
+import { playerForDisplay } from "@/game/player-development";
 import {
   DRILLS,
   drillDoneThisRound,
-  friendlyDoneThisRound,
   getDrill,
   playFriendly,
   runDrill,
 } from "@/game/training-drills";
+import type { CareerState, Player, TrainingFocus } from "@/game/types";
+import { useCareer } from "@/hooks/useCareer";
+import { usePaidCareerChanges } from "@/hooks/usePaidCareerChanges";
+import { attributeName } from "@/i18n/attribute-messages";
+import { featureMessageLanguage, fillMessage } from "@/i18n/feature-messages";
+import { useT } from "@/i18n/provider";
+import { tacticsMessages } from "@/i18n/tactics-messages";
+import { drillWords, trainingMessages } from "@/i18n/training-messages";
+import "@/components/game/career-file.css";
 
-import type { TrainingFocus } from "@/game/types";
+const FOCUS: TrainingFocus[] = ["equilibrado", "ataque", "defesa", "fisico", "tecnica"];
+const INTENSITY = [0, 1, 2] as const;
 
-import { playerForDisplay } from "@/game/player-development";
+interface PartProps {
+  career: CareerState;
+  update: (next: CareerState) => boolean;
+  /** A save is on its way, and another change would be refused. */
+  locked: boolean;
+}
 
-const FOCUS: { key: TrainingFocus; label: string; desc: string }[] = [
-  { key: "equilibrado", label: "Equilibrado", desc: "Ganho parelho em todas as áreas." },
-  { key: "ataque", label: "Ataque", desc: "Melhora a finalização dos jovens." },
-  { key: "defesa", label: "Defesa", desc: "Melhora a marcação e o posicionamento." },
-  { key: "fisico", label: "Físico", desc: "Recuperação mais rápida entre jogos." },
-  { key: "tecnica", label: "Técnica", desc: "Passe e controle de bola." },
-];
-
-const INTENSITY: { key: 0 | 1 | 2; label: string; desc: string }[] = [
-  { key: 0, label: "Leve", desc: "Descanso: condição sobe rápido, evolução mais lenta." },
-  { key: 1, label: "Normal", desc: "Equilíbrio entre recuperação e evolução." },
-  { key: 2, label: "Intenso", desc: "Evolução acelerada, mais desgaste e risco de lesão." },
-];
-
+/** One drill for the round comes first; the standing routine follows. */
 export function TrainingPage() {
-  const { career, update, saving, status, isLoading } = useCareer();
-  const paid = usePaidCareerChanges({ career, saving, status, update });
+  const { career: ready, settling, update, saving, status, isLoading } = useCareer();
+  const paid = usePaidCareerChanges({ career: ready, saving, status, update });
   const { locked } = paid;
-  const [friendlyLeague, setFriendlyLeague] = useState(() => career?.leagueId ?? LEAGUES[0]!.id);
-  const [friendlyOpp, setFriendlyOpp] = useState("");
-  const [friendlyMsg, setFriendlyMsg] = useState("");
-  const opponents = useMemo(() => {
-    const league = getLeague(friendlyLeague);
-    return league.clubs.filter((c) => c.id !== career?.clubId);
-  }, [friendlyLeague, career?.clubId]);
-
+  // Each choice saves the career; the page stays in place while it lands.
+  const career = ready ?? settling;
+  const { lang } = useT();
+  const words = trainingMessages(lang);
+  const locale = featureMessageLanguage(lang);
   if (!career) return <NoCareer loading={isLoading} />;
 
-  const doneDrill = drillDoneThisRound(career);
-  const doneFriendly = friendlyDoneThisRound(career);
-  const lastFriendlies = (career.friendlies ?? []).slice(0, 4);
-
+  const done = getDrill(drillDoneThisRound(career) ?? "");
   const players = Object.values(career.players)
     .filter((p) => p.clubId === career.clubId)
     .map((p) => playerForDisplay(p, career));
-  const avgCond = players.reduce((s, p) => s + p.condition, 0) / Math.max(1, players.length);
-  const avgMorale = players.reduce((s, p) => s + p.morale, 0) / Math.max(1, players.length);
-  const intensity = career.trainingIntensity ?? 1;
-  const lastTrainingReport = career.trainingReports?.[0] ?? null;
+  const average = (read: (p: Player) => number) =>
+    players.reduce((sum, p) => sum + read(p), 0) / Math.max(1, players.length);
+  const condition = average((p) => p.condition);
+  const morale = average((p) => p.morale);
   const youngsters = players
     .filter((p) => p.age <= 23)
     .sort((a, b) => b.ovr - a.ovr)
     .slice(0, 6);
+  const part = { career, update, locked };
 
   return (
     <GameShell career={career}>
-      <ScreenHeader title="Treino da semana" />
-      <p className="mt-1 text-sm text-muted-foreground">
-        O que você escolhe aqui vale para cada rodada até você mudar.
-      </p>
+      <div className="file-page" lang={locale} dir="ltr">
+        <header className="file-head">
+          <h1>{words.title}</h1>
+          <p>{done ? fillMessage(words.done, drillWords(done, locale)) : words.open}</p>
+        </header>
+        <div className="file-stack">
+          <DrillOfTheRound {...part} />
 
-      <TrainingBoostCard career={career} paid={paid} />
-      <DevelopmentServicesCard career={career} paid={paid} mode="training" />
-
-      <div className="mt-5 grid gap-4 lg:grid-cols-2">
-        <SectionCard className="rounded-2xl border border-border/60 surface-card p-5">
-          <h2 className="font-display text-lg uppercase tracking-wide">Foco</h2>
-          <div className="mt-3 grid gap-2 sm:grid-cols-2">
-            {FOCUS.map((f) => (
-              <button
-                key={f.key}
-                onClick={() => update({ ...career, training: f.key })}
-                className={`rounded-xl border p-3 text-left transition ${
-                  career.training === f.key
-                    ? "border-primary bg-primary/15"
-                    : "border-border hover:bg-secondary"
-                }`}
-              >
-                <p className="font-display text-sm uppercase tracking-wide">{f.label}</p>
-                <p className="mt-0.5 text-xs text-muted-foreground">{f.desc}</p>
-              </button>
-            ))}
-          </div>
-        </SectionCard>
-
-        <SectionCard className="rounded-2xl border border-border/60 surface-card p-5">
-          <h2 className="font-display text-lg uppercase tracking-wide">Intensidade</h2>
-          <div className="mt-3 space-y-2">
-            {INTENSITY.map((i) => (
-              <button
-                key={i.key}
-                onClick={() => update({ ...career, trainingIntensity: i.key })}
-                className={`flex w-full items-center gap-3 rounded-xl border p-3 text-left transition ${
-                  intensity === i.key
-                    ? "border-primary bg-primary/15"
-                    : "border-border hover:bg-secondary"
-                }`}
-              >
-                <span className="font-display text-sm uppercase tracking-wide">{i.label}</span>
-                <span className="text-xs text-muted-foreground">{i.desc}</span>
-              </button>
-            ))}
-          </div>
-
-          <div className="mt-5 grid grid-cols-2 gap-3">
-            <Gauge label="Condição média" value={avgCond} />
-            <Gauge label="Moral média" value={avgMorale} />
-          </div>
-        </SectionCard>
-      </div>
-
-      <SectionCard className="mt-4 rounded-2xl border border-border/60 surface-card p-5">
-        <h2 className="font-display text-lg uppercase tracking-wide">Exercícios táticos</h2>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Um exercício por rodada. Ele cansa o elenco, mas desenvolve o atributo treinado.
-          {doneDrill
-            ? ` Esta semana você já aplicou: ${getDrill(doneDrill)?.label ?? doneDrill}.`
-            : ""}
-        </p>
-        <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-          {DRILLS.map((d) => {
-            const applied = doneDrill === d.id;
-            return (
-              <button
-                key={d.id}
-                type="button"
-                disabled={Boolean(doneDrill) || locked}
-                aria-pressed={applied}
-                onClick={() => update(runDrill(career, d.id))}
-                className={`rounded-xl border p-3 text-left transition disabled:cursor-not-allowed disabled:opacity-50 ${
-                  applied ? "border-primary bg-primary/15" : "border-border hover:bg-secondary"
-                }`}
-              >
-                <p className="font-display text-sm uppercase tracking-wide">{d.label}</p>
-                <p className="mt-0.5 text-xs text-muted-foreground">{d.desc}</p>
-                <p className="mt-2 text-[11px] uppercase tracking-wide text-muted-foreground">
-                  desgaste {d.fatigue} · {d.targets.join(" / ")}
-                </p>
-                <p className="mt-1 text-[11px] text-muted-foreground">
-                  Trabalha{" "}
-                  {d.attrKeys
-                    .slice(0, 3)
-                    .map((key) => ATTR_LABELS[key])
-                    .join(" · ")}
-                  {d.attrKeys.length > 3 ? " e mais" : ""}.
-                </p>
-              </button>
-            );
-          })}
-        </div>
-      </SectionCard>
-
-      <SectionCard className="mt-4 rounded-2xl border border-border/60 surface-card p-5">
-        <h2 className="font-display text-lg uppercase tracking-wide">Resposta individual</h2>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Cada sessão considera idade, condição, potencial e personalidade. A evolução detalhada é
-          gradual e fica ligada ao jogador, não a uma barra genérica do elenco.
-        </p>
-        {lastTrainingReport ? (
-          <div className="mt-3 grid gap-3 md:grid-cols-3">
-            <Metric label="Desgaste da última sessão" value={`${lastTrainingReport.load} pontos`} />
-            <Metric
-              label="Condição média após a sessão"
-              value={`${lastTrainingReport.recovery}%`}
+          <SectionCard title={words.routine}>
+            <p className="file-note mb-4">{words.routineHint}</p>
+            <div className="file-facts mb-4">
+              <HudBar
+                label={words.condition}
+                value={condition}
+                tone={toneFor(condition, { good: 82, warn: 65 })}
+              />
+              <HudBar label={words.morale} value={morale} tone={toneFor(morale)} />
+            </div>
+            <ChoiceGroup
+              label={words.focus}
+              options={FOCUS.map((key) => ({
+                value: key,
+                title: words[key],
+                hint: words[`${key}Hint`],
+              }))}
+              value={career.training}
+              onChange={(training) => update({ ...career, training })}
+              locked={locked}
             />
-            <div className="rounded-xl border border-border/50 bg-background/40 p-3">
-              <p className="text-[11px] uppercase tracking-wide text-muted-foreground">
-                Responderam melhor
-              </p>
-              <p className="mt-1 text-sm">
-                {lastTrainingReport.responders.length
-                  ? lastTrainingReport.responders.slice(0, 3).join(", ")
-                  : "Nenhuma evolução destacada"}
-              </p>
-            </div>
+            <ChoiceGroup
+              label={words.intensity}
+              options={INTENSITY.map((level) => ({
+                value: level,
+                title: words[`level${level}`],
+                hint: words[`level${level}Hint`],
+              }))}
+              value={career.trainingIntensity ?? 1}
+              onChange={(trainingIntensity) => update({ ...career, trainingIntensity })}
+              locked={locked}
+            />
+          </SectionCard>
+
+          <div className="file-stack file-pair">
+            <Friendly {...part} />
+            <SectionCard title={words.young}>
+              {youngsters.length ? (
+                <ul className="file-rows">
+                  {youngsters.map((p) => (
+                    <li key={p.id}>
+                      <span className="min-w-0 flex-1">
+                        <strong>{p.name}</strong>
+                        <small>{fillMessage(words.person, { pos: p.pos, age: p.age })}</small>
+                      </span>
+                      <span className="file-note">
+                        {fillMessage(words.ceiling, {
+                          n: Math.round(p.potential ?? Math.min(99, p.ovr + 6)),
+                        })}
+                      </span>
+                      <strong className="hud-num">{Math.round(p.ovr)}</strong>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="file-note">{words.noYoung}</p>
+              )}
+            </SectionCard>
           </div>
-        ) : (
-          <p className="mt-3 rounded-xl border border-dashed border-border/60 p-3 text-sm text-muted-foreground">
-            Aplique o primeiro exercício da rodada para ver a resposta do grupo.
-          </p>
-        )}
-      </SectionCard>
-
-      <SectionCard className="mt-4 rounded-2xl border border-border/60 surface-card p-5">
-        <h2 className="font-display text-lg uppercase tracking-wide">Amistoso</h2>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Um amistoso por rodada contra qualquer clube real. Vale moral e ritmo de jogo, e cansa
-          quem está relacionado.
-        </p>
-        <div className="mt-3 flex flex-wrap items-end gap-3">
-          <label className="w-full min-w-0 max-w-full text-xs text-muted-foreground sm:w-auto">
-            Liga
-            <select
-              value={friendlyLeague}
-              onChange={(e) => {
-                setFriendlyLeague(e.target.value);
-                setFriendlyOpp("");
-              }}
-              className="mt-1 block w-full min-w-0 max-w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground"
-            >
-              {LEAGUES.map((l) => (
-                <option key={l.id} value={l.id}>
-                  {l.flag} {l.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="w-full min-w-0 max-w-full text-xs text-muted-foreground sm:w-auto">
-            Adversário
-            <select
-              value={friendlyOpp}
-              onChange={(e) => setFriendlyOpp(e.target.value)}
-              className="mt-1 block w-full min-w-0 max-w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground"
-            >
-              <option value="">Escolher clube…</option>
-              {opponents.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <button
-            type="button"
-            disabled={!friendlyOpp || doneFriendly || locked}
-            onClick={() => {
-              const res = playFriendly(career, friendlyOpp);
-              if (!res || !update(res.state)) return;
-              setFriendlyMsg(`${res.hg} x ${res.ag} contra ${res.opponent}.`);
-            }}
-            className="rounded-lg bg-primary px-4 py-2 font-display text-sm uppercase tracking-wide text-primary-foreground transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            Disputar amistoso
-          </button>
         </div>
-        <p role="status" aria-live="polite" className="mt-3 text-sm text-muted-foreground">
-          {friendlyMsg ||
-            (doneFriendly
-              ? "Amistoso desta rodada já disputado."
-              : "Nenhum amistoso nesta rodada.")}
-        </p>
-        {lastFriendlies.length > 0 && (
-          <ul className="mt-3 space-y-1 text-xs text-muted-foreground">
-            {lastFriendlies.map((f) => (
-              <li key={`${f.season}-${f.round}-${f.opponentId}`}>
-                T{f.season} · R{f.round} — {f.hg} x {f.ag} {CLUBS[f.opponentId]?.short ?? "?"}
-              </li>
-            ))}
-          </ul>
-        )}
-      </SectionCard>
 
-      <SectionCard className="mt-4 rounded-2xl border border-border/60 surface-card p-5">
-        <h2 className="font-display text-lg uppercase tracking-wide">Promessas em evolução</h2>
-        <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-          {youngsters.map((p) => (
-            <div
-              key={p.id}
-              className="flex items-center justify-between rounded-xl border border-border/50 bg-background/40 px-3 py-2"
-            >
-              <div>
-                <p className="text-sm">{p.name}</p>
-                <p className="text-xs text-muted-foreground">
-                  {p.pos} · {p.age} anos
-                </p>
-              </div>
-              <div className="text-right">
-                <p className="font-display text-lg">{p.ovr}</p>
-                <p className="text-[11px] uppercase text-muted-foreground">
-                  teto {p.potential ?? Math.min(99, p.ovr + 6)}
-                </p>
-              </div>
-            </div>
-          ))}
-          {youngsters.length === 0 ? (
-            <p className="text-sm text-muted-foreground">Nenhum jogador com 23 anos ou menos.</p>
-          ) : null}
-        </div>
-      </SectionCard>
+        <section aria-labelledby="coins-title">
+          <div className="file-heading">
+            <h2 id="coins-title">{words.coins}</h2>
+          </div>
+          <div className="file-stack file-pair">
+            <DevelopmentServicesCard career={career} paid={paid} mode="training" />
+            <TrainingBoostCard career={career} paid={paid} />
+          </div>
+        </section>
+      </div>
     </GameShell>
   );
 }
 
-function Gauge({ label, value }: { label: string; value: number }) {
+/** Opening a drill explains it; only the button inside spends the round. */
+function DrillOfTheRound({ career, update, locked }: PartProps) {
+  const { lang } = useT();
+  const words = trainingMessages(lang);
+  const sectors = tacticsMessages(lang);
+  const locale = featureMessageLanguage(lang);
+  const done = Boolean(drillDoneThisRound(career));
+  const report = career.trainingReports?.[0];
+  const result = useRef<HTMLHeadingElement>(null);
+  const [trained, setTrained] = useState(false);
+  // The pressed button leaves with the list, so the answer takes the focus.
+  useEffect(() => {
+    if (trained && done) result.current?.focus({ preventScroll: true });
+  }, [trained, done]);
+
   return (
-    <div>
-      <div className="flex justify-between text-xs text-muted-foreground">
-        <span>{label}</span>
-        <span>{Math.round(value)}%</span>
-      </div>
-      <div className="mt-1 h-2 rounded-full bg-secondary">
-        <div
-          className="h-2 rounded-full bg-primary"
-          style={{ width: `${Math.max(2, Math.min(100, value))}%` }}
-        />
-      </div>
-    </div>
+    <SectionCard title={words.drill}>
+      {done ? null : (
+        <>
+          <p className="file-note mb-3">{words.drillHint}</p>
+          <div className="file-folds">
+            {DRILLS.map((drill) => {
+              const { name, about } = drillWords(drill, locale);
+              return (
+                <details key={drill.id} name="drill">
+                  <summary>
+                    <span className="min-w-0 flex-1">
+                      <strong>{name}</strong>
+                      <small>
+                        {fillMessage(words.wear, {
+                          n: drill.fatigue,
+                          who: drill.targets
+                            .map((pos) => sectors[pos.toLowerCase() as Lowercase<typeof pos>])
+                            .join(", "),
+                        })}
+                      </small>
+                    </span>
+                    <ChevronDown size={18} aria-hidden="true" />
+                  </summary>
+                  <p>{about}</p>
+                  <p className="file-note">
+                    {fillMessage(words.works, {
+                      list: drill.attrKeys
+                        .slice(0, 3)
+                        .map((key) => attributeName(key, locale).toLowerCase())
+                        .join(", "),
+                    })}
+                  </p>
+                  <Button
+                    type="button"
+                    className="mt-3"
+                    disabled={locked}
+                    onClick={() => {
+                      if (update(runDrill(career, drill.id))) setTrained(true);
+                    }}
+                  >
+                    {words.apply}
+                  </Button>
+                </details>
+              );
+            })}
+          </div>
+        </>
+      )}
+      {report ? (
+        <>
+          <h3 ref={result} tabIndex={-1} className={done ? "mb-3" : "mb-3 mt-6"}>
+            {words.last}
+          </h3>
+          <dl className="file-facts">
+            <div>
+              <dt>{words.load}</dt>
+              <dd>{fillMessage(words.points, { n: report.load })}</dd>
+            </div>
+            <div>
+              <dt>{words.after}</dt>
+              <dd>{report.recovery}%</dd>
+            </div>
+            <div>
+              <dt>{words.best}</dt>
+              <dd>{report.responders.slice(0, 3).join(", ") || words.nobody}</dd>
+            </div>
+          </dl>
+        </>
+      ) : null}
+    </SectionCard>
   );
 }
 
-function Metric({ label, value }: { label: string; value: string }) {
+function Friendly({ career, update, locked }: PartProps) {
+  const { lang } = useT();
+  const words = trainingMessages(lang);
+  const locale = featureMessageLanguage(lang);
+  const [league, setLeague] = useState(career.leagueId);
+  const [rival, setRival] = useState("");
+  const score = (f: { hg: number; ag: number }) => `${f.hg}–${f.ag}`;
+  const all = career.friendlies ?? [];
+  const now = all.find((f) => f.season === career.season && f.round === career.round);
+  const before = all.filter((f) => f !== now).slice(0, 4);
+
   return (
-    <div className="rounded-xl border border-border/50 bg-background/40 p-3">
-      <p className="text-[11px] uppercase tracking-wide text-muted-foreground">{label}</p>
-      <p className="mt-1 font-display text-lg">{value}</p>
-    </div>
+    <SectionCard title={words.friendly}>
+      {now ? (
+        <p role="status">
+          {fillMessage(words.score, {
+            score: score(now),
+            club: CLUBS[now.opponentId]?.name ?? now.opponentId,
+          })}
+        </p>
+      ) : (
+        <div className="file-stack">
+          <p className="file-note">{words.friendlyHint}</p>
+          <Field label={words.league}>
+            <NativeSelect
+              value={league}
+              onChange={(e) => {
+                setLeague(e.target.value);
+                setRival("");
+              }}
+            >
+              {LEAGUES.map((l) => (
+                <option key={l.id} value={l.id}>
+                  {leagueLabel(l, locale)}
+                </option>
+              ))}
+            </NativeSelect>
+          </Field>
+          <Field label={words.rival}>
+            <NativeSelect value={rival} onChange={(e) => setRival(e.target.value)}>
+              <option value="">{words.pick}</option>
+              {getLeague(league).clubs.map((club) =>
+                club.id === career.clubId ? null : (
+                  <option key={club.id} value={club.id}>
+                    {club.name}
+                  </option>
+                ),
+              )}
+            </NativeSelect>
+          </Field>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={!rival || locked}
+            onClick={() => {
+              const match = playFriendly(career, rival);
+              if (match) update(match.state);
+            }}
+          >
+            {words.play}
+          </Button>
+        </div>
+      )}
+      {before.length ? (
+        <ul className="file-rows mt-3">
+          {before.map((f) => (
+            <li key={`${f.season}-${f.round}`}>
+              <span className="min-w-0 flex-1">
+                {CLUBS[f.opponentId]?.name ?? f.opponentId}
+                <small>{fillMessage(words.before, { round: f.round, season: f.season })}</small>
+              </span>
+              <strong className="hud-num">{score(f)}</strong>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </SectionCard>
   );
 }
