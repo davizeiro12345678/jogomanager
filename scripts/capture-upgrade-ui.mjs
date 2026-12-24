@@ -364,8 +364,13 @@ async function careerWizard(viewport, makeGuest = false) {
   };
   report.journeys.push(journey);
   try {
-    await page.locator("#manager-name").fill("QA Local Fixture", { timeout: 20000 });
-    journey.countries = await page.locator(".career-country-list button").allTextContents();
+    await page
+      .getByLabel("Nome do treinador", { exact: true })
+      .fill("QA Local Fixture", { timeout: 20000 });
+    journey.countries = await page
+      .getByLabel("País de origem", { exact: true })
+      .locator("option")
+      .allTextContents();
     journey.duplicates = journey.countries.filter(
       (name, index, list) => list.indexOf(name) !== index,
     );

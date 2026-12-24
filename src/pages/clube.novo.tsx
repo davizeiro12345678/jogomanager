@@ -192,21 +192,27 @@ export function NewClubPage() {
     ] as const
   )[step]!;
   const part = PARTS[step];
-  const problem = blocked
-    ? text.blocked
-    : step < LAST_STEP
+  // The account did not confirm the career that is there: only it can answer.
+  const unconfirmed =
+    blocked || step < LAST_STEP
       ? null
       : opening.offline
         ? managerText.offline
         : opening.status === "error"
           ? managerText.unconfirmed
-          : opening.failure === "replace"
-            ? managerText.failedReplace
-            : opening.failure === "create"
-              ? managerText.failedCreate
-              : opening.failure
-                ? managerText.failedPrepare
-                : null;
+          : null;
+  const problem = blocked
+    ? text.blocked
+    : step < LAST_STEP
+      ? null
+      : (unconfirmed ??
+        (opening.failure === "replace"
+          ? managerText.failedReplace
+          : opening.failure === "create"
+            ? managerText.failedCreate
+            : opening.failure
+              ? managerText.failedPrepare
+              : null));
 
   return (
     <main className="creation" lang={featureMessageLanguage(lang)} dir="ltr">
@@ -407,7 +413,12 @@ export function NewClubPage() {
             ) : null}
             {problem ? (
               <p role="alert" className="creation-problem">
-                {problem}
+                {problem}{" "}
+                {unconfirmed ? (
+                  <Button variant="link" onClick={() => void opening.retry()}>
+                    {managerText.retry}
+                  </Button>
+                ) : null}
               </p>
             ) : null}
             <Button

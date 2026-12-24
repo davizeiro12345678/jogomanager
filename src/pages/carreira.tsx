@@ -6,7 +6,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 
-import { Clapperboard, Sparkles } from "lucide-react";
+import { Clapperboard, Sparkles, TriangleAlert } from "lucide-react";
 
 import { GameShell } from "@/components/game/GameShell";
 
@@ -16,7 +16,9 @@ import { Crest } from "@/components/game/Crest";
 
 import { Cutscene } from "@/components/game/Cutscene";
 
+import { Alert, AlertContent } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { ErrorPanel } from "@/components/ui/content-state";
 import { CoachClubOverview } from "@/components/game/coach/CoachClubOverview";
 import { CoachDecisionDesk } from "@/components/game/coach/CoachDecisionDesk";
 import { CoachWeekPlanner } from "@/components/game/coach/CoachWeekPlanner";
@@ -41,6 +43,8 @@ import { worldFor } from "@/game/career-world";
 
 import { useCareer } from "@/hooks/useCareer";
 import { track } from "@/lib/analytics";
+import { canMutateCareer } from "@/lib/career-hydration";
+import type { CareerState } from "@/game/types";
 
 import { DEFAULT_MANAGER_LOOK } from "@/game/manager-profile";
 import { SCENE_COLORS } from "@/game/manager-look-options";
@@ -51,7 +55,7 @@ import { useT } from "@/i18n/provider";
 export function CoachCareerPage() {
   const { lang } = useT();
   const text = coachCareerMessages(lang);
-  const { career: ready, settling, saving, update, isLoading } = useCareer();
+  const { career: ready, settling, saving, status, update, retry, isLoading } = useCareer();
   // While the save of this page lands the career is on hold: everything stays
   // where it is and no control answers.
   const career = ready ?? settling;
@@ -61,14 +65,25 @@ export function CoachCareerPage() {
   const [busy, setBusy] = useState(false);
   const running = useRef(false);
   const [weekFailed, setWeekFailed] = useState(false);
-  // With an account the career is back before its copy reaches the cloud, and a
-  // change made in between is refused.
-  const held = saving || !ready;
+  // With an account the career is back before its copy reaches the cloud, and it
+  // is also on screen when the account did not answer. A change is refused then.
+  const held = saving || !ready || !canMutateCareer(status);
   const locked = busy || held;
+  // The notice stays while the page tries again, with the button that was pressed.
+  const [unread, setUnread] = useState(false);
+  if (status === "error" ? !unread : unread && status !== "loading") setUnread(!unread);
+  /** Where a change was made that the career did not take. */
+  const [refused, setRefused] = useState<"desk" | "story" | null>(null);
+  const keep = (next: CareerState, place: "desk" | "story") => {
+    const kept = update(next);
+    setRefused(kept ? null : place);
+    return kept;
+  };
   // A scene opens once the week is saved, because its choice is saved too, and
-  // then stays open until it ends.
+  // then stays open until it ends. A week that was taken back takes its scene.
   const [onStage, setOnStage] = useState<string | null>(null);
-  if (scene !== onStage && !(scene && held)) setOnStage(scene);
+  if (scene && scene !== onStage && status === "error") setScene(null);
+  else if (scene !== onStage && !(scene && held)) setOnStage(scene);
   // The panels of the week start over with each round, and the button that was
   // pressed goes with them. The keyboard goes on from the same part of the page.
   const resume = useRef(false);
@@ -126,14 +141,35 @@ export function CoachCareerPage() {
     };
   }, [captain, choicePlayer, scene, world]);
 
+  const trouble =
+    unread || (!career && status === "offline") ? (
+      <ErrorPanel
+        title={text.unread}
+        hint={status === "loading" ? text.loading : text.unreadHint}
+        retryLabel={text.retry}
+        onRetry={() => {
+          resume.current = true;
+          void retry();
+        }}
+      />
+    ) : null;
   if (!career || !squad)
-    return isLoading ? (
+    return trouble || isLoading ? (
       <GameShell career={null}>
-        <SkeletonRows label={text.loading} />
+        <div lang={featureMessageLanguage(lang)} dir="ltr">
+          <h1 className="sr-only">{text.title}</h1>
+          {trouble ?? <SkeletonRows label={text.loading} />}
+        </div>
       </GameShell>
     ) : (
       <NoCareer />
     );
+  const notKept = (
+    <Alert variant="destructive" className="my-4">
+      <TriangleAlert aria-hidden="true" />
+      <AlertContent lang={featureMessageLanguage(lang)}>{text.notKept}</AlertContent>
+    </Alert>
+  );
 
   async function run(action: WeekActionId) {
     if (!ready || held || ready.sacked || running.current) return;
@@ -144,7 +180,11 @@ export function CoachCareerPage() {
     try {
       const w = await coachWeekAsync(ready, action);
       if (!w) return;
-      update(w.state);
+      if (!update(w.state)) {
+        setWeekFailed(true);
+        return;
+      }
+      setRefused(null);
       setPreview(false);
       if (w.scene && CUTSCENES[w.scene]) setScene(w.scene);
     } catch {
@@ -179,7 +219,7 @@ export function CoachCareerPage() {
           onEffect={
             preview
               ? undefined
-              : (effect, reaction) => update(applyChoiceEffect(career, effect, reaction))
+              : (effect, reaction) => void keep(applyChoiceEffect(career, effect, reaction), "desk")
           }
           onDone={() => setScene(null)}
         />
@@ -214,6 +254,8 @@ export function CoachCareerPage() {
           <a href="#coach-story">{text.story}</a>
           <a href="#coach-results">{text.results}</a>
         </nav>
+        {trouble ? <div className="my-4">{trouble}</div> : null}
+        {refused === "desk" ? notKept : null}
         {/* These panels are still written in Portuguese only. */}
         <div lang="pt-BR" className="contents">
           <CoachDecisionDesk
@@ -221,8 +263,7 @@ export function CoachCareerPage() {
             career={career}
             busy={locked}
             onCommit={(next) => {
-              update(next);
-              track("decisao_bastidor_confirmada");
+              if (keep(next, "desk")) track("decisao_bastidor_confirmada");
             }}
           />
           <CoachWeekPlanner
@@ -240,7 +281,8 @@ export function CoachCareerPage() {
             aria-label={text.story}
             inert={locked || undefined}
           >
-            <CareerWorldPanel career={career} update={update} />
+            {refused === "story" ? notKept : null}
+            <CareerWorldPanel career={career} update={(next) => keep(next, "story")} />
           </section>
           <CoachResults career={career} />
         </div>
