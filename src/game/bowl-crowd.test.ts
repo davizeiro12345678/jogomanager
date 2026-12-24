@@ -1,3 +1,4 @@
+import { Frustum, Matrix4, PerspectiveCamera } from "three";
 import { describe, expect, it } from "vitest";
 import { bowlAttendance } from "./bowl-attendance";
 import { BowlNearSeats } from "./bowl-near-seats";
@@ -72,6 +73,50 @@ describe("seated crowd", () => {
     expect(picker.select(blocks, 0, 3, 34, 0)).toMatchObject({ count: 0, radius: 0 });
     expect(picker.select(blocks, NaN, 3, 34, 46)).toMatchObject({ count: 0, radius: 0 });
     expect(picker.select(blocks, 0, 400, 0, 46).count).toBe(0);
+  });
+
+  it("spends the close mesh only on seats inside the picture", () => {
+    const blocks = attendance(1);
+    const lens = (x: number, y: number, z: number, towards: [number, number, number]) => {
+      const camera = new PerspectiveCamera(40, 16 / 9, 0.1, 400);
+      camera.position.set(x, y, z);
+      camera.lookAt(...towards);
+      camera.updateMatrixWorld();
+      const view = new Frustum().setFromProjectionMatrix(
+        new Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
+      );
+      const picker = new BowlNearSeats(500).select(blocks, x, y, z, 46, view);
+      return {
+        view,
+        picker,
+        drawn: blocks.filter(({ boxes }) => boxes.some((box) => view.intersectsBox(box))),
+      };
+    };
+    // Behind the goal, looking down the pitch: the stand at the lens's back used
+    // to take all 500 close seats and to be drawn whole.
+    const goal = lens(-58.5, 6.5, 2, [0, 0, 0]);
+    const behind = blocks.filter(({ boxes }) => boxes.every((box) => box.max.x < -58.5));
+    expect(behind.length).toBeGreaterThan(0);
+    expect(goal.drawn.some((block) => behind.includes(block))).toBe(false);
+    for (let i = 0; i < goal.picker.count; i++) {
+      const { matrices } = blocks[goal.picker.seats[i * 2]!]!;
+      expect(matrices[goal.picker.seats[i * 2 + 1]! * 16 + 12]!).toBeGreaterThan(-62);
+    }
+    // Facing a stand, every visible seat inside the radius is in the list.
+    const { picker, view } = lens(10, 3, 12, [10, 6, 45]);
+    expect(picker.count).toBeGreaterThan(200);
+    let visible = 0;
+    for (const { matrices: m, count } of blocks)
+      for (let seat = 0; seat < count; seat++) {
+        const o = seat * 16 + 12;
+        const inside = Math.hypot(m[o]! - 10, m[o + 1]! - 3, m[o + 2]! - 12) < picker.radius;
+        const seen = view.planes.every(
+          ({ normal: n, constant }) =>
+            n.x * m[o]! + n.y * m[o + 1]! + n.z * m[o + 2]! + constant > 0,
+        );
+        if (inside && seen) visible++;
+      }
+    expect(picker.count).toBeGreaterThanOrEqual(visible);
   });
 
   it("puts flags above the balcony, not inside it", () => {

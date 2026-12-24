@@ -16,6 +16,9 @@ export interface BowlBlock {
   /** Chair shell colour in rgb. */
   chairs: Float32Array;
   sphere: THREE.Sphere;
+  /** Tight bounds for culling, a few rows and metres each: one sphere, or one
+   * box, around a sloped stand reaches the pitch and is never out of view. */
+  boxes: THREE.Box3[];
 }
 
 const NEUTRAL = ["#d8d8d8", "#8fa3b8", "#42506b", "#e0c07a", "#b8c4cf", "#6c7a8c", "#23272e"];
@@ -63,8 +66,8 @@ export function bowlAttendance(
     styles: new Float32Array(count * 2),
     chairs: new Float32Array(count * 3),
     sphere: new THREE.Sphere(),
+    boxes: [],
   }));
-  const bounds = blocks.map(() => new THREE.Box3());
   const cursor = new Array<number>(10).fill(0);
   const point = new THREE.Vector3();
   for (let seat = 0; seat < seats.count; seat++) {
@@ -84,7 +87,8 @@ export function bowlAttendance(
       [cos, 0, -sin, 0, 0, 1, 0, 0, sin, 0, cos, 0, x, y + SUPPORTER_ORIGIN, z, 1],
       slot * 16,
     );
-    bounds[target]!.expandByPoint(point.set(x, y, z));
+    const cell = (row >> 2) * 8 + Math.floor(seats.along[seat]! * 7.99);
+    (block.boxes[cell] ??= new THREE.Box3()).expandByPoint(point.set(x, y, z));
 
     const second = crowdSeatVariation(seat, row, stand, 11);
     // Groups mingle at their edges: blocks never meet along a ruled line.
@@ -118,11 +122,15 @@ export function bowlAttendance(
     const wear = 0.86 + second.shade * 0.2;
     block.chairs.set([pale.r * wear, pale.g * wear, pale.b * wear], slot * 3);
   }
-  blocks.forEach((block, index) => {
-    if (block.count === 0) return;
-    bounds[index]!.getBoundingSphere(block.sphere);
-    // Room for a raised arm and a jumping supporter.
-    block.sphere.radius += 2.2;
+  return blocks.filter((block) => {
+    const whole = new THREE.Box3();
+    block.boxes = Object.values(block.boxes);
+    for (const box of block.boxes) {
+      // Room for a raised arm and a jumping supporter.
+      box.max.y += 2.6;
+      whole.union(box.expandByVector(point.set(0.9, 0.2, 0.9)));
+    }
+    whole.getBoundingSphere(block.sphere);
+    return block.count > 0;
   });
-  return blocks.filter((block) => block.count > 0);
 }
