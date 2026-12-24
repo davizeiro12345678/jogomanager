@@ -20,7 +20,16 @@ const DREI = readdirSync(DREI_ROOT, { recursive: true, encoding: "utf8" })
 const PROJECT = readdirSync("src", { recursive: true, encoding: "utf8" })
   .filter((file) => /\.tsx?$/.test(file) && !/\.test\./.test(file))
   .map((file) => path.resolve("src", file));
-const read = (file: string) => readFileSync(file, "utf8").replace(/\r\n/g, "\n");
+// Reading over a thousand files costs more than all the parsing: do it once.
+const sources = new Map<string, string>();
+const read = (file: string) => {
+  let source = sources.get(file);
+  if (source === undefined) {
+    source = readFileSync(file, "utf8").replace(/\r\n/g, "\n");
+    sources.set(file, source);
+  }
+  return source;
+};
 /** Every shader file outside the engine, before and after. Parsed once. */
 const COMPACTED = [...PROJECT, ...LIBRARIES, ...DREI].flatMap((file) => {
   const before = read(file);
@@ -113,7 +122,8 @@ it("keeps every piece of shader text that some module looks up", () => {
   const lookups = new Map<string, typeof compacted>();
   for (const file of [...PROJECT, ...LIBRARIES, ...DREI]) {
     const source = read(file);
-    if (!/[sS]hader/.test(source)) continue;
+    // Only a file that patches or writes a shader can search one.
+    if (!/(?:vertex|fragment)Shader|onBeforeCompile|ShaderChunk/.test(source)) continue;
     const kind = /\.js$/.test(file) ? ts.ScriptKind.JS : ts.ScriptKind.TSX;
     const tree = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, false, kind);
     const visit = (node: ts.Node) => {
