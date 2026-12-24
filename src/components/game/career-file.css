@@ -335,7 +335,7 @@ a.file-ledger-entry:active {
   color: var(--muted-foreground);
   font-size: var(--text-sm);
 }
-.career-content .file-facts dd {
+.career-content dl.file-facts dd {
   text-align: start;
   white-space: normal;
 }
