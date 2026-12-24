@@ -2,15 +2,21 @@
  * Retrato vetorial do treinador, desenhado a partir do perfil criado
  * no início do jogo. Sem imagens externas — tudo SVG determinístico.
  */
+import {
+  HAIR_COLORS,
+  MANAGER_OUTFITS,
+  MANAGER_SKINS,
+  PORTRAIT_INK,
+} from "@/game/manager-look-options";
 import type { ManagerLook } from "@/game/types";
+import { featureMessages } from "@/i18n/feature-messages";
+import { useT } from "@/i18n/provider";
 
-const SKINS = ["#f2d4bb", "#e8bd97", "#d29a6e", "#b57748", "#8a5433", "#5c3721"];
-
-const OUTFITS = [
-  { body: "#1b2432", collar: "#f4f4f5", accent: "#c8a24a" }, // terno
-  { body: "#123d2c", collar: "#0f5132", accent: "#8bd6a6" }, // agasalho
-  { body: "#2f3a45", collar: "#4c5966", accent: "#9fb3c8" }, // casual
-];
+const LABEL = {
+  pt: { portrait: "Retrato do treinador" },
+  en: { portrait: "Portrait of the manager" },
+  es: { portrait: "Retrato del entrenador" },
+};
 
 export interface ManagerPortraitProps {
   look: ManagerLook;
@@ -21,9 +27,10 @@ export interface ManagerPortraitProps {
 }
 
 export function ManagerPortrait({ look, size = 96, accent, className }: ManagerPortraitProps) {
-  const skin = SKINS[Math.abs(look.skin) % SKINS.length]!;
-  const outfit = OUTFITS[Math.abs(look.outfit) % OUTFITS.length]!;
-  const hair = look.hairColor || "#2b2118";
+  const { lang } = useT();
+  const skin = MANAGER_SKINS[Math.abs(look.skin) % MANAGER_SKINS.length]!;
+  const outfit = MANAGER_OUTFITS[Math.abs(look.outfit) % MANAGER_OUTFITS.length]!;
+  const hair = look.hairColor || HAIR_COLORS[0];
   const h = Math.abs(look.hair) % 7;
   const b = Math.abs(look.beard) % 5;
   const ring = accent ?? outfit.accent;
@@ -35,16 +42,16 @@ export function ManagerPortrait({ look, size = 96, accent, className }: ManagerP
       viewBox="0 0 100 100"
       className={className}
       role="img"
-      aria-label="Retrato do treinador"
+      aria-label={featureMessages(lang, LABEL).portrait}
     >
       <defs>
         <clipPath id={`mp-clip-${h}-${b}-${look.skin}`}>
           <circle cx="50" cy="50" r="47" />
         </clipPath>
         <radialGradient id={`mp-bg-${h}`} cx="50%" cy="18%" r="85%">
-          <stop offset="0%" stopColor="#2c4a36" />
-          <stop offset="55%" stopColor="#14202a" />
-          <stop offset="100%" stopColor="#080d12" />
+          <stop offset="0%" stopColor={PORTRAIT_INK.backdrop[0]} />
+          <stop offset="55%" stopColor={PORTRAIT_INK.backdrop[1]} />
+          <stop offset="100%" stopColor={PORTRAIT_INK.backdrop[2]} />
         </radialGradient>
         {/* Soft key light from top-left gives the face volume instead of a flat disc. */}
         <radialGradient id="mp-face-shade" cx="38%" cy="32%" r="75%">
@@ -124,12 +131,12 @@ export function ManagerPortrait({ look, size = 96, accent, className }: ManagerP
           fill="none"
           strokeLinecap="round"
         />
-        <ellipse cx="43" cy="45.2" rx="2.9" ry="2.1" fill="#f6f3ee" />
-        <ellipse cx="57" cy="45.2" rx="2.9" ry="2.1" fill="#f6f3ee" />
-        <circle cx="43.2" cy="45.3" r="1.5" fill="#4a3424" />
-        <circle cx="57.2" cy="45.3" r="1.5" fill="#4a3424" />
-        <circle cx="43.2" cy="45.3" r="0.7" fill="#0d0d0d" />
-        <circle cx="57.2" cy="45.3" r="0.7" fill="#0d0d0d" />
+        <ellipse cx="43" cy="45.2" rx="2.9" ry="2.1" fill={PORTRAIT_INK.eye} />
+        <ellipse cx="57" cy="45.2" rx="2.9" ry="2.1" fill={PORTRAIT_INK.eye} />
+        <circle cx="43.2" cy="45.3" r="1.5" fill={PORTRAIT_INK.iris} />
+        <circle cx="57.2" cy="45.3" r="1.5" fill={PORTRAIT_INK.iris} />
+        <circle cx="43.2" cy="45.3" r="0.7" fill={PORTRAIT_INK.pupil} />
+        <circle cx="57.2" cy="45.3" r="0.7" fill={PORTRAIT_INK.pupil} />
         <circle cx="43.8" cy="44.7" r="0.45" fill="#ffffff" />
         <circle cx="57.8" cy="44.7" r="0.45" fill="#ffffff" />
         <path
@@ -156,11 +163,12 @@ export function ManagerPortrait({ look, size = 96, accent, className }: ManagerP
           fill="none"
           strokeLinecap="round"
         />
-        <ellipse cx="38" cy="52" rx="3.5" ry="2" fill="#c0504d" opacity="0.08" />
-        <ellipse cx="62" cy="52" rx="3.5" ry="2" fill="#c0504d" opacity="0.08" />
+        <ellipse cx="38" cy="52" rx="3.5" ry="2" fill={PORTRAIT_INK.cheek} opacity="0.08" />
+        <ellipse cx="62" cy="52" rx="3.5" ry="2" fill={PORTRAIT_INK.cheek} opacity="0.08" />
         <path
           d="M45 57 Q50 60 55 57"
-          stroke="#00000055"
+          stroke="#000"
+          strokeOpacity="0.33"
           strokeWidth="1.6"
           fill="none"
           strokeLinecap="round"

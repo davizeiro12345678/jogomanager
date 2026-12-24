@@ -1,5 +1,5 @@
 import { Crest } from "@/components/game/Crest";
-import { Chips } from "@/components/game/CrestBuilder";
+import { Chips } from "@/components/game/creation-parts";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -9,14 +9,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import {
-  CREST_EMBLEMS,
-  CREST_PATTERNS,
-  CREST_SHAPES,
-  EMBLEM_LABEL,
-  KIT_PATTERNS,
-} from "@/game/crest-options";
+import { CREST_EMBLEMS, CREST_PATTERNS, CREST_SHAPES, KIT_PATTERNS } from "@/game/crest-options";
 import { CLUBS, LEAGUES } from "@/game/data/leagues";
+import { clubStyleMessages } from "@/i18n/club-style-messages";
+import { useT } from "@/i18n/provider";
 import { removeClub, upsertClub, type ClubOverride, type CustomData } from "@/lib/customData";
 import { useMemo, useRef, useState } from "react";
 import { CHANTS, labelCls, readImage, ROOFS } from "./shared";
@@ -24,6 +20,7 @@ import { CHANTS, labelCls, readImage, ROOFS } from "./shared";
 /* =============================================================== CLUBES === */
 
 export default function ClubsTab({ data, onChange }: { data: CustomData; onChange: () => void }) {
+  const names = clubStyleMessages(useT().lang);
   const [leagueId, setLeagueId] = useState(LEAGUES[0]!.id);
   const league = useMemo(() => LEAGUES.find((l) => l.id === leagueId) ?? LEAGUES[0]!, [leagueId]);
   const [clubId, setClubId] = useState(league.clubs[0]?.id ?? "");
@@ -225,19 +222,19 @@ export default function ClubsTab({ data, onChange }: { data: CustomData; onChang
               label="Formato"
               value={form.crest!.shape}
               onChange={(v) => setCrest({ shape: v })}
-              options={CREST_SHAPES.map((s) => ({ id: s, label: s }))}
+              options={CREST_SHAPES.map((s) => ({ id: s, label: names[`shape_${s}`] }))}
             />
             <Chips
               label="Estampa"
               value={form.crest!.pattern}
               onChange={(v) => setCrest({ pattern: v })}
-              options={CREST_PATTERNS.map((s) => ({ id: s, label: s }))}
+              options={CREST_PATTERNS.map((s) => ({ id: s, label: names[`crest_${s}`] }))}
             />
             <Chips
               label="Símbolo"
               value={form.crest!.emblem}
               onChange={(v) => setCrest({ emblem: v })}
-              options={CREST_EMBLEMS.map((s) => ({ id: s, label: EMBLEM_LABEL[s] }))}
+              options={CREST_EMBLEMS.map((s) => ({ id: s, label: names[`emblem_${s}`] }))}
             />
           </div>
         </div>
@@ -248,7 +245,7 @@ export default function ClubsTab({ data, onChange }: { data: CustomData; onChang
             label="Padrão"
             value={form.kit!.pattern}
             onChange={(v) => setKit({ pattern: v })}
-            options={KIT_PATTERNS.map((s) => ({ id: s, label: s }))}
+            options={KIT_PATTERNS.map((s) => ({ id: s, label: names[`kit_${s}`] }))}
           />
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
             <div>

@@ -1,35 +1,36 @@
-import { exportClubPortrait } from "@/lib/club-portrait-export";
-import { CreationSteps } from "@/components/game/CreationSteps";
-import { ClubStyleSteps } from "@/components/game/club-creator/ClubStyleSteps";
-import { Button } from "@/components/ui/button";
-import { ScreenHeader } from "@/components/game/screen-kit";
-
-import { useNavigate } from "@tanstack/react-router";
-
+import { Link, useNavigate } from "@tanstack/react-router";
+import { ArrowLeft, ArrowRight } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 
-import { Crest } from "@/components/game/Crest";
+import { ClubCreationReview } from "@/components/game/club-creator/ClubCreationReview";
+import { ClubStyleSteps } from "@/components/game/club-creator/ClubStyleSteps";
 import { KitPreview } from "@/components/game/ClubKitPreview";
-
+import { LeagueField, RangeField } from "@/components/game/creation-parts";
+import { CreationSteps, StepHeading } from "@/components/game/CreationSteps";
+import { Crest } from "@/components/game/Crest";
+import { ManagerLookFields, ManagerProfileFields } from "@/components/game/ManagerFields";
 import { ManagerPortrait } from "@/components/game/ManagerPortrait";
-import { HAIR_COLORS } from "@/game/manager-look-options";
-
+import { Alert, AlertContent } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button-variants";
+import { Field } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
 import { initCareer } from "@/game/career";
-
+import { clearClubStyle, setClubStyle } from "@/game/customStyle";
 import { LEAGUES } from "@/game/data/leagues";
-
 import {
   createManagerProfile,
   DEFAULT_MANAGER_ATTRIBUTES,
   DEFAULT_MANAGER_LOOK,
 } from "@/game/manager-profile";
-
 import type { ManagerAttributes, ManagerLook, ManagerPersonality } from "@/game/types";
-
-import { useCareer } from "@/hooks/useCareer";
-
-import { startWorldForNewCareer } from "@/lib/world";
-
+import { useCareerStart } from "@/hooks/useCareerStart";
+import { clubCreationMessages } from "@/i18n/club-creation-messages";
+import { featureMessageLanguage, fillMessage } from "@/i18n/feature-messages";
+import { managerCreationMessages } from "@/i18n/manager-creation-messages";
+import { useT } from "@/i18n/provider";
+import { exportClubPortrait } from "@/lib/club-portrait-export";
+import { containsProfanity } from "@/lib/moderation";
 import {
   clearMyClub,
   clubToBeReplaced,
@@ -44,51 +45,22 @@ import {
   type ClubDraft,
   type MyClub,
 } from "@/lib/myClub";
-import { startCareerAnalyticsId } from "@/lib/career-analytics-id";
-import { containsProfanity } from "@/lib/moderation";
+import { startWorldForNewCareer } from "@/lib/world";
 
-const STEPS = ["Treinador e identidade", "Escudo", "Uniforme", "Estádio", "Torcida e revisão"];
-
-const MANAGER_PERSONALITY_LABELS: Record<ManagerPersonality, string> = {
-  calmo: "Calmo",
-  motivador: "Motivador",
-  durao: "Durão",
-  tatico: "Tático",
-  jovem: "Jovem promessa",
-};
-
-const MANAGER_ATTRIBUTE_LABELS: { key: keyof ManagerAttributes; label: string }[] = [
-  { key: "attack", label: "Ataque" },
-  { key: "defense", label: "Defesa" },
-  { key: "market", label: "Mercado" },
-  { key: "squad", label: "Elenco" },
-  { key: "media", label: "Imprensa" },
-];
-
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <label className="block text-sm">
-      <span className="mb-1 block text-xs uppercase tracking-wide text-muted-foreground">
-        {label}
-      </span>
-      {children}
-    </label>
-  );
-}
-
-const inputClass =
-  "w-full rounded-lg border border-border/60 bg-background/70 px-3 py-2 text-sm outline-none focus:border-primary";
-
-const smallBtn =
-  "flex min-h-11 items-center justify-center rounded-lg border border-border/60 px-3 py-2 text-xs hover:border-primary";
+const PARTS = [null, "crest", "kit", "home", null, null] as const;
+const MANAGER_STEP = 4;
+const LAST_STEP = 5;
+const PREVIEW_ID = "club-preview";
 
 export function NewClubPage() {
   const navigate = useNavigate();
-  const { update } = useCareer();
+  const { lang } = useT();
+  const text = clubCreationMessages(lang);
+  const managerText = managerCreationMessages(lang);
+  const opening = useCareerStart();
   const [step, setStep] = useState(0);
   const [furthest, setFurthest] = useState(0);
   const [manager, setManager] = useState("");
-  const [nameError, setNameError] = useState("");
   const [managerAge, setManagerAge] = useState(38);
   const [managerLook, setManagerLook] = useState<ManagerLook>({ ...DEFAULT_MANAGER_LOOK });
   const [managerPersonality, setManagerPersonality] = useState<ManagerPersonality>("motivador");
@@ -97,103 +69,94 @@ export function NewClubPage() {
     ...DEFAULT_MANAGER_ATTRIBUTES,
   });
   const [club, setClub] = useState<MyClub>(() => ({ ...DEFAULT_MY_CLUB, id: "my-clube" }));
-
-  const set = <K extends keyof MyClub>(k: K, v: MyClub[K]) => setClub((c) => ({ ...c, [k]: v }));
-  const setKit = (patch: Partial<MyClub["kit"]>) =>
-    setClub((c) => ({ ...c, kit: { ...c.kit, ...patch } }));
-  const setCrest = (patch: Partial<MyClub["crest"]>) =>
-    setClub((c) => ({ ...c, crest: { ...c.crest, ...patch } }));
-  const setStadium = (patch: Partial<MyClub["stadium"]>) =>
-    setClub((c) => ({ ...c, stadium: { ...c.stadium, ...patch } }));
-  const setFans = (patch: Partial<MyClub["fans"]>) =>
-    setClub((c) => ({ ...c, fans: { ...c.fans, ...patch } }));
+  const change = (patch: Partial<MyClub>) => setClub((current) => ({ ...current, ...patch }));
 
   const [draftKey, setDraftKey] = useState<string | null>(null);
   const [drafts, setDrafts] = useState<ClubDraft[]>([]);
   const [note, setNote] = useState("");
   const [existing, setExisting] = useState<MyClub | null>(null);
+  const [askRemove, setAskRemove] = useState(false);
 
   useEffect(() => {
     setDrafts(listClubDrafts());
     setExisting(readMyClub());
   }, []);
 
-  const preview = useMemo(
-    () => ({
-      id: club.id,
-      name: club.name || "Seu Clube",
-      short: club.short || "SC",
+  const clubName = club.name.trim() || text.fallbackName;
+  const managerName = manager.trim() || managerText.fallbackName;
+  const managerLine = `${managerName} · ${managerText[managerPersonality]} · ${fillMessage(managerText.stars, { n: managerReputation })}`;
+  const preview = useMemo(() => {
+    // The crest is drawn from the style registered for its club, so the choices
+    // are registered under an id that belongs to this preview only.
+    setClubStyle(PREVIEW_ID, { crest: { ...club.crest, founded: club.founded } });
+    return {
+      id: PREVIEW_ID,
+      name: clubName,
+      short: club.short || clubName.slice(0, 2).toUpperCase(),
       league: club.leagueId,
       primary: club.primary,
       secondary: club.secondary,
       strength: club.strength,
-    }),
-    [club],
-  );
-
-  /** clube que perde a vaga na liga escolhida */
+    };
+  }, [club, clubName]);
+  useEffect(() => () => clearClubStyle(PREVIEW_ID), []);
+  /** The club that would lose its place in the chosen league. */
   const victim = useMemo(() => clubToBeReplaced(club.leagueId), [club.leagueId]);
+  const blocked = [manager, club.name, club.short].some((value) => containsProfanity(value));
 
   function normalized(): MyClub {
-    const id = slugifyClubId(club.name || "clube");
     return {
       ...club,
-      id,
-      name: club.name.trim() || "Seu Clube",
-      short: (club.short.trim() || club.name.trim().slice(0, 3) || "SCL").toUpperCase().slice(0, 4),
+      id: slugifyClubId(club.name || "clube"),
+      name: clubName,
+      short: (club.short.trim() || clubName.slice(0, 3)).toUpperCase().slice(0, 4),
       crest: { ...club.crest, founded: club.founded },
       kit: { ...club.kit, base: club.primary, detail: club.secondary },
     };
   }
 
-  function saveDraft() {
-    const d = saveClubDraft(normalized(), draftKey ?? undefined);
-    setDraftKey(d.key);
-    setDrafts(listClubDrafts());
-    setNote(`Rascunho salvo (versão ${d.version}).`);
+  function go(next: number) {
+    setFurthest((current) => Math.max(current, next));
+    setStep(next);
   }
 
-  function loadDraft(d: ClubDraft) {
-    setClub({ ...d.club });
-    setDraftKey(d.key);
+  function saveDraft() {
+    const draft = saveClubDraft(normalized(), draftKey ?? undefined);
+    setDraftKey(draft.key);
+    setDrafts(listClubDrafts());
+    setNote(fillMessage(text.draftSaved, { n: draft.version }));
+  }
+
+  /** A whole club arrives at once, so every step of it can be visited. */
+  function openClub(next: MyClub, message: string) {
+    setClub({ ...next });
+    setFurthest((current) => Math.max(current, MANAGER_STEP));
     setStep(0);
-    setNote(`Rascunho "${d.club.name || "sem nome"}" carregado — editar cria uma nova versão.`);
+    setNote(fillMessage(message, { club: next.name || text.noName }));
   }
 
   function exportPack() {
-    const text = exportClubPack(normalized());
-    const url = URL.createObjectURL(new Blob([text], { type: "application/json" }));
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `${slugifyClubId(club.name || "clube")}.json`;
-    a.click();
+    const url = URL.createObjectURL(
+      new Blob([exportClubPack(normalized())], { type: "application/json" }),
+    );
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `${slugifyClubId(club.name || "clube")}.json`;
+    link.click();
     URL.revokeObjectURL(url);
   }
 
   async function importPack(file: File) {
     const parsed = importClubPack(await file.text());
-    if (!parsed) {
-      setNote("Arquivo inválido — use um pacote exportado por este jogo.");
-      return;
-    }
-    setClub(parsed);
-    setNote(`Pacote "${parsed.name}" carregado.`);
+    if (parsed) openClub(parsed, text.imported);
+    else setNote(text.importFailed);
   }
 
-  function exportPortrait() {
-    exportClubPortrait(normalized());
-  }
-
-  function finish() {
+  async function finish() {
+    if (blocked) return;
     const finalClub = normalized();
-    if ([manager, finalClub.name, finalClub.short].some((text) => containsProfanity(text ?? ""))) {
-      setNameError(
-        "Escolha outros nomes: o nome do clube ou do treinador não é permitido no jogo.",
-      );
-      return;
-    }
     const profile = createManagerProfile({
-      name: manager,
+      name: managerName,
       country: finalClub.leagueId,
       age: managerAge,
       favClub: finalClub.id,
@@ -202,23 +165,55 @@ export function NewClubPage() {
       reputation: managerReputation,
       attrs: managerAttrs,
     });
-    // Clube criado vive na campanha nova, sem mexer nos outros saves.
-    startWorldForNewCareer(finalClub.id);
-    writeMyClub(finalClub);
-    update(initCareer(finalClub.leagueId, finalClub.id, profile.name, profile));
-    startCareerAnalyticsId();
-    navigate({ to: "/club" });
+    const started = await opening.start(() => {
+      // The new club lives in the new career's own world; other saves keep theirs.
+      startWorldForNewCareer(finalClub.id);
+      writeMyClub(finalClub);
+      return initCareer(finalClub.leagueId, finalClub.id, profile.name, profile);
+    });
+    if (started) void navigate({ to: "/club" });
   }
 
-  return (
-    <main className="mx-auto max-w-5xl px-4 py-8">
-      <ScreenHeader title="Crie o seu clube" />
-      <p className="mt-1 text-sm text-muted-foreground">
-        Funde um time do zero e coloque ele para brigar em uma liga real.
-      </p>
+  const [title, hint] = (
+    [
+      [text.clubTitle, text.clubHint],
+      [text.crestTitle, text.crestHint],
+      [text.kitTitle, text.kitHint],
+      [text.homeTitle, text.homeHint],
+      [text.managerTitle, text.managerHint],
+      [text.reviewTitle, text.reviewHint],
+    ] as const
+  )[step]!;
+  const part = PARTS[step];
+  const problem = blocked
+    ? text.blocked
+    : step < LAST_STEP
+      ? null
+      : opening.offline
+        ? managerText.offline
+        : opening.status === "error"
+          ? managerText.unconfirmed
+          : opening.failure === "replace"
+            ? managerText.failedReplace
+            : opening.failure === "create"
+              ? managerText.failedCreate
+              : opening.failure
+                ? managerText.failedPrepare
+                : null;
 
-      {existing && (
-        <div className="mt-4 flex flex-wrap items-center gap-3 rounded-xl border border-border/60 surface-card p-3 text-sm">
+  return (
+    <main className="creation" lang={featureMessageLanguage(lang)} dir="ltr">
+      <Link to="/new" className="creation-link">
+        <ArrowLeft size={16} aria-hidden="true" />
+        {text.back}
+      </Link>
+      <div className="creation-head">
+        <h1>{text.title}</h1>
+        <p>{text.intro}</p>
+      </div>
+
+      {existing ? (
+        <Alert className="mb-6 items-center">
           <Crest
             club={{
               id: existing.id,
@@ -232,401 +227,327 @@ export function NewClubPage() {
             size={36}
             detail="simple"
           />
-          <span className="flex-1">
-            Você já tem o <strong>{existing.name}</strong> em jogo
-            {existing.replaced ? ` (no lugar do ${existing.replaced.name})` : ""}.
-          </span>
-          <Button
-            variant="outline"
-            type="button"
-            className={smallBtn}
-            onClick={() =>
-              loadDraft({ key: "atual", version: 1, savedAt: Date.now(), club: existing })
-            }
-          >
-            Editar como cópia
-          </Button>
-          <Button
-            variant="outline"
-            type="button"
-            className={smallBtn}
-            onClick={() => {
-              clearMyClub();
-              setExisting(null);
-              setNote("Clube removido — a liga voltou ao time original.");
-            }}
-          >
-            Apagar clube
-          </Button>
-        </div>
-      )}
-
-      <CreationSteps labels={STEPS} current={step} furthest={furthest} onSelect={setStep} />
-      <div className="club-creator-layout">
-        <section className="club-creator-fields" aria-label={STEPS[step]}>
-          {step === 0 && (
+          <AlertContent>
+            <p>
+              {askRemove
+                ? fillMessage(text.removeAsk, { club: existing.name })
+                : existing.replaced
+                  ? fillMessage(text.existingReplaced, {
+                      club: existing.name,
+                      replaced: existing.replaced.name,
+                    })
+                  : fillMessage(text.existing, { club: existing.name })}
+            </p>
+          </AlertContent>
+          {askRemove ? (
             <>
-              <section className="space-y-3 rounded-xl border border-primary/20 bg-primary/5 p-3">
-                <div>
-                  <p className="text-xs font-semibold uppercase tracking-wide text-primary">
-                    Seu treinador
-                  </p>
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    Este mesmo perfil aparece na carreira, no retrato e nas cenas — não é um nome
-                    descartável do clube.
-                  </p>
-                </div>
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <Field label="Seu nome (treinador)">
-                    <input
-                      className={inputClass}
-                      value={manager}
-                      maxLength={48}
-                      onChange={(e) => setManager(e.target.value)}
-                      placeholder="Ex.: Marina Torres"
+              <Button
+                variant="destructive"
+                onClick={() => {
+                  clearMyClub();
+                  setExisting(null);
+                  setAskRemove(false);
+                  setNote(text.removed);
+                }}
+              >
+                {text.removeYes}
+              </Button>
+              <Button variant="outline" onClick={() => setAskRemove(false)}>
+                {text.removeNo}
+              </Button>
+            </>
+          ) : (
+            <>
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setDraftKey(null);
+                  openClub(existing, text.draftLoaded);
+                }}
+              >
+                {text.editCopy}
+              </Button>
+              <Button variant="ghost" onClick={() => setAskRemove(true)}>
+                {text.remove}
+              </Button>
+            </>
+          )}
+        </Alert>
+      ) : null}
+
+      <CreationSteps
+        labels={[
+          text.stepClub,
+          text.stepCrest,
+          text.stepKit,
+          text.stepHome,
+          text.stepManager,
+          text.stepReview,
+        ]}
+        current={step}
+        furthest={furthest}
+        disabled={opening.starting}
+        onSelect={setStep}
+      />
+      <div className="creation-layout">
+        <section className="creation-editor" aria-busy={opening.starting}>
+          <StepHeading step={step} total={6} title={title} hint={hint} />
+          <fieldset className="creation-fields" disabled={opening.starting}>
+            {step === 0 ? (
+              <>
+                <Field label={text.name}>
+                  <Input
+                    value={club.name}
+                    maxLength={40}
+                    placeholder={text.namePlaceholder}
+                    onChange={(event) => change({ name: event.target.value })}
+                  />
+                </Field>
+                <div className="creation-pair">
+                  <Field label={text.short} hint={text.shortHint}>
+                    <Input
+                      value={club.short}
+                      maxLength={4}
+                      placeholder="ATL"
+                      onChange={(event) => change({ short: event.target.value.toUpperCase() })}
                     />
                   </Field>
-                  <Field label={`Idade: ${managerAge} anos`}>
-                    <input
-                      type="range"
-                      min={20}
-                      max={75}
-                      value={managerAge}
-                      onChange={(e) => setManagerAge(Number(e.target.value))}
-                      className="w-full accent-primary"
+                  <Field label={text.founded}>
+                    <Input
+                      type="number"
+                      inputMode="numeric"
+                      value={club.founded}
+                      onChange={(event) => change({ founded: Number(event.target.value) })}
                     />
                   </Field>
-                  <Field label="Personalidade">
-                    <select
-                      className={inputClass}
-                      value={managerPersonality}
-                      onChange={(e) => setManagerPersonality(e.target.value as ManagerPersonality)}
-                    >
-                      {(Object.keys(MANAGER_PERSONALITY_LABELS) as ManagerPersonality[]).map(
-                        (personality) => (
-                          <option key={personality} value={personality}>
-                            {MANAGER_PERSONALITY_LABELS[personality]}
-                          </option>
-                        ),
-                      )}
-                    </select>
+                  <Field label={text.city}>
+                    <Input
+                      value={club.city}
+                      placeholder={text.cityPlaceholder}
+                      onChange={(event) => change({ city: event.target.value })}
+                    />
                   </Field>
-                  <Field label={`Reputação: ${managerReputation} de 5`}>
-                    <input
-                      type="range"
-                      min={1}
-                      max={5}
-                      value={managerReputation}
-                      onChange={(e) => setManagerReputation(Number(e.target.value))}
-                      className="w-full accent-primary"
+                  <Field label={text.country}>
+                    <Input
+                      value={club.country}
+                      onChange={(event) => change({ country: event.target.value })}
                     />
                   </Field>
                 </div>
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <Field label="Tom de pele">
-                    <select
-                      className={inputClass}
-                      value={managerLook.skin}
-                      onChange={(e) =>
-                        setManagerLook((look) => ({ ...look, skin: Number(e.target.value) }))
-                      }
-                    >
-                      {[0, 1, 2, 3, 4, 5].map((skin) => (
-                        <option key={skin} value={skin}>
-                          Tom {skin + 1}
-                        </option>
-                      ))}
-                    </select>
-                  </Field>
-                  <Field label="Cabelo">
-                    <select
-                      className={inputClass}
-                      value={managerLook.hair}
-                      onChange={(e) =>
-                        setManagerLook((look) => ({ ...look, hair: Number(e.target.value) }))
-                      }
-                    >
-                      {[
-                        "Careca",
-                        "Curto",
-                        "Volumoso",
-                        "Longo",
-                        "Ondulado",
-                        "Coque",
-                        "Repartido",
-                      ].map((label, hair) => (
-                        <option key={label} value={hair}>
-                          {label}
-                        </option>
-                      ))}
-                    </select>
-                  </Field>
-                  <Field label="Cor do cabelo">
-                    <select
-                      className={inputClass}
-                      value={managerLook.hairColor}
-                      onChange={(e) =>
-                        setManagerLook((look) => ({ ...look, hairColor: e.target.value }))
-                      }
-                    >
-                      {HAIR_COLORS.map((color) => (
-                        <option key={color} value={color}>
-                          {color}
-                        </option>
-                      ))}
-                    </select>
-                  </Field>
-                  <Field label="Barba">
-                    <select
-                      className={inputClass}
-                      value={managerLook.beard}
-                      onChange={(e) =>
-                        setManagerLook((look) => ({ ...look, beard: Number(e.target.value) }))
-                      }
-                    >
-                      {["Sem barba", "Bigode", "Curta", "Completa", "Por fazer"].map(
-                        (label, beard) => (
-                          <option key={label} value={beard}>
-                            {label}
-                          </option>
-                        ),
-                      )}
-                    </select>
-                  </Field>
-                  <Field label="Vestuário">
-                    <select
-                      className={inputClass}
-                      value={managerLook.outfit}
-                      onChange={(e) =>
-                        setManagerLook((look) => ({ ...look, outfit: Number(e.target.value) }))
-                      }
-                    >
-                      {["Terno", "Agasalho", "Casual"].map((label, outfit) => (
-                        <option key={label} value={outfit}>
-                          {label}
-                        </option>
-                      ))}
-                    </select>
-                  </Field>
-                </div>
-                <div className="grid gap-2 sm:grid-cols-5">
-                  {MANAGER_ATTRIBUTE_LABELS.map(({ key, label }) => (
-                    <Field key={key} label={`${label}: ${managerAttrs[key]}`}>
-                      <input
-                        type="range"
-                        min={1}
-                        max={10}
-                        value={managerAttrs[key]}
-                        onChange={(e) =>
-                          setManagerAttrs((attrs) => ({ ...attrs, [key]: Number(e.target.value) }))
-                        }
-                        className="w-full accent-primary"
-                      />
-                    </Field>
-                  ))}
-                </div>
-              </section>
-              <Field label="Nome do clube">
-                <input
-                  className={inputClass}
-                  value={club.name}
-                  onChange={(e) => set("name", e.target.value)}
-                  placeholder="Ex.: Atlético Litoral"
-                />
-              </Field>
-              <div className="grid gap-3 sm:grid-cols-2">
-                <Field label="Sigla">
-                  <input
-                    className={inputClass}
-                    value={club.short}
-                    maxLength={4}
-                    onChange={(e) => set("short", e.target.value.toUpperCase())}
-                    placeholder="ATL"
-                  />
-                </Field>
-                <Field label="Ano de fundação">
-                  <input
-                    type="number"
-                    className={inputClass}
-                    value={club.founded}
-                    onChange={(e) => set("founded", Number(e.target.value))}
-                  />
-                </Field>
-                <Field label="Cidade">
-                  <input
-                    className={inputClass}
-                    value={club.city}
-                    onChange={(e) => set("city", e.target.value)}
-                    placeholder="Santos"
-                  />
-                </Field>
-                <Field label="País">
-                  <input
-                    className={inputClass}
-                    value={club.country}
-                    onChange={(e) => set("country", e.target.value)}
-                  />
-                </Field>
-              </div>
-              <Field label="Liga onde vai jogar">
-                <select
-                  className={inputClass}
+                <LeagueField
+                  label={text.league}
+                  {...(victim ? { hint: fillMessage(text.victim, { club: victim.name }) } : {})}
+                  leagues={LEAGUES}
                   value={club.leagueId}
-                  onChange={(e) => set("leagueId", e.target.value)}
-                >
-                  {LEAGUES.map((l) => (
-                    <option key={l.id} value={l.id}>
-                      {l.flag} {l.name} · {l.country}
-                    </option>
-                  ))}
-                </select>
-              </Field>
-              {victim && (
-                <p className="rounded-lg border border-border/60 bg-background/50 px-3 py-2 text-xs text-muted-foreground">
-                  Para abrir vaga, <strong className="text-foreground">{victim.name}</strong> sai
-                  desta liga enquanto o seu clube existir. Apagar o seu clube devolve ele ao lugar
-                  de origem.
-                </p>
-              )}
-              <Field label={`Força inicial do elenco: ${club.strength}`}>
-                <input
-                  type="range"
+                  onValueChange={(leagueId) => change({ leagueId })}
+                />
+                <RangeField
+                  label={text.strength}
+                  output={String(club.strength)}
                   min={58}
                   max={84}
                   value={club.strength}
-                  onChange={(e) => set("strength", Number(e.target.value))}
-                  className="w-full accent-primary"
+                  onValueChange={(strength) => change({ strength })}
                 />
-              </Field>
-            </>
-          )}
-
-          <ClubStyleSteps
-            step={step}
-            club={club}
-            manager={manager}
-            managerPersonality={managerPersonality}
-            managerReputation={managerReputation}
-            set={set}
-            setKit={setKit}
-            setCrest={setCrest}
-            setStadium={setStadium}
-            setFans={setFans}
-            onEdit={setStep}
-          />
-          <div className="club-creator-actions">
+              </>
+            ) : null}
+            {part ? <ClubStyleSteps part={part} club={club} text={text} onChange={change} /> : null}
+            {step === MANAGER_STEP ? (
+              <>
+                <Field label={text.managerName}>
+                  <Input
+                    value={manager}
+                    maxLength={48}
+                    autoComplete="nickname"
+                    placeholder={managerText.namePlaceholder}
+                    onChange={(event) => setManager(event.target.value)}
+                  />
+                </Field>
+                <RangeField
+                  label={managerText.age}
+                  output={fillMessage(managerText.years, { n: managerAge })}
+                  min={20}
+                  max={75}
+                  value={managerAge}
+                  onValueChange={setManagerAge}
+                />
+                <ManagerLookFields
+                  text={managerText}
+                  look={managerLook}
+                  onChange={setManagerLook}
+                />
+                <ManagerProfileFields
+                  text={managerText}
+                  personality={managerPersonality}
+                  onPersonality={setManagerPersonality}
+                  reputation={managerReputation}
+                  onReputation={setManagerReputation}
+                  attrs={managerAttrs}
+                  onAttrs={setManagerAttrs}
+                  budget={false}
+                />
+              </>
+            ) : null}
+            {step === LAST_STEP ? (
+              <ClubCreationReview
+                club={{ ...club, name: clubName }}
+                manager={managerLine}
+                text={text}
+                onEdit={setStep}
+              />
+            ) : null}
+          </fieldset>
+          <div className="creation-actions">
+            {step === LAST_STEP && opening.hasCareer ? (
+              <label className="creation-check">
+                <input
+                  type="checkbox"
+                  checked={opening.replace}
+                  disabled={opening.starting}
+                  onChange={(event) => opening.setReplace(event.target.checked)}
+                />
+                {managerText.replace}
+              </label>
+            ) : null}
+            {problem ? (
+              <p role="alert" className="creation-problem">
+                {problem}
+              </p>
+            ) : null}
             <Button
-              variant="outline"
-              type="button"
-              className="rounded-lg border border-border/60 px-4 py-2 text-sm disabled:opacity-40"
-              disabled={step === 0}
-              onClick={() => setStep((s) => s - 1)}
+              variant="ghost"
+              disabled={step === 0 || opening.starting}
+              onClick={() => setStep(step - 1)}
             >
-              Voltar
+              <ArrowLeft aria-hidden="true" />
+              {managerText.back}
             </Button>
-            {step < STEPS.length - 1 ? (
+            {step < LAST_STEP ? (
               <Button
-                variant="outline"
-                type="button"
-                className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-40"
-                disabled={step === 0 && !club.name.trim()}
-                onClick={() => {
-                  setFurthest((current) => Math.max(current, step + 1));
-                  setStep((current) => current + 1);
-                }}
+                size="lg"
+                className="creation-next"
+                disabled={!club.name.trim() || blocked}
+                onClick={() => go(step + 1)}
               >
-                Continuar
+                {managerText.next}
+                <ArrowRight aria-hidden="true" />
               </Button>
             ) : (
               <Button
-                variant="outline"
-                type="button"
-                className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground"
-                onClick={finish}
+                size="lg"
+                className="creation-next"
+                disabled={!opening.starting && (blocked || !opening.allowed)}
+                loading={opening.starting}
+                onClick={() => void finish()}
               >
-                Fundar clube e começar
+                {opening.starting ? managerText.preparing : text.found}
               </Button>
             )}
-            {nameError ? (
-              <p role="alert" className="text-sm text-destructive">
-                {nameError}
-              </p>
-            ) : null}
           </div>
         </section>
 
-        <aside className="club-creator-preview space-y-4" aria-label="Prévia do clube">
-          <Crest club={preview} size={96} detail="full" />
+        <aside
+          className="creation-file"
+          aria-label={text.file}
+          style={{ ["--file-colour" as string]: club.primary }}
+        >
+          <div className="flex items-center justify-between gap-4">
+            <Crest club={preview} size={88} detail="full" />
+            <KitPreview
+              club={{ ...club, kit: { ...club.kit, base: club.primary, detail: club.secondary } }}
+              label={text.kitPreview}
+            />
+          </div>
           <div>
-            <p className="font-display text-lg uppercase tracking-wide">
-              {club.name || "Seu Clube"}
-            </p>
-            <p className="text-xs text-muted-foreground">
-              {club.city || "Cidade"} · {club.country} · fundado em {club.founded}
-            </p>
+            <h2>{clubName}</h2>
+            <p>{[club.city, club.country].filter(Boolean).join(" · ")}</p>
+            <p>{fillMessage(text.since, { n: club.founded })}</p>
           </div>
-          <div className="flex justify-center">
-            <KitPreview club={club} />
-          </div>
-          <div className="border-t border-border/60 pt-3">
-            <ManagerPortrait look={managerLook} size={82} accent={club.primary} />
-            <p className="mt-2 text-xs font-semibold">{manager.trim() || "Seu treinador"}</p>
-            <p className="text-xs text-muted-foreground">
-              {MANAGER_PERSONALITY_LABELS[managerPersonality]} · {managerReputation}★
-            </p>
-          </div>
-          <p className="text-xs text-muted-foreground">
-            {club.stadium.name} · {club.stadium.capacity.toLocaleString("pt-BR")} lugares
-          </p>
+          <dl className="creation-file-facts">
+            <div>
+              <dt>{text.stadium}</dt>
+              <dd>
+                {club.stadium.name}
+                <br />
+                {fillMessage(text.seats, { n: club.stadium.capacity.toLocaleString(lang) })}
+              </dd>
+            </div>
+            <div>
+              <dt>{text.strengthShort}</dt>
+              <dd>{club.strength}</dd>
+            </div>
+            <div>
+              <dt>
+                {text.manager}
+                <br />
+                <span className="text-foreground">{managerName}</span>
+              </dt>
+              <dd>
+                <ManagerPortrait look={managerLook} size={48} accent={club.primary} />
+              </dd>
+            </div>
+          </dl>
 
-          <div className="space-y-2 border-t border-border/60 pt-3 text-left">
-            <div className="grid grid-cols-2 gap-2">
-              <Button variant="outline" type="button" className={smallBtn} onClick={saveDraft}>
-                Salvar rascunho
+          <section className="grid gap-2" aria-label={text.tools}>
+            <div className="flex flex-wrap gap-2">
+              <Button variant="outline" className="flex-auto" onClick={saveDraft}>
+                {text.saveDraft}
               </Button>
-              <Button variant="outline" type="button" className={smallBtn} onClick={exportPortrait}>
-                Baixar retrato
-              </Button>
-              <Button variant="outline" type="button" className={smallBtn} onClick={exportPack}>
-                Exportar pacote
-              </Button>
-              <label className={`${smallBtn} cursor-pointer text-center`}>
-                Importar
+              <label
+                className={buttonVariants({
+                  variant: "outline",
+                  className: "flex-auto focus-within:outline-2 focus-within:outline-ring",
+                })}
+              >
+                {text.importPack}
                 <input
                   type="file"
                   accept="application/json"
-                  className="hidden"
-                  onChange={(e) => {
-                    const f = e.target.files?.[0];
-                    if (f) void importPack(f);
-                    e.currentTarget.value = "";
+                  className="sr-only"
+                  onChange={(event) => {
+                    const file = event.target.files?.[0];
+                    if (file) void importPack(file);
+                    event.currentTarget.value = "";
                   }}
                 />
               </label>
+              <Button variant="ghost" className="flex-auto" onClick={exportPack}>
+                {text.exportPack}
+              </Button>
+              <Button
+                variant="ghost"
+                className="flex-auto"
+                onClick={() => exportClubPortrait(normalized())}
+              >
+                {text.portrait}
+              </Button>
             </div>
-            {note && (
-              <p className="text-xs text-primary" role="status">
-                {note}
-              </p>
-            )}
-            {drafts.length > 0 && (
-              <div className="space-y-1">
-                <p className="text-xs uppercase tracking-wide text-muted-foreground">Rascunhos</p>
-                {drafts.map((d) => (
-                  <Button
-                    variant="outline"
-                    key={d.key}
-                    type="button"
-                    onClick={() => loadDraft(d)}
-                    className="flex min-h-11 w-full items-center justify-between rounded-lg border border-border/50 px-3 py-2 text-left text-xs hover:border-primary"
-                  >
-                    <span className="truncate">{d.club.name || "Sem nome"}</span>
-                    <span className="text-muted-foreground">v{d.version}</span>
-                  </Button>
-                ))}
-              </div>
-            )}
-          </div>
+            <p role="status">{note}</p>
+            {drafts.length > 0 ? (
+              <>
+                <h3 className="font-sans text-sm font-semibold">{text.drafts}</h3>
+                <ul className="grid gap-1">
+                  {drafts.map((draft) => (
+                    <li key={draft.key}>
+                      <Button
+                        variant="ghost"
+                        className="w-full justify-between"
+                        onClick={() => {
+                          setDraftKey(draft.key);
+                          openClub(draft.club, text.draftLoaded);
+                        }}
+                      >
+                        <span className="truncate">{draft.club.name || text.noName}</span>
+                        <span className="text-muted-foreground">
+                          {fillMessage(text.version, { n: draft.version })}
+                        </span>
+                      </Button>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            ) : null}
+          </section>
         </aside>
       </div>
     </main>

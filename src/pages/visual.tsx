@@ -19,7 +19,7 @@ import { CeremonyOptions } from "@/components/game/CeremonyOptions";
 import { graphicsPresetPatch } from "@/game/graphics-presets";
 import { GraphicsPresets } from "@/components/game/GraphicsPresets";
 
-import { Chips } from "@/components/game/CrestBuilder";
+import { Chips } from "@/components/game/creation-parts";
 
 import { Crest } from "@/components/game/Crest";
 
