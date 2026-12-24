@@ -160,7 +160,7 @@ export function WeekTab({
           )}
         </section>
       </div>
-      <section className="athlete-block athlete-report" aria-live="polite">
+      <section className="athlete-block" aria-live="polite">
         <h2>{text.lastMatch}</h2>
         {last ? (
           <>

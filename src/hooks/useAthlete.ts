@@ -119,6 +119,7 @@ export type AthleteSlotsNotice =
   | "localWrite"
   | "cloudUnreachable"
   | "removePending"
+  | "notQueued"
   | "removeConflict"
   | "noBackup"
   | "restoreFailed"
@@ -242,7 +243,7 @@ export function useAthleteSlots() {
       if (!removeUser) return;
       if (!tombstone || !queueAthleteDelete(tombstone, removeUser)) {
         if (currentUser.current === removeUser) {
-          setError("removePending");
+          setError("notQueued");
         }
         return;
       }
@@ -273,7 +274,7 @@ export function useAthleteSlots() {
         return;
       }
       if (userId && !queueAthleteSave(envelope, userId)) {
-        setError("restoredOffline");
+        setError("notQueued");
       }
       refresh(owner);
       if (userId) {

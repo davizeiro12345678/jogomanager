@@ -2,7 +2,7 @@ import { CloudCheck, CloudUpload, RefreshCw, WifiOff } from "lucide-react";
 
 import type { SyncState } from "@/hooks/useCareer";
 import { useOnline } from "@/hooks/useOnline";
-import { featureMessages } from "@/i18n/feature-messages";
+import { featureMessageLanguage, featureMessages } from "@/i18n/feature-messages";
 import { offlineMessages } from "@/i18n/offline-messages";
 import { useT } from "@/i18n/provider";
 import { cn } from "@/lib/utils";
@@ -26,6 +26,7 @@ export function SyncBadge({ sync, className }: { sync: SyncState; className?: st
   return (
     <span
       title={label}
+      lang={featureMessageLanguage(lang)}
       className={cn(
         "inline-flex items-center gap-2 rounded-full border border-current/30 px-3 py-1 text-xs font-medium",
         tone,
@@ -46,6 +47,8 @@ export function OfflineBar() {
   return (
     <div
       role="status"
+      lang={featureMessageLanguage(lang)}
+      dir="ltr"
       className="sticky top-0 z-50 flex items-center justify-center gap-2 border-b border-warning bg-card px-4 py-2 text-sm font-medium"
     >
       <WifiOff aria-hidden="true" className="size-4 shrink-0 text-warning" />

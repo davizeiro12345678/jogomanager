@@ -161,8 +161,8 @@ export function ScoutingPage() {
         <p>
           Use os atributos e informações efetivamente disponíveis no perfil. Esses critérios são um
           roteiro de observação, não pesos secretos do motor. O
-          <Link to="/melhores-formacoes"> guia de formações</Link>
-          ajuda a relacionar a necessidade com a organização da equipe.
+          <Link to="/melhores-formacoes"> guia de formações</Link> ajuda a relacionar a necessidade
+          com a organização da equipe.
         </p>
       </Section>
       <Section id="amostra" title="Minutos e amostra: compare o que realmente é comparável">

@@ -341,6 +341,9 @@
   gap: var(--space-4) var(--space-6);
   margin-block: var(--space-4);
 }
+.athlete-guide h2 {
+  font-size: var(--text-lg);
+}
 .athlete-guide small {
   display: inline-flex;
   align-items: center;

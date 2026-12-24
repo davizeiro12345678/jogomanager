@@ -10,8 +10,6 @@ const pt = {
   otherStarts: "Outros começos:",
   asPlayer: "Carreira de jogador",
   ownClub: "Fundar meu clube",
-
-  progress: "Progresso da criação",
   stepIdentity: "Identidade",
   stepLook: "Aparência",
   stepProfile: "Perfil",
@@ -103,7 +101,6 @@ const pt = {
 
   search: "Buscar clube, liga ou país",
   searchPlaceholder: "Ex.: São Paulo, Porto, Inglaterra…",
-  clearSearch: "Limpar busca",
   league: "Liga",
   onlyAvailable: "Só clubes disponíveis",
   searchingIn: "Buscando em {league}.",
@@ -125,7 +122,7 @@ const pt = {
   chosen: "Clube escolhido",
   chooseFirst: "Nenhum clube escolhido ainda.",
   needsStars: "Este clube exige {n} estrelas. Aumente a reputação no passo Perfil.",
-  replace: "Apagar a carreira atual deste aparelho e começar esta no lugar.",
+  replace: "Apagar a carreira atual, também da sua conta se houver, e começar esta no lugar.",
   takeOver: "Assumir {club}",
   preparing: "Preparando sua carreira…",
 
@@ -156,8 +153,6 @@ const messages: FeatureMessages<keyof typeof pt> = {
     otherStarts: "Other ways to start:",
     asPlayer: "Player career",
     ownClub: "Found my own club",
-
-    progress: "Creation progress",
     stepIdentity: "Identity",
     stepLook: "Appearance",
     stepProfile: "Profile",
@@ -248,8 +243,7 @@ const messages: FeatureMessages<keyof typeof pt> = {
     media: "Press",
 
     search: "Search club, league or country",
-    searchPlaceholder: "E.g. São Paulo, Porto, Inglaterra…",
-    clearSearch: "Clear search",
+    searchPlaceholder: "E.g. São Paulo, Porto, England…",
     league: "League",
     onlyAvailable: "Only available clubs",
     searchingIn: "Searching in {league}.",
@@ -271,7 +265,8 @@ const messages: FeatureMessages<keyof typeof pt> = {
     chosen: "Chosen club",
     chooseFirst: "No club chosen yet.",
     needsStars: "This club needs {n} stars. Raise your reputation in the Profile step.",
-    replace: "Delete the current career on this device and start this one instead.",
+    replace:
+      "Delete the current career, from your account too if you have one, and start this one instead.",
     takeOver: "Take over {club}",
     preparing: "Preparing your career…",
 
@@ -298,8 +293,6 @@ const messages: FeatureMessages<keyof typeof pt> = {
     otherStarts: "Otros comienzos:",
     asPlayer: "Carrera de jugador",
     ownClub: "Fundar mi club",
-
-    progress: "Progreso de la creación",
     stepIdentity: "Identidad",
     stepLook: "Apariencia",
     stepProfile: "Perfil",
@@ -391,7 +384,6 @@ const messages: FeatureMessages<keyof typeof pt> = {
 
     search: "Buscar club, liga o país",
     searchPlaceholder: "Ej.: São Paulo, Porto, Inglaterra…",
-    clearSearch: "Borrar búsqueda",
     league: "Liga",
     onlyAvailable: "Solo clubes disponibles",
     searchingIn: "Buscando en {league}.",
@@ -413,7 +405,8 @@ const messages: FeatureMessages<keyof typeof pt> = {
     chosen: "Club elegido",
     chooseFirst: "Todavía no elegiste un club.",
     needsStars: "Este club exige {n} estrellas. Sube la reputación en el paso Perfil.",
-    replace: "Borrar la carrera actual de este dispositivo y empezar esta en su lugar.",
+    replace:
+      "Borrar la carrera actual, también de tu cuenta si la tienes, y empezar esta en su lugar.",
     takeOver: "Dirigir a {club}",
     preparing: "Preparando tu carrera…",
 

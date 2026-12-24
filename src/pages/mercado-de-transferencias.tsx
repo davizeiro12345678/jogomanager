@@ -132,8 +132,8 @@ export function Page() {
         <p>
           Uma oferta recusada não exige aumentar o preço imediatamente. Reveja o limite e retome a
           lista de alternativas. O <Link to="/guia-de-scouting">guia de scouting</Link> ajuda a
-          comparar candidatos; o<Link to="/melhores-formacoes"> guia tático</Link>
-          ajuda a definir a função que o reforço deve cumprir.
+          comparar candidatos; o<Link to="/melhores-formacoes"> guia tático</Link> ajuda a definir a
+          função que o reforço deve cumprir.
         </p>
       </Section>
       <Section id="erros" title="Cinco erros que quebram clubes no mercado">

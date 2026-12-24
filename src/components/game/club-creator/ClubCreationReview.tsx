@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { getLeague } from "@/game/data/leagues";
 import type { ClubCreationText } from "@/i18n/club-creation-messages";
 import { clubStyleMessages } from "@/i18n/club-style-messages";
-import { fillMessage } from "@/i18n/feature-messages";
+import { featureMessageLanguage, fillMessage } from "@/i18n/feature-messages";
 import { useT } from "@/i18n/provider";
 import { leagueLabel } from "@/lib/league-options";
 import type { MyClub } from "@/lib/myClub";
@@ -43,7 +43,9 @@ export function ClubCreationReview({
     [
       text.stepHome,
       club.stadium.name,
-      fillMessage(text.seats, { n: club.stadium.capacity.toLocaleString(lang) }),
+      fillMessage(text.seats, {
+        n: club.stadium.capacity.toLocaleString(featureMessageLanguage(lang)),
+      }),
       text[`roof_${club.stadium.roof}`],
       text[`chant_${club.fans.chant}`],
     ],

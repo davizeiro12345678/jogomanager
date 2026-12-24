@@ -60,7 +60,9 @@ export function Page() {
           </dl>
           <p>Não compartilhe senhas nem códigos de autenticação.</p>
           <div className="article-actions">
-            <DiscordLink>Comunidade no Discord</DiscordLink>
+            <DiscordLink className={buttonVariants({ variant: "outline" })}>
+              Comunidade no Discord
+            </DiscordLink>
             <Link to="/contato" className={buttonVariants({ variant: "outline" })}>
               Contato e suporte
             </Link>

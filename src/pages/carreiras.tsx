@@ -5,7 +5,7 @@ import { AthleteSlots } from "@/components/game/athlete/AthleteSlots";
 import { Crest } from "@/components/game/Crest";
 import { Alert, AlertContent } from "@/components/ui/alert";
 import { buttonVariants } from "@/components/ui/button-variants";
-import { SkeletonRows } from "@/components/ui/content-state";
+import { ErrorPanel, SkeletonRows } from "@/components/ui/content-state";
 import { nextAthleteDecision, summarizeCoachCareer } from "@/game/career-hub";
 import { useAthleteSlots } from "@/hooks/useAthlete";
 import { useCareer } from "@/hooks/useCareer";
@@ -24,7 +24,7 @@ function syncState(sync: ReturnType<typeof useCareer>["sync"], signedIn: boolean
 export function CareersHub() {
   const { lang } = useT();
   const text = careersMessages(lang);
-  const { career, isLoading, signedIn, sync } = useCareer();
+  const { career, isLoading, signedIn, sync, status, retry } = useCareer();
   const { slots, error } = useAthleteSlots();
   const coach = summarizeCoachCareer(career);
   const state = syncState(sync, signedIn);
@@ -101,6 +101,13 @@ export function CareersHub() {
                     <ArrowRight aria-hidden="true" />
                   </Link>
                 </>
+              ) : status === "error" || status === "offline" ? (
+                <ErrorPanel
+                  title={text.unread}
+                  hint={text.unreadHint}
+                  retryLabel={text.retry}
+                  onRetry={() => void retry()}
+                />
               ) : (
                 <>
                   <div>

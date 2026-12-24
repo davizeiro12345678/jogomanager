@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 
+import { AskFirst } from "@/components/game/AskFirst";
 import { Crest } from "@/components/game/Crest";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/content-state";
@@ -13,7 +14,7 @@ import {
 } from "@/game/player-career/engine";
 import type { PlayerCareerState } from "@/game/player-career/types";
 import { athletePanelMessages } from "@/i18n/athlete-panel-messages";
-import { fillMessage } from "@/i18n/feature-messages";
+import { featureMessageLanguage, fillMessage } from "@/i18n/feature-messages";
 import { useT } from "@/i18n/provider";
 import { Facts } from "./PlayerStats";
 
@@ -27,13 +28,14 @@ export function ContractTab({
   const { lang } = useT();
   const text = athletePanelMessages(lang);
   const [answer, setAnswer] = useState<"improved" | "walked" | null>(null);
-  const [askRetire, setAskRetire] = useState(false);
+  const block = useRef<HTMLElement>(null);
+  const numbers = featureMessageLanguage(lang);
   const money = (value: number) =>
-    value.toLocaleString(lang, { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
+    value.toLocaleString(numbers, { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
   const { contract } = state;
   return (
     <div className="athlete-columns">
-      <section className="athlete-block">
+      <section ref={block} tabIndex={-1} className="athlete-block">
         <h2>{text.contract}</h2>
         <p>{CLUBS[contract.clubId]?.name}</p>
         <Facts
@@ -43,35 +45,29 @@ export function ContractTab({
             [text.until, contract.untilSeason],
             [text.clause, money(contract.releaseClause)],
             [text.money, money(state.money)],
-            [text.followers, state.followers.toLocaleString(lang)],
+            [text.followers, state.followers.toLocaleString(numbers)],
             [text.reputation, Math.round(state.reputation)],
           ]}
         />
         {!state.retired && state.age >= 30 ? (
-          askRetire ? (
-            <div role="group" aria-label={text.retire}>
-              <p>{text.retireAsk}</p>
-              <div className="athlete-row">
-                <Button variant="destructive" onClick={() => commit(retire(state))}>
-                  {text.retireYes}
-                </Button>
-                <Button variant="outline" onClick={() => setAskRetire(false)}>
-                  {text.cancel}
-                </Button>
-              </div>
-            </div>
-          ) : (
-            <Button variant="outline" onClick={() => setAskRetire(true)}>
-              {text.retire}
-            </Button>
-          )
+          <AskFirst
+            label={text.retire}
+            question={text.retireAsk}
+            yes={text.retireYes}
+            no={text.cancel}
+            onYes={() => {
+              // The button leaves with the choice; the contract keeps the keyboard.
+              block.current?.focus();
+              commit(retire(state));
+            }}
+          />
         ) : null}
       </section>
       <section className="athlete-block">
         <h2>{text.offers}</h2>
         <p role="status">{answer ? text[answer] : null}</p>
         {state.offers.length ? (
-          <ul className="athlete-list athlete-offers">
+          <ul className="athlete-list">
             {state.offers.map((offer) => {
               const club = CLUBS[offer.clubId];
               const rounds = offer.negotiationRounds ?? 0;

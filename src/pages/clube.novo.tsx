@@ -1,7 +1,8 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import { ArrowLeft, ArrowRight } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
+import { AskFirst } from "@/components/game/AskFirst";
 import { ClubCreationReview } from "@/components/game/club-creator/ClubCreationReview";
 import { ClubStyleSteps } from "@/components/game/club-creator/ClubStyleSteps";
 import { KitPreview } from "@/components/game/ClubKitPreview";
@@ -15,7 +16,6 @@ import { Button } from "@/components/ui/button";
 import { buttonVariants } from "@/components/ui/button-variants";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { initCareer } from "@/game/career";
 import { clearClubStyle, setClubStyle } from "@/game/customStyle";
 import { LEAGUES } from "@/game/data/leagues";
 import {
@@ -24,7 +24,7 @@ import {
   DEFAULT_MANAGER_LOOK,
 } from "@/game/manager-profile";
 import type { ManagerAttributes, ManagerLook, ManagerPersonality } from "@/game/types";
-import { useCareerStart } from "@/hooks/useCareerStart";
+import { preloadCareerOpening, useCareerStart } from "@/hooks/useCareerStart";
 import { clubCreationMessages } from "@/i18n/club-creation-messages";
 import { featureMessageLanguage, fillMessage } from "@/i18n/feature-messages";
 import { managerCreationMessages } from "@/i18n/manager-creation-messages";
@@ -45,7 +45,6 @@ import {
   type ClubDraft,
   type MyClub,
 } from "@/lib/myClub";
-import { startWorldForNewCareer } from "@/lib/world";
 
 const PARTS = [null, "crest", "kit", "home", null, null] as const;
 const MANAGER_STEP = 4;
@@ -75,7 +74,12 @@ export function NewClubPage() {
   const [drafts, setDrafts] = useState<ClubDraft[]>([]);
   const [note, setNote] = useState("");
   const [existing, setExisting] = useState<MyClub | null>(null);
-  const [askRemove, setAskRemove] = useState(false);
+  const [removed, setRemoved] = useState(false);
+  const removedNote = useRef<HTMLDivElement>(null);
+  // The pressed button left with the notice; the answer takes the keyboard.
+  useEffect(() => {
+    if (removed) removedNote.current?.focus();
+  }, [removed]);
 
   useEffect(() => {
     setDrafts(listClubDrafts());
@@ -116,6 +120,7 @@ export function NewClubPage() {
   }
 
   function go(next: number) {
+    if (next === LAST_STEP) preloadCareerOpening();
     setFurthest((current) => Math.max(current, next));
     setStep(next);
   }
@@ -148,8 +153,10 @@ export function NewClubPage() {
 
   async function importPack(file: File) {
     const parsed = importClubPack(await file.text());
-    if (parsed) openClub(parsed, text.imported);
-    else setNote(text.importFailed);
+    if (!parsed) return setNote(text.importFailed);
+    // Another club: saving it must not write over the draft that was open.
+    setDraftKey(null);
+    openClub(parsed, text.imported);
   }
 
   async function finish() {
@@ -165,7 +172,7 @@ export function NewClubPage() {
       reputation: managerReputation,
       attrs: managerAttrs,
     });
-    const started = await opening.start(() => {
+    const started = await opening.start(({ initCareer, startWorldForNewCareer }) => {
       // The new club lives in the new career's own world; other saves keep theirs.
       startWorldForNewCareer(finalClub.id);
       writeMyClub(finalClub);
@@ -229,49 +236,38 @@ export function NewClubPage() {
           />
           <AlertContent>
             <p>
-              {askRemove
-                ? fillMessage(text.removeAsk, { club: existing.name })
-                : existing.replaced
-                  ? fillMessage(text.existingReplaced, {
-                      club: existing.name,
-                      replaced: existing.replaced.name,
-                    })
-                  : fillMessage(text.existing, { club: existing.name })}
+              {existing.replaced
+                ? fillMessage(text.existingReplaced, {
+                    club: existing.name,
+                    replaced: existing.replaced.name,
+                  })
+                : fillMessage(text.existing, { club: existing.name })}
             </p>
           </AlertContent>
-          {askRemove ? (
-            <>
-              <Button
-                variant="destructive"
-                onClick={() => {
-                  clearMyClub();
-                  setExisting(null);
-                  setAskRemove(false);
-                  setNote(text.removed);
-                }}
-              >
-                {text.removeYes}
-              </Button>
-              <Button variant="outline" onClick={() => setAskRemove(false)}>
-                {text.removeNo}
-              </Button>
-            </>
-          ) : (
-            <>
-              <Button
-                variant="outline"
-                onClick={() => {
-                  setDraftKey(null);
-                  openClub(existing, text.draftLoaded);
-                }}
-              >
-                {text.editCopy}
-              </Button>
-              <Button variant="ghost" onClick={() => setAskRemove(true)}>
-                {text.remove}
-              </Button>
-            </>
-          )}
+          <Button
+            variant="outline"
+            onClick={() => {
+              setDraftKey(null);
+              openClub(existing, text.draftLoaded);
+            }}
+          >
+            {text.editCopy}
+          </Button>
+          <AskFirst
+            label={text.remove}
+            question={fillMessage(text.removeAsk, { club: existing.name })}
+            yes={text.removeYes}
+            no={text.removeNo}
+            onYes={() => {
+              clearMyClub();
+              setExisting(null);
+              setRemoved(true);
+            }}
+          />
+        </Alert>
+      ) : removed ? (
+        <Alert ref={removedNote} tabIndex={-1} variant="success" className="mb-6">
+          <AlertContent>{text.removed}</AlertContent>
         </Alert>
       ) : null}
 
@@ -469,7 +465,9 @@ export function NewClubPage() {
               <dd>
                 {club.stadium.name}
                 <br />
-                {fillMessage(text.seats, { n: club.stadium.capacity.toLocaleString(lang) })}
+                {fillMessage(text.seats, {
+                  n: club.stadium.capacity.toLocaleString(featureMessageLanguage(lang)),
+                })}
               </dd>
             </div>
             <div>

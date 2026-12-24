@@ -10,6 +10,7 @@
 @source "./components/ui/native-select.tsx";
 @source "./components/ui/alert.tsx";
 @source "./components/ui/content-state.tsx";
+@source "./components/LeagueDataInsights.tsx";
 @source "./components/PublicLinks.tsx";
 @source "./components/StickyPlayCta.tsx";
 @source "./components/privacy/ConsentCenter.tsx";

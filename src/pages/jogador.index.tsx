@@ -33,11 +33,16 @@ export function AthleteHub() {
         </Alert>
       ) : null}
       {slots ? (
-        <AthleteSlots
-          slots={slots}
-          text={text}
-          manage={{ owner, restore, remove: (slot) => void remove(slot) }}
-        />
+        <section aria-labelledby="athlete-slots">
+          <h2 id="athlete-slots" className="sr-only">
+            {text.athletes}
+          </h2>
+          <AthleteSlots
+            slots={slots}
+            text={text}
+            manage={{ owner, restore, remove: (slot) => void remove(slot) }}
+          />
+        </section>
       ) : (
         <SkeletonRows label={text.loading} rows={3} />
       )}

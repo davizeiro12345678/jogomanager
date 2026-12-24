@@ -5,7 +5,7 @@ import { CREST_EMBLEMS, CREST_PATTERNS, CREST_SHAPES, KIT_PATTERNS } from "@/gam
 import type { ChantKind, RoofKind } from "@/game/customStyle";
 import type { ClubCreationText } from "@/i18n/club-creation-messages";
 import { clubStyleMessages } from "@/i18n/club-style-messages";
-import { fillMessage } from "@/i18n/feature-messages";
+import { featureMessageLanguage, fillMessage } from "@/i18n/feature-messages";
 import { useT } from "@/i18n/provider";
 import type { MyClub } from "@/lib/myClub";
 
@@ -101,7 +101,9 @@ export function ClubStyleSteps({
       </Field>
       <RangeField
         label={text.capacity}
-        output={fillMessage(text.seats, { n: club.stadium.capacity.toLocaleString(lang) })}
+        output={fillMessage(text.seats, {
+          n: club.stadium.capacity.toLocaleString(featureMessageLanguage(lang)),
+        })}
         min={8000}
         max={90000}
         step={1000}

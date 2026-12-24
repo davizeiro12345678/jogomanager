@@ -1,7 +1,8 @@
 import { Link } from "@tanstack/react-router";
 import { ArrowRight, Download, Plus, Trash2 } from "lucide-react";
-import { useState } from "react";
+import { useRef } from "react";
 
+import { AskFirst } from "@/components/game/AskFirst";
 import { Crest } from "@/components/game/Crest";
 import { Button } from "@/components/ui/button";
 import { buttonVariants } from "@/components/ui/button-variants";
@@ -58,13 +59,15 @@ function AthleteSlot({
 }) {
   const { lang } = useT();
   const words = athleteMessages(lang);
-  const [asking, setAsking] = useState(false);
+  const card = useRef<HTMLLIElement>(null);
   const athlete = summarizeAthleteCareer(state);
   const conflict = manage ? readAthleteConflictBackup(slot, manage.owner) : null;
   const backup = manage && !state ? readAthleteBackup(slot, manage.owner) : null;
   const name = athlete?.athleteName ?? "";
   return (
     <li
+      ref={card}
+      tabIndex={-1}
       className="athlete-slot"
       data-empty={!athlete || undefined}
       style={{ ["--club" as string]: athlete?.club?.primary }}
@@ -78,7 +81,10 @@ function AthleteSlot({
               <h3>{name}</h3>
               <p>{athlete.retired ? text.retired : (athlete.club?.name ?? words.noClub)}</p>
             </div>
-            <b aria-label={fillMessage(text.overall, { n: athlete.rating })}>{athlete.rating}</b>
+            <b>
+              <span aria-hidden="true">{athlete.rating}</span>
+              <span className="sr-only">{fillMessage(text.overall, { n: athlete.rating })}</span>
+            </b>
           </div>
           <p className="athlete-note">
             {words[`pos_${athlete.position}`]} · {fillMessage(words.years, { n: athlete.age })}
@@ -121,36 +127,24 @@ function AthleteSlot({
         </div>
       ) : null}
       {manage && state ? (
-        asking ? (
-          <div role="group" aria-label={text.remove}>
-            <p>{fillMessage(text.removeAsk, { name })}</p>
-            <div className="athlete-row">
-              <Button
-                variant="destructive"
-                onClick={() => {
-                  setAsking(false);
-                  manage.remove(slot);
-                }}
-              >
-                {text.removeYes}
-              </Button>
-              <Button variant="outline" onClick={() => setAsking(false)}>
-                {text.cancel}
-              </Button>
-            </div>
-          </div>
-        ) : (
-          <div className="athlete-row">
-            <Button variant="ghost" onClick={() => downloadAthlete(state)}>
-              <Download aria-hidden="true" />
-              {text.export}
-            </Button>
-            <Button variant="ghost" onClick={() => setAsking(true)}>
-              <Trash2 aria-hidden="true" />
-              {text.remove}
-            </Button>
-          </div>
-        )
+        <div className="athlete-row">
+          <Button variant="ghost" onClick={() => downloadAthlete(state)}>
+            <Download aria-hidden="true" />
+            {text.export}
+          </Button>
+          <AskFirst
+            icon={<Trash2 aria-hidden="true" />}
+            label={text.remove}
+            question={fillMessage(text.removeAsk, { name })}
+            yes={text.removeYes}
+            no={text.cancel}
+            onYes={() => {
+              // The buttons leave with the athlete; the slot keeps the keyboard.
+              card.current?.focus();
+              manage.remove(slot);
+            }}
+          />
+        </div>
       ) : null}
     </li>
   );

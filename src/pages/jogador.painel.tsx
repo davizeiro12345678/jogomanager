@@ -2,6 +2,7 @@ import { getRouteApi, Link } from "@tanstack/react-router";
 import { ArrowLeft, HeartPulse } from "lucide-react";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 
+import { AskFirst } from "@/components/game/AskFirst";
 import { PlayerCareerGuide } from "@/components/game/athlete/PlayerCareerGuide";
 import { PlayerObjectives } from "@/components/game/athlete/PlayerObjectives";
 import { Bar } from "@/components/game/athlete/PlayerStats";
@@ -138,8 +139,15 @@ function Panel({
   const words = athleteMessages(lang);
   const [tab, setTab] = useState<Tab>(initialTab ?? (state.retired ? "historico" : "semana"));
   const [show3d, setShow3d] = useState(false);
-  const [askCloud, setAskCloud] = useState(false);
   const [resolved, setResolved] = useState<"cloudUsed" | "cloudFailed" | null>(null);
+  // What is still pending comes before the answer to an earlier choice.
+  const syncNotice = syncConflict
+    ? resolved === "cloudFailed"
+      ? "cloudFailed"
+      : "syncConflict"
+    : syncError
+      ? "syncPending"
+      : resolved;
   const panel = useRef<HTMLDivElement>(null);
   const club = CLUBS[state.clubId];
   const guide = (
@@ -156,7 +164,6 @@ function Panel({
   const learning = progress.completed < progress.total;
 
   async function switchToCloud() {
-    setAskCloud(false);
     downloadAthlete(state, "backup-antes-de-usar-nuvem");
     setResolved((await resolveWithCloud()) ? "cloudUsed" : "cloudFailed");
   }
@@ -191,30 +198,19 @@ function Panel({
         </p>
       </header>
 
-      {syncError || resolved ? (
-        <Alert variant={syncConflict && !resolved ? "warning" : "default"}>
+      {syncNotice ? (
+        <Alert variant={syncConflict ? "warning" : "default"}>
           <AlertContent>
-            <p>
-              {askCloud
-                ? text.useCloudAsk
-                : resolved
-                  ? text[resolved]
-                  : syncConflict
-                    ? text.syncConflict
-                    : text.syncPending}
-            </p>
+            <p>{text[syncNotice]}</p>
           </AlertContent>
-          {askCloud ? (
-            <>
-              <Button onClick={() => void switchToCloud()}>{text.useCloudYes}</Button>
-              <Button variant="outline" onClick={() => setAskCloud(false)}>
-                {text.cancel}
-              </Button>
-            </>
-          ) : syncConflict && resolved !== "cloudUsed" ? (
-            <Button variant="outline" onClick={() => setAskCloud(true)}>
-              {text.useCloud}
-            </Button>
+          {syncConflict ? (
+            <AskFirst
+              label={text.useCloud}
+              question={text.useCloudAsk}
+              yes={text.useCloudYes}
+              no={text.cancel}
+              onYes={() => void switchToCloud()}
+            />
           ) : null}
         </Alert>
       ) : null}

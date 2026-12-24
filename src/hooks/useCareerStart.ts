@@ -8,6 +8,24 @@ import { canCreateCareer } from "@/lib/career-hydration";
 /** Why a new career did not start; each screen explains it in its own words. */
 export type CareerStartFailure = "replace" | "create" | "prepare";
 
+/**
+ * The career engine and the clubs' world: names, squads, attributes, divisions.
+ * Only the last press needs them, so the creation screens open without them.
+ */
+async function loadOpening() {
+  const [{ initCareer }, { startWorldForNewCareer }] = await Promise.all([
+    import("@/game/career"),
+    import("@/lib/world"),
+  ]);
+  return { initCareer, startWorldForNewCareer };
+}
+export type CareerOpening = Awaited<ReturnType<typeof loadOpening>>;
+
+/** Asked for on the step before, so the last press does not wait for a download. */
+export function preloadCareerOpening() {
+  void loadOpening().catch(() => undefined);
+}
+
 const isReplaceRefused = (reason: string) =>
   reason === "preflight" || reason === "lock_unavailable";
 
@@ -43,7 +61,10 @@ export function useCareerStart() {
     canCreateCareer({ status: live.current.status, hasCareer: career !== null, replace });
 
   /** `build` runs only when the place for the new career is free. */
-  async function start(build: () => CareerState, warmUp?: () => Promise<unknown>) {
+  async function start(
+    build: (opening: CareerOpening) => CareerState,
+    warmUp?: () => Promise<unknown>,
+  ) {
     if (busy.current || !allowed()) return false;
     busy.current = true;
     setStarting(true);
@@ -53,15 +74,18 @@ export function useCareerStart() {
       return false;
     };
     try {
-      await warmUp?.();
+      // Nothing stored is touched before both are here.
+      const [opening] = await Promise.all([loadOpening(), warmUp?.()]);
       if (!reachable()) return false;
       if (career && replace) {
         const outcome = await reset();
         if (!outcome.ok) return fail(isReplaceRefused(outcome.reason) ? "replace" : "prepare");
       }
       if (!reachable()) return false;
-      if (!(await create(build()))) return fail("create");
+      if (!(await create(build(opening)))) return fail("create");
       startCareerAnalyticsId();
+      // The agreement was for the old career; it must not reach the new one.
+      if (mounted.current) setReplace(false);
       return true;
     } catch {
       return fail("prepare");

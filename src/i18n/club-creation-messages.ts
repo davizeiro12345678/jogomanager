@@ -25,11 +25,11 @@ const pt = {
   reviewTitle: "Confira antes de fundar",
   reviewHint: "Dá para voltar e mudar qualquer parte.",
 
-  existing: "Você já tem o {club} em jogo.",
-  existingReplaced: "Você já tem o {club} em jogo, no lugar do {replaced}.",
+  existing: "{club} já está em jogo.",
+  existingReplaced: "{club} já está em jogo, no lugar de {replaced}.",
   editCopy: "Editar como cópia",
   remove: "Apagar clube",
-  removeAsk: "Apagar o {club}? O time original volta para a liga.",
+  removeAsk: "Apagar {club}? O time original volta para a liga.",
   removeYes: "Sim, apagar",
   removeNo: "Cancelar",
   removed: "Clube apagado. A liga voltou ao time original.",
@@ -45,7 +45,7 @@ const pt = {
   country: "País",
   league: "Liga onde vai jogar",
   victim:
-    "Para abrir vaga, o {club} sai desta liga enquanto o seu clube existir. Se você apagar o clube, ele volta.",
+    "Para abrir vaga, {club} sai desta liga enquanto o seu clube existir. Se você apagar o clube, ele volta.",
   strength: "Força inicial do elenco",
 
   primary: "Cor principal",
@@ -105,7 +105,6 @@ const pt = {
   imported: "Clube “{club}” importado.",
   blocked: "Escolha outros nomes: o nome do clube ou do treinador não é permitido no jogo.",
   found: "Fundar clube e começar",
-  needsName: "Dê um nome ao clube para continuar.",
 } satisfies Record<`roof_${RoofKind}` | `chant_${ChantKind}`, string> & Record<string, string>;
 
 const messages: FeatureMessages<keyof typeof pt> = {
@@ -213,7 +212,6 @@ const messages: FeatureMessages<keyof typeof pt> = {
     imported: "Club “{club}” imported.",
     blocked: "Choose other names: the club or manager name is not allowed in the game.",
     found: "Found the club and start",
-    needsName: "Name the club to continue.",
   },
   es: {
     title: "Crea tu club",
@@ -319,7 +317,6 @@ const messages: FeatureMessages<keyof typeof pt> = {
     blocked:
       "Elige otros nombres: el nombre del club o del entrenador no está permitido en el juego.",
     found: "Fundar club y empezar",
-    needsName: "Ponle nombre al club para continuar.",
   },
 };
 

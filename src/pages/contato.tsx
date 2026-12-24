@@ -15,6 +15,7 @@ import { CONTATO_PATH as PATH, MODERATION_ANCHOR } from "@/lib/public-route-path
 import { reportRoomFromSearch } from "@/lib/support-report-context";
 import { useT } from "@/i18n/provider";
 import { creatorMessages } from "@/i18n/creator-messages";
+import { featureMessageLanguage } from "@/i18n/feature-messages";
 import { moderationReviewMessages } from "@/i18n/moderation-review-messages";
 
 const CHANNELS = [
@@ -86,10 +87,14 @@ export function ContatoPage() {
           volume de pedidos.
         </p>
         <p className="article-note">
-          Página atualizada em <time dateTime="2026-11-08">{copy.updatedDate}</time>.
+          Página atualizada em{" "}
+          <time dateTime="2026-11-08" lang={featureMessageLanguage(lang)}>
+            {copy.updatedDate}
+          </time>
+          .
         </p>
 
-        <section aria-labelledby="support-ticket-title">
+        <section aria-labelledby="support-ticket-title" lang={featureMessageLanguage(lang)}>
           <h2 id="support-ticket-title">{copy.supportTitle}</h2>
           <p>{copy.supportDescription}</p>
           {supportOpen ? (
@@ -103,7 +108,11 @@ export function ContatoPage() {
           )}
         </section>
 
-        <section id={MODERATION_ANCHOR} aria-label={moderationCopy.sectionAria}>
+        <section
+          id={MODERATION_ANCHOR}
+          aria-label={moderationCopy.sectionAria}
+          lang={featureMessageLanguage(lang)}
+        >
           <h2>{moderationCopy.title}</h2>
           <p>{moderationCopy.centerIntro}</p>
           {moderationOpen ? (
@@ -155,7 +164,9 @@ export function ContatoPage() {
               </dd>
             </div>
           </dl>
-          <DiscordLink>Entrar no servidor oficial</DiscordLink>
+          <DiscordLink className={buttonVariants({ variant: "outline" })}>
+            Entrar no servidor oficial
+          </DiscordLink>
           <p>
             <strong>
               Nunca pedimos senha, código de verificação ou dados completos do cartão.

@@ -223,7 +223,7 @@ export function GuidesPage() {
         </ul>
         <p>
           Separe uma lista de prioridades em três faixas: essencial agora, útil na próxima janela e
-          oportunidade futura. Esse processo reduz compras impulsivas. Saiba mais em
+          oportunidade futura. Esse processo reduz compras impulsivas. Saiba mais em{" "}
           <Link to="/mercado-de-transferencias">mercado de transferências</Link>.
         </p>
       </Section>

@@ -70,7 +70,7 @@ export function TipsPage() {
         <p>
           Registre duas listas: problemas que você consegue resolver com a escalação atual e
           problemas que exigem contratação. A primeira lista pertence ao planejamento tático; a
-          segunda pode ser aprofundada no
+          segunda pode ser aprofundada no{" "}
           <Link to="/mercado-de-transferencias">guia de mercado de transferências</Link>.
         </p>
       </Section>
@@ -142,7 +142,7 @@ export function TipsPage() {
           ataque.
         </p>
         <p>
-          Aprenda a avaliar os setores com o
+          Aprenda a avaliar os setores com o{" "}
           <Link to="/melhores-formacoes">guia de formações e ajustes táticos</Link>.
         </p>
       </Section>
@@ -254,14 +254,14 @@ export function TipsPage() {
         </p>
         <p>
           Se o problema for a qualidade das alternativas disponíveis, identifique candidatos no{" "}
-          <Link to="/guia-de-scouting">scouting</Link>. Se envolver custos ou negociação, siga o
+          <Link to="/guia-de-scouting">scouting</Link>. Se envolver custos ou negociação, siga o{" "}
           <Link to="/mercado-de-transferencias">guia específico de transferências</Link>. Assim,
           cada decisão usa um material diferente, em vez de repetir o mesmo artigo em várias
           páginas.
         </p>
         <p>
           Antes de alterações grandes na carreira, exporte uma cópia quando possível e confirme o
-          estado da sincronização. Veja as
+          estado da sincronização. Veja as{" "}
           <Link to="/jogar-offline">orientações de salvamento e uso offline</Link>.
         </p>
       </Section>
@@ -283,8 +283,8 @@ export function TipsPage() {
           Em uma semana tranquila, aprofunde a avaliação do elenco. Em uma sequência apertada,
           priorize disponibilidade e cobertura. Uma decisão adiada conscientemente é melhor do que
           negociar por hábito sem uma carência definida. Retome o
-          <Link to="/guias"> roteiro de primeiros passos</Link>
-          quando precisar reorganizar a base do plano.
+          <Link to="/guias"> roteiro de primeiros passos</Link> quando precisar reorganizar a base
+          do plano.
         </p>
       </Section>
       <Section id="crise" title="11. Como diagnosticar uma sequência ruim sem desmontar o projeto">
@@ -304,8 +304,8 @@ export function TipsPage() {
           Evite financiar uma reação com receitas que ainda dependem de venda ou premiação. Uma
           contratação pode resolver uma função e simultaneamente criar um problema de caixa. Compare
           a correção com as alternativas internas e use o
-          <Link to="/mercado-de-transferencias"> método de custo total</Link>
-          antes de assumir outro compromisso.
+          <Link to="/mercado-de-transferencias"> método de custo total</Link> antes de assumir outro
+          compromisso.
         </p>
       </Section>
       <Section id="fechamento" title="12. Termine a temporada com um balanço que ajude a próxima">

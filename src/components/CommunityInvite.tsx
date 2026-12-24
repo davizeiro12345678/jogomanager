@@ -1,3 +1,4 @@
+import { buttonVariants } from "@/components/ui/button-variants";
 import { DiscordLink } from "./DiscordLink";
 
 export { DiscordLink } from "./DiscordLink";
@@ -39,9 +40,13 @@ export function CommunityInvite({ compact = false }: { compact?: boolean }) {
           ))}
         </div>
       )}
-      <DiscordLink className="justify-self-start">Entrar na comunidade</DiscordLink>
+      <DiscordLink
+        className={buttonVariants({ variant: "outline", className: "justify-self-start" })}
+      >
+        Entrar na comunidade
+      </DiscordLink>
       <p className="text-sm text-muted-foreground">
-        O convite abre em outra aba. Não compartilhe dados pessoais.
+        O convite abre em outra aba. Respeite os outros jogadores e não compartilhe dados pessoais.
       </p>
     </section>
   );

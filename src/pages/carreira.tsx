@@ -4,7 +4,7 @@
  * abrem cenas 3D (treino, vestiário, sala de troféus, comissão técnica).
  */
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { Clapperboard, Sparkles } from "lucide-react";
 
@@ -45,18 +45,38 @@ import { track } from "@/lib/analytics";
 import { DEFAULT_MANAGER_LOOK } from "@/game/manager-profile";
 import { SCENE_COLORS } from "@/game/manager-look-options";
 import { coachCareerMessages } from "@/i18n/coach-career-messages";
-import { fillMessage } from "@/i18n/feature-messages";
+import { featureMessageLanguage, fillMessage } from "@/i18n/feature-messages";
 import { useT } from "@/i18n/provider";
 
 export function CoachCareerPage() {
-  const text = coachCareerMessages(useT().lang);
-  const { career, update, isLoading } = useCareer();
+  const { lang } = useT();
+  const text = coachCareerMessages(lang);
+  const { career: ready, settling, update, isLoading } = useCareer();
+  // While the save of this page lands the career is on hold: everything stays
+  // where it is and no control answers.
+  const career = ready ?? settling;
   const [scene, setScene] = useState<string | null>(null);
   const [gallery, setGallery] = useState(false);
   const [preview, setPreview] = useState(false);
   const [busy, setBusy] = useState(false);
   const running = useRef(false);
   const [weekFailed, setWeekFailed] = useState(false);
+  const locked = busy || !ready;
+  // A scene opens once the week is saved, because its choice is saved too, and
+  // then stays open until it ends.
+  const [onStage, setOnStage] = useState<string | null>(null);
+  if (scene !== onStage && (ready || !scene)) setOnStage(scene);
+  // The panels of the week start over with each round, and the button that was
+  // pressed goes with them. The keyboard goes on from the same part of the page.
+  const resume = useRef(false);
+  useEffect(() => {
+    if (locked || scene || !resume.current) return;
+    resume.current = false;
+    if (document.activeElement && document.activeElement !== document.body) return;
+    const week = document.getElementById("coach-week");
+    week?.setAttribute("tabindex", "-1");
+    week?.focus({ preventScroll: true });
+  }, [locked, scene]);
 
   const club = career ? CLUBS[career.clubId] : undefined;
   const look = career?.manager?.look ?? DEFAULT_MANAGER_LOOK;
@@ -103,21 +123,23 @@ export function CoachCareerPage() {
     };
   }, [captain, choicePlayer, scene, world]);
 
-  if (isLoading)
-    return (
+  if (!career || !squad)
+    return isLoading ? (
       <GameShell career={null}>
         <SkeletonRows label={text.loading} />
       </GameShell>
+    ) : (
+      <NoCareer />
     );
-  if (!career || !squad) return <NoCareer />;
 
   async function run(action: WeekActionId) {
-    if (!career || career.sacked || running.current) return;
+    if (!ready || ready.sacked || running.current) return;
     running.current = true;
+    resume.current = true;
     setBusy(true);
     setWeekFailed(false);
     try {
-      const w = await coachWeekAsync(career, action);
+      const w = await coachWeekAsync(ready, action);
       if (!w) return;
       update(w.state);
       setPreview(false);
@@ -135,9 +157,9 @@ export function CoachCareerPage() {
 
   return (
     <GameShell career={career}>
-      {scene ? (
+      {onStage ? (
         <Cutscene
-          scene={scene}
+          scene={onStage}
           look={look}
           cinematic
           accent={club?.primary ?? SCENE_COLORS[0]}
@@ -160,7 +182,7 @@ export function CoachCareerPage() {
         />
       ) : null}
 
-      <div className="coach-office">
+      <div className="coach-office" lang={featureMessageLanguage(lang)} dir="ltr">
         <header className="coach-office-header">
           {club ? <Crest club={club} size={56} detail="simple" /> : null}
           <ScreenHeader
@@ -175,7 +197,7 @@ export function CoachCareerPage() {
             variant="outline"
             aria-expanded={gallery}
             aria-controls="coach-scenes"
-            disabled={busy}
+            disabled={locked}
             onClick={() => setGallery((open) => !open)}
           >
             <Clapperboard aria-hidden="true" /> {text.scenes}
@@ -189,33 +211,36 @@ export function CoachCareerPage() {
           <a href="#coach-story">{text.story}</a>
           <a href="#coach-results">{text.results}</a>
         </nav>
-        <CoachDecisionDesk
-          key={weekKey}
-          career={career}
-          busy={busy}
-          onCommit={(next) => {
-            update(next);
-            track("decisao_bastidor_confirmada");
-          }}
-        />
-        <CoachWeekPlanner
-          key={weekKey}
-          career={career}
-          busy={busy}
-          error={weekFailed ? text.weekFailed : ""}
-          onRun={run}
-        />
-        <CoachClubOverview career={career} squad={squad} />
-        <CoachLeagueTable career={career} />
-        <section
-          id="coach-story"
-          className="coach-office-band"
-          aria-label={text.story}
-          inert={busy || undefined}
-        >
-          <CareerWorldPanel career={career} update={update} />
-        </section>
-        <CoachResults career={career} />
+        {/* These panels are still written in Portuguese only. */}
+        <div lang="pt-BR" className="contents">
+          <CoachDecisionDesk
+            key={weekKey}
+            career={career}
+            busy={locked}
+            onCommit={(next) => {
+              update(next);
+              track("decisao_bastidor_confirmada");
+            }}
+          />
+          <CoachWeekPlanner
+            key={weekKey}
+            career={career}
+            busy={locked}
+            error={weekFailed ? text.weekFailed : ""}
+            onRun={run}
+          />
+          <CoachClubOverview career={career} squad={squad} />
+          <CoachLeagueTable career={career} />
+          <section
+            id="coach-story"
+            className="coach-office-band"
+            aria-label={text.story}
+            inert={locked || undefined}
+          >
+            <CareerWorldPanel career={career} update={update} />
+          </section>
+          <CoachResults career={career} />
+        </div>
         {gallery ? (
           <SectionCard id="coach-scenes" className="mt-4 p-4">
             <h2 className="font-display text-xl">{text.gallery}</h2>
@@ -226,7 +251,7 @@ export function CoachCareerPage() {
               {SCENE_LIST.map((s) => (
                 <Button
                   variant={seen.has(s.id) ? "outline" : "ghost"}
-                  disabled={busy}
+                  disabled={locked}
                   key={s.id}
                   onClick={() => {
                     setPreview(true);

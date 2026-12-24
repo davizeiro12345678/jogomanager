@@ -153,7 +153,7 @@ export function FormationsPage() {
         </ol>
         <p>
           Para construir o elenco adequado ao seu plano, use o
-          <Link to="/guia-de-scouting"> guia de scouting</Link>e organize as contratações com o
+          <Link to="/guia-de-scouting"> guia de scouting</Link> e organize as contratações com o{" "}
           <Link to="/mercado-de-transferencias">guia de transferências</Link>.
         </p>
       </Section>
@@ -212,9 +212,8 @@ export function FormationsPage() {
         <p>
           O calendário pode limitar suas opções: preservar um atleta agora altera o banco do
           confronto seguinte. Relacione o plano tático ao
-          <Link to="/dicas-de-gestao"> guia de rodízio e temporada</Link>e use o{" "}
-          <Link to="/guia-de-scouting"> scouting</Link>
-          para identificar funções sem cobertura.
+          <Link to="/dicas-de-gestao"> guia de rodízio e temporada</Link> e use o{" "}
+          <Link to="/guia-de-scouting"> scouting</Link> para identificar funções sem cobertura.
         </p>
       </Section>
       <Section id="registro" title="Como registrar uma experiência tática útil">

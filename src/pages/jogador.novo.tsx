@@ -1,6 +1,6 @@
 import { getRouteApi, Link, useNavigate } from "@tanstack/react-router";
 import { ArrowLeft, ArrowRight } from "lucide-react";
-import { lazy, Suspense, useMemo, useState } from "react";
+import { lazy, Suspense, useMemo, useRef, useState } from "react";
 
 import { AthleteAppearanceFields } from "@/components/game/athlete/AthleteAppearanceFields";
 import { Chips, LeagueField, RangeField } from "@/components/game/creation-parts";
@@ -64,7 +64,7 @@ const BUILDS: BodyBuild[] = ["leve", "atletico", "forte"];
 const ORIGINS: CareerOrigin[] = ["base", "peneira", "varzea"];
 const PERSONALITIES: AthletePersonality[] = ["profissional", "ambicioso", "leal", "temperamental"];
 /** A squad needs at least this many clubs for a season to make sense. */
-const PLAYABLE_LEAGUES = LEAGUES.filter((league) => league.clubs.length >= 6);
+const MIN_CLUBS = 6;
 const LAST_STEP = 2;
 
 export function CreateAthletePage() {
@@ -113,6 +113,7 @@ function CreateAthlete({ onCreate }: { onCreate: (state: PlayerCareerState) => v
   const { lang } = useT();
   const text = athleteCreationMessages(lang);
   const athlete = athleteMessages(lang);
+  const sent = useRef(false);
   const [step, setStep] = useState(0);
   const [furthest, setFurthest] = useState(0);
   const [nameMissing, setNameMissing] = useState(false);
@@ -198,6 +199,9 @@ function CreateAthlete({ onCreate }: { onCreate: (state: PlayerCareerState) => v
   function submit() {
     if (!club) return;
     if (name.trim().length < 2) return go(LAST_STEP);
+    // Pressed again while the panel loads: only the way there is tried again.
+    if (sent.current) return void navigate({ to: "/jogador/painel", search: { slot } });
+    sent.current = true;
     onCreate(
       createAthlete({
         slot: slotId,
@@ -346,7 +350,8 @@ function CreateAthlete({ onCreate }: { onCreate: (state: PlayerCareerState) => v
                 />
                 <LeagueField
                   label={text.league}
-                  leagues={PLAYABLE_LEAGUES}
+                  // Read here: leagues of the editor and the catalogue arrive later.
+                  leagues={LEAGUES.filter((league) => league.clubs.length >= MIN_CLUBS)}
                   value={leagueId}
                   onValueChange={(id) => {
                     setLeagueId(id);

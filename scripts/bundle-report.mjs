@@ -50,8 +50,10 @@ for (const name of await readdir(assets)) {
     surface:
       source.includes("SEU CLUBE.") || source.includes("Você é o manager.")
         ? "home"
-        : source.includes("Novo treinador") &&
-            (source.includes("manager-name") || source.includes("career-step-title"))
+        : // The page's own class name: its heading now lives in the message catalogue.
+          source.includes("career-create-save-note") ||
+            (source.includes("Novo treinador") &&
+              (source.includes("manager-name") || source.includes("career-step-title")))
           ? "new"
           : null,
     imports: imports

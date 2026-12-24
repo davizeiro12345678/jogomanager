@@ -14,7 +14,6 @@ import { EmptyState } from "@/components/ui/content-state";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
-import { initCareer } from "@/game/career";
 import { careerCountries } from "@/game/career-countries";
 import { discoverClubs, type CareerChallenge, type ClubDiscovery } from "@/game/club-discovery";
 import { getLeague, LEAGUES } from "@/game/data/leagues";
@@ -25,15 +24,13 @@ import {
   DEFAULT_MANAGER_LOOK,
 } from "@/game/manager-profile";
 import type { ManagerAttributes, ManagerLook, ManagerPersonality } from "@/game/types";
-import { useCareerStart } from "@/hooks/useCareerStart";
+import { preloadCareerOpening, useCareerStart } from "@/hooks/useCareerStart";
 import { useT } from "@/i18n/context";
 import { featureMessageLanguage, fillMessage } from "@/i18n/feature-messages";
 import { managerCreationMessages } from "@/i18n/manager-creation-messages";
 import { leagueCountry, leagueLabel } from "@/lib/league-options";
 import { pointsLeft } from "@/lib/manager-points";
 import { containsProfanity } from "@/lib/moderation";
-import { loadRealSquad } from "@/lib/realSquads";
-import { startWorldForNewCareer } from "@/lib/world";
 
 import "@/components/game/career-create.css";
 
@@ -54,7 +51,7 @@ async function warmUpSquad(clubId: string) {
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     await Promise.race([
-      loadRealSquad(clubId),
+      import("@/lib/realSquads").then(({ loadRealSquad }) => loadRealSquad(clubId)),
       new Promise<void>((resolve) => {
         timer = setTimeout(resolve, 8000);
       }),
@@ -98,6 +95,7 @@ export function NewCareer() {
   const [catalog, setCatalog] = useState(() => [...LEAGUES]);
   useEffect(() => {
     if (step !== 3) return;
+    preloadCareerOpening();
     let active = true;
     let unsubscribe: (() => void) | undefined;
     // The catalog hydrates the shared league list in place. Give React a new
@@ -141,8 +139,9 @@ export function NewCareer() {
             challenge,
             availableOnly: available,
             scopeSearch,
+            countryName: (league) => leagueCountry(league, lang),
           }),
-    [step, query, leagueId, reputation, challenge, available, scopeSearch, catalog],
+    [step, query, leagueId, reputation, challenge, available, scopeSearch, catalog, lang],
   );
   const everywhere = query.trim() !== "" && !scopeSearch;
   const selectionLocked = !!selected && selected.reputation > reputation;
@@ -168,7 +167,7 @@ export function NewCareer() {
       attrs,
     });
     const started = await opening.start(
-      () => {
+      ({ initCareer, startWorldForNewCareer }) => {
         startWorldForNewCareer(club.id);
         return initCareer(league.id, club.id, profile.name, profile);
       },
@@ -397,11 +396,11 @@ export function NewCareer() {
                           {selected?.club.id === row.club.id ? (
                             <Check size={18} aria-hidden="true" />
                           ) : (
-                            <span
-                              className="career-club-strength"
-                              aria-label={fillMessage(text.strength, { n: row.club.strength })}
-                            >
-                              {row.club.strength}
+                            <span className="career-club-strength">
+                              <span aria-hidden="true">{row.club.strength}</span>
+                              <span className="sr-only">
+                                {fillMessage(text.strength, { n: row.club.strength })}
+                              </span>
                             </span>
                           )}
                         </button>
@@ -435,7 +434,7 @@ export function NewCareer() {
                 </>
               )}
             </fieldset>
-            <div className="creation-actions career-step-actions">
+            <div className="creation-actions">
               {step === 3 && opening.hasCareer && selected ? (
                 <label className="creation-check">
                   <input

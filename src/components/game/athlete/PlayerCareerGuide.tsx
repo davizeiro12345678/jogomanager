@@ -19,8 +19,8 @@ export function PlayerCareerGuide({
 }) {
   const progress = playerGuideProgress(state);
   const steps = [
-    [text.guide1, text.guide1Text, progress.weekPlayed],
-    [text.guide2, text.guide2Text, progress.appeared],
+    [text.guide1, text.guide1Text, progress.weekPlayed && text.done],
+    [text.guide2, text.guide2Text, progress.appeared && text.guide2Done],
     [text.guide3, text.guide3Text, false],
     [text.guide4, text.guide4Text, false],
   ] as const;
@@ -37,14 +37,14 @@ export function PlayerCareerGuide({
       <ol>
         {steps.map(([title, detail, done]) => (
           <li key={title}>
-            <h3>
+            <h2>
               {title}
               {done ? (
                 <small>
-                  <Check size={16} aria-hidden="true" /> {text.done}
+                  <Check size={16} aria-hidden="true" /> {done}
                 </small>
               ) : null}
-            </h3>
+            </h2>
             <p className="athlete-note">{detail}</p>
           </li>
         ))}

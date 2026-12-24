@@ -279,7 +279,7 @@ export function MidCta({ team }: { team?: string | undefined }) {
     <aside className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-border bg-card p-4 max-sm:hidden">
       <div>
         <p className="font-display text-lg">
-          {team ? `Consegue fazer melhor que o ${team}?` : "Monte seu time nesta liga."}
+          {team ? `Consegue fazer melhor que ${team}?` : "Monte seu time nesta liga."}
         </p>
         <p className="text-sm text-muted-foreground">
           Grátis, direto no navegador, com elencos reais.
