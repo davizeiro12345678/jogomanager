@@ -97,6 +97,32 @@ describe("deterministic seamless sky atlas", () => {
     },
   );
 
+  it("sharpens the clouds only when asked and never serves one bake for the other", async () => {
+    const widths: number[] = [];
+    const gradient = { addColorStop: () => {} };
+    const ctx = {
+      createLinearGradient: () => gradient,
+      createRadialGradient: () => gradient,
+      createImageData: (width: number, height: number) => ({
+        data: new Uint8ClampedArray(width * height * 4),
+      }),
+      fillRect() {},
+      putImageData() {},
+      drawImage: (layer: { width: number }) => widths.push(layer.width),
+    };
+    vi.stubGlobal("document", {
+      createElement: () => ({ width: 0, height: 0, getContext: () => ctx }),
+    });
+    const { skyTexture } = await import("./sky");
+    const modest = skyTexture("dia");
+    const fine = skyTexture("dia", false, true);
+    expect(fine).not.toBe(modest);
+    expect(skyTexture("dia", false, true)).toBe(fine);
+    expect(skyTexture("dia")).toBe(modest);
+    // Two columns repeat the edges of the cylinder.
+    expect(widths).toEqual([256 + 2, 768 + 2]);
+  });
+
   it.each([
     [
       false,

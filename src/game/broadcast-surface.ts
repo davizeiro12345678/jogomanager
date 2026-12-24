@@ -1,5 +1,5 @@
-/** Visual only. The shade faux-occlusion uses the same front roof edge and
- * height as StadiumRoof, when there isn't a dynamic shadow pass. */
+/** Visual only. Everything outwards of the roof's front edge, at the height of
+ * StadiumRoof, lies in the shade of the stands. */
 export function roofPitchShade(
   key: readonly [number, number, number],
   field: readonly [number, number],
@@ -15,7 +15,7 @@ export function roofPitchShade(
     edgeZ: field[1] + outer - 2 - (roofHeight * Math.abs(z)) / reach,
     sideX: Math.sign(x),
     sideZ: Math.sign(z),
-    strength: Math.max(0, Math.min(0.52, strength)),
+    strength: Math.max(0, Math.min(1, strength)),
   };
 }
 

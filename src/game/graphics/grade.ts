@@ -59,7 +59,7 @@ const BY_TIME: Record<GradeTime, GradeRecipe> = {
   entardecer: {
     exposure: 1.03,
     contrast: 1.07,
-    saturation: 0.98,
+    saturation: 1.05,
     // Amber belongs to lit surfaces; a strong global temperature also dyed the
     // shaded turf and stands brown, so most of the warmth lives in highlights.
     shadowTint: [0.87, 0.95, 1.17],

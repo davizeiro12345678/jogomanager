@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Children, createElement, isValidElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { TYPICAL_REFLECTION } from "@/game/graphics/material-environment";
 import type { TimeOfDay, Weather } from "@/game/matchday";
 import { StadiumEnvironment } from "./StadiumEnvironment";
 
@@ -67,7 +68,10 @@ describe("stadium environment capture", () => {
       renderToStaticMarkup(
         createElement(StadiumEnvironment, { time, weather, quality, textureScale }),
       );
-      expect(observed.environments).toEqual([{ resolution, frames: 1 }]);
+      expect(observed.environments).toEqual([
+        // Held by the environment, which applies it again on every new capture.
+        { resolution, frames: 1, environmentIntensity: TYPICAL_REFLECTION },
+      ]);
       expect(observed.backgrounds).toEqual([{ attach: "background", args: [sky] }]);
       const sideOrCorner =
         time === "dia"
