@@ -1,4 +1,4 @@
-import { createPortal, useFrame } from "@react-three/fiber";
+import { createPortal, useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { applyOfficialLegPose, assistantFlagGeometry, buildOfficialRig } from "@/game/official-rig";
@@ -18,6 +18,7 @@ import {
   type OfficialRole,
 } from "@/game/official-presentation";
 import { FIELD_X, FIELD_Z, type SimView } from "@/game/sim";
+import { castRigOnPitch } from "./pitch-shadows";
 import { censusRef } from "@/game/scene-census";
 
 /** Officials share the athlete's anatomical skeleton, joint corrections and
@@ -78,6 +79,8 @@ export function OfficialRig({
     },
     [data],
   );
+  const scene = useThree((state) => state.scene);
+  useEffect(() => castRigOnPitch(scene, data.skin.boneOf, data.p), [scene, data]);
   useFrame(({ camera }, rawDt) => {
     const group = root.current;
     if (!group) return;

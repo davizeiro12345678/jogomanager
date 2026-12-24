@@ -28,7 +28,6 @@ import { useMatchSurface } from "@/game/graphics/surface-context-state";
 import { retainKitTexture } from "@/game/kits";
 import { lookFor, lookWithPhysique, proportionsFor, type LodLevel } from "@/game/player-model";
 import { faceMorphology } from "@/game/player-morphology";
-import { retainRigGeometryPreparation } from "@/game/rig-geometry-worker-client";
 import { type RigJoint } from "@/game/rig-skin";
 import { censusRef } from "@/game/scene-census";
 import { onKtx2Ready } from "@/game/textures/ktx2";
@@ -38,6 +37,7 @@ import { useVisual } from "@/game/visual-settings";
 import { type Quality, type RigProps } from "./player-rig-contract";
 import { usePlayerRigFrame, type PlayerRigBoneRefs } from "./player-rig-frame";
 import { usePlayerRigMeshes } from "./player-rig-meshes";
+import { castRigOnPitch } from "./pitch-shadows";
 import { softShadowTexture } from "./soft-shadow";
 export type { Quality } from "./player-rig-contract";
 
@@ -108,11 +108,6 @@ export const PlayerRig = memo(function PlayerRig({
     trimKitTextures(kitBudget(quality).limitBytes);
     return release;
   }, [quality, tex]);
-  // A disabled or unmeasured Rust geometry path remains inert. Once its
-  // full-flow gate is approved this mounts one bounded preparation owner for
-  // the visible rig, with cleanup on every Studio/match exit.
-  useEffect(() => retainRigGeometryPreparation(), []);
-
   // Cor de identificação que contrasta com a camisa.
   const jerseyInk = useMemo(() => {
     const h = kit.base.replace("#", "");
@@ -280,6 +275,11 @@ export const PlayerRig = memo(function PlayerRig({
       release?.();
     };
   }, [skin, mats, portrait, quality, denseGeometry, kit, player.number, player.name, invalidate]);
+
+  useEffect(() => {
+    if (!skin || portrait || prepareOnly) return undefined;
+    return castRigOnPitch(scene, skin.boneOf, P, () => Boolean(root.current?.visible));
+  }, [skin, portrait, prepareOnly, scene, P]);
 
   // Junta -> osso. `createElement` (e não JSX) de propósito: o plugin de
   // desenvolvimento injeta atributos de origem no JSX e o R3F não aceita isso

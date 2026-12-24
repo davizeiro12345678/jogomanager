@@ -9,6 +9,7 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import type { MutableRefObject } from "react";
 import * as THREE from "three";
+import { PitchShadows, type PitchLight } from "./pitch-shadows";
 import { softShadowTexture } from "./soft-shadow";
 import {
   bootGrainNormal,
@@ -92,6 +93,8 @@ type LowPlayersProps = {
   lightPosition?: readonly [number, number, number] | undefined;
   webgl2?: boolean;
   shirtPrints?: boolean;
+  /** Silhouettes on the grass; without it each athlete keeps the round blob. */
+  pitchLight?: PitchLight | undefined;
 };
 const MAX_PLAYERS = 22;
 const SIDES = [1, -1] as const;
@@ -164,6 +167,7 @@ export function LowPlayers({
   lightPosition,
   webgl2 = true,
   shirtPrints = false,
+  pitchLight,
 }: LowPlayersProps) {
   const invalidate = useThree((state) => state.invalidate);
   const refs = useRef<Partial<Record<Batch, THREE.InstancedMesh>>>({});
@@ -248,6 +252,11 @@ export function LowPlayers({
     [compactGeometry, ultraGeometry],
   );
   const shadowTexture = useMemo(softShadowTexture, []);
+  const silhouettes = useMemo(
+    () => (pitchLight ? new PitchShadows(pitchLight, compactGeometry ? 0.5 : 0.75) : null),
+    [pitchLight, compactGeometry],
+  );
+  useEffect(() => () => silhouettes?.dispose(), [silhouettes]);
   const prints = useMemo(
     () => (webgl2 && shirtPrints ? createShirtPrintAtlas() : null),
     [webgl2, shirtPrints],
@@ -458,6 +467,7 @@ export function LowPlayers({
       const mesh = meshes[batch];
       if (mesh) mesh.count = 0;
     }
+    if (silhouettes) silhouettes.used = 0;
     const commit = (batch: Batch, source: number) => {
       const mesh = meshes[batch];
       const palette = palettes.current[batch];
@@ -498,6 +508,7 @@ export function LowPlayers({
       euler,
     } = tmp;
     const joint = placeRotatedInstanceJoint;
+    let seen = true;
     const draw = (
       batch: Batch,
       i: number,
@@ -509,7 +520,7 @@ export function LowPlayers({
       sy: number,
       sz: number,
     ) => {
-      if (sx === 0 || sy === 0 || sz === 0) return;
+      if (!seen || sx === 0 || sy === 0 || sz === 0) return;
       placeScaledInstancePart(part, parent, x, y, z, sx, sy, sz);
       commit(batch, i);
     };
@@ -521,6 +532,20 @@ export function LowPlayers({
     const shadowYaw = Math.atan2(keyX, keyZ);
     const shadowOffsetX = (-keyX / keyLen) * (0.14 + (shadowStretch - 1) * 0.18);
     const shadowOffsetZ = (-keyZ / keyLen) * (0.14 + (shadowStretch - 1) * 0.18);
+    // Without silhouettes: contact under the boots plus an oval away from the key.
+    const blob = (index: number, x: number, z: number, spread: number) => {
+      if (silhouettes) return;
+      position.set(x, 0.017, z);
+      quaternion.setFromEuler(euler.set(-Math.PI / 2, 0, 0, "XYZ"));
+      scale.set(0.45 + spread * 0.14, 0.45 + spread * 0.14, 1);
+      part.compose(position, quaternion, scale);
+      commit("shadow", index);
+      position.set(x + shadowOffsetX, 0.014, z + shadowOffsetZ);
+      quaternion.setFromEuler(euler.set(-Math.PI / 2, 0, shadowYaw, "XYZ"));
+      scale.set(0.36 + spread * 0.1, (0.46 + spread * 0.16) * shadowStretch, 1);
+      part.compose(position, quaternion, scale);
+      commit("shadow", index);
+    };
 
     for (let index = 0; index < Math.min(sim.players.length, MAX_PLAYERS); index++) {
       const player = sim.players[index]!;
@@ -538,25 +563,24 @@ export function LowPlayers({
       const rootZ = goalPresentation?.rootZ ?? player.z;
       // Cull before clip evaluation, contact IK, morphs and matrix uploads.
       // The padded whole-body sphere includes jumps and goal choreography.
-      visibility.bounds.center.set(rootX, 1, rootZ);
-      if (!visibility.frustum.intersectsSphere(visibility.bounds)) {
+      const { bounds } = visibility;
+      bounds.center.set(rootX, 1, rootZ);
+      bounds.radius = 2.2;
+      seen = visibility.frustum.intersectsSphere(bounds);
+      let casts = false;
+      if (!seen && silhouettes) {
+        bounds.copy(silhouettes.bounds);
+        bounds.center.x += rootX;
+        bounds.center.z += rootZ;
+        casts = visibility.frustum.intersectsSphere(bounds);
+      }
+      if (!seen && !casts) {
         poseCache.wasHidden = true;
         continue;
       }
       if (excluded?.has(player.id)) {
         poseCache.wasHidden = true;
-        // Dual-layer contact shadow (1 shared instanced draw): tight under-boot AO
-        // directly beneath the player's soles plus directional key-light cast shadow.
-        position.set(rootX, 0.017, rootZ);
-        quaternion.setFromEuler(euler.set(-Math.PI / 2, 0, 0, "XYZ"));
-        scale.set(0.46, 0.46, 1);
-        part.compose(position, quaternion, scale);
-        commit("shadow", index);
-        position.set(rootX + shadowOffsetX, 0.014, rootZ + shadowOffsetZ);
-        quaternion.setFromEuler(euler.set(-Math.PI / 2, 0, shadowYaw, "XYZ"));
-        scale.set(0.36, 0.46 * shadowStretch, 1);
-        part.compose(position, quaternion, scale);
-        commit("shadow", index);
+        blob(index, rootX, rootZ, 0);
         continue;
       }
 
@@ -827,7 +851,7 @@ export function LowPlayers({
       );
       draw("hips", index, hips, 0, 0, 0, p.hipW, p.hipH, p.chestD / 0.47);
       const shortsMesh = meshes.hips;
-      if (shortsMesh && shortsMesh.count > 0) {
+      if (seen && shortsMesh && shortsMesh.count > 0) {
         const shortsSlot = shortsMesh.count - 1;
         if (due || shortsSlotOwner.current[shortsSlot] !== index || !shortsMesh.morphTexture) {
           shortsAnimator.update(shortsMesh, shortsSlot, pose, p.hipW, p.hipH, p.chestD / 0.47);
@@ -856,7 +880,7 @@ export function LowPlayers({
         shape.torsoDepth,
       );
       const torsoMesh = meshes.torso;
-      if (torsoMesh && torsoMesh.count > 0) {
+      if (seen && torsoMesh && torsoMesh.count > 0) {
         const torsoSlot = torsoMesh.count - 1;
         if (due || torsoSlotOwner.current[torsoSlot] !== index || !torsoMesh.morphTexture) {
           torsoAnimator.update(
@@ -874,6 +898,7 @@ export function LowPlayers({
       }
       joint(chest, spine, 0, p.spineLen, 0, pose.chest + p.posture, -pose.hipYaw * 0.6);
       joint(neck, chest, 0, p.chestLen, 0, pose.headPitch, pose.headYaw);
+      silhouettes?.trunk(hips, chest, neck, p);
       draw("neck", index, neck, 0, p.neckLen * 0.5, 0, p.neckR * 2, p.neckLen * 1.15, p.neckR * 2);
       joint(head, neck, 0, p.neckLen + p.headR * 0.66, 0);
       draw("head", index, head, 0, 0, 0, p.headW * 2, p.headR * 2, p.headD * 2);
@@ -969,17 +994,9 @@ export function LowPlayers({
         draw(selectedSock, i, shin, 0, 0, 0, p.legR * 2, p.shin, p.legR * 2);
         joint(ankle, shin, 0, -p.shin, 0, left ? pose.ankleL : pose.ankleR);
         draw("boots", i, ankle, 0, 0, 0, p.footH * 2, p.footH * 2, p.footLen);
+        silhouettes?.limbs(arm, fore, thigh, shin, ankle, p);
       }
-      position.set(rootX, 0.017, rootZ);
-      quaternion.setFromEuler(euler.set(-Math.PI / 2, 0, 0, "XYZ"));
-      scale.set(0.44 + stanceSpread * 0.14, 0.44 + stanceSpread * 0.14, 1);
-      part.compose(position, quaternion, scale);
-      commit("shadow", index);
-      position.set(rootX + shadowOffsetX, 0.014, rootZ + shadowOffsetZ);
-      quaternion.setFromEuler(euler.set(-Math.PI / 2, 0, shadowYaw, "XYZ"));
-      scale.set(0.36 + stanceSpread * 0.1, (0.46 + stanceSpread * 0.16) * shadowStretch, 1);
-      part.compose(position, quaternion, scale);
-      commit("shadow", index);
+      blob(index, rootX, rootZ, stanceSpread);
     }
     for (const batch of ALL_BATCHES) {
       const mesh = meshes[batch];
@@ -1021,6 +1038,7 @@ export function LowPlayers({
           />
         );
       })}
+      {silhouettes ? <primitive object={silhouettes} /> : null}
     </group>
   );
 }

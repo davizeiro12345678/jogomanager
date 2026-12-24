@@ -1,6 +1,6 @@
 /** Match ball mesh, bounce deformation and contact shadow. */
 import { useEffect, useMemo, useRef, type RefObject } from "react";
-import { useFrame } from "@react-three/fiber";
+import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { censusRef } from "@/game/scene-census";
 import { footballTextures } from "./textures/ball";
@@ -16,6 +16,7 @@ import {
   presentationBall,
   rotatePresentationBall,
 } from "./stadium-ball";
+import { castOnPitch } from "../players/pitch-shadows";
 import { softShadowTexture } from "../players/soft-shadow";
 
 function constantBallMap(
@@ -173,6 +174,18 @@ export function Ball({
     [],
   );
   const shadowOut = useMemo(() => ({ scale: 1, opacity: 0.42 }), []);
+  const scene = useThree((state) => state.scene);
+  // The pitch silhouettes ask for the ball while they are on; then the blob rests.
+  const silhouette = useRef(false);
+  useEffect(
+    () =>
+      castOnPitch(scene, (shadows) => {
+        const at = ref.current?.matrixWorld;
+        silhouette.current = true;
+        if (at) shadows.capsule(at, 0, 0.12, at, 0, 0.12);
+      }),
+    [scene],
+  );
   useEffect(() => {
     puff.current?.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   }, []);
@@ -240,6 +253,8 @@ export function Ball({
     }
     const s = shadow.current;
     if (s) {
+      s.visible = !silhouette.current;
+      silhouette.current = false;
       s.position.set(m.position.x, 0.018, m.position.z);
       const appearance = ballShadowAppearance(visualBall.height, shadowOut);
       s.scale.setScalar(appearance.scale);
