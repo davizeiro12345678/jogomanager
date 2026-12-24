@@ -1,9 +1,9 @@
 /* Settings affect DOM readability without adding work to the 3D frame loop. */
 html[data-text-size="large"] {
-  font-size: 18px;
+  font-size: 112.5%;
 }
 html[data-text-size="xlarge"] {
-  font-size: 20px;
+  font-size: 125%;
 }
 html[data-text-size] body {
   font-size: 1rem;
@@ -20,20 +20,8 @@ html[data-text-size] body {
   touch-action: manipulation;
 }
 :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
-  outline: 3px solid oklch(0.85 0.19 145);
+  outline: 3px solid var(--primary);
   outline-offset: 4px;
-}
-html[data-contrast="high"] {
-  --background: oklch(0.1 0.008 210);
-  --card: oklch(0.18 0.01 205);
-  --popover: oklch(0.18 0.01 205);
-  --foreground: oklch(1 0 0);
-  --card-foreground: oklch(1 0 0);
-  --muted-foreground: oklch(0.89 0.012 205);
-  --border: oklch(0.64 0.014 205);
-  --input: oklch(0.72 0.014 205);
-  --ring: oklch(0.9 0.15 92);
-  --sidebar-border: oklch(0.64 0.014 205);
 }
 html[data-contrast="high"]
   :where(
@@ -46,44 +34,65 @@ html[data-contrast="high"]
   color: var(--foreground);
 }
 html[data-contrast="high"] :focus-visible {
-  outline-color: oklch(0.94 0.17 98);
+  outline-color: var(--ring);
 }
 html[data-reading-space="true"] :where(p, li, dd, dt, td, .preference-help) {
   line-height: 1.85;
 }
 html[data-reading-space="true"] :where(td, th) {
-  padding-block: 0.8rem;
+  padding-block: var(--space-3);
 }
+/*
+ * Less motion: every change shows at once and nothing is lost on the way. The
+ * times themselves go to zero, so what a script or a pseudo-element animates
+ * follows too, and the rule below covers what is not on the scale yet. The
+ * game's own setting, written on <html>, comes before the system's.
+ */
 html[data-motion="reduced"] {
-  scroll-behavior: auto;
+  --motion-press: 0.01ms;
+  --motion-enter: 0.01ms;
+  --motion-exit: 0.01ms;
 }
+html[data-motion="reduced"],
 html[data-motion="reduced"] *,
 html[data-motion="reduced"] *::before,
 html[data-motion="reduced"] *::after {
   animation-duration: 0.01ms !important;
+  animation-delay: 0s !important;
   animation-iteration-count: 1 !important;
   transition-duration: 0.01ms !important;
+  transition-delay: 0s !important;
   scroll-behavior: auto !important;
 }
 @media (prefers-reduced-motion: reduce) {
+  html:not([data-motion="full"]) {
+    --motion-press: 0.01ms;
+    --motion-enter: 0.01ms;
+    --motion-exit: 0.01ms;
+  }
   html:not([data-motion="full"]),
-  html:not([data-motion="full"]) * {
-    scroll-behavior: auto;
+  html:not([data-motion="full"]) *,
+  html:not([data-motion="full"]) *::before,
+  html:not([data-motion="full"]) *::after {
     animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+    transition-delay: 0s !important;
+    scroll-behavior: auto !important;
   }
 }
 .preferences-dialog {
   width: min(42rem, calc(100vw - 1.5rem));
   max-height: 88dvh;
   overflow-y: auto;
-  border-radius: 1rem;
-  padding: 1.6rem;
+  border-radius: var(--radius-2xl);
+  padding: var(--space-6);
   overscroll-behavior: contain;
   scrollbar-gutter: stable;
 }
 .preferences-dialog h2 {
-  padding-inline-end: 2rem;
+  padding-inline-end: var(--space-8);
   line-height: 1.4;
 }
 .preferences-load-panel {
@@ -92,19 +101,19 @@ html[data-motion="reduced"] *::after {
   inset-inline-end: 1rem;
   z-index: 100;
   width: min(28rem, calc(100vw - 2rem));
-  padding: 1rem;
+  padding: var(--space-4);
   border: 1px solid var(--border);
-  border-radius: 0.85rem;
+  border-radius: var(--radius-xl);
   background: var(--card);
   color: var(--foreground);
   box-shadow: 0 0.75rem 2rem rgb(0 0 0 / 30%);
 }
 .preferences-load-panel p {
-  margin-block-end: 0.75rem;
+  margin-block-end: var(--space-3);
   line-height: 1.6;
 }
 .preferences-load-panel .preference-button {
-  margin-inline-end: 0.5rem;
+  margin-inline-end: var(--space-2);
 }
 .preference-launcher,
 .preference-button {
@@ -129,42 +138,42 @@ html[data-motion="reduced"] *::after {
 .preference-heading {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
-  font-size: 1rem;
+  gap: var(--space-2);
+  font-size: var(--text-base);
   font-weight: 700;
-  margin-block-end: 0.5rem;
+  margin-block-end: var(--space-2);
 }
 .preference-badge {
   background: var(--accent);
   color: var(--accent-foreground);
-  border-radius: 0.4rem;
-  font-size: 0.8rem;
-  padding: 0.15rem 0.5rem;
+  border-radius: var(--radius-sm);
+  font-size: var(--text-xs);
+  padding: var(--space-1) var(--space-2);
 }
 .preference-help {
   display: block;
   color: var(--muted-foreground);
   font-size: 0.875rem;
   line-height: 1.6;
-  margin-block: 0.4rem;
+  margin-block: var(--space-2);
 }
 .reading-preferences {
   display: grid;
-  gap: 0.6rem;
+  gap: var(--space-2);
 }
 .preference-toggle {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 1rem;
+  gap: var(--space-4);
   min-height: 56px;
-  padding: 0.6rem 0.75rem;
+  padding: var(--space-2) var(--space-3);
   border: 1px solid var(--border);
-  border-radius: 0.65rem;
+  border-radius: var(--radius-lg);
   cursor: pointer;
 }
 .preference-toggle strong {
-  font-size: 0.95rem;
+  font-size: var(--text-base);
 }
 .preference-toggle input {
   flex: 0 0 auto;
@@ -175,19 +184,19 @@ html[data-motion="reduced"] *::after {
 .preference-choices {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
+  gap: var(--space-2);
 }
 .preference-choices legend {
-  margin-block-end: 0.7rem;
+  margin-block-end: var(--space-3);
 }
 .preference-choices label {
   display: flex;
   align-items: center;
-  gap: 0.4rem;
+  gap: var(--space-2);
   min-height: 48px;
-  padding: 0.5rem 0.75rem;
+  padding: var(--space-2) var(--space-3);
   border: 1px solid var(--border);
-  border-radius: 0.6rem;
+  border-radius: var(--radius-lg);
   cursor: pointer;
 }
 .preference-choices label.selected {
@@ -201,23 +210,23 @@ html[data-motion="reduced"] *::after {
   accent-color: var(--primary);
 }
 .reading-preview {
-  padding: 0.9rem;
+  padding: var(--space-4);
   border-inline-start: 4px solid var(--primary);
   background: var(--accent);
-  border-radius: 0.4rem;
+  border-radius: var(--radius-sm);
   line-height: 1.8;
 }
 .language-picker {
   border-block-start: 1px solid var(--border);
-  padding-block-start: 1rem;
+  padding-block-start: var(--space-4);
 }
 .language-search {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: var(--space-2);
   border: 1px solid var(--input);
-  border-radius: 0.6rem;
-  padding-inline: 0.65rem;
+  border-radius: var(--radius-lg);
+  padding-inline: var(--space-3);
   background: var(--background);
 }
 .language-search input {
@@ -226,7 +235,7 @@ html[data-motion="reduced"] *::after {
   border: 0;
   color: var(--foreground);
   min-height: 48px;
-  padding-block: 0.6rem;
+  padding-block: var(--space-2);
   font: inherit;
 }
 .language-options {
@@ -234,12 +243,12 @@ html[data-motion="reduced"] *::after {
   background: var(--background);
   color: var(--foreground);
   border: 1px solid var(--input);
-  border-radius: 0.6rem;
-  padding: 0.25rem;
+  border-radius: var(--radius-lg);
+  padding: var(--space-1);
   font: inherit;
 }
 .language-options option {
-  padding: 0.6rem 0.7rem;
+  padding: var(--space-2) var(--space-3);
   min-height: 44px;
 }
 .language-options option:checked {
@@ -248,21 +257,21 @@ html[data-motion="reduced"] *::after {
 }
 .narration-fields {
   display: grid;
-  gap: 0.9rem;
+  gap: var(--space-4);
 }
 .narration-fields label:not(.preference-toggle) {
   display: grid;
-  gap: 0.4rem;
+  gap: var(--space-2);
   font-weight: 600;
 }
 .narration-fields select {
   width: 100%;
   border: 1px solid var(--input);
-  border-radius: 0.6rem;
+  border-radius: var(--radius-lg);
   background: var(--card);
   color: var(--foreground);
   font: inherit;
-  padding: 0.6rem;
+  padding: var(--space-2) var(--space-3);
 }
 .narration-fields input[type="range"] {
   width: 100%;
@@ -273,11 +282,11 @@ html[data-motion="reduced"] *::after {
   line-height: 1.6;
   text-wrap: pretty;
   max-width: min(56rem, calc(100vw - 2rem));
-  border: 1px solid oklch(0.95 0.02 150 / 45%);
-  background: oklch(0.09 0.01 205 / 96%);
-  color: oklch(1 0 0);
-  padding: 0.7rem 1rem;
-  border-radius: 0.7rem;
+  border: 1px solid rgb(255 255 255 / 45%);
+  background: rgb(0 0 0 / 92%);
+  color: #fff;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-lg);
 }
 .public-reading-controls {
   position: fixed;
@@ -287,8 +296,8 @@ html[data-motion="reduced"] *::after {
 }
 @media (min-width: 640px) {
   .public-reading-controls {
+    /* Placed, not moved: a transform here would hold the fixed panel inside. */
     bottom: calc(max(1rem, env(safe-area-inset-bottom)) + var(--pfm-consent-height, 0px));
-    transition: bottom 150ms ease;
   }
   :root:has([data-pfm-consent-banner]):not(:has(#pfm-consent-bootstrap)) {
     --pfm-consent-height: 9.25rem;
@@ -304,8 +313,8 @@ html[data-motion="reduced"] *::after {
   width: 100%;
   height: auto;
   flex-wrap: wrap;
-  gap: 0.25rem;
-  margin-block-end: 1rem;
+  gap: var(--space-1);
+  margin-block-end: var(--space-4);
 }
 .preferences-tabs button {
   flex: 1 1 auto;
@@ -317,17 +326,16 @@ html[data-motion="reduced"] *::after {
   inset-inline-end: 0.75rem;
   top: 0.75rem;
   display: flex;
-  gap: 0.35rem;
+  gap: var(--space-1);
   z-index: 5;
 }
 .studio-keyboard-camera .studio-button {
   min-width: 44px;
-  background: oklch(0.16 0.012 210 / 94%);
+  background: color-mix(in oklab, var(--background) 94%, transparent);
 }
-.studio-tabs button[data-state="active"] {
-  background: var(--primary);
-  color: var(--primary-foreground);
-  border-radius: 0.5rem;
+/* The studio paints its open tab; the mark that slides behind it matches. */
+.studio-tabs button[data-state="active"]::before {
+  background: inherit;
 }
 .studio-tabs {
   height: auto;
@@ -347,7 +355,7 @@ html[data-motion="reduced"] *::after {
   margin-right: 0;
 }
 .studio-title h2 {
-  font-size: 1.2rem;
+  font-size: var(--text-xl);
 }
 html[data-contrast="high"] .studio-card {
   background: var(--card);
@@ -363,7 +371,7 @@ html[data-contrast="high"] .studio-select {
 }
 @media (max-width: 600px) {
   .preferences-dialog {
-    padding: 1.1rem;
+    padding: var(--space-4);
   }
   .preference-launcher > span {
     display: none;
@@ -383,11 +391,4 @@ html[data-contrast="high"] .studio-select {
 .athlete-shell
   :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea) {
   min-height: 44px;
-}
-@media (prefers-reduced-motion: reduce) {
-  [role="dialog"] * {
-    animation: none !important;
-    transition: none !important;
-    scroll-behavior: auto !important;
-  }
 }

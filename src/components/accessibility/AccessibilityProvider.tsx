@@ -47,7 +47,8 @@ export function AccessibilityProvider({ children }: { children: ReactNode }) {
     const root = document.documentElement;
     root.dataset["textSize"] = preferences.textSize;
     root.dataset["contrast"] = preferences.contrast;
-    root.dataset["motion"] = reducedMotion ? "reduced" : "full";
+    // Until the choices are read, the system's own setting rules in the stylesheet.
+    if (ready) root.dataset["motion"] = reducedMotion ? "reduced" : "full";
     root.dataset["readingSpace"] = String(preferences.readingSpace);
     if (ready)
       try {
