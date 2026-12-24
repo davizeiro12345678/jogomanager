@@ -36,10 +36,9 @@ export function Scoreboard({
   const panelMaterial = useMemo(() => {
     const material = new THREE.MeshBasicMaterial({
       map: board?.texture ?? null,
-      toneMapped: false,
     });
     // Readable against a bright sky, without a glare over the stand at night.
-    material.color.setScalar(night ? 0.8 : 1.1);
+    material.color.setScalar(night ? 1 : 1.4);
     material.customProgramCacheKey = () => "scoreboard-goal-tint-v7";
     material.onBeforeCompile = (shader) => {
       shader.uniforms["goalFlash"] = goalFlash;

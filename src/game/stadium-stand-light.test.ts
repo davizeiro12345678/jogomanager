@@ -46,6 +46,19 @@ describe("stand light", () => {
     expect(light.standWet.value).toBe(0.8);
   });
 
+  it("keeps the roof's shade off the low tier, whose pitch does not draw it", () => {
+    const light = createStandLight();
+    const roofed = createStandLight();
+    aimStandLight(roofed, 4, true, "dia", "seco", 0.8, false);
+    aimStandLight(light, 4, true, "dia", "seco", 0.8, false, true);
+    // The edge that hides the sky moves behind the last row, and the sun softens.
+    expect(light.standRoof.value.x).toBeGreaterThan(roofed.standRoof.value.x + 3);
+    expect(light.standRoof.value.w).toBeLessThan(roofed.standRoof.value.w);
+    expect(light.standSun.value).toEqual(roofed.standSun.value);
+    expect(light.standWet.value).toBe(0);
+    aimStandLight(light, 4, false, "dia", "seco", 0.8, false, true);
+    expect(light.standWet.value).toBe(0.8);
+  });
   it("hangs no balcony over boxed terraces, which are a single slope", () => {
     const light = createStandLight();
     aimStandLight(light, 9, true, "dia", "seco", 0, false);

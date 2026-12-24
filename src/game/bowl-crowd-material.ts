@@ -29,7 +29,7 @@ export function bowlCrowdMaterial(
   const material = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
   material.name = close ? "bowl-crowd-close" : "bowl-crowd-far";
   const crowdClose = { value: close ? 1 : 0 };
-  material.customProgramCacheKey = () => "bowl-crowd-v4";
+  material.customProgramCacheKey = () => "bowl-crowd-v5";
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms, { crowdClose });
     shader.vertexShader = shader.vertexShader

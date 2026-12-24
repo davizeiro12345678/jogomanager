@@ -32,6 +32,8 @@ export function aimStandLight(
   wet = 0,
   /** Boxed terraces are a single slope: no tier hangs over their back rows. */
   tiered = true,
+  /** The low tier has no bounce light and draws no roof shade on the pitch. */
+  low = false,
 ) {
   const { rows, lowerRows, topY, maxOffset } = bowlLayout(rings);
   const balcony = tiered ? rows[lowerRows] : undefined;
@@ -41,13 +43,15 @@ export function aimStandLight(
   const cloud = weather === "chuva" || weather === "neve";
   // An open ground still stands in the way of a low sun with its rear wall.
   const wall = maxOffset + 0.75;
-  const edge = covered
-    ? stadiumRoofEdge(rings)
-    : { x: BOWL_FRONT.x + wall, z: BOWL_FRONT.z + wall, y: topY + 1.2 };
-  light.standRoof.value.set(edge.x, edge.z, edge.y, cloud ? 0.15 : 1);
+  const edge =
+    covered && !low
+      ? stadiumRoofEdge(rings)
+      : { x: BOWL_FRONT.x + wall, z: BOWL_FRONT.z + wall, y: topY + 1.2 };
+  light.standRoof.value.set(edge.x, edge.z, edge.y, cloud ? 0.15 : low ? 0.5 : 1);
   if (balcony) light.standBalcony.value.set(balcony.offset, balcony.y - 1.25);
   else light.standBalcony.value.set(1e3, 1e3);
-  light.standWet.value = wet;
+  // Rain is held off by the roof the low tier draws, even if its shade is not.
+  light.standWet.value = covered && low ? 0 : wet;
 }
 
 const mast = FLOODLIGHTS[3]!;
@@ -81,9 +85,10 @@ vec2 standLight(vec3 p) {
       vec3 side = vec3(i < 2 ? -1.0 : 1.0, 1.0, i == 1 || i == 3 ? 1.0 : -1.0);
       vec3 ray = p * side - vec3(${glsl(mast.x, mast.aperture[1], mast.z)});
       float near = inversesqrt(dot(ray, ray));
-      lamps += smoothstep(0.76, 1.0, dot(ray, vec3(${glsl(...beam.toArray())})) * near) * 2600.0 * near * near;
+      lamps += smoothstep(0.76, 1.0, dot(ray, vec3(${glsl(...beam.toArray())})) * near) * 2000.0 * near * near;
     }
-    return vec2(lamps * smoothstep(0.02, 0.3, sky), 0.16 + 0.84 * sky);
+    // The bright pitch lights the rows from below, deep under the roof as well.
+    return vec2(lamps * smoothstep(0.02, 0.3, sky), 0.4 + 1.0 * sky);
   }
   // The ray to the sun has to leave above the roof edge it meets first, and
   // rows facing the sun need it to come in below their own edge.
@@ -134,7 +139,7 @@ export function standSurface(
   concrete = false,
 ) {
   if (concrete) material.defines = { STAND_CONCRETE: "" };
-  material.customProgramCacheKey = () => "stand-surface-v4";
+  material.customProgramCacheKey = () => "stand-surface-v5";
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, light);
     shader.vertexShader = shader.vertexShader

@@ -157,9 +157,8 @@ export function AdBoards({
         color="#090a0c"
         emissive="#ffffff"
         emissiveMap={ribbon}
-        emissiveIntensity={night ? 0.7 : 1.1}
+        emissiveIntensity={night ? 1 : 1.5}
         roughness={0.42}
-        toneMapped={false}
         onBeforeCompile={compileLed}
         customProgramCacheKey={LED_PROGRAM_KEY}
       />

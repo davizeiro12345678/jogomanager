@@ -452,8 +452,9 @@ function BoxedStands({
   const budget = useRuntimeSceneBudget();
   const light = useMemo(() => (webgl2 ? createStandLight() : undefined), [webgl2]);
   useMemo(
-    () => light && aimStandLight(light, rings, covered, time, weather, wet, false),
-    [light, rings, covered, time, weather, wet],
+    () =>
+      light && aimStandLight(light, rings, covered, time, weather, wet, false, quality === "baixa"),
+    [light, rings, covered, time, weather, wet, quality],
   );
   const crowdBudget = useMemo(
     () => ({ ...budget, crowdInstances: Math.round(budget.crowdInstances * occupancy) }),
