@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import * as THREE from "three";
 import { BOWL_FRONT, bowlLayout } from "./stadium-bowl-layout";
+import { FIELD_X, FIELD_Z } from "./sim-rules";
+import { stadiumRoofEdge } from "./stadium-structure";
 import { aimStandLight, createStandLight, standSurface } from "./stadium-stand-light";
 
 describe("stand light", () => {
@@ -15,13 +17,20 @@ describe("stand light", () => {
           expect(w).toBe(time === "noite" ? 1 : 0);
           // The shader divides by both horizontal parts of the sun's direction.
           expect(Math.min(Math.abs(x), Math.abs(z))).toBeGreaterThan(0.1);
-          const { topY, rows, lowerRows } = bowlLayout(rings);
+          const { topY, rows, lowerRows, maxOffset } = bowlLayout(rings);
           expect(light.standRoof.value.z).toBeGreaterThan(topY + 1);
           expect(light.standRoof.value.x).toBeGreaterThan(BOWL_FRONT.x);
-          expect(light.standRoof.value.x - BOWL_FRONT.x).toBeCloseTo(
-            light.standRoof.value.y - BOWL_FRONT.z,
-            6,
-          );
+          const roof = stadiumRoofEdge(rings);
+          if (covered)
+            expect(light.standRoof.value.toArray().slice(0, 3)).toEqual(Object.values(roof));
+          else
+            expect(light.standRoof.value.x - BOWL_FRONT.x).toBeCloseTo(
+              light.standRoof.value.y - BOWL_FRONT.z,
+              6,
+            );
+          // The roof covers the last rows of every ground and never the pitch.
+          expect(roof.x - BOWL_FRONT.x).toBeLessThan(maxOffset);
+          expect(Math.min(roof.x - FIELD_X, roof.z - FIELD_Z)).toBeGreaterThan(8);
           const balcony = rows[lowerRows];
           expect(light.standBalcony.value.y < 1e3).toBe(Boolean(balcony));
           if (balcony) expect(light.standBalcony.value.y).toBeGreaterThan(rows[lowerRows - 1]!.y);

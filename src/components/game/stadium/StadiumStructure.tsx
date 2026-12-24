@@ -23,7 +23,6 @@ import {
   type StandLight,
 } from "@/game/stadium-stand-light";
 import { crowdWardrobe } from "@/game/bowl-attendance";
-import { bakeStadiumTierGeometry } from "@/game/stadium-tier-baked";
 import { stadiumTierInstances, type StadiumTierInstance } from "@/game/stadium-tier-instances";
 import { ktx2, needsKtx2ProceduralFallback, onKtx2Ready } from "@/game/textures/ktx2";
 import { useVisual } from "@/game/visual-settings";
@@ -34,7 +33,6 @@ import type { Quality } from "../Stadium3D";
 import { ArenaArchitecture } from "./ArenaArchitecture";
 import { BowlStands } from "./BowlStands";
 import { CrowdLod } from "./CrowdLod";
-import { StaticBatch } from "./StaticBatch";
 import {
   concreteAlbedo,
   concreteRoughness,
@@ -183,19 +181,12 @@ function TierInstances({
   material,
   placements,
   receiveShadow = false,
-  batching,
 }: {
   geometry: THREE.BufferGeometry;
   material: THREE.Material;
   placements: StadiumTierInstance[];
   receiveShadow?: boolean;
-  batching: "instanced" | "merged" | "legacy";
 }) {
-  const baked = useMemo(
-    () => (batching === "merged" ? bakeStadiumTierGeometry(geometry, placements) : null),
-    [batching, geometry, placements],
-  );
-  useEffect(() => () => baked?.dispose(), [baked]);
   const ref = useRef<THREE.InstancedMesh>(null);
   useEffect(() => {
     const mesh = ref.current;
@@ -218,27 +209,6 @@ function TierInstances({
     mesh.computeBoundingBox();
     mesh.computeBoundingSphere();
   }, [geometry, material, placements]);
-  if (batching === "merged")
-    return (
-      <mesh geometry={baked!} material={material} receiveShadow={receiveShadow} dispose={null} />
-    );
-  if (batching === "legacy")
-    return (
-      <group>
-        {placements.map((placement, index) => (
-          <mesh
-            key={index}
-            geometry={geometry}
-            material={material}
-            position={placement.position}
-            scale={placement.scale}
-            rotation={[0, placement.rotationY, 0]}
-            receiveShadow={receiveShadow}
-            dispose={null}
-          />
-        ))}
-      </group>
-    );
   return (
     <instancedMesh
       ref={ref}
@@ -267,20 +237,7 @@ function Tiers({
   family: StadiumFamilySpec;
 }) {
   const sceneTier = useRuntimeSceneBudget().tier;
-  const physical =
-    sceneTier === "cinema" ||
-    (typeof location !== "undefined" &&
-      location.pathname.endsWith("/graphics-benchmark.html") &&
-      new URLSearchParams(location.search).get("backgroundLighting") === "legacy");
-  // All profiles (including cinema) default to instanced placements (3 draws)
-  // rather than mounting 748 legacy authoring meshes. Keep ?tierBatch=legacy
-  // query override available for A/B debugging.
-  const requestedBatch =
-    typeof location !== "undefined" ? new URLSearchParams(location.search).get("tierBatch") : null;
-  const batching =
-    requestedBatch === "instanced" || requestedBatch === "merged" || requestedBatch === "legacy"
-      ? requestedBatch
-      : "instanced";
+  const physical = sceneTier === "cinema";
   const lenX = FIELD_X * 2 + 30;
   const lenZ = FIELD_Z * 2 + 34;
   const physicalConcrete = useConcrete(
@@ -383,38 +340,25 @@ function Tiers({
     [concreteGeometry, endGeometry],
   );
 
-  const buckets = (
-    <>
+  return (
+    <group ref={censusRef("static")}>
       <TierInstances
         geometry={concreteGeometry}
         material={concrete}
         placements={placements.concrete}
         receiveShadow
-        batching={batching}
       />
       <TierInstances
         geometry={chairFront}
         material={seatMat}
         placements={placements.longitudinalSeats}
-        batching={batching}
       />
       <TierInstances
         geometry={endGeometry}
         material={seatMatSide}
         placements={placements.endSeats}
-        batching={batching}
       />
-    </>
-  );
-  return batching === "legacy" ? (
-    <StaticBatch
-      immutable
-      signature={`tiers:${rings}:${concrete.uuid}:${seatMat.uuid}:${seatMatSide.uuid}`}
-    >
-      {buckets}
-    </StaticBatch>
-  ) : (
-    <group ref={censusRef("static")}>{buckets}</group>
+    </group>
   );
 }
 
@@ -525,16 +469,11 @@ function BoxedStands({
   const density = Math.round(
     Math.min(maximumDensity, sourceDensity) * Math.max(0.1, vis.crowdDensity),
   );
-  const physicalWall =
-    budget.tier === "cinema" ||
-    (typeof location !== "undefined" &&
-      location.pathname.endsWith("/graphics-benchmark.html") &&
-      new URLSearchParams(location.search).get("backgroundLighting") === "legacy");
   const wallMat = useConcrete(
     night ? family.wallNight : family.wallDay,
     14,
     quality === "alta",
-    physicalWall,
+    budget.tier === "cinema",
     0.26,
   );
 

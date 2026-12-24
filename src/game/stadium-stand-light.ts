@@ -38,13 +38,11 @@ export function aimStandLight(
   light.standSun.value.set(x / length, y / length, z / length, time === "noite" ? 1 : 0);
   const cloud = weather === "chuva" || weather === "neve";
   // An open ground still stands in the way of a low sun with its rear wall.
-  const edge = covered ? stadiumRoofEdge(rings) : { back: maxOffset + 0.75, y: topY + 1.2 };
-  light.standRoof.value.set(
-    BOWL_FRONT.x + edge.back,
-    BOWL_FRONT.z + edge.back,
-    edge.y,
-    cloud ? 0.15 : 1,
-  );
+  const wall = maxOffset + 0.75;
+  const edge = covered
+    ? stadiumRoofEdge(rings)
+    : { x: BOWL_FRONT.x + wall, z: BOWL_FRONT.z + wall, y: topY + 1.2 };
+  light.standRoof.value.set(edge.x, edge.z, edge.y, cloud ? 0.15 : 1);
   if (balcony) light.standBalcony.value.set(balcony.offset, balcony.y - 1.25);
   else light.standBalcony.value.set(1e3, 1e3);
   light.standWet.value = wet;
@@ -57,12 +55,16 @@ const glsl = (...values: number[]) => values.map((value) => value.toFixed(2)).jo
 export const STAND_LIGHT_GLSL = `
 uniform vec4 standSun, standRoof;
 uniform vec2 standBalcony;
+uniform float standWet;
+float standRain;
 float standSky(float back, float up) { return atan(max(up, 0.03), back) * 0.3183; }
 vec2 standLight(vec3 p) {
   vec2 q = abs(p.xz) - vec2(${glsl(BOWL_FRONT.x - BOWL_FRONT.radius, BOWL_FRONT.z - BOWL_FRONT.radius)});
   float back = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - ${glsl(BOWL_FRONT.radius)};
   // Slice of sky between the far horizon and the edge that hangs over this row.
-  float roofBack = standRoof.x - ${glsl(BOWL_FRONT.x)};
+  float roofBack = standRoof.x - ${glsl(BOWL_FRONT.x - 1.5)};
+  // Rain drifts a couple of metres in under the roof and the balcony.
+  standRain = standWet * (1.0 - smoothstep(-1.0, 2.5, back - (p.y < standBalcony.y ? min(roofBack, standBalcony.x) : roofBack)));
   float roof = standSky(back - roofBack, standRoof.z - p.y);
   float balcony = p.y < standBalcony.y ? standSky(back - standBalcony.x, standBalcony.y - p.y) : 1.0;
   float sky = min(roof, balcony);
@@ -98,9 +100,35 @@ reflectedLight.directDiffuse *= vStandLight.x;
 reflectedLight.directSpecular *= vStandLight.x;
 reflectedLight.indirectDiffuse *= vStandLight.y;`;
 
+/**
+ * Cast panels: a joint every three metres, the runoff below each edge and the
+ * dark, glossy look of the rows the rain reaches. Lines widen with the pixel
+ * and fade, so nothing crawls from the far side of the ground.
+ */
+const CONCRETE_GLSL = `#include <map_fragment>
+#ifdef STAND_CONCRETE
+vec3 standFace = normalize(cross(dFdx(vStand), dFdy(vStand)));
+float standFlat = step(0.5, abs(standFace.y));
+float standAlong = abs(standFace.x) + abs(standFace.z) < 0.01 || standFlat > 0.5
+  ? (abs(vStand.x) - ${glsl(BOWL_FRONT.x)} > abs(vStand.z) - ${glsl(BOWL_FRONT.z)} ? vStand.z : vStand.x)
+  : dot(vStand.xz, normalize(vec2(-standFace.z, standFace.x)));
+float standPixel = fwidth(standAlong);
+float standJoint = 1.0 - smoothstep(0.015, 0.03 + standPixel, abs(fract(standAlong / 3.0) - 0.5) * 3.0);
+diffuseColor.rgb *= 1.0 - 0.5 * standJoint * min(1.0, 0.045 / standPixel);
+#ifdef USE_MAP
+float standRun = texture2D(map, vec2(standAlong * 0.23, vStand.y * 0.012)).g;
+diffuseColor.rgb *= mix(1.0, smoothstep(0.02, 0.24, standRun), 0.55 * (1.0 - standFlat));
+#endif
+#endif`;
+
 /** Concrete, rails and portals of the same stand, lit pixel by pixel. */
-export function standSurface(material: THREE.MeshLambertMaterial, light: StandLight) {
-  material.customProgramCacheKey = () => "stand-surface-v1";
+export function standSurface(
+  material: THREE.MeshLambertMaterial,
+  light: StandLight,
+  concrete = false,
+) {
+  if (concrete) material.defines = { STAND_CONCRETE: "" };
+  material.customProgramCacheKey = () => "stand-surface-v2";
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, light);
     shader.vertexShader = shader.vertexShader
@@ -116,11 +144,20 @@ vStand = (modelMatrix * standAt).xyz;`,
       );
     shader.fragmentShader = shader.fragmentShader
       .replace("#include <common>", `#include <common>\nvarying vec3 vStand;\n${STAND_LIGHT_GLSL}`)
+      .replace("#include <map_fragment>", CONCRETE_GLSL)
       .replace(
         "#include <lights_fragment_begin>",
-        "vec2 vStandLight = standLight(vStand);\n#include <lights_fragment_begin>",
+        `vec2 vStandLight = standLight(vStand);
+diffuseColor.rgb *= 1.0 - 0.45 * standRain;
+#include <lights_fragment_begin>`,
       )
-      .replace("#include <lights_fragment_end>", STAND_LIGHT_APPLY);
+      .replace(
+        "#include <lights_fragment_end>",
+        `${STAND_LIGHT_APPLY}
+// Water mirrors the sky at a grazing look.
+reflectedLight.indirectDiffuse += irradiance * vStandLight.y * standRain *
+  0.12 * pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 3.0);`,
+      );
   };
   return material;
 }

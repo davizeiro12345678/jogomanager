@@ -459,33 +459,30 @@ function BroadcastJibs() {
   );
 }
 
-function RoofCanopy({ rings, color, partial }: { rings: number; color: string; partial: boolean }) {
+/** Canopy over the far stand of a ground without a roof all around. */
+function RoofCanopy({ rings, color }: { rings: number; color: string }) {
   const metal = useMetal("#737e88", 4);
   const { slab, strip } = roofCanopyBoxes(rings);
   const length = FIELD_X * 2 + 34;
 
   return (
-    <group>
-      {(partial ? [-1] : [-1, 1]).map((side) => (
-        <group key={side} position={[0, slab.y, side * slab.z]}>
-          <mesh material={metal} castShadow>
-            <boxGeometry args={[length, slab.height, slab.depth]} />
-          </mesh>
-          <mesh position={[0, strip.y - slab.y, side * (strip.z - slab.z)]}>
-            <boxGeometry args={[length - 2, strip.height, strip.depth]} />
-            <meshBasicMaterial color={color} toneMapped={false} />
-          </mesh>
-          {[-1, -0.5, 0, 0.5, 1].map((fraction) => (
-            <mesh
-              key={fraction}
-              position={[fraction * (length - 4), -1.45, -side * 1.7]}
-              rotation={[0, 0, side * 0.18]}
-              material={metal}
-            >
-              <boxGeometry args={[0.16, 2.9, 0.16]} />
-            </mesh>
-          ))}
-        </group>
+    <group position={[0, slab.y, -slab.z]}>
+      <mesh material={metal} castShadow>
+        <boxGeometry args={[length, slab.height, slab.depth]} />
+      </mesh>
+      <mesh position={[0, strip.y - slab.y, slab.z - strip.z]}>
+        <boxGeometry args={[length - 2, strip.height, strip.depth]} />
+        <meshBasicMaterial color={color} toneMapped={false} />
+      </mesh>
+      {[-1, -0.5, 0, 0.5, 1].map((fraction) => (
+        <mesh
+          key={fraction}
+          position={[fraction * (length - 4), -1.45, 1.7]}
+          rotation={[0, 0, -0.18]}
+          material={metal}
+        >
+          <boxGeometry args={[0.16, 2.9, 0.16]} />
+        </mesh>
       ))}
     </group>
   );
@@ -531,9 +528,7 @@ export function StadiumProps({
         {quality !== "baixa" && <BroadcastJibs />}
         {quality === "alta" && <PressBoxes rings={rings} night={night} modelled={modelled} />}
         {quality === "alta" && <Gates rings={rings} color={homeColor} />}
-        {quality === "alta" && roof !== "aberto" && (
-          <RoofCanopy partial={roof === "parcial"} rings={rings} color={homeColor} />
-        )}
+        {quality === "alta" && roof === "parcial" && <RoofCanopy rings={rings} color={homeColor} />}
       </StaticBatch>
       {quality !== "baixa" && (
         <RigidActorBatch signature="tv-cameras">

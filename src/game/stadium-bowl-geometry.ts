@@ -144,7 +144,8 @@ export function bowlTerraceGeometry(layout: BowlLayout, palette: BowlPalette): B
     }
   });
 
-  for (const gap of layout.gaps) if (gap.open) writePortal(writer, paint, layout, gap, accent);
+  for (const gap of layout.gaps)
+    if (gap.open) writePortal(writer, paint, layout, gap, accent, steel);
 
   for (const aisle of bowlAisles()) {
     rows.forEach((row, r) => {
@@ -180,6 +181,7 @@ function writePortal(
   layout: BowlLayout,
   gap: BowlLayout["gaps"][number],
   accent: Rgb,
+  steel: Rgb,
 ) {
   const concrete = BARE;
   const middle = bowlSidePoint(gap.side, gap.at);
@@ -230,4 +232,13 @@ function writePortal(
     1,
     true,
   );
+  // Guardrail around the opening: down both cheeks and across the lintel.
+  if (gap.from === 0) return;
+  for (const height of [RAIL_HEIGHT, RAIL_HEIGHT * 0.52]) {
+    const corners = [-left, left].map((s) => p(far, top + 0.1 + height, s)) as [Point, Point];
+    paint.tube(corners[0], corners[1], 0.03, steel, 1, 4);
+    corners.forEach((corner, i) =>
+      paint.tube(p(near, first.y + height, i ? left : -left), corner, 0.03, steel, 1, 4),
+    );
+  }
 }

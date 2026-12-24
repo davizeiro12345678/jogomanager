@@ -1,9 +1,14 @@
 import * as THREE from "three";
+import { FIELD_X, FIELD_Z } from "./sim-rules";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
-/** Inner edge of the full roof: metres behind the front rail and height. */
+/** How far the full roof reaches forward over the rows it used to start behind. */
+export const roofOverhang = (rings: number) => rings * 0.9;
+
+/** Inner edge of the full roof on both axes and the height of its underside. */
 export function stadiumRoofEdge(rings: number) {
-  return { back: rings * 1.5 - 2.25, y: 8.4 + rings * 1.45 };
+  const reach = 7 + rings * 1.5 - roofOverhang(rings);
+  return { x: FIELD_X + reach, z: FIELD_Z + reach, y: 8.4 + rings * 1.45 };
 }
 
 /** Closed steel box sections, authored in metres and baked into one draw.
@@ -19,6 +24,8 @@ export function stadiumRoofStructure(
   const outer = 9 + rings * 1.5;
   const terrace = 2 + rings * 1.45;
   const roof = terrace + 7;
+  const front = -2 - roofOverhang(rings);
+  const middle = (front + 3.5) / 2;
   const up = new THREE.Vector3(0, 1, 0);
   const beam = (a: THREE.Vector3, b: THREE.Vector3, thickness: number, nearCamera = false) => {
     if (part === "camera-side" && !nearCamera) return;
@@ -40,13 +47,13 @@ export function stadiumRoofStructure(
         : new THREE.Vector3(along, y, sign * (fieldZ + outer + across));
     const rear = point(3.5, roof - 0.6);
     const lower = point(3.5, roof - 2.7);
-    const tip = point(-2, roof - 0.6);
+    const tip = point(front, roof - 0.6);
     beamTruss(point(3.5, 0), rear, 0.34);
-    beamTruss(rear, tip, 0.18);
-    beamTruss(lower, tip, 0.18);
+    beamTruss(rear, tip, 0.24);
+    beamTruss(lower, tip, 0.24);
     // The intermediate vertical and two triangles transmit the cantilever load.
-    const middleTop = point(0.7, roof - 0.6);
-    const middleBottom = point(0.7, roof - 1.6);
+    const middleTop = point(middle, roof - 0.6);
+    const middleBottom = point(middle, roof - 1.65);
     beamTruss(middleTop, middleBottom, 0.12);
     beamTruss(lower, middleTop, 0.12);
     beamTruss(rear, middleBottom, 0.12);
@@ -55,14 +62,14 @@ export function stadiumRoofStructure(
     for (let i = -5; i <= 5; i++) truss((i * (fieldX * 2 + 20)) / 10, sign, false);
     for (let i = -3; i <= 3; i++) truss((i * (fieldZ * 2 + 14)) / 6, sign, true);
     beam(
-      new THREE.Vector3(-fieldX - 10, roof - 0.6, sign * (fieldZ + outer - 2)),
-      new THREE.Vector3(fieldX + 10, roof - 0.6, sign * (fieldZ + outer - 2)),
+      new THREE.Vector3(-fieldX - 10, roof - 0.6, sign * (fieldZ + outer + front)),
+      new THREE.Vector3(fieldX + 10, roof - 0.6, sign * (fieldZ + outer + front)),
       0.14,
       sign === 1,
     );
     beam(
-      new THREE.Vector3(sign * (fieldX + outer - 2), roof - 0.6, -fieldZ - 7),
-      new THREE.Vector3(sign * (fieldX + outer - 2), roof - 0.6, fieldZ + 7),
+      new THREE.Vector3(sign * (fieldX + outer + front), roof - 0.6, -fieldZ - 7),
+      new THREE.Vector3(sign * (fieldX + outer + front), roof - 0.6, fieldZ + 7),
       0.14,
     );
   }

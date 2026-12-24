@@ -123,7 +123,7 @@ export function BowlStands({
     };
   }, []);
   // The surface takes its program from the hook: set before its first frame.
-  const surface = useMemo(() => standSurface(concrete, shared.uniforms), [concrete, shared]);
+  const surface = useMemo(() => standSurface(concrete, shared.uniforms, true), [concrete, shared]);
   useMemo(
     () => aimStandLight(shared.uniforms, rings, covered, time, weather, wet),
     [shared, rings, covered, time, weather, wet],

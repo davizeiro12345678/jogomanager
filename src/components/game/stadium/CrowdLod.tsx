@@ -384,13 +384,9 @@ export function CrowdLod({
     };
     const standLight = light ?? createStandLight();
     const materials = [0, 1, 2].map((tier) => {
-      const legacy =
-        typeof location !== "undefined" &&
-        location.pathname.endsWith("/graphics-benchmark.html") &&
-        new URLSearchParams(location.search).get("crowdLighting") === "legacy";
-      const material = crowdLodMaterial(tier, card, legacy);
+      const material = crowdLodMaterial(tier, card);
       if (webgl2) {
-        material.customProgramCacheKey = () => `crowd-lod-v9:${tier}:${legacy ? "phys" : "lam"}`;
+        material.customProgramCacheKey = () => `crowd-lod-v9:${tier}`;
         material.onBeforeCompile = (shader) => {
           Object.assign(shader.uniforms, standLight);
           shader.uniforms["crowdTime"] = uniforms.time;
