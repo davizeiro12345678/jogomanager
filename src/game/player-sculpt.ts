@@ -1086,7 +1086,7 @@ export function follicleTone(look: PlayerLook, cover: number): THREE.Color {
  * how much of the skin the cut hairs cover. */
 export const MACHINE_CUT: Partial<Record<PlayerLook["hairStyle"], number>> = {
   bald: 0.58,
-  buzz: 0.92,
+  buzz: 0.95,
   mohawk: 0.84,
 };
 const SCALP_FADE = 0.7;

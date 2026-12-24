@@ -119,9 +119,8 @@ export const PlayerRig = memo(function PlayerRig({
   }, [kit.base]);
 
   const hi = quality === "alta";
-  // The match keeps its small contact ellipse under each athlete. Full body
-  // shadow-map silhouettes stay in the isolated portrait studio; in broadcast
-  // views they read as broad cool blotches across the pitch.
+  // Only the isolated portrait studio casts through a shadow map. In the match
+  // the whole roster lands on the pitch in one pass (pitch-shadows.ts).
   const shadows = quality === "alta" && portrait && !isCoarsePointer();
   const contactShadow = useMemo(() => (portrait ? softShadowTexture() : null), [portrait]);
   const invalidate = useThree((state) => state.invalidate);
@@ -375,7 +374,7 @@ export const PlayerRig = memo(function PlayerRig({
       visible={preparedSkin === skin}
       position={[player.x, 0, player.z]}
     >
-      {/* sombra de contato (em partida é desenhada em lote único por LowPlayers) */}
+      {/* sombra de contato do retrato; na partida, a sombra é de LowPlayers */}
       {portrait ? (
         <mesh
           ref={shadowRef}

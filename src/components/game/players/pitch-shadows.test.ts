@@ -33,14 +33,14 @@ function skeleton(at: THREE.Vector3) {
   return bones;
 }
 
-function draw(shadows: PitchShadows, scene: THREE.Scene) {
+function draw(shadows: PitchShadows, scene: THREE.Scene, alphas: number[] = []) {
   const targets: unknown[] = [];
   const renderer = {
     domElement: { width: 1280, height: 720 },
     getRenderTarget: () => null,
     setRenderTarget: (target: unknown) => targets.push(target),
-    getClearAlpha: () => 1,
-    setClearAlpha: () => {},
+    getClearAlpha: () => 0.7,
+    setClearAlpha: (alpha: number) => alphas.push(alpha),
     clear: () => {},
     render: () => {},
   } as unknown as THREE.WebGLRenderer;
@@ -102,7 +102,9 @@ describe("pitch silhouettes", () => {
 
   it("restores the output it interrupted", () => {
     const shadows = new PitchShadows(light, 0.5);
-    const targets = draw(shadows, new THREE.Scene());
+    const alphas: number[] = [];
+    const targets = draw(shadows, new THREE.Scene(), alphas);
+    expect(alphas).toEqual([0, 0.7]);
     expect(targets).toHaveLength(2);
     expect((targets[0] as THREE.WebGLRenderTarget).width).toBe(640);
     expect(targets[1]).toBeNull();

@@ -18,7 +18,8 @@ import { LowPlayers } from "./LowPlayers";
 import { createMatchRigPool } from "@/game/match-rig-pool";
 
 /** Full articulated geometry is mounted only for visible, nearby athletes.
- * Distant athletes share the existing instance batches, including contact shadows.
+ * Distant athletes share the existing instance batches; the pitch shadows of both
+ * are drawn by LowPlayers.
  *
  * Quantos atletas ganham o rig completo não é um número fixo: o custo por herói
  * é conhecido (`HERO_MESH_COST`) e o teto de desenhos do tier também, então a

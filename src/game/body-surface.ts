@@ -159,20 +159,21 @@ uniform float skinRainWet;${SURFACE_NOISE}`,
       mottle += grain;
       // Cut hairs speckle and dull the skin, so a shaved scalp or jaw does not
       // shine like a painted one.
-      float stubble = vSkinKind.x;
+      float stubble = vSkinKind.x * vSkinKind.y;
       diffuseColor.rgb *= 1.0 + stubble * grain;
       diffuseColor.rgb *= mix(vec3(1.0), mix(vec3(1.05, 1.03, 1.02), vec3(0.97, 0.89, 0.87), mottle), vSkinKind.y);
       #include <lights_physical_fragment>
       float faceFront = 1.0 - smoothstep(0.08, 0.24, min(vSkinSurfaceUv.x, 1.0 - vSkinSurfaceUv.x));
       float faceTZone = faceFront * (exp(-pow(abs((vSkinSurfaceUv.y - 0.72) / 0.13), 2.0))
         + 0.75 * exp(-pow(abs((vSkinSurfaceUv.y - 0.48) / 0.11), 2.0)));
-      material.roughness = clamp(material.roughness + vSkinKind.y * (stubble * 0.3 + (mottle - 0.5) * 0.22
+      material.roughness = clamp(material.roughness + vSkinKind.y * ((mottle - 0.5) * 0.22
         - faceTZone * (0.07 + skinRainWet * 0.16)), 0.34, 1.0);
+      material.roughness = mix(material.roughness, 1.0, stubble);
       #ifdef USE_CLEARCOAT
         material.clearcoat *= 1.0 - stubble;
         material.clearcoatRoughness = max(0.16, material.clearcoatRoughness - faceTZone * (0.08 + skinRainWet * 0.16));
       #endif`,
       );
   };
-  material.customProgramCacheKey = () => "skin-scatter-v11";
+  material.customProgramCacheKey = () => "skin-scatter-v12";
 }

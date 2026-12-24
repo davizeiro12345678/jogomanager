@@ -1,11 +1,6 @@
 import { acquirePresentationLanes } from "./presentation-lanes";
-import { RUST_GEOMETRY_RELEASE } from "./rig-geometry-gate";
-import {
-  generateRigSectionFallback,
-  rigSectionVertexCount,
-  type RigSectionInput,
-} from "./rig-section-kernel";
-import type { GeometryBatch, SectionJob } from "./rig-geometry.worker";
+import { rigSectionVertexCount } from "./rig-section-kernel";
+import type { GeometryBatch } from "./rig-geometry.worker";
 
 export interface GeometryBatchResult {
   sections: { part: string; packed: ArrayBuffer; backend: string }[];
@@ -160,82 +155,4 @@ export class RigGeometryWorkerClient {
     this.active = this.pending = null;
     this.stats.retainedBytes = 0;
   }
-}
-
-interface Context {
-  identity: string;
-  style: string;
-  lod: number;
-  sections: SectionJob[];
-}
-let context: Context | null = null;
-let owners = 0;
-let client: RigGeometryWorkerClient | null = null;
-const cached = new Map<string, Float32Array>();
-let cachedBytes = 0;
-function key(input: RigSectionInput) {
-  return JSON.stringify([input.radial, input.roundness, input.caps, Array.from(input.rings)]);
-}
-export function retainRigGeometryPreparation() {
-  if (!RUST_GEOMETRY_RELEASE.enabled) return () => undefined;
-  owners++;
-  let released = false;
-  return () => {
-    if (released) return;
-    released = true;
-    if (--owners === 0) {
-      client?.dispose();
-      client = null;
-      cached.clear();
-      cachedBytes = 0;
-    }
-  };
-}
-export function withRigGeometryContext<T>(
-  identity: string,
-  style: string,
-  lod: number,
-  build: () => T,
-): T {
-  if (!RUST_GEOMETRY_RELEASE.enabled || owners === 0) return build();
-  const previous = context;
-  const current: Context = { identity, style, lod, sections: [] };
-  context = current;
-  try {
-    return build();
-  } finally {
-    context = previous;
-    if (current.sections.length) {
-      client ??= new RigGeometryWorkerClient();
-      const selected = current.sections.slice(0, 64);
-      void client.request({ ...current, sections: selected }).then((result) => {
-        if (!result || !owners) return;
-        result.sections.forEach((section, i) => {
-          const input = selected[i]!.input;
-          const cacheKey = key(input);
-          const packed = new Float32Array(section.packed);
-          if (cached.has(cacheKey)) return;
-          while (
-            cached.size &&
-            (cachedBytes + packed.byteLength > 8 * 1024 * 1024 || cached.size >= 64)
-          ) {
-            const oldest = cached.keys().next().value!;
-            cachedBytes -= cached.get(oldest)!.byteLength;
-            cached.delete(oldest);
-          }
-          cached.set(cacheKey, packed);
-          cachedBytes += packed.byteLength;
-        });
-      });
-    }
-  }
-}
-export function rigSectionData(input: RigSectionInput): Float32Array {
-  if (context && context.sections.length < 64) {
-    const cacheKey = key(input);
-    const ready = cached.get(cacheKey);
-    if (ready) return ready;
-    context.sections.push({ part: String(context.sections.length), input });
-  }
-  return generateRigSectionFallback(input);
 }
