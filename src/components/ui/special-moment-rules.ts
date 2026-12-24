@@ -13,6 +13,8 @@ export interface Moment {
   kind: MomentKind;
   /** The week it belongs to: only news for whoever was here in that week. */
   week?: number;
+  /** It is no longer news: noted as seen, and not shown. */
+  late?: boolean;
   values: Readonly<Record<string, string | number>>;
 }
 
@@ -35,6 +37,8 @@ export type MomentSource = Pick<
 /** One growing number for the week the career is in. */
 export const careerWeek = ({ season, round }: Pick<CareerState, "season" | "round">) =>
   season * 1000 + round;
+/** Also above any minute of a match, the other clock a story may run on. */
+const FIRST_WEEK = careerWeek({ season: 1, round: 1 });
 
 /**
  * The moments the career is living now. An old title stays in the trophy room;
@@ -90,6 +94,35 @@ export function careerMoments(
   return moments;
 }
 
+/**
+ * The last goal of the team being cheered for, with the minute it was scored in.
+ * After a skip the goals arrive all at once, under the final whistle: by then
+ * they belong to the report. One minute is allowed because the clock may turn
+ * between the goal and the next look of the screen (4.8 s of match at speed 8).
+ */
+export function goalMoments({
+  goals,
+  minute,
+  finished,
+  name,
+}: {
+  goals: readonly { minute: number }[];
+  minute: number;
+  finished: boolean;
+  name: string;
+}): Moment[] {
+  const last = goals.at(-1);
+  if (!last) return [];
+  return [
+    {
+      id: `goal:${goals.length}`,
+      kind: "goal",
+      late: finished || minute - last.minute > 1,
+      values: { name, minute: last.minute },
+    },
+  ];
+}
+
 const STORAGE_KEY = "manager3d.moments.v1";
 /** Stories remembered (careers and matches), and events of each one. */
 const STORIES = 12;
@@ -112,8 +145,10 @@ function readSeen(storage: Pick<Storage, "getItem">): Seen {
  *
  *  - the first time a story is opened here only marks the starting point: its
  *    past is not news;
- *  - a story that went back in time (an older copy, or a new one with the same
- *    name) starts again from where it is;
+ *  - a story that went back in time (an older copy) goes on from where it is and
+ *    remembers what was shown, so the way back does not repeat it. Back in its
+ *    first week it is another career with the same coach and club, and a match
+ *    counted in minutes is one that started again: those forget everything;
  *  - a win is told to whoever was here in its week, not after a simulated run.
  */
 export function claimMoment(
@@ -129,9 +164,10 @@ export function claimMoment(
   if (known?.at === at && !fresh.length) return null;
   const { [story]: _, ...others } = seen;
   const restarted = !known || at < known.at;
+  const shown = restarted && at <= FIRST_WEEK ? [] : (known?.ids ?? []);
   // What is still current stays remembered, however much has happened since.
   const current = moments.map(({ id }) => id);
-  const ids = [...new Set([...current, ...(restarted ? [] : known.ids)])].slice(0, EVENTS);
+  const ids = [...new Set([...current, ...shown])].slice(0, EVENTS);
   try {
     storage.setItem(
       STORAGE_KEY,
@@ -147,7 +183,7 @@ export function claimMoment(
   if (restarted) return null;
   return (
     fresh
-      .filter(({ week }) => week === undefined || week === known.at)
+      .filter(({ week, late }) => !late && (week === undefined || week === known.at))
       .sort((a, b) => RARITY.indexOf(a.kind) - RARITY.indexOf(b.kind))[0] ?? null
   );
 }

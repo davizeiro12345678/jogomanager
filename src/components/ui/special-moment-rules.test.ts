@@ -10,6 +10,7 @@ import {
   careerMoments,
   careerWeek,
   claimMoment,
+  goalMoments,
   type Moment,
   type MomentSource,
 } from "./special-moment-rules";
@@ -211,12 +212,92 @@ describe("claimMoment", () => {
     expect(claim(1090, title)).toBeNull();
   });
 
+  describe("the goals of a match", () => {
+    /** What the screen hands over each time the clock moves. */
+    const watch = (minute: number, goals: number[], finished = false) =>
+      claimMoment(
+        storage,
+        "match:1",
+        minute,
+        goalMoments({
+          goals: goals.map((at) => ({ minute: at })),
+          minute,
+          finished,
+          name: "Flamengo",
+        }),
+      );
+
+    it("tells a goal once, with the minute it was scored in", () => {
+      watch(0, []);
+      expect(watch(33, [])).toBeNull();
+      expect(watch(34, [34])).toMatchObject({
+        kind: "goal",
+        values: { name: "Flamengo", minute: 34 },
+      });
+      expect(watch(34, [34])).toBeNull();
+      expect(watch(35, [34])).toBeNull();
+      expect(watch(35, [34, 35])?.values["minute"]).toBe(35);
+    });
+
+    it("says nothing when the clock jumps from 10 to 90 and the match is over", () => {
+      watch(0, []);
+      watch(10, []);
+      expect(watch(90, [23, 57, 81], true)).toBeNull();
+      // Nor for a goal in the very last minute, under the final whistle.
+      watch(0, []);
+      watch(10, []);
+      expect(watch(90, [90], true)).toBeNull();
+    });
+
+    it("says nothing about an old goal when the clock jumps and the match goes on", () => {
+      watch(0, []);
+      watch(10, []);
+      expect(watch(45, [23])).toBeNull();
+      expect(watch(46, [23])).toBeNull();
+      expect(watch(47, [23, 47])?.values["minute"]).toBe(47);
+    });
+
+    it("tells the first goal again when the match starts again", () => {
+      watch(0, []);
+      expect(watch(34, [34])).not.toBeNull();
+      watch(2, []);
+      expect(watch(34, [34])).not.toBeNull();
+    });
+
+    it("keeps the minute of the goal when the clock turns before the screen looks again", () => {
+      watch(0, []);
+      watch(10, []);
+      expect(watch(11, [10])?.values["minute"]).toBe(10);
+    });
+  });
+
   it("starts again when the career went back in time", () => {
     claim(1005);
     expect(claim(1006, win(1005))).toBe("win:1005");
     expect(claim(1002, win(1001))).toBeNull();
     expect(claim(1006, win(1005))).toBeNull();
     expect(claim(1007, win(1006))).toBe("win:1006");
+  });
+
+  it("does not repeat a title after a visit to an older copy of the career", () => {
+    const title = moment("title", "title:3:Copa");
+    claim(3019);
+    expect(claim(3020, title)).toBe("title:3:Copa");
+    // The older copy, once with a title of its own time, and back again.
+    expect(claim(2030, moment("title", "title:2:Copa"))).toBeNull();
+    expect(claim(2031, moment("title", "title:2:Copa"))).toBeNull();
+    expect(claim(3020, title)).toBeNull();
+    expect(claim(3021, title)).toBeNull();
+    // What happens after that is news as always.
+    expect(claim(3022, title, moment("signing"))).toBe("signing");
+  });
+
+  it("celebrates again in a new career of the same coach at the same club", () => {
+    const title = moment("title", "title:1:Copa");
+    claim(1019);
+    expect(claim(1020, title)).toBe("title:1:Copa");
+    expect(claim(careerWeek({ season: 1, round: 1 }))).toBeNull();
+    expect(claim(1020, title)).toBe("title:1:Copa");
   });
 
   it("keeps the careers apart and forgets the oldest ones", () => {
