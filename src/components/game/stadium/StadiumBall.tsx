@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, type RefObject } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { censusRef } from "@/game/scene-census";
-import { footballTextures } from "./textures/ball";
+import { footballTextures, seamRelief } from "./textures/ball";
 import { ktx2, needsKtx2ProceduralFallback, onKtx2Ready } from "@/game/textures/ktx2";
 import { BallResponse } from "@/game/ball-response";
 import type { SimView } from "@/game/sim-contracts";
@@ -309,18 +309,19 @@ export function Ball({
   });
   const ball = (
     <mesh ref={ref} castShadow={false} position={[0, 0.13, 0]}>
-      <sphereGeometry args={[0.12, high ? 28 : 18, high ? 20 : 12]} />
+      <sphereGeometry args={[0.12, high ? 40 : 18, high ? 26 : 12]} />
       {high ? (
         <meshPhysicalMaterial
           ref={matRef as RefObject<THREE.MeshPhysicalMaterial>}
+          {...seamRelief}
           map={textures?.map ?? null}
           emissive={night ? (hiVis ? "#d6e635" : "#e2ebf5") : "#000000"}
           emissiveMap={night ? (textures?.map ?? null) : null}
-          emissiveIntensity={night ? 0.14 : 0}
+          emissiveIntensity={night ? 0.05 : 0}
           bumpMap={textures?.bumpMap ?? null}
-          bumpScale={0.0012}
+          bumpScale={0.003}
           roughnessMap={textures?.roughnessMap ?? null}
-          color={hiVis ? "#f2ff45" : "#ffffff"}
+          color={hiVis ? "#f2ff45" : "#d3d4d0"}
           roughness={0.65 - wet * 0.27}
           metalness={0}
           clearcoat={0.22 + wet * 0.38}

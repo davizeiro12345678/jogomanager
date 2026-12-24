@@ -77,3 +77,18 @@ export function footballTextures() {
   textures[0]!.colorSpace = THREE.SRGBColorSpace;
   return (cached = { map: textures[0]!, bumpMap: textures[1]!, roughnessMap: textures[2]! });
 }
+
+/** three measures a bump per pixel, so the seams went flat as the camera came
+ * closer. Without the normalisation the height is in metres at any distance. */
+export const seamRelief = {
+  onBeforeCompile: (shader: { fragmentShader: string }) => {
+    shader.fragmentShader = shader.fragmentShader.replace(
+      "#include <bumpmap_pars_fragment>",
+      THREE.ShaderChunk.bumpmap_pars_fragment.replace(
+        /normalize\( (dFd[xy]\( surf_pos.xyz \)) \)/g,
+        "$1",
+      ),
+    );
+  },
+  customProgramCacheKey: () => "ball-seam-metres",
+};
