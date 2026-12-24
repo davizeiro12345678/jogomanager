@@ -1,3 +1,4 @@
+import type { CampaignId } from "@/i18n/ad-messages";
 import config from "./ads.config.json";
 
 export type AdPlacement = "feed" | "inventory" | "sidebar" | "corner" | "native";
@@ -13,12 +14,8 @@ export type AdContext =
   | "store";
 
 export interface AdCampaign {
-  id: string;
-  brand: string;
-  title: string;
-  body: string;
-  label: string;
-  cta: string;
+  /** Also the key of its texts, in src/i18n/ad-messages.ts. */
+  id: CampaignId;
   href: string;
   contexts: AdContext[];
   placements: AdPlacement[];

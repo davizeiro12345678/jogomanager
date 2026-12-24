@@ -6,9 +6,8 @@ import { QuickMatchPage } from "./QuickMatchPage";
 import {
   DEFAULT_QUICK_MATCH_LEAGUE,
   QUICK_MATCH_LEAGUE_DIRECTORY,
-  type QuickMatchLeagueSummary,
 } from "@/game/data/quick-match-catalog";
-import { quickMatchLeagueOptionLabel } from "@/game/quick-match-catalog";
+import { leagueOptionGroups } from "@/lib/league-options";
 
 vi.mock("@tanstack/react-router", () => ({
   Link: ({ to, children }: { to: string; children: React.ReactNode }) =>
@@ -22,29 +21,29 @@ it("preserves every SSR native option, order, selection and opposing-club exclus
   );
   expect(selects).toHaveLength(3);
 
-  const grouped = QUICK_MATCH_LEAGUE_DIRECTORY.reduce<Record<string, QuickMatchLeagueSummary[]>>(
-    (groups, entry) => {
-      (groups[entry.country] ??= []).push(entry);
-      return groups;
-    },
-    {},
+  const groups = leagueOptionGroups(QUICK_MATCH_LEAGUE_DIRECTORY, "pt-BR");
+  expect(groups.map((group) => group.label)).toEqual(["Ligas masculinas", "Ligas femininas"]);
+  expect(groups.flatMap((group) => group.leagues.map((entry) => entry.id)).sort()).toEqual(
+    QUICK_MATCH_LEAGUE_DIRECTORY.map((entry) => entry.id).sort(),
   );
-  const compare = new Intl.Collator("pt-BR").compare;
-  const expectedLeagueOptions = Object.entries(grouped)
-    .sort(([a], [b]) => (a === "Brasil" ? -1 : b === "Brasil" ? 1 : compare(a, b)))
-    .map(([country, leagues]) =>
-      createElement(
-        "optgroup",
-        { key: country, label: country },
-        leagues.map((entry) =>
-          createElement(
-            "option",
-            { key: entry.id, value: entry.id },
-            quickMatchLeagueOptionLabel(entry),
-          ),
-        ),
+  // Written apart from the page's own list: Brazil, then the alphabet.
+  for (const { leagues } of groups) {
+    const names = leagues.map((entry) => entry.label.split(" · ")[0]!);
+    expect(names).toEqual(
+      [...names].sort((a, b) =>
+        a === b ? 0 : a === "Brasil" ? -1 : b === "Brasil" ? 1 : a.localeCompare(b, "pt-BR"),
       ),
     );
+  }
+  const expectedLeagueOptions = groups.map(({ label, leagues }) =>
+    createElement(
+      "optgroup",
+      { key: label, label },
+      leagues.map((entry) =>
+        createElement("option", { key: entry.id, value: entry.id }, entry.label),
+      ),
+    ),
+  );
   const innerOptions = (html: string) => html.slice(html.indexOf(">") + 1, html.lastIndexOf("<"));
   const expectedLeagueMarkup = renderToStaticMarkup(
     createElement("select", { defaultValue: DEFAULT_QUICK_MATCH_LEAGUE.id }, expectedLeagueOptions),

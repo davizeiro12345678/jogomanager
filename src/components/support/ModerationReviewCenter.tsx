@@ -1,11 +1,20 @@
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+
+import { Alert, AlertContent } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button-variants";
+import { EmptyState, SkeletonRows } from "@/components/ui/content-state";
+import { Field } from "@/components/ui/field";
+import { NativeSelect } from "@/components/ui/native-select";
+import { Textarea } from "@/components/ui/textarea";
 import { useAuthUserId } from "@/hooks/useAuthUserId";
-import { useT } from "@/i18n/provider";
+import { featureMessageLanguage, fillMessage } from "@/i18n/feature-messages";
 import { moderationReviewMessages } from "@/i18n/moderation-review-messages";
-import { CONTATO_PATH, MODERATION_ANCHOR } from "@/lib/public-route-paths";
+import { useT } from "@/i18n/provider";
 import { mayShowModerationData } from "@/lib/moderation-identity";
+import type { ModerationReviewResult } from "@/lib/moderation-review-input";
 import {
   decideModerationAppeal,
   decideModerationCase,
@@ -14,12 +23,15 @@ import {
   listPendingModerationAppeals,
   submitModerationAppeal,
 } from "@/lib/moderation-review.functions";
+import { CONTATO_PATH, MODERATION_ANCHOR } from "@/lib/public-route-paths";
 
+type CaseDecision = "dismissed" | "warning" | "temporary_mute";
+type AppealDecision = "upheld" | "overturned";
 type OwnDecision = {
   caseId: string;
-  decision: "dismissed" | "warning" | "temporary_mute";
+  decision: CaseDecision;
   createdAt: string;
-  appealState: "open" | "upheld" | "overturned" | null;
+  appealState: "open" | AppealDecision | null;
 };
 type ReviewCase = {
   caseId: string;
@@ -39,8 +51,7 @@ type PendingAppeal = {
   message: string;
   createdAt: string;
 };
-type CaseDecision = "dismissed" | "warning" | "temporary_mute";
-type AppealDecision = "upheld" | "overturned";
+type Failure = "unavailable" | "verification" | "queryFailed";
 
 /**
  * On-demand review surface. The backend never returns another player's
@@ -57,20 +68,15 @@ export function ModerationReviewCenter() {
   const submitAppeal = useServerFn(submitModerationAppeal);
   const resolveCase = useServerFn(decideModerationCase);
   const resolveAppeal = useServerFn(decideModerationAppeal);
-  const [own, setOwn] = useState<OwnDecision[]>([]);
+  /** Null until the server accepts the query for this account. */
+  const [own, setOwn] = useState<OwnDecision[] | null>(null);
   const [cases, setCases] = useState<ReviewCase[]>([]);
   const [appeals, setAppeals] = useState<PendingAppeal[]>([]);
-  const [enabled, setEnabled] = useState(false);
+  const [failure, setFailure] = useState<Failure | null>(null);
   const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState("");
-  const [appealFor, setAppealFor] = useState<string | null>(null);
-  const [appealText, setAppealText] = useState("");
-  const [caseFor, setCaseFor] = useState<string | null>(null);
-  const [caseDecision, setCaseDecision] = useState<CaseDecision>("warning");
-  const [caseNote, setCaseNote] = useState("");
-  const [reviewFor, setReviewFor] = useState<string | null>(null);
-  const [reviewDecision, setReviewDecision] = useState<AppealDecision>("upheld");
-  const [reviewNote, setReviewNote] = useState("");
+  const [notice, setNotice] = useState<{ text: string; failed: boolean } | null>(null);
+  /** The case or appeal whose form is open: one at a time. */
+  const [openForm, setOpenForm] = useState<string | null>(null);
   const request = useRef<{ caseId: string; message: string; requestId: string } | null>(null);
   // Private review data belongs to one authenticated identity. A login switch
   // must hide previous results immediately, before effects or fetches settle.
@@ -79,381 +85,336 @@ export function ModerationReviewCenter() {
   useEffect(() => {
     currentUser.current = userId;
     request.current = null;
-    setAppealFor(null);
-    setCaseFor(null);
-    setReviewFor(null);
+    setOwn(null);
+    setCases([]);
+    setAppeals([]);
+    setFailure(null);
+    setOpenForm(null);
     setBusy(false);
-    setNotice("");
+    setNotice(null);
+    setLoadedFor(null);
   }, [userId]);
 
-  async function reload(): Promise<void> {
-    const requestedFor = userId;
-    if (!requestedFor) return;
-    const [myResult, caseResult, appealResult] = await Promise.allSettled([
+  const load = useCallback(async () => {
+    if (!userId) return;
+    const [mine, pending, reviews] = await Promise.allSettled([
       listMine({ data: { limit: 20 } }),
       listCases({ data: { limit: 20 } }),
       listAppeals({ data: { limit: 20 } }),
     ]);
-    if (currentUser.current !== requestedFor) return;
-    if (myResult.status === "fulfilled" && myResult.value.ok) {
-      setOwn(myResult.value.entries);
-      setEnabled(true);
-    } else if (myResult.status === "fulfilled" && !myResult.value.ok) {
-      setNotice(myResult.value.reason === "unavailable" ? copy.disabledNotice : copy.queryFailed);
-    } else setNotice(copy.moderationFailed);
-    setCases(
-      caseResult.status === "fulfilled" && caseResult.value.ok ? caseResult.value.entries : [],
-    );
-    setAppeals(
-      appealResult.status === "fulfilled" && appealResult.value.ok
-        ? appealResult.value.entries
-        : [],
-    );
-    setLoadedFor(requestedFor);
-  }
+    if (currentUser.current !== userId) return;
+    if (mine.status === "fulfilled" && mine.value.ok) {
+      setOwn(mine.value.entries);
+      setFailure(null);
+    } else if (mine.status === "fulfilled" && !mine.value.ok) {
+      setFailure(
+        mine.value.reason === "unavailable"
+          ? "unavailable"
+          : mine.value.reason === "verification_required"
+            ? "verification"
+            : "queryFailed",
+      );
+    } else setFailure("queryFailed");
+    setCases(pending.status === "fulfilled" && pending.value.ok ? pending.value.entries : []);
+    setAppeals(reviews.status === "fulfilled" && reviews.value.ok ? reviews.value.entries : []);
+    setLoadedFor(userId);
+  }, [userId, listMine, listCases, listAppeals]);
 
   useEffect(() => {
-    if (!userId) {
-      setOwn([]);
-      setCases([]);
-      setAppeals([]);
-      setEnabled(false);
-      setLoadedFor(null);
-      return;
-    }
-    let active = true;
-    const load = async () => {
-      try {
-        const [mine, pending, reviews] = await Promise.allSettled([
-          listMine({ data: { limit: 20 } }),
-          listCases({ data: { limit: 20 } }),
-          listAppeals({ data: { limit: 20 } }),
-        ]);
-        if (!active || currentUser.current !== userId) return;
-        setEnabled(mine.status === "fulfilled" && mine.value.ok);
-        setOwn(mine.status === "fulfilled" && mine.value.ok ? mine.value.entries : []);
-        setCases(pending.status === "fulfilled" && pending.value.ok ? pending.value.entries : []);
-        setAppeals(reviews.status === "fulfilled" && reviews.value.ok ? reviews.value.entries : []);
-        setLoadedFor(userId);
-      } catch {
-        if (active && currentUser.current === userId) {
-          setNotice(copy.moderationFailed);
-          setLoadedFor(userId);
-        }
-      }
-    };
     void load();
-    return () => {
-      active = false;
-    };
-  }, [userId, listMine, listCases, listAppeals, copy.moderationFailed]);
+  }, [load]);
 
-  async function sendAppeal(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!appealFor || busy || !enabled) return;
+  /** Sends one decision or appeal; an answer for a previous account is dropped. */
+  async function send(
+    action: () => Promise<ModerationReviewResult>,
+    saved: string,
+    failed: string,
+  ) {
+    if (busy) return;
     const requestedFor = userId;
     setBusy(true);
-    setNotice("");
-    const message = appealText.trim();
-    if (
-      !request.current ||
-      request.current.caseId !== appealFor ||
-      request.current.message !== message
-    )
-      request.current = { caseId: appealFor, message, requestId: crypto.randomUUID() };
+    setNotice(null);
     try {
-      const result = await submitAppeal({
-        data: { caseId: appealFor, requestId: request.current.requestId, message },
-      });
+      const result = await action();
       if (currentUser.current !== requestedFor) return;
       if (!result.ok) throw new Error(result.reason);
       request.current = null;
-      setAppealFor(null);
-      setAppealText("");
-      setNotice(copy.appealReceived);
-      await reload();
+      setOpenForm(null);
+      setNotice({ text: saved, failed: false });
+      await load();
     } catch {
-      if (currentUser.current === requestedFor) setNotice(copy.appealFailed);
+      if (currentUser.current === requestedFor) setNotice({ text: failed, failed: true });
     } finally {
       if (currentUser.current === requestedFor) setBusy(false);
     }
   }
 
-  async function sendCase(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const selected = cases.find((item) => item.caseId === caseFor);
-    if (!selected || busy) return;
-    const requestedFor = userId;
-    setBusy(true);
-    setNotice("");
-    try {
-      const result = await resolveCase({
-        data: {
-          caseId: selected.caseId,
-          expectedRevision: selected.revision,
-          decision: caseDecision,
-          note: caseNote.trim(),
-        },
-      });
-      if (currentUser.current !== requestedFor) return;
-      if (!result.ok) throw new Error(result.reason);
-      setCaseFor(null);
-      setCaseNote("");
-      setNotice(copy.decisionSaved);
-      await reload();
-    } catch {
-      if (currentUser.current === requestedFor) setNotice(copy.decisionFailed);
-    } finally {
-      if (currentUser.current === requestedFor) setBusy(false);
-    }
+  function sendAppeal(caseId: string, message: string) {
+    // The same text for the same case keeps its id, so a retry is not a second appeal.
+    if (request.current?.caseId !== caseId || request.current.message !== message)
+      request.current = { caseId, message, requestId: crypto.randomUUID() };
+    const { requestId } = request.current;
+    void send(
+      () => submitAppeal({ data: { caseId, requestId, message } }),
+      copy.appealReceived,
+      copy.appealFailed,
+    );
   }
 
-  async function sendReview(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!reviewFor || busy) return;
-    const requestedFor = userId;
-    setBusy(true);
-    setNotice("");
-    try {
-      const result = await resolveAppeal({
-        data: {
-          appealId: reviewFor,
-          decision: reviewDecision,
-          note: reviewNote.trim(),
-        },
-      });
-      if (currentUser.current !== requestedFor) return;
-      if (!result.ok) throw new Error(result.reason);
-      setReviewFor(null);
-      setReviewNote("");
-      setNotice(copy.reviewSaved);
-      await reload();
-    } catch {
-      if (currentUser.current === requestedFor) setNotice(copy.reviewFailed);
-    } finally {
-      if (currentUser.current === requestedFor) setBusy(false);
-    }
-  }
-
+  const language = { lang: featureMessageLanguage(lang), dir: "ltr" } as const;
   if (userId === null)
     return (
       <Link
+        {...language}
         id="moderation-sign-in"
         to="/auth"
         search={{ next: `${CONTATO_PATH}#${MODERATION_ANCHOR}` }}
-        className="mt-4 inline-flex min-h-11 items-center rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground"
+        className={buttonVariants()}
       >
         {copy.signIn}
       </Link>
     );
-  if (!mayShowModerationData(userId, loadedFor))
-    return (
-      <p role="status" className="text-sm text-muted-foreground">
-        {copy.loading}
-      </p>
-    );
+  if (!mayShowModerationData(userId, loadedFor)) return <SkeletonRows label={copy.loading} />;
 
+  const form = { copy, busy, onCancel: () => setOpenForm(null) };
   return (
-    <section
-      aria-labelledby="moderation-center-title"
-      className="mt-6 space-y-4 rounded-xl border border-border p-4"
-    >
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <h3 id="moderation-center-title" className="font-display text-lg">
-            {copy.title}
-          </h3>
-          <p className="mt-1 text-sm text-muted-foreground">{copy.description}</p>
-        </div>
-        <button
-          type="button"
-          onClick={() => void reload()}
-          disabled={busy}
-          className="min-h-11 rounded-lg border border-border px-3 text-sm"
-        >
+    <section {...language} aria-label={copy.title} className="grid gap-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="min-w-0 flex-1 basis-64 text-sm text-muted-foreground">{copy.description}</p>
+        <Button type="button" variant="outline" disabled={busy} onClick={() => void load()}>
           {copy.refresh}
-        </button>
+        </Button>
       </div>
       {notice ? (
-        <p role="status" aria-live="polite" className="text-sm text-muted-foreground">
-          {notice}
-        </p>
+        <Alert variant={notice.failed ? "destructive" : "success"}>
+          <AlertContent>{notice.text}</AlertContent>
+        </Alert>
       ) : null}
-      {!enabled ? (
-        <p className="text-sm text-muted-foreground">{copy.unavailable}</p>
-      ) : (
-        <div className="space-y-3">
-          <h4 className="font-semibold">{copy.ownTitle}</h4>
-          {own.length === 0 ? <p className="text-sm text-muted-foreground">{copy.empty}</p> : null}
+      {failure ? (
+        <Alert variant={failure === "queryFailed" ? "destructive" : "info"}>
+          <AlertContent>{copy[failure]}</AlertContent>
+        </Alert>
+      ) : null}
+      {own ? (
+        <Queue title={copy.ownTitle} empty={copy.empty}>
           {own.map((item) => (
-            <div key={item.caseId} className="rounded-lg border border-border p-3 text-sm">
+            <li key={item.caseId} className="grid justify-items-start gap-2 py-4">
               <p>
-                {copy.decision} <strong>{item.decision}</strong>. {copy.appeal}{" "}
-                {item.appealState ?? copy.notSent}.
+                {fillMessage(copy.decision, { value: copy[`was_${item.decision}`] })}
+                <br />
+                {fillMessage(copy.appeal, { value: copy[`appeal_${item.appealState ?? "none"}`] })}
               </p>
-              <p className="mt-1 text-xs text-muted-foreground">
-                {copy.case} {item.caseId}
-              </p>
-              {item.decision !== "dismissed" && item.appealState === null ? (
-                <button
-                  type="button"
-                  onClick={() => setAppealFor(item.caseId)}
-                  className="mt-3 min-h-11 rounded-lg border border-primary px-3 text-primary"
-                >
+              <Reference text={fillMessage(copy.case, { id: item.caseId })} />
+              {item.decision === "dismissed" || item.appealState !== null ? null : openForm ===
+                item.caseId ? (
+                <ReasonForm
+                  {...form}
+                  label={copy.appealReason}
+                  minLength={20}
+                  maxLength={2000}
+                  submit={copy.sendAppeal}
+                  onSend={(message) => sendAppeal(item.caseId, message)}
+                />
+              ) : (
+                <Button type="button" variant="outline" onClick={() => setOpenForm(item.caseId)}>
                   {copy.requestAppeal}
-                </button>
-              ) : null}
-            </div>
+                </Button>
+              )}
+            </li>
           ))}
-          {appealFor ? (
-            <form
-              onSubmit={(event) => void sendAppeal(event)}
-              className="space-y-2 rounded-lg border border-primary/50 p-3"
-            >
-              <label htmlFor="moderation-appeal-message" className="block text-sm font-medium">
-                {copy.appealReason}
-              </label>
-              <textarea
-                id="moderation-appeal-message"
-                value={appealText}
-                onChange={(event) => setAppealText(event.target.value)}
-                minLength={20}
-                maxLength={2000}
-                required
-                rows={4}
-                className="w-full rounded-lg border border-border bg-background p-2 text-sm"
-              />
-              <button
-                type="submit"
-                disabled={busy}
-                className="min-h-11 rounded-lg bg-primary px-4 text-primary-foreground"
-              >
-                {copy.sendAppeal}
-              </button>
-            </form>
-          ) : null}
-        </div>
-      )}
+        </Queue>
+      ) : null}
       {cases.length > 0 ? (
-        <section className="space-y-3" aria-label={copy.roomCases}>
-          <h4 className="font-semibold">
-            {copy.roomCasesTitle} ({cases.length})
-          </h4>
+        <Queue title={fillMessage(copy.roomCasesTitle, { n: cases.length })}>
           {cases.map((item) => (
-            <div key={item.caseId} className="rounded-lg border border-border p-3 text-sm">
+            <li key={item.caseId} className="grid justify-items-start gap-2 py-4">
               <p className="font-medium">{item.subject}</p>
-              <p className="mt-2 whitespace-pre-wrap break-words text-muted-foreground">
-                {item.report}
-              </p>
-              <p className="mt-2 text-xs text-muted-foreground">
-                {copy.room} {item.roomId}
-              </p>
-              <button
-                type="button"
-                onClick={() => setCaseFor(item.caseId)}
-                className="mt-3 min-h-11 rounded-lg border border-border px-3"
-              >
-                {copy.reviewCase}
-              </button>
-              {caseFor === item.caseId ? (
-                <form onSubmit={(event) => void sendCase(event)} className="mt-3 space-y-2">
-                  <label htmlFor="moderation-case-decision" className="block font-medium">
-                    {copy.decisionLabel}
-                  </label>
-                  <select
-                    id="moderation-case-decision"
-                    value={caseDecision}
-                    onChange={(event) => setCaseDecision(event.target.value as CaseDecision)}
-                    className="min-h-11 w-full rounded-lg border border-border bg-background p-2"
-                  >
-                    <option value="dismissed">{copy.dismissed}</option>
-                    <option value="warning">{copy.warning}</option>
-                    <option value="temporary_mute">{copy.temporaryMute}</option>
-                  </select>
-                  <label htmlFor="moderation-case-note" className="block font-medium">
-                    {copy.caseReason}
-                  </label>
-                  <textarea
-                    id="moderation-case-note"
-                    value={caseNote}
-                    onChange={(event) => setCaseNote(event.target.value)}
-                    minLength={10}
-                    maxLength={1000}
-                    required
-                    rows={3}
-                    className="w-full rounded-lg border border-border bg-background p-2"
-                  />
-                  <button
-                    type="submit"
-                    disabled={busy}
-                    className="min-h-11 rounded-lg bg-primary px-4 text-primary-foreground"
-                  >
-                    {copy.confirmDecision}
-                  </button>
-                </form>
-              ) : null}
-            </div>
+              <p className="whitespace-pre-wrap break-words">{item.report}</p>
+              <Reference text={fillMessage(copy.room, { id: item.roomId })} />
+              {openForm === `case:${item.caseId}` ? (
+                <ReasonForm
+                  {...form}
+                  label={copy.caseReason}
+                  choice={{
+                    label: copy.decisionLabel,
+                    initial: "warning",
+                    options: [
+                      ["dismissed", copy.dismissed],
+                      ["warning", copy.warning],
+                      ["temporary_mute", copy.temporaryMute],
+                    ],
+                  }}
+                  minLength={10}
+                  maxLength={1000}
+                  submit={copy.confirmDecision}
+                  onSend={(note, decision) =>
+                    void send(
+                      () =>
+                        resolveCase({
+                          data: {
+                            caseId: item.caseId,
+                            expectedRevision: item.revision,
+                            decision: decision as CaseDecision,
+                            note,
+                          },
+                        }),
+                      copy.decisionSaved,
+                      copy.decisionFailed,
+                    )
+                  }
+                />
+              ) : (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setOpenForm(`case:${item.caseId}`)}
+                >
+                  {copy.reviewCase}
+                </Button>
+              )}
+            </li>
           ))}
-        </section>
+        </Queue>
       ) : null}
       {appeals.length > 0 ? (
-        <section className="space-y-3" aria-label={copy.appealQueue}>
-          <h4 className="font-semibold">
-            {copy.appealsTitle} ({appeals.length})
-          </h4>
+        <Queue title={fillMessage(copy.appealsTitle, { n: appeals.length })}>
           {appeals.map((item) => (
-            <div key={item.appealId} className="rounded-lg border border-border p-3 text-sm">
+            <li key={item.appealId} className="grid justify-items-start gap-2 py-4">
               <p className="whitespace-pre-wrap break-words">{item.message}</p>
-              <p className="mt-2 text-xs text-muted-foreground">
-                {copy.caseLabel} {item.caseId}
-              </p>
-              <button
-                type="button"
-                onClick={() => setReviewFor(item.appealId)}
-                className="mt-3 min-h-11 rounded-lg border border-border px-3"
-              >
-                {copy.reviewAppeal}
-              </button>
-              {reviewFor === item.appealId ? (
-                <form onSubmit={(event) => void sendReview(event)} className="mt-3 space-y-2">
-                  <label htmlFor="moderation-review-decision" className="block font-medium">
-                    {copy.reviewResult}
-                  </label>
-                  <select
-                    id="moderation-review-decision"
-                    value={reviewDecision}
-                    onChange={(event) => setReviewDecision(event.target.value as AppealDecision)}
-                    className="min-h-11 w-full rounded-lg border border-border bg-background p-2"
-                  >
-                    <option value="upheld">{copy.upheld}</option>
-                    <option value="overturned">{copy.overturned}</option>
-                  </select>
-                  <label htmlFor="moderation-review-note" className="block font-medium">
-                    {copy.reviewReason}
-                  </label>
-                  <textarea
-                    id="moderation-review-note"
-                    value={reviewNote}
-                    onChange={(event) => setReviewNote(event.target.value)}
-                    minLength={10}
-                    maxLength={1000}
-                    required
-                    rows={3}
-                    className="w-full rounded-lg border border-border bg-background p-2"
-                  />
-                  <button
-                    type="submit"
-                    disabled={busy}
-                    className="min-h-11 rounded-lg bg-primary px-4 text-primary-foreground"
-                  >
-                    {copy.confirmReview}
-                  </button>
-                </form>
-              ) : null}
-            </div>
+              <Reference text={fillMessage(copy.case, { id: item.caseId })} />
+              {openForm === `appeal:${item.appealId}` ? (
+                <ReasonForm
+                  {...form}
+                  label={copy.reviewReason}
+                  choice={{
+                    label: copy.reviewResult,
+                    initial: "upheld",
+                    options: [
+                      ["upheld", copy.upheld],
+                      ["overturned", copy.overturned],
+                    ],
+                  }}
+                  minLength={10}
+                  maxLength={1000}
+                  submit={copy.confirmReview}
+                  onSend={(note, decision) =>
+                    void send(
+                      () =>
+                        resolveAppeal({
+                          data: {
+                            appealId: item.appealId,
+                            decision: decision as AppealDecision,
+                            note,
+                          },
+                        }),
+                      copy.reviewSaved,
+                      copy.reviewFailed,
+                    )
+                  }
+                />
+              ) : (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setOpenForm(`appeal:${item.appealId}`)}
+                >
+                  {copy.reviewAppeal}
+                </Button>
+              )}
+            </li>
           ))}
-        </section>
+        </Queue>
       ) : null}
     </section>
+  );
+}
+
+function Queue({
+  title,
+  empty,
+  children,
+}: {
+  title: string;
+  empty?: string;
+  children: ReactNode[];
+}) {
+  return (
+    <div>
+      <h3 className="font-display text-lg">{title}</h3>
+      {children.length === 0 && empty ? (
+        <EmptyState title={empty} />
+      ) : (
+        <ul className="divide-y divide-border">{children}</ul>
+      )}
+    </div>
+  );
+}
+
+function Reference({ text }: { text: string }) {
+  return <p className="break-all text-sm text-muted-foreground">{text}</p>;
+}
+
+/** An optional choice, the reason for it and the button that sends both. */
+function ReasonForm({
+  copy,
+  busy,
+  label,
+  choice,
+  minLength,
+  maxLength,
+  submit,
+  onSend,
+  onCancel,
+}: {
+  copy: ReturnType<typeof moderationReviewMessages>;
+  busy: boolean;
+  label: string;
+  choice?: { label: string; initial: string; options: [value: string, label: string][] };
+  minLength: number;
+  maxLength: number;
+  submit: string;
+  onSend: (reason: string, choice: string) => void;
+  onCancel: () => void;
+}) {
+  const [reason, setReason] = useState("");
+  const [picked, setPicked] = useState(choice?.initial ?? "");
+  return (
+    <form
+      className="grid w-full gap-4"
+      onSubmit={(event) => {
+        event.preventDefault();
+        onSend(reason.trim(), picked);
+      }}
+    >
+      {choice ? (
+        <Field label={choice.label}>
+          <NativeSelect value={picked} onChange={(event) => setPicked(event.target.value)}>
+            {choice.options.map(([value, name]) => (
+              <option key={value} value={value}>
+                {name}
+              </option>
+            ))}
+          </NativeSelect>
+        </Field>
+      ) : null}
+      <Field label={label}>
+        <Textarea
+          value={reason}
+          onChange={(event) => setReason(event.target.value)}
+          minLength={minLength}
+          maxLength={maxLength}
+          required
+          rows={4}
+        />
+      </Field>
+      <div className="flex flex-wrap gap-2">
+        <Button type="submit" loading={busy}>
+          {submit}
+        </Button>
+        <Button type="button" variant="outline" onClick={onCancel}>
+          {copy.cancel}
+        </Button>
+      </div>
+    </form>
   );
 }
