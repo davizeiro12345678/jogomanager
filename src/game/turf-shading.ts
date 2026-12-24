@@ -126,7 +126,8 @@ vec2 turfMowing(vec2 xz, vec2 footprint, float ragged) {
 }
 // Terms the caller reuses for wetness, snow and roughness.
 const mat2 TURF_CLUMP_TURN = mat2(0.6, 0.8, -0.8, 0.6);
-float turfPatch; float turfFleck; vec2 turfLay; float turfTraffic; float turfGrazing; float turfPool;
+vec2 turfClump(vec2 xz) { return TURF_CLUMP_TURN * xz * 0.137 + 0.31; }
+float turfPatch; float turfFleck; vec2 turfLay; float turfTraffic; float turfPool;
 vec3 turfColour(vec2 xz, vec2 footprint, float ragged) {
   // The eighth mip keeps the club's authored green and drops its painted bands.
   vec3 sward = textureLod(turfAlbedo, vec2(0.5 + xz.x / (pitchHalf.x * 2.0),
@@ -149,17 +150,18 @@ vec3 turfColour(vec2 xz, vec2 footprint, float ragged) {
   // Wear comes in patches a stride wide, never as an even stain.
   turfTraffic = clamp(max(max(mouth, spots * 0.6), max(centre * 0.26, run * 0.4)) * (1.0 + turfFleck * 0.7), 0.0, 1.0);
   // Heavy rain stands where boots have pressed the ground down, never on the
-  // open pitch. A merely damp one keeps water in its worst spots only.
-  turfPool = pitchWet < 0.35 ? 0.0 : smoothstep(0.36, 0.46,
-    turfTraffic * 0.56 + turfPatch * 0.26 + turfFleck * 0.13 + (pitchWet - 1.0) * 0.5);
+  // open pitch. A merely damp one keeps water in its worst spots only, and
+  // melting snow at night none.
+  turfPool = pitchWet < 0.5 ? 0.0 : smoothstep(0.31, 0.53,
+    turfTraffic * 0.56 + turfPatch * 0.26 + turfFleck * 0.13 + (pitchWet - 1.0) * 0.62);
   vec2 view = cameraPosition.xz - xz;
   float reach = max(length(view), 0.2);
   view /= reach;
-  turfGrazing = reach / (reach + max(abs(cameraPosition.y), 0.2));
+  float grazing = reach / (reach + max(abs(cameraPosition.y), 0.2));
   // A leaf turns its pale upper side against the way it lies. Leaves lying
   // away from the lens and from the lamps look bright; the others show the
   // shaded gaps between them. Nothing else tells two stripes apart.
-  float sheen = -dot(turfLay, view * turfGrazing + pitchKeyDirection.xz * 0.7) * mix(1.0, 0.7, pitchWet);
+  float sheen = -dot(turfLay, view * grazing + pitchKeyDirection.xz * 0.7) * mix(1.0, 0.7, pitchWet);
   vec3 colour = sward * vec3(1.12, 0.98, 0.60) * (1.0 + sheen * 0.165 + turfFleck * 0.04);
   colour *= 1.0 + vec3(0.035, 0.0, 0.04) * sheen;
   // Damp ground grows a deeper, bluer green; dry ground pales to straw.
@@ -167,7 +169,7 @@ vec3 turfColour(vec2 xz, vec2 footprint, float ragged) {
   // Warm tips glow towards low sunlight.
   float scatter = clamp(-dot(view, pitchKeyDirection.xz), 0.0, 1.0);
   colour *= mix(vec3(1.0), vec3(1.34, 1.20, 0.78),
-    turfGrazing * turfGrazing * (0.12 + 0.88 * scatter) * mix(0.6, 0.18, pitchWet));
+    grazing * grazing * (0.12 + 0.88 * scatter) * mix(0.6, 0.18, pitchWet));
   // Ryegrass is far less saturated than mower dye.
   colour = mix(vec3(dot(colour, vec3(0.2126, 0.7152, 0.0722))) * vec3(1.08, 1.02, 0.74), colour, 0.78);
   colour *= mix(vec3(1.0), vec3(0.74, 0.83, 0.82), pitchWet);
@@ -268,6 +270,9 @@ float turfMapCover() {
 }`;
 
 export const TURF_TILE_SCALE = 1 / TURF_TILE_METRES;
+
+/** Trodden snow in linear light. */
+export const SNOW_GLSL = "vec3(0.42, 0.485, 0.56)";
 
 /**
  * Leaves shade each other, so a dry sward has no mirror at grazing angles. The

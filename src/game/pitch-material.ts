@@ -3,6 +3,7 @@ import type { MowPattern } from "@/components/game/stadium/textures/grass";
 import { turfOptics } from "./stadium-visual-calibration";
 import {
   mowUniforms,
+  SNOW_GLSL,
   PITCH_PAINT_GLSL,
   softenShadowFrustum,
   TURF_SHADING_GLSL,
@@ -134,7 +135,7 @@ export function createPitchSurfaceMaterial(options: PitchSurfaceOptions) {
   const uniforms = pitchUniforms(options, wet, material.color);
   material.userData["pitchUniforms"] = uniforms;
   material.customProgramCacheKey = () =>
-    `match-pitch-layers-v22:${Boolean(options.snow)}:${options.mergeLayers !== false}:${Boolean(wear)}:${Boolean(markings)}:${Boolean(options.microRoughness)}:${Boolean(broadcast)}:${Boolean(broadcast?.lines)}`;
+    `match-pitch-layers-v23:${Boolean(options.snow)}:${options.mergeLayers !== false}:${Boolean(wear)}:${Boolean(markings)}:${Boolean(options.microRoughness)}:${Boolean(broadcast)}:${Boolean(broadcast?.lines)}`;
   if (options.mergeLayers === false) return material;
   if (broadcast)
     material.onBeforeCompile = (shader) => {
@@ -184,8 +185,8 @@ function compileFlatSurface(shader: PitchShader, options: PitchSurfaceOptions) {
         ${
           snow
             ? `// A blurred mip of the paint sweeps the snow off a strip along the lines.
-        float snowCover = ${wear ? "(0.7 - soil.a * 0.5)" : "0.7"}${markings ? " * (1.0 - min(texture2D(pitchMarkings, vPitchUv, 3.5).a * 4.0, 0.9))" : ""};
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.42, 0.485, 0.56), snowCover);`
+        float snowCover = ${wear ? "(0.7 - soil.a * 0.5)" : "0.7"}${markings ? " * (1.0 - min(textureLod(pitchMarkings, vPitchUv, 2.0).a * 3.0, 0.9))" : ""};
+        diffuseColor.rgb = mix(diffuseColor.rgb, ${SNOW_GLSL}, snowCover);`
             : ""
         }
         ${
@@ -268,7 +269,7 @@ function compileBroadcastSurface(shader: PitchShader, { snow, wear, lines }: Sur
         // clumps between them. Both are mid-grey on average: their mipmaps
         // fade them to a plain tone, so no scale can shimmer or tile.
         vec4 leaf = texture2D(turfTile, groundXZ * ${TURF_TILE_SCALE.toFixed(5)}, -0.6);
-        vec4 clump = texture2D(turfTile, TURF_CLUMP_TURN * groundXZ * 0.137 + 0.31);
+        vec4 clump = texture2D(turfTile, turfClump(groundXZ));
         float leafTone = leaf.r * 2.0 - 1.0;
         float clumpTone = clump.r * 2.0 - 1.0;
         vec2 mowFootprint = fwidth(vec2(dot(groundXZ, turfMow.xy),
@@ -278,15 +279,15 @@ function compileBroadcastSurface(shader: PitchShader, { snow, wear, lines }: Sur
         // Roots stay cool and tips dry out first.
         diffuseColor.rgb *= mix(vec3(0.94, 0.99, 1.06), vec3(1.06, 1.01, 0.90), leaf.r);
         // Traffic opens the sward from the gaps between leaves, not as a stain.
-        float bareGround = turfTraffic * smoothstep(0.66, 0.24, leaf.g + clumpTone * 0.22);
+        float bareGround = turfTraffic * (1.0 - smoothstep(0.24, 0.66, leaf.g + clumpTone * 0.22));
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.128, 0.104, 0.052), bareGround * 0.52);
         float waterFilm = smoothstep(-0.38, 0.86,
           0.62 * turfPatch + 0.4 * clumpTone + 0.4 * turfTraffic);
         diffuseColor.rgb *= 1.0 - pitchWet * waterFilm * 0.24;
         // Tips of the leaves break the rim of a puddle; under it only drowned
         // leaves and dark soil are left.
-        turfPool = clamp(turfPool * 1.6 - leaf.g * 1.2 * (1.0 - turfPool), 0.0, 1.0);
-        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 0.36 + vec3(0.012, 0.011, 0.007),
+        turfPool = clamp(turfPool * 1.9 - (leaf.g * 1.5 + clumpTone * 0.5) * (1.0 - turfPool), 0.0, 1.0);
+        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 0.46 + vec3(0.012, 0.011, 0.007),
           turfPool * 0.9);
         ${
           wear
@@ -299,17 +300,18 @@ function compileBroadcastSurface(shader: PitchShader, { snow, wear, lines }: Sur
         diffuseColor.rgb = mix(diffuseColor.rgb, soil.rgb, clamp(soil.a * pitchWearOpacity, 0.0, 1.0));`
             : ""
         }
+        ${snow || lines ? "float lineEdge = pitchLineEdge(groundXZ.x, groundXZ.y);" : ""}
         ${
           snow
             ? `
         // Leaf tips break the crust. Its rim is thin and lets the ground
         // through in blue; the grass beside it lies in its shade.
         float snowSoft = 0.09 + 0.3 * max(mowFootprint.x, mowFootprint.y);
-        float snowCover = turfSnow(groundXZ, pitchLineEdge(groundXZ.x, groundXZ.y),
+        float snowCover = turfSnow(groundXZ, lineEdge,
           (leaf.g - 0.45) * 0.5 + clumpTone * 0.42, snowSoft);
         float snowRim = 4.0 * snowCover * (1.0 - snowCover);
         diffuseColor.rgb = mix(diffuseColor.rgb * (1.0 - snowRim * 0.35),
-          vec3(0.42, 0.485, 0.56) * (0.96 + clumpTone * 0.12 + turfPatch * 0.05 + turfFleck * 0.04) * (1.0 - snowRim * 0.14),
+          ${SNOW_GLSL} * (0.96 + clumpTone * 0.12 + turfPatch * 0.05 + turfFleck * 0.04) * (1.0 - snowRim * 0.14),
           snowCover * 0.94);
         `
             : ""
@@ -318,7 +320,6 @@ function compileBroadcastSurface(shader: PitchShader, { snow, wear, lines }: Sur
           lines
             ? `
         // Chalk sits on the leaves: tall ones reach over the rim, gaps swallow it.
-        float lineEdge = pitchLineEdge(groundXZ.x, groundXZ.y);
         vec4 paint = vec4(pitchPaintColor,
           pitchPaint(groundXZ, dFdx(groundXZ), dFdy(groundXZ), lineEdge, leafTone * 0.012));
         float pitchPaintCoverage = paint.a * clamp(0.90 + leafTone * 0.34 - turfTraffic * 0.12, 0.0, 1.0);
@@ -352,7 +353,7 @@ function compileBroadcastSurface(shader: PitchShader, { snow, wear, lines }: Sur
           #ifdef USE_CLEARCOAT
           // A thin even film over the leaves, a mirror where water stands.
           material.clearcoat = mix(material.clearcoat * 0.4, 1.0, turfPool)${lines ? " * (1.0 - pitchPaintCoverage * 0.45)" : ""};
-          material.clearcoatRoughness = mix(0.5, 0.06, turfPool);
+          material.clearcoatRoughness = mix(0.5, 0.18, turfPool);
           clearcoatNormal = normalize(mix(clearcoatNormal, normal, turfPool));
           #endif`,
     )

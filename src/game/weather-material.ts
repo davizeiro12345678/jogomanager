@@ -70,7 +70,8 @@ void main() {
   vec3 at = weatherStart / vec3(${n(FIELD_X + 26)}, 17.0, ${n(FIELD_Z + 24)}) - vec3(0.0, 1.0, 0.0);
   vec3 span = shell * vec3(1.0, 0.62, 1.0);
   vec3 centre = cameraPosition + ahead * span * 0.9;
-  // The box always reaches the ground, so no drop dies in mid-air.
+  // Seen from the pitch every box reaches the ground. A high camera lifts the
+  // small ones off it: there the drops fade before they wrap in mid-air.
   centre.y = max(span.y * 0.94, min(centre.y, 34.0 - span.y));
   at = at * span + skyTravel.xyz * (0.82 + 0.18 * weatherMotion.x);
   bool splash = false;
@@ -88,7 +89,9 @@ void main() {
     }
   #endif
   vec3 off = mod(at - centre + span, span * 2.0) - span;
-  vec2 rim = abs(off.xz) / span.xz;
+  vec3 rim = off / span;
+  rim.xz = abs(rim.xz);
+  rim.y = splash ? 0.0 : centre.y > span.y ? abs(rim.y) : rim.y;
   at = centre + off;
   if (splash) at.y = 0.0;
   vec3 look = at - cameraPosition;
@@ -96,7 +99,7 @@ void main() {
   // Drops fade at the border of their box, in the lens itself, below the
   // roof of the stands and, for splashes, outside the grass.
   vec2 open = abs(at.xz) - (splash ? vec2(${n(FIELD_X + 5)}, ${n(FIELD_Z + 5)}) : vec2(${n(FIELD_X + 26)}, ${n(FIELD_Z + 24)}));
-  float seen = (1.0 - smoothstep(0.78, 1.0, max(rim.x, rim.y)))
+  float seen = (1.0 - smoothstep(0.78, 1.0, max(rim.x, max(rim.y, rim.z))))
     * smoothstep(0.12, 0.34, reach / shell) * smoothstep(1.0, 2.2, reach)
     * (1.0 - smoothstep(0.0, 3.0, max(open.x, open.y)));
   float pixel = reach * skyPixel;
@@ -113,7 +116,7 @@ void main() {
     } else {
       // One far quad carries three hair-thin streaks: a curtain costs no more.
       lanes = shell > 40.0 ? 3.0 : 1.0;
-      size = lanes > 1.0 ? vec2(0.75, 1.5) : vec2(max(0.0025, pixel) * 1.8, 0.16 + shell * (0.010 + 0.012 * chance));
+      size = lanes > 1.0 ? vec2(0.75, 1.5) : vec2(pixel * 1.8, 0.16 + shell * (0.010 + 0.012 * chance));
       vShape = vec3(lanes, chance * 91.7, size.x / (pixel * lanes));
       axis = mat3(viewMatrix) * -skyFall;
       seen *= shell < 6.0 ? 0.20 : shell < 20.0 ? 0.22 : 0.15;

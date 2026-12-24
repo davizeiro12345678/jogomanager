@@ -278,9 +278,7 @@ it("merges the broadcast grass response and soft architectural shade only in Web
   expect(shader.fragmentShader).toContain("(0.10 + footprint) * turfMow.z");
   // The way the leaves lie, seen from the lens and from the lamps, is the only
   // thing that tells two stripes apart: a baked tone would survive a camera cut.
-  expect(shader.fragmentShader).toContain(
-    "-dot(turfLay, view * turfGrazing + pitchKeyDirection.xz",
-  );
+  expect(shader.fragmentShader).toContain("-dot(turfLay, view * grazing + pitchKeyDirection.xz");
   expect(shader.fragmentShader.match(/colour[^;]*turfLay/g)).toBeNull();
   expect(shader.fragmentShader).toContain(
     "outgoingLight *= turfLightField(groundXZ, turfMapCover())",
@@ -323,10 +321,11 @@ it("floods worn turf and mirrors the lamps inside the pitch program, with no wat
   // The frame loop drives the drops through this very object.
   expect(shader.uniforms).toHaveProperty("pitchTime", pitchSurfaceUniforms(rain).pitchTime);
   // Water stands where boots pressed the ground down; a dry pitch has none.
-  expect(source).toMatch(/turfPool = pitchWet < 0\.35 \? 0\.0 : smoothstep\([^;]*turfTraffic/);
+  // Snow at night reaches 0.37 (matchLook) and must stay below the gate.
+  expect(source).toMatch(/turfPool = pitchWet < 0\.5 \? 0\.0 : smoothstep\([^;]*turfTraffic/);
   // A pool drowns the leaf relief, so its mirror must win over the thin film.
   expect(source).toContain("mix(material.clearcoat * 0.4, 1.0, turfPool)");
-  expect(source).toContain("material.clearcoatRoughness = mix(0.5, 0.06, turfPool)");
+  expect(source).toContain("material.clearcoatRoughness = mix(0.5, 0.18, turfPool)");
   expect(source).toContain("outgoingLight += turfLamps(groundXZ");
   // Neither a grazing lens nor a lamp overhead may divide by zero.
   expect(source).toContain("max(dot(n, v), 0.02)");

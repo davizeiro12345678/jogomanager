@@ -553,8 +553,8 @@ export function Pitch({
       )}
       {/* WebGL2 floods the worn turf inside the pitch shader. */}
       {!webgl2 && quality !== "baixa" && wet > 0.52 ? <Puddles wet={wet} night={night} /> : null}
-      <Goal side={1} quality={quality} sim={sim} />
-      <Goal side={-1} quality={quality} sim={sim} />
+      <Goal side={1} quality={quality} sim={sim} webgl2={webgl2} />
+      <Goal side={-1} quality={quality} sim={sim} webgl2={webgl2} />
       <CornerFlags sim={sim} webgl2={webgl2} />
     </group>
   );

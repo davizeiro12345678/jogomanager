@@ -137,7 +137,8 @@ it("lays one snow field on ground and leaves, swept clean along the painted line
   const ground = compile(pitch).fragmentShader;
   const leaf = compile(leaves).vertexShader;
   // The same depth at the same place: a leaf cannot stand green in a white patch.
-  expect(ground).toContain("turfSnow(groundXZ, pitchLineEdge(groundXZ.x, groundXZ.y)");
+  expect(ground).toContain("float lineEdge = pitchLineEdge(groundXZ.x, groundXZ.y);");
+  expect(ground).toContain("turfSnow(groundXZ, lineEdge,");
   expect(leaf).toContain("turfSnow(root, pitchLineEdge(root.x, root.y)");
   expect(leaf).toContain("(1.0 - 0.6 * buried)");
   expect(leaf).not.toContain("@");
@@ -147,7 +148,7 @@ it("lays one snow field on ground and leaves, swept clean along the painted line
   // The low preset sweeps the same strip with a blurred mip of its line atlas.
   const low = compile(flat).fragmentShader;
   expect(low.indexOf("float snowCover")).toBeLessThan(low.indexOf("vec4 paint"));
-  expect(low).toMatch(/snowCover = [^;]*texture2D\(pitchMarkings, vPitchUv, 3\.5\)/);
+  expect(low).toMatch(/snowCover = [^;]*textureLod\(pitchMarkings, vPitchUv, 2\.0\)/);
   for (const material of [pitch, flat, leaves, dry]) material.dispose();
 });
 

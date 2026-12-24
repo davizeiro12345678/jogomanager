@@ -17,6 +17,7 @@ import { retainTurfTile } from "./textures/turf-tile";
 
 vi.mock("./GrassChunks", () => ({ GrassChunks: () => null }));
 vi.mock("./StadiumGoals", () => ({ Goal: () => null, CornerFlags: () => null }));
+vi.mock("./Puddles", () => ({ Puddles: () => createElement("group", { name: "puddles" }) }));
 
 it("keeps procedural turf detail through preset promotion and releases it at the last downgrade", async () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
@@ -94,6 +95,38 @@ it("keeps procedural turf detail through preset promotion and releases it at the
   } finally {
     await act(async () => root.unmount());
     vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  }
+});
+
+it.each([
+  [true, 0],
+  [false, 1],
+])("draws a separate puddle layer only without WebGL2 (webgl2=%s)", async (webgl2, layers) => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  extend({ Group, InstancedMesh, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry });
+  const root = createRoot(new EventTarget());
+  const gl = { domElement: new EventTarget(), render() {}, setPixelRatio() {}, setSize() {} };
+  try {
+    await act(async () => {
+      await root.configure({ gl, frameloop: "never" });
+      const store = root.render(
+        createElement(Pitch, {
+          quality: "media",
+          sim: { home: { clubId: "test-home" } } as SimView,
+          wet: 1,
+          mow: "stripes",
+          webgl2,
+          lightVector: [52, 47, 68],
+          standRings: 5,
+          shadeStrength: 0,
+        }),
+      );
+      await vi.waitFor(() => expect(store.getState().scene.children.length).toBeGreaterThan(0));
+      expect(store.getState().scene.getObjectsByProperty("name", "puddles")).toHaveLength(layers);
+    });
+  } finally {
+    await act(async () => root.unmount());
     vi.unstubAllGlobals();
   }
 });

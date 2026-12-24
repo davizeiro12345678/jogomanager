@@ -16,7 +16,7 @@ const NET_CORDS = /* glsl */ `
 const NET_ROUND = /* glsl */ `
 #if NUM_DIR_LIGHTS > 0
   // A cord is round: some of it faces the lamp whichever way the panel hangs.
-  normal = normalize(normal * 0.6 + directionalLights[0].direction * 0.55);
+  normal = normalize(normal * 0.5 + directionalLights[0].direction * 0.6);
 #endif`;
 
 export function lightNetCords(material: THREE.Material) {

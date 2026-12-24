@@ -6,6 +6,8 @@ import {
   TURF_SHADING_GLSL,
   TURF_SHADOW_COVER_GLSL,
   TURF_SPECULAR_GLSL,
+  SNOW_GLSL,
+  TURF_TILE_SCALE,
 } from "./turf-shading";
 
 export function createSwardUniforms() {
@@ -39,7 +41,7 @@ export function createSwardMaterial(pitch: PitchUniforms, snow = false) {
     envMapIntensity: turfOptics(wet).environment,
     side: THREE.DoubleSide,
   });
-  material.customProgramCacheKey = () => `match-sward-v5:${snow}`;
+  material.customProgramCacheKey = () => `match-sward-v6:${snow}`;
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, pitch, uniforms);
     shader.vertexShader = shader.vertexShader
@@ -97,7 +99,7 @@ export function createSwardMaterial(pitch: PitchUniforms, snow = false) {
 
 /** Snow buries the leaf and whitens what is left of it. */
 const SNOW = `float buried = turfSnow(root, pitchLineEdge(root.x, root.y), 0.0, 0.2);
-    ground = mix(ground, vec3(0.42, 0.485, 0.56), buried * 0.86);`;
+    ground = mix(ground, ${SNOW_GLSL}, buried * 0.86);`;
 
 const SWARD_VERTEX = /* glsl */ `
   mat2 cellTurn = mat2(instanceMatrix[0].xz, instanceMatrix[2].xz);
@@ -123,8 +125,8 @@ const SWARD_VERTEX = /* glsl */ `
     ground = mix(ground, vec3(0.128, 0.104, 0.052), turfTraffic * 0.24) * (1.0 - pitchWet * 0.11) * (1.0 - turfPool * 0.45);
     // The ground around the root, blurred to the width of a tuft: without it,
     // every leaf standing on a pale clump read as a speck of dirt.
-    ground *= 0.36 + 0.80 * textureLod(turfTile, root * 0.66667, 2.0).r
-      + 0.48 * textureLod(turfTile, TURF_CLUMP_TURN * root * 0.137 + 0.31, 1.0).r;
+    ground *= 0.36 + 0.80 * textureLod(turfTile, root * ${TURF_TILE_SCALE.toFixed(5)}, 2.0).r
+      + 0.48 * textureLod(turfTile, turfClump(root), 1.0).r;
     @SNOW@
     float h2 = t * t;
     float tall = life * (1.0 + 0.24 * turfNoise(root * 1.7)) * (1.0 - 0.42 * turfTraffic) * (1.0 - 0.6 * turfPool)@BURY@;
@@ -166,7 +168,7 @@ const SWARD_VERTEX = /* glsl */ `
     // One leaf in fourteen has dried to straw.
     if (chance > 0.93) tone *= vec3(1.32, 1.12, 0.78);
     ground *= mix(vec3(1.0), tone, read);
-    float chalk = smoothstep(0.014, -0.010, pitchLineEdge(root.x, root.y) + (chance - 0.5) * 0.016);
+    float chalk = 1.0 - smoothstep(-0.010, 0.014, pitchLineEdge(root.x, root.y) + (chance - 0.5) * 0.016);
     ground = mix(ground, pitchPaintColor * mix(0.62, 1.05, t), chalk * 0.94);
     vLeaf = vec4(ground, 0.9 + 0.8 * t);
     vec2 face = cellTurn * normal.xz * (normal.y < 0.0 ? -1.0 : 1.0);
