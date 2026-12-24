@@ -34,12 +34,7 @@ export function SkeletonRows({ rows = 4, label }: { rows?: number; label?: strin
     <div role="status" aria-busy="true" aria-label={loadingLabel} className="space-y-2">
       <p className="sr-only">{loadingLabel}…</p>
       {Array.from({ length: Math.max(1, Math.min(20, Math.floor(rows))) }, (_, i) => (
-        <div
-          key={i}
-          aria-hidden="true"
-          className="h-12 animate-pulse rounded-lg bg-muted/60 motion-reduce:animate-none"
-          style={{ animationDelay: `${i * 120}ms` }}
-        />
+        <div key={i} aria-hidden="true" className="h-12 animate-pulse rounded-lg bg-muted/60" />
       ))}
     </div>
   );

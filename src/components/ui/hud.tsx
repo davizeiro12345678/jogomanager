@@ -5,67 +5,12 @@
  * classes `tone-good`/`tone-warn`/`tone-bad`/`tone-neutral`), para que o
  * mesmo componente sirva a qualquer seção sem cor fixa no código.
  */
-import { useEffect, useId, useRef, useState } from "react";
+import { useId } from "react";
 
+import { ChangingNumber } from "@/components/ui/changing-number";
 import { Tone, toneClass } from "@/components/ui/hud-tone";
 import { Progress } from "@/components/ui/progress";
-import { prefersReducedMotion, watchReducedMotion } from "@/game/device";
 import { cn } from "@/lib/utils";
-
-function usePrefersReducedMotion() {
-  const [reduced, setReduced] = useState(false);
-  useEffect(() => {
-    // The game's own motion setting counts too, not only the system's.
-    setReduced(prefersReducedMotion());
-    return watchReducedMotion(setReduced);
-  }, []);
-  return reduced;
-}
-
-/** Número que conta até o valor final quando muda. */
-function CountUp({
-  value,
-  decimals = 0,
-  format,
-  duration = 650,
-  className,
-}: {
-  value: number;
-  decimals?: number;
-  format?: (n: number) => string;
-  duration?: number;
-  className?: string;
-}) {
-  const reduced = usePrefersReducedMotion();
-  const [shown, setShown] = useState(value);
-  const fromRef = useRef(value);
-  const rafRef = useRef<number | null>(null);
-
-  useEffect(() => {
-    if (reduced) {
-      setShown(value);
-      fromRef.current = value;
-      return;
-    }
-    const from = fromRef.current;
-    const start = performance.now();
-    const step = (now: number) => {
-      const p = Math.min(1, (now - start) / duration);
-      const eased = 1 - Math.pow(1 - p, 3);
-      setShown(from + (value - from) * eased);
-      if (p < 1) rafRef.current = requestAnimationFrame(step);
-      else fromRef.current = value;
-    };
-    rafRef.current = requestAnimationFrame(step);
-    return () => {
-      if (rafRef.current) cancelAnimationFrame(rafRef.current);
-      fromRef.current = value;
-    };
-  }, [value, duration, reduced]);
-
-  const text = format ? format(shown) : shown.toFixed(decimals);
-  return <span className={cn("hud-num", className)}>{text}</span>;
-}
 
 /** Cartão de vidro com borda que reage ao desempenho. */
 export function HudCard({
@@ -91,12 +36,7 @@ export function HudCard({
   return (
     <section
       aria-labelledby={titleId}
-      className={cn(
-        "hud-card p-4 sm:p-5",
-        toneClass[tone],
-        interactive && "hud-card-interactive",
-        className,
-      )}
+      className={cn("hud-card", toneClass[tone], interactive && "hud-card-interactive", className)}
     >
       {(title || badge || action) && (
         <header className="mb-4 flex items-center justify-between gap-3">
@@ -159,7 +99,7 @@ export function HudBar({
           {label}
         </span>
         <span className="hud-num font-bold text-tone" aria-hidden="true">
-          {pct === null ? "—" : <CountUp value={pct} />}
+          {pct === null ? "—" : <ChangingNumber value={Math.round(pct)} />}
           {pct === null ? "" : suffix}
         </span>
       </div>
@@ -277,8 +217,10 @@ export function HudStat({
 }) {
   return (
     <div className={cn("min-w-0", tone && toneClass[tone])}>
-      <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">{label}</p>
-      <div className="hud-num mt-0.5 truncate text-xl font-bold text-foreground">{value}</div>
+      <p className="pb-px text-xs font-bold uppercase tracking-wider text-muted-foreground">
+        {label}
+      </p>
+      <div className="hud-num mt-px truncate text-xl font-bold text-foreground">{value}</div>
       {hint && <p className="truncate text-xs text-muted-foreground">{hint}</p>}
     </div>
   );
