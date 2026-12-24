@@ -15,30 +15,23 @@ const occurrences = (value: string, lo: number, hi: number) =>
     .filter((color) => color === value).length;
 
 describe("distant crowd backdrop", () => {
-  it("preserves deterministic home, away and neutral regions without solid shirt bars", () => {
-    expect(occurrences("home", 0, 14)).toBeGreaterThan(0.7 * 14 * rows);
-    expect(occurrences("home", 0, 14)).toBeLessThan(0.95 * 14 * rows);
-    expect(occurrences("away", 77, 86)).toBeGreaterThan(0.7 * 9 * rows);
-    expect(occurrences("away", 77, 86)).toBeLessThan(0.95 * 9 * rows);
-    expect(occurrences("home", 34, 62)).toBe(0);
-    expect(occurrences("away", 34, 62)).toBe(0);
-    const first = Array.from({ length: columns }, (_, col) => shirt(2, col));
-    const next = Array.from({ length: columns }, (_, col) => shirt(3, col));
-    expect(first).toEqual(Array.from({ length: columns }, (_, col) => shirt(2, col)));
-    expect(first).not.toEqual(next);
+  it("fills the home ground and one visitors' block, with everyday clothes in both", () => {
+    const share = (value: string, lo: number, hi: number) =>
+      occurrences(value, lo, hi) / ((hi - lo) * rows);
+    expect(share("home", 0, 69)).toBeGreaterThan(0.65);
+    expect(share("home", 0, 69)).toBeLessThan(0.87);
+    expect(share("away", 0, 69)).toBe(0);
+    expect(share("away", 72, 86)).toBeGreaterThan(0.8);
+    expect(share("home", 72, 86)).toBe(0);
+    expect(shirt(2, 5)).toBe(shirt(2, 5));
   });
 
-  it("mixes club and neutral colors across both edges of each authored transition", () => {
-    for (const [boundary, team] of [
-      [0.3, "home"],
-      [0.82, "away"],
-    ] as const) {
-      const col = Math.floor(columns * boundary);
-      for (const at of [col - 1, col + 1]) {
-        const teams = occurrences(team, at, at + 1);
-        expect(teams).toBeGreaterThan(0);
-        expect(teams).toBeLessThan(rows);
-      }
-    }
+  it("spreads clothes in groups instead of a draw per person", () => {
+    // Independent draws at this share would match a neighbour 64% of the time.
+    let same = 0;
+    for (let row = 0; row < rows; row++)
+      for (let col = 0; col < 68; col++)
+        if ((shirt(row, col) === "home") === (shirt(row, col + 1) === "home")) same++;
+    expect(same / (68 * rows)).toBeGreaterThan(0.7);
   });
 });

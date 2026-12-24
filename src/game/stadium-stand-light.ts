@@ -1,0 +1,126 @@
+import * as THREE from "three";
+import { FLOODLIGHTS } from "@/components/game/stadium/floodlight-layout";
+import { matchLighting } from "./match-lighting";
+import type { TimeOfDay, Weather } from "./matchday";
+import { BOWL_FRONT, bowlLayout } from "./stadium-bowl-layout";
+import { stadiumRoofEdge } from "./stadium-structure";
+
+/**
+ * What the building does to the light on its own stands. The baked shadow map
+ * covers the pitch only, so rows, chairs and people used to receive the same
+ * sun under the roof, under the balcony and in the open.
+ */
+export function createStandLight() {
+  return {
+    /** Unit vector to the key light and, in w, 1 when the floodlights are it. */
+    standSun: { value: new THREE.Vector4(0, 1, 0, 0) },
+    /** Inner edge of the roof in x and z, its height, and how hard the sun is. */
+    standRoof: { value: new THREE.Vector4(1e3, 1e3, 1e3, 1) },
+    /** Set-back and height of the balcony edge above the lower tier. */
+    standBalcony: { value: new THREE.Vector2(1e3, 1e3) },
+    standWet: { value: 0 },
+  };
+}
+export type StandLight = ReturnType<typeof createStandLight>;
+
+export function aimStandLight(
+  light: StandLight,
+  rings: number,
+  covered: boolean,
+  time: TimeOfDay,
+  weather: Weather = "seco",
+  wet = 0,
+) {
+  const { rows, lowerRows, topY, maxOffset } = bowlLayout(rings);
+  const balcony = rows[lowerRows];
+  const [x, y, z] = matchLighting(time, weather, false).keyPosition;
+  const length = Math.hypot(x, y, z);
+  light.standSun.value.set(x / length, y / length, z / length, time === "noite" ? 1 : 0);
+  const cloud = weather === "chuva" || weather === "neve";
+  // An open ground still stands in the way of a low sun with its rear wall.
+  const edge = covered ? stadiumRoofEdge(rings) : { back: maxOffset + 0.75, y: topY + 1.2 };
+  light.standRoof.value.set(
+    BOWL_FRONT.x + edge.back,
+    BOWL_FRONT.z + edge.back,
+    edge.y,
+    cloud ? 0.15 : 1,
+  );
+  if (balcony) light.standBalcony.value.set(balcony.offset, balcony.y - 1.25);
+  else light.standBalcony.value.set(1e3, 1e3);
+  light.standWet.value = wet;
+}
+
+const mast = FLOODLIGHTS[3]!;
+const glsl = (...values: number[]) => values.map((value) => value.toFixed(2)).join(", ");
+
+/** `standLight(p)`: share of the key light in x and of the open sky in y. */
+export const STAND_LIGHT_GLSL = `
+uniform vec4 standSun, standRoof;
+uniform vec2 standBalcony;
+float standSky(float back, float up) { return atan(max(up, 0.03), back) * 0.3183; }
+vec2 standLight(vec3 p) {
+  vec2 q = abs(p.xz) - vec2(${glsl(BOWL_FRONT.x - BOWL_FRONT.radius, BOWL_FRONT.z - BOWL_FRONT.radius)});
+  float back = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - ${glsl(BOWL_FRONT.radius)};
+  // Slice of sky between the far horizon and the edge that hangs over this row.
+  float roofBack = standRoof.x - ${glsl(BOWL_FRONT.x)};
+  float roof = standSky(back - roofBack, standRoof.z - p.y);
+  float balcony = p.y < standBalcony.y ? standSky(back - standBalcony.x, standBalcony.y - p.y) : 1.0;
+  float sky = min(roof, balcony);
+  if (standSun.w > 0.5) {
+    // Lamps aim at the pitch: the stands live on the spill at the beam's edge.
+    float lamps = 0.0;
+    for (int i = 0; i < 4; i++) {
+      vec2 s = vec2(i < 2 ? -1.0 : 1.0, i == 1 || i == 3 ? 1.0 : -1.0);
+      vec3 lamp = vec3(${glsl(mast.x, mast.aperture[1], mast.z)}) * vec3(s.x, 1.0, s.y);
+      vec3 aim = normalize(vec3(${glsl(...mast.target)}) * vec3(s.x, 1.0, s.y) - lamp);
+      vec3 ray = p - lamp;
+      float reach = length(ray);
+      lamps += smoothstep(0.76, 1.0, dot(ray, aim) / reach) * 2600.0 / (reach * reach);
+    }
+    return vec2(lamps * smoothstep(0.02, 0.3, sky), 0.16 + 0.84 * sky);
+  }
+  // The ray to the sun has to leave above the roof edge it meets first, and
+  // rows facing the sun need it to come in below their own edge.
+  vec2 edge = standRoof.xy * sign(standSun.xz);
+  vec2 leave = (edge - p.xz) / standSun.xz, enter = -(edge + p.xz) / standSun.xz;
+  float own = max(enter.x, enter.y);
+  float sun = smoothstep(-0.7, 0.7, p.y + min(leave.x, leave.y) * standSun.y - standRoof.z);
+  if (own > 0.0) sun *= smoothstep(-0.7, 0.7, standRoof.z - p.y - own * standSun.y);
+  vec2 wall = q.x > 0.0 && q.y > 0.0 ? normalize(q) : vec2(step(q.y, q.x), step(q.x, q.y));
+  float height = atan(standSun.y, -dot(standSun.xz, wall * sign(p.xz))) * 0.3183;
+  sun *= smoothstep(-0.02, 0.03, balcony - height);
+  return vec2(mix(sky, sun, standRoof.w), 0.16 + 0.84 * sky);
+}`;
+
+/** Lines that dim the light already summed by a Lambert or Standard material. */
+export const STAND_LIGHT_APPLY = `#include <lights_fragment_end>
+reflectedLight.directDiffuse *= vStandLight.x;
+reflectedLight.directSpecular *= vStandLight.x;
+reflectedLight.indirectDiffuse *= vStandLight.y;`;
+
+/** Concrete, rails and portals of the same stand, lit pixel by pixel. */
+export function standSurface(material: THREE.MeshLambertMaterial, light: StandLight) {
+  material.customProgramCacheKey = () => "stand-surface-v1";
+  material.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, light);
+    shader.vertexShader = shader.vertexShader
+      .replace("#include <common>", "#include <common>\nvarying vec3 vStand;")
+      .replace(
+        "#include <begin_vertex>",
+        `#include <begin_vertex>
+vec4 standAt = vec4(position, 1.0);
+#ifdef USE_INSTANCING
+standAt = instanceMatrix * standAt;
+#endif
+vStand = (modelMatrix * standAt).xyz;`,
+      );
+    shader.fragmentShader = shader.fragmentShader
+      .replace("#include <common>", `#include <common>\nvarying vec3 vStand;\n${STAND_LIGHT_GLSL}`)
+      .replace(
+        "#include <lights_fragment_begin>",
+        "vec2 vStandLight = standLight(vStand);\n#include <lights_fragment_begin>",
+      )
+      .replace("#include <lights_fragment_end>", STAND_LIGHT_APPLY);
+  };
+  return material;
+}

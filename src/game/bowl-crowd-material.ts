@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { CROWD_MOTION_GLSL } from "./crowd-motion";
+import { STAND_LIGHT_APPLY, STAND_LIGHT_GLSL, createStandLight } from "./stadium-stand-light";
 
 const uniform = <T>(value: T) => ({ value });
 
@@ -9,10 +10,10 @@ export function createBowlCrowdUniforms() {
     crowdPulse: uniform(0),
     crowdWave: uniform(0),
     crowdAgitation: uniform(0),
-    crowdNight: uniform(0),
     crowdReactionOrigin: uniform(0),
     /** Lens in xyz and, in w, the radius handled by the close mesh. */
     crowdEye: uniform(new THREE.Vector4(0, 0, 0, 0)),
+    ...createStandLight(),
   };
 }
 export type BowlCrowdUniforms = ReturnType<typeof createBowlCrowdUniforms>;
@@ -29,20 +30,23 @@ export function bowlCrowdMaterial(
   const material = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
   material.name = close ? "bowl-crowd-close" : "bowl-crowd-far";
   const crowdClose = { value: close ? 1 : 0 };
-  material.customProgramCacheKey = () => "bowl-crowd-v1";
+  material.customProgramCacheKey = () => "bowl-crowd-v2";
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms, { crowdClose });
     shader.vertexShader = shader.vertexShader
       .replace(
         "#include <common>",
         `#include <common>
-uniform float crowdTime, crowdPulse, crowdWave, crowdAgitation, crowdNight, crowdReactionOrigin, crowdClose;
+uniform float crowdTime, crowdPulse, crowdWave, crowdAgitation, crowdReactionOrigin, crowdClose;
 uniform vec4 crowdEye;
 attribute float crowdRegion;
 attribute vec3 crowdShirt;
 attribute vec3 crowdSkin;
 attribute vec3 crowdChair;
 attribute vec2 crowdStyle;
+varying vec2 vStandLight;
+varying float vCrowdPhone;
+${STAND_LIGHT_GLSL}
 ${CROWD_MOTION_GLSL}`,
       )
       .replace(
@@ -91,14 +95,23 @@ else if (crowdRegion < 4.5) {
   // Only about a third of the ground wears a scarf; the rest keep a collar.
   vColor.rgb = crowdStyle.y > 0.64 ? mix(crowdShirt * 0.8, vec3(0.72, 0.7, 0.66), bands) : crowdShirt * 0.7;
 } else vColor.rgb *= crowdChair;
-vec3 seatWorld = instanceMatrix[3].xyz;
-// Neighbours hide the sky from laps and legs; the roof hides it from the back.
-float seatAo = mix(0.42, 1.0, smoothstep(-0.8, 0.3, position.y));
-float roofAo = mix(1.0, 0.74, smoothstep(9.0, 21.0, seatWorld.y));
-float bay = dot(seatWorld.xz, vec2(0.153, 0.129)) + seatWorld.y * 0.063;
-float canopy = smoothstep(0.22, 0.88, sin(bay) * 0.44 + 0.48);
-vec3 daylight = mix(vec3(1.10, 1.04, 0.945), vec3(0.76, 0.83, 0.94), canopy);
-vColor.rgb *= seatAo * roofAo * mix(daylight, vec3(0.86, 0.93, 1.04), crowdNight);`,
+// Neighbours and the row in front hide the light from laps, legs and pans.
+float crowdUp = smoothstep(-0.75, 0.32, position.y);
+vStandLight = standLight(instanceMatrix[3].xyz) * vec2(mix(0.1, 1.0, crowdUp * crowdUp), mix(0.24, 1.0, crowdUp));
+// Few hands hold a lit telephone, and none for long.
+float crowdPhone = fract(crowdStyle.x * 91.7 + crowdStyle.y * 37.3);
+vCrowdPhone = standSun.w * step(1.5, crowdLimb.y) * step(0.965, crowdPhone) * step(0.0, crowdSkin.r)
+  * smoothstep(0.35, 0.9, sin(crowdTime * 0.5 + crowdPhone * 900.0));`,
+      );
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        "#include <common>",
+        "#include <common>\nvarying vec2 vStandLight;\nvarying float vCrowdPhone;",
+      )
+      .replace(
+        "#include <lights_fragment_end>",
+        `${STAND_LIGHT_APPLY}
+totalEmissiveRadiance += vCrowdPhone * vec3(0.8, 0.95, 1.2);`,
       );
   };
   return material;

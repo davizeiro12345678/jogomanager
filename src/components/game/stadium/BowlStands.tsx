@@ -8,6 +8,8 @@ import type { SupporterMatchday } from "@/game/career-world-types";
 import { censusRef } from "@/game/scene-census";
 import { bowlTerraceGeometry } from "@/game/stadium-bowl-geometry";
 import { bowlLayout, bowlSeats } from "@/game/stadium-bowl-layout";
+import { aimStandLight, standSurface } from "@/game/stadium-stand-light";
+import type { TimeOfDay, Weather } from "@/game/matchday";
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
@@ -65,9 +67,13 @@ export function BowlStands({
   occupancy,
   pulse,
   supporters,
+  covered,
+  time,
+  weather,
+  wet,
 }: {
   rings: number;
-  concrete: THREE.Material;
+  concrete: THREE.MeshLambertMaterial;
   homeColor: string;
   awayColor: string;
   accent: string;
@@ -75,16 +81,17 @@ export function BowlStands({
   occupancy: number;
   pulse: React.MutableRefObject<number>;
   supporters?: SupporterMatchday | undefined;
+  /** A roof runs around the whole ground. */
+  covered: boolean;
+  time: TimeOfDay;
+  weather?: Weather | undefined;
+  wet?: number | undefined;
 }) {
   const budget = useRuntimeSceneBudget();
   const layout = useMemo(() => bowlLayout(rings), [rings]);
   const terrace = useMemo(
     () => bowlTerraceGeometry(layout, { accent, steel }),
     [layout, accent, steel],
-  );
-  const paint = useMemo(
-    () => new THREE.MeshLambertMaterial({ vertexColors: true, name: "bowl-paint" }),
-    [],
   );
   useEffect(
     () => () => {
@@ -93,8 +100,6 @@ export function BowlStands({
     },
     [terrace],
   );
-  useEffect(() => () => paint.dispose(), [paint]);
-
   // The match decides how full the ground is; the player's setting scales it.
   const share = Math.min(0.97, occupancy * useVisual().crowdDensity);
   const blocks = useMemo(
@@ -111,14 +116,25 @@ export function BowlStands({
       near,
       farMaterial: bowlCrowdMaterial(uniforms, false),
       nearMaterial: bowlCrowdMaterial(uniforms, true),
+      paint: standSurface(
+        new THREE.MeshLambertMaterial({ vertexColors: true, name: "bowl-paint" }),
+        uniforms,
+      ),
     };
   }, []);
+  // The surface takes its program from the hook: set before its first frame.
+  const surface = useMemo(() => standSurface(concrete, shared.uniforms), [concrete, shared]);
+  useMemo(
+    () => aimStandLight(shared.uniforms, rings, covered, time, weather, wet),
+    [shared, rings, covered, time, weather, wet],
+  );
   useEffect(
     () => () => {
       shared.far.dispose();
       shared.near.dispose();
       shared.farMaterial.dispose();
       shared.nearMaterial.dispose();
+      shared.paint.dispose();
     },
     [shared],
   );
@@ -248,12 +264,11 @@ export function BowlStands({
     const time = clock.elapsedTime;
     uniforms.crowdTime.value = time;
     const state = scene.userData["crowdReactionState"] as
-      { reaction: React.MutableRefObject<CrowdReactionState>; night: boolean } | undefined;
+      { reaction: React.MutableRefObject<CrowdReactionState> } | undefined;
     const mood = state?.reaction.current;
     const intensity = mood?.intensity ?? 0;
     const surge =
       mood?.mood === "erupt" ? 1 : mood?.mood === "chance" ? 0.8 : mood?.mood === "buzz" ? 0.18 : 0;
-    uniforms.crowdNight.value = state?.night ? 1 : 0;
     uniforms.crowdReactionOrigin.value = mood?.side === "away" ? Math.PI : 0;
     uniforms.crowdPulse.value = Math.max(pulse.current, intensity * surge);
     const climate = supporters?.climate;
@@ -271,8 +286,8 @@ export function BowlStands({
   return (
     <group>
       <group ref={censusRef("static")} dispose={null}>
-        <mesh geometry={terrace.concrete} material={concrete} receiveShadow />
-        <mesh geometry={terrace.paint} material={paint} />
+        <mesh geometry={terrace.concrete} material={surface} receiveShadow />
+        <mesh geometry={terrace.paint} material={shared.paint} />
       </group>
       <group ref={censusRef("crowd")} dispose={null}>
         <primitive object={stands} />

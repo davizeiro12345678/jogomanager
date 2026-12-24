@@ -146,7 +146,7 @@ describe("persistent crowd slots", () => {
     expect(mesh.instanceMatrix.updateRanges).toEqual([{ start: 3999 * 16, count: 16 }]);
     dispose();
   });
-  it("caps detailed spectators and connects chance/protest/night uniforms without extra draws", () => {
+  it("caps detailed spectators and connects chance/protest uniforms and the stand light without extra draws", () => {
     select(
       Array.from({ length: 500 }, (_, index) => index),
       0,
@@ -154,17 +154,14 @@ describe("persistent crowd slots", () => {
     const { data, meshes, state, frame, dispose } = fixture();
     state.scene.userData["crowdReactionState"] = {
       reaction: { current: { mood: "chance", intensity: 0.6 } },
-      night: true,
     };
     frame();
     expect(meshes[0]!.count).toBe(384);
     expect(meshes[1]!.count).toBe(116);
     expect(observed.thresholds).toMatchObject({ detailedPixels: 68, meshPixels: 38 });
     expect(data.uniforms.pulse.value).toBeCloseTo(0.48);
-    expect(data.uniforms.night.value).toBe(1);
     state.scene.userData["crowdReactionState"] = {
       reaction: { current: { mood: "protest", intensity: 0.7 } },
-      night: true,
     };
     frame();
     expect(data.uniforms.agitation.value).toBeCloseTo(0.7);
@@ -172,11 +169,14 @@ describe("persistent crowd slots", () => {
     const shader = {
       uniforms: {},
       vertexShader: "#include <common>\n#include <begin_vertex>\n#include <color_vertex>",
-      fragmentShader: "#include <common>\n#include <opaque_fragment>\n#include <fog_fragment>",
+      fragmentShader:
+        "#include <common>\n#include <lights_fragment_end>\n#include <opaque_fragment>\n#include <fog_fragment>",
     } as THREE.WebGLProgramParametersWithUniforms;
     data.materials[2]!.onBeforeCompile(shader, {} as THREE.WebGLRenderer);
     expect(shader.fragmentShader).toContain("phoneSeat");
-    expect(shader.fragmentShader).toContain("crowdUpperRim");
+    expect(shader.fragmentShader).toContain("directDiffuse *= vStandLight.x");
+    expect(shader.vertexShader).toContain("vStandLight = standLight(instanceMatrix[3].xyz)");
+    expect(shader.uniforms).toHaveProperty("standRoof");
     expect(shader.fragmentShader).toContain("#include <fog_fragment>");
     expect(meshes).toHaveLength(3);
     dispose();

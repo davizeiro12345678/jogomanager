@@ -7,8 +7,10 @@ import {
   type CrowdAtlasInput,
 } from "@/game/crowd-atlas";
 import { createStadiumTifoGeometry, stadiumTifoLayout } from "@/game/stadium-tifo-geometry";
+import { standSurface, type StandLight } from "@/game/stadium-stand-light";
 import type { SimView } from "@/game/sim-contracts";
 import { FIELD_X, FIELD_Z } from "@/game/sim-rules";
+import { awayCorner } from "@/game/bowl-attendance";
 import { bowlHeightAt } from "@/game/stadium-bowl-layout";
 import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
@@ -162,7 +164,9 @@ export function CrowdBackdrop({
   rings,
   occupancy = 1,
   night = false,
+  light,
 }: {
+  light?: StandLight | undefined;
   homeColor: string;
   awayColor: string;
   rings: number;
@@ -265,21 +269,22 @@ export function CrowdBackdrop({
     };
   }, [awayColor, detail, homeColor, invalidate, occupancy, texture]);
   useEffect(() => () => geometry.dispose(), [geometry]);
+  const material = useMemo(() => {
+    const value = new THREE.MeshLambertMaterial({
+      map: texture,
+      color: night && !light ? "#788ba4" : "#f0f2f4",
+      transparent: true,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      forceSinglePass: true,
+    });
+    return light ? standSurface(value, light) : value;
+  }, [texture, night, light]);
+  useEffect(() => () => material.dispose(), [material]);
   if (!texture) return null;
   return (
     <group renderOrder={1}>
-      <mesh geometry={geometry}>
-        <meshLambertMaterial
-          map={texture}
-          color={night ? "#788ba4" : "#f0f2f4"}
-          transparent
-          opacity={1}
-          depthWrite={false}
-          toneMapped
-          side={THREE.DoubleSide}
-          forceSinglePass
-        />
-      </mesh>
+      <mesh geometry={geometry} material={material} dispose={null} />
     </group>
   );
 }
@@ -314,28 +319,25 @@ export function CrowdFlags({
   const flags = useMemo(() => {
     const out: { pos: [number, number, number]; rot: number; c: string; s: number }[] = [];
     for (let i = 0; i < count; i++) {
-      const behind = i % 2 === 0;
+      const visitor = i % 6 === 5;
+      const behind = !visitor && i % 2 === 0;
+      const high = !visitor && i % 4 >= 2;
       const ring = 1 + ((i * 3) % Math.max(1, rings - 1));
-      const t = ((i * 37) % 100) / 100;
+      let t = ((i * 37) % 100) / 100;
+      // Each side waves its own flag in its own part of the ground.
+      if (visitor) t *= 0.22;
+      else if (awayCorner(behind ? 0 : 3, t)) t = 1 - t;
       // Boxed rows share one slope; the balcony of the modelled bowl sits higher.
       const y = modelled ? bowlHeightAt(rings, ring * 1.5) + 1.9 : 3.4 + ring * 1.45;
-      if (behind) {
-        const zSide = i % 4 < 2 ? -1 : 1;
-        out.push({
-          pos: [-FIELD_X - 8 + t * (FIELD_X * 2 + 16), y, zSide * (FIELD_Z + 7 + ring * 1.5)],
-          rot: zSide > 0 ? Math.PI : 0,
-          c: t < 0.45 ? color : alt,
-          s: 0.8 + (i % 3) * 0.35,
-        });
-      } else {
-        const xSide = i % 4 < 2 ? -1 : 1;
-        out.push({
-          pos: [xSide * (FIELD_X + 10 + ring * 1.5), y, -FIELD_Z - 6 + t * (FIELD_Z * 2 + 12)],
-          rot: xSide > 0 ? -Math.PI / 2 : Math.PI / 2,
-          c: xSide > 0 ? color : alt,
-          s: 0.8 + (i % 4) * 0.3,
-        });
-      }
+      const side = high ? 1 : -1;
+      out.push({
+        pos: behind
+          ? [-FIELD_X - 8 + t * (FIELD_X * 2 + 16), y, side * (FIELD_Z + 7 + ring * 1.5)]
+          : [side * (FIELD_X + 10 + ring * 1.5), y, -FIELD_Z - 6 + t * (FIELD_Z * 2 + 12)],
+        rot: behind ? (high ? Math.PI : 0) : (-side * Math.PI) / 2,
+        c: visitor ? alt : color,
+        s: 0.8 + (i % 4) * 0.32,
+      });
     }
     return out;
   }, [count, rings, color, alt, modelled]);

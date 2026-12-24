@@ -1,6 +1,11 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
+/** Inner edge of the full roof: metres behind the front rail and height. */
+export function stadiumRoofEdge(rings: number) {
+  return { back: rings * 1.5 - 2.25, y: 8.4 + rings * 1.45 };
+}
+
 /** Closed steel box sections, authored in metres and baked into one draw.
  * Cantilevers terminate over the front rows; their rear columns meet the
  * ground instead of hanging several metres above the terrace. */

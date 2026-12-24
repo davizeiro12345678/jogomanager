@@ -21,15 +21,70 @@ export interface BowlBlock {
   boxes: THREE.Box3[];
 }
 
-const NEUTRAL = ["#d8d8d8", "#8fa3b8", "#42506b", "#e0c07a", "#b8c4cf", "#6c7a8c", "#23272e"];
+/** Everyday clothes in a crowd are dark and dull; white and tan are the few. */
+const EVERYDAY = [
+  "#23272e",
+  "#333c49",
+  "#4a4f55",
+  "#5b6670",
+  "#2c3a4f",
+  "#54483d",
+  "#84898c",
+  "#b9b7b0",
+];
 const SKIN = ["#e8b98f", "#d19b6d", "#a9713f", "#7a4b26", "#f2cfa8", "#5c3418"];
 const SECTORS = 14;
 
+/** Dyed cotton under a jacket or in a fold is never the pure colour of a logo. */
+function cloth(color: THREE.Color, dull: number, light: number) {
+  const grey = color.r * 0.2126 + color.g * 0.7152 + color.b * 0.0722;
+  return color
+    .clone()
+    .lerp(new THREE.Color(grey, grey, grey), dull)
+    .multiplyScalar(light);
+}
+
+/** The visitors' corner: left end of the ground, far from the main camera. */
+export function awayCorner(stand: number, along: number) {
+  return stand === 3 ? along < 0.24 : stand === 0 && along < 0.085;
+}
+
 /**
- * Who sits where. Supporters gather in blocks as in a real ground: organised
- * home sectors, one away corner and mixed neutral stands, with a minority of
- * other shirts everywhere. Pure and seeded by the seat, so it never changes
- * between frames, replays or devices.
+ * Shirt of one supporter. Friends come in groups of a few seats and rows, so
+ * the club colour spreads in patches; a draw per person looked like confetti.
+ */
+export function crowdWardrobe(homeColor: string, awayColor: string) {
+  const home = new THREE.Color(homeColor);
+  const away = new THREE.Color(awayColor);
+  const shirts = (club: THREE.Color) => [
+    cloth(club, 0.16, 0.86),
+    cloth(club, 0.2, 0.66),
+    cloth(club, 0.3, 0.5),
+    cloth(club, 0.45, 0.3),
+  ];
+  const clubs = [shirts(home), shirts(away)];
+  const everyday = EVERYDAY.map((color) => new THREE.Color(color));
+  return (seat: number, row: number, stand: number, along: number): THREE.Color => {
+    const own = crowdSeatVariation(seat, row, stand, 3);
+    const pair = row >> 1;
+    const width = stand % 2 ? 26 : 44;
+    const drift = crowdSeatVariation(pair, 0, stand, 5).offset;
+    const group = crowdSeatVariation(Math.floor(along * width + drift), pair, stand, 19);
+    const visitor = awayCorner(stand, along + (own.offset - 0.5) * 0.012);
+    // Organised home blocks behind the goal and at both halves of the long sides.
+    const sector = Math.floor(along * SECTORS);
+    const loyal =
+      visitor || stand === 1 ? 0.95 : sector % 5 === 1 ? 0.92 : sector % 7 === 4 ? 0.42 : 0.72;
+    const roll = own.shade < 0.32 ? own.shirt : group.shirt;
+    return roll < loyal
+      ? clubs[visitor ? 1 : 0]![Math.floor(own.offset * 3.99)]!
+      : everyday[Math.floor(own.offset * 7.99)]!;
+  };
+}
+
+/**
+ * Who sits where, chairs included. Pure and seeded by the seat, so it never
+ * changes between frames, replays or devices.
  */
 export function bowlAttendance(
   seats: BowlSeats,
@@ -38,12 +93,9 @@ export function bowlAttendance(
   share: number,
 ): BowlBlock[] {
   const home = new THREE.Color(homeColor);
-  const homeAlt = home.clone().offsetHSL(0, -0.1, 0.14);
-  const away = new THREE.Color(awayColor);
-  const neutral = NEUTRAL.map((color) => new THREE.Color(color));
+  const shirtOf = crowdWardrobe(homeColor, awayColor);
   const skins = SKIN.map((color) => new THREE.Color(color));
-  const homeDeep = home.clone().multiplyScalar(0.55);
-  const paper = new THREE.Color("#ecebe6");
+  const cards = [cloth(home, 0.1, 0.9), new THREE.Color("#c9c7bf"), cloth(home, 0.2, 0.5)];
   // Sun-worn plastic: darker and greyer than the shirts that fill it.
   const shell = home.clone().multiplyScalar(0.62).lerp(new THREE.Color("#59626b"), 0.34);
   const shellAlt = shell.clone().lerp(new THREE.Color("#c9ced2"), 0.6);
@@ -91,31 +143,18 @@ export function bowlAttendance(
     (block.boxes[cell] ??= new THREE.Box3()).expandByPoint(point.set(x, y, z));
 
     const second = crowdSeatVariation(seat, row, stand, 11);
-    // Groups mingle at their edges: blocks never meet along a ruled line.
-    const along = seats.along[seat]! + (second.offset - 0.5) * 0.045;
+    const along = seats.along[seat]!;
     const sector = Math.max(0, Math.min(SECTORS - 1, Math.floor(along * SECTORS)));
-    const turn = (sector + (stand === 2 ? 0 : 7)) % SECTORS;
-    let faction: "home" | "away" | "mixed";
-    if (stand === 1) faction = "home";
-    else if (stand === 3) faction = sector >= 9 ? "away" : sector < 3 ? "home" : "mixed";
-    else faction = turn < 5 || turn === 10 ? "home" : turn >= 12 ? "away" : "mixed";
-    const everyday = neutral[Math.floor(variation.offset * neutral.length) % neutral.length]!;
-    const loyal = second.shade < 0.2 ? homeDeep : second.shade < 0.34 ? homeAlt : home;
-    let mixed: THREE.Color;
-    if (faction === "home") mixed = variation.shirt < 0.36 ? everyday : loyal;
-    else if (faction === "away") mixed = variation.shirt < 0.3 ? everyday : away;
-    else mixed = variation.shirt < 0.3 ? loyal : everyday;
+    let shirt = shirtOf(seat, row, stand, along);
     // Card mosaic: chevrons held up by the lower tier behind the home goal.
-    const mosaic = stand === 1 && row < 9 && Math.abs(seats.along[seat]! - 0.5) < 0.24;
-    if (mosaic && variation.shirt > 0.06) {
-      const band = Math.floor((row + Math.abs(seats.along[seat]! - 0.5) * 48) / 2.6) % 3;
-      mixed = band === 0 ? home : band === 1 ? paper : homeDeep;
-    }
-    const light = 0.74 + variation.shade * 0.38;
-    block.shirts.set([mixed.r * light, mixed.g * light, mixed.b * light], slot * 3);
+    const mosaic = stand === 1 && row < 9 && Math.abs(along - 0.5) < 0.24;
+    if (mosaic && variation.shirt > 0.06)
+      shirt = cards[Math.floor((row + Math.abs(along - 0.5) * 48) / 2.6) % 3]!;
+    const light = 0.76 + variation.shade * 0.34;
+    block.shirts.set([shirt.r * light, shirt.g * light, shirt.b * light], slot * 3);
     const taken = bowlSeatTaken(seat, row, stand, share);
     const skin = skins[variation.skin % skins.length]!;
-    block.skins.set(taken ? [skin.r, skin.g, skin.b] : [-1, 0, 0], slot * 3);
+    block.skins.set(taken ? [skin.r * 0.8, skin.g * 0.78, skin.b * 0.76] : [-1, 0, 0], slot * 3);
     block.styles.set([variation.shade, second.offset], slot * 2);
     // A pale stripe of chairs every sixth sector breaks up empty stands.
     const pale = sector % 6 === 2 ? shellAlt : shell;
