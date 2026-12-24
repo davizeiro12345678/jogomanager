@@ -325,12 +325,18 @@ export default function QuickLive({
             awayGoals={snap.ag}
             clock={`${paused ? "Ⅱ " : ""}${snap.minute}'`}
           />
-          <div aria-hidden="true" className="match-quick-possession">
+          <div
+            aria-hidden="true"
+            className="match-quick-possession"
+            style={{ backgroundColor: away.primary }}
+          >
             <div
-              className="transition-[width] duration-500"
-              style={{ width: `${snap.poss[0]}%`, backgroundColor: home.primary }}
+              className="h-full w-full origin-left transition-transform duration-[var(--motion-enter,240ms)]"
+              style={{
+                transform: `scaleX(${snap.poss[0] / 100})`,
+                backgroundColor: home.primary,
+              }}
             />
-            <div className="flex-1" style={{ backgroundColor: away.primary }} />
           </div>
           <div className="match-quick-statistics">
             <span>
