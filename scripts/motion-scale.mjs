@@ -14,12 +14,18 @@
  *   paint    a colour, a shadow or a filter that is animated. Only finished
  *            files answer for these
  *
+ * A value counts where it is used, not where it is kept: a constant, a
+ * condition, a stylesheet variable or another file does not take it off the
+ * total. Scripts are read like screens.
+ *
  * Migrating a file means bringing it to zero, listing it in a file of
  * scripts/motion-scale-finished/ and lowering CEILING to the new totals.
  */
-import { readFileSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import ts from "typescript";
+import { createReader, members, nameOf, SOME } from "./source-values.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -40,6 +46,30 @@ const timesIn = (value) =>
   [...value.matchAll(TIME)]
     .filter(([, amount, unit]) => Number(amount) * (unit === "s" ? 1000 : 1) > 1)
     .map(([time]) => time);
+
+/**
+ * The stylesheet variables that keep a time written by hand, also through
+ * another variable. The scale is not one of them.
+ */
+function timedVariables(sources) {
+  const all = sources.flatMap((css) => [
+    ...css.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/(--[\w-]+)\s*:\s*([^;{}]+)/g),
+  ]);
+  const timed = new Set();
+  let before = -1;
+  while (timed.size > before) {
+    before = timed.size;
+    for (const [, name, value] of all)
+      if (!name.startsWith("--motion-") && (timesIn(value).length || usedIn(value, timed).length))
+        timed.add(name);
+  }
+  return timed;
+}
+
+const usedIn = (value, timed) =>
+  [...value.matchAll(/var\(\s*(--[\w-]+)/g)]
+    .map(([, name]) => name)
+    .filter((name) => timed.has(name));
 
 const LAYOUT =
   /^(?:(?:min-|max-)?(?:width|height|inline-size|block-size)|(?:margin|padding|inset)(?:-[a-z]+)*|top|right|bottom|left|(?:row-|column-)?gap|flex-basis|grid-template-(?:rows|columns)|font-size|line-height|letter-spacing|border(?:-[a-z]+)?-width|all)$/;
@@ -80,7 +110,7 @@ function property(name, add) {
   else if (!FREE.test(name) && !name.startsWith("--")) add("paint", name);
 }
 
-function scanCss(source, report) {
+function scanCss(source, report, timed) {
   const css = source.replace(/\/\*[\s\S]*?\*\//g, (comment) => comment.replace(/[^\n]/g, " "));
   const declarations = /(?<=[{;}]\s*)(--)?([\w-]+)\s*:\s*([^;{}]+)(?=[;}])/g;
   for (const match of css.matchAll(declarations)) {
@@ -89,8 +119,8 @@ function scanCss(source, report) {
     const add = (kind, found) => report(kind, found, match.index);
     const moves = /^(?:transition|animation)(?:-|$)/.test(name);
     // A time kept in a variable is still a time that is not on the scale.
-    if (moves || (custom && /^[\d.]+m?s$/.test(value)))
-      for (const time of timesIn(value)) add("time", time);
+    if (moves || custom) for (const time of timesIn(value)) add("time", time);
+    if (moves) for (const variable of usedIn(value, timed)) add("time", `var(${variable})`);
     if (custom) continue;
     if (name === "transition") for (const each of transitioned(value)) property(each, add);
     if (name === "transition-property") for (const each of split(value, /,/)) property(each, add);
@@ -111,7 +141,7 @@ function scanCss(source, report) {
   }
 }
 
-function scanClasses(tsx, report) {
+function scanClasses(tsx, report, timed) {
   const blank = (comment) => comment.replace(/[^\n]/g, " ");
   const source = tsx.replace(/\/\*[\s\S]*?\*\//g, blank).replace(/(?<![:"'`\w])\/\/[^\n]*/g, blank);
   const START = `(?<=["'\`\\s:!])`;
@@ -125,12 +155,20 @@ function scanClasses(tsx, report) {
   each(
     `${START}(?:animation-duration|duration|delay|animate|transition)-\\[([^\\]]+)\\]`,
     (match, add) => {
-      if (timesIn(match[1].replaceAll("_", " ")).length) add("time", match[0]);
+      const value = match[1].replaceAll("_", " ");
+      if (timesIn(value).length || usedIn(value, timed).length) add("time", match[0]);
+    },
+  );
+  each(
+    `${START}(?:animation-duration|duration|delay|animate|transition)-\\((--[\\w-]+)\\)`,
+    (match, add) => {
+      if (timed.has(match[1])) add("time", match[0]);
     },
   );
   each(`${START}\\[(transition|animation)(-[a-z]+)?:([^\\]]+)\\]`, (match, add) => {
     const value = match[3].replaceAll("_", " ");
     for (const time of timesIn(value)) add("time", time);
+    for (const variable of usedIn(value, timed)) add("time", `var(${variable})`);
     if (match[1] !== "transition" || (match[2] && match[2] !== "-property")) return;
     for (const name of match[2] ? split(value, /,/) : transitioned(value)) property(name, add);
   });
@@ -150,29 +188,120 @@ function scanClasses(tsx, report) {
     if (match[0] !== "transition" || /class|"[^"]*\b(?:rounded|px|text|border|flex)-/i.test(line))
       add("paint", match[0]);
   });
-  // Written straight on the element: style={{ transition: "width .3s" }}.
-  each(
-    `\\b(transition|animation)(Duration|Delay|Property)?: *(["'\`])((?:(?!\\3).)+)\\3`,
-    (match, add) => {
-      const value = match[4].replace(/\$\{[^}]*\}(?=m?s\b)/g, "9");
-      if (timesIn(value).length) add("time", match[0].slice(0, 60));
-      if (match[1] !== "transition" || value.includes("${")) return;
-      if (!match[2]) for (const name of transitioned(value)) property(name, add);
-      if (match[2] === "Property") for (const name of split(value, /,/)) property(name, add);
-    },
-  );
-  if (/\.animate\(/.test(source))
-    each(`\\b(?:duration|delay): *([\\d.]+)`, (match, add) => {
-      if (Number(match[1]) > 1) add("time", match[0]);
-    });
 }
 
-export function scanSource(file, source) {
+const MOTION = /^(transition|animation)(Duration|Delay|Property)?$/;
+
+/** What a script writes on an element, in any of the ways it can. */
+function scanScript(file, source, report, timed, reader) {
+  if (!/transition|animation|\.animate\(|["'`]--/i.test(source)) return;
+  const module = reader.open(file, source);
+  const isTime = (value) => timesIn(value).length > 0 || usedIn(value, timed).length > 0;
+
+  function written(target, value, node) {
+    if (!target || !value) return;
+    const add = (kind, found) => report(kind, found, node.getStart());
+    const name = target.replace(/(?<!^|-)-([a-z])/g, (_, letter) => letter.toUpperCase());
+    const [, moves, part] = MOTION.exec(name) ?? [];
+    if (!moves && !name.startsWith("--")) return;
+    for (const text of reader.texts(value, module)) {
+      const isUnknown = text === SOME && (part === "Duration" || part === "Delay");
+      if (isUnknown || isTime(text)) add("time", node.getText().replace(/\s+/g, " ").slice(0, 60));
+      if (moves !== "transition" || (part && part !== "Property")) continue;
+      for (const each of part ? split(text, /,/) : transitioned(text))
+        // A name that is only known when the page runs.
+        if (!/^\d/.test(each)) property(each, add);
+    }
+  }
+
+  function animated(options) {
+    for (const found of reader.follow(options, module))
+      for (const [key, value] of ts.isObjectLiteralExpression(found.node)
+        ? ["duration", "delay", "endDelay"].flatMap((name) =>
+            members(found, name).map((each) => [name, each]),
+          )
+        : [["duration", found.node]])
+        for (const text of reader.texts(value, found.module))
+          if (Number(text) > 1) report("time", `${key}: ${value.getText()}`, options.getStart());
+  }
+
+  /** The properties named by `[{ width: 0 }, …]` or by `{ width: [0, …] }`. */
+  function framed(frames) {
+    const names = reader
+      .follow(frames, module)
+      .flatMap((found) =>
+        ts.isArrayLiteralExpression(found.node)
+          ? found.node.elements.flatMap((each) => reader.follow(each, found.module))
+          : [found],
+      )
+      .flatMap(({ node }) => (ts.isObjectLiteralExpression(node) ? [...node.properties] : []))
+      .map((each) => nameOf(each.name))
+      .filter((name) => name && !/^(?:offset|easing|composite)$/.test(name));
+    for (const name of new Set(names))
+      property(
+        name.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`),
+        (kind, found) => report(kind, found, frames.getStart()),
+      );
+  }
+
+  /** `cssText`, a `<style>` or a rule: a stylesheet written as text. */
+  function styled(node) {
+    const css = ts.isTemplateExpression(node)
+      ? node.head.text + node.templateSpans.map((span) => SOME + span.literal.text).join("")
+      : node.text;
+    if (/(?:^|[;{\s])(?:transition|animation)[\w-]*\s*:/.test(css))
+      scanCss(`{${css};}`, (kind, found) => report(kind, found, node.getStart()), timed);
+  }
+
+  const visit = (node) => {
+    if (ts.isStringLiteralLike(node) || ts.isTemplateExpression(node)) styled(node);
+    if (ts.isPropertyAssignment(node)) written(nameOf(node.name), node.initializer, node);
+    if (ts.isShorthandPropertyAssignment(node)) written(node.name.text, node.name, node);
+    if (ts.isJsxAttribute(node) && node.initializer)
+      written(nameOf(node.name), node.initializer.expression ?? node.initializer, node);
+    if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.EqualsToken) {
+      if (ts.isPropertyAccessExpression(node.left)) written(node.left.name.text, node.right, node);
+      if (ts.isElementAccessExpression(node.left))
+        written(nameOf(node.left.argumentExpression), node.right, node);
+    }
+    if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression)) {
+      const [first, second] = node.arguments;
+      const method = node.expression.name.text;
+      if (method === "setProperty") written(nameOf(first), second, node);
+      if (method === "animate" && second) {
+        framed(first);
+        animated(second);
+      }
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(module.ast);
+}
+
+function fromDisk(file) {
+  const place = path.join(ROOT, file);
+  return existsSync(place) ? readFileSync(place, "utf8").replaceAll("\r\n", "\n") : undefined;
+}
+
+/**
+ * @param {{
+ *   read?: (file: string) => string | undefined, the other files of the project
+ *   timed?: Set<string>, the variables with a time of all the stylesheets
+ *   reader?: ReturnType<typeof createReader>, shared between files
+ * }} [project]
+ */
+export function scanSource(file, source, project = {}) {
+  const { read = fromDisk, reader = createReader(read) } = project;
   const findings = [];
   const report = (kind, value, index) =>
     findings.push({ file, line: source.slice(0, index).split("\n").length, kind, value });
-  if (file.endsWith(".css")) scanCss(source, report);
-  else scanClasses(source, report);
+  const css = file.endsWith(".css");
+  const timed = project.timed ?? timedVariables(css ? [source] : []);
+  if (css) scanCss(source, report, timed);
+  else {
+    scanClasses(source, report, timed);
+    scanScript(file, source, report, timed, reader);
+  }
   return findings;
 }
 
@@ -186,21 +315,20 @@ function interfaceFiles(directory = "src") {
   });
 }
 
-/** A script is only read when it starts animations itself. */
-const isInterface = (file, source) =>
-  !file.endsWith(".ts") || file.endsWith("-variants.ts") || /\.animate\(/.test(source);
-
 /** In the stylesheet that publishes the scale, only the tokens may hold a time. */
 const isToken = (finding, source) =>
   finding.file === "src/design-system.css" &&
   /^\s*--motion-[a-z]+:/.test(source.split("\n")[finding.line - 1]);
 
 export function audit() {
-  const findings = interfaceFiles().flatMap((file) => {
-    const source = readFileSync(path.join(ROOT, file), "utf8").replaceAll("\r\n", "\n");
-    if (!isInterface(file, source)) return [];
-    return scanSource(file, source).filter((finding) => !isToken(finding, source));
-  });
+  const sources = new Map(interfaceFiles().map((file) => [file, fromDisk(file)]));
+  const project = {
+    reader: createReader((file) => sources.get(file)),
+    timed: timedVariables([...sources].filter(([file]) => file.endsWith(".css")).map(([, s]) => s)),
+  };
+  const findings = [...sources].flatMap(([file, source]) =>
+    scanSource(file, source, project).filter((finding) => !isToken(finding, source)),
+  );
   const finished = new Set(FINISHED);
   const rest = findings.filter((finding) => !finished.has(finding.file));
   const totals = Object.fromEntries(

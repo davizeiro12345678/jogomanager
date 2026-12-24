@@ -74,8 +74,7 @@ export function cutsceneMatteStyle(
     // Leave the outgoing scene recognizable even if a download fails. An
     // entirely opaque matte made the illustrated fallback appear broken.
     opacity: opaque ? 0.58 : 0,
-    transition: fadingIn
-      ? `opacity ${CUTSCENE_TRANSITION_TIMING.fadeInMs}ms cubic-bezier(0.22, 1, 0.36, 1)`
-      : "none",
+    // The matte leaves with the time of the scale, which ends before `fadeInMs`.
+    transition: fadingIn ? "opacity var(--motion-exit) var(--motion-ease)" : "none",
   } as const;
 }

@@ -3,8 +3,15 @@ import { existsSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import { audit, CEILING, FINISHED, scanSource } from "./motion-scale.mjs";
 
-const kinds = (file, source) =>
-  scanSource(file, source).map(({ kind, value }) => `${kind}:${value}`);
+const kinds = (file, source, files = {}) =>
+  scanSource(file, source, { read: (path) => files[path] }).map(
+    ({ kind, value }) => `${kind}:${value}`,
+  );
+/** How many hand-written times and animated sizes a piece of code holds. */
+const count = (file, source, files) => {
+  const found = kinds(file, source, files);
+  return ["time", "layout"].map((kind) => found.filter((f) => f.startsWith(kind)).length);
+};
 
 test("finished files take their times from the tokens and move nothing but position, scale and opacity", () => {
   assert.equal(new Set(FINISHED).size, FINISHED.length, "a file is listed by two groups");
@@ -109,6 +116,160 @@ test("times written straight on the element or in a script are found", () => {
   ]);
   // A duration that belongs to the game, and not to the interface.
   assert.deepEqual(kinds("a.tsx", `play({ duration: 300 });`), []);
+});
+
+test("moving a time somewhere else does not hide it", () => {
+  const style = (value) => `<p style={{ transition: ${value} }} />`;
+  assert.deepEqual(count("a.tsx", style(`"width 300ms"`)), [1, 1]);
+  // Into a condition, whatever it is written with.
+  assert.deepEqual(count("a.tsx", style(`open ? "width 300ms" : "none"`)), [1, 1]);
+  assert.deepEqual(count("a.tsx", style(`open ? undefined : calm ? "none" : "width .3s"`)), [1, 1]);
+  assert.deepEqual(count("a.tsx", style(`(open && "width 300ms") || "none"`)), [1, 1]);
+  assert.deepEqual(count("a.tsx", style(`given ?? "width 300ms"`)), [1, 1]);
+  // Into a constant, whole or in part, as text, as a number or inside an object.
+  assert.deepEqual(count("a.tsx", `const slide = "width 300ms";${style("slide")}`), [1, 1]);
+  assert.deepEqual(count("a.tsx", `const T = "300ms";${style("`width ${T}`")}`), [1, 1]);
+  assert.deepEqual(count("a.tsx", `const T = 300;${style("`width ${T}ms`")}`), [1, 1]);
+  assert.deepEqual(count("a.tsx", `const T = 300;${style(`"width " + T + "ms"`)}`), [1, 1]);
+  assert.deepEqual(
+    count("a.tsx", `const T = { slow: "300ms" } as const;${style("`width ${T.slow}`")}`),
+    [1, 1],
+  );
+  assert.deepEqual(count("a.tsx", `const T = ["300ms"];${style("`width ${T[i]}`")}`), [1, 1]);
+  assert.deepEqual(count("a.tsx", `const slide = () => "width 300ms";${style("slide()")}`), [1, 1]);
+  assert.deepEqual(
+    count("a.tsx", `const transition = "width 300ms"; <p style={{ transition }} />`),
+    [1, 1],
+  );
+  assert.deepEqual(
+    count("a.tsx", `const s = useMemo(() => "width 300ms", []);${style("s")}`),
+    [1, 1],
+  );
+  assert.deepEqual(count("a.tsx", style(`["width 300ms", "opacity 1ms"].join(", ")`)), [1, 1]);
+  assert.deepEqual(
+    count("a.tsx", `const T = { slow: "width 300ms" }; const { slow } = T;${style("slow")}`),
+    [1, 1],
+  );
+  // The same constant in two places is still two animations.
+  assert.deepEqual(count("a.tsx", `const s = "width 300ms";${style("s")}${style("s")}`), [2, 2]);
+});
+
+test("a time the source does not tell counts, instead of being let through", () => {
+  const times = (source) => count("a.tsx", source)[0];
+  // What a component is given may be anything, whatever its default is.
+  assert.equal(
+    times("function A({ delay = 0 }) { return <p style={{ animationDelay: `${delay}ms` }} />; }"),
+    1,
+  );
+  assert.equal(times("const a = (wait = 0) => ({ transitionDelay: wait });"), 1);
+  assert.equal(times("const a = (step) => ({ animationDuration: step.time });"), 1);
+  assert.equal(times("const a = (ms) => node.animate(frames, { duration: ms });"), 1);
+  assert.equal(times("const a = (options) => node.animate(frames, options);"), 1);
+  // A variable that changes on the way.
+  assert.equal(
+    times(`let t = "none"; if (open) t = "opacity 300ms"; node.style.transition = t;`),
+    1,
+  );
+  assert.equal(times("const a = (calm) => ({ animationDelay: calm ? undefined : '0ms' });"), 0);
+});
+
+test("moving a time to another file does not hide it", () => {
+  const files = {
+    "src/ui/times.ts": `export const SLIDE = "width 300ms"; export const T = { slow: 300 };`,
+    "src/ui/index.ts": `export { SLIDE as MOVE } from "./times"; export * from "./times";`,
+  };
+  const use = (from, name, value) =>
+    count(
+      "src/pages/a.tsx",
+      `import { ${name} } from "${from}"; <p style={{ transition: ${value} }} />`,
+      files,
+    );
+  assert.deepEqual(use("@/ui/times", "SLIDE", "SLIDE"), [1, 1]);
+  assert.deepEqual(use("../ui/times", "SLIDE as S", "open ? S : undefined"), [1, 1]);
+  assert.deepEqual(use("@/ui/times", "T", "`width ${T.slow}ms`"), [1, 1]);
+  assert.deepEqual(use("@/ui", "MOVE", "MOVE"), [1, 1]);
+  assert.deepEqual(use("@/ui", "SLIDE", "SLIDE"), [1, 1]);
+  // A file that cannot be found, or that goes round in circles, is not an error.
+  assert.deepEqual(use("some-package", "X", "X"), [0, 0]);
+  assert.deepEqual(count("a.ts", `const a = b; const b = a; node.style.transition = a;`), [0, 0]);
+});
+
+test("a script answers like a screen", () => {
+  assert.deepEqual(count("a.ts", `export const slide = { transition: "width 300ms" };`), [1, 1]);
+  assert.deepEqual(
+    count("a.ts", `export const row = "rounded transition-all duration-500";`),
+    [1, 1],
+  );
+  assert.deepEqual(
+    count("a.ts", "node.style.transition = calm ? 'none' : `opacity ${time}ms`;"),
+    [1, 0],
+  );
+  assert.deepEqual(
+    count("a.ts", `node.style.setProperty("transition-duration", "300ms");`),
+    [1, 0],
+  );
+  assert.deepEqual(count("a.ts", `node.style.setProperty("--wait", "300ms");`), [1, 0]);
+  assert.deepEqual(
+    count("a.tsx", "<p style={{ '--wait': `${i * 40}ms` } as CSSProperties} />"),
+    [1, 0],
+  );
+  const animate = (options) => count("a.ts", `const SLOW = 300; node.animate(frames, ${options});`);
+  for (const options of [
+    "{ duration: SLOW }",
+    "{ delay: open ? 0 : 120 }",
+    "SLOW",
+    "300",
+    "{ duration: SLOW * 2 }",
+  ])
+    assert.deepEqual(animate(options), [1, 0], options);
+  assert.deepEqual(count("a.ts", `const o = { duration: 300 }; node.animate(frames, o);`), [1, 0]);
+  // A stylesheet inside a script, and a size that a script animates.
+  assert.deepEqual(count("a.ts", `node.style.cssText = "transition: width 300ms";`), [1, 1]);
+  assert.deepEqual(
+    count("a.tsx", "<style>{`.a { color: red; animation: ${name} 2s; }`}</style>"),
+    [1, 0],
+  );
+  const frames = (list) =>
+    count("a.ts", `node.animate(${list}, { duration: motionTime("enter") });`);
+  assert.deepEqual(frames(`[{ width: 0 }, { width: "9px", opacity: 1, offset: 1 }]`), [0, 1]);
+  assert.deepEqual(frames(`{ marginTop: [0, 9], transform: ["none", "scale(2)"] }`), [0, 1]);
+  // The tokens, read by the script that knows them.
+  assert.deepEqual(
+    animate(`{ duration: motionTime("enter"), delay: motionTime("exit") / 2 }`),
+    [0, 0],
+  );
+  assert.deepEqual(
+    count("a.ts", "node.style.transition = `opacity ${motionTime('exit')}ms`;"),
+    [0, 0],
+  );
+  // Words of the game that are written like the ones of a stylesheet.
+  assert.deepEqual(
+    count("a.ts", `cut({ transition: "fade", animation: "hug", duration: 300 });`),
+    [0, 0],
+  );
+  assert.deepEqual(count("a.ts", `// node.style.transition = "width 300ms"`), [0, 0]);
+});
+
+test("a stylesheet variable that keeps a time counts wherever it is used", () => {
+  const css = `.a { --slow: 300ms; }
+.b { transition: opacity var(--slow); }
+.c { animation: rise var(--slow, 1ms) both; }`;
+  assert.deepEqual(kinds("a.css", css), ["time:300ms", "time:var(--slow)", "time:var(--slow)"]);
+  assert.deepEqual(kinds("a.css", ".a { --slide: opacity 300ms ease; --two: calc(80ms * 2); }"), [
+    "time:300ms",
+    "time:80ms",
+  ]);
+  const timed = new Set(["--slow"]);
+  const other = (file, source) => scanSource(file, source, { timed }).map(({ value }) => value);
+  assert.deepEqual(other("b.css", ".b { transition: opacity var(--slow); }"), ["var(--slow)"]);
+  assert.deepEqual(other("b.tsx", `<p className="p-2 duration-(--slow)" />`), [
+    "duration-(--slow)",
+  ]);
+  assert.deepEqual(other("b.tsx", `<p style={{ transition: "opacity var(--slow)" }} />`), [
+    'transition: "opacity var(--slow)"',
+  ]);
+  // The scale itself is what everybody should use.
+  assert.deepEqual(other("b.css", ".b { transition: opacity var(--motion-exit); }"), []);
 });
 
 test("a colour or a shadow that fades is told apart, for finished files to answer", () => {

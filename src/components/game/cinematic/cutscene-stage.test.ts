@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   CUTSCENE_OPAQUE_MATTE,
@@ -23,6 +24,14 @@ describe("cutscene presentation transitions", () => {
     const cancelled = controller.cancel(second.generation);
     expect(cancelled).toMatchObject({ phase: "cancelled" });
     expect(controller.advance(second.generation, "stable")).toBeNull();
+  });
+
+  it("lifts the matte completely before the scene is called stable", () => {
+    expect(cutsceneMatteStyle("fading-in", false, false).transition).toContain("--motion-exit");
+    const scale = readFileSync("src/design-system.css", "utf8");
+    const exit = Number(/--motion-exit:\s*(\d+)ms/.exec(scale)?.[1]);
+    expect(exit).toBeGreaterThan(0);
+    expect(exit).toBeLessThanOrEqual(CUTSCENE_TRANSITION_TIMING.fadeInMs);
   });
 
   it("keeps the illustrated environment visible during crossfades and honors reduced motion", () => {
