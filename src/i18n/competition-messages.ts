@@ -74,12 +74,18 @@ const pt = {
   zoneUp: "Zona de acesso",
   zoneDown: "Zona de rebaixamento",
   continent: "Do país para o continente",
-  primary: "Vagas na {name}: {n}, contando a da copa quando houver.",
-  regionalPath: "Os clubes daqui chegam à {name} por um torneio regional.",
+  places: "Vagas na {name}: {n}.",
+  UEFA: "A copa nacional dá vaga na Europa League, e o próximo clube da tabela vai à Conference League. A partir de 2027, os dois países com a melhor campanha continental ganham uma vaga a mais.",
+  CONMEBOL:
+    "A conta da Libertadores já inclui a copa nacional. Os campeões da Libertadores e da Sul-Americana entram a mais. Só vai quem disputa a primeira divisão.",
+  CONCACAF:
+    "Nos Estados Unidos e no Canadá, o campeão da copa também entra. América Central e Caribe jogam antes um torneio regional: passam seis clubes da América Central e três do Caribe.",
+  CAF: "A copa nacional dá vaga na Confederation Cup. Os países mais bem colocados no ranking levam dois clubes a cada torneio, e os outros, um. O ranking é fixo nesta edição.",
+  AFC: "A copa nacional dá vaga na Champions League Two. O número de vagas muda de país para país, e as zonas Leste e Oeste são adaptadas.",
+  OFC: "Vão os primeiros do campeonato. A escolha dos clubes da nova liga da Oceania é adaptada.",
   suspended: "Os clubes deste país estão fora dos torneios continentais nesta edição.",
   quotas:
     "As vagas seguem o catálogo do jogo: fases locais, licenças e o ranking real não entram na conta.",
-  second: "Vagas na segunda competição continental: {n}.",
   noContinent: "País sem associação continental no jogo.",
   toWorld: "Do continente para o mundo",
   worldRule:
@@ -181,12 +187,18 @@ const messages: FeatureMessages<keyof typeof pt> = {
     zoneUp: "Promotion zone",
     zoneDown: "Relegation zone",
     continent: "From the country to the continent",
-    primary: "Places in the {name}: {n}, counting the cup's when there is one.",
-    regionalPath: "Clubs from here reach the {name} through a regional tournament.",
+    places: "Places in the {name}: {n}.",
+    UEFA: "The national cup gives a place in the Europa League, and the next club in the table goes to the Conference League. From 2027 on, the two countries with the best continental results earn one more place.",
+    CONMEBOL:
+      "The Libertadores total already includes the national cup. The Libertadores and Sudamericana champions enter on top of it. Only top-division clubs can go.",
+    CONCACAF:
+      "In the United States and Canada, the cup winners also enter. Central America and the Caribbean play a regional tournament first: six clubs go through from Central America and three from the Caribbean.",
+    CAF: "The national cup gives a place in the Confederation Cup. The best-ranked countries send two clubs to each tournament and the others send one. The ranking is fixed in this edition.",
+    AFC: "The national cup gives a place in the Champions League Two. The number of places changes from country to country, and the East and West zones are adapted.",
+    OFC: "The top clubs of the league go. How clubs are chosen for the new Oceania league is adapted.",
     suspended: "Clubs from this country are out of the continental tournaments in this edition.",
     quotas:
       "Places follow the game's catalogue: local stages, licences and the real ranking are not counted.",
-    second: "Places in the second continental competition: {n}.",
     noContinent: "Country with no continental association in the game.",
     toWorld: "From the continent to the world",
     worldRule:
@@ -286,12 +298,18 @@ const messages: FeatureMessages<keyof typeof pt> = {
     zoneUp: "Zona de ascenso",
     zoneDown: "Zona de descenso",
     continent: "Del país al continente",
-    primary: "Plazas en la {name}: {n}, contando la de la copa cuando la hay.",
-    regionalPath: "Los clubes de aquí llegan a la {name} por un torneo regional.",
+    places: "Plazas en la {name}: {n}.",
+    UEFA: "La copa nacional da plaza en la Europa League, y el siguiente club de la tabla va a la Conference League. Desde 2027, los dos países con mejor campaña continental ganan una plaza más.",
+    CONMEBOL:
+      "La cuenta de la Libertadores ya incluye la copa nacional. Los campeones de la Libertadores y de la Sudamericana entran además. Solo va quien juega en la primera división.",
+    CONCACAF:
+      "En Estados Unidos y Canadá, el campeón de la copa también entra. Centroamérica y el Caribe juegan antes un torneo regional: pasan seis clubes de Centroamérica y tres del Caribe.",
+    CAF: "La copa nacional da plaza en la Confederation Cup. Los países mejor clasificados en el ranking llevan dos clubes a cada torneo, y los demás, uno. El ranking es fijo en esta edición.",
+    AFC: "La copa nacional da plaza en la Champions League Two. El número de plazas cambia de un país a otro, y las zonas Este y Oeste están adaptadas.",
+    OFC: "Van los primeros del campeonato. La elección de los clubes de la nueva liga de Oceanía está adaptada.",
     suspended: "Los clubes de este país están fuera de los torneos continentales en esta edición.",
     quotas:
       "Las plazas siguen el catálogo del juego: fases locales, licencias y el ranking real no cuentan.",
-    second: "Plazas en la segunda competición continental: {n}.",
     noContinent: "País sin asociación continental en el juego.",
     toWorld: "Del continente al mundo",
     worldRule:

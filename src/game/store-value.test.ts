@@ -41,6 +41,21 @@ describe("store career value", () => {
       "Só aparência, não altera resultados: mosaicos da torcida.",
     );
   });
+  it("says both things a coin bundle pays for, in the three languages", () => {
+    const value = careerValue("coins", contents({ coins: 2000 }));
+    const hint = (lang: "pt-BR" | "en" | "es", locale: "pt" | "en" | "es") =>
+      careerValueText(value, lang, locale).benefits[0]!.hint;
+    expect(hint("pt-BR", "pt")).toBe(
+      "O que elas pagam: relatórios de olheiro (13) ou treinos turbinados (5).",
+    );
+    expect(hint("en", "en")).toMatch(/13.*5/);
+    expect(hint("es", "es")).toMatch(/13.*5/);
+  });
+  it("does not promise a boost that a small bundle cannot pay", () => {
+    expect(inPortuguese("coins", contents({ coins: 250 })).benefits[0]!.hint).toBe(
+      "Relatórios de olheiro que elas pagam: 1.",
+    );
+  });
   it("lists nothing the bundle does not have", () => {
     expect(careerValue("coins", contents({ coins: 250 })).benefits.map((b) => b.kind)).toEqual([
       "coins",

@@ -62,6 +62,7 @@ const pt = {
   scoutHint: "Até {m} jovens com potencial e personalidade revelados.",
   coins: "Moedas: {n}",
   coinsHint: "Relatórios de olheiro que elas pagam: {m}.",
+  coinsBothHint: "O que elas pagam: relatórios de olheiro ({m}) ou treinos turbinados ({r}).",
   cosmetic: "Visual exclusivo",
   cosmeticHint: "Só aparência, não altera resultados: {list}.",
   equals: "Equivale a {n} moedas nas trocas do jogo.",
@@ -101,6 +102,7 @@ const messages: FeatureMessages<keyof typeof pt> = {
     scoutHint: "Up to {m} young players with potential and personality revealed.",
     coins: "Coins: {n}",
     coinsHint: "Scout reports they pay for: {m}.",
+    coinsBothHint: "What they pay for: scout reports ({m}) or boosted trainings ({r}).",
     cosmetic: "Exclusive look",
     cosmeticHint: "Looks only, it does not change results: {list}.",
     equals: "Worth {n} coins in the game's own trades.",
@@ -137,6 +139,7 @@ const messages: FeatureMessages<keyof typeof pt> = {
     scoutHint: "Hasta {m} jóvenes con potencial y personalidad revelados.",
     coins: "Monedas: {n}",
     coinsHint: "Informes de ojeador que pagan: {m}.",
+    coinsBothHint: "Lo que pagan: informes de ojeador ({m}) o entrenamientos potenciados ({r}).",
     cosmetic: "Aspecto exclusivo",
     cosmeticHint: "Solo apariencia, no altera resultados: {list}.",
     equals: "Equivale a {n} monedas en los cambios del juego.",
@@ -161,10 +164,12 @@ export function careerValueText(value: CareerValue, lang: Lang, locale: Locale) 
     lead: write(words[value.lead], { n: value.paidMonths }),
     benefits: value.benefits.map(({ kind, values, themes }) => {
       const list = themes ? themeNames(themes, locale) : "";
+      // A small bundle does not reach the price of a boosted training.
+      const hint = kind === "coins" && values["r"] ? "coinsBothHint" : (`${kind}Hint` as const);
       return {
         kind,
         title: write(words[kind], values, list),
-        hint: write(words[`${kind}Hint`], values, list),
+        hint: write(words[hint], values, list),
       };
     }),
     // The pass already says how many coins it brings each month.

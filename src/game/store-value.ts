@@ -124,7 +124,11 @@ export function careerValue(
     },
     {
       kind: "coins",
-      values: { n: c.coins, m: Math.floor(c.coins / COIN_EXCHANGE.scout_report) },
+      values: {
+        n: c.coins,
+        m: Math.floor(c.coins / COIN_EXCHANGE.scout_report),
+        r: Math.floor(c.coins / COIN_EXCHANGE.training_boost),
+      },
     },
     { kind: "cosmetic", values: { n: c.themes.length }, themes: c.themes },
   ];

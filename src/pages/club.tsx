@@ -14,6 +14,7 @@ import { seasonStanding } from "@/game/career-desk";
 import { CLUBS } from "@/game/data/leagues";
 import { formatMoney, formatWage, wageBill } from "@/game/economy";
 import { windowOpen } from "@/game/realMarket";
+import { nextFixture } from "@/game/season";
 import { useCareer } from "@/hooks/useCareer";
 import { clubMessages } from "@/i18n/club-messages";
 import { featureMessageLanguage, fillMessage } from "@/i18n/feature-messages";
@@ -32,6 +33,9 @@ export function ClubHub() {
   const club = CLUBS[career.clubId]!;
   const players = Object.values(career.players).filter((p) => p.clubId === career.clubId);
   const standing = seasonStanding(career);
+  const fixture = nextFixture(career);
+  const atHome = fixture?.home === career.clubId;
+  const rival = fixture && CLUBS[atHome ? fixture.away : fixture.home];
   const missing = players.filter((p) => p.injuryWeeks > 0 || p.suspended);
   const areas = [
     ["/finances", words.finances, words.financesHint],
@@ -54,6 +58,9 @@ export function ClubHub() {
                 : null}
               {fillMessage(words.goal, { n: career.objective })}
             </p>
+            {rival ? (
+              <p>{fillMessage(atHome ? words.nextHome : words.nextAway, { club: rival.name })}</p>
+            ) : null}
           </div>
         </header>
 

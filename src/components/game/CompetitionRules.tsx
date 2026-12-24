@@ -11,10 +11,11 @@ import {
   countryRegulation,
   promotionRule,
   REGULATION_SOURCES,
+  SECONDARY_NAMES,
 } from "@/game/competition-regulations";
 import { CLUBS, getLeague, LEAGUES } from "@/game/data/leagues";
 import { pyramidTiers, REGIONAL_LINKS } from "@/game/pyramid";
-import type { CareerState } from "@/game/types";
+import type { CareerState, League } from "@/game/types";
 import { competitionMessages } from "@/i18n/competition-messages";
 import { featureMessageLanguage, fillMessage } from "@/i18n/feature-messages";
 import { placeReason } from "@/i18n/league-table-messages";
@@ -22,8 +23,16 @@ import { useT } from "@/i18n/provider";
 import "@/components/game/career-file.css";
 import "@/components/game/competition-interface.css";
 
-/** One league for each country, to list the countries once. */
-const COUNTRIES = [...new Map(LEAGUES.map((l) => [l.country, l])).values()];
+/**
+ * The top division of each country, which is the first one listed. Built when
+ * the screen draws: custom and catalogue leagues join LEAGUES after this module
+ * has loaded.
+ */
+function topDivisions(open: League): Map<string, League> {
+  const top = new Map<string, League>();
+  for (const l of [...LEAGUES, open]) if (!top.has(l.country)) top.set(l.country, l);
+  return top;
+}
 
 function Source({ href, children }: { href: string; children: string }) {
   return (
@@ -42,6 +51,7 @@ export function CompetitionRules({ career }: { career: CareerState }) {
   const league = getLeague(selected);
   const year = calendarYear(career);
   const rules = countryRegulation(league.country, year);
+  const countries = topDivisions(league);
   const own = league.id === career.leagueId;
   const tiers = pyramidTiers(league.id);
   const tier = tiers?.findIndex((ids) => ids.includes(league.id)) ?? -1;
@@ -56,7 +66,22 @@ export function CompetitionRules({ career }: { career: CareerState }) {
     (p) => p.home === career.clubId || p.away === career.clubId,
   );
   const source = regional?.source ?? up?.source ?? down?.source ?? rules.source;
-  const continent = rules.confederation && CONTINENTAL_NAMES[rules.confederation];
+  const { confederation } = rules;
+  const continent = confederation && CONTINENTAL_NAMES[confederation];
+  const places = confederation
+    ? (
+        [
+          [continent, rules.primary],
+          [SECONDARY_NAMES[confederation], rules.secondary],
+        ] as const
+      ).flatMap(([name, n]) => (name && n ? [fillMessage(words.places, { name, n })] : []))
+    : [];
+  // Without direct places, only CONCACAF has another way in: the regional cups.
+  const toContinent = !confederation
+    ? [words.noContinent]
+    : places.length || confederation === "CONCACAF"
+      ? [...places, words[confederation], words.quotas]
+      : [words.suspended];
   const path =
     league.country === "Brasil"
       ? [words.state, "Série D", "Série C", "Série B", "Série A", "Libertadores", words.world]
@@ -95,13 +120,14 @@ export function CompetitionRules({ career }: { career: CareerState }) {
       <div className="file-stack file-pair">
         <Field label={words.country}>
           <NativeSelect
-            value={COUNTRIES.find((l) => l.country === league.country)!.id}
-            onChange={(event) => setSelected(event.target.value)}
+            value={league.country}
+            onChange={(event) => setSelected(countries.get(event.target.value)?.id ?? league.id)}
           >
-            {COUNTRIES.map((l) => [l.id, leagueCountry(l, locale)] as const)
+            {[...countries]
+              .map(([country, l]) => [country, leagueCountry(l, locale)] as const)
               .sort(([, a], [, b]) => a.localeCompare(b, locale))
-              .map(([id, name]) => (
-                <option value={id} key={id}>
+              .map(([country, name]) => (
+                <option value={country} key={country}>
                   {name}
                 </option>
               ))}
@@ -173,19 +199,7 @@ export function CompetitionRules({ career }: { career: CareerState }) {
           <h3>{regional ? words.entry : words.ladder}</h3>
           <p>{ladder.filter(Boolean).join(" ")}</p>
           <h3>{words.continent}</h3>
-          <p>
-            {continent
-              ? rules.primary
-                ? fillMessage(words.primary, { name: continent, n: rules.primary })
-                : rules.confederation === "CONCACAF"
-                  ? fillMessage(words.regionalPath, { name: continent })
-                  : rules.secondary
-                    ? null
-                    : words.suspended
-              : words.noContinent}{" "}
-            {rules.secondary ? fillMessage(words.second, { n: rules.secondary }) : null}{" "}
-            {continent ? words.quotas : null}
-          </p>
+          <p>{toContinent.join(" ")}</p>
           <h3>{words.toWorld}</h3>
           <p>{words.worldRule}</p>
         </details>

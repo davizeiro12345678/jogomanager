@@ -17,9 +17,10 @@ const pt = {
   openFailed: "Não foi possível abrir o pagamento. Tente de novo em instantes.",
 
   guide: "Como escolher",
-  allTitle: "Todos os pacotes e preços",
+  allTitle: "O que vem em cada pacote",
+  allColumns: "Pacote|O que vem dentro",
   freeTitle: "Dá para jogar tudo sem pagar",
-  free: "Carreira, mercado, táticas, partidas em 3D e jogo online funcionam sem gastar nada. Os pacotes adiantam o que você também consegue jogando ou mudam o visual do estádio. Um olheiro bem usado e uma folha salarial sob controle valem mais do que qualquer bônus.",
+  free: "Carreira, mercado, táticas, partidas em 3D e jogo online funcionam sem gastar nada. Os pacotes adiantam o que você também consegue jogando. Um olheiro bem usado e uma folha salarial sob controle valem mais do que qualquer bônus.",
 
   worthTitle: "Quanto vale cada moeda",
   worth:
@@ -29,16 +30,19 @@ const pt = {
     "Quanto maior o pacote, mais moedas por real. O menor serve para experimentar. O maior compensa para quem joga várias temporadas.",
 
   passTitle: "Passe ou compra única?",
-  pass: "O passe custa {price} por mês e credita {weekly} moedas a cada sete dias, cerca de {monthly} por mês. Também libera relatórios de olheiro sem limite e todos os itens visuais. Você cancela quando quiser.",
+  pass: "O passe custa {price} por mês e credita {weekly} moedas a cada sete dias, cerca de {monthly} por mês. Também libera relatórios de olheiro sem limite. Você cancela quando quiser.",
+  compareColumns: "Critério|Passe|Compra única",
+  compare:
+    "Cobrança|Todo mês, até você cancelar|Uma vez por compra;Moedas|{weekly} a cada sete dias|Todas de uma vez;Relatórios de olheiro|Sem limite|A quantidade do pacote;Até quando vale|Até o fim do período pago|Fica na conta até você usar",
   passNote:
     "O passe rende mais para quem joga toda semana. Para quem joga de vez em quando, a compra única é mais previsível: você paga uma vez e usa no seu ritmo.",
 
   fitTitle: "Qual pacote combina com você",
-  fit: "Quer só experimentar: moedas iniciais.|Joga uma temporada por semana: baú de moedas.|Mantém várias carreiras: cofre de moedas ou passe de temporada.|Gosta de descobrir jovens: pacote de olheiros.|Quer evoluir o elenco mais rápido: pacote de treino.|Quer o estádio com a cara do clube: pacotes de estádio, de temas ou de comemorações.",
+  fit: "Quer só experimentar: moedas iniciais.|Joga uma temporada por semana: baú de moedas.|Mantém várias carreiras: cofre de moedas ou passe de temporada.|Gosta de descobrir jovens: pacote de olheiros.|Quer evoluir o elenco mais rápido: pacote de treino.",
 
   itemsTitle: "O que cada item faz",
   items:
-    "Relatório de olheiro: mostra o potencial e a personalidade de {n} jovens de até 23 anos.|Treino turbinado: mais {evolution}% de evolução e {recovery} pontos de recuperação na semana. Vários se somam e rendem mais em jovens com potencial alto.|Itens visuais: mudam gramado, torcida, temas e comemorações. Não mudam a força do time nem o resultado, nem no jogo online.",
+    "Relatório de olheiro: mostra o potencial e a personalidade de {n} jovens de até 23 anos.|Treino turbinado: mais {evolution}% de evolução e {recovery} pontos de recuperação na semana. Vários se somam e rendem mais em jovens com potencial alto.|Itens visuais: são só aparência. Não mudam a força do time nem o resultado, nem no jogo online.",
 
   stepsTitle: "Como comprar",
   steps:
@@ -67,9 +71,10 @@ const messages: FeatureMessages<keyof typeof pt> = {
     openFailed: "The payment could not be opened. Try again shortly.",
 
     guide: "How to choose",
-    allTitle: "Every bundle and price",
+    allTitle: "What is inside each bundle",
+    allColumns: "Bundle|What is inside",
     freeTitle: "You can play everything without paying",
-    free: "Career, transfers, tactics, 3D matches and online play work without spending anything. Bundles bring forward what you can also earn by playing, or change how the stadium looks. A well-used scout and a wage bill under control are worth more than any bonus.",
+    free: "Career, transfers, tactics, 3D matches and online play work without spending anything. Bundles bring forward what you can also earn by playing. A well-used scout and a wage bill under control are worth more than any bonus.",
 
     worthTitle: "What a coin is worth",
     worth:
@@ -79,16 +84,19 @@ const messages: FeatureMessages<keyof typeof pt> = {
       "The larger the bundle, the more coins for your money. The smallest is for trying it out. The largest pays off if you play several seasons.",
 
     passTitle: "Pass or single purchase?",
-    pass: "The pass costs {price} a month and credits {weekly} coins every seven days, about {monthly} a month. It also unlocks unlimited scout reports and every visual item. You cancel whenever you want.",
+    pass: "The pass costs {price} a month and credits {weekly} coins every seven days, about {monthly} a month. It also unlocks unlimited scout reports. You cancel whenever you want.",
+    compareColumns: "Criterion|Pass|Single purchase",
+    compare:
+      "Payment|Every month, until you cancel|Once per purchase;Coins|{weekly} every seven days|All at once;Scout reports|Unlimited|The number in the bundle;How long it lasts|Until the end of the paid period|Stays in the account until you use it",
     passNote:
       "The pass gives more to those who play every week. If you play now and then, a single purchase is more predictable: you pay once and use it at your pace.",
 
     fitTitle: "Which bundle suits you",
-    fit: "Just trying it out: starter coins.|One season a week: chest of coins.|Several careers at once: vault of coins or season pass.|You enjoy finding young players: scouting bundle.|You want the squad to improve faster: training bundle.|You want the stadium to look like your club: stadium, theme or celebration bundles.",
+    fit: "Just trying it out: starter coins.|One season a week: chest of coins.|Several careers at once: vault of coins or season pass.|You enjoy finding young players: scouting bundle.|You want the squad to improve faster: training bundle.",
 
     itemsTitle: "What each item does",
     items:
-      "Scout report: shows the potential and personality of {n} players up to age 23.|Boosted training: {evolution}% more development and {recovery} recovery points in the week. Several add up, and they give more to young players with high potential.|Visual items: change pitch, crowd, themes and celebrations. They never change the team's strength or the result, not even online.",
+      "Scout report: shows the potential and personality of {n} players up to age 23.|Boosted training: {evolution}% more development and {recovery} recovery points in the week. Several add up, and they give more to young players with high potential.|Visual items: looks only. They never change the team's strength or the result, not even online.",
 
     stepsTitle: "How to buy",
     steps:
@@ -115,9 +123,10 @@ const messages: FeatureMessages<keyof typeof pt> = {
     openFailed: "No se pudo abrir el pago. Inténtalo de nuevo en un momento.",
 
     guide: "Cómo elegir",
-    allTitle: "Todos los paquetes y precios",
+    allTitle: "Qué trae cada paquete",
+    allColumns: "Paquete|Qué trae",
     freeTitle: "Puedes jugarlo todo sin pagar",
-    free: "Carrera, mercado, tácticas, partidos en 3D y juego online funcionan sin gastar nada. Los paquetes adelantan lo que también consigues jugando o cambian el aspecto del estadio. Un ojeador bien usado y unos salarios bajo control valen más que cualquier extra.",
+    free: "Carrera, mercado, tácticas, partidos en 3D y juego online funcionan sin gastar nada. Los paquetes adelantan lo que también consigues jugando. Un ojeador bien usado y unos salarios bajo control valen más que cualquier extra.",
 
     worthTitle: "Cuánto vale cada moneda",
     worth:
@@ -127,16 +136,19 @@ const messages: FeatureMessages<keyof typeof pt> = {
       "Cuanto mayor es el paquete, más monedas por tu dinero. El menor sirve para probar. El mayor compensa si juegas varias temporadas.",
 
     passTitle: "¿Pase o compra única?",
-    pass: "El pase cuesta {price} al mes y acredita {weekly} monedas cada siete días, cerca de {monthly} al mes. También libera informes de ojeador sin límite y todos los artículos visuales. Lo cancelas cuando quieras.",
+    pass: "El pase cuesta {price} al mes y acredita {weekly} monedas cada siete días, cerca de {monthly} al mes. También libera informes de ojeador sin límite. Lo cancelas cuando quieras.",
+    compareColumns: "Criterio|Pase|Compra única",
+    compare:
+      "Cobro|Cada mes, hasta que canceles|Una vez por compra;Monedas|{weekly} cada siete días|Todas de una vez;Informes de ojeador|Sin límite|La cantidad del paquete;Hasta cuándo vale|Hasta el final del período pagado|Queda en la cuenta hasta que lo uses",
     passNote:
       "El pase rinde más para quien juega cada semana. Si juegas de vez en cuando, la compra única es más previsible: pagas una vez y la usas a tu ritmo.",
 
     fitTitle: "Qué paquete va contigo",
-    fit: "Solo quieres probar: monedas iniciales.|Juegas una temporada por semana: cofre de monedas.|Mantienes varias carreras: caja fuerte de monedas o pase de temporada.|Te gusta descubrir jóvenes: paquete de ojeadores.|Quieres que la plantilla mejore más rápido: paquete de entrenamiento.|Quieres el estadio con la cara de tu club: paquetes de estadio, de temas o de celebraciones.",
+    fit: "Solo quieres probar: monedas iniciales.|Juegas una temporada por semana: cofre de monedas.|Mantienes varias carreras: caja fuerte de monedas o pase de temporada.|Te gusta descubrir jóvenes: paquete de ojeadores.|Quieres que la plantilla mejore más rápido: paquete de entrenamiento.",
 
     itemsTitle: "Qué hace cada artículo",
     items:
-      "Informe de ojeador: muestra el potencial y la personalidad de {n} jóvenes de hasta 23 años.|Entrenamiento potenciado: {evolution}% más de evolución y {recovery} puntos de recuperación en la semana. Varios se suman y rinden más en jóvenes con potencial alto.|Artículos visuales: cambian césped, afición, temas y celebraciones. No cambian la fuerza del equipo ni el resultado, tampoco en el juego online.",
+      "Informe de ojeador: muestra el potencial y la personalidad de {n} jóvenes de hasta 23 años.|Entrenamiento potenciado: {evolution}% más de evolución y {recovery} puntos de recuperación en la semana. Varios se suman y rinden más en jóvenes con potencial alto.|Artículos visuales: solo apariencia. No cambian la fuerza del equipo ni el resultado, tampoco en el juego online.",
 
     stepsTitle: "Cómo comprar",
     steps:
