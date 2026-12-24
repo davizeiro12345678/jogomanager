@@ -30,7 +30,7 @@ it("preserves skull scale and a clear eye line in both sculpted levels of detail
     const head = sculptedHead(p, look.seed, detail);
     head.computeBoundingBox();
     expect(head.boundingBox!.max.y - head.boundingBox!.min.y).toBeCloseTo(p.headH, 6);
-    for (const hairStyle of ["short", "buzz", "curly", "afro", "medium"] as const) {
+    for (const hairStyle of ["short", "curly", "afro", "medium"] as const) {
       const hair = sculptedHair(p, { ...look, hairStyle }, detail);
       const positions = hair.getAttribute("position");
       for (let index = 0; index < positions.count; index++) {

@@ -208,7 +208,7 @@ export const PlayerRig = memo(function PlayerRig({
   }, [skin, player.id, onPrepared]);
 
   // Keep the low batch visible until the new skeleton's programs are ready.
-  const archetypeKey = `${quality}:${hi ? 1 : 0}:${shadows ? 1 : 0}:${portrait ? 1 : 0}:${clothPhysics ? 1 : 0}:${look.gloves ? 1 : 0}:${look.beard !== "none" ? 1 : 0}:${look.hairStyle !== "bald" ? 1 : 0}:${look.captain ? 1 : 0}:${look.wristTape !== "none" ? 1 : 0}:${look.tattoo !== "none" ? 1 : 0}:${look.sleeves === "short" && look.undershirt ? 1 : 0}`;
+  const archetypeKey = `${quality}:${hi ? 1 : 0}:${shadows ? 1 : 0}:${portrait ? 1 : 0}:${clothPhysics ? 1 : 0}:${look.gloves ? 1 : 0}:${look.beard !== "none" ? 1 : 0}:${look.hairStyle !== "bald" && look.hairStyle !== "buzz" ? 1 : 0}:${look.captain ? 1 : 0}:${look.wristTape !== "none" ? 1 : 0}:${look.tattoo !== "none" ? 1 : 0}:${look.sleeves === "short" && look.undershirt ? 1 : 0}`;
   useLayoutEffect(() => {
     const object = root.current;
     if (prepareOnly || !skin || !object) return;

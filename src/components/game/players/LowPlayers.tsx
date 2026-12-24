@@ -39,8 +39,10 @@ import {
   lookWithPhysique,
   proportionsFor,
   type PlayerLook,
+  type Proportions,
 } from "@/game/player-model";
-import { LOW_HAIR_FAMILIES, lowHairFamily } from "@/game/player-lod-hair";
+import { LOW_HAIR_FAMILIES, lowHairFamily, type LowHairFamily } from "@/game/player-lod-hair";
+import { follicleTone, MACHINE_CUT } from "@/game/player-sculpt";
 import { createLowPlayerGeometries } from "@/game/player-lod-geometry";
 import { applyLowKitShader, lowKitPattern } from "@/game/player-lod-kit";
 import { LowShortsAnimator } from "@/game/player-lod-shorts";
@@ -420,7 +422,10 @@ export function LowPlayers({
       for (let side = 0; side < 2; side++) {
         const i = index * 2 + side;
         set("arms", i, armAlbedo(look, kit.base));
+      // A machine cut keeps the shadow of its follicles, not a polished dome.
+      const cut = MACHINE_CUT[look.hairStyle];
         set("forearms", i, armAlbedo(look, kit.base));
+      if (cut) refs.current.cropped?.setColorAt(index, follicleTone(look, cut));
         set("hands", i, look.gloves ? look.gloveColor : skinColor);
         set("sleeves", i, clothAlbedo(kit.pattern === "sleeves" ? kit.detail : kit.base));
         set("thighs", i, skinColor);
@@ -529,6 +534,8 @@ export function LowPlayers({
     const keyLen = Math.hypot(keyX, keyZ) || 1;
     const shadowStretch =
       1 + Math.min(2.4, keyLen / Math.max(12, Math.abs(lightPosition?.[1] ?? 65))) * 0.7;
+    const crown = (family: LowHairFamily, i: number, p: Proportions, height: number) =>
+      draw(family, i, tmp.head, 0, 0, 0, p.headW * 2, p.headR * 2 * height, p.headD * 2);
     const shadowYaw = Math.atan2(keyX, keyZ);
     const shadowOffsetX = (-keyX / keyLen) * (0.14 + (shadowStretch - 1) * 0.18);
     const shadowOffsetZ = (-keyZ / keyLen) * (0.14 + (shadowStretch - 1) * 0.18);
@@ -902,20 +909,11 @@ export function LowPlayers({
       draw("neck", index, neck, 0, p.neckLen * 0.5, 0, p.neckR * 2, p.neckLen * 1.15, p.neckR * 2);
       joint(head, neck, 0, p.neckLen + p.headR * 0.66, 0);
       draw("head", index, head, 0, 0, 0, p.headW * 2, p.headR * 2, p.headD * 2);
-      const hairHeight = look.hairStyle === "afro" ? 1.13 : look.hairStyle === "buzz" ? 0.96 : 1;
-      if (look.hairStyle !== "bald") {
-        draw(
-          lowHairFamily(look.hairStyle),
-          index,
-          head,
-          0,
-          0,
-          0,
-          p.headW * 2,
-          p.headR * 2 * hairHeight * look.hairVolume,
-          p.headD * 2,
-        );
-      }
+      const family = lowHairFamily(look.hairStyle);
+      // The shell must clear the crown: any lower and the skull shows through.
+      if (look.hairStyle in MACHINE_CUT) crown("cropped", index, p, 0.985);
+      if (family === "crest" || !(look.hairStyle in MACHINE_CUT))
+        crown(family, index, p, (look.hairStyle === "afro" ? 1.13 : 1) * look.hairVolume);
       for (const side of SIDES) {
         const i = index * 2 + (side === 1 ? 0 : 1);
         const left = side === 1;

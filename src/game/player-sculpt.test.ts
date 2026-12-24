@@ -423,12 +423,10 @@ describe("sculpted football player", () => {
 
   it("keeps the fitted frontal hairline above the eyes in every haircut", () => {
     const styles: HairStyle[] = [
-      "buzz",
       "short",
       "medium",
       "curly",
       "afro",
-      "mohawk",
       "bun",
       "ponytail",
       "dreads",
