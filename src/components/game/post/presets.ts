@@ -23,10 +23,12 @@ export type PostPreset = {
   dof: number; // 0 = sem foco seletivo
 };
 
+// Thresholds are scene light before the film curve: a white shirt in full sun
+// reaches about 1.6, so only lamps and wet glints may glow.
 const BASE: Record<PostMoment, PostPreset> = {
   match: {
     bloom: 0.16,
-    bloomThreshold: 1.02,
+    bloomThreshold: 2,
     saturation: 0.055,
     hue: 0,
     brightness: 0.008,
@@ -38,7 +40,7 @@ const BASE: Record<PostMoment, PostPreset> = {
   },
   replay: {
     bloom: 0.26,
-    bloomThreshold: 0.99,
+    bloomThreshold: 1.9,
     saturation: 0.14,
     hue: 0.002,
     brightness: -0.012,
@@ -50,7 +52,7 @@ const BASE: Record<PostMoment, PostPreset> = {
   },
   drama: {
     bloom: 0.34,
-    bloomThreshold: 0.96,
+    bloomThreshold: 1.8,
     saturation: 0.18,
     hue: 0.008,
     brightness: -0.018,
@@ -70,14 +72,14 @@ const TIME_TINT: Record<PostTime, Partial<PostPreset>> = {
     hue: 0.014,
     contrast: 0.048,
     bloom: 0.06,
-    bloomThreshold: 0.97,
+    bloomThreshold: 1.9,
   },
   noite: {
     saturation: 0.01,
     brightness: -0.018,
     contrast: 0.096,
     bloom: 0.115,
-    bloomThreshold: 1.0,
+    bloomThreshold: 1.6,
   },
 };
 
