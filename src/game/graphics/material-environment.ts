@@ -17,16 +17,13 @@ Material.prototype.onBeforeRender = function (
   if (scenes.has(scene)) scene.environmentIntensity = this.envMapIntensity ?? 1;
 };
 
-/** What the pitch, stands and kits ask for on average. */
-const TYPICAL_REFLECTION = 0.45;
+/** What the pitch, stands and kits ask for on average. WebGPU never calls the
+ * material hook, so the environment itself carries this value for it. */
+export const TYPICAL_REFLECTION = 0.45;
 
-/**
- * Only the match scene opts in; other canvases keep the look they were tuned
- * for. WebGPU never calls the material hook, so it stays at the typical value.
- */
+/** Only the match scene opts in; other canvases keep the look they were tuned for. */
 export function honourMaterialEnvironment(scene: Scene): () => void {
   scenes.add(scene);
-  scene.environmentIntensity = TYPICAL_REFLECTION;
   return () => {
     scenes.delete(scene);
     scene.environmentIntensity = 1;

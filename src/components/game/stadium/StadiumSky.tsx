@@ -3,10 +3,19 @@ import * as THREE from "three";
 import { retainSkyTexture, skyTexture } from "@/components/game/stadium/textures/sky";
 import { type TimeOfDay, type Weather } from "@/game/matchday";
 
-export function SkyDome({ time, weather }: { time: TimeOfDay; weather: Weather }) {
+export function SkyDome({
+  time,
+  weather,
+  fine,
+}: {
+  time: TimeOfDay;
+  weather: Weather;
+  /** Sharper clouds for a machine that can afford the longer bake. */
+  fine: boolean;
+}) {
   // Bake weather into the same sky draw on WebGL2 and native WebGPU.
   const overcast = weather === "chuva" || weather === "neve";
-  const tex = useMemo(() => skyTexture(time, overcast), [time, overcast]);
+  const tex = useMemo(() => skyTexture(time, overcast, fine), [time, overcast, fine]);
   useEffect(() => retainSkyTexture(tex), [tex]);
   if (!tex) return null;
   return (

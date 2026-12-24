@@ -26,7 +26,6 @@ describe("material reflection strength", () => {
     const other = new Scene();
     const match = new Scene();
     const release = honourMaterialEnvironment(match);
-    expect(match.environmentIntensity).toBeLessThan(1);
     const hair = new MeshStandardMaterial({ envMapIntensity: 0.18 });
     draw(hair, other);
     expect(other.environmentIntensity).toBe(1);

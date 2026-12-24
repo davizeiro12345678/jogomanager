@@ -14,7 +14,7 @@ describe("broadcast pitch direction and framing", () => {
       ...day,
       sideX: -1,
       sideZ: -1,
-      strength: 0.52,
+      strength: 1,
     });
   });
 

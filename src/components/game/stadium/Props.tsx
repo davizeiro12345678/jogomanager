@@ -467,7 +467,7 @@ function RoofCanopy({ rings, color }: { rings: number; color: string }) {
 
   return (
     <group position={[0, slab.y, -slab.z]}>
-      <mesh material={metal} castShadow>
+      <mesh material={metal}>
         <boxGeometry args={[length, slab.height, slab.depth]} />
       </mesh>
       <mesh position={[0, strip.y - slab.y, slab.z - strip.z]}>
