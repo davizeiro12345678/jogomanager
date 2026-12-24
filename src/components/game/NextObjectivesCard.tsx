@@ -1,9 +1,13 @@
 import { Link } from "@tanstack/react-router";
-import { ArrowRight, Flag, Hourglass, Target, Trophy, TriangleAlert } from "lucide-react";
+import { ArrowRight, Flag, Hourglass, Target, TriangleAlert, Trophy } from "lucide-react";
 import { useEffect, useState } from "react";
-import type { CareerState } from "@/game/types";
+
 import { Progress } from "@/components/ui/progress";
-import { nextObjectives, returnReminder, type NextObjective } from "@/game/next-objectives";
+import { hoursAway, type NextObjective, nextObjectives } from "@/game/next-objectives";
+import type { CareerState } from "@/game/types";
+import { featureMessageLanguage, fillMessage } from "@/i18n/feature-messages";
+import { MILESTONE_ORDER, objectivesMessages } from "@/i18n/objectives-messages";
+import { useT } from "@/i18n/provider";
 
 const ICONS: Record<NextObjective["id"], typeof Target> = {
   pressure: TriangleAlert,
@@ -19,11 +23,13 @@ const previousVisit = new Map<string, number | null>();
 
 /** Next clear goals for the season plus a welcome-back reminder after a break. */
 export function NextObjectivesCard({ career }: { career: CareerState }) {
+  const { lang } = useT();
+  const words = objectivesMessages(lang);
   // The next match already leads the page; the goals here are the longer ones.
   const objectives = nextObjectives(career, 4)
     .filter((objective) => objective.id !== "match")
     .slice(0, 3);
-  const [reminder, setReminder] = useState<string | null>(null);
+  const [returning, setReturning] = useState(false);
 
   useEffect(() => {
     // Read storage after hydration so server and client markup match.
@@ -33,45 +39,67 @@ export function NextObjectivesCard({ career }: { career: CareerState }) {
         previousVisit.set(career.clubId, raw ? Number(raw) : null);
       }
       const last = previousVisit.get(career.clubId) ?? null;
-      setReminder(returnReminder(last, career, Date.now())?.message ?? null);
+      setReturning(hoursAway(last, Date.now()) !== null);
       localStorage.setItem(visitKey(career), String(Date.now()));
     } catch {
-      setReminder(null);
+      setReturning(false);
     }
     // Only on entering the screen for this club, not on every save update.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [career.clubId]);
 
-  if (objectives.length === 0) return null;
+  const goals = objectives.map((objective) => {
+    const { text, values, milestone } = objective;
+    const title =
+      text === "milestone"
+        ? words.milestones.split("|")[MILESTONE_ORDER.indexOf(milestone ?? "")]!
+        : words[text];
+    return {
+      ...objective,
+      title: fillMessage(title, values),
+      hint: fillMessage(words[`${text}Hint`], values),
+      go: text === "keep" || text === "reach" ? words.tableGo : words[`${text}Go`],
+    };
+  });
+  if (!goals.length) return null;
   return (
-    <section aria-labelledby="next-objectives-title" className="file-goals">
-      <h2 id="next-objectives-title">Próximos objetivos</h2>
-      {reminder ? (
+    <section
+      aria-labelledby="next-objectives-title"
+      className="file-goals"
+      lang={featureMessageLanguage(lang)}
+      dir="ltr"
+    >
+      <h2 id="next-objectives-title">{words.title}</h2>
+      {returning ? (
         <p role="status" className="file-return">
           <Hourglass size={16} className="mt-1 shrink-0 text-primary" aria-hidden="true" />
           <span>
-            {reminder} Seu próximo objetivo: <strong>{objectives[0]!.title}</strong>.
+            {fillMessage(words.away, {
+              round: career.round,
+              season: career.season,
+              goal: goals[0]!.title,
+            })}
           </span>
         </p>
       ) : null}
       <ol>
-        {objectives.map((objective) => {
-          const Icon = ICONS[objective.id];
+        {goals.map(({ id, title, hint, go, progress, to }) => {
+          const Icon = ICONS[id];
           return (
-            <li key={objective.id}>
+            <li key={id}>
               <p className="file-goal-title flex items-center gap-2">
                 <Icon size={16} className="shrink-0 text-muted-foreground" aria-hidden="true" />
-                {objective.title}
+                {title}
               </p>
-              <p className="text-muted-foreground">{objective.detail}</p>
-              {objective.progress !== null ? (
+              <p className="text-muted-foreground">{hint}</p>
+              {progress === null ? null : (
                 <Progress
-                  value={Math.round(objective.progress * 100)}
-                  aria-label={`Progresso: ${objective.title}`}
+                  value={Math.round(progress * 100)}
+                  aria-label={fillMessage(words.progress, { goal: title })}
                 />
-              ) : null}
-              <Link to={objective.to} className="file-card-link justify-self-start">
-                {objective.cta} <ArrowRight size={16} aria-hidden="true" />
+              )}
+              <Link to={to} className="file-card-link justify-self-start">
+                {go} <ArrowRight size={16} aria-hidden="true" />
               </Link>
             </li>
           );

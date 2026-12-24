@@ -34,7 +34,7 @@ describe("clubs displayed in quick selection", () => {
     try {
       expect(safeClub(club.id)).toBe(club);
       const crest = renderToStaticMarkup(createElement(Crest, { club: safeClub(club.id) }));
-      expect(crest).toContain('aria-label="Escudo do Meu Clube Particular"');
+      expect(crest).toContain('aria-label="Meu Clube Particular"');
       expect(crest).toContain('stop-color="#102030"');
       club.name = "Meu Clube Renomeado";
       club.primary = "#abcdef";
@@ -59,7 +59,7 @@ describe("clubs displayed in quick selection", () => {
       strength: 68,
     });
     const crest = renderToStaticMarkup(createElement(Crest, { club }));
-    expect(crest).toContain('aria-label="Escudo do Clube convidado"');
+    expect(crest).toContain('aria-label="Clube convidado"');
     expect(crest).toContain('stop-color="#c9d2dc"');
   });
 });

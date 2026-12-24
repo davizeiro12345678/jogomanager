@@ -68,7 +68,7 @@
 .career-shell :focus-visible,
 .career-menu-sheet :focus-visible,
 .career-command-dialog :focus-visible {
-  outline: 3px solid var(--career-readable-accent, #c8f5e0);
+  outline: 3px solid var(--career-readable-accent, var(--primary));
   outline-offset: 3px;
 }
 .career-command-dialog {
@@ -171,7 +171,7 @@
     padding-inline: var(--space-3);
   }
   .career-content h1 {
-    font-size: clamp(1.5rem, 6vw, 2.125rem);
+    font-size: var(--text-2xl);
     line-height: 1.25;
     letter-spacing: 0.03em;
     overflow-wrap: break-word;
@@ -285,8 +285,8 @@
   font-size: var(--text-base);
 }
 html[data-contrast="high"] .career-shell {
-  --background: #080f17;
-  --card: #101c28;
+  --background: #000000;
+  --card: #000000;
   --foreground: #fff;
   --card-foreground: #fff;
   --muted-foreground: var(--foreground);

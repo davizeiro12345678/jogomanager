@@ -12,26 +12,13 @@
     --career-z-overlay: 70;
     --career-nav-height: 4.125rem;
     --career-content-bottom-space: 4rem;
-    --career-focus: #a5e8ff;
-    --career-panel: color-mix(in oklab, var(--card) 94%, var(--foreground));
+    --career-focus: var(--info);
   }
 }
 
 .career-shell {
-  --background: #0c151f;
-  --foreground: #edf3f8;
-  --card: #14212e;
-  --card-foreground: #edf3f8;
-  --secondary: #1e2e3f;
-  --secondary-foreground: #edf3f8;
-  --muted: #1a2938;
-  --muted-foreground: #a5b6c7;
-  --border: #2c3e50;
-  --input: #3b5066;
-  --career-surface: var(--card);
-  --career-line: #2c3e50;
+  --career-line: var(--border);
   --career-accent-soft: color-mix(in oklab, var(--primary) 12%, var(--card));
-  --career-radius: 18px;
   --career-content-bottom-space: max(
     4rem,
     calc(var(--career-footer-height, 0rem) + 3rem + env(safe-area-inset-bottom))
@@ -141,11 +128,6 @@ summary.career-nav-heading {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  transition:
-    background 150ms ease,
-    border-color 150ms ease,
-    transform 150ms ease,
-    box-shadow 150ms ease;
 }
 .career-primary-button {
   background: var(--primary);
@@ -233,11 +215,6 @@ summary.career-nav-heading {
 }
 .career-bottom-nav {
   display: none;
-}
-.trainer-live-dot {
-  border-radius: 50%;
-  background: var(--primary);
-  flex-shrink: 0;
 }
 
 @media (max-width: 1179px) {

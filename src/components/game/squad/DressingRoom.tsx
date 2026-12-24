@@ -5,16 +5,13 @@ import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { worldFor } from "@/game/career-world";
 import type { CareerState } from "@/game/types";
-import {
-  applyTalk,
-  detectUnhappy,
-  REASON_LABEL,
-  TALK_LABEL,
-  talkTo,
-  type TalkAction,
-} from "@/game/unhappy";
+import { applyTalk, detectUnhappy, talkTo, type TalkAction } from "@/game/unhappy";
 import { fillMessage } from "@/i18n/feature-messages";
+import { useT } from "@/i18n/provider";
 import type { SquadMessages } from "@/i18n/squad-messages";
+import { complaint, talkAnswer, talkMessages } from "@/i18n/talk-messages";
+
+const TALKS: readonly TalkAction[] = ["elogiar", "prometer", "multar", "liberar"];
 
 /**
  * Vestiário: os insatisfeitos, o motivo e a conversa. Cada ação tem resultado
@@ -34,6 +31,7 @@ export function DressingRoom({
   locked: boolean;
   words: SquadMessages;
 }) {
+  const talks = talkMessages(useT().lang);
   const [result, setResult] = useState<{ pid: string; message: string; ok: boolean } | null>(null);
   const [expanded, setExpanded] = useState(false);
   const grievances = detectUnhappy(career);
@@ -50,7 +48,8 @@ export function DressingRoom({
     if (world.relationships[pid]?.lastTalk === talkStamp) return;
     const res = talkTo(career, p, g, action);
     if (!update(applyTalk(career, pid, action, res))) return;
-    setResult({ pid, message: res.message, ok: res.ok });
+    const message = fillMessage(talkAnswer(action, res.ok, talks), { name: p.name });
+    setResult({ pid, message, ok: res.ok });
   }
 
   return (
@@ -78,6 +77,7 @@ export function DressingRoom({
             if (!p) return null;
             const bond = world.relationships[g.pid];
             const alreadyTalked = bond?.lastTalk === talkStamp;
+            const [reason, why] = complaint(g.reason, talks);
             return (
               <li key={g.pid}>
                 <p>
@@ -86,10 +86,10 @@ export function DressingRoom({
                     {p.pos} · {Math.round(p.ovr)}
                   </span>{" "}
                   <span className={`file-tag ${g.level === 3 ? "tone-bad" : "tone-warn"}`}>
-                    {REASON_LABEL[g.reason]}
+                    {reason}
                   </span>
                 </p>
-                <p>{g.detail}</p>
+                <p>{why}</p>
                 <p className="text-muted-foreground">
                   {fillMessage(words.bond, {
                     morale: Math.round(p.morale),
@@ -102,16 +102,15 @@ export function DressingRoom({
                   <Alert variant={result.ok ? "success" : "warning"}>{result.message}</Alert>
                 ) : null}
                 <div className="flex flex-wrap gap-2">
-                  {(Object.keys(TALK_LABEL) as TalkAction[]).map((a) => (
+                  {TALKS.map((a) => (
                     <Button
                       key={a}
                       type="button"
-                      size="sm"
                       variant="secondary"
                       disabled={alreadyTalked || locked}
                       onClick={() => talk(g.pid, a)}
                     >
-                      {TALK_LABEL[a]}
+                      {talks[a]}
                     </Button>
                   ))}
                 </div>

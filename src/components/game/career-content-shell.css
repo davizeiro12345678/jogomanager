@@ -4,7 +4,7 @@
   background-image: none;
   border-color: var(--career-line);
   border-radius: var(--radius-xl);
-  box-shadow: 0 5px 20px #00000014;
+  box-shadow: none;
   backdrop-filter: none;
 }
 .career-content .surface-card::before,
@@ -29,7 +29,7 @@
   text-transform: none;
 }
 .career-content .stat-cell dd:first-of-type {
-  font-size: clamp(1.5rem, 2.2vw, 2rem);
+  font-size: var(--text-2xl);
   letter-spacing: -0.03em;
 }
 .career-content .stat-cell dd + dd {
@@ -47,7 +47,7 @@
   background-image: none;
   border: 1px solid var(--career-line);
   border-radius: var(--radius-xl);
-  box-shadow: 0 5px 20px #00000014;
+  box-shadow: none;
   backdrop-filter: none;
 }
 .career-content .hud-card::before,
@@ -62,7 +62,7 @@
 .career-content .hud-card > header {
   min-height: 54px;
   gap: var(--space-3);
-  border-bottom: 1px solid #ffffff0c;
+  border-bottom: 1px solid var(--border);
   padding-block: var(--space-4);
 }
 .career-content .hud-label {
@@ -81,22 +81,9 @@
   border-bottom: 1px solid var(--career-line);
   gap: var(--space-4);
 }
-/* Labels, numbers and hints share their baselines even when only one stat has
- * a hint. The old centred flex row lifted that column above its neighbours. */
-.screen-stats {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: auto;
-  align-items: start;
-  gap: var(--space-3) var(--space-6);
-}
-.screen-stats > div + div {
-  padding-inline-start: var(--space-6);
-  border-inline-start: 1px solid var(--career-line);
-}
 .career-content .screen-heading h1 {
   text-transform: none;
-  font-size: clamp(1.625rem, 2.5vw, 2.25rem);
+  font-size: var(--text-3xl);
   font-weight: 750;
   letter-spacing: -0.035em;
   line-height: 1.15;
@@ -114,7 +101,7 @@
   border-color: var(--input);
   border-radius: var(--radius-lg);
   background-color: var(--card);
-  color: #e3edf6;
+  color: var(--foreground);
 }
 .career-content input::placeholder,
 .career-content textarea::placeholder {
@@ -157,7 +144,7 @@
   font-size: var(--text-sm);
 }
 .career-content table tbody tr:hover {
-  background: #ffffff04;
+  background: color-mix(in oklab, var(--foreground) 2%, transparent);
 }
 .career-content table tbody tr:last-child td {
   border-bottom: 0;
@@ -214,7 +201,7 @@
     display: none;
   }
   .career-content {
-    padding: var(--space-6) var(--space-6) 112px;
+    padding: var(--space-6) var(--space-6) calc(var(--space-16) + var(--space-12));
   }
   .career-save-note {
     padding-inline: var(--space-6);
@@ -233,7 +220,7 @@
     border: 1px solid var(--career-line);
     border-radius: var(--radius-2xl);
     background: color-mix(in srgb, var(--card) 94%, transparent);
-    box-shadow: 0 10px 32px #0006;
+    box-shadow: 0 10px 32px rgb(0 0 0 / 40%);
     backdrop-filter: blur(8px);
   }
   .career-bottom-nav :where(a, button) {
@@ -276,7 +263,7 @@
     font-size: var(--text-sm);
   }
   .career-content {
-    padding: var(--space-6) var(--space-4) 112px;
+    padding: var(--space-6) var(--space-4) calc(var(--space-16) + var(--space-12));
   }
   .career-save-note {
     padding-inline: var(--space-4);
@@ -292,29 +279,6 @@
   }
   .career-shell[data-density="compact"] .career-content table td {
     padding-block: var(--space-3);
-  }
-}
-@media (max-width: 767px) {
-  .screen-stats {
-    grid-auto-flow: row;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    align-items: stretch;
-    /* The gap is the ruled line between the figures. */
-    gap: 1px;
-    width: 100%;
-    overflow: hidden;
-    border: 1px solid var(--career-line);
-    border-radius: var(--radius-lg);
-    background: var(--career-line);
-  }
-  .screen-stats > div,
-  .screen-stats > div + div {
-    padding: var(--space-3) var(--space-3);
-    border: 0;
-    background: var(--card);
-  }
-  .screen-stats > :last-child:nth-child(odd) {
-    grid-column: 1 / -1;
   }
 }
 @media (max-width: 479px) {
