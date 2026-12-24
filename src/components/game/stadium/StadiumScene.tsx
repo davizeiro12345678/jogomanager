@@ -394,6 +394,9 @@ export function StadiumScene({
           replay={replay}
           budget={budget}
           lightPosition={lighting.keyPosition}
+          time={time}
+          weather={look.weather}
+          standRings={rings}
           webgl2={backend === "webgl2"}
         />
       </MatchSurfaceProvider>
