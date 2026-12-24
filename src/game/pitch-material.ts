@@ -135,7 +135,7 @@ export function createPitchSurfaceMaterial(options: PitchSurfaceOptions) {
   const uniforms = pitchUniforms(options, wet, material.color);
   material.userData["pitchUniforms"] = uniforms;
   material.customProgramCacheKey = () =>
-    `match-pitch-layers-v24:${Boolean(options.snow)}:${options.mergeLayers !== false}:${Boolean(wear)}:${Boolean(markings)}:${Boolean(options.microRoughness)}:${Boolean(broadcast)}:${Boolean(broadcast?.lines)}`;
+    `match-pitch-layers-v25:${Boolean(options.snow)}:${options.mergeLayers !== false}:${Boolean(wear)}:${Boolean(markings)}:${Boolean(options.microRoughness)}:${Boolean(broadcast)}:${Boolean(broadcast?.lines)}`;
   if (options.mergeLayers === false) return material;
   if (broadcast)
     material.onBeforeCompile = (shader) => {

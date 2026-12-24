@@ -132,12 +132,13 @@ vec3 turfColour(vec2 xz, vec2 footprint, float ragged) {
   // The eighth mip keeps the club's authored green and drops its painted bands.
   vec3 sward = textureLod(turfAlbedo, vec2(0.5 + xz.x / (pitchHalf.x * 2.0),
     0.5 - xz.y / (pitchHalf.y * 2.0)), 7.0).rgb * turfTint;
-  // Three scales of growth and moisture, turned against each other so that no
-  // lattice shows. The smallest fades before a pixel could skip over it.
+  // Two scales of growth, turned against each other so that no lattice shows.
+  // The smaller one fades before a pixel could skip over it.
   turfPatch = turfNoise(xz * 0.13 + 7.3);
   turfFleck = turfNoise(mat2(0.8, 0.6, -0.6, 0.8) * xz * 1.3)
     * (1.0 - smoothstep(0.15, 0.6, max(footprint.x, footprint.y)));
-  float damp = turfPatch * 0.5 + turfNoise(mat2(0.6, -0.8, 0.8, 0.6) * xz * 0.041) * 0.5;
+  // Moisture swells over some sixty metres: too slow for its sines to alias.
+  float damp = turfPatch * 0.5 + sin(xz.x * 0.093 + xz.y * 0.041 + 1.7) * sin(xz.y * 0.117 - xz.x * 0.033) * 0.4;
   turfLay = turfMowing(xz, footprint, ragged + turfPatch * 0.09 + turfFleck * 0.07);
   vec2 q = abs(xz);
   vec2 field = pitchHalf - 5.0;
@@ -180,13 +181,12 @@ vec3 turfColour(vec2 xz, vec2 footprint, float ragged) {
 float turfSnow(vec2 xz, float edge, float tips, float soft) {
   // Boots break the snow into short marks along the run of play. The middle of
   // the pitch is trodden thin; the corners stay white.
-  float bend = turfNoise(xz * 0.23 + 3.7);
-  float runs = max(turfNoise(vec2(xz.x * 0.17 + bend * 0.3, xz.y * 1.55 + bend) + 11.0),
+  float runs = max(turfNoise(vec2(xz.x * 0.17 + turfPatch * 0.3, xz.y * 1.55 + turfPatch) + 11.0),
     turfNoise(vec2(xz.x * 0.26 - xz.y * 0.17, xz.y * 1.20 + xz.x * 0.21) + 31.0));
   float play = 1.0 - smoothstep(0.1, 1.05, length(xz / pitchHalf * vec2(0.8, 1.0)));
   // The ground staff sweep a strip along every line.
   float swept = 1.0 - smoothstep(0.14, 0.37 + soft, edge + turfFleck * 0.09);
-  float depth = 0.40 + turfPatch * 0.20 + turfNoise(xz * 0.52 + 5.1) * 0.20 + turfFleck * 0.20
+  float depth = 0.40 + turfPatch * 0.32 + turfFleck * 0.22
     - turfTraffic * 0.7 - play * 0.24 - smoothstep(0.15, 0.7, runs) * (0.16 + 0.4 * play) - swept;
   // Trodden marks keep a frosted veil: bare green stripes would compete with
   // the players. Only the swept strips are clean, for the orange paint.
@@ -211,7 +211,8 @@ vec3 turfLamps(vec2 xz, vec3 n, float still) {
     float nh = max(dot(n, h), 0.0);
     float d = nh * nh * (a2 - 1.0) + 1.0;
     float masked = nl * sqrt(nv * nv * (1.0 - a2) + a2) + nv * sqrt(nl * nl * (1.0 - a2) + a2);
-    float mirror = 0.02 + 0.98 * pow(clamp(1.0 - dot(v, h), 0.0, 1.0), 5.0);
+    float slant = clamp(1.0 - dot(v, h), 0.0, 1.0), slant2 = slant * slant;
+    float mirror = 0.02 + 0.98 * slant2 * slant2 * slant;
     glare += a2 / (d * d) * nl * mirror / max(masked, 0.001) * 5000.0 / (reach + 1000.0);
   }
   return vec3(0.88, 0.95, 1.0) * min(glare * 0.08, 1.5) * smoothstep(0.32, 0.82, pitchWet) * pitchFloodlight;

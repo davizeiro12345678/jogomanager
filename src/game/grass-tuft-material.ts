@@ -41,7 +41,7 @@ export function createSwardMaterial(pitch: PitchUniforms, snow = false) {
     envMapIntensity: turfOptics(wet).environment,
     side: THREE.DoubleSide,
   });
-  material.customProgramCacheKey = () => `match-sward-v6:${snow}`;
+  material.customProgramCacheKey = () => `match-sward-v7:${snow}`;
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, pitch, uniforms);
     shader.vertexShader = shader.vertexShader
