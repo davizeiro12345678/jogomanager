@@ -13,16 +13,23 @@ const LIBRARIES = [
   "node_modules/n8ao/dist/N8AO.js",
   "node_modules/postprocessing/build/index.js",
 ].map((file) => path.resolve(file));
+const DREI_ROOT = path.resolve("node_modules/@react-three/drei");
+const DREI = readdirSync(DREI_ROOT, { recursive: true, encoding: "utf8" })
+  .filter((file) => /(?<!\.cjs)\.js$/.test(file) && !/node_modules/.test(file))
+  .map((file) => path.join(DREI_ROOT, file));
 const PROJECT = readdirSync("src", { recursive: true, encoding: "utf8" })
   .filter((file) => /\.tsx?$/.test(file) && !/\.test\./.test(file))
   .map((file) => path.resolve("src", file));
 const read = (file: string) => readFileSync(file, "utf8").replace(/\r\n/g, "\n");
 /** Every shader file outside the engine, before and after. Parsed once. */
-const COMPACTED = [...PROJECT, ...LIBRARIES].flatMap((file) => {
+const COMPACTED = [...PROJECT, ...LIBRARIES, ...DREI].flatMap((file) => {
   const before = read(file);
   const after = compactProjectShader(before, file);
   return after === null ? [] : [{ file, before, after }];
 });
+
+const ENGINE = readFileSync(THREE_BUILD, "utf8");
+const COMPACTED_ENGINE = compactThreeShader(ENGINE, THREE_BUILD)!;
 
 /** Reads shader text the way a GLSL compiler does, independently of the
  * compactor: comments are spaces, directives are whole lines. */
@@ -72,8 +79,8 @@ function expectSameShaders(before: string, after: string, file: string) {
 }
 
 it("compacts the engine chunks without changing one token, line or the licence", () => {
-  const source = readFileSync(THREE_BUILD, "utf8");
-  const result = compactThreeShader(source, THREE_BUILD)!;
+  const source = ENGINE;
+  const result = COMPACTED_ENGINE;
   expect(source.length - result.length).toBeGreaterThan(18_000);
   expect(result.split("*/")[0]).toBe(source.split("*/")[0]);
   expectSameShaders(source, result, THREE_BUILD);
@@ -100,25 +107,53 @@ it("compacts project and postprocessing shaders without changing one token or li
 });
 
 it("keeps every piece of shader text that some module looks up", () => {
-  const engine = readFileSync(THREE_BUILD, "utf8");
-  const compacted = [
-    ...COMPACTED,
-    { before: engine, after: compactThreeShader(engine, THREE_BUILD)! },
-  ];
-  const lookups = new Set<string>();
-  for (const file of [...PROJECT, ...LIBRARIES])
-    for (const call of read(file).matchAll(
-      /\.(?:replace|replaceAll|includes|indexOf|split)\(\s*("(?:[^"\\\n]|\\.)*")/g,
-    ))
-      lookups.add(JSON.parse(call[1]!) as string);
-  expect(lookups).toContain("vLowKit = lowKit;");
+  const engine = { file: THREE_BUILD, before: ENGINE, after: COMPACTED_ENGINE };
+  const compacted = [engine, ...COMPACTED];
+  // drei patches the engine's materials; text inside its own files is kept there.
+  const lookups = new Map<string, typeof compacted>();
+  for (const file of [...PROJECT, ...LIBRARIES, ...DREI]) {
+    const source = read(file);
+    if (!/[sS]hader/.test(source)) continue;
+    const kind = /\.js$/.test(file) ? ts.ScriptKind.JS : ts.ScriptKind.TSX;
+    const tree = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, false, kind);
+    const visit = (node: ts.Node) => {
+      if (
+        ts.isCallExpression(node) &&
+        ts.isPropertyAccessExpression(node.expression) &&
+        /^(?:replace|replaceAll|includes|indexOf|split)$/.test(node.expression.name.text) &&
+        node.arguments[0] &&
+        ts.isStringLiteralLike(node.arguments[0])
+      )
+        if (!DREI.includes(file)) lookups.set(node.arguments[0].text, compacted);
+        else if (!lookups.has(node.arguments[0].text))
+          lookups.set(node.arguments[0].text, [engine]);
+      ts.forEachChild(node, visit);
+    };
+    visit(tree);
+  }
+  expect(lookups.has("vec4( vec3( 1.0 - fragCoordZ ), opacity );")).toBe(true);
+  expect(lookups.has("vLowKit = lowKit;")).toBe(true);
   const count = (code: string, text: string) => code.split(text).length;
-  for (const text of lookups) {
+  for (const [text, targets] of lookups) {
     // Plain words and separators are not shader statements.
     if (!/\w.*[;=(){}]/.test(text) || tightenGlsl([text])[0] === text) continue;
-    for (const { before, after } of compacted)
+    for (const { before, after } of targets)
       expect(count(after, text), text).toBe(count(before, text));
   }
+});
+
+it("still lets the contact shadow of a portrait take its tint", () => {
+  const depth = shaderLiterals(COMPACTED_ENGINE, THREE_BUILD).filter(
+    ({ text }) => text.includes("fragCoordZ") && /void main\s*\(\)/.test(text),
+  );
+  // The hook drei installs on its depth material, read from the installed copy.
+  const hook = readFileSync(path.join(DREI_ROOT, "core/ContactShadows.js"), "utf8");
+  const [entry, tint] = [...hook.matchAll(/fragmentShader\.replace\((`|')([^`']+)\1/g)].map(
+    (call) => call[2]!,
+  );
+  const target = depth.filter(({ text }) => text.includes(tint!));
+  expect(target).toHaveLength(1);
+  expect(target[0]!.text).toContain(entry);
 });
 
 it("joins characters only when they stay separate tokens", () => {
