@@ -1,27 +1,23 @@
-import { Link } from "@tanstack/react-router";
-
+import { getRouteApi } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
+import { type FormEvent, useCallback, useEffect, useState } from "react";
 
-import { CheckCircle2, Loader2, Mail, RefreshCw, XCircle } from "lucide-react";
-
-import { useCallback, useEffect, useState } from "react";
-
+import { CheckoutNotice } from "@/components/store/CheckoutNotice";
 import { Button } from "@/components/ui/button";
-
+import { Field } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { fillMessage } from "@/i18n/feature-messages";
+import { paymentAnswer, paymentMessages } from "@/i18n/payment-messages";
+import { useT } from "@/i18n/provider";
+import { supabase } from "@/integrations/supabase/client";
 import { getGuestCheckoutStatus } from "@/lib/guest-checkout.functions";
 
-import { supabase } from "@/integrations/supabase/client";
-import { getRouteApi } from "@tanstack/react-router";
 const Route = getRouteApi("/checkout/guest");
 
 const MAGIC_LINK_RESEND_COOLDOWN_SECONDS = 60;
 
 function guestCheckoutStorageKey(intent: string, suffix: "email" | "magic-link-cooldown") {
   return "pfm3d.guest-checkout." + intent + "." + suffix;
-}
-
-function formatResendCooldown(seconds: number) {
-  return seconds + " " + (seconds === 1 ? "segundo" : "segundos");
 }
 
 function futureTimestamp(value: string | null): number | null {
@@ -54,6 +50,7 @@ function removeSessionStorage(key: string): void {
 }
 
 export function GuestCheckoutReturn() {
+  const words = paymentMessages(useT().lang);
   const { intent, session_id: sessionId } = Route.useSearch();
   const getStatus = useServerFn(getGuestCheckoutStatus);
   const [status, setStatus] = useState<"loading" | "pending" | "paid" | "error">(
@@ -74,7 +71,7 @@ export function GuestCheckoutReturn() {
   const refresh = useCallback(async () => {
     if (!intent || !sessionId) {
       setStatus("error");
-      setMessage("Não encontramos esta compra visitante.");
+      setMessage("");
       return;
     }
     setStatus("loading");
@@ -89,12 +86,10 @@ export function GuestCheckoutReturn() {
         return;
       }
       setStatus("error");
-      setMessage(
-        "message" in result ? result.message : "Não foi possível confirmar esta compra agora.",
-      );
+      setMessage("message" in result ? result.message : "");
     } catch {
       setStatus("error");
-      setMessage("Não foi possível confirmar esta compra agora.");
+      setMessage("generic");
     }
   }, [getStatus, intent, sessionId]);
 
@@ -146,14 +141,14 @@ export function GuestCheckoutReturn() {
     return () => window.clearInterval(intervalId);
   }, [intent, resendCooldownEndsAt]);
 
-  async function requestMagicLink(event?: React.FormEvent<HTMLFormElement>) {
+  async function requestMagicLink(event?: FormEvent) {
     event?.preventDefault();
     if (!intent || !sessionId || sending) return;
     if (resendCooldownEndsAt !== null && resendCooldownEndsAt > Date.now()) return;
 
     const normalizedEmail = email.trim();
     if (!normalizedEmail) {
-      setMessage("Informe o e-mail usado no pagamento para receber o link seguro.");
+      setMessage("needEmail");
       return;
     }
 
@@ -171,7 +166,7 @@ export function GuestCheckoutReturn() {
         options: { emailRedirectTo: redirectTo, shouldCreateUser: true },
       });
       if (error) {
-        setMessage("Não foi possível enviar o link. Confira o e-mail e tente novamente.");
+        setMessage("sendFailed");
         return;
       }
 
@@ -184,156 +179,86 @@ export function GuestCheckoutReturn() {
       setSent(true);
       setResendCooldownEndsAt(cooldownEndsAt);
     } catch {
-      setMessage("Não foi possível enviar o link. Confira o e-mail e tente novamente.");
+      setMessage("sendFailed");
     } finally {
       setSending(false);
     }
   }
 
+  const own = {
+    "": words.badLink,
+    generic: words.generic,
+    needEmail: words.needEmail,
+    sendFailed: words.sendFailed,
+  };
+  const answer = own[message as keyof typeof own] ?? paymentAnswer(message, words);
+  const waitText = fillMessage(words.resendIn, { n: displayedCooldownSeconds });
+  const [title, text] = {
+    loading: [words.confirming, words.confirmingHint],
+    pending: [words.waiting, words.waitingHint],
+    paid: sent ? [words.sent, words.sentHint] : [words.paid, words.paidHint],
+    error: [words.notFound, answer],
+  }[status] as [string, string];
+
   return (
-    <main className="pitch-bg grid min-h-dvh place-items-center px-4 py-10">
-      <section className="w-full max-w-lg rounded-3xl border border-border/60 bg-card/95 p-6 shadow-2xl backdrop-blur-xl sm:p-8">
-        {status === "loading" ? (
-          <div className="text-center">
-            <Loader2 className="mx-auto h-10 w-10 motion-safe:animate-spin text-primary" />
-            <h1 className="mt-4 font-display text-2xl uppercase">Confirmando pagamento</h1>
-            <p className="mt-2 text-sm text-muted-foreground">Isso pode levar alguns segundos.</p>
-          </div>
-        ) : null}
-
-        {status === "pending" ? (
-          <div className="text-center">
-            <Loader2 className="mx-auto h-10 w-10 motion-safe:animate-spin text-primary" />
-            <h1 className="mt-4 font-display text-2xl uppercase">Pagamento em confirmação</h1>
-            <p className="mt-2 text-sm text-muted-foreground">
-              Assim que o banco confirmar, volte aqui para receber o link de acesso.
-            </p>
-            <Button className="mt-5" variant="outline" onClick={() => void refresh()}>
-              <RefreshCw size={16} /> Verificar novamente
-            </Button>
-          </div>
-        ) : null}
-
-        {status === "paid" ? (
-          <>
-            <div className="text-center">
-              <CheckCircle2 className="mx-auto h-10 w-10 text-primary" />
-              <h1 className="mt-4 font-display text-2xl uppercase">Pagamento confirmado</h1>
-              <p className="mt-2 text-sm text-muted-foreground">
-                Envie um link seguro para o mesmo e-mail usado no pagamento. Ele cria ou abre sua
-                conta e entrega o item automaticamente.
-              </p>
-            </div>
-            {sent ? (
-              <div className="mt-6 rounded-xl border border-primary/35 bg-primary/10 p-4 text-sm">
-                <div role="status" aria-live="polite">
-                  <p className="font-medium">Confira sua caixa de entrada</p>
-                  <p className="mt-1 text-muted-foreground">
-                    O link abre esta compra e finaliza a entrega na sua conta.
-                  </p>
-                </div>
-                {message ? (
-                  <p role="alert" className="mt-3 text-destructive">
-                    {message}
-                  </p>
-                ) : null}
-                <Button
-                  type="button"
-                  className="mt-4 w-full"
-                  variant="outline"
-                  onClick={() => void requestMagicLink()}
-                  disabled={sending || resendCooldownActive}
-                  aria-describedby="magic-link-resend-status"
-                >
-                  <Mail size={16} />
-                  {sending
-                    ? "Enviando link…"
-                    : resendCooldownActive
-                      ? "Reenviar disponível em " + formatResendCooldown(displayedCooldownSeconds)
-                      : "Reenviar link seguro"}
-                </Button>
-                <p id="magic-link-resend-status" className="mt-3 text-xs text-muted-foreground">
-                  <span role="status" aria-live="polite">
-                    {resendCooldownActive
-                      ? "Por segurança, o reenvio está temporariamente indisponível."
-                      : "Você pode pedir outro link caso não o encontre na caixa de entrada."}
-                  </span>
-                  {resendCooldownActive ? (
-                    <span aria-hidden="true">
-                      {" "}
-                      Disponível em {formatResendCooldown(displayedCooldownSeconds)}.
-                    </span>
-                  ) : null}
-                </p>
-                <Button
-                  type="button"
-                  className="mt-2 w-full"
-                  variant="ghost"
-                  disabled={sending}
-                  onClick={() => {
-                    setSent(false);
-                    setMessage("");
-                  }}
-                >
-                  Usar outro e-mail
-                </Button>
-              </div>
-            ) : (
-              <form className="mt-6 space-y-3" onSubmit={(event) => void requestMagicLink(event)}>
-                <label className="block text-sm font-medium" htmlFor="claim-email">
-                  Mesmo e-mail usado no pagamento
-                </label>
-                <input
-                  id="claim-email"
-                  type="email"
-                  autoComplete="email"
-                  required
-                  value={email}
-                  onChange={(event) => {
-                    setEmail(event.target.value);
-                    setMessage("");
-                  }}
-                  placeholder="voce@email.com"
-                  className="w-full rounded-lg border border-input bg-background/60 px-3 py-2 text-sm focus:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-                />
-                {message ? (
-                  <p role="alert" className="text-sm text-destructive">
-                    {message}
-                  </p>
-                ) : null}
-                {resendCooldownActive ? (
-                  <p role="status" className="text-xs text-muted-foreground">
-                    Por segurança, aguarde {formatResendCooldown(displayedCooldownSeconds)} para
-                    pedir outro link.
-                  </p>
-                ) : null}
-                <Button type="submit" className="w-full" disabled={sending || resendCooldownActive}>
-                  <Mail size={16} /> {sending ? "Enviando link…" : "Enviar link seguro"}
-                </Button>
-              </form>
-            )}
-          </>
-        ) : null}
-
-        {status === "error" ? (
-          <div className="text-center">
-            <XCircle className="mx-auto h-10 w-10 text-destructive" />
-            <h1 className="mt-4 font-display text-2xl uppercase">Compra não encontrada</h1>
-            <p className="mt-2 text-sm text-muted-foreground">
-              {message || "Este link é inválido ou expirou."}
-            </p>
-          </div>
-        ) : null}
-
-        <div className="mt-7 flex flex-col gap-2">
-          <Button asChild variant="outline">
-            <Link to="/produtos">Voltar aos produtos</Link>
+    <CheckoutNotice
+      title={title}
+      text={text}
+      problem={status === "error"}
+      links={[
+        ["/produtos", words.products],
+        ["/auth", words.account],
+      ]}
+    >
+      {status === "pending" ? (
+        <Button type="button" onClick={() => void refresh()}>
+          {words.again}
+        </Button>
+      ) : null}
+      {status === "paid" && sent ? (
+        <div className="store-row">
+          <Button
+            type="button"
+            variant="outline"
+            loading={sending}
+            disabled={resendCooldownActive}
+            onClick={() => void requestMagicLink()}
+          >
+            {resendCooldownActive ? waitText : words.resend}
           </Button>
-          <Button asChild variant="ghost">
-            <Link to="/auth">Já tenho uma conta</Link>
+          <Button
+            type="button"
+            variant="ghost"
+            disabled={sending}
+            onClick={() => {
+              setSent(false);
+              setMessage("");
+            }}
+          >
+            {words.other}
           </Button>
+          {message ? <p role="alert">{answer}</p> : null}
         </div>
-      </section>
-    </main>
+      ) : null}
+      {status === "paid" && !sent ? (
+        <form className="store-row items-end" onSubmit={(event) => void requestMagicLink(event)}>
+          <Field label={words.email} className="store-grow" error={message ? answer : undefined}>
+            <Input
+              type="email"
+              autoComplete="email"
+              required
+              value={email}
+              onChange={(event) => {
+                setEmail(event.target.value);
+                setMessage("");
+              }}
+            />
+          </Field>
+          <Button type="submit" loading={sending} disabled={resendCooldownActive}>
+            {resendCooldownActive ? waitText : words.send}
+          </Button>
+        </form>
+      ) : null}
+    </CheckoutNotice>
   );
 }

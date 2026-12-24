@@ -1,110 +1,58 @@
+import { useQuery } from "@tanstack/react-query";
+import { useLocation } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
+import { useState } from "react";
+import { toast } from "sonner";
+
+import { CheckoutArea } from "@/components/store/CheckoutArea";
+import { CouponRedeem } from "@/components/store/CouponRedeem";
+import { GuestSignInButton, GuestSignInNotice } from "@/components/store/GuestSignInNotice";
+import { ProductCard } from "@/components/store/ProductCard";
+import { WalletActions } from "@/components/store/WalletActions";
+import { Button } from "@/components/ui/button";
+import { StatePanel } from "@/components/ui/content-state";
+import { recordAdMetric } from "@/features/ads/ad-manager";
+import { useAuthUserId } from "@/hooks/useAuthUserId";
+import { useStoreCatalog } from "@/hooks/useStoreCatalog";
+import { useStripeCheckout } from "@/hooks/useStripeCheckout";
+import { isSubscriptionActive, useSubscription } from "@/hooks/useSubscription";
 import { useT } from "@/i18n/context";
+import { featureMessageLanguage, fillMessage } from "@/i18n/feature-messages";
+import { paymentAnswer, paymentMessages } from "@/i18n/payment-messages";
+import { themeNames } from "@/i18n/product-messages";
 import { storeAccountMessages } from "@/i18n/store-account-messages";
 import { storePanelMessages } from "@/i18n/store-panel-messages";
-import { friendlyError } from "@/lib/friendly-error";
-import { useLocation } from "@tanstack/react-router";
-import artCoins from "@/assets/store/coins.jpg?format=webp&w=640&quality=65&as=url";
-import artScout from "@/assets/store/scout.jpg?format=webp&w=640&quality=65&as=url";
-import artTraining from "@/assets/store/training.jpg?format=webp&w=640&quality=65&as=url";
-import artCosmetic from "@/assets/store/cosmetic.jpg?format=webp&w=640&quality=65&as=url";
-import artPass from "@/assets/store/pass.jpg?format=webp&w=640&quality=65&as=url";
-import { useQuery } from "@tanstack/react-query";
-import { useServerFn } from "@tanstack/react-start";
-import { useState, type ReactNode } from "react";
-import { toast } from "sonner";
-import {
-  ClipboardList,
-  Coins,
-  Sparkles,
-  Crown,
-  HeartPulse,
-  Package,
-  Search,
-  Dumbbell,
-  Palette,
-} from "lucide-react";
-
+import { walletMessages } from "@/i18n/wallet-messages";
 import { getConfiguredSupabaseClient } from "@/integrations/supabase/client";
-import { useAuthUserId } from "@/hooks/useAuthUserId";
-import { getCheckoutAvailability } from "@/lib/payments-status.functions";
-import { getStripeEnvironment } from "@/lib/stripe";
 import { withPaymentTimeout } from "@/lib/embedded-checkout";
-import { salePrice, useStoreCatalog } from "@/hooks/useStoreCatalog";
-import { CouponRedeem } from "@/components/store/CouponRedeem";
-import { WalletActions } from "@/components/store/WalletActions";
-import { useStripeCheckout } from "@/hooks/useStripeCheckout";
-import { useSubscription, isSubscriptionActive } from "@/hooks/useSubscription";
-import { Button } from "@/components/ui/button";
-import { GuestSignInButton, GuestSignInNotice } from "@/components/store/GuestSignInNotice";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { Separator } from "@/components/ui/separator";
-import { recordAdMetric } from "@/features/ads/ad-manager";
+import { friendlyError } from "@/lib/friendly-error";
+import { getCheckoutAvailability } from "@/lib/payments-status.functions";
 import { reportSilent } from "@/lib/silent-errors";
-import { CareerValueBox } from "@/components/store/CareerValueBox";
+import { getStripeEnvironment } from "@/lib/stripe";
+import "@/components/store/store.css";
 
-interface Wallet {
-  coins: number;
-  season_pass: boolean;
-  season_pass_until: string | null;
-  scout_reports: number;
-  training_boosts: number;
-  injury_treatments: number;
-  opponent_reports: number;
-  unlocked_themes: string[];
-}
-
-function formatBRL(cents: number, currency: string): string {
-  try {
-    return new Intl.NumberFormat("pt-BR", {
-      style: "currency",
-      currency: currency || "BRL",
-    }).format(cents / 100);
-  } catch {
-    return `${(cents / 100).toLocaleString("pt-BR")} ${currency || "BRL"}`;
-  }
-}
-
-const KIND_ART: Record<string, string> = {
-  coins: artCoins,
-  scout: artScout,
-  training: artTraining,
-  cosmetic: artCosmetic,
-  pass: artPass,
-  medical: artTraining,
-  tactical: artScout,
+const EMPTY_WALLET = {
+  coins: 0,
+  season_pass: false,
+  season_pass_until: null as string | null,
+  scout_reports: 0,
+  training_boosts: 0,
+  injury_treatments: 0,
+  opponent_reports: 0,
+  unlocked_themes: [] as string[],
 };
-
-const KIND_ICONS: Record<string, ReactNode> = {
-  coins: <Coins size={16} />,
-  scout: <Search size={16} />,
-  training: <Dumbbell size={16} />,
-  cosmetic: <Palette size={16} />,
-  pass: <Crown size={16} />,
-  medical: <HeartPulse size={16} />,
-  tactical: <ClipboardList size={16} />,
-};
-
-function formatDate(iso: string | null | undefined): string {
-  if (!iso) return "";
-  return new Date(iso).toLocaleDateString("pt-BR");
-}
+type Wallet = typeof EMPTY_WALLET;
 
 /**
- * Vitrine da loja reutilizável: usada na página /loja e dentro da partida.
- * `columns` deixa o layout de uma coluna quando aparece numa gaveta estreita.
+ * The shop itself: on its own page and inside the match. What the account has,
+ * the bundles, and the payment in their place once one is chosen.
  */
 export function StorePanel({ next = "/loja", columns = 2 }: { next?: string; columns?: 1 | 2 }) {
   const { lang } = useT();
+  const locale = featureMessageLanguage(lang);
   const accountCopy = storeAccountMessages(lang);
   const panelCopy = storePanelMessages(lang);
+  const words = walletMessages(lang);
   const kindLabels: Record<string, string> = {
     coins: panelCopy.kindCoins,
     scout: panelCopy.kindScout,
@@ -134,20 +82,20 @@ export function StorePanel({ next = "/loja", columns = 2 }: { next?: string; col
       dedupeKey: "checkout-environment",
     });
   }
-  const checkoutEnabled =
-    matchingEnvironment &&
-    (signedIn ? availability.data?.account.enabled : availability.data?.guest.enabled);
+  const checkoutEnabled = matchingEnvironment && availability.data?.account.enabled;
+  const refusal = availability.data?.account.message;
   const checkoutMessage = availability.isLoading
     ? panelCopy.checkingPayments
-    : ((signedIn ? availability.data?.account.message : availability.data?.guest.message) ??
-      panelCopy.paymentsUnavailable);
+    : refusal
+      ? paymentAnswer(refusal, paymentMessages(lang))
+      : panelCopy.paymentsUnavailable;
   const search = useLocation({ select: (location) => location.searchStr });
   const selectedProduct = new URLSearchParams(search).get("produto");
   const { openCheckout, checkoutElement, isOpen, closeCheckout } = useStripeCheckout();
-  const [openingKey, setOpeningKey] = useState<string | null>(null);
+  const [chosenKey, setChosenKey] = useState<string | null>(null);
 
-  // A leitura é publicamente permitida por RLS; usar a mesma consulta para
-  // visitantes e contas evita que a oferta mude depois do login.
+  // Reading the catalogue is public: visitors and accounts share one query, so
+  // the offer never changes after signing in.
   const productsQuery = useStoreCatalog();
 
   const walletQuery = useQuery({
@@ -164,27 +112,16 @@ export function StorePanel({ next = "/loja", columns = 2 }: { next?: string; col
         .eq("user_id", userId)
         .maybeSingle();
       if (error) throw new Error(error.message);
-      return (data ?? {
-        coins: 0,
-        season_pass: false,
-        season_pass_until: null,
-        scout_reports: 0,
-        training_boosts: 0,
-        injury_treatments: 0,
-        opponent_reports: 0,
-        unlocked_themes: [],
-      }) as Wallet;
+      return (data ?? EMPTY_WALLET) as Wallet;
     },
   });
+  const wallet = walletQuery.data;
+  const refreshWallet = () => void walletQuery.refetch();
 
-  const subscriptionQuery = useSubscription();
-  const subscriptionActive = isSubscriptionActive(subscriptionQuery.data);
-  const isGuest = signedIn === false;
-  const isSessionLoading = signedIn === null;
+  const subscriptionActive = isSubscriptionActive(useSubscription().data);
   const products = productsQuery.data ?? [];
 
-  // Destaca o pacote de moedas com mais moedas por real, para o jogador
-  // comparar sem fazer conta de cabeça.
+  // The bundle with the most coins for the money, so nobody has to work it out.
   const bestValueKey = products
     .filter((p) => p.coins > 0 && p.price_cents > 0)
     .reduce<{ key: string; ratio: number } | null>((best, p) => {
@@ -194,8 +131,8 @@ export function StorePanel({ next = "/loja", columns = 2 }: { next?: string; col
 
   function buy(productKey: string) {
     // The public catalog is available to everyone; payment requires a session.
-    if (signedIn !== true || !checkoutEnabled) return;
-    setOpeningKey(productKey);
+    if (signedIn !== true || !checkoutEnabled || isOpen) return;
+    setChosenKey(productKey);
     void import("@/lib/analytics").then((m) =>
       m.track("checkout_iniciado", { produto: productKey }),
     );
@@ -212,258 +149,162 @@ export function StorePanel({ next = "/loja", columns = 2 }: { next?: string; col
         dedupeKey: "checkout-open",
       });
       toast.error(friendlyError(error, panelCopy.checkoutOpenFailed));
-    } finally {
-      setOpeningKey(null);
     }
   }
 
+  function leaveCheckout() {
+    closeCheckout();
+    // Back to the bundle the player came from, not to the top of the page.
+    requestAnimationFrame(() =>
+      document.querySelector<HTMLElement>(`#store-product-${chosenKey} button`)?.focus(),
+    );
+  }
+
+  if (isOpen)
+    return (
+      <div lang={locale} dir="ltr">
+        <CheckoutArea
+          title={panelCopy.checkoutTitle}
+          close={panelCopy.close}
+          onClose={leaveCheckout}
+        >
+          {checkoutElement}
+        </CheckoutArea>
+      </div>
+    );
+
   return (
-    <div>
+    <div lang={locale} dir="ltr">
       {signedIn === true ? (
-        <>
-          <CouponRedeem onRedeemed={() => void walletQuery.refetch()} />
-          <div className="mb-4 rounded-2xl border border-border/60 surface-card p-4">
-            <div className="flex flex-wrap items-center gap-3">
-              <Coins className="text-primary" size={20} />
-              <span className="font-display text-sm uppercase tracking-wide">
-                {walletQuery.data?.coins ?? 0}{" "}
-                {walletQuery.data?.coins === 1 ? accountCopy.coin : accountCopy.coins}
-              </span>
-              {walletQuery.data && walletQuery.data.scout_reports > 0 && (
-                <Badge variant="secondary" className="gap-1">
-                  <Search size={12} /> {walletQuery.data.scout_reports} {panelCopy.scoutReports}
-                </Badge>
-              )}
-              {walletQuery.data && walletQuery.data.training_boosts > 0 && (
-                <Badge variant="secondary" className="gap-1">
-                  <Dumbbell size={12} /> {walletQuery.data.training_boosts}{" "}
-                  {panelCopy.trainingBoosts}
-                </Badge>
-              )}
-              {walletQuery.data && walletQuery.data.injury_treatments > 0 && (
-                <Badge variant="secondary" className="gap-1">
-                  <HeartPulse size={12} /> {walletQuery.data.injury_treatments}{" "}
-                  {panelCopy.treatments}
-                </Badge>
-              )}
-              {walletQuery.data && walletQuery.data.opponent_reports > 0 && (
-                <Badge variant="secondary" className="gap-1">
-                  <ClipboardList size={12} /> {walletQuery.data.opponent_reports}{" "}
-                  {panelCopy.opponentReports}
-                </Badge>
-              )}
-              {subscriptionActive && (
-                <Badge className="gap-1">
-                  <Sparkles size={12} /> {panelCopy.passActiveUntil}{" "}
-                  {formatDate(walletQuery.data?.season_pass_until)}
-                </Badge>
-              )}
-            </div>
-            {walletQuery.data ? (
-              <WalletActions
-                coins={walletQuery.data.coins}
-                passActive={subscriptionActive}
-                onChanged={() => void walletQuery.refetch()}
-              />
-            ) : null}
-            {walletQuery.data && walletQuery.data.unlocked_themes.length > 0 ? (
-              <p className="mt-2 text-xs text-muted-foreground">
-                {panelCopy.unlockedThemes} {walletQuery.data.unlocked_themes.join(", ")}
-              </p>
-            ) : null}
-            {selectedProduct ? (
-              <p role="status" className="mt-2 text-xs text-primary">
-                {panelCopy.selectedProduct}
-              </p>
-            ) : null}
-          </div>
-        </>
+        <section className="store-panel" aria-label={words.wallet}>
+          <dl className="store-figures">
+            {(
+              [
+                [words.coins, wallet?.coins ?? 0, true],
+                [words.reports, wallet?.scout_reports],
+                [words.boosts, wallet?.training_boosts],
+                [words.treatments, wallet?.injury_treatments],
+                [words.rival, wallet?.opponent_reports],
+              ] as const
+            ).map(([label, amount, always]) =>
+              amount || always ? (
+                <div key={label}>
+                  <dt>{label}</dt>
+                  <dd>{(amount ?? 0).toLocaleString(locale)}</dd>
+                </div>
+              ) : null,
+            )}
+          </dl>
+          {subscriptionActive && wallet?.season_pass_until ? (
+            <p className="store-note">
+              {fillMessage(words.pass, {
+                date: new Date(wallet.season_pass_until).toLocaleDateString(locale),
+              })}
+            </p>
+          ) : null}
+          {wallet?.unlocked_themes.length ? (
+            <p className="store-note">
+              {fillMessage(words.themes, { list: themeNames(wallet.unlocked_themes, locale) })}
+            </p>
+          ) : null}
+          {wallet ? (
+            <WalletActions
+              coins={wallet.coins}
+              passActive={subscriptionActive}
+              onChanged={refreshWallet}
+            />
+          ) : null}
+        </section>
       ) : (
-        <GuestSignInNotice className="mb-4" pending={isSessionLoading} next={next} />
+        <GuestSignInNotice pending={signedIn === null} next={next} />
       )}
 
-      {!checkoutEnabled ? (
-        <div
-          role="status"
-          className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border/60 bg-secondary/40 p-4 text-sm text-muted-foreground"
-        >
-          <p>{checkoutMessage}</p>
-          {!availability.isLoading ? (
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={availability.isFetching}
-              onClick={() => void availability.refetch()}
-            >
-              {panelCopy.retryPayments}
-            </Button>
-          ) : null}
+      {signedIn === true && !checkoutEnabled ? (
+        <div role="status" className="store-panel">
+          <div className="store-row">
+            <p className="store-grow">{checkoutMessage}</p>
+            {availability.isLoading ? null : (
+              <Button
+                type="button"
+                variant="outline"
+                loading={availability.isFetching}
+                onClick={() => void availability.refetch()}
+              >
+                {panelCopy.retryPayments}
+              </Button>
+            )}
+          </div>
         </div>
       ) : null}
 
       {productsQuery.isLoading ? (
-        <div className={`grid gap-4 ${columns === 2 ? "sm:grid-cols-2" : ""}`}>
-          {[0, 1, 2, 3].map((i) => (
-            <div
-              key={i}
-              className="h-44 animate-pulse rounded-xl border border-border/60 bg-card/60"
-              aria-hidden
-            />
-          ))}
-          <span className="sr-only">{panelCopy.loadingProducts}</span>
-        </div>
+        <StatePanel state={{ kind: "loading", label: panelCopy.loadingProducts, rows: 6 }} />
       ) : productsQuery.isError ? (
-        <div
-          role="status"
-          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border/60 bg-secondary/40 p-4 text-sm text-muted-foreground"
-        >
-          <p>{panelCopy.catalogUnavailable}</p>
-          <Button variant="outline" size="sm" onClick={() => void productsQuery.refetch()}>
-            {panelCopy.tryAgain}
-          </Button>
-        </div>
+        <StatePanel
+          state={{
+            kind: "error",
+            title: panelCopy.catalogUnavailable,
+            onRetry: () => void productsQuery.refetch(),
+            retryLabel: panelCopy.tryAgain,
+          }}
+        />
       ) : products.length === 0 ? (
-        <p className="text-sm text-muted-foreground">{panelCopy.noProducts}</p>
+        <StatePanel state={{ kind: "empty", title: panelCopy.noProducts }} />
       ) : (
         <>
-          <p className="mb-4 text-xs text-muted-foreground">{panelCopy.catalogNote}</p>
-          <div className={`grid gap-4 ${columns === 2 ? "sm:grid-cols-2" : ""}`}>
-            {products.map((p) => (
-              <Card
-                key={p.key}
-                id={`store-product-${p.key}`}
-                onMouseEnter={() => {
-                  if (p.key === bestValueKey)
-                    recordAdMetric(`store-${p.key}`, "inventory", "impression");
-                }}
-                className={`group relative flex flex-col overflow-hidden surface-card transition-transform duration-200 hover:-translate-y-0.5 hover:shadow-[var(--shadow-glow)] motion-reduce:transform-none motion-reduce:transition-none ${
-                  selectedProduct === p.key
-                    ? "border-primary/80 bg-primary/5 ring-1 ring-primary/40"
-                    : p.key === bestValueKey
-                      ? "border-primary/70"
-                      : ""
-                }`}
-              >
-                {p.key === bestValueKey && (
-                  <span className="absolute -top-2 right-3 rounded-full bg-primary px-2 py-0.5 font-display text-[11px] uppercase tracking-wider text-primary-foreground">
-                    {panelCopy.bestValue}
-                  </span>
-                )}
-                <div className="relative mx-3 mt-3 aspect-[16/8] overflow-hidden rounded-xl border border-border/60">
-                  <img
-                    src={KIND_ART[p.kind] ?? KIND_ART["coins"]}
-                    alt=""
-                    loading="lazy"
-                    width={640}
-                    height={320}
-                    className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105 motion-reduce:transition-none"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-card via-card/10 to-transparent" />
-                  <div className="absolute bottom-2 left-2 grid h-9 w-9 place-items-center rounded-lg border border-primary/40 bg-background/70 text-primary backdrop-blur [&>svg]:h-5 [&>svg]:w-5">
-                    {KIND_ICONS[p.kind] ?? <Package />}
-                  </div>
-                </div>
-                <CardHeader>
-                  <div className="flex items-center justify-between gap-2">
-                    <CardTitle className="font-display text-base uppercase tracking-wide">
-                      {p.name}
-                    </CardTitle>
-                    <Badge variant="secondary" className="gap-1">
-                      {KIND_ICONS[p.kind] ?? <Package size={16} />}
-                      {kindLabels[p.kind] ?? p.kind}
-                    </Badge>
-                  </div>
-                  <CardDescription>{p.description}</CardDescription>
-                  <CareerValueBox
-                    kind={p.kind}
-                    contents={p.contents}
-                    annual={p.key === "season_pass_annual"}
-                  />
-                </CardHeader>
-                <CardContent className="mt-auto flex flex-wrap items-baseline gap-2">
-                  {salePrice(p).percent > 0 ? (
-                    <>
-                      <span className="font-display text-2xl leading-none">
-                        {formatBRL(salePrice(p).cents, p.currency)}
-                      </span>
-                      <s className="text-sm text-muted-foreground">
-                        {formatBRL(p.price_cents, p.currency)}
-                      </s>
-                      <Badge variant="destructive">-{salePrice(p).percent}%</Badge>
-                    </>
+          <p className="store-note mb-4">
+            {selectedProduct ? panelCopy.selectedProduct : panelCopy.catalogNote}
+          </p>
+          <div className={columns === 1 ? "grid gap-4" : "store-grid"}>
+            {products.map((p) => {
+              const best = p.key === bestValueKey;
+              const owned = p.kind === "pass" && subscriptionActive;
+              return (
+                <ProductCard
+                  key={p.key}
+                  id={`store-product-${p.key}`}
+                  product={p}
+                  kind={kindLabels[p.kind] ?? p.kind}
+                  note={best ? panelCopy.bestValue : undefined}
+                  chosen={selectedProduct ? selectedProduct === p.key : best}
+                  onMouseEnter={() => {
+                    if (best) recordAdMetric(`store-${p.key}`, "inventory", "impression");
+                  }}
+                >
+                  {signedIn === false ? (
+                    <GuestSignInButton
+                      className="w-full"
+                      next={`/loja?produto=${encodeURIComponent(p.key)}`}
+                    />
                   ) : (
-                    <span className="font-display text-2xl leading-none">
-                      {formatBRL(p.price_cents, p.currency)}
-                    </span>
+                    <Button
+                      type="button"
+                      className="w-full"
+                      disabled={signedIn === null || !checkoutEnabled || owned}
+                      onClick={() => buy(p.key)}
+                      onPointerDown={() => {
+                        if (best) recordAdMetric(`store-${p.key}`, "inventory", "click");
+                      }}
+                    >
+                      {signedIn === null
+                        ? accountCopy.checking
+                        : owned
+                          ? panelCopy.subscriptionActive
+                          : panelCopy.buySafely}
+                    </Button>
                   )}
-                  {p.coins > 0 && (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-primary/15 px-2 py-0.5 text-xs font-medium text-primary">
-                      <Coins size={12} /> +{p.coins}{" "}
-                      {p.coins === 1 ? accountCopy.coin : accountCopy.coins}
-                    </span>
-                  )}
-                </CardContent>
-                <CardFooter>
-                  <div className="w-full space-y-2">
-                    {isSessionLoading ? (
-                      <Button className="w-full" disabled>
-                        {accountCopy.checking}
-                      </Button>
-                    ) : isGuest ? (
-                      <GuestSignInButton
-                        className="w-full"
-                        next={`/loja?produto=${encodeURIComponent(p.key)}`}
-                      />
-                    ) : (
-                      <Button
-                        className="w-full"
-                        disabled={
-                          !checkoutEnabled ||
-                          openingKey === p.key ||
-                          (p.kind === "pass" && subscriptionActive)
-                        }
-                        onClick={() => buy(p.key)}
-                        onPointerDown={() => {
-                          if (p.key === bestValueKey)
-                            recordAdMetric(`store-${p.key}`, "inventory", "click");
-                        }}
-                      >
-                        {openingKey === p.key
-                          ? panelCopy.openingCheckout
-                          : p.kind === "pass" && subscriptionActive
-                            ? panelCopy.subscriptionActive
-                            : panelCopy.buySafely}
-                      </Button>
-                    )}
-                    <p className="text-center text-[11px] text-muted-foreground">
-                      {isSessionLoading
-                        ? panelCopy.waitAccount
-                        : isGuest
-                          ? accountCopy.signInToBuy
-                          : panelCopy.automaticDelivery}
-                    </p>
-                  </div>
-                </CardFooter>
-              </Card>
-            ))}
+                </ProductCard>
+              );
+            })}
           </div>
-
-          {isOpen && (
-            <div className="mt-6">
-              <div className="mb-2 flex items-center justify-between">
-                <h2 className="font-display text-sm uppercase tracking-wide">
-                  {panelCopy.checkoutTitle}
-                </h2>
-                <Button variant="ghost" size="sm" onClick={closeCheckout}>
-                  {panelCopy.close}
-                </Button>
-              </div>
-              <Separator className="mb-4" />
-              {checkoutElement}
-            </div>
-          )}
         </>
       )}
+
+      {signedIn === true ? (
+        <div className="store-panel mt-6">
+          <CouponRedeem onRedeemed={refreshWallet} />
+        </div>
+      ) : null}
     </div>
   );
 }

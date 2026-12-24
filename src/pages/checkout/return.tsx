@@ -1,26 +1,24 @@
-import { Link } from "@tanstack/react-router";
-
+import { getRouteApi, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-
-import { CheckCircle, Coins, Loader2, XCircle } from "lucide-react";
-
 import { useEffect, useState } from "react";
 
+import { CheckoutNotice } from "@/components/store/CheckoutNotice";
 import { Button } from "@/components/ui/button";
-
 import { useAuthUserId } from "@/hooks/useAuthUserId";
-
+import { featureMessageLanguage, fillMessage } from "@/i18n/feature-messages";
+import { paymentAnswer, paymentMessages } from "@/i18n/payment-messages";
+import { useT } from "@/i18n/provider";
+import { track } from "@/lib/analytics";
 import { claimCheckoutSession } from "@/lib/checkout-claim.functions";
-
 import { checkoutErrorMessage, withPaymentTimeout } from "@/lib/embedded-checkout";
 
-import { track } from "@/lib/analytics";
-import { getRouteApi } from "@tanstack/react-router";
 const Route = getRouteApi("/checkout/return");
 
 const MAX_TRIES = 15;
 
 export function CheckoutReturn() {
+  const { lang } = useT();
+  const words = paymentMessages(lang);
   const { session_id: sessionId } = Route.useSearch();
   const userId = useAuthUserId();
   const { queryClient } = Route.useRouteContext();
@@ -35,7 +33,7 @@ export function CheckoutReturn() {
     if (userId === undefined || userId === null) return;
     if (!sessionId) {
       setStatus("error");
-      setMessage("Não encontramos uma sessão de pagamento válida neste endereço.");
+      setMessage("incomplete");
       return;
     }
     let alive = true;
@@ -111,84 +109,47 @@ export function CheckoutReturn() {
   const next = sessionId
     ? `/checkout/return?session_id=${encodeURIComponent(sessionId)}`
     : "/compras";
+  const links = [
+    ["/loja", words.store],
+    ["/compras", words.purchases],
+  ] as const;
+  if (userId === null)
+    return (
+      <CheckoutNotice title={words.signIn} text={words.signInHint} links={links}>
+        <Button asChild>
+          <Link to="/auth" search={{ next }}>
+            {words.signInGo}
+          </Link>
+        </Button>
+      </CheckoutNotice>
+    );
+
+  const state = userId === undefined ? "loading" : status;
+  const [title, text] = {
+    loading: [words.confirming, words.confirmingHint],
+    delivered: [
+      words.delivered,
+      subscriptionDelivered
+        ? words.pass
+        : coins === null
+          ? words.deliveredHint
+          : fillMessage(words.balance, {
+              n: coins.toLocaleString(featureMessageLanguage(lang)),
+            }),
+    ],
+    slow: [words.waiting, words.waitingHint],
+    error: [
+      words.notConfirmed,
+      message === "incomplete" ? words.incomplete : paymentAnswer(message, words),
+    ],
+  }[state] as [string, string];
   return (
-    <main className="pitch-bg flex min-h-dvh items-center justify-center px-4 py-6">
-      <div className="w-full max-w-md rounded-2xl border border-border/60 bg-card/90 p-6 text-center">
-        {userId === null ? (
-          <>
-            <h1 className="font-display text-xl uppercase tracking-wide">
-              Entre para acompanhar sua compra
-            </h1>
-            <p className="mt-2 text-sm text-muted-foreground">
-              Use a conta que abriu o pagamento para consultar a confirmação e a entrega dos itens.
-            </p>
-            <Button asChild className="mt-4 w-full">
-              <Link to="/auth" search={{ next }}>
-                Entrar na minha conta
-              </Link>
-            </Button>
-          </>
-        ) : userId === undefined || status === "loading" ? (
-          <>
-            <Loader2 className="mx-auto mb-4 h-10 w-10 motion-safe:animate-spin text-primary" />
-            <h1 className="font-display text-xl uppercase tracking-wide">Confirmando…</h1>
-            <p role="status" className="mt-2 text-sm text-muted-foreground">
-              Verificando a confirmação do pagamento e a entrega na sua conta.
-            </p>
-          </>
-        ) : status === "delivered" ? (
-          <>
-            <CheckCircle className="mx-auto mb-4 h-10 w-10 text-green-500" />
-            <h1 className="font-display text-xl uppercase tracking-wide">Tudo certo!</h1>
-            {subscriptionDelivered ? (
-              <p className="mt-2 text-sm text-muted-foreground">
-                Passe de temporada ativo na sua conta.
-              </p>
-            ) : coins !== null ? (
-              <p className="mt-2 flex items-center justify-center gap-1 text-sm text-muted-foreground">
-                <Coins size={16} className="text-primary" aria-hidden="true" />
-                Saldo agora: <strong className="text-foreground">{coins}</strong> moedas
-              </p>
-            ) : (
-              <p className="mt-2 text-sm text-muted-foreground">Compra entregue na sua conta.</p>
-            )}
-          </>
-        ) : (
-          <>
-            {status === "error" ? (
-              <XCircle className="mx-auto mb-4 h-10 w-10 text-red-500" />
-            ) : (
-              <Loader2 className="mx-auto mb-4 h-10 w-10 text-primary" />
-            )}
-            <h1 className="font-display text-xl uppercase tracking-wide">
-              {status === "error" ? "Não foi possível confirmar agora" : "Confirmação pendente"}
-            </h1>
-            <p
-              role={status === "error" ? "alert" : "status"}
-              className="mt-2 text-sm text-muted-foreground"
-            >
-              {status === "error"
-                ? message
-                : "A confirmação do pagamento ou a entrega ainda está pendente. Você pode acompanhar em Minhas compras ou verificar novamente."}
-            </p>
-            <Button
-              variant="secondary"
-              className="mt-4 w-full"
-              onClick={() => setAttempt((value) => value + 1)}
-            >
-              Verificar de novo
-            </Button>
-          </>
-        )}
-        <div className="mt-6 flex flex-col gap-2">
-          <Button asChild>
-            <Link to="/loja">Voltar à loja</Link>
-          </Button>
-          <Button asChild variant="ghost">
-            <Link to="/compras">Ver minhas compras</Link>
-          </Button>
-        </div>
-      </div>
-    </main>
+    <CheckoutNotice title={title} text={text} problem={state === "error"} links={links}>
+      {state === "slow" || state === "error" ? (
+        <Button type="button" onClick={() => setAttempt((value) => value + 1)}>
+          {words.again}
+        </Button>
+      ) : null}
+    </CheckoutNotice>
   );
 }

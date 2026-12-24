@@ -294,8 +294,8 @@ export const PACK_BY_KEY: Record<string, StorePack> = Object.fromEntries(
   STORE_PACKS.map((p) => [p.key, p]),
 );
 
-export function formatPrice(cents: number, currency = "brl"): string {
-  return new Intl.NumberFormat("pt-BR", {
+export function formatPrice(cents: number, currency = "brl", locale = "pt-BR"): string {
+  return new Intl.NumberFormat(locale, {
     style: "currency",
     currency: currency.toUpperCase(),
   }).format(cents / 100);

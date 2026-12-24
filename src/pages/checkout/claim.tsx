@@ -1,24 +1,21 @@
-import { Link } from "@tanstack/react-router";
-
+import { getRouteApi } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-
-import { CheckCircle2, Loader2, RefreshCw, XCircle } from "lucide-react";
-
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { CheckoutNotice } from "@/components/store/CheckoutNotice";
 import { Button } from "@/components/ui/button";
-
+import { paymentAnswer, paymentMessages } from "@/i18n/payment-messages";
+import { useT } from "@/i18n/provider";
+import { getConfiguredSupabaseClient } from "@/integrations/supabase/client";
 import { claimGuestCheckout } from "@/lib/guest-checkout.functions";
 
-import { getConfiguredSupabaseClient } from "@/integrations/supabase/client";
-import { getRouteApi } from "@tanstack/react-router";
 const Route = getRouteApi("/checkout/claim");
 
 const MAX_PENDING_POLLS = 5;
 const PENDING_POLL_INTERVAL_MS = 3_000;
-const RETRY_CHECK_LABEL = "Verificar novamente";
 
 export function ClaimGuestCheckout() {
+  const words = paymentMessages(useT().lang);
   const { intent, session_id: sessionId } = Route.useSearch();
   const claim = useServerFn(claimGuestCheckout);
   const [status, setStatus] = useState<"loading" | "delivered" | "pending" | "error">("loading");
@@ -40,7 +37,7 @@ export function ClaimGuestCheckout() {
     async (manual = false) => {
       if (!intent || !sessionId) {
         setStatus("error");
-        setMessage("O link da compra está incompleto.");
+        setMessage("incomplete");
         return;
       }
       if (inFlightRef.current) return;
@@ -56,7 +53,7 @@ export function ClaimGuestCheckout() {
         if (!client) {
           if (mountedRef.current) {
             setStatus("error");
-            setMessage("Abra o link de e-mail novamente para entrar e receber sua compra.");
+            setMessage("reopen");
           }
           return;
         }
@@ -64,7 +61,7 @@ export function ClaimGuestCheckout() {
         if (!mountedRef.current) return;
         if (!data.session) {
           setStatus("error");
-          setMessage("Abra o link de e-mail novamente para entrar e receber sua compra.");
+          setMessage("reopen");
           return;
         }
         const result = await claim({ data: { intentId: intent, sessionId } });
@@ -108,7 +105,7 @@ export function ClaimGuestCheckout() {
       } catch {
         if (mountedRef.current) {
           setStatus("error");
-          setMessage("Não foi possível vincular esta compra agora.");
+          setMessage("generic");
         }
       } finally {
         inFlightRef.current = false;
@@ -124,7 +121,7 @@ export function ClaimGuestCheckout() {
 
     if (!intent || !sessionId) {
       setStatus("error");
-      setMessage("O link da compra está incompleto.");
+      setMessage("incomplete");
       return () => {
         mountedRef.current = false;
         clearPollTimer();
@@ -149,59 +146,29 @@ export function ClaimGuestCheckout() {
     };
   }, [clearPollTimer, deliver, intent, sessionId]);
 
+  const own = { incomplete: words.incomplete, reopen: words.reopen, generic: words.generic };
+  const answer = own[message as keyof typeof own] ?? paymentAnswer(message, words);
+  const [title, text] = {
+    loading: [words.confirming, words.confirmingHint],
+    delivered: [words.delivered, words.deliveredHint],
+    pending: [words.waiting, answer],
+    error: [words.failed, answer],
+  }[status] as [string, string];
   return (
-    <main className="pitch-bg grid min-h-dvh place-items-center px-4 py-10">
-      <section className="w-full max-w-lg rounded-3xl border border-border/60 bg-card/95 p-8 text-center shadow-2xl backdrop-blur-xl">
-        {status === "loading" ? (
-          <>
-            <Loader2 className="mx-auto h-10 w-10 motion-safe:animate-spin text-primary" />
-            <h1 className="mt-4 font-display text-2xl uppercase">Vinculando sua compra</h1>
-            <p className="mt-2 text-sm text-muted-foreground">
-              Estamos conferindo o pagamento e sua conta.
-            </p>
-          </>
-        ) : null}
-        {status === "delivered" ? (
-          <>
-            <CheckCircle2 className="mx-auto h-10 w-10 text-primary" />
-            <h1 className="mt-4 font-display text-2xl uppercase">Item entregue</h1>
-            <p className="mt-2 text-sm text-muted-foreground">
-              Sua compra agora está vinculada a esta conta e aparece na carreira.
-            </p>
-          </>
-        ) : null}
-        {status === "pending" ? (
-          <>
-            <Loader2 className="mx-auto h-10 w-10 motion-safe:animate-spin text-primary" />
-            <h1 className="mt-4 font-display text-2xl uppercase">Quase pronto</h1>
-            <p className="mt-2 text-sm text-muted-foreground">{message}</p>
-            <Button
-              type="button"
-              className="mt-5"
-              variant="outline"
-              disabled={rechecking}
-              onClick={() => void deliver(true)}
-            >
-              <RefreshCw size={16} /> {RETRY_CHECK_LABEL}
-            </Button>
-          </>
-        ) : null}
-        {status === "error" ? (
-          <>
-            <XCircle className="mx-auto h-10 w-10 text-destructive" />
-            <h1 className="mt-4 font-display text-2xl uppercase">Não foi possível entregar</h1>
-            <p className="mt-2 text-sm text-muted-foreground">{message}</p>
-          </>
-        ) : null}
-        <div className="mt-7 flex flex-col gap-2">
-          <Button asChild>
-            <Link to="/loja">Abrir minha loja</Link>
-          </Button>
-          <Button asChild variant="ghost">
-            <Link to="/compras">Ver minhas compras</Link>
-          </Button>
-        </div>
-      </section>
-    </main>
+    <CheckoutNotice
+      title={title}
+      text={text}
+      problem={status === "error"}
+      links={[
+        ["/loja", words.store],
+        ["/compras", words.purchases],
+      ]}
+    >
+      {status === "pending" ? (
+        <Button type="button" loading={rechecking} onClick={() => void deliver(true)}>
+          {words.again}
+        </Button>
+      ) : null}
+    </CheckoutNotice>
   );
 }

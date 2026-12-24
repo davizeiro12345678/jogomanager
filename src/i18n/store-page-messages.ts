@@ -9,6 +9,8 @@ const pt = {
   securePayment: "Pagamento seguro",
   instantDelivery: "Entrega imediata",
   bonusAllPackages: "Bônus em todo pacote",
+  paymentsOff: "As compras estão desligadas nesta versão do jogo.",
+  paymentsTest: "Versão de teste: nenhum pagamento é cobrado de verdade.",
 };
 
 const messages: FeatureMessages<keyof typeof pt> = {
@@ -21,6 +23,8 @@ const messages: FeatureMessages<keyof typeof pt> = {
     securePayment: "Secure payments",
     instantDelivery: "Instant delivery",
     bonusAllPackages: "Bonus in every bundle",
+    paymentsOff: "Purchases are switched off in this version of the game.",
+    paymentsTest: "Test version: no payment is really charged.",
   },
   es: {
     backToPanel: "Panel",
@@ -30,6 +34,8 @@ const messages: FeatureMessages<keyof typeof pt> = {
     securePayment: "Pago seguro",
     instantDelivery: "Entrega inmediata",
     bonusAllPackages: "Bonificación en cada paquete",
+    paymentsOff: "Las compras están desactivadas en esta versión del juego.",
+    paymentsTest: "Versión de prueba: no se cobra ningún pago de verdad.",
   },
 };
 
