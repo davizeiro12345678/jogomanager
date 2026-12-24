@@ -1,0 +1,11 @@
+{
+  "name": "jogomanager-qa-lighthouse",
+  "private": true,
+  "description": "Locked browser tooling for the read-only QA workflows; never shipped.",
+  "dependencies": {
+    "lighthouse": "12.6.1"
+  },
+  "overrides": {
+    "puppeteer-core": "25.19.0"
+  }
+}

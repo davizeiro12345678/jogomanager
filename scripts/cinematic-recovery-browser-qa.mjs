@@ -39,6 +39,8 @@ try {
   for (let attempt = 0; attempt < 100; attempt++) {
     if (server.exitCode !== null) throw new Error(`Preview exited: ${serverLog}`);
     try {
+      // Loopback only: this script started the server itself.
+      // nosemgrep: typescript.react.security.react-insecure-request.react-insecure-request
       ready = (await fetch(`${origin}/cinematic-studio.html`)).ok;
       if (ready) break;
     } catch {

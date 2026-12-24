@@ -21,6 +21,7 @@ on:
       - package-lock.json
       - scripts/verify-disabled-match-authority.mjs
   workflow_dispatch:
+    # checkov:skip=CKV_GHA_7:A typed confirmation that only allows the run; it never reaches the build.
     inputs:
       confirm:
         description: "Type STAGING to deploy the isolated, disabled Worker"
@@ -53,7 +54,8 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: "24"
-          cache: npm
+          # This workflow publishes: a dependency cache could carry something in.
+          package-manager-cache: false
       - run: npm ci
       - run: npm run lint
       - run: npm exec -- tsc --noEmit --pretty false
@@ -150,7 +152,8 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: "24"
-          cache: npm
+          # This workflow publishes: a dependency cache could carry something in.
+          package-manager-cache: false
       - run: npm ci
       - name: Check whether least-privilege staging deployment credentials are connected
         id: credentials

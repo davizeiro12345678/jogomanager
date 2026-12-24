@@ -16,6 +16,7 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
+          persist-credentials: false
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
@@ -27,7 +28,8 @@ jobs:
         env:
           PLAYWRIGHT_MODULE: ${{ runner.temp }}/lifecycle-qa/node_modules/playwright
         run: |
-          npm install --prefix "$RUNNER_TEMP/lifecycle-qa" --no-package-lock --no-save playwright@1.62.1
+          cp -r .github/qa-tools/playwright "$RUNNER_TEMP/lifecycle-qa"
+          npm ci --prefix "$RUNNER_TEMP/lifecycle-qa" --ignore-scripts --no-audit --no-fund
           export PLAYWRIGHT_CHROMIUM_EXECUTABLE="$(command -v google-chrome)"
           node .github/scripts/capture-match3d-lifecycle.mjs "$RUNNER_TEMP/match3d-lifecycle" "${{ github.event.pull_request.head.sha || github.sha }}"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
