@@ -276,6 +276,12 @@ it("merges the broadcast grass response and soft architectural shade only in Web
   expect(shader.fragmentShader).not.toMatch(/(tuft|leaf|turf)\w* = sin\(/);
   // Stripes soften by the metres one pixel covers instead of aliasing.
   expect(shader.fragmentShader).toContain("(0.10 + footprint) * turfMow.z");
+  // The way the leaves lie, seen from the lens and from the lamps, is the only
+  // thing that tells two stripes apart: a baked tone would survive a camera cut.
+  expect(shader.fragmentShader).toContain(
+    "-dot(turfLay, view * turfGrazing + pitchKeyDirection.xz",
+  );
+  expect(shader.fragmentShader.match(/colour[^;]*turfLay/g)).toBeNull();
   expect(shader.fragmentShader).toContain(
     "outgoingLight *= turfLightField(groundXZ, turfMapCover())",
   );

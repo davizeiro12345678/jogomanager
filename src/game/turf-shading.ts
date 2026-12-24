@@ -81,29 +81,38 @@ float turfNoise(vec2 p) {
 }
 ${PITCH_LINE_GLSL}
 // One roller pass: +1 and -1 stripes with a boundary as wide as the pixel.
-// A stripe narrower than a pixel settles on 0 instead of aliasing.
+// A stripe narrower than a pixel settles on 0 instead of aliasing. No two
+// passes press the leaves down equally hard.
 float turfPass(float s, float soft) {
   float wave = 0.5 - 2.0 * abs(fract(s * 0.5 + 0.25) - 0.5);
-  return clamp(wave / max(soft, 0.0001), -1.0, 1.0);
+  return clamp(wave / max(soft, 0.0001), -1.0, 1.0) * (0.78 + 0.3 * turfHash(vec2(floor(s), 7.0)));
 }
+// Horizontal direction the leaves lie in, up to 1 long.
 // footprint = metres one pixel spans across the stripes and along them.
-float turfMowing(vec2 xz, vec2 footprint, float ragged) {
+vec2 turfMowing(vec2 xz, vec2 footprint, float ragged) {
   vec2 soft = (0.10 + footprint) * turfMow.z;
-  float along = dot(xz, turfMow.xy) * turfMow.z + ragged;
-  float across = dot(xz, vec2(-turfMow.y, turfMow.x)) * turfMow.z + ragged;
-  float ring = length(xz) / 3.05 + ragged;
-  return turfPass(along, soft.x) * (1.0 - turfMow.w - turfRings)
-    + turfPass(across, soft.y) * turfMow.w
-    + turfPass(ring, (0.10 + max(footprint.x, footprint.y)) / 3.05) * turfRings;
+  vec2 lane = vec2(-turfMow.y, turfMow.x);
+  vec2 lay = lane * turfPass((dot(xz, turfMow.xy) + ragged) * turfMow.z, soft.x) * (1.0 - turfMow.w - turfRings);
+  if (turfMow.w > 0.0)
+    lay += turfMow.xy * turfPass((dot(xz, lane) + ragged) * turfMow.z, soft.y) * turfMow.w;
+  if (turfRings > 0.0)
+    lay += vec2(-xz.y, xz.x) / (length(xz) + 0.01) * turfRings
+      * turfPass((length(xz) + ragged) / 3.05, (0.10 + max(footprint.x, footprint.y)) / 3.05);
+  return lay;
 }
 // Terms the caller reuses for wetness, snow and roughness.
-float turfPatch; float turfStripe; float turfTraffic; float turfGrazing;
+float turfPatch; float turfFleck; vec2 turfLay; float turfTraffic; float turfGrazing;
 vec3 turfColour(vec2 xz, vec2 footprint, float ragged) {
   // The eighth mip keeps the club's authored green and drops its painted bands.
   vec3 sward = textureLod(turfAlbedo, vec2(0.5 + xz.x / (pitchHalf.x * 2.0),
     0.5 - xz.y / (pitchHalf.y * 2.0)), 7.0).rgb * turfTint;
+  // Three scales of growth and moisture, turned against each other so that no
+  // lattice shows. The smallest fades before a pixel could skip over it.
   turfPatch = turfNoise(xz * 0.13 + 7.3);
-  turfStripe = turfMowing(xz, footprint, ragged);
+  turfFleck = turfNoise(mat2(0.8, 0.6, -0.6, 0.8) * xz * 1.3)
+    * (1.0 - smoothstep(0.15, 0.6, max(footprint.x, footprint.y)));
+  float damp = turfPatch * 0.5 + turfNoise(mat2(0.6, -0.8, 0.8, 0.6) * xz * 0.041) * 0.5;
+  turfLay = turfMowing(xz, footprint, ragged + turfPatch * 0.09 + turfFleck * 0.07);
   vec2 q = abs(xz);
   vec2 field = pitchHalf - 5.0;
   // Boots thin the six-yard box, the spots, the centre and the assistant's run.
@@ -117,12 +126,14 @@ vec3 turfColour(vec2 xz, vec2 footprint, float ragged) {
   float reach = max(length(view), 0.2);
   view /= reach;
   turfGrazing = reach / (reach + max(abs(cameraPosition.y), 0.2));
-  // Leaves rolled away from the lens show their pale side, leaves rolled
-  // towards it show their shaded tips: the same stripe flips across the pitch.
-  float facing = dot(view, vec2(-turfMow.y, turfMow.x));
-  float sheen = turfStripe * (0.105 + 0.10 * facing * turfGrazing) * mix(1.0, 0.62, pitchWet);
-  vec3 colour = sward * vec3(1.02, 0.98, 0.80) * (1.0 + sheen + turfPatch * 0.035);
-  colour *= mix(vec3(0.95, 1.0, 1.03), vec3(1.05, 1.0, 0.94), 0.5 + 0.5 * turfStripe);
+  // A leaf turns its pale upper side against the way it lies. Leaves lying
+  // away from the lens and from the lamps look bright; the others show the
+  // shaded gaps between them. Nothing else tells two stripes apart.
+  float sheen = -dot(turfLay, view * turfGrazing + pitchKeyDirection.xz * 0.7) * mix(1.0, 0.7, pitchWet);
+  vec3 colour = sward * vec3(1.12, 0.98, 0.60) * (1.0 + sheen * 0.165 + turfFleck * 0.04);
+  colour *= 1.0 + vec3(0.035, 0.0, 0.04) * sheen;
+  // Damp ground grows a deeper, bluer green; dry ground pales to straw.
+  colour *= 1.0 - vec3(0.13, 0.075, 0.03) * damp;
   // Warm tips glow towards low sunlight.
   float scatter = clamp(-dot(view, pitchKeyDirection.xz), 0.0, 1.0);
   colour *= mix(vec3(1.0), vec3(1.18, 1.10, 0.90),

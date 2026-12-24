@@ -34,7 +34,7 @@ export function createSwardMaterial(pitch: PitchUniforms, snow = false) {
     envMapIntensity: turfOptics(wet).environment,
     side: THREE.DoubleSide,
   });
-  material.customProgramCacheKey = () => `match-sward-v1:${snow}`;
+  material.customProgramCacheKey = () => `match-sward-v2:${snow}`;
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, pitch, uniforms);
     shader.vertexShader = shader.vertexShader
@@ -123,7 +123,7 @@ const SWARD_VERTEX = /* glsl */ `
     float sway = sin(uTime * 1.7 - travel * 0.35) + 0.35 * sin(uTime * 3.1 - travel * 0.9 + chance * 2.0);
     vec2 bend = uWindDirection * sway * gust * 0.0085 * h2 * uWind;
     // The roller lays each stripe over in its own direction.
-    bend += vec2(-turfMow.y, turfMow.x) * turfStripe * 0.013 * h2;
+    bend += turfLay * 0.013 * h2;
     vec2 fromBall = root - uBall.xz;
     float nearBall = (1.0 - smoothstep(0.15, 1.35, length(fromBall))) * (1.0 - smoothstep(0.25, 0.9, uBall.y));
     bend += normalize(fromBall + vec2(0.0001)) * nearBall * 0.034 * t;

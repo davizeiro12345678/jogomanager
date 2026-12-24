@@ -130,7 +130,7 @@ export function createPitchSurfaceMaterial(options: PitchSurfaceOptions) {
   const uniforms = pitchUniforms(options, wet, material.color);
   material.userData["pitchUniforms"] = uniforms;
   material.customProgramCacheKey = () =>
-    `match-pitch-layers-v17:${Boolean(options.snow)}:${options.mergeLayers !== false}:${Boolean(wear)}:${Boolean(markings)}:${Boolean(options.microRoughness)}:${Boolean(broadcast)}:${Boolean(broadcast?.lines)}`;
+    `match-pitch-layers-v18:${Boolean(options.snow)}:${options.mergeLayers !== false}:${Boolean(wear)}:${Boolean(markings)}:${Boolean(options.microRoughness)}:${Boolean(broadcast)}:${Boolean(broadcast?.lines)}`;
   if (options.mergeLayers === false) return material;
   if (broadcast)
     material.onBeforeCompile = (shader) => {
@@ -264,7 +264,7 @@ function compileBroadcastSurface(shader: PitchShader, { snow, wear, lines }: Sur
         float clumpTone = clump.r * 2.0 - 1.0;
         vec2 mowFootprint = fwidth(vec2(dot(groundXZ, turfMow.xy),
           dot(groundXZ, vec2(-turfMow.y, turfMow.x))));
-        diffuseColor.rgb = turfColour(groundXZ, mowFootprint, leafTone * 0.007);
+        diffuseColor.rgb = turfColour(groundXZ, mowFootprint, leafTone * 0.035);
         diffuseColor.rgb *= max(0.0, 1.0 + leafTone * 0.62 + clumpTone * 0.24);
         // Roots stay cool and tips dry out first.
         diffuseColor.rgb *= mix(vec3(0.94, 0.99, 1.06), vec3(1.06, 1.01, 0.90), leaf.r);
@@ -319,7 +319,7 @@ function compileBroadcastSurface(shader: PitchShader, { snow, wear, lines }: Sur
       "#include <normal_fragment_maps>",
       `// Leaf tilt plus the roller's lean. World axes need no tangent frame here.
           vec2 leafLean = (leaf.ba - 0.5) * 1.5 + ((clump.ba - 0.5) * clumpTurn) * 0.55
-            + vec2(-turfMow.y, turfMow.x) * turfStripe * 0.07;
+            - turfLay * 0.16;
           ${lines ? "leafLean *= 1.0 - pitchPaintCoverage * 0.55;" : ""}
           normal = normalize((viewMatrix * vec4(leafLean.x, 1.0, leafLean.y, 0.0)).xyz);`,
     )
@@ -358,7 +358,7 @@ const perimeterLight = (wear: boolean) => `
           if (pitchWet > 0.35 && pitchFloodlight > 0.05) {
             vec3 wetV = normalize(cameraPosition - vec3(groundXZ.x, 0.0, groundXZ.y));
             // Anisotropic mowed-band modulation shifts specular tightness & grain lean per stripe.
-            float wetAlpha = clamp(mix(0.32, 0.19, pitchWet) * (1.0 - turfStripe * 0.15), 0.13, 0.38);
+            float wetAlpha = clamp(mix(0.32, 0.19, pitchWet) * 1.0, 0.13, 0.38);
             float wetA2 = wetAlpha * wetAlpha;
             float wetNdv = max(wetV.y, 0.04);
             float wetFresnel = 0.04 + 0.96 * pow(1.0 - wetNdv, 5.0);
@@ -367,7 +367,7 @@ const perimeterLight = (wear: boolean) => `
             // Droplets, not crossed sine waves: those printed a grid of bright
             // bars inside the reflection of every floodlight.
             vec3 wetN = normalize(vec3(
-              turfNoise(wetGrainUv) * 0.17 * wetGrainVis + turfStripe * 0.09,
+              turfNoise(wetGrainUv) * 0.17 * wetGrainVis,
               1.0,
               turfNoise(wetGrainUv + 37.0) * 0.17 * wetGrainVis
             ));
