@@ -79,6 +79,17 @@ it("says when an edit did not fit on the device", () => {
   expect(readCustom().clubs).toEqual({});
 });
 
+it("never lets an edit that was refused show up in the next read", () => {
+  // Nothing stored: every reader gets the same answer, so nobody may change it.
+  stored.clear();
+  room = 0;
+  const before = readCustom();
+  expect(upsertClub(renamed)).toBe(false);
+  expect(removeClub("fla")).toBe(false);
+  expect(readCustom()).toBe(before);
+  expect(before).toEqual({ clubs: {}, players: [], competitions: [] });
+});
+
 it("never erases the older copies to make room for an edit", () => {
   const copies = JSON.stringify([{ version: 1, data: "x".repeat(400) }]);
   stored.set("manager3d.custom.snapshots.v1", copies);

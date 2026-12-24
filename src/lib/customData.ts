@@ -17,7 +17,7 @@ import {
 } from "@/game/customStyle";
 import type { Club, League, Player, Position } from "@/game/types";
 import { scopedKey } from "@/lib/world-scope";
-import { readCustom } from "./custom-data-storage";
+import { draftCustom, readCustom } from "./custom-data-storage";
 export { readCustom } from "./custom-data-storage";
 export { badgeFor } from "@/game/customStyle";
 
@@ -160,19 +160,19 @@ export function writeCustom(data: CustomData): boolean {
 }
 
 export function upsertClub(override: ClubOverride) {
-  const data = readCustom();
+  const data = draftCustom();
   data.clubs[override.id] = override;
   return writeCustom(data);
 }
 
 export function removeClub(id: string) {
-  const data = readCustom();
+  const data = draftCustom();
   delete data.clubs[id];
   return writeCustom(data);
 }
 
 export function upsertPlayer(player: CustomPlayer) {
-  const data = readCustom();
+  const data = draftCustom();
   const i = data.players.findIndex((p) => p.id === player.id);
   if (i >= 0) data.players[i] = player;
   else data.players.push(player);
@@ -180,7 +180,7 @@ export function upsertPlayer(player: CustomPlayer) {
 }
 
 export function removePlayer(id: string) {
-  const data = readCustom();
+  const data = draftCustom();
   data.players = data.players.filter((p) => p.id !== id);
   return writeCustom(data);
 }
@@ -194,7 +194,7 @@ export function customPlayersFor(clubId: string): CustomPlayer[] {
 /* -------------------------------------------------------------------------- */
 
 export function upsertCompetition(comp: CustomCompetition) {
-  const data = readCustom();
+  const data = draftCustom();
   const i = data.competitions.findIndex((c) => c.id === comp.id);
   if (i >= 0) data.competitions[i] = comp;
   else data.competitions.push(comp);
@@ -202,7 +202,7 @@ export function upsertCompetition(comp: CustomCompetition) {
 }
 
 export function removeCompetition(id: string) {
-  const data = readCustom();
+  const data = draftCustom();
   data.competitions = data.competitions.filter((c) => c.id !== id);
   return writeCustom(data);
 }
