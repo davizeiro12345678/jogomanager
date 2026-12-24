@@ -51,7 +51,7 @@ import { useT } from "@/i18n/provider";
 export function CoachCareerPage() {
   const { lang } = useT();
   const text = coachCareerMessages(lang);
-  const { career: ready, settling, update, isLoading } = useCareer();
+  const { career: ready, settling, saving, update, isLoading } = useCareer();
   // While the save of this page lands the career is on hold: everything stays
   // where it is and no control answers.
   const career = ready ?? settling;
@@ -61,11 +61,14 @@ export function CoachCareerPage() {
   const [busy, setBusy] = useState(false);
   const running = useRef(false);
   const [weekFailed, setWeekFailed] = useState(false);
-  const locked = busy || !ready;
+  // With an account the career is back before its copy reaches the cloud, and a
+  // change made in between is refused.
+  const held = saving || !ready;
+  const locked = busy || held;
   // A scene opens once the week is saved, because its choice is saved too, and
   // then stays open until it ends.
   const [onStage, setOnStage] = useState<string | null>(null);
-  if (scene !== onStage && (ready || !scene)) setOnStage(scene);
+  if (scene !== onStage && !(scene && held)) setOnStage(scene);
   // The panels of the week start over with each round, and the button that was
   // pressed goes with them. The keyboard goes on from the same part of the page.
   const resume = useRef(false);
@@ -133,7 +136,7 @@ export function CoachCareerPage() {
     );
 
   async function run(action: WeekActionId) {
-    if (!ready || ready.sacked || running.current) return;
+    if (!ready || held || ready.sacked || running.current) return;
     running.current = true;
     resume.current = true;
     setBusy(true);
