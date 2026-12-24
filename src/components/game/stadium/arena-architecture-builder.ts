@@ -117,8 +117,8 @@ export function buildArenaArchitecture(
       if (family === "grand" || family === "monumental") {
         // Wide roofs carry a lattice under the fascia, hung from every beam. Painted, not
         // bare: thin bright steel would sparkle under the floodlights.
-        const drop = 2.3;
-        const top = roofY - 1.37;
+        const drop = 2.6;
+        const top = roofY - 1;
         const z = edgeZ + side * 0.5;
         box([108.4, 0.26, 0.26], [0, top - drop, z], concrete, undefined, near);
         for (let i = -10; i < 10; i++)
@@ -129,10 +129,11 @@ export function buildArenaArchitecture(
             [0, 0, Math.atan2(i % 2 ? drop : -drop, 6)],
             near,
           );
-        // The largest also prop it back to where the bay's braces cross.
+        // The largest also prop it back to where the bay's braces cross. A
+        // partial roof has its canopy in the way.
         const back = 5.5 + over / 2;
-        const rise = drop + 0.77;
-        if (family === "monumental")
+        const rise = drop + 0.4;
+        if (family === "monumental" && roof === "total")
           for (let i = -5; i < 5; i++)
             box(
               [0.18, 0.18, Math.hypot(back, rise)],

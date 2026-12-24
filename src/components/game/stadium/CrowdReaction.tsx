@@ -358,7 +358,7 @@ if (flashNow <= 0.0) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);`,
     </points>
   );
 }
-const FLASH_PROGRAM_KEY = () => "crowd-flash-v2";
+const FLASH_PROGRAM_KEY = () => "crowd-flash-v3";
 
 /**
  * Reação completa. `night` liga os flashes (de dia eles não fazem sentido) e

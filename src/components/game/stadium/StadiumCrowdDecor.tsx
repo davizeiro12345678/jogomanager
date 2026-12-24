@@ -419,7 +419,7 @@ export function CrowdFlags({
     const cheer = uCheer.current.value;
     const joy = mood && (mood.mood === "erupt" || mood.mood === "chance") ? mood.intensity : 0;
     cheer.x += ((state?.still ? 0 : joy) - cheer.x) * (1 - Math.exp(-dt * 4));
-    cheer.y = mood?.side === "away" ? 1 : 0;
+    cheer.y += ((mood?.side === "away" ? 1 : 0) - cheer.y) * (1 - Math.exp(-dt * 25));
     uWind.current.value =
       (0.12 + (sim.wind?.strength01 ?? 0.25) * 1.6) *
       (0.75 + 0.25 * Math.sin(clock.elapsedTime * 0.9));
