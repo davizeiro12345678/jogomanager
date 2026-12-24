@@ -57,6 +57,15 @@ it("uses a cooler reflected ground fill in snow without adding light sources", (
   }
 });
 
+it("lets cloud soften the shadow of the stands but never the floodlit one", () => {
+  for (const weather of ["chuva", "neve"] as const) {
+    expect(matchLighting("dia", weather, false).shadowStrength).toBeLessThan(0.5);
+    expect(matchLighting("entardecer", weather, false).shadowStrength).toBeLessThan(0.5);
+    expect(matchLighting("noite", weather, false).shadowStrength).toBe(1);
+  }
+  expect(matchLighting("dia", "molhado", false).shadowStrength).toBe(1);
+});
+
 it("keeps daylight IBL restrained and preserves diffuse shadow fill", () => {
   const day = matchLighting("dia", "seco", false);
   expect(day.environmentKey).toBeLessThanOrEqual(1.65);
