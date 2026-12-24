@@ -617,8 +617,9 @@ export function LowPlayers({
         elapsed < 0.11 &&
         (poseCache.rootX - rootX) ** 2 + (poseCache.rootZ - rootZ) ** 2 < 4;
       const ballDistance = Math.hypot(sim.ball.x - player.x, sim.ball.z - player.z);
+      // Out of frame only the shadow shows, and it reads the same at half the rate.
       const distant =
-        isFar &&
+        (isFar || !seen) &&
         previewAt === undefined &&
         !paused &&
         !goalPresentation &&
