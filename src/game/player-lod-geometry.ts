@@ -201,7 +201,7 @@ export function createLowPlayerGeometries(
       },
     ),
     hands: bakeVertexColor(
-      lowHand(compact ? 5 : ultra ? 12 : 6, compact ? 3 : ultra ? 8 : 4),
+      lowHand(compact ? 5 : ultra ? 10 : 6, compact ? 3 : ultra ? 7 : 4),
       (_x, y) => {
         const v = 0.92 + (0.5 - y) * 0.08;
         return [v, v, v];

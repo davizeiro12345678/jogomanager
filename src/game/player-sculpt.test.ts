@@ -12,7 +12,7 @@ import { HERO_MESH_COST } from "./draw-budget";
 import { lookFor, proportionsFor, type HairStyle } from "./player-model";
 import { faceMorphology, skinAlbedo } from "./player-morphology";
 import { playerMaterials } from "./player-materials";
-import { beardAlbedo } from "./rig-materials";
+import { beardAlbedo, eyeWhiteMaterial } from "./rig-materials";
 import {
   buildSculptedFace,
   eyelidSurface,
@@ -380,9 +380,7 @@ describe("sculpted football player", () => {
   it("embeds almond eyes in the sculpted sockets instead of floating eyeballs", () => {
     const mats = playerMaterials(look, kit, null, "alta");
     const face = buildSculptedFace(P, look, mats, true);
-    const lenses = face.face.filter(
-      (part) => (part.material as THREE.MeshStandardMaterial).color?.getHexString() === "c9c3b8",
-    );
+    const lenses = face.face.filter((part) => part.material === eyeWhiteMaterial(true));
     expect(lenses).toHaveLength(2);
     for (const lens of lenses) {
       const points = lens.geometry.getAttribute("position");
@@ -407,9 +405,7 @@ describe("sculpted football player", () => {
 
     const mats = playerMaterials(look, kit, null, "alta");
     const face = buildSculptedFace(P, look, mats, true);
-    const eyePatches = face.face.filter(
-      (part) => (part.material as THREE.MeshStandardMaterial).color?.getHexString() === "c9c3b8",
-    );
+    const eyePatches = face.face.filter((part) => part.material === eyeWhiteMaterial(true));
     expect(eyePatches).toHaveLength(2);
     const centers = eyePatches.map((part) => {
       const points = part.geometry.getAttribute("position");

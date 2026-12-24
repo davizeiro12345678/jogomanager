@@ -68,6 +68,8 @@ export type MatchFace = (
   P: Proportions,
   look: PlayerLook,
   skin: THREE.Material,
+  lids: RigPart[],
+  neck: RigPart[],
 ) => BuildSteps<void>;
 
 export interface RigBodyContext {
@@ -672,7 +674,15 @@ export function* rigBodySteps(ctx: RigBodyContext): BuildSteps<RigBody> {
   yield;
   const sculpt = yield* sculptedFaceSteps(P, look, mats, hi, portrait, ctx.headSampling);
   const { head, face, eyes, jaw, eyelidUpperL, eyelidLowerL, eyelidUpperR, eyelidLowerR } = sculpt;
-  if (hi && !portrait && ctx.matchFace) yield* ctx.matchFace(head, P, look, skin);
+  if (hi && !portrait && ctx.matchFace)
+    yield* ctx.matchFace(
+      head,
+      P,
+      look,
+      skin,
+      [...eyelidUpperL, ...eyelidLowerL, ...eyelidUpperR, ...eyelidLowerR],
+      neck,
+    );
   const hairParts = sculpt.hair;
   const hairSecondaryParts = sculpt.hairSecondary;
 

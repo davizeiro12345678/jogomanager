@@ -94,7 +94,7 @@ export function eyeWhiteMaterial(hi = false): THREE.Material {
   return sharedDetailMaterial(`eye-white:${hi}`, () =>
     hi
       ? new THREE.MeshPhysicalMaterial({
-          color: "#c9c3b8",
+          color: "#a8a197",
           vertexColors: true,
           roughness: 0.34,
           clearcoat: 0.55,

@@ -48,6 +48,7 @@ import { applyLowKitShader, lowKitPattern } from "@/game/player-lod-kit";
 import { LowShortsAnimator } from "@/game/player-lod-shorts";
 import { LowTorsoAnimator } from "@/game/player-lod-torso";
 import { armAlbedo, clothAlbedo, skinAlbedo } from "@/game/player-morphology";
+import { applySkinSurface, coveredLimb } from "@/game/body-surface";
 import {
   appendPlayerInstance,
   capturePlayerPalette,
@@ -264,6 +265,8 @@ export function LowPlayers({
     [webgl2, shirtPrints],
   );
   useEffect(() => () => prints?.texture.dispose(), [prints]);
+  // The surfaces of the detailed athlete of Alta; Média has plain ones up close too.
+  const surfaces = webgl2 && !compactGeometry;
   const materials = useMemo(() => {
     const useMaps = !simplified && webgl2;
     const shadow = new THREE.MeshBasicMaterial({
@@ -298,18 +301,6 @@ export function LowPlayers({
       roughness: 0.84,
       envMapIntensity: 0.48,
     });
-    skin.onBeforeCompile = (shader) => {
-      shader.fragmentShader = shader.fragmentShader.replace(
-        "#include <lights_fragment_end>",
-        `#include <lights_fragment_end>
-        // Warm wrapped subsurface bounce across the terminator + grazing skin scatter.
-        float skinGrazing = pow(max(0.0, 1.0 - abs(dot(normal, normalize(vViewPosition)))), 2.6);
-        float skinBounce = dot(reflectedLight.indirectDiffuse, vec3(0.333));
-        reflectedLight.indirectDiffuse += diffuseColor.rgb * vec3(1.0, 0.42, 0.24)
-          * skinGrazing * min(0.085, 0.022 + skinBounce * 0.14);`,
-      );
-    };
-    skin.customProgramCacheKey = () => "low-skin-broadcast-v7";
     const cloth = new THREE.MeshStandardMaterial({
       color: "white",
       vertexColors: true,
@@ -319,6 +310,9 @@ export function LowPlayers({
         ? { normalMap: shortsPanelNormal(), normalScale: new THREE.Vector2(0.22, 0.22) }
         : {}),
     });
+    // The same skin as the detailed athlete: a promotion changes the
+    // sharpness of the body, never its colour.
+    if (surfaces) applySkinSurface(skin);
     const hair = new THREE.MeshStandardMaterial({
       color: "white",
       vertexColors: true,
@@ -330,7 +324,7 @@ export function LowPlayers({
         : {}),
     });
     return { shadow, torso, boots, skin, cloth, hair };
-  }, [shadowTexture, webgl2, simplified, prints]);
+  }, [shadowTexture, webgl2, simplified, surfaces, prints]);
   const kitSource = useMemo(() => new Float32Array(MAX_PLAYERS * 4), []);
   const kitAttribute = useMemo(() => {
     const attribute = new THREE.InstancedBufferAttribute(new Float32Array(MAX_PLAYERS * 4), 4);
@@ -412,21 +406,26 @@ export function LowPlayers({
             : awayKit;
       const set = (batch: Batch, i: number, hex: string) =>
         refs.current[batch]?.setColorAt(i, color.set(hex));
+      const limb = (batch: Batch, i: number, hex: string) => {
+        color.set(hex);
+        if (surfaces && hex !== skinColor) coveredLimb(color);
+        refs.current[batch]?.setColorAt(i, color);
+      };
       set("torso", index, clothAlbedo(kit.base));
       color.set(kit.detail);
       kitSource.set([color.r, color.g, color.b, lowKitPattern(kit.pattern)], index * 4);
       set("hips", index, clothAlbedo(kit.shorts));
       set("head", index, skinColor);
       set("neck", index, skinColor);
-      for (const family of LOW_HAIR_FAMILIES) set(family, index, look.hairColor);
-      for (let side = 0; side < 2; side++) {
-        const i = index * 2 + side;
-        set("arms", i, armAlbedo(look, kit.base));
       // A machine cut keeps the shadow of its follicles, not a polished dome.
       const cut = MACHINE_CUT[look.hairStyle];
-        set("forearms", i, armAlbedo(look, kit.base));
+      for (const family of LOW_HAIR_FAMILIES) set(family, index, look.hairColor);
       if (cut) refs.current.cropped?.setColorAt(index, follicleTone(look, cut));
-        set("hands", i, look.gloves ? look.gloveColor : skinColor);
+      for (let side = 0; side < 2; side++) {
+        const i = index * 2 + side;
+        limb("arms", i, armAlbedo(look, kit.base));
+        limb("forearms", i, armAlbedo(look, kit.base));
+        limb("hands", i, look.gloves ? look.gloveColor : skinColor);
         set("sleeves", i, clothAlbedo(kit.pattern === "sleeves" ? kit.detail : kit.base));
         set("thighs", i, skinColor);
         set("shins", i, skinColor);
@@ -456,6 +455,7 @@ export function LowPlayers({
     kitSource,
     geometries,
     materials,
+    surfaces,
   ]);
   useFrame(({ clock, camera, frameloop }, rawDt) => {
     // A model mounted while paused still needs its first set of matrices.
@@ -529,13 +529,13 @@ export function LowPlayers({
       placeScaledInstancePart(part, parent, x, y, z, sx, sy, sz);
       commit(batch, i);
     };
+    const crown = (family: LowHairFamily, i: number, p: Proportions, height: number) =>
+      draw(family, i, tmp.head, 0, 0, 0, p.headW * 2, p.headR * 2 * height, p.headD * 2);
     const keyX = lightPosition?.[0] ?? 52;
     const keyZ = lightPosition?.[2] ?? 68;
     const keyLen = Math.hypot(keyX, keyZ) || 1;
     const shadowStretch =
       1 + Math.min(2.4, keyLen / Math.max(12, Math.abs(lightPosition?.[1] ?? 65))) * 0.7;
-    const crown = (family: LowHairFamily, i: number, p: Proportions, height: number) =>
-      draw(family, i, tmp.head, 0, 0, 0, p.headW * 2, p.headR * 2 * height, p.headD * 2);
     const shadowYaw = Math.atan2(keyX, keyZ);
     const shadowOffsetX = (-keyX / keyLen) * (0.14 + (shadowStretch - 1) * 0.18);
     const shadowOffsetZ = (-keyZ / keyLen) * (0.14 + (shadowStretch - 1) * 0.18);

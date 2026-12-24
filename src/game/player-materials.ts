@@ -50,6 +50,7 @@ import {
 const NEUTRAL_STEPS: SurfaceSteps = { sweat: 0, dirt: 0, wet: 0 };
 import { SKIN_TONES } from "@/game/kits";
 import { shade, skinShadow } from "@/game/player-model";
+import { applySkinSurface } from "./body-surface";
 import { clothAlbedo, skinAlbedo } from "./player-morphology";
 
 export type MaterialQuality = "alta" | "media" | "baixa";
@@ -341,60 +342,6 @@ function applyCreaseSurface(material: THREE.Material) {
   material.customProgramCacheKey = () => "jersey-anatomical-crease-v9";
 }
 
-/** Wet facial highlights + pre-integrated wrap subsurface scattering (SSS) for lifelike skin.
- * UVs match the head's nonuniform anatomical grid; the rest of the skin gets
- * warm terminator wrap scatter and restrained moisture response. No new maps or materials. */
-function applyWetSkinSurface(material: THREE.Material, wet: number) {
-  material.onBeforeCompile = (shader) => {
-    shader.uniforms["skinRainWet"] = { value: wet };
-    shader.vertexShader = shader.vertexShader.replace(
-      "#include <common>",
-      "#include <common>\nvarying vec2 vSkinSurfaceUv;",
-    );
-    shader.vertexShader = shader.vertexShader.replace(
-      "#include <begin_vertex>",
-      "#include <begin_vertex>\nvSkinSurfaceUv = uv;",
-    );
-    shader.fragmentShader = shader.fragmentShader.replace(
-      "#include <common>",
-      "#include <common>\nvarying vec2 vSkinSurfaceUv;\nuniform float skinRainWet;",
-    );
-    shader.fragmentShader = shader.fragmentShader.replace(
-      "#include <lights_physical_fragment>",
-      `#include <lights_physical_fragment>
-      float faceFront = 1.0 - smoothstep(0.08, 0.24, min(vSkinSurfaceUv.x, 1.0 - vSkinSurfaceUv.x));
-      float faceTZone = faceFront * (exp(-pow(abs((vSkinSurfaceUv.y - 0.72) / 0.13), 2.0))
-        + 0.75 * exp(-pow(abs((vSkinSurfaceUv.y - 0.48) / 0.11), 2.0)));
-      // Subtle oily-zone specular contrast on forehead/nose/cheekbones even when dry.
-      material.roughness = max(0.34, material.roughness - faceTZone * (0.07 + skinRainWet * 0.16));
-      #ifdef USE_CLEARCOAT
-        material.clearcoatRoughness = max(0.16, material.clearcoatRoughness - faceTZone * (0.08 + skinRainWet * 0.16));
-      #endif`,
-    );
-    shader.fragmentShader = shader.fragmentShader.replace(
-      "#include <lights_fragment_end>",
-      `#include <lights_fragment_end>
-      // Pre-integrated warm hemoglobin SSS across both the direct light terminator
-      // and grazing silhouettes (nose bridge, ears, cheekbones, jaw and fingers).
-      vec3 skinView = normalize(vViewPosition);
-      float sssNdotV = clamp(dot(normal, skinView), 0.0, 1.0);
-      float sssGrazing = pow(1.0 - sssNdotV, 2.2);
-      float directLuma = dot(reflectedLight.directDiffuse, vec3(0.299, 0.587, 0.114));
-      float indirectLuma = dot(reflectedLight.indirectDiffuse, vec3(0.299, 0.587, 0.114));
-      // Bell curve peaking right across the diffuse shadow terminator.
-      // Squared by hand: pow() of a negative base is undefined and may be NaN.
-      float terminatorOffset = (directLuma - 0.18) / 0.22;
-      float terminatorBand = exp(-terminatorOffset * terminatorOffset);
-      vec3 sssTint = vec3(1.0, 0.36, 0.19);
-      reflectedLight.directDiffuse += diffuseColor.rgb * sssTint
-        * terminatorBand * min(0.16, 0.045 + indirectLuma * 0.18);
-      reflectedLight.indirectDiffuse += diffuseColor.rgb * sssTint
-        * sssGrazing * min(0.14, 0.035 + indirectLuma * 0.18);`,
-    );
-  };
-  material.customProgramCacheKey = () => "skin-rain-micro-specular-v9";
-}
-
 /** Tangent-aligned Kajiya-Kay dual-lobe anisotropic hair shader.
  * Gives jet-black, brown, and blonde hair crisp silky strand-bundle highlights
  * without crushing dark hair into a flat matte swim-cap silhouette. */
@@ -562,11 +509,6 @@ export function playerMaterials(
           clearcoatNormalScale: new THREE.Vector2(0.25 + sweat * 0.75, 0.25 + sweat * 0.75),
           envMapIntensity: 0.46,
 
-          sheen: 0.22,
-          sheenRoughness: 0.68,
-          // tom avermelhado do sangue sob a pele: imita o espalhamento sub-superficial
-          // sem o custo de transmissão — a borda do rosto/braço fica "viva".
-          sheenColor: new THREE.Color(skinAlbedo(look.skin)).lerp(new THREE.Color("#f0b8a8"), 0.45),
           specularIntensity: 0.26 + sweat * 0.12,
           specularColor: new THREE.Color("#fff1e4"),
         })
@@ -766,7 +708,7 @@ export function playerMaterials(
   if (hi) {
     applyCreaseSurface(set.jersey);
     applyCreaseSurface(set.jerseyPlain);
-    applyWetSkinSurface(set.skin, surface ? surfaceFromSteps(surface).wet : 0);
+    applySkinSurface(set.skin, surface ? surfaceFromSteps(surface).wet : 0);
     applyHairAnisotropy(set.hair);
   }
   // Superfície da partida: suor, grama e chuva em cima dos materiais já
