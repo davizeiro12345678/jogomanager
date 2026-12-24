@@ -6,6 +6,7 @@ import {
   softenShadowFrustum,
   TURF_SHADING_GLSL,
   TURF_SHADOW_COVER_GLSL,
+  TURF_SPECULAR_GLSL,
   TURF_TILE_SCALE,
 } from "./turf-shading";
 import * as THREE from "three";
@@ -130,7 +131,7 @@ export function createPitchSurfaceMaterial(options: PitchSurfaceOptions) {
   const uniforms = pitchUniforms(options, wet, material.color);
   material.userData["pitchUniforms"] = uniforms;
   material.customProgramCacheKey = () =>
-    `match-pitch-layers-v18:${Boolean(options.snow)}:${options.mergeLayers !== false}:${Boolean(wear)}:${Boolean(markings)}:${Boolean(options.microRoughness)}:${Boolean(broadcast)}:${Boolean(broadcast?.lines)}`;
+    `match-pitch-layers-v19:${Boolean(options.snow)}:${options.mergeLayers !== false}:${Boolean(wear)}:${Boolean(markings)}:${Boolean(options.microRoughness)}:${Boolean(broadcast)}:${Boolean(broadcast?.lines)}`;
   if (options.mergeLayers === false) return material;
   if (broadcast)
     material.onBeforeCompile = (shader) => {
@@ -257,9 +258,8 @@ function compileBroadcastSurface(shader: PitchShader, { snow, wear, lines }: Sur
         // Leaves at life size, and the same leaves turned and enlarged as the
         // clumps between them. Both are mid-grey on average: their mipmaps
         // fade them to a plain tone, so no scale can shimmer or tile.
-        const mat2 clumpTurn = mat2(0.6, 0.8, -0.8, 0.6);
-        vec4 leaf = texture2D(turfTile, groundXZ * ${TURF_TILE_SCALE.toFixed(5)});
-        vec4 clump = texture2D(turfTile, clumpTurn * groundXZ * 0.137 + 0.31);
+        vec4 leaf = texture2D(turfTile, groundXZ * ${TURF_TILE_SCALE.toFixed(5)}, -0.6);
+        vec4 clump = texture2D(turfTile, TURF_CLUMP_TURN * groundXZ * 0.137 + 0.31);
         float leafTone = leaf.r * 2.0 - 1.0;
         float clumpTone = clump.r * 2.0 - 1.0;
         vec2 mowFootprint = fwidth(vec2(dot(groundXZ, turfMow.xy),
@@ -318,14 +318,14 @@ function compileBroadcastSurface(shader: PitchShader, { snow, wear, lines }: Sur
     .replace(
       "#include <normal_fragment_maps>",
       `// Leaf tilt plus the roller's lean. World axes need no tangent frame here.
-          vec2 leafLean = (leaf.ba - 0.5) * 1.5 + ((clump.ba - 0.5) * clumpTurn) * 0.55
+          vec2 leafLean = (leaf.ba - 0.5) * 1.5 + ((clump.ba - 0.5) * TURF_CLUMP_TURN) * 0.55
             - turfLay * 0.16;
           ${lines ? "leafLean *= 1.0 - pitchPaintCoverage * 0.55;" : ""}
           normal = normalize((viewMatrix * vec4(leafLean.x, 1.0, leafLean.y, 0.0)).xyz);`,
     )
     .replace(
       "#include <lights_physical_fragment>",
-      `#include <lights_physical_fragment>
+      `${TURF_SPECULAR_GLSL}
           ${wetCoat(wear, lines, "material.clearcoatRoughness = mix(material.clearcoatRoughness, 0.5, (1.0 - turfGrazing) * 0.75);")}`,
     )
     .replace(

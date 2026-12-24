@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import * as THREE from "three";
 import { selectSwardCells, type SwardSelection } from "./grass-cells";
 import { createSwardCell, FAR_SWARD, NEAR_SWARD, swardBladeIndices } from "./grass-tuft";
+import { createSwardMaterial } from "./grass-tuft-material";
+import { createPitchSurfaceMaterial, pitchSurfaceUniforms } from "./pitch-material";
 import { PITCH_LINE_GLSL } from "./turf-shading";
 
 describe("ultra sward", () => {
@@ -55,6 +57,45 @@ describe("ultra sward", () => {
     selectSwardCells({ x: NaN, y: 1, z: 0 }, planes, 2, 57.5, 39, 14, 400, matrices, out);
     expect(out.count).toBe(0);
   });
+});
+
+it("grows leaves from the tone, the water and the dry specular of their own ground", () => {
+  const pitch = createPitchSurfaceMaterial({
+    albedo: null,
+    roughness: null,
+    normal: null,
+    normalScale: new THREE.Vector2(),
+    markings: null,
+    wear: null,
+    wearOpacity: 0,
+    tint: new THREE.Color("white"),
+    wet: 0,
+    high: true,
+    broadcastSurface: {
+      fieldHalf: [57.5, 39],
+      shade: { edgeX: 45, edgeZ: 25, sideX: 1, sideZ: 1, strength: 0.36 },
+    },
+  });
+  const uniforms = pitchSurfaceUniforms(pitch);
+  const { material } = createSwardMaterial(uniforms);
+  const programs = [pitch, material].map((entry) => {
+    const { vertexShader, fragmentShader } = THREE.ShaderLib.standard;
+    const shader = { uniforms: {}, vertexShader, fragmentShader };
+    entry.onBeforeCompile(
+      shader as unknown as Parameters<typeof entry.onBeforeCompile>[0],
+      {} as THREE.WebGLRenderer,
+    );
+    return shader;
+  });
+  const [ground, leaf] = programs as [(typeof programs)[0], (typeof programs)[0]];
+  // The worker swaps the tile later: both must hold the same uniform object.
+  expect(ground.uniforms).toHaveProperty("turfTile", uniforms.turfTile);
+  expect(leaf.uniforms).toHaveProperty("turfTile", uniforms.turfTile);
+  expect(leaf.vertexShader).toContain("textureLod(turfTile");
+  for (const { fragmentShader } of programs)
+    expect(fragmentShader).toContain("material.specularF90 = mix(0.25, 1.0, pitchWet)");
+  pitch.dispose();
+  material.dispose();
 });
 
 /** The GLSL is scalar arithmetic only, so the shader source itself is executed. */

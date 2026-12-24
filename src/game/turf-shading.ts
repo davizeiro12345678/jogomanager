@@ -101,6 +101,7 @@ vec2 turfMowing(vec2 xz, vec2 footprint, float ragged) {
   return lay;
 }
 // Terms the caller reuses for wetness, snow and roughness.
+const mat2 TURF_CLUMP_TURN = mat2(0.6, 0.8, -0.8, 0.6);
 float turfPatch; float turfFleck; vec2 turfLay; float turfTraffic; float turfGrazing;
 vec3 turfColour(vec2 xz, vec2 footprint, float ragged) {
   // The eighth mip keeps the club's authored green and drops its painted bands.
@@ -136,8 +137,8 @@ vec3 turfColour(vec2 xz, vec2 footprint, float ragged) {
   colour *= 1.0 - vec3(0.13, 0.075, 0.03) * damp;
   // Warm tips glow towards low sunlight.
   float scatter = clamp(-dot(view, pitchKeyDirection.xz), 0.0, 1.0);
-  colour *= mix(vec3(1.0), vec3(1.18, 1.10, 0.90),
-    turfGrazing * turfGrazing * (0.25 + 0.75 * scatter) * mix(0.6, 0.18, pitchWet));
+  colour *= mix(vec3(1.0), vec3(1.34, 1.20, 0.78),
+    turfGrazing * turfGrazing * (0.12 + 0.88 * scatter) * mix(0.6, 0.18, pitchWet));
   // Ryegrass is far less saturated than mower dye.
   colour = mix(vec3(dot(colour, vec3(0.2126, 0.7152, 0.0722))) * vec3(1.08, 1.02, 0.74), colour, 0.78);
   colour *= mix(vec3(1.0), vec3(0.74, 0.83, 0.82), pitchWet);
@@ -182,3 +183,11 @@ float turfMapCover() {
 }`;
 
 export const TURF_TILE_SCALE = 1 / TURF_TILE_METRES;
+
+/**
+ * Leaves shade each other, so a dry sward has no mirror at grazing angles. The
+ * standard material gave it one: the sky lay over the far pitch like varnish
+ * and dyed the darker stripes orange at sunset. Water brings it back.
+ */
+export const TURF_SPECULAR_GLSL = /* glsl */ `#include <lights_physical_fragment>
+  material.specularF90 = mix(0.25, 1.0, pitchWet);`;
