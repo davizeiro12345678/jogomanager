@@ -4,19 +4,22 @@ import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { FIELD_Z } from "@/game/sim-rules";
 import type { SimView } from "@/game/sim-contracts";
-import { StaticBatch } from "./StaticBatch";
+import { LED_MESH_GLSL } from "@/game/stadium-led";
+import { useReducedMotionRef } from "./crowd-reduced-motion";
 
 export function Scoreboard({
   sim,
   replay,
   goalPulse,
   rings = 0,
+  night = false,
 }: {
   sim: SimView;
   replay: boolean;
   goalPulse: React.MutableRefObject<number>;
   /** Size of the ground: tall stands and their roof used to cut the score in half. */
   rings?: number;
+  night?: boolean;
 }) {
   const board = useMemo(() => {
     if (typeof document === "undefined") return null;
@@ -35,25 +38,32 @@ export function Scoreboard({
       map: board?.texture ?? null,
       toneMapped: false,
     });
-    material.customProgramCacheKey = () => "scoreboard-goal-tint-v6";
+    // Readable against a bright sky, without a glare over the stand at night.
+    material.color.setScalar(night ? 0.8 : 1.1);
+    material.customProgramCacheKey = () => "scoreboard-goal-tint-v7";
     material.onBeforeCompile = (shader) => {
       shader.uniforms["goalFlash"] = goalFlash;
       shader.fragmentShader = shader.fragmentShader
-        .replace("#include <common>", "#include <common>\nuniform float goalFlash;")
+        .replace("#include <common>", `#include <common>\nuniform float goalFlash;${LED_MESH_GLSL}`)
         .replace(
           "#include <opaque_fragment>",
           `
           outgoingLight += vec3(0.18, 0.06, 0.015) * goalFlash;
+          #ifdef USE_MAP
+          outgoingLight *= ledMesh(vMapUv * vec2(292.0, 91.0));
+          #endif
           #include <opaque_fragment>`,
         );
     };
     return material;
-  }, [board, goalFlash]);
+  }, [board, goalFlash, night]);
   useEffect(() => () => panelMaterial.dispose(), [panelMaterial]);
   const tick = useRef(0);
+  const reducedMotion = useReducedMotionRef();
   useFrame(({ clock }) => {
-    goalFlash.value =
-      Math.max(0, goalPulse.current) * (0.5 + 0.5 * Math.sin(clock.elapsedTime * Math.PI * 8));
+    // One slow breath a second: anything near three flashes is a health risk.
+    const breath = reducedMotion.current ? 0 : Math.sin(clock.elapsedTime * Math.PI * 2);
+    goalFlash.value = Math.max(0, goalPulse.current) * (0.5 + 0.5 * breath);
     if (!board || ++tick.current % 12 !== 0) return;
     const possessionTotal = sim.stats.home.possessionTicks + sim.stats.away.possessionTicks;
     const homePossession =
@@ -151,52 +161,15 @@ export function Scoreboard({
   useEffect(() => () => board?.texture.dispose(), [board]);
   return (
     <group position={[0, Math.max(22, 15.6 + rings * 1.45), -(FIELD_Z + 26)]}>
-      <StaticBatch immutable signature={`scoreboard-frame:${sim.home.primary}:${sim.away.primary}`}>
-        <mesh>
-          <boxGeometry args={[30, 11, 1]} />
-          <meshStandardMaterial color="#0b0e12" roughness={0.55} metalness={0.25} />
-        </mesh>
-        {[-9, 9].map((x) => (
-          <mesh key={x} position={[x, -6.4, 0]}>
-            <boxGeometry args={[0.5, 2.6, 0.7]} />
-            <meshStandardMaterial color="#0b0e12" roughness={0.55} metalness={0.25} />
-          </mesh>
-        ))}
-        <mesh position={[0, 0, 0.55]}>
-          <planeGeometry args={[28.6, 9.6]} />
-          <meshStandardMaterial color="#04070b" emissive="#0a1a12" emissiveIntensity={0.5} />
-        </mesh>
-        {/* Club-colored LED bezel accents */}
-        <mesh position={[-7.3, 4.9, 0.56]}>
-          <boxGeometry args={[14.6, 0.24, 0.06]} />
-          <meshBasicMaterial color={sim.home.primary} toneMapped={false} />
-        </mesh>
-        <mesh position={[7.3, 4.9, 0.56]}>
-          <boxGeometry args={[14.6, 0.24, 0.06]} />
-          <meshBasicMaterial color={sim.away.primary} toneMapped={false} />
-        </mesh>
-        <mesh position={[-7.3, -4.9, 0.56]}>
-          <boxGeometry args={[14.6, 0.24, 0.06]} />
-          <meshBasicMaterial color={sim.home.primary} toneMapped={false} />
-        </mesh>
-        <mesh position={[7.3, -4.9, 0.56]}>
-          <boxGeometry args={[14.6, 0.24, 0.06]} />
-          <meshBasicMaterial color={sim.away.primary} toneMapped={false} />
-        </mesh>
-        <mesh position={[-14.6, 0, 0.56]}>
-          <boxGeometry args={[0.24, 9.8, 0.06]} />
-          <meshBasicMaterial color={sim.home.primary} toneMapped={false} />
-        </mesh>
-        <mesh position={[14.6, 0, 0.56]}>
-          <boxGeometry args={[0.24, 9.8, 0.06]} />
-          <meshBasicMaterial color={sim.away.primary} toneMapped={false} />
-        </mesh>
-      </StaticBatch>
+      <mesh>
+        <boxGeometry args={[30, 10, 1]} />
+        <meshStandardMaterial color="#0b0e12" roughness={0.55} metalness={0.25} />
+      </mesh>
       {/* O placar DOM concentra os dados. O painel físico continua emissivo,
           sem gerar atlas de fonte/worker dentro do caminho crítico da partida. */}
       {board ? (
-        <mesh position={[0, 0, 0.62]} userData={{ cinematicDynamic: true }}>
-          <planeGeometry args={[28.2, 8.9]} />
+        <mesh position={[0, 0, 0.52]} userData={{ cinematicDynamic: true }}>
+          <planeGeometry args={[29.2, 9.1]} />
           <primitive object={panelMaterial} attach="material" />
         </mesh>
       ) : null}

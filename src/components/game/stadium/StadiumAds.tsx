@@ -1,11 +1,38 @@
-import { useEffect, useMemo, useRef, type MutableRefObject } from "react";
+import { useEffect, useMemo, type MutableRefObject } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { FIELD_X, FIELD_Z } from "@/game/sim-rules";
+import { LED_MESH_GLSL, ledSlide } from "@/game/stadium-led";
 import { useVisual } from "@/game/visual-settings";
+import { useReducedMotionRef } from "./crowd-reduced-motion";
 import { adTexture, retainAdTexture } from "./textures/ads";
 
-const LED_PROGRAM_KEY = () => "broadcast-led-goool-v6";
+const LED_PROGRAM_KEY = () => "broadcast-led-goool-v7";
+const SIDE = (FIELD_X + 8) * 2;
+const END = (FIELD_Z + 4.9) * 2;
+
+/** All boards in one draw. Only the face towards the pitch shows the ribbon:
+ * the cabinet reads the black first line of the texture. */
+function boardRing(ends: boolean) {
+  const boards = [
+    [0, -(FIELD_Z + 5), 0, SIDE, 3],
+    [0, FIELD_Z + 5, Math.PI, SIDE, 3],
+    [-(FIELD_X + 5), 0, Math.PI / 2, END, 2],
+    [FIELD_X + 5, 0, -Math.PI / 2, END, 2],
+  ].slice(0, ends ? 4 : 2) as [number, number, number, number, number][];
+  const parts = boards.map(([x, z, turn, length, ribbons]) => {
+    const box = new THREE.BoxGeometry(length, 1.24, 0.22);
+    const uv = box.getAttribute("uv");
+    for (let i = 0; i < uv.count; i++)
+      if (i >= 16 && i < 20) uv.setX(i, uv.getX(i) * ribbons);
+      else uv.setXY(i, 0, 0);
+    return box.rotateY(turn).translate(x, 0.62, z);
+  });
+  const ring = mergeGeometries(parts);
+  parts.forEach((part) => part.dispose());
+  return ring;
+}
 
 export function AdBoards({
   homeColor,
@@ -19,20 +46,21 @@ export function AdBoards({
   goalPulse?: MutableRefObject<number> | undefined;
 }) {
   const visual = useVisual();
-  const sponsors = visual.sponsors;
-  const showEndBoards = visual.quality === "alta" || visual.quality === "cinema";
-  const key = sponsors.join(",");
-  const tex = useMemo(
+  const key = visual.sponsors.join(",");
+  const ends = visual.quality === "alta" || visual.quality === "cinema";
+  const ring = useMemo(() => boardRing(ends), [ends]);
+  useEffect(() => () => ring.dispose(), [ring]);
+  const source = useMemo(
     () => adTexture(homeColor, awayColor, key ? key.split(",") : []),
     [homeColor, awayColor, key],
   );
-  const matA = useRef<THREE.MeshStandardMaterial>(null);
-  useEffect(() => retainAdTexture(tex), [tex]);
-  const matB = useRef<THREE.MeshStandardMaterial>(null);
-  const matEndA = useRef<THREE.MeshStandardMaterial>(null);
-  const matEndB = useRef<THREE.MeshStandardMaterial>(null);
-  const len = (FIELD_X + 8) * 2;
-  const endLen = (FIELD_Z + 4.9) * 2;
+  useEffect(() => retainAdTexture(source), [source]);
+  const ribbon = useMemo(() => {
+    const texture = source?.clone() ?? null;
+    if (texture) texture.needsUpdate = true;
+    return texture;
+  }, [source]);
+  useEffect(() => () => ribbon?.dispose(), [ribbon]);
   const ledUniforms = useMemo(
     () => ({
       ledTime: { value: 0 },
@@ -65,15 +93,18 @@ export function AdBoards({
       uniform float ledGoalPulse;
       uniform vec3 ledHome;
       uniform vec3 ledAway;
+      ${LED_MESH_GLSL}
+      vec2 aa;
       float ledRect(vec2 p, vec2 lo, vec2 hi) {
-        vec2 aa = max(fwidth(p), vec2(0.004));
         vec2 a = smoothstep(lo - aa, lo + aa, p);
         vec2 b = 1.0 - smoothstep(hi - aa, hi + aa, p);
         return a.x * a.y * b.x * b.y;
       }
       // Repeated G O O O L !, rasterised directly in the existing LED draw.
       float ledGoalText(vec2 uv) {
-        vec2 word = vec2(fract(uv.x * 8.0) * 6.0, uv.y);
+        vec2 word = vec2(fract(uv.x * 4.0) * 6.0, uv.y);
+        // Taken before the wrap: its jump drew a line between the letters.
+        aa = max(fwidth(vec2(uv.x * 24.0, uv.y)), vec2(0.004));
         float letter = floor(word.x);
         vec2 p = vec2(fract(word.x), word.y);
         float left = ledRect(p, vec2(0.13, 0.17), vec2(0.25, 0.83));
@@ -92,112 +123,43 @@ export function AdBoards({
       shader.fragmentShader = shader.fragmentShader.replace(
         "#include <emissivemap_fragment>",
         `#include <emissivemap_fragment>
-      vec2 diodeUv = vLedUv * vec2(440.0, 9.0);
-      float diodeVisibility = 1.0 - smoothstep(0.3, 1.0, max(fwidth(diodeUv).x, fwidth(diodeUv).y));
-      vec2 diode = sin(diodeUv * 6.28318);
-      float diodeShimmer = diode.x * diode.y * 0.025 * diodeVisibility;
-      float ledFacing = abs(dot(normal, normalize(vViewPosition)));
-      totalEmissiveRadiance *= (1.0 + diodeShimmer) * mix(0.72, 1.0, smoothstep(0.0, 0.45, ledFacing));
-      float goalWave = 0.5 + 0.5 * sin(vLedUv.x * 30.0 - ledTime * 7.0);
+      float goalAmount = smoothstep(0.08, 0.2, ledGoalPulse) * step(0.001, vLedUv.y);
+      float goalWave = 0.5 + 0.5 * sin(vLedUv.x * 20.0 - ledTime * 5.0);
       vec3 goalColor = mix(ledHome, ledAway, goalWave);
       float goalText = ledGoalText(vLedUv);
-      float goalAmount = clamp(ledGoalPulse, 0.0, 1.0);
       totalEmissiveRadiance = mix(totalEmissiveRadiance,
         goalColor * (0.32 + goalWave * 0.22) + vec3(goalText) * 1.15, goalAmount);
-      diffuseColor.rgb = mix(diffuseColor.rgb, goalColor * 0.3 + vec3(goalText) * 0.6, goalAmount);`,
+      // Diodes four centimetres apart; a panel also dims at a grazing look.
+      totalEmissiveRadiance *= ledMesh(vLedUv * vec2(1008.0, 31.0))
+        * mix(0.72, 1.0, smoothstep(0.0, 0.45, abs(dot(normal, normalize(vViewPosition)))));`,
       );
     },
     [ledUniforms],
   );
-  const ledProgramKey = LED_PROGRAM_KEY;
 
-  const texA = useMemo(() => {
-    if (!tex) return null;
-    const t = tex.clone();
-    t.needsUpdate = true;
-    t.repeat.set(3, 1);
-    return t;
-  }, [tex]);
-  const texB = useMemo(() => {
-    if (!tex) return null;
-    const t = tex.clone();
-    t.needsUpdate = true;
-    t.repeat.set(3, 1);
-    t.offset.x = 0.5;
-    return t;
-  }, [tex]);
-  useEffect(
-    () => () => {
-      texA?.dispose();
-      texB?.dispose();
-    },
-    [texA, texB],
-  );
-
-  const flickerClock = useRef(0);
-  useFrame(({ clock }, delta) => {
-    ledUniforms.ledTime.value = clock.elapsedTime;
+  const reducedMotion = useReducedMotionRef();
+  useFrame(({ clock }) => {
+    const still = reducedMotion.current === true;
+    ledUniforms.ledTime.value = still ? 0 : clock.elapsedTime;
     ledUniforms.ledGoalPulse.value = goalPulse?.current ?? 0;
-    if (texA) texA.offset.x = (texA.offset.x + delta * 0.05) % 1;
-    if (texB) texB.offset.x = (texB.offset.x - delta * 0.05 + 1) % 1;
-    // The LED scroll remains smooth; emissive uniform changes only at 10 Hz.
-    // This removes redundant material writes on 60/120 FPS devices.
-    flickerClock.current += delta;
-    if (flickerClock.current < 0.1) return;
-    flickerClock.current %= 0.1;
-    const baseGlow = night ? 0.88 : 0.66;
-    const flick = baseGlow + Math.sin(clock.elapsedTime * 2.4) * 0.015;
-    if (matA.current) matA.current.emissiveIntensity = flick;
-    if (matB.current) matB.current.emissiveIntensity = flick;
-    if (matEndA.current) matEndA.current.emissiveIntensity = flick;
-    if (matEndB.current) matEndB.current.emissiveIntensity = flick;
+    if (ribbon) ribbon.offset.x = ledSlide(clock.elapsedTime, still);
   });
 
-  if (!texA || !texB) return null;
+  if (!ribbon) return null;
 
   return (
-    <group>
-      {[
-        { z: -(FIELD_Z + 5), rot: 0, m: matA, t: texA },
-        { z: FIELD_Z + 5, rot: Math.PI, m: matB, t: texB },
-      ].map((s, i) => (
-        <mesh key={i} position={[0, 0.62, s.z]} rotation={[0, s.rot, 0]}>
-          <boxGeometry args={[len, 1.24, 0.22]} />
-          <meshStandardMaterial
-            ref={s.m}
-            map={s.t}
-            emissiveMap={s.t}
-            color="#ffffff"
-            emissive="#ffffff"
-            emissiveIntensity={night ? 0.88 : 0.66}
-            roughness={0.35}
-            toneMapped={false}
-            onBeforeCompile={compileLed}
-            customProgramCacheKey={ledProgramKey}
-          />
-        </mesh>
-      ))}
-      {showEndBoards &&
-        [
-          { x: -(FIELD_X + 5), rot: Math.PI / 2, m: matEndA, t: texA },
-          { x: FIELD_X + 5, rot: -Math.PI / 2, m: matEndB, t: texB },
-        ].map((s, i) => (
-          <mesh key={`end-${i}`} position={[s.x, 0.62, 0]} rotation={[0, s.rot, 0]}>
-            <boxGeometry args={[endLen, 1.24, 0.22]} />
-            <meshStandardMaterial
-              ref={s.m}
-              map={s.t}
-              emissiveMap={s.t}
-              color="#ffffff"
-              emissive="#ffffff"
-              emissiveIntensity={night ? 0.88 : 0.66}
-              roughness={0.35}
-              toneMapped={false}
-              onBeforeCompile={compileLed}
-              customProgramCacheKey={ledProgramKey}
-            />
-          </mesh>
-        ))}
-    </group>
+    <mesh geometry={ring}>
+      {/* A dark face that only emits: bright enough for the sun, soft at night. */}
+      <meshStandardMaterial
+        color="#090a0c"
+        emissive="#ffffff"
+        emissiveMap={ribbon}
+        emissiveIntensity={night ? 0.7 : 1.1}
+        roughness={0.42}
+        toneMapped={false}
+        onBeforeCompile={compileLed}
+        customProgramCacheKey={LED_PROGRAM_KEY}
+      />
+    </mesh>
   );
 }

@@ -39,7 +39,7 @@ it("animates a continuing goal flash without rerasterizing the scoreboard atlas"
     fillText() {},
   };
   const canvas = { width: 0, height: 0, getContext: () => context };
-  vi.stubGlobal("document", { createElement: () => canvas });
+  vi.stubGlobal("document", { createElement: () => canvas, documentElement: { dataset: {} } });
   const stats = { possessionTicks: 100, shots: 2, goals: 1 };
   const sim = {
     home: { primary: "#123456", short: "H" },
