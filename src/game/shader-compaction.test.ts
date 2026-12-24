@@ -115,11 +115,15 @@ it("compacts project and postprocessing shaders without changing one token or li
   expect(saved).toBeGreaterThan(24_000);
 });
 
+const matches = (code: string, search: string | RegExp) =>
+  typeof search === "string" ? code.split(search).length - 1 : [...code.matchAll(search)].length;
+
 it("keeps every piece of shader text that some module looks up", () => {
   const engine = { file: THREE_BUILD, before: ENGINE, after: COMPACTED_ENGINE };
   const compacted = [engine, ...COMPACTED];
   // drei patches the engine's materials; text inside its own files is kept there.
   const lookups = new Map<string, typeof compacted>();
+  const patterns: { file: string; pattern: RegExp; targets: typeof compacted }[] = [];
   for (const file of [...PROJECT, ...LIBRARIES, ...DREI]) {
     const source = read(file);
     // Only a file that patches or writes a shader can search one.
@@ -130,26 +134,52 @@ it("keeps every piece of shader text that some module looks up", () => {
       if (
         ts.isCallExpression(node) &&
         ts.isPropertyAccessExpression(node.expression) &&
-        /^(?:replace|replaceAll|includes|indexOf|split)$/.test(node.expression.name.text) &&
+        /^(?:replace|replaceAll|includes|indexOf|lastIndexOf|split)$/.test(
+          node.expression.name.text,
+        ) &&
         node.arguments[0] &&
         ts.isStringLiteralLike(node.arguments[0])
       )
         if (!DREI.includes(file)) lookups.set(node.arguments[0].text, compacted);
         else if (!lookups.has(node.arguments[0].text))
           lookups.set(node.arguments[0].text, [engine]);
+      if (node.kind === ts.SyntaxKind.RegularExpressionLiteral) {
+        const [, body, flags] = /^\/([\s\S]*)\/(\w*)$/.exec(node.getText(tree))!;
+        // Digits, separators and single letters do not name anything in a shader.
+        if (/[A-Za-z_]{4}/.test(body!.replace(/\\\w/g, "")))
+          patterns.push({
+            file,
+            pattern: new RegExp(body!, `${flags!.replace("g", "")}g`),
+            targets: DREI.includes(file) ? [engine] : compacted,
+          });
+      }
       ts.forEachChild(node, visit);
     };
     visit(tree);
   }
   expect(lookups.has("vec4( vec3( 1.0 - fragCoordZ ), opacity );")).toBe(true);
   expect(lookups.has("vLowKit = lowKit;")).toBe(true);
-  const count = (code: string, text: string) => code.split(text).length;
   for (const [text, targets] of lookups) {
     // Plain words and separators are not shader statements.
     if (!/\w.*[;=(){}]/.test(text) || tightenGlsl([text])[0] === text) continue;
     for (const { before, after } of targets)
-      expect(count(after, text), text).toBe(count(before, text));
+      expect(matches(after, text), text).toBe(matches(before, text));
   }
+  expect(patterns.length).toBeGreaterThan(0);
+  // With its spaces optional, a pattern may also reach shaders it is not used on.
+  for (const { file, pattern, targets } of patterns)
+    for (const { before, after } of targets)
+      expect(matches(after, pattern), `${file} ${pattern}`).toBeGreaterThanOrEqual(
+        matches(before, pattern),
+      );
+});
+
+it("sees that a pattern with fixed spaces finds nothing in the published engine", () => {
+  const fixed = /normalize\( (dFd[xy]\( surf_pos.xyz \)) \)/g;
+  expect(matches(ENGINE, fixed)).toBeGreaterThan(0);
+  expect(matches(COMPACTED_ENGINE, fixed)).toBe(0);
+  const optional = /normalize\( ?(dFd[xy]\( ?surf_pos.xyz ?\)) ?\)/g;
+  expect(matches(COMPACTED_ENGINE, optional)).toBe(matches(ENGINE, fixed));
 });
 
 it("still lets the contact shadow of a portrait take its tint", () => {
