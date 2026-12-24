@@ -23,7 +23,19 @@ describe("distant crowd backdrop", () => {
     expect(share("away", 0, 69)).toBe(0);
     expect(share("away", 72, 86)).toBeGreaterThan(0.8);
     expect(share("home", 72, 86)).toBe(0);
-    expect(shirt(2, 5)).toBe(shirt(2, 5));
+    const line = (row: number) => Array.from({ length: columns }, (_, col) => shirt(row, col));
+    expect(line(2)).toEqual(line(2));
+    for (let row = 1; row < rows; row++) expect(line(row)).not.toEqual(line(row - 1));
+  });
+
+  it("mixes both clubs on each side of the visitors' edge", () => {
+    const edge = Math.floor(columns * 0.82);
+    for (const col of [edge - 1, edge + 1])
+      for (const team of ["home", "away"]) {
+        const seen = occurrences(team, col, col + 1);
+        expect(seen).toBeGreaterThan(0);
+        expect(seen).toBeLessThan(rows);
+      }
   });
 
   it("spreads clothes in groups instead of a draw per person", () => {

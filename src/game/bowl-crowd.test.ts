@@ -1,5 +1,7 @@
+import * as THREE from "three";
 import { Frustum, Matrix4, PerspectiveCamera } from "three";
 import { describe, expect, it } from "vitest";
+import { bowlCrowdMaterial, createBowlCrowdUniforms } from "./bowl-crowd-material";
 import { bowlAttendance } from "./bowl-attendance";
 import { BowlNearSeats } from "./bowl-near-seats";
 import { bowlSupporterGeometry, CHAIR_REGION } from "./bowl-supporter-geometry";
@@ -117,6 +119,23 @@ describe("seated crowd", () => {
         if (inside && seen) visible++;
       }
     expect(picker.count).toBeGreaterThanOrEqual(visible);
+  });
+
+  it("reads the mood of a seat before colour, limbs and lift use it", () => {
+    const { vertexShader, fragmentShader } = THREE.ShaderLib.lambert;
+    const material = bowlCrowdMaterial(createBowlCrowdUniforms(), false);
+    const shader = {
+      uniforms: {},
+      vertexShader,
+      fragmentShader,
+    } as THREE.WebGLProgramParametersWithUniforms;
+    material.onBeforeCompile(shader, {} as THREE.WebGLRenderer);
+    const main = shader.vertexShader.slice(shader.vertexShader.indexOf("void main()"));
+    const feel = main.indexOf("crowdFeel();");
+    expect(feel).toBeGreaterThan(0);
+    for (const use of ["crowdCheer", "crowdArticulate(", "crowdLift()"])
+      expect(main.indexOf(use), use).toBeGreaterThan(feel);
+    material.dispose();
   });
 
   it("puts flags above the balcony, not inside it", () => {

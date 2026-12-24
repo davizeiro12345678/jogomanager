@@ -176,8 +176,10 @@ describe("persistent crowd slots", () => {
       ola: { x: 2, y: 1 },
       still: true,
     };
-    frame();
-    expect(data.uniforms.crowdOla.value.toArray()).toEqual([2, 0, 0.15, 1]);
+    for (let i = 0; i < 4; i++) frame();
+    const [angle, ola, motion, visitors] = data.uniforms.crowdOla.value.toArray();
+    expect([angle, ola, motion]).toEqual([2, 0, 0.15]);
+    expect(visitors).toBeCloseTo(1);
     expect(data.materials[1]).toBeInstanceOf(THREE.MeshLambertMaterial);
     const shader = {
       uniforms: {},

@@ -25,6 +25,7 @@ describe("supporters' flag cloth", () => {
         expect(Math.abs(position.getX(i) + 1.2)).toBeLessThan(0.03);
       }
     expect(pole).toBe(24);
+    expect(flag.index!.count / 3).toBe(144);
     flag.dispose();
   });
   it("patches every shader hook it relies on in the installed three version", () => {

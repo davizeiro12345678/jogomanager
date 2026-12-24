@@ -30,9 +30,11 @@ export function aimStandLight(
   time: TimeOfDay,
   weather: Weather = "seco",
   wet = 0,
+  /** Boxed terraces are a single slope: no tier hangs over their back rows. */
+  tiered = true,
 ) {
   const { rows, lowerRows, topY, maxOffset } = bowlLayout(rings);
-  const balcony = rows[lowerRows];
+  const balcony = tiered ? rows[lowerRows] : undefined;
   const [x, y, z] = matchLighting(time, weather, false).keyPosition;
   const length = Math.hypot(x, y, z);
   light.standSun.value.set(x / length, y / length, z / length, time === "noite" ? 1 : 0);
@@ -49,7 +51,11 @@ export function aimStandLight(
 }
 
 const mast = FLOODLIGHTS[3]!;
-const glsl = (...values: number[]) => values.map((value) => value.toFixed(2)).join(", ");
+/** The four masts mirror one another, so one beam direction serves them all. */
+const beam = new THREE.Vector3(...mast.target)
+  .sub(new THREE.Vector3(mast.x, mast.aperture[1], mast.z))
+  .normalize();
+const glsl = (...values: number[]) => values.map((value) => value.toFixed(4)).join(", ");
 
 /** `standLight(p)`: share of the key light in x and of the open sky in y. */
 export const STAND_LIGHT_GLSL = `
@@ -72,12 +78,10 @@ vec2 standLight(vec3 p) {
     // Lamps aim at the pitch: the stands live on the spill at the beam's edge.
     float lamps = 0.0;
     for (int i = 0; i < 4; i++) {
-      vec2 s = vec2(i < 2 ? -1.0 : 1.0, i == 1 || i == 3 ? 1.0 : -1.0);
-      vec3 lamp = vec3(${glsl(mast.x, mast.aperture[1], mast.z)}) * vec3(s.x, 1.0, s.y);
-      vec3 aim = normalize(vec3(${glsl(...mast.target)}) * vec3(s.x, 1.0, s.y) - lamp);
-      vec3 ray = p - lamp;
-      float reach = length(ray);
-      lamps += smoothstep(0.76, 1.0, dot(ray, aim) / reach) * 2600.0 / (reach * reach);
+      vec3 side = vec3(i < 2 ? -1.0 : 1.0, 1.0, i == 1 || i == 3 ? 1.0 : -1.0);
+      vec3 ray = p * side - vec3(${glsl(mast.x, mast.aperture[1], mast.z)});
+      float near = inversesqrt(dot(ray, ray));
+      lamps += smoothstep(0.76, 1.0, dot(ray, vec3(${glsl(...beam.toArray())})) * near) * 2600.0 * near * near;
     }
     return vec2(lamps * smoothstep(0.02, 0.3, sky), 0.16 + 0.84 * sky);
   }
@@ -107,7 +111,8 @@ reflectedLight.indirectDiffuse *= vStandLight.y;`;
  */
 const CONCRETE_GLSL = `#include <map_fragment>
 #ifdef STAND_CONCRETE
-vec3 standFace = normalize(cross(dFdx(vStand), dFdy(vStand)));
+vec3 standFace = cross(dFdx(vStand), dFdy(vStand));
+standFace /= max(length(standFace), 1e-9);
 float standFlat = step(0.5, abs(standFace.y));
 float standAlong = abs(standFace.x) + abs(standFace.z) < 0.01 || standFlat > 0.5
   ? (abs(vStand.x) - ${glsl(BOWL_FRONT.x)} > abs(vStand.z) - ${glsl(BOWL_FRONT.z)} ? vStand.z : vStand.x)
@@ -116,7 +121,8 @@ float standPixel = fwidth(standAlong);
 float standJoint = 1.0 - smoothstep(0.015, 0.03 + standPixel, abs(fract(standAlong / 3.0) - 0.5) * 3.0);
 diffuseColor.rgb *= 1.0 - 0.5 * standJoint * min(1.0, 0.045 / standPixel);
 #ifdef USE_MAP
-float standRun = texture2D(map, vec2(standAlong * 0.23, vStand.y * 0.012)).g;
+// Level chosen by hand: the stretched lookup would ask for every anisotropic tap.
+float standRun = textureLod(map, vec2(standAlong * 0.23, vStand.y * 0.012), log2(max(standPixel * 118.0, 1.0))).g;
 diffuseColor.rgb *= mix(1.0, smoothstep(0.02, 0.24, standRun), 0.55 * (1.0 - standFlat));
 #endif
 #endif`;
@@ -128,7 +134,7 @@ export function standSurface(
   concrete = false,
 ) {
   if (concrete) material.defines = { STAND_CONCRETE: "" };
-  material.customProgramCacheKey = () => "stand-surface-v2";
+  material.customProgramCacheKey = () => "stand-surface-v4";
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, light);
     shader.vertexShader = shader.vertexShader
@@ -145,11 +151,12 @@ vStand = (modelMatrix * standAt).xyz;`,
     shader.fragmentShader = shader.fragmentShader
       .replace("#include <common>", `#include <common>\nvarying vec3 vStand;\n${STAND_LIGHT_GLSL}`)
       .replace("#include <map_fragment>", CONCRETE_GLSL)
+      // Before the material copies the colour that rain has to darken.
       .replace(
-        "#include <lights_fragment_begin>",
+        "#include <lights_lambert_fragment>",
         `vec2 vStandLight = standLight(vStand);
 diffuseColor.rgb *= 1.0 - 0.45 * standRain;
-#include <lights_fragment_begin>`,
+#include <lights_lambert_fragment>`,
       )
       .replace(
         "#include <lights_fragment_end>",

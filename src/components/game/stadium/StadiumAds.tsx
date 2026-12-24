@@ -142,7 +142,10 @@ export function AdBoards({
     const still = reducedMotion.current === true;
     ledUniforms.ledTime.value = still ? 0 : clock.elapsedTime;
     ledUniforms.ledGoalPulse.value = goalPulse?.current ?? 0;
-    if (ribbon) ribbon.offset.x = ledSlide(clock.elapsedTime, still);
+    if (!ribbon || !source) return;
+    ribbon.offset.x = ledSlide(clock.elapsedTime, still);
+    // A sponsor's logo can arrive after the first upload of this clone.
+    if (ribbon.version !== source.version) ribbon.version = source.version;
   });
 
   if (!ribbon) return null;

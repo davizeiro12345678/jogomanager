@@ -111,6 +111,37 @@ export function buildArenaArchitecture(
             [0, diagonal * Math.atan2(12, depth), 0],
             near,
           );
+      // Size shows in the roof: newer arenas close the fascia with a second line.
+      if (family === "modern" || family === "monumental")
+        box([length, 0.2, 0.1], [0, roofY + 0.16, edgeZ - side * 0.16], accent, undefined, near);
+      if (family === "grand" || family === "monumental") {
+        // Wide roofs carry a lattice under the fascia, hung from every beam. Painted, not
+        // bare: thin bright steel would sparkle under the floodlights.
+        const drop = 2.3;
+        const top = roofY - 1.37;
+        const z = edgeZ + side * 0.5;
+        box([108.4, 0.26, 0.26], [0, top - drop, z], concrete, undefined, near);
+        for (let i = -10; i < 10; i++)
+          box(
+            [Math.hypot(6, drop), 0.15, 0.15],
+            [i * 6 + 3, top - drop / 2, z],
+            concrete,
+            [0, 0, Math.atan2(i % 2 ? drop : -drop, 6)],
+            near,
+          );
+        // The largest also prop it back to where the bay's braces cross.
+        const back = 5.5 + over / 2;
+        const rise = drop + 0.77;
+        if (family === "monumental")
+          for (let i = -5; i < 5; i++)
+            box(
+              [0.18, 0.18, Math.hypot(back, rise)],
+              [i * 12 + 6, roofY - 0.6 - rise / 2, z + (side * back) / 2],
+              concrete,
+              [-side * Math.atan2(rise, back), 0, 0],
+              near,
+            );
+      }
     }
     // Inner guardrails, fascia and circulation portals give the concrete
     // bowl a readable scale while keeping every stair tread unobstructed.

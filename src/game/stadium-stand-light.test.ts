@@ -46,18 +46,33 @@ describe("stand light", () => {
     expect(light.standWet.value).toBe(0.8);
   });
 
-  it("dims direct and sky light of the concrete without touching its texture", () => {
-    const material = standSurface(new THREE.MeshLambertMaterial(), createStandLight());
+  it("hangs no balcony over boxed terraces, which are a single slope", () => {
+    const light = createStandLight();
+    aimStandLight(light, 9, true, "dia", "seco", 0, false);
+    expect(light.standBalcony.value.toArray()).toEqual([1e3, 1e3]);
+  });
+
+  it("patches every hook it relies on in the installed three version", () => {
+    const { vertexShader, fragmentShader } = THREE.ShaderLib.lambert;
+    const material = standSurface(new THREE.MeshLambertMaterial(), createStandLight(), true);
     const shader = {
       uniforms: {},
-      vertexShader: "#include <common>\n#include <begin_vertex>",
-      fragmentShader:
-        "#include <common>\n#include <lights_fragment_begin>\n#include <lights_fragment_end>",
+      vertexShader,
+      fragmentShader,
     } as THREE.WebGLProgramParametersWithUniforms;
     material.onBeforeCompile(shader, {} as THREE.WebGLRenderer);
-    expect(shader.vertexShader).toContain("USE_INSTANCING");
-    expect(shader.fragmentShader).toContain("standLight(vStand)");
+    expect(material.defines).toHaveProperty("STAND_CONCRETE");
+    expect(shader.vertexShader).toContain("vStand = (modelMatrix * standAt).xyz;");
     expect(shader.fragmentShader).toContain("indirectDiffuse *= vStandLight.y");
     expect(shader.uniforms).toHaveProperty("standSun");
+    // Rain has to reach the colour before the material takes its copy of it.
+    const at = (text: string) => {
+      const index = shader.fragmentShader.indexOf(text);
+      expect(index, text).toBeGreaterThan(0);
+      return index;
+    };
+    expect(at("standJoint *")).toBeLessThan(at("0.45 * standRain"));
+    expect(at("0.45 * standRain")).toBeLessThan(at("#include <lights_lambert_fragment>"));
+    expect(at("vec2 vStandLight =")).toBeLessThan(at("directDiffuse *= vStandLight.x"));
   });
 });

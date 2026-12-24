@@ -2,7 +2,7 @@ import { useRuntimeSceneBudget } from "@/components/game/runtime-budget-context"
 import { useVisual } from "@/game/visual-settings";
 import { bowlAttendance, type BowlBlock } from "@/game/bowl-attendance";
 import { bowlCrowdMaterial, createBowlCrowdUniforms } from "@/game/bowl-crowd-material";
-import { BowlNearSeats, NEAR_SEATS_TURN } from "@/game/bowl-near-seats";
+import { BowlNearSeats, NEAR_SEATS_TURN, blockInView } from "@/game/bowl-near-seats";
 import { bowlSupporterGeometry } from "@/game/bowl-supporter-geometry";
 import type { SupporterMatchday } from "@/game/career-world-types";
 import { censusRef } from "@/game/scene-census";
@@ -11,7 +11,7 @@ import { bowlLayout, bowlSeats } from "@/game/stadium-bowl-layout";
 import { aimStandLight, standSurface } from "@/game/stadium-stand-light";
 import type { TimeOfDay, Weather } from "@/game/matchday";
 import { useFrame } from "@react-three/fiber";
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { feedCrowd } from "./crowd-reaction-context";
 
@@ -20,6 +20,7 @@ const REPACK_DISTANCE = 1.5;
 /** Close seats the buffer holds; `crowdCloseReach` decides how far they go. */
 const CLOSE_CAPACITY = 500;
 
+/** Attribute, array of the block and numbers per seat. */
 const SEAT_ATTRIBUTES = [
   ["crowdShirt", "shirts", 3],
   ["crowdSkin", "skins", 3],
@@ -39,6 +40,28 @@ function seatedGeometry(model: THREE.BufferGeometry, seats: SeatArrays) {
   for (const [name, source, size] of SEAT_ATTRIBUTES)
     geometry.setAttribute(name, new THREE.InstancedBufferAttribute(seats[source], size));
   return geometry;
+}
+
+/** Copies the chosen seats and marks the part of the buffer they fill. */
+function fillSeats(
+  attribute: THREE.BufferAttribute,
+  range: { start: number; count: number },
+  blocks: readonly BowlBlock[],
+  key: keyof SeatArrays,
+  size: number,
+  { count, seats }: BowlNearSeats,
+) {
+  const target = attribute.array;
+  for (let i = 0; i < count; i++) {
+    const source = blocks[seats[i * 2]!]![key];
+    const from = seats[i * 2 + 1]! * size;
+    for (let k = 0; k < size; k++) target[i * size + k] = source[from + k]!;
+  }
+  range.start = 0;
+  range.count = count * size;
+  attribute.updateRanges.length = 0;
+  attribute.updateRanges.push(range);
+  attribute.needsUpdate = true;
 }
 
 function emptySeats(count: number): SeatArrays {
@@ -177,7 +200,7 @@ export function BowlStands({
     mesh.matrixAutoUpdate = false;
     return {
       mesh,
-      seats,
+      ranges: [0, 1, 2, 3, 4].map(() => ({ start: 0, count: 0 })),
       picker: new BowlNearSeats(CLOSE_CAPACITY),
       eye: new THREE.Vector3(Infinity),
       look: new THREE.Vector3(),
@@ -210,18 +233,16 @@ export function BowlStands({
   // Only `count` changes: the glow passes hide meshes through `visible`.
   const stands = useMemo(() => {
     const { uniforms } = shared;
-    const { picker, seats, mesh } = close;
+    const { picker, ranges, mesh } = close;
     const view = new THREE.Frustum();
     const projection = new THREE.Matrix4();
     const look = new THREE.Vector3();
     const group = new THREE.LOD();
-    group.add(...farMeshes, mesh);
     group.update = (camera) => {
       projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
       view.setFromProjectionMatrix(projection, camera.coordinateSystem);
-      blocks.forEach(({ boxes, count }, i) => {
-        farMeshes[i]!.count = boxes.some((box) => view.intersectsBox(box)) ? count : 0;
-      });
+      for (let i = 0; i < blocks.length; i++)
+        farMeshes[i]!.count = blockInView(blocks[i]!, view) ? blocks[i]!.count : 0;
       const eye = camera.position;
       const zoom = camera.projectionMatrix.elements[5]!;
       look.setFromMatrixColumn(camera.matrixWorld, 2);
@@ -236,29 +257,26 @@ export function BowlStands({
       close.look.copy(look);
       close.zoom = zoom;
       picker.select(blocks, eye.x, eye.y, eye.z, reach.current, view);
-      for (let i = 0; i < picker.count; i++) {
-        const block = blocks[picker.seats[i * 2]!]!;
-        const slot = picker.seats[i * 2 + 1]!;
-        seats.matrices.set(block.matrices.subarray(slot * 16, slot * 16 + 16), i * 16);
-        for (const [, source, size] of SEAT_ATTRIBUTES)
-          seats[source].set(block[source].subarray(slot * size, slot * size + size), i * size);
-      }
       mesh.count = picker.count;
       if (picker.count > 0) {
-        const refresh = (attribute: THREE.BufferAttribute, size: number) => {
-          attribute.clearUpdateRanges();
-          attribute.addUpdateRange(0, picker.count * size);
-          attribute.needsUpdate = true;
-        };
-        refresh(mesh.instanceMatrix, 16);
-        for (const [name, , size] of SEAT_ATTRIBUTES)
-          refresh(mesh.geometry.getAttribute(name) as THREE.InstancedBufferAttribute, size);
+        fillSeats(mesh.instanceMatrix, ranges[4]!, blocks, "matrices", 16, picker);
+        for (let i = 0; i < SEAT_ATTRIBUTES.length; i++) {
+          const [name, key, size] = SEAT_ATTRIBUTES[i]!;
+          const attribute = mesh.geometry.getAttribute(name) as THREE.InstancedBufferAttribute;
+          fillSeats(attribute, ranges[i]!, blocks, key, size, picker);
+        }
       }
       // The boundary stays where the list was made; it follows on the next refill.
       uniforms.crowdEye.value.set(eye.x, eye.y, eye.z, picker.radius);
     };
     return group;
   }, [blocks, close, farMeshes, shared]);
+  // In an effect, not in the memo: strict mode runs a memo twice, and the second
+  // group would take the meshes away from the one on screen.
+  useLayoutEffect(() => {
+    stands.add(...farMeshes, close.mesh);
+    return () => void stands.clear();
+  }, [stands, farMeshes, close]);
   useFrame(({ clock, scene }, dt) =>
     feedCrowd(shared.uniforms, scene, clock.elapsedTime, dt, pulse.current, supporters),
   );

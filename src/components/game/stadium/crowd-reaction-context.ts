@@ -89,10 +89,13 @@ export function feedCrowd(
   );
   // Nobody starts an ola in protest, and a goal or a chance ends the one running.
   const calm = climate === 1 ? 0 : mood === "buzz" ? 1 : Math.max(0, 1 - intensity * 2);
-  uniforms.crowdOla.value.set(
+  // The side turns fast but not in one frame: a home chance can end in a goal
+  // of the visitors with both stands still on their feet.
+  const { value } = uniforms.crowdOla;
+  value.set(
     state?.ola?.x ?? 0,
     (state?.ola?.y ?? 0) * calm,
     state?.still ? 0.15 : 1,
-    side === "away" ? 1 : 0,
+    value.w + ((side === "away" ? 1 : 0) - value.w) * (1 - Math.exp(-dt * 25)),
   );
 }

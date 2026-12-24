@@ -29,7 +29,7 @@ export function bowlCrowdMaterial(
   const material = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
   material.name = close ? "bowl-crowd-close" : "bowl-crowd-far";
   const crowdClose = { value: close ? 1 : 0 };
-  material.customProgramCacheKey = () => "bowl-crowd-v3";
+  material.customProgramCacheKey = () => "bowl-crowd-v4";
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms, { crowdClose });
     shader.vertexShader = shader.vertexShader
@@ -50,7 +50,7 @@ ${CROWD_MOTION_GLSL}`,
       )
       .replace(
         "#include <beginnormal_vertex>",
-        "#include <beginnormal_vertex>\ncrowdFeel();\nobjectNormal = crowdArticulate(objectNormal, true);",
+        "#include <beginnormal_vertex>\nobjectNormal = crowdArticulate(objectNormal, true);",
       )
       .replace(
         "#include <begin_vertex>",
@@ -78,6 +78,8 @@ if ((crowdPerson && crowdSkin.r < 0.0) || crowdInside != (crowdClose > 0.5))
       .replace(
         "#include <color_vertex>",
         `#include <color_vertex>
+// The colour chunk runs first: the mood of the seat is read from here on.
+crowdFeel();
 if (crowdRegion < 0.5) {
   // Hem, side panels and collar: shade the shirt as cloth over a body.
   vColor.rgb = crowdShirt * (0.8 + 0.24 * smoothstep(-0.32, 0.2, position.y));

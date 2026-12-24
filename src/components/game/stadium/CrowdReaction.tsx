@@ -320,7 +320,10 @@ function FlashBursts({
           "#include <fog_vertex>",
           `#include <fog_vertex>
 float flashSeat = fract(position.x * 7.13 + position.z * 3.71);
-gl_PointSize *= smoothstep(0.93, 1.0, sin(flashTime * (1.1 + flashSeat) + flashSeat * 97.0));`,
+float flashNow = smoothstep(0.93, 1.0, sin(flashTime * (1.1 + flashSeat) + flashSeat * 97.0));
+gl_PointSize *= flashNow;
+// Some drivers draw a point of size zero as one pixel: send it off the picture.
+if (flashNow <= 0.0) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);`,
         );
     },
     [time],

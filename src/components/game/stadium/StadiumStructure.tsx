@@ -315,10 +315,10 @@ function Tiers({
   }, [seatMat, lenZ, light]);
   useEffect(() => {
     if (!seatTexture) return;
-    const seatTint = night && !light ? "#9aa9bc" : "#e6eaee";
+    const seatTint = night && (physical || !light) ? "#9aa9bc" : "#e6eaee";
     (seatMat as THREE.MeshStandardMaterial).color.set(seatTint);
     (seatMatSide as THREE.MeshStandardMaterial).color.set(seatTint);
-  }, [seatMat, seatMatSide, seatTexture, night, light]);
+  }, [seatMat, seatMatSide, seatTexture, night, light, physical]);
   useEffect(
     () => () => {
       seatMat.map?.dispose();
@@ -452,7 +452,7 @@ function BoxedStands({
   const budget = useRuntimeSceneBudget();
   const light = useMemo(() => (webgl2 ? createStandLight() : undefined), [webgl2]);
   useMemo(
-    () => light && aimStandLight(light, rings, covered, time, weather, wet),
+    () => light && aimStandLight(light, rings, covered, time, weather, wet, false),
     [light, rings, covered, time, weather, wet],
   );
   const crowdBudget = useMemo(

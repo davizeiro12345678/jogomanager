@@ -37,7 +37,7 @@ export function turfOptics(wet: number) {
 }
 
 /** Home supporters fill the distant crowd atlas in patches of a few seats up to
- * the visitors' block at its end, whose edge wanders from row to row. */
+ * the visitors' block at its end, whose edge wanders by a seat or two. */
 export function crowdBackdropShirt(
   row: number,
   col: number,
@@ -50,7 +50,7 @@ export function crowdBackdropShirt(
   const pair = row >> 1;
   const drift = crowdSeatVariation(pair, 0, 0, 5);
   const group = crowdSeatVariation(Math.floor(col / 4 + drift.offset), pair, 0, 19);
-  const visitor = (col + 0.5) / columns > 0.82 + (own.offset - 0.5) * 0.02;
+  const visitor = (col + 0.5) / columns > 0.82 + (own.offset - 0.5) * 0.04;
   const roll = own.shade < 0.32 ? own.shirt : group.shirt;
   if (roll < (visitor ? 0.92 : 0.76)) return visitor ? awayColor : homeColor;
   return neutral[Math.floor(own.offset * neutral.length)]!;

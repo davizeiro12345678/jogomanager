@@ -17,9 +17,10 @@ export function flagAccent(cloth: string, secondary: string): THREE.Color {
   return distance(base, light) > distance(base, dark) ? light : dark;
 }
 
-/** Cloth 2.4 m by 1.5 m tied to its pole. A negative `u` marks the pole. */
+/** Cloth 2.4 m by 1.5 m tied to its pole. A negative `u` marks the pole, whose
+ * twelve triangles come out of the cloth: a flag costs what it did without one. */
 export function flagGeometry() {
-  const cloth = new THREE.PlaneGeometry(2.4, 1.5, 12, 6);
+  const cloth = new THREE.PlaneGeometry(2.4, 1.5, 11, 6);
   const pole = new THREE.BoxGeometry(0.05, 3.1, 0.05).translate(-1.2, -0.75, 0);
   const uv = pole.getAttribute("uv");
   for (let i = 0; i < uv.count; i++) uv.setXY(i, -1, 0);
