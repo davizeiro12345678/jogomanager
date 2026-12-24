@@ -26,7 +26,7 @@ vi.mock("@/integrations/supabase/client", async (importOriginal) => {
 vi.mock("@/hooks/useAuthMethods", () => ({ useAuthMethods: () => state }));
 vi.mock("@/integrations/supabase/passkey-auth", () => ({
   supportsPasskeys: () => state.passkeysSupported,
-  passkeyErrorMessage: () => "Falha na chave de acesso",
+  passkeyErrorKey: () => "err_passkey",
 }));
 vi.mock("@tanstack/react-router", () => ({
   createFileRoute: () => (options: object) => ({ options, useSearch: () => ({}) }),
@@ -159,5 +159,35 @@ describe("game login screen", () => {
   it("explains unsupported passkeys before starting a browser ceremony", () => {
     state.passkeysSupported = false;
     expect(renderAuth()).toContain("navegador com suporte a chaves de acesso");
+  });
+
+  it("keeps one main action: the form, or the first way in when email is off", () => {
+    const main = (markup: string) =>
+      [
+        ...markup.matchAll(/<button[^>]*class="[^"]*\bbg-primary\b[^"]*"[^>]*>(.*?)<\/button>/g),
+      ].map(([, content]) => content);
+    expect(main(renderAuth())).toEqual(["Entrar com e-mail"]);
+    state.methods = parseAuthMethods({ external: { google: true, github: true, email: false } });
+    expect(main(renderAuth())).toEqual(["Continuar com Google"]);
+  });
+
+  it("keeps password managers and the show-password control working", () => {
+    const markup = renderAuth();
+    expect(markup).toMatch(/<label for="auth-email"/);
+    expect(markup).toContain('autoComplete="email"');
+    expect(markup).toContain('autoComplete="current-password"');
+    expect(markup).toMatch(/aria-label="Mostrar senha" aria-pressed="false"/);
+  });
+
+  it.each([
+    ["en", "Sign in with email", "Continue with Google"],
+    ["es", "Entrar con correo", "Continuar con Google"],
+  ] as const)("shows the whole screen in %s", (lang, submit, google) => {
+    const markup = renderAuth(lang);
+    expect(markup).toContain(`<main class="auth-stage`);
+    expect(markup).toContain(`lang="${lang}"`);
+    expect(markup).toContain(submit);
+    expect(markup).toContain(google);
+    expect(markup).not.toMatch(/Entrar com|Esqueci|Voltar ao jogo|Outras formas de entrar</);
   });
 });

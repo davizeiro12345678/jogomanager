@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { buttonVariants } from "@/components/ui/button-variants";
 import { useT } from "@/i18n/provider";
-import { featureMessages } from "@/i18n/feature-messages";
+import { featureMessageLanguage, featureMessages } from "@/i18n/feature-messages";
 import { readConsent, saveConsent } from "@/lib/consent";
 
 const consentCopy = {
@@ -74,25 +74,36 @@ export function ConsentBanner() {
     }
     setOpen(false);
   };
+  // The server always sends the Portuguese text and the reader's language comes
+  // with hydration. That first text keeps its room underneath the translation:
+  // a sentence one line shorter would pull the whole page up.
+  const translated = featureMessageLanguage(lang) !== "pt";
   // A strip at the top of every page, in the flow: it pushes the page down
   // instead of covering part of it, at any width. It has no position at all, so
   // an offset meant for the old floating notice cannot move it.
   return (
     <div
       data-pfm-consent-banner
-      role="dialog"
+      role="region"
       aria-label={copy.label}
+      lang={featureMessageLanguage(lang)}
+      dir="ltr"
       aria-busy={!ready}
       className="border-b border-border bg-card"
     >
       <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 px-4 py-2">
-        <div className="text-sm text-muted-foreground">
-          <p>
+        <div className="grid text-sm text-muted-foreground">
+          <p className="col-start-1 row-start-1">
             {copy.description}{" "}
             <a href="/privacidade" className="text-primary underline underline-offset-4">
               {copy.more}
             </a>
           </p>
+          {translated && (
+            <p aria-hidden="true" className="invisible col-start-1 row-start-1">
+              {consentCopy.pt.description} {consentCopy.pt.more}
+            </p>
+          )}
           {storageError && (
             <p role="alert" className="mt-1 text-foreground">
               {copy.storageError}

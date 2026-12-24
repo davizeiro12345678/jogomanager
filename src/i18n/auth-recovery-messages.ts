@@ -2,7 +2,6 @@ import type { Lang } from "./locale-catalog";
 import { featureMessages, type FeatureMessages } from "./feature-messages";
 
 const pt = {
-  alternative: "Acesso alternativo",
   captchaTitle: "Verificação de segurança",
   captchaUnavailable: "Não foi possível carregar a verificação.",
   captchaRetry: "Tentar novamente",
@@ -12,13 +11,10 @@ const pt = {
   playAsGuest: "Continuar como convidado",
   hint: "Não conseguiu entrar? Tente o acesso alternativo da mesma conta.",
   withProvider: "Acesso alternativo com",
-  emailFallback:
-    "Se o acesso com um provedor estiver indisponível, use o e-mail da mesma conta abaixo.",
 };
 export const AUTH_RECOVERY_MESSAGES: FeatureMessages<keyof typeof pt> = {
   pt,
   en: {
-    alternative: "Alternative sign-in",
     captchaTitle: "Security verification",
     captchaUnavailable: "Could not load the security verification.",
     captchaRetry: "Try again",
@@ -28,10 +24,8 @@ export const AUTH_RECOVERY_MESSAGES: FeatureMessages<keyof typeof pt> = {
     playAsGuest: "Continue as a guest",
     hint: "Could not sign in? Try the alternative route for the same account.",
     withProvider: "Alternative sign-in with",
-    emailFallback: "If a provider is unavailable, use the email for the same account below.",
   },
   es: {
-    alternative: "Acceso alternativo",
     captchaTitle: "Verificación de seguridad",
     captchaUnavailable: "No se pudo cargar la verificación de seguridad.",
     captchaRetry: "Intentar de nuevo",
@@ -41,8 +35,6 @@ export const AUTH_RECOVERY_MESSAGES: FeatureMessages<keyof typeof pt> = {
     playAsGuest: "Continuar como invitado",
     hint: "¿No has podido entrar? Prueba el acceso alternativo de la misma cuenta.",
     withProvider: "Acceso alternativo con",
-    emailFallback:
-      "Si un proveedor no está disponible, utiliza el correo de la misma cuenta a continuación.",
   },
 };
 export const authRecoveryMessages = (lang: Lang) => featureMessages(lang, AUTH_RECOVERY_MESSAGES);

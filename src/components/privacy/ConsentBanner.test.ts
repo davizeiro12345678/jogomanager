@@ -9,7 +9,7 @@ import { CONSENT_VISIBILITY_SCRIPT } from "@/lib/consent";
 
 it("renders the initial consent question before downloading or hydrating JavaScript", () => {
   const html = renderToStaticMarkup(createElement(ConsentBanner));
-  expect(html).toContain('role="dialog"');
+  expect(html).toContain('role="region"');
   expect(html).toContain('aria-label="Privacidade"');
   expect(html).toContain("Só o essencial");
   expect(html).toContain("Aceitar");
@@ -96,6 +96,20 @@ it.each([
   expect(html).toContain('aria-label="' + label + '"');
   expect(html).toContain(">" + accept + "</button>");
   expect(html).toContain(">" + essential + "</button>");
+});
+
+it("keeps the height of the server text when the reader's language arrives", () => {
+  const spoken = (lang: "pt-BR" | "en") => {
+    const value = { lang, setLang: () => undefined, t: (key: string) => key, dir: "ltr" as const };
+    return renderToStaticMarkup(
+      createElement(I18nContext.Provider, { value }, createElement(ConsentBanner)),
+    );
+  };
+  // A translation with fewer lines would move the whole page after hydration.
+  expect(spoken("en")).toMatch(
+    /<p aria-hidden="true" class="invisible col-start-1 row-start-1">Usamos só o essencial/,
+  );
+  expect(spoken("pt-BR")).not.toContain("aria-hidden");
 });
 
 it("keeps the notice in the flow at every width, ahead of the page", () => {

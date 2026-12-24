@@ -2,8 +2,30 @@ export { safeAuthNext } from "./auth-next";
 
 export type AuthMode = "in" | "up" | "reset" | "update" | "magic";
 
+/** Provider codes the player can act on; anything else gets a general message. */
+const KNOWN_CODES = [
+  "invalid_credentials",
+  "email_not_confirmed",
+  "user_already_exists",
+  "weak_password",
+  "same_password",
+  "signup_disabled",
+  "over_email_send_rate_limit",
+  "over_request_rate_limit",
+  "provider_disabled",
+  "otp_expired",
+  "otp_disabled",
+  "captcha_failed",
+] as const;
+
+/** Names of messages in `auth-messages.ts`; a raw provider answer never reaches the screen. */
+export type AuthErrorKey = `err_${(typeof KNOWN_CODES)[number] | "signIn" | "request"}`;
+
 /** Callback URLs may report an expired email link or a failed OAuth code exchange. */
-export function authCallbackErrorMessage(errorCode: unknown, errorDescription: unknown): string {
+export function authCallbackErrorKey(
+  errorCode: unknown,
+  errorDescription: unknown,
+): "err_callbackEmail" | "err_callbackProvider" {
   const code = typeof errorCode === "string" ? errorCode.trim().toLowerCase() : "";
   const description =
     typeof errorDescription === "string" ? errorDescription.trim().toLowerCase() : "";
@@ -12,34 +34,12 @@ export function authCallbackErrorMessage(errorCode: unknown, errorDescription: u
     code === "email_not_confirmed" ||
     /(?:e-?mail).*(?:link|code|confirm|expir)|(?:link|code).*(?:expir|invalid)/.test(description);
 
-  return emailLinkError
-    ? "O link ou código de e-mail expirou ou não pôde ser validado. Solicite outro e-mail de acesso."
-    : "Não foi possível concluir o login com esse provedor. Tente outro método ou entre com e-mail.";
+  return emailLinkError ? "err_callbackEmail" : "err_callbackProvider";
 }
 
-export function authErrorMessage(error: unknown, mode: AuthMode): string {
+export function authErrorKey(error: unknown, mode: AuthMode): AuthErrorKey {
   const code = error && typeof error === "object" && "code" in error ? String(error.code) : "";
-  const messages: Record<string, string> = {
-    invalid_credentials: "E-mail ou senha incorretos. Confira os dados ou recupere sua senha.",
-    email_not_confirmed:
-      "Confirme seu e-mail antes de entrar. Confira a caixa de entrada e o spam.",
-    user_already_exists:
-      "Não foi possível concluir o cadastro. Tente entrar ou recuperar sua senha.",
-    weak_password: "Escolha uma senha mais forte, com pelo menos 8 caracteres.",
-    same_password: "Escolha uma senha diferente da anterior.",
-    signup_disabled: "O cadastro está indisponível no momento. Tente novamente mais tarde.",
-    over_email_send_rate_limit: "Aguarde alguns minutos antes de solicitar outro e-mail.",
-    over_request_rate_limit: "Muitas tentativas. Aguarde alguns minutos e tente novamente.",
-    provider_disabled: "Esta forma de entrada está indisponível. Escolha outro método de acesso.",
-    otp_expired: "O código ou link expirou. Solicite um novo e-mail de acesso.",
-    otp_disabled: "O acesso por código ou link está indisponível. Escolha outro método de acesso.",
-    captcha_failed:
-      "O serviço de acesso ainda exige verificação de segurança. Use uma conta vinculada enquanto essa configuração é ajustada.",
-  };
-  return (
-    messages[code] ??
-    (mode === "in"
-      ? "Não foi possível entrar agora. Confira sua conexão e tente novamente."
-      : "Não foi possível concluir a solicitação. Confira sua conexão e tente novamente.")
-  );
+  const known = KNOWN_CODES.find((item) => item === code);
+  if (known) return `err_${known}`;
+  return mode === "in" ? "err_signIn" : "err_request";
 }
