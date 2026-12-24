@@ -183,6 +183,17 @@ const report = {
 if (process.argv.includes("--check")) {
   if (hydration && bootstraps.some((chunk) => closure(chunk.name).includes(hydration.name)))
     throw new Error("The first-paint bootstrap must not statically import its hydration runtime");
+  // scripts/module-preload-plan.ts shortens every preload list on this one fact, and
+  // falls back to the long lists without a word when it stops being true.
+  const starts = new Set(
+    bootstraps
+      .flatMap((chunk) => closure(chunk.name))
+      .flatMap((name) => byName.get(name).dynamicImports),
+  );
+  if (hydration && (bootstraps.length !== 1 || starts.size !== 1))
+    throw new Error(
+      `The bootstrap must have one way into the app: ${bootstraps.length} bootstraps start ${[...starts].join(", ")}`,
+    );
   const worker = entries.find((e) => e.name.startsWith("match.worker-"));
   const quick = measureBrowserRoute({ entries, chunks }, "partida-rapida-");
   const home = entries.find((e) => e.surface === "home");
