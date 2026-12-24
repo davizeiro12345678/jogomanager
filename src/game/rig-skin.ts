@@ -361,7 +361,9 @@ export function* rigSkinSteps(
         bodyReferences.get(mesh.geometry) === 1 ? mesh.geometry : mesh.geometry.clone();
       if (geometry === mesh.geometry) transferred.add(geometry);
       // rigPart already normalizes pigment; the consumed geometry is exclusive.
-      if (mesh.material === ctx.mats.glove) {
+      // Officials wear no gloves and share one dark material for shorts, socks,
+      // boots and hair: painting the grip there turned their whole front white.
+      if (ctx.look.gloves && mesh.material === ctx.mats.glove) {
         // Latex grip palm, embossed punch-zone backhand and dark wrap-around
         // wrist strap share one material with baked anatomical albedo contrast.
         const positions = geometry.getAttribute("position");

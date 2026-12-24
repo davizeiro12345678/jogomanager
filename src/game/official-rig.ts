@@ -5,12 +5,18 @@ import type { Pose } from "./animation-core";
 import type { GroundContactResult } from "./ground-contact";
 import { lookFor, lookWithPhysique, proportionsFor } from "./player-model";
 import type { PlayerMaterials } from "./player-materials";
+import { applyClothSurface, applySkinSurface } from "./body-surface";
 import { officialShirt, type OfficialRole } from "./official-presentation";
 
 /** The production official keeps anatomy, planted gait and three core draws.
  * All parts use vertex colours so joint/face geometry can safely share a
  * material, including surfaces with authored skin and hair shading. */
-export function buildOfficialRig(role: OfficialRole, homeColor: string, awayColor: string) {
+export function buildOfficialRig(
+  role: OfficialRole,
+  homeColor: string,
+  awayColor: string,
+  hi = true,
+) {
   const look = {
     ...lookWithPhysique(lookFor(`official-${role}`, "MF"), {
       height: role === "ref" ? 181 : 177,
@@ -43,6 +49,10 @@ export function buildOfficialRig(role: OfficialRole, homeColor: string, awayColo
     roughness: 0.78,
     vertexColors: true,
   });
+  if (hi) {
+    applyClothSurface(shirt, [0, 0.4, 0, 0]);
+    applySkinSurface(skinMaterial);
+  }
   // Material identity lets the actual skin builder merge core anatomy.
   const mats: PlayerMaterials = {
     skin: skinMaterial,

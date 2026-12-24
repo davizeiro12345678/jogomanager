@@ -36,8 +36,9 @@ export function OfficialRig({
   const card = useRef<THREE.Mesh>(null);
   const flag = useRef<THREE.Group>(null);
   const spray = useRef<THREE.Mesh>(null);
+  const hi = quality === "alta";
   const data = useMemo(() => {
-    const { p, skin, materials } = buildOfficialRig(role, sim.home.primary, sim.away.primary);
+    const { p, skin, materials } = buildOfficialRig(role, sim.home.primary, sim.away.primary, hi);
     const meshes = skin.groups
       .filter((group) => group.lod === "core" || group.lod === "near")
       .map((part) => {
@@ -70,7 +71,7 @@ export function OfficialRig({
       homeFouls: 0,
       time: 0,
     };
-  }, [role, sim.home.primary, sim.away.primary]);
+  }, [role, sim.home.primary, sim.away.primary, hi]);
   useEffect(
     () => () => {
       data.skin.dispose();
