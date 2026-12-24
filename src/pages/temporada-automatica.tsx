@@ -1,178 +1,121 @@
 import { useState } from "react";
-
-import { FastForward, Play, RotateCcw } from "lucide-react";
-
 import { toast } from "sonner";
 
 import { GameShell } from "@/components/game/GameShell";
-
-import { NoCareer, ScreenHeader } from "@/components/game/screen-kit";
-
-import { Crest } from "@/components/game/Crest";
-
-import { CLUBS } from "@/game/data/leagues";
-
-import { type AutoWeek } from "@/game/autoplay";
-
-import { autoSeasonAsync } from "@/game/simWorkerClient";
-
-import { prefersReducedMotion } from "@/game/device";
-
-import { useCareer } from "@/hooks/useCareer";
-
+import { MatchResult } from "@/components/game/MatchResult";
+import { resultLetter } from "@/components/game/result-words";
+import { NoCareer, SectionCard } from "@/components/game/screen-kit";
+import { Button } from "@/components/ui/button";
 import { achievementById } from "@/game/achievements";
-
-function notifyNewAchievements(before: string[] | undefined, after: string[] | undefined) {
-  const prev = new Set(before ?? []);
-  for (const id of after ?? []) {
-    if (!prev.has(id)) {
-      const a = achievementById(id);
-      if (a) toast.success(`Conquista desbloqueada: ${a.title}`);
-    }
-  }
-}
+import type { AutoWeek } from "@/game/autoplay";
+import { autoSeasonAsync } from "@/game/simWorkerClient";
+import { useCareer } from "@/hooks/useCareer";
+import { featureMessageLanguage, fillMessage } from "@/i18n/feature-messages";
+import { useT } from "@/i18n/provider";
+import { recordMessages } from "@/i18n/record-messages";
+import "@/components/game/career-file.css";
 
 export function AutoSeasonPage() {
-  const { career, update, isLoading } = useCareer();
+  const { career: ready, settling, update, saving, isLoading } = useCareer();
+  const { lang } = useT();
+  const words = recordMessages(lang);
   const [weeks, setWeeks] = useState<AutoWeek[]>([]);
-  const [busy, setBusy] = useState(false);
-  const calm = prefersReducedMotion();
-
+  const [running, setRunning] = useState<"week" | "end" | null>(null);
+  // Each round saves the career; the summary stays in place while it lands.
+  const career = ready ?? settling;
   if (!career) return <NoCareer loading={isLoading} />;
 
-  const runWeek = async () => {
-    if (busy) return;
-    setBusy(true);
+  const run = async (what: "week" | "end") => {
+    if (running || !ready) return;
+    setRunning(what);
     try {
-      const { weeks: nextWeeks } = await autoSeasonAsync(career, 1);
-      const w = nextWeeks[0];
-      if (w) {
-        setWeeks((cur) => [w, ...cur].slice(0, 60));
-        notifyNewAchievements(career.achievements, w.state.achievements);
-        update(w.state);
+      const result = await autoSeasonAsync(ready, what === "week" ? 1 : undefined);
+      const played = result.weeks;
+      const next = what === "week" ? played[0]?.state : result.state;
+      // The summary only shows rounds that the save has accepted.
+      if (played.length && next && update(next)) {
+        setWeeks((shown) => [...[...played].reverse(), ...shown].slice(0, 60));
+        const before = new Set(ready.achievements);
+        for (const id of next.achievements ?? []) {
+          const title = before.has(id) ? undefined : achievementById(id)?.title;
+          if (title) toast.success(fillMessage(words.unlocked, { title }));
+        }
       }
     } catch {
-      toast.error("Não foi possível simular a semana. Tente novamente.");
+      toast.error(what === "week" ? words.weekFailed : words.endFailed);
     } finally {
-      setBusy(false);
+      setRunning(null);
     }
   };
 
-  const runSeason = async () => {
-    setBusy(true);
-    try {
-      const { weeks: ws, state } = await autoSeasonAsync(career);
-      if (ws.length) {
-        setWeeks((cur) => [...[...ws].reverse(), ...cur].slice(0, 60));
-        notifyNewAchievements(career.achievements, state.achievements);
-        update(state);
-      }
-    } catch {
-      toast.error("Não foi possível simular a temporada. Tente novamente.");
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const matches = weeks.filter((week) => week.kind === "match");
-  const played = matches.length;
-  const wins = matches.filter((w) => w.gf > w.ga).length;
-  const draws = matches.filter((w) => w.gf === w.ga).length;
+  const letters = weeks.filter((w) => w.kind === "match").map(resultLetter);
+  const count = (letter: string) => letters.filter((l) => l === letter).length;
+  const button = (what: "week" | "end") => ({
+    type: "button" as const,
+    loading: running === what,
+    disabled: Boolean(running) || saving,
+    onClick: () => void run(what),
+    children: running === what ? words.running : what === "week" ? words.week : words.toEnd,
+  });
 
   return (
     <GameShell career={career}>
-      <div className="rounded-2xl border border-border/60 surface-card p-5">
-        <ScreenHeader title="Temporada automática" />
-        <p className="mt-1 text-sm text-muted-foreground">
-          O computador escala o time, joga as partidas e devolve o resumo. Você continua no comando
-          entre uma rodada e outra.
-        </p>
-
-        <div className="mt-4 flex flex-wrap gap-2">
-          <button
-            onClick={runWeek}
-            disabled={busy}
-            className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2 font-display text-sm uppercase tracking-wide text-primary-foreground disabled:opacity-50"
-          >
-            <Play size={16} /> Simular semana
-          </button>
-          <button
-            onClick={runSeason}
-            disabled={busy}
-            className="inline-flex items-center gap-2 rounded-xl border border-border/60 px-4 py-2 font-display text-sm uppercase tracking-wide disabled:opacity-50"
-          >
-            <FastForward size={16} /> Simular até o fim
-          </button>
-          {weeks.length ? (
-            <button
-              onClick={() => setWeeks([])}
-              className="inline-flex items-center gap-2 rounded-xl border border-border/40 px-4 py-2 text-sm text-muted-foreground"
-            >
-              <RotateCcw size={16} /> Limpar resumo
-            </button>
-          ) : null}
+      <div className="file-page" lang={featureMessageLanguage(lang)} dir="ltr">
+        <header className="file-head">
+          <h1>{words.auto}</h1>
+          <p>{words.autoHint}</p>
+        </header>
+        <div className="mb-6 flex flex-wrap gap-2">
+          <Button {...button("week")} />
+          <Button variant="outline" {...button("end")} />
         </div>
-
-        {played ? (
-          <p className="mt-3 text-xs uppercase tracking-widest text-muted-foreground">
-            {played} jogos · {wins} vitórias · {draws} empates · {played - wins - draws} derrotas
-          </p>
-        ) : null}
-      </div>
-
-      <section className="mt-4 grid gap-3 sm:grid-cols-2">
-        {weeks.map((w, i) => {
-          const isBye = w.kind === "bye";
-          const club = isBye ? undefined : CLUBS[w.opponentId];
-          const win = !isBye && w.gf > w.ga;
-          const draw = !isBye && w.gf === w.ga;
-          return (
-            <article
-              key={`${w.round}-${w.opponentId}-${i}`}
-              className={`rounded-2xl border p-4 ${calm ? "" : "animate-fade-in"} ${
-                isBye
-                  ? "border-border/40 surface-card opacity-80"
-                  : win
-                    ? "border-emerald-500/40 bg-emerald-500/10"
-                    : draw
-                      ? "border-border/60 surface-card"
-                      : "border-destructive/40 bg-destructive/10"
-              }`}
-              style={calm ? undefined : { animationDelay: `${Math.min(i, 10) * 45}ms` }}
-            >
-              <div className="flex items-center gap-3">
-                {club ? <Crest club={club} size={30} detail="simple" /> : null}
-                <div className="min-w-0 flex-1">
-                  <p className="truncate font-medium">
-                    {isBye
-                      ? "Folga na rodada"
-                      : `${w.home ? "vs" : "em"} ${club?.name ?? w.opponentId}`}
-                  </p>
-                  <p className="text-xs text-muted-foreground">Rodada {w.round}</p>
-                </div>
-                {isBye ? null : (
-                  <span className="font-display text-2xl tabular-nums">
-                    {w.gf}–{w.ga}
-                  </span>
+        <SectionCard
+          title={words.summary}
+          action={
+            weeks.length ? (
+              <Button type="button" variant="ghost" onClick={() => setWeeks([])}>
+                {words.clear}
+              </Button>
+            ) : undefined
+          }
+          state={
+            weeks.length
+              ? undefined
+              : { kind: "empty", title: words.noWeeks, hint: words.noWeeksHint }
+          }
+        >
+          {letters.length ? (
+            <p className="file-note" role="status">
+              {fillMessage(words.tally, {
+                p: letters.length,
+                w: count("V"),
+                d: count("E"),
+                l: count("D"),
+              })}
+            </p>
+          ) : null}
+          <ul className="file-rows">
+            {weeks.map((w, i) => (
+              <li key={weeks.length - i} className="flex-wrap">
+                {w.kind === "bye" ? (
+                  fillMessage(words.bye, { n: w.round })
+                ) : (
+                  <MatchResult match={w} now={career.season} />
                 )}
-              </div>
-              {w.scorers.length ? (
-                <p className="mt-2 text-xs text-muted-foreground">
-                  ⚽{" "}
-                  {w.scorers
-                    .map((s) => `${s.name}${s.goals > 1 ? ` (${s.goals})` : ""}`)
-                    .join(", ")}
-                </p>
-              ) : null}
-            </article>
-          );
-        })}
-        {!weeks.length ? (
-          <p className="text-sm text-muted-foreground">
-            Nenhuma rodada simulada ainda nesta sessão.
-          </p>
-        ) : null}
-      </section>
+                {w.scorers.length ? (
+                  <small className="w-full">
+                    {fillMessage(words.scorers, {
+                      list: w.scorers
+                        .map((s) => (s.goals > 1 ? `${s.name} (${s.goals})` : s.name))
+                        .join(", "),
+                    })}
+                  </small>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        </SectionCard>
+      </div>
     </GameShell>
   );
 }

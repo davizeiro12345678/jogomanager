@@ -175,7 +175,7 @@ const messages: FeatureMessages<keyof typeof pt> = {
     reportBuy: "See report · {cost} coins",
     reportStored: "See report · stored: {n}",
     situation: "Situation",
-    place: "Number {n} in the table",
+    place: "#{n} in the table",
     noPlace: "no position",
     hosts: "plays at home",
     visits: "plays away",

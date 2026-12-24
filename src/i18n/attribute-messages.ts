@@ -58,3 +58,12 @@ export function attributeName(key: Attribute, locale: "pt" | "en" | "es"): strin
   const words = key.replace(/[A-Z]/g, (letter) => ` ${letter.toLowerCase()}`);
   return words[0]!.toUpperCase() + words.slice(1);
 }
+
+/** The five areas a player is summed up in. */
+export const AREAS = ["pace", "shooting", "passing", "defending", "physical"] as const;
+const AREA_NAMES = {
+  pt: "Ritmo|Finalização|Passe|Defesa|Físico",
+  en: "Pace|Shooting|Passing|Defending|Physical",
+  es: "Ritmo|Definición|Pase|Defensa|Físico",
+};
+export const areaNames = (locale: "pt" | "en" | "es") => AREA_NAMES[locale].split("|");

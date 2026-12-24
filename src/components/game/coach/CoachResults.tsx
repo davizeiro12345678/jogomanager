@@ -3,21 +3,16 @@ import { ArrowRight } from "lucide-react";
 import { useState } from "react";
 
 import { ChoiceGroup } from "@/components/game/ChoiceGroup";
-import { Crest } from "@/components/game/Crest";
 import { FormPips } from "@/components/game/FormPips";
-import { type FormLetter, RESULT_TONE, useResultWords } from "@/components/game/result-words";
+import { MatchResult } from "@/components/game/MatchResult";
+import { type FormLetter, resultLetter, useResultWords } from "@/components/game/result-words";
 import { StatePanel } from "@/components/ui/content-state";
-import { toneClass } from "@/components/ui/hud-tone";
 import { coachResults } from "@/game/coach-office";
-import { CLUBS } from "@/game/data/leagues";
 import type { CareerState, MatchLogEntry } from "@/game/types";
 import { coachMessages } from "@/i18n/coach-messages";
 import { fillMessage } from "@/i18n/feature-messages";
 import { useT } from "@/i18n/provider";
 import "@/components/game/career-file.css";
-
-const letter = (result: MatchLogEntry): FormLetter =>
-  result.gf > result.ga ? "V" : result.gf === result.ga ? "E" : "D";
 
 export function CoachResults({ career }: { career: CareerState }) {
   const words = coachMessages(useT().lang);
@@ -26,7 +21,7 @@ export function CoachResults({ career }: { career: CareerState }) {
   const results = coachResults(career);
   const competitions = [...new Set(results.map((result) => result.comp))];
   const visible = competition ? results.filter((r) => r.comp === competition) : results;
-  const letters = visible.map(letter);
+  const letters = visible.map(resultLetter);
   const count = (wanted: FormLetter) => letters.filter((one) => one === wanted).length;
   const sum = (read: (result: MatchLogEntry) => number) =>
     visible.reduce((total, result) => total + read(result), 0);
@@ -54,7 +49,7 @@ export function CoachResults({ career }: { career: CareerState }) {
               label={words.comp}
               options={["", ...competitions].map((comp) => ({
                 value: comp,
-                title: comp || words.all,
+                title: comp === "Liga" ? resultWords.league : comp || words.all,
               }))}
               value={competition}
               onChange={setCompetition}
@@ -85,32 +80,11 @@ export function CoachResults({ career }: { career: CareerState }) {
             </div>
           </dl>
           <ol className="file-rows">
-            {visible.map((result, index) => {
-              const opponent = CLUBS[result.opponentId];
-              const tone = letters[index]!;
-              return (
-                <li key={`${result.season}-${result.round}-${result.comp}-${index}`}>
-                  {opponent ? <Crest club={opponent} size={32} detail="simple" /> : null}
-                  <span className="min-w-0 flex-1">
-                    <strong>{opponent?.name ?? result.opponentId}</strong>
-                    <small>
-                      {fillMessage(words.where, {
-                        season: result.season,
-                        round: result.round,
-                        comp: result.comp,
-                        place: result.home ? words.home : words.away,
-                      })}
-                    </small>
-                  </span>
-                  <span className={`coach-result-score ${toneClass[RESULT_TONE[tone]]}`}>
-                    <strong>
-                      {result.gf}–{result.ga}
-                    </strong>
-                    <small>{resultWords[tone]}</small>
-                  </span>
-                </li>
-              );
-            })}
+            {visible.map((result, index) => (
+              <li key={`${result.season}-${result.round}-${result.comp}-${index}`}>
+                <MatchResult match={result} now={career.season} />
+              </li>
+            ))}
           </ol>
         </>
       ) : (

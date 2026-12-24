@@ -1,218 +1,193 @@
+import { ChevronDown } from "lucide-react";
 import { useState } from "react";
 
 import { GameShell } from "@/components/game/GameShell";
-
-import { DataTable, NoCareer, ScreenHeader, SectionCard } from "@/components/game/screen-kit";
-
+import { MatchResult } from "@/components/game/MatchResult";
+import { DataTable, NoCareer, SectionCard } from "@/components/game/screen-kit";
+import { Field } from "@/components/ui/field";
+import { NativeSelect } from "@/components/ui/native-select";
+import { Progress } from "@/components/ui/progress";
 import { formOf, potentialOf } from "@/game/events";
-
-import { useCareer } from "@/hooks/useCareer";
-
 import type { CareerState, Player } from "@/game/types";
+import { useCareer } from "@/hooks/useCareer";
+import { AREAS, areaNames } from "@/i18n/attribute-messages";
+import { featureMessageLanguage, fillMessage } from "@/i18n/feature-messages";
+import { useT } from "@/i18n/provider";
+import { recordMessages } from "@/i18n/record-messages";
+import "@/components/game/career-file.css";
+import "@/components/game/record-pages.css";
 
-import { Crest } from "@/components/game/Crest";
+const COLUMNS = {
+  goals: (p: Player) => p.goals,
+  assists: (p: Player) => p.assists,
+  apps: (p: Player) => p.apps,
+  ovr: (p: Player) => p.ovr,
+  potential: potentialOf,
+  form: formOf,
+  age: (p: Player) => p.age,
+};
+type Column = keyof typeof COLUMNS;
+const KEYS = Object.keys(COLUMNS) as Column[];
 
-import { CLUBS } from "@/game/data/leagues";
-
-type SortKey = "ovr" | "goals" | "assists" | "apps" | "form" | "potential" | "age";
-
-const COLUMNS: { key: SortKey; label: string; get: (p: Player) => number }[] = [
-  { key: "ovr", label: "OVR", get: (p) => p.ovr },
-  { key: "potential", label: "POT", get: (p) => potentialOf(p) },
-  { key: "age", label: "Idade", get: (p) => p.age },
-  { key: "apps", label: "Jogos", get: (p) => p.apps },
-  { key: "goals", label: "Gols", get: (p) => p.goals },
-  { key: "assists", label: "Assist.", get: (p) => p.assists },
-  { key: "form", label: "Forma", get: (p) => formOf(p) },
-];
-
+/** Who is delivering, first; then two players side by side, and each match. */
 export function StatsPage() {
   const { career, isLoading } = useCareer();
-  const [sort, setSort] = useState<SortKey>("goals");
-  const [compare, setCompare] = useState<string[]>([]);
-
+  const { lang } = useT();
+  const words = recordMessages(lang);
+  const [sort, setSort] = useState<Column>("goals");
   if (!career) return <NoCareer loading={isLoading} />;
-
-  const col = COLUMNS.find((c) => c.key === sort)!;
-  const players = Object.values(career.players).sort((a, b) => col.get(b) - col.get(a));
-  const selected = compare.map((id) => career.players[id]).filter(Boolean) as Player[];
-
-  const toggle = (id: string) =>
-    setCompare((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id].slice(-2)));
+  const value = COLUMNS[sort];
+  const players = Object.values(career.players).sort((a, b) => value(b) - value(a));
 
   return (
     <GameShell career={career}>
-      <ScreenHeader title="Estatísticas" />
-
-      <MatchHistory career={career} />
-
-      {selected.length === 2 ? (
-        <SectionCard className="mt-4 rounded-2xl border border-border/60 surface-card p-4">
-          <h2 className="font-display text-sm uppercase tracking-widest text-muted-foreground">
-            Comparação
-          </h2>
-          <div className="mt-3 space-y-2">
-            {(
-              [
-                ["Ritmo", "pace"],
-                ["Finalização", "shooting"],
-                ["Passe", "passing"],
-                ["Defesa", "defending"],
-                ["Físico", "physical"],
-              ] as const
-            ).map(([label, key]) => {
-              const a = selected[0]![key];
-              const b = selected[1]![key];
-              return (
-                <div key={key} className="flex items-center gap-2 text-xs">
-                  <span className="w-8 text-right font-display text-sm">{a}</span>
-                  <div className="flex h-2 flex-1 justify-end rounded-full bg-secondary">
-                    <div className="h-2 rounded-full bg-primary" style={{ width: `${a}%` }} />
-                  </div>
-                  <span className="w-24 text-center text-muted-foreground">{label}</span>
-                  <div className="h-2 flex-1 rounded-full bg-secondary">
-                    <div className="h-2 rounded-full bg-amber-400" style={{ width: `${b}%` }} />
-                  </div>
-                  <span className="w-8 font-display text-sm">{b}</span>
-                </div>
-              );
-            })}
-            <p className="text-xs text-muted-foreground">
-              {selected[0]!.name} vs {selected[1]!.name}
-            </p>
-          </div>
-        </SectionCard>
-      ) : null}
-
-      <SectionCard className="mt-4 overflow-x-auto rounded-2xl border border-border/60 surface-card">
-        <DataTable label="Estatísticas dos jogadores" className="w-full text-sm">
+      <div className="file-page" lang={featureMessageLanguage(lang)} dir="ltr">
+        <header className="file-head">
+          <h1>{words.stats}</h1>
+          <p>{words.statsHint}</p>
+        </header>
+        <DataTable label={words.players} fit="pin" className="stats-table">
           <thead>
-            <tr className="border-b border-border/40 text-left text-xs uppercase tracking-wider text-muted-foreground">
-              <th className="p-3">Jogador</th>
-              {COLUMNS.map((c) => (
-                <th
-                  key={c.key}
-                  className="p-3"
-                  aria-sort={sort === c.key ? "descending" : undefined}
-                >
-                  <button
-                    type="button"
-                    onClick={() => setSort(c.key)}
-                    className={`-mx-2 min-h-9 px-2 font-[inherit] uppercase tracking-[inherit] ${
-                      sort === c.key ? "text-primary" : "hover:text-foreground"
-                    }`}
-                  >
-                    {c.label}
-                    {sort === c.key && <span aria-hidden="true"> ↓</span>}
+            <tr>
+              <th scope="col">{words.player}</th>
+              {KEYS.map((key) => (
+                <th key={key} scope="col" aria-sort={sort === key ? "descending" : undefined}>
+                  <button type="button" onClick={() => setSort(key)}>
+                    {words[key]}
+                    <ChevronDown size={16} aria-hidden="true" />
                   </button>
                 </th>
               ))}
-              <th className="p-3">Comparar</th>
             </tr>
           </thead>
           <tbody>
             {players.map((p) => (
-              <tr key={p.id} className="border-b border-border/20">
-                <td className="p-3">
-                  <span className="font-medium">{p.name}</span>
-                  <span className="ml-2 text-xs text-muted-foreground">{p.pos}</span>
+              <tr key={p.id}>
+                <th scope="row">
+                  <strong>{p.name}</strong> <span className="file-note">{p.pos}</span>
                   {p.unhappy ? (
-                    <span className="ml-2 text-xs text-destructive">insatisfeito</span>
+                    <span className="file-tag tone-warn ms-2">{words.unhappy}</span>
                   ) : null}
-                </td>
-                {COLUMNS.map((c) => (
-                  <td key={c.key} className="p-3">
-                    {Math.round(c.get(p))}
-                  </td>
+                </th>
+                {KEYS.map((key) => (
+                  <td key={key}>{Math.round(COLUMNS[key](p))}</td>
                 ))}
-                <td className="p-3">
-                  <label className="-m-2 grid size-10 cursor-pointer place-items-center">
-                    <input
-                      type="checkbox"
-                      aria-label={`Comparar ${p.name}`}
-                      checked={compare.includes(p.id)}
-                      onChange={() => toggle(p.id)}
-                      className="size-5 accent-primary"
-                    />
-                  </label>
-                </td>
               </tr>
             ))}
           </tbody>
         </DataTable>
-      </SectionCard>
+        <div className="file-stack file-pair mt-8 items-start">
+          <Comparison players={players} />
+          <MatchByMatch career={career} />
+        </div>
+      </div>
     </GameShell>
   );
 }
 
-/** Histórico partida a partida do clube do usuário. */
-function MatchHistory({ career }: { career: CareerState }) {
-  const [open, setOpen] = useState<number | null>(null);
-  const log = career.matchLog ?? [];
-  if (!log.length) return null;
+function Comparison({ players }: { players: Player[] }) {
+  const { lang } = useT();
+  const words = recordMessages(lang);
+  const [ids, setIds] = useState(["", ""]);
+  const [a, b] = ids.map((id) => players.find((p) => p.id === id));
+  const names = areaNames(featureMessageLanguage(lang));
 
   return (
-    <SectionCard className="mt-4 rounded-2xl border border-border/60 surface-card p-4">
-      <h2 className="font-display text-sm uppercase tracking-widest text-muted-foreground">
-        Partida a partida
-      </h2>
-      <ul className="mt-3 space-y-2">
-        {log.slice(0, 20).map((m, i) => {
-          const club = CLUBS[m.opponentId];
-          const win = m.gf > m.ga;
-          const draw = m.gf === m.ga;
+    <SectionCard title={words.compare}>
+      <div className="grid grid-cols-2 gap-4">
+        {[words.first, words.second].map((label, side) => (
+          <Field key={label} label={label}>
+            <NativeSelect
+              value={ids[side]}
+              onChange={(e) => setIds(ids.map((id, i) => (i === side ? e.target.value : id)))}
+            >
+              <option value="">{words.pick}</option>
+              {players.map((p) =>
+                p.id === ids[1 - side] ? null : (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                  </option>
+                ),
+              )}
+            </NativeSelect>
+          </Field>
+        ))}
+      </div>
+      {a && b ? (
+        <ul className="stats-duel" role="status">
+          {AREAS.map((area, i) => {
+            const label = `${names[i]!}. ${fillMessage(words.versus, {
+              a: a.name,
+              x: a[area],
+              b: b.name,
+              y: b[area],
+            })}`;
+            return (
+              <li key={area}>
+                <strong data-ahead={a[area] > b[area] || undefined}>{a[area]}</strong>
+                <span>
+                  {names[i]}
+                  <span className="stats-duel-bars" aria-hidden="true">
+                    <Progress value={a[area]} aria-label={label} />
+                    <Progress value={b[area]} aria-label={label} />
+                  </span>
+                </span>
+                <strong data-ahead={b[area] > a[area] || undefined}>{b[area]}</strong>
+              </li>
+            );
+          })}
+        </ul>
+      ) : null}
+    </SectionCard>
+  );
+}
+
+function MatchByMatch({ career }: { career: CareerState }) {
+  const words = recordMessages(useT().lang);
+  const log = (career.matchLog ?? []).slice(0, 20);
+  const amount = (n: number, one: string, many: string) =>
+    n ? (n === 1 ? one : fillMessage(many, { n })) : null;
+
+  return (
+    <SectionCard
+      title={words.matches}
+      state={
+        log.length
+          ? undefined
+          : { kind: "empty", title: words.noMatches, hint: words.noMatchesHint }
+      }
+    >
+      <div className="file-folds">
+        {log.map((m, i) => {
           const scorers = m.players.filter((p) => p.goals > 0 || p.assists > 0);
           return (
-            <li key={`${m.season}-${m.round}-${i}`} className="rounded-xl border border-border/40">
-              <button
-                onClick={() => setOpen(open === i ? null : i)}
-                className="flex w-full items-center gap-3 px-3 py-2 text-left"
-                aria-expanded={open === i}
-              >
-                <span
-                  className={`inline-flex h-6 w-6 items-center justify-center rounded-md font-display text-xs ${
-                    win
-                      ? "bg-emerald-500/20 text-emerald-400"
-                      : draw
-                        ? "bg-secondary text-muted-foreground"
-                        : "bg-destructive/20 text-destructive"
-                  }`}
-                >
-                  {win ? "V" : draw ? "E" : "D"}
-                </span>
-                {club ? <Crest club={club} size={22} detail="simple" /> : null}
-                <span className="min-w-0 flex-1 truncate text-sm">
-                  {m.home ? "vs" : "em"} {club?.name ?? m.opponentId}
-                </span>
-                <span className="text-xs text-muted-foreground">{m.comp}</span>
-                <span className="font-display tabular-nums">
-                  {m.gf}–{m.ga}
-                </span>
-              </button>
-              {open === i ? (
-                <div className="animate-fade-in border-t border-border/40 px-3 py-2 text-xs text-muted-foreground">
-                  {scorers.length ? (
-                    <ul className="space-y-1">
-                      {scorers.map((p) => (
-                        <li key={p.pid}>
-                          {career.players[p.pid]?.name ?? "—"}
-                          {p.goals ? ` · ${p.goals} gol${p.goals > 1 ? "s" : ""}` : ""}
-                          {p.assists
-                            ? ` · ${p.assists} assistência${p.assists > 1 ? "s" : ""}`
-                            : ""}
-                          {` · nota ${p.rating.toFixed(1)}`}
-                        </li>
-                      ))}
-                    </ul>
-                  ) : (
-                    <p>Sem gols ou assistências nesta partida.</p>
-                  )}
-                </div>
-              ) : null}
-            </li>
+            <details key={`${m.season}-${m.round}-${i}`} name="match">
+              <summary>
+                <MatchResult match={m} now={career.season} />
+                <ChevronDown size={18} aria-hidden="true" />
+              </summary>
+              {scorers.length ? (
+                <ul className="file-note">
+                  {scorers.map((p) => (
+                    <li key={p.pid}>
+                      {[
+                        career.players[p.pid]?.name ?? "—",
+                        amount(p.goals, words.goalOne, words.goalMany),
+                        amount(p.assists, words.assistOne, words.assistMany),
+                        fillMessage(words.rating, { n: p.rating.toFixed(1) }),
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="file-note">{words.nobody}</p>
+              )}
+            </details>
           );
         })}
-      </ul>
+      </div>
     </SectionCard>
   );
 }

@@ -131,7 +131,7 @@
   background: var(--career-accent-soft);
 }
 .choice button[aria-disabled="true"] {
-  cursor: progress;
+  cursor: default;
 }
 .file-heading {
   display: flex;
@@ -223,6 +223,14 @@ a.file-ledger-entry:active {
   color: var(--muted-foreground);
   font-size: var(--text-xs);
 }
+.file-score {
+  color: var(--hud-tone);
+  text-align: end;
+}
+.file-score strong {
+  font-family: var(--font-mono);
+  font-size: var(--text-xl);
+}
 .file-pip {
   display: grid;
   flex-shrink: 0;
@@ -241,6 +249,8 @@ a.file-ledger-entry:active {
    row into a card with its column names, "pin" keeps the first column in place
    and scrolls the figures inside the table, never the page. */
 .career-content .file-table.screen-table-wrap {
+  /* Holds the words for screen readers inside the part that scrolls. */
+  position: relative;
   overflow-x: auto;
   border-radius: 0;
 }
@@ -300,7 +310,7 @@ a.file-ledger-entry:active {
 .file-folds summary::-webkit-details-marker {
   display: none;
 }
-.file-folds summary:hover strong {
+.file-folds summary:hover .flex-1 strong {
   text-decoration: underline;
   text-underline-offset: 4px;
 }
@@ -309,12 +319,12 @@ a.file-ledger-entry:active {
   color: var(--muted-foreground);
   font-size: var(--text-sm);
 }
-.file-folds summary svg {
+.file-folds summary > svg:last-child {
   flex-shrink: 0;
   color: var(--muted-foreground);
   transition: transform var(--motion-press) var(--motion-ease);
 }
-.file-folds [open] > summary svg {
+.file-folds [open] > summary > svg:last-child {
   transform: rotate(180deg);
 }
 .file-facts {

@@ -106,15 +106,6 @@
   font-family: var(--font-mono);
   font-weight: 700;
 }
-.coach-result-score {
-  color: var(--hud-tone);
-  text-align: end;
-}
-.coach-result-score strong {
-  font-family: var(--font-mono);
-  font-size: var(--text-xl);
-}
-
 /* The decision */
 .coach-decisions {
   margin-block-start: var(--space-4);

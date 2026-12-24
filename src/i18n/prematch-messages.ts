@@ -48,7 +48,7 @@ const messages: FeatureMessages<keyof typeof pt> = {
     against: "{home} against {away}",
     hosts: "Home",
     visits: "Away",
-    place: "Number {n} in the table",
+    place: "#{n} in the table",
     noPlace: "No matches",
     last: "Latest matches of {name}",
     strength: "Team strength",

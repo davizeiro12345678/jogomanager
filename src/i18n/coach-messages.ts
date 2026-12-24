@@ -38,9 +38,6 @@ const pt = {
   wdl: "V–E–D",
   goals: "Gols",
   last: "Últimos cinco resultados",
-  where: "Temporada {season} · Rodada {round} · {comp} · {place}",
-  home: "em casa",
-  away: "fora",
   none: "Nenhuma partida registrada",
   noneHint: "Escolha o trabalho da semana para disputar a primeira rodada.",
 
@@ -72,7 +69,7 @@ const messages: FeatureMessages<keyof typeof pt> = {
     pressure: "Pressure, lower is better",
     cash: "Cash",
     goal: "League target",
-    goalText: "Number {n} or better",
+    goalText: "#{n} or better",
     offers: "Offers from clubs",
 
     desk: "Decision desk",
@@ -86,7 +83,7 @@ const messages: FeatureMessages<keyof typeof pt> = {
     table: "League table",
     openTable: "See the full table",
     closeTable: "Fold the table",
-    myPlace: "Your club is number {n}.",
+    myPlace: "Your club is #{n}.",
 
     results: "Career results",
     history: "Full history",
@@ -97,9 +94,6 @@ const messages: FeatureMessages<keyof typeof pt> = {
     wdl: "W–D–L",
     goals: "Goals",
     last: "Last five results",
-    where: "Season {season} · Round {round} · {comp} · {place}",
-    home: "home",
-    away: "away",
     none: "No match on record",
     noneHint: "Choose the week's work to play the first round.",
 
@@ -153,9 +147,6 @@ const messages: FeatureMessages<keyof typeof pt> = {
     wdl: "V–E–D",
     goals: "Goles",
     last: "Últimos cinco resultados",
-    where: "Temporada {season} · Jornada {round} · {comp} · {place}",
-    home: "en casa",
-    away: "fuera",
     none: "Ningún partido registrado",
     noneHint: "Elige el trabajo de la semana para jugar la primera jornada.",
 
