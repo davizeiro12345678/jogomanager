@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { oauthTransport, socialAuthErrorMessage } from "./auth-transport";
+import { authMessages } from "@/i18n/auth-messages";
+import { oauthTransport, socialAuthErrorKey } from "./auth-transport";
+
+const socialAuthErrorMessage = (...failure: Parameters<typeof socialAuthErrorKey>) =>
+  authMessages("pt-BR")[socialAuthErrorKey(...failure)];
 
 describe("OAuth identity transport", () => {
   it.each([undefined, null, "", "supabase", "supabase-direct", "unknown", false, "lovable"])(
@@ -17,9 +21,9 @@ describe("OAuth identity transport", () => {
         { code: "validation_failed", message: "Unsupported provider: provider is not enabled" },
         "in",
       ),
-    ).toMatch(/Use e-mail ou outro método disponível/);
+    ).toMatch(/indisponível.*Escolha outra/);
     expect(socialAuthErrorMessage({ code: "provider_disabled" }, "in")).toMatch(
-      /não está configurado/,
+      /indisponível.*Escolha outra/,
     );
   });
 

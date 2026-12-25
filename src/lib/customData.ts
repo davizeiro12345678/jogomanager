@@ -17,7 +17,7 @@ import {
 } from "@/game/customStyle";
 import type { Club, League, Player, Position } from "@/game/types";
 import { scopedKey } from "@/lib/world-scope";
-import { readCustom } from "./custom-data-storage";
+import { draftCustom, readCustom } from "./custom-data-storage";
 export { readCustom } from "./custom-data-storage";
 export { badgeFor } from "@/game/customStyle";
 
@@ -140,52 +140,49 @@ export function restoreCustomSnapshot(version: number): boolean {
   return true;
 }
 
-export function writeCustom(data: CustomData) {
-  if (typeof window === "undefined") return;
+/** Grava e aplica. Devolve false quando o aparelho não tem espaço para guardar. */
+export function writeCustom(data: CustomData): boolean {
+  if (typeof window === "undefined") return false;
   const previous = readCustom();
-  const changed = JSON.stringify(previous) !== JSON.stringify(data);
-  if (changed) pushSnapshot(previous);
+  const next = JSON.stringify(data);
+  const changed = JSON.stringify(previous) !== next;
+  let saved = true;
   try {
-    window.localStorage.setItem(key(), JSON.stringify(data));
+    // A edição vem antes da cópia, para a cópia não ocupar o lugar dela. Sem
+    // espaço, nada antigo é apagado: a tela avisa e mantém o formulário.
+    window.localStorage.setItem(key(), next);
+    if (changed) pushSnapshot(previous);
   } catch {
-    /* espaço cheio: ignora */
+    saved = false;
   }
   applyCustomToWorld();
+  return saved;
 }
 
 export function upsertClub(override: ClubOverride) {
-  const data = readCustom();
+  const data = draftCustom();
   data.clubs[override.id] = override;
-  writeCustom(data);
+  return writeCustom(data);
 }
 
 export function removeClub(id: string) {
-  const data = readCustom();
+  const data = draftCustom();
   delete data.clubs[id];
-  writeCustom(data);
+  return writeCustom(data);
 }
 
 export function upsertPlayer(player: CustomPlayer) {
-  const data = readCustom();
+  const data = draftCustom();
   const i = data.players.findIndex((p) => p.id === player.id);
   if (i >= 0) data.players[i] = player;
   else data.players.push(player);
-  writeCustom(data);
+  return writeCustom(data);
 }
 
 export function removePlayer(id: string) {
-  const data = readCustom();
+  const data = draftCustom();
   data.players = data.players.filter((p) => p.id !== id);
-  writeCustom(data);
-}
-
-/** move um jogador cadastrado para outro clube, mantendo o restante da ficha */
-export function movePlayer(id: string, clubId: string) {
-  const data = readCustom();
-  const player = data.players.find((p) => p.id === id);
-  if (!player) return;
-  player.clubId = clubId;
-  writeCustom(data);
+  return writeCustom(data);
 }
 
 export function customPlayersFor(clubId: string): CustomPlayer[] {
@@ -197,24 +194,18 @@ export function customPlayersFor(clubId: string): CustomPlayer[] {
 /* -------------------------------------------------------------------------- */
 
 export function upsertCompetition(comp: CustomCompetition) {
-  const data = readCustom();
+  const data = draftCustom();
   const i = data.competitions.findIndex((c) => c.id === comp.id);
   if (i >= 0) data.competitions[i] = comp;
   else data.competitions.push(comp);
-  writeCustom(data);
+  return writeCustom(data);
 }
 
 export function removeCompetition(id: string) {
-  const data = readCustom();
+  const data = draftCustom();
   data.competitions = data.competitions.filter((c) => c.id !== id);
-  writeCustom(data);
+  return writeCustom(data);
 }
-
-export const FORMAT_LABEL: Record<CompetitionFormat, string> = {
-  "pontos-corridos": "Pontos corridos",
-  "mata-mata": "Mata-mata",
-  "grupos-mata-mata": "Grupos + mata-mata",
-};
 
 /* -------------------------------------------------------------------------- */
 /*  Escudos enviados pelo usuário                                             */
@@ -298,10 +289,6 @@ function applyCustomCompetitions(competitions: CustomCompetition[]) {
   }
 }
 
-export function competitionMeta(id: string): CustomCompetition | undefined {
-  return readCustom().competitions.find((c) => c.id === id);
-}
-
 /* -------------------------------------------------------------------------- */
 /*  Importação / Exportação                                                   */
 /* -------------------------------------------------------------------------- */
@@ -310,39 +297,45 @@ export function exportCustomJson(): string {
   return JSON.stringify(readCustom(), null, 2);
 }
 
-/** Valida e substitui os dados customizados a partir de um JSON exportado. */
-export function importCustomJson(raw: string): { ok: true } | { ok: false; error: string } {
+/** Por que um arquivo não entrou; a tela explica no idioma de quem lê. */
+export type ImportProblem = "unreadable" | "notEditor" | "incomplete" | "noSpace";
+
+const isText = (value: unknown): value is string => typeof value === "string" && value !== "";
+
+/**
+ * Valida e substitui os dados customizados a partir de um arquivo exportado.
+ * Nada é trocado se faltar o que o jogo lê ao abrir: um registro pela metade
+ * impediria o mundo de carregar.
+ */
+export function importCustomJson(raw: string): { ok: true } | { ok: false; error: ImportProblem } {
+  const refuse = (error: ImportProblem) => ({ ok: false, error }) as const;
   let parsed: unknown;
   try {
     parsed = JSON.parse(raw);
   } catch {
-    return { ok: false, error: "Arquivo inválido: não é um JSON válido." };
+    return refuse("unreadable");
   }
-  if (typeof parsed !== "object" || parsed === null) {
-    return { ok: false, error: "Arquivo inválido: formato inesperado." };
-  }
-  const obj = parsed as Partial<CustomData>;
-  if (obj.clubs !== undefined && typeof obj.clubs !== "object") {
-    return { ok: false, error: "Campo 'clubs' inválido no arquivo." };
-  }
-  if (obj.players !== undefined && !Array.isArray(obj.players)) {
-    return { ok: false, error: "Campo 'players' inválido no arquivo." };
-  }
-  if (obj.competitions !== undefined && !Array.isArray(obj.competitions)) {
-    return { ok: false, error: "Campo 'competitions' inválido no arquivo." };
-  }
+  if (typeof parsed !== "object" || parsed === null) return refuse("notEditor");
+  const { clubs, players, competitions } = parsed as Partial<CustomData>;
+  if (!clubs && !players && !competitions) return refuse("notEditor");
+  if (clubs && (typeof clubs !== "object" || Array.isArray(clubs))) return refuse("notEditor");
+  if ((players && !Array.isArray(players)) || (competitions && !Array.isArray(competitions)))
+    return refuse("notEditor");
   const clean: CustomData = {
-    clubs: (obj.clubs as Record<string, ClubOverride>) ?? {},
-    players: (obj.players as CustomPlayer[]) ?? [],
-    competitions: (obj.competitions as CustomCompetition[]) ?? [],
+    clubs: clubs ?? {},
+    players: players ?? [],
+    competitions: competitions ?? [],
   };
-  for (const p of clean.players) {
-    if (!p.id || !p.clubId || !p.name || !p.pos) {
-      return { ok: false, error: "Há um jogador sem id, clube, nome ou posição no arquivo." };
-    }
-  }
-  writeCustom(clean);
-  return { ok: true };
+  const complete =
+    Object.values(clean.clubs).every(
+      (c) => isText(c?.id) && typeof c.name === "string" && typeof c.short === "string",
+    ) &&
+    clean.players.every(
+      (p) => isText(p?.id) && isText(p.clubId) && isText(p.name) && isText(p.pos),
+    ) &&
+    clean.competitions.every((c) => isText(c?.id) && isText(c.name) && Array.isArray(c.clubIds));
+  if (!complete) return refuse("incomplete");
+  return writeCustom(clean) ? { ok: true } : refuse("noSpace");
 }
 
 /* -------------------------------------------------------------------------- */

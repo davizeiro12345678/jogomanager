@@ -4,6 +4,7 @@
  */
 import { Link } from "@tanstack/react-router";
 
+import { ArticleQuestions, ArticleTable } from "@/components/article-parts";
 import { FAQ_COUNT } from "@/content/faq";
 import { CHANGELOG } from "@/content/changelog";
 import { STORE_PACKS } from "@/game/store-catalog";
@@ -118,11 +119,9 @@ export function CreatorStory() {
   const updates = CHANGELOG.reduce((total, entry) => total + entry.items.length, 0);
 
   return (
-    <article className="mt-12 space-y-12 text-[15px] leading-relaxed text-muted-foreground">
-      <section aria-labelledby="why" className="space-y-4">
-        <h2 id="why" className="font-display text-2xl uppercase tracking-wide text-foreground">
-          Por que este jogo existe
-        </h2>
+    <div className="article-body">
+      <section aria-labelledby="why">
+        <h2 id="why">Por que este jogo existe</h2>
         <p>
           O Pro Football Manager 3D nasceu de uma vontade simples: ter um manager de futebol
           completo, gratuito e bonito que rode em qualquer aparelho, sem instalação. Muitos jogos de
@@ -138,31 +137,24 @@ export function CreatorStory() {
         </p>
       </section>
 
-      <section aria-labelledby="pillars" className="space-y-4">
-        <h2 id="pillars" className="font-display text-2xl uppercase tracking-wide text-foreground">
-          Os quatro princípios do projeto
-        </h2>
+      <section aria-labelledby="pillars">
+        <h2 id="pillars">Os quatro princípios do projeto</h2>
         <p>
           Toda nova funcionalidade passa por quatro perguntas. Se uma ideia não respeita esses
           princípios, ela é adiada ou redesenhada, mesmo que pareça atraente à primeira vista.
         </p>
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="article-grid">
           {PILLARS.map((pillar) => (
-            <section
-              key={pillar.title}
-              className="rounded-2xl border border-border/60 surface-card p-5"
-            >
-              <h3 className="font-display text-lg text-foreground">{pillar.title}</h3>
-              <p className="mt-2 text-sm">{pillar.body}</p>
-            </section>
+            <div key={pillar.title}>
+              <h3>{pillar.title}</h3>
+              <p>{pillar.body}</p>
+            </div>
           ))}
         </div>
       </section>
 
-      <section aria-labelledby="how" className="space-y-4">
-        <h2 id="how" className="font-display text-2xl uppercase tracking-wide text-foreground">
-          Como o jogo é construído
-        </h2>
+      <section aria-labelledby="how">
+        <h2 id="how">Como o jogo é construído</h2>
         <p>
           Por trás da tela existe uma divisão clara de responsabilidades. O motor de simulação
           decide o que acontece em campo; o 3D só desenha. Essa separação é o que permite acelerar
@@ -170,37 +162,11 @@ export function CreatorStory() {
           Também é o que permite reduzir a qualidade gráfica num celular mais simples sem tirar nada
           da partida em si.
         </p>
-        <div className="overflow-x-auto rounded-2xl border border-border/60">
-          <table className="w-full min-w-[38rem] text-left text-sm">
-            <caption className="sr-only">
-              Partes técnicas do jogo e o motivo de cada escolha
-            </caption>
-            <thead className="bg-secondary/40 text-foreground">
-              <tr>
-                <th scope="col" className="p-3">
-                  Parte
-                </th>
-                <th scope="col" className="p-3">
-                  Escolha
-                </th>
-                <th scope="col" className="p-3">
-                  Motivo
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {TECH_ROWS.map((row) => (
-                <tr key={row.part} className="border-t border-border/60 align-top">
-                  <th scope="row" className="p-3 font-medium text-foreground">
-                    {row.part}
-                  </th>
-                  <td className="p-3">{row.choice}</td>
-                  <td className="p-3">{row.why}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <ArticleTable
+          caption="Partes técnicas do jogo e o motivo de cada escolha"
+          head={["Parte", "Escolha", "Motivo"]}
+          rows={TECH_ROWS.map((row) => [row.part, row.choice, row.why])}
+        />
         <p>
           O desempenho é tratado como requisito, não como detalhe. Antes de uma versão ir ao ar, ela
           passa por uma bateria de verificações automáticas, incluindo centenas de partidas
@@ -209,10 +175,8 @@ export function CreatorStory() {
         </p>
       </section>
 
-      <section aria-labelledby="world" className="space-y-4">
-        <h2 id="world" className="font-display text-2xl uppercase tracking-wide text-foreground">
-          Um mundo de futebol que não para de crescer
-        </h2>
+      <section aria-labelledby="world">
+        <h2 id="world">Um mundo de futebol que não para de crescer</h2>
         <p>
           A base do jogo reúne mais de 100 ligas e mais de 1.300 clubes, com escudos, uniformes e
           cores próprias, montada a partir de dados esportivos reais e atualizada em lotes. As ligas
@@ -223,55 +187,23 @@ export function CreatorStory() {
           A interface fala 39 idiomas e detecta o idioma do navegador automaticamente. A narração ao
           vivo das partidas está em português, inglês e espanhol. As tabelas das principais ligas do
           mundo também ficam disponíveis no site, como em{" "}
-          <Link to="/tabelas" className="text-primary hover:underline">
-            tabelas das ligas
-          </Link>
-          , para quem quer acompanhar o futebol real e usá-lo como referência na carreira.
+          <Link to="/tabelas">tabelas das ligas</Link>, para quem quer acompanhar o futebol real e
+          usá-lo como referência na carreira.
         </p>
       </section>
 
-      <section aria-labelledby="modes" className="space-y-4">
-        <h2 id="modes" className="font-display text-2xl uppercase tracking-wide text-foreground">
-          Os modos de jogo e o que cada um ensina
-        </h2>
+      <section aria-labelledby="modes">
+        <h2 id="modes">Os modos de jogo e o que cada um ensina</h2>
         <p>
           O jogo foi organizado em modos que se complementam. Cada um responde a um tipo de sessão:
           alguns minutos no ônibus, uma noite inteira planejando a temporada ou uma disputa com um
           amigo. A tabela mostra como eles se encaixam.
         </p>
-        <div className="overflow-x-auto rounded-2xl border border-border/60">
-          <table className="w-full min-w-[38rem] text-left text-sm">
-            <caption className="sr-only">Modos de jogo, duração típica e foco</caption>
-            <thead className="bg-secondary/40 text-foreground">
-              <tr>
-                <th scope="col" className="p-3">
-                  Modo
-                </th>
-                <th scope="col" className="p-3">
-                  Sessão típica
-                </th>
-                <th scope="col" className="p-3">
-                  Foco
-                </th>
-                <th scope="col" className="p-3">
-                  Precisa de internet?
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {MODES.map((mode) => (
-                <tr key={mode.name} className="border-t border-border/60 align-top">
-                  <th scope="row" className="p-3 font-medium text-foreground">
-                    {mode.name}
-                  </th>
-                  <td className="p-3">{mode.session}</td>
-                  <td className="p-3">{mode.focus}</td>
-                  <td className="p-3">{mode.online}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <ArticleTable
+          caption="Modos de jogo, duração típica e foco"
+          head={["Modo", "Sessão típica", "Foco", "Precisa de internet?"]}
+          rows={MODES.map((mode) => [mode.name, mode.session, mode.focus, mode.online])}
+        />
         <p>
           A partida rápida é a porta de entrada: você escolhe dois clubes, a dificuldade e assiste
           ao jogo com narração e placar ao vivo. É o melhor jeito de entender como o 3D mostra a
@@ -283,10 +215,8 @@ export function CreatorStory() {
         </p>
       </section>
 
-      <section aria-labelledby="devices" className="space-y-4">
-        <h2 id="devices" className="font-display text-2xl uppercase tracking-wide text-foreground">
-          Pensado primeiro para o celular
-        </h2>
+      <section aria-labelledby="devices">
+        <h2 id="devices">Pensado primeiro para o celular</h2>
         <p>
           A maior parte de quem joga usa celular, muitas vezes um modelo intermediário. Por isso o
           ponto de partida de cada tela é o aparelho mais simples, e não o computador mais rápido. A
@@ -306,98 +236,59 @@ export function CreatorStory() {
         </p>
       </section>
 
-      <section aria-labelledby="values" className="space-y-4">
-        <h2 id="values" className="font-display text-2xl uppercase tracking-wide text-foreground">
-          Compromissos com quem joga
-        </h2>
-        <ul className="list-disc space-y-2 pl-5">
+      <section aria-labelledby="values">
+        <h2 id="values">Compromissos com quem joga</h2>
+        <ul>
           <li>
-            <strong className="text-foreground">Sem vantagem escondida:</strong> itens visuais não
-            mudam o resultado, e o placar do multiplayer é conferido no servidor.
+            <strong>Sem vantagem escondida:</strong> itens visuais não mudam o resultado, e o placar
+            do multiplayer é conferido no servidor.
           </li>
           <li>
-            <strong className="text-foreground">Progresso respeitado:</strong> a nuvem não deixa um
-            aparelho desatualizado apagar suas rodadas mais recentes.
+            <strong>Progresso respeitado:</strong> a nuvem não deixa um aparelho desatualizado
+            apagar suas rodadas mais recentes.
           </li>
           <li>
-            <strong className="text-foreground">Pagamento claro:</strong> o preço é confirmado antes
-            de pagar, e os itens só são entregues depois da confirmação.
+            <strong>Pagamento claro:</strong> o preço é confirmado antes de pagar, e os itens só são
+            entregues depois da confirmação.
           </li>
           <li>
-            <strong className="text-foreground">Dados cuidados:</strong> a política de privacidade
-            explica o que é tratado e como pedir acesso ou exclusão.
+            <strong>Dados cuidados:</strong> a política de privacidade explica o que é tratado e
+            como pedir acesso ou exclusão.
           </li>
           <li>
-            <strong className="text-foreground">Comunicação direta:</strong> as novidades ficam
-            registradas aqui, e o criador responde pelos canais oficiais.
+            <strong>Comunicação direta:</strong> as novidades ficam registradas aqui, e o criador
+            responde pelos canais oficiais.
           </li>
         </ul>
       </section>
 
-      <section aria-labelledby="timeline" className="space-y-4">
-        <h2 id="timeline" className="font-display text-2xl uppercase tracking-wide text-foreground">
-          Linha do tempo das últimas atualizações
-        </h2>
+      <section aria-labelledby="timeline">
+        <h2 id="timeline">Linha do tempo das últimas atualizações</h2>
         <p>
           As {CHANGELOG.length} entregas mais recentes somam {updates} melhorias visíveis. A tabela
           resume o foco de cada uma; os detalhes completos aparecem logo abaixo, na seção de
           novidades.
         </p>
-        <div className="overflow-x-auto rounded-2xl border border-border/60">
-          <table className="w-full min-w-[34rem] text-left text-sm">
-            <caption className="sr-only">Resumo das atualizações recentes</caption>
-            <thead className="bg-secondary/40 text-foreground">
-              <tr>
-                <th scope="col" className="p-3">
-                  Mês
-                </th>
-                <th scope="col" className="p-3">
-                  Atualização
-                </th>
-                <th scope="col" className="p-3">
-                  Melhorias
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {CHANGELOG.map((entry) => (
-                <tr key={`${entry.date}-${entry.title}`} className="border-t border-border/60">
-                  <td className="p-3 tabular-nums">{entry.date}</td>
-                  <th scope="row" className="p-3 font-medium text-foreground">
-                    {entry.title}
-                  </th>
-                  <td className="p-3 tabular-nums">{entry.items.length}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <ArticleTable
+          caption="Resumo das atualizações recentes"
+          head={["Atualização", "Mês", "Melhorias"]}
+          rows={CHANGELOG.map((entry) => [entry.title, entry.date, entry.items.length])}
+        />
       </section>
 
-      <section aria-labelledby="business" className="space-y-4">
-        <h2 id="business" className="font-display text-2xl uppercase tracking-wide text-foreground">
-          Como o projeto se mantém
-        </h2>
+      <section aria-labelledby="business">
+        <h2 id="business">Como o projeto se mantém</h2>
         <p>
           O jogo continua gratuito. A loja oferece {STORE_PACKS.length} itens opcionais — moedas,
           olheiros, treino, itens visuais e um passe mensal — que ajudam a manter servidores, dados
           esportivos e desenvolvimento. Nenhum item muda a simulação de forma escondida, e os itens
           visuais não alteram o resultado. A explicação completa, com custo por moeda e comparações,
-          está na página de{" "}
-          <Link to="/produtos" className="text-primary hover:underline">
-            pacotes
-          </Link>
-          .
+          está na página de <Link to="/produtos">pacotes</Link>.
         </p>
       </section>
 
-      <section aria-labelledby="match-inside" className="space-y-4">
-        <h2
-          id="match-inside"
-          className="font-display text-2xl uppercase tracking-wide text-foreground"
-        >
-          Bastidores: o que acontece numa partida
-        </h2>
+      <section aria-labelledby="match-inside">
+        <h2 id="match-inside">Bastidores: o que acontece numa partida</h2>
         <p>
           Quando o apito inicial soa, o motor de simulação começa a avançar a partida em pequenos
           passos. A cada passo, cada atleta decide para onde ir conforme a função tática, a posição
@@ -419,27 +310,13 @@ export function CreatorStory() {
         </p>
       </section>
 
-      <section aria-labelledby="creator-faq" className="space-y-4">
-        <h2
-          id="creator-faq"
-          className="font-display text-2xl uppercase tracking-wide text-foreground"
-        >
-          Perguntas sobre o projeto
-        </h2>
-        <dl className="space-y-4">
-          {CREATOR_FAQ.map((item) => (
-            <div key={item.q} className="rounded-2xl border border-border/60 surface-card p-5">
-              <dt className="font-display text-lg text-foreground">{item.q}</dt>
-              <dd className="mt-2 text-sm">{item.a}</dd>
-            </div>
-          ))}
-        </dl>
+      <section aria-labelledby="creator-faq">
+        <h2 id="creator-faq">Perguntas sobre o projeto</h2>
+        <ArticleQuestions items={CREATOR_FAQ} />
       </section>
 
-      <section aria-labelledby="feedback" className="space-y-4">
-        <h2 id="feedback" className="font-display text-2xl uppercase tracking-wide text-foreground">
-          Como sua opinião vira atualização
-        </h2>
+      <section aria-labelledby="feedback">
+        <h2 id="feedback">Como sua opinião vira atualização</h2>
         <p>
           Sugestões chegam pela comunidade no Discord, pelo e-mail do criador e pela página de
           contato. Os relatos mais úteis dizem o aparelho, o navegador, a página, o que você fez e o
@@ -447,7 +324,7 @@ export function CreatorStory() {
           informações é possível reproduzir o problema, corrigir a causa e conferir a correção antes
           de publicar.
         </p>
-        <ol className="list-decimal space-y-2 pl-5">
+        <ol>
           <li>O relato é registrado e reproduzido em um ambiente de teste.</li>
           <li>A causa é corrigida e coberta por um teste automático quando possível.</li>
           <li>A versão passa pelas verificações de desempenho e estabilidade.</li>
@@ -455,21 +332,12 @@ export function CreatorStory() {
         </ol>
         <p>
           Antes de enviar uma dúvida, vale consultar as {FAQ_COUNT}{" "}
-          <Link to="/perguntas-frequentes" className="text-primary hover:underline">
-            perguntas frequentes
-          </Link>
-          , que já respondem a maioria das questões sobre saves, partidas 3D e compras. Para
-          aprender a jogar melhor, os{" "}
-          <Link to="/guias" className="text-primary hover:underline">
-            guias do treinador
-          </Link>{" "}
-          e o{" "}
-          <Link to="/glossario-do-futebol" className="text-primary hover:underline">
-            glossário
-          </Link>{" "}
-          são o melhor ponto de partida.
+          <Link to="/perguntas-frequentes">perguntas frequentes</Link>, que já respondem a maioria
+          das questões sobre saves, partidas 3D e compras. Para aprender a jogar melhor, os{" "}
+          <Link to="/guias">guias do treinador</Link> e o{" "}
+          <Link to="/glossario-do-futebol">glossário</Link> são o melhor ponto de partida.
         </p>
       </section>
-    </article>
+    </div>
   );
 }

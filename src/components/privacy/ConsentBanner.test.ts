@@ -9,7 +9,7 @@ import { CONSENT_VISIBILITY_SCRIPT } from "@/lib/consent";
 
 it("renders the initial consent question before downloading or hydrating JavaScript", () => {
   const html = renderToStaticMarkup(createElement(ConsentBanner));
-  expect(html).toContain('role="dialog"');
+  expect(html).toContain('role="region"');
   expect(html).toContain('aria-label="Privacidade"');
   expect(html).toContain("Só o essencial");
   expect(html).toContain("Aceitar");
@@ -98,12 +98,33 @@ it.each([
   expect(html).toContain(">" + essential + "</button>");
 });
 
-it("keeps the mobile consent banner in normal flow, ahead of game content", () => {
+it("keeps the height of the server text when the reader's language arrives", () => {
+  const spoken = (lang: "pt-BR" | "en") => {
+    const value = { lang, setLang: () => undefined, t: (key: string) => key, dir: "ltr" as const };
+    return renderToStaticMarkup(
+      createElement(I18nContext.Provider, { value }, createElement(ConsentBanner)),
+    );
+  };
+  // A translation with fewer lines would move the whole page after hydration.
+  expect(spoken("en")).toMatch(
+    /<p aria-hidden="true" class="invisible col-start-1 row-start-1">Usamos só o essencial/,
+  );
+  expect(spoken("pt-BR")).not.toContain("aria-hidden");
+});
+
+it("keeps the notice in the flow at every width, ahead of the page", () => {
   const html = renderToStaticMarkup(createElement(ConsentBanner));
-  expect(html).toMatch(/class="relative [^"]*sm:fixed/);
-  expect(html).not.toMatch(/class="[^"]*\s+fixed\s/);
+  const classes = [...html.matchAll(/class="([^"]*)"/g)].flatMap((m) => (m[1] ?? "").split(" "));
+  // No breakpoint may lift it over the content again, and a positioned strip
+  // would still obey the offsets that career-screens.css keeps for it.
+  expect(classes.filter((name) => /(?:^|:)(?:fixed|absolute|sticky|relative)$/.test(name))).toEqual(
+    [],
+  );
   const root = readFileSync(new URL("../RootLayout.tsx", import.meta.url), "utf8");
   expect(root.indexOf("<ConsentBanner />")).toBeLessThan(root.indexOf("<Outlet />"));
+  // Nothing to reserve: a strip in the flow never hides the end of the page.
+  const source = readFileSync(new URL("./ConsentBanner.tsx", import.meta.url), "utf8");
+  expect(source).not.toMatch(/paddingBottom|--pfm-consent-height/);
 });
 
 it("keeps the first-visit banner above the nested live-match canvas", () => {
@@ -112,35 +133,4 @@ it("keeps the first-visit banner above the nested live-match canvas", () => {
     /\[data-pfm-consent-banner\]:has\(\+\s*#conteudo\s+\.quick-match\)\s*\{\s*position:\s*static/,
   );
   expect(css).toMatch(/body:has\(#conteudo \.quick-match\)/);
-});
-
-it("docks the desktop banner bottom-right and reserves --pfm-consent-height for corner controls", () => {
-  const html = renderToStaticMarkup(createElement(ConsentBanner));
-  expect(html).toContain("sm:inset-x-auto");
-  expect(html).toContain("sm:end-4");
-  expect(html).toContain("sm:bottom-4");
-  expect(html).toContain("sm:mx-0");
-  expect(html).toContain("sm:my-0");
-  expect(html).not.toContain("sm:inset-x-3");
-  expect(html).not.toContain("sm:mx-auto");
-
-  const source = readFileSync(new URL("./ConsentBanner.tsx", import.meta.url), "utf8");
-  expect(source).toMatch(
-    /setProperty\("--pfm-consent-height",\s*`\$\{Math\.ceil\(height \+ 16\)\}px`\)/,
-  );
-  expect(source).toMatch(/setProperty\("--pfm-consent-height",\s*"0px"\)/);
-
-  const accessibilityCss = readFileSync(
-    new URL("../accessibility/accessibility.css", import.meta.url),
-    "utf8",
-  );
-  expect(accessibilityCss).toMatch(
-    /@media \(min-width: 640px\)\s*\{[^}]*\.public-reading-controls\s*\{[^}]*var\(--pfm-consent-height,\s*0px\)/s,
-  );
-  expect(accessibilityCss).toMatch(
-    /:root:has\(\[data-pfm-consent-banner\]\):not\(:has\(#pfm-consent-bootstrap\)\)\s*\{\s*--pfm-consent-height:\s*[^;]+;/s,
-  );
-  expect(accessibilityCss).toMatch(
-    /@media \(prefers-reduced-motion: reduce\)\s*\{[^}]*\.public-reading-controls\s*\{[^}]*transition:\s*none;/s,
-  );
 });

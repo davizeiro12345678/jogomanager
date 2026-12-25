@@ -1,9 +1,17 @@
 import { useState, type FormEvent } from "react";
+
+import { Button } from "@/components/ui/button";
+import {
+  accountSecurityMessages,
+  type AccountSecurityText,
+} from "@/i18n/account-security-messages";
+import { useT } from "@/i18n/context";
 import { supabase } from "@/integrations/supabase/client";
 
-const PHONE_NUMBER = /^\+[1-9]\d{7,14}$/;
+import { AccountNotice } from "./AccountNotice";
+import { ChannelField, CodeField, PhoneField, type PhoneChannel } from "./PhoneFields";
 
-type PhoneChannel = "sms" | "whatsapp";
+const PHONE_NUMBER = /^\+[1-9]\d{7,14}$/;
 
 export function PhoneAuthPanel({
   onSignedIn,
@@ -14,19 +22,21 @@ export function PhoneAuthPanel({
   captchaOptions?: () => { captchaToken?: string };
   captchaBlocked?: boolean;
 }) {
+  const text = accountSecurityMessages(useT().lang);
   const [phone, setPhone] = useState("");
   const [channel, setChannel] = useState<PhoneChannel>("sms");
   const [code, setCode] = useState("");
   const [sentTo, setSentTo] = useState("");
   const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState("");
+  const [notice, setNotice] = useState<keyof AccountSecurityText | "">("");
   const [lastRequest, setLastRequest] = useState(0);
+  const awaitingCode = sentTo.length > 0 && sentTo === phone.trim();
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy) return;
     if (!PHONE_NUMBER.test(phone.trim())) {
-      setNotice("Informe um telefone internacional, como +5511999999999.");
+      setNotice("err_phone");
       return;
     }
     if (sentTo && sentTo !== phone.trim()) {
@@ -36,9 +46,9 @@ export function PhoneAuthPanel({
     setBusy(true);
     setNotice("");
     try {
-      if (sentTo === phone.trim() && sentTo.length > 0 && code.trim()) {
+      if (awaitingCode && code.trim()) {
         if (!/^\d{4,10}$/.test(code.trim())) {
-          setNotice("Digite um código numérico válido.");
+          setNotice("err_code");
           return;
         }
         const result = await supabase.auth.verifyOtp({
@@ -47,16 +57,16 @@ export function PhoneAuthPanel({
           type: "sms",
         });
         if (result.error) throw result.error;
-        if (!result.data.session) throw new Error("A sessão não foi confirmada.");
+        if (!result.data.session) throw new Error("No verified session");
         await onSignedIn();
         return;
       }
       if (captchaBlocked) {
-        setNotice("Conclua a verificação de segurança antes de solicitar o código.");
+        setNotice("err_captchaFirst");
         return;
       }
       if (Date.now() - lastRequest < 60_000) {
-        setNotice("Aguarde um minuto para solicitar outro código.");
+        setNotice("codeWait");
         return;
       }
       const result = await supabase.auth.signInWithOtp({
@@ -66,77 +76,38 @@ export function PhoneAuthPanel({
       if (result.error) throw result.error;
       setSentTo(phone.trim());
       setLastRequest(Date.now());
-      setNotice(
-        "Se o número estiver vinculado a uma conta, o código será enviado pelo canal selecionado.",
-      );
+      setNotice("phoneSent");
     } catch {
-      setNotice("Não foi possível concluir a verificação. Confira o número e tente novamente.");
+      setNotice("err_phoneSignIn");
     } finally {
       setBusy(false);
     }
   }
 
   return (
-    <section
-      aria-label="Entrar com telefone"
-      className="mt-5 rounded-xl border border-border/60 p-4"
-    >
-      <h2 className="font-display text-lg font-semibold">Entrar com telefone</h2>
-      <p className="mt-1 text-xs text-muted-foreground">
-        Apenas contas com telefone previamente confirmado podem entrar por SMS ou WhatsApp.
-      </p>
-      <form className="mt-3 space-y-3" onSubmit={(event) => void submit(event)}>
-        <label className="block text-sm">
-          Telefone internacional
-          <input
-            className="mt-1 min-h-11 w-full rounded-lg border border-input bg-background p-2"
-            type="tel"
-            autoComplete="tel"
-            inputMode="tel"
-            placeholder="+5511999999999"
-            value={phone}
-            maxLength={16}
-            onChange={(event) => setPhone(event.target.value)}
-            required
-          />
-        </label>
-        <label className="block text-sm">
-          Receber por
-          <select
-            className="mt-1 min-h-11 w-full rounded-lg border border-input bg-background p-2"
-            value={channel}
-            onChange={(event) => setChannel(event.target.value as PhoneChannel)}
-          >
-            <option value="sms">SMS</option>
-            <option value="whatsapp">WhatsApp</option>
-          </select>
-        </label>
-        {sentTo === phone.trim() && sentTo.length > 0 && (
-          <label className="block text-sm">
-            Código de acesso
-            <input
-              className="mt-1 min-h-11 w-full rounded-lg border border-input bg-background p-2"
-              type="text"
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              value={code}
-              maxLength={10}
-              onChange={(event) => setCode(event.target.value)}
-            />
-          </label>
+    <section aria-labelledby="phone-sign-in" className="grid gap-3 border-t border-border pt-6">
+      <h2 id="phone-sign-in" className="font-display text-lg">
+        {text.phoneSignIn}
+      </h2>
+      <p className="text-sm text-muted-foreground">{text.phoneSignInHint}</p>
+      <form className="grid gap-4" onSubmit={(event) => void submit(event)} aria-busy={busy}>
+        <PhoneField
+          text={text}
+          value={phone}
+          invalid={notice === "err_phone"}
+          onValue={setPhone}
+          required
+        />
+        <ChannelField text={text} value={channel} onValue={setChannel} />
+        {awaitingCode && (
+          <CodeField text={text} value={code} invalid={notice === "err_code"} onValue={setCode} />
         )}
-        <button
-          className="min-h-11 w-full rounded-lg bg-primary p-2 text-primary-foreground disabled:opacity-50"
-          type="submit"
-          disabled={busy}
-        >
-          {busy ? "Aguarde..." : code ? "Confirmar código" : "Solicitar código"}
-        </button>
+        <Button type="submit" variant="outline" loading={busy}>
+          {awaitingCode && code ? text.confirmCode : text.askCode}
+        </Button>
       </form>
-      {notice && (
-        <p role="status" className="mt-3 text-sm">
-          {notice}
-        </p>
+      {notice !== "err_phone" && notice !== "err_code" && (
+        <AccountNotice text={text} name={notice} />
       )}
     </section>
   );

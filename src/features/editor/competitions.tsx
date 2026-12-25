@@ -1,43 +1,28 @@
-import { useState } from "react";
+import { X } from "lucide-react";
+import { useId, useMemo, useState } from "react";
+
+import { LeagueField } from "@/components/game/creation-parts";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { NativeSelect } from "@/components/ui/native-select";
+import { CLUBS, getLeague, LEAGUES } from "@/game/data/leagues";
+import { editorMessages } from "@/i18n/custom-data-messages";
+import { fillMessage } from "@/i18n/feature-messages";
+import { useT } from "@/i18n/provider";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import { CLUBS, LEAGUES } from "@/game/data/leagues";
-import {
-  competitionMeta,
-  FORMAT_LABEL,
   removeCompetition,
   upsertCompetition,
   type CompetitionFormat,
   type CustomCompetition,
-  type CustomData,
 } from "@/lib/customData";
-import { FORMATS, labelCls } from "./shared";
+import { EditorForm, Entry, EntryList, Note } from "./fields";
+import { applyEdit, clampNumber, type EditorNote, type EditorTabProps } from "./shared";
 
-/* =========================================================== COMPETIÇÕES == */
+const FORMATS: CompetitionFormat[] = ["pontos-corridos", "mata-mata", "grupos-mata-mata"];
+const PLACES = { min: 0, max: 6, step: 1 };
 
-const EMPTY_COMP = (): CustomCompetition => ({
+const newCompetition = (): CustomCompetition => ({
   id: `comp-${Date.now().toString(36)}`,
   name: "",
   country: "Brasil",
@@ -47,237 +32,209 @@ const EMPTY_COMP = (): CustomCompetition => ({
   continentalSlots: 2,
 });
 
-export default function CompetitionsTab({
-  data,
-  onChange,
-}: {
-  data: CustomData;
-  onChange: () => void;
-}) {
-  const [editing, setEditing] = useState<CustomCompetition | null>(null);
-  const [open, setOpen] = useState(false);
-
-  return (
-    <div className="mt-4 space-y-4">
-      <div className="flex justify-end">
-        <Button
-          onClick={() => {
-            setEditing(EMPTY_COMP());
-            setOpen(true);
-          }}
-        >
-          Nova competição
-        </Button>
-      </div>
-
-      <div className="rounded-xl border border-border/60 surface-card p-4">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Nome</TableHead>
-              <TableHead>País</TableHead>
-              <TableHead>Formato</TableHead>
-              <TableHead>Clubes</TableHead>
-              <TableHead className="text-right">Ações</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {data.competitions.length === 0 && (
-              <TableRow>
-                <TableCell colSpan={5} className="text-center text-xs text-muted-foreground">
-                  Nenhuma competição customizada ainda.
-                </TableCell>
-              </TableRow>
-            )}
-            {data.competitions.map((c) => (
-              <TableRow key={c.id}>
-                <TableCell>{c.name}</TableCell>
-                <TableCell>{c.country}</TableCell>
-                <TableCell>{FORMAT_LABEL[c.format]}</TableCell>
-                <TableCell>{c.clubIds.length}</TableCell>
-                <TableCell className="text-right">
-                  <div className="flex justify-end gap-2">
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => {
-                        setEditing(c);
-                        setOpen(true);
-                      }}
-                    >
-                      Editar
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="destructive"
-                      onClick={() => {
-                        removeCompetition(c.id);
-                        onChange();
-                      }}
-                    >
-                      Excluir
-                    </Button>
-                  </div>
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </div>
-
-      <CompetitionDialog
-        open={open}
-        onOpenChange={setOpen}
-        comp={editing}
-        onSaved={() => {
-          onChange();
-          setOpen(false);
+export default function CompetitionsTab({ data, onChange }: EditorTabProps) {
+  const text = editorMessages(useT().lang);
+  /** `null` right after a form is closed; `undefined` before any was opened. */
+  const [editing, setEditing] = useState<CustomCompetition | null>();
+  const [note, setNote] = useState<EditorNote>(null);
+  function open(competition: CustomCompetition) {
+    setEditing(competition);
+    setNote(null);
+  }
+  function done(saved: boolean, message: string, name: string) {
+    setNote({ ok: saved, text: saved ? fillMessage(message, { name }) : text.noSpace });
+    onChange();
+  }
+  if (editing)
+    return (
+      <CompetitionForm
+        competition={editing}
+        onCancel={() => setEditing(null)}
+        onSave={(next) => {
+          const saved = applyEdit(() => upsertCompetition(next));
+          if (saved) {
+            done(saved, text.competitionSaved, next.name);
+            setEditing(null);
+          }
+          return saved;
         }}
       />
+    );
+  return (
+    <div className="grid gap-4">
+      <Note note={note} />
+      <EntryList
+        title={text.competitionsTitle}
+        hint={text.competitionsHint}
+        empty={text.competitionsEmpty}
+        emptyHint={text.competitionsHint}
+        create={text.newCompetition}
+        onCreate={() => open(newCompetition())}
+        returned={editing === null}
+      >
+        {data.competitions.map((competition) => (
+          <Entry
+            key={competition.id}
+            name={competition.name}
+            detail={fillMessage(text.competitionLine, {
+              format: text[`format_${competition.format}`],
+              country: competition.country,
+              n: competition.clubIds.length,
+            })}
+            question={fillMessage(text.competitionRemoveAsk, { name: competition.name })}
+            onEdit={() => open(competition)}
+            onRemove={() =>
+              done(
+                applyEdit(() => removeCompetition(competition.id)),
+                text.competitionRemoved,
+                competition.name,
+              )
+            }
+          />
+        ))}
+      </EntryList>
     </div>
   );
 }
-function CompetitionDialog({
-  open,
-  onOpenChange,
-  comp,
-  onSaved,
+
+function CompetitionForm({
+  competition,
+  onSave,
+  onCancel,
 }: {
-  open: boolean;
-  onOpenChange: (v: boolean) => void;
-  comp: CustomCompetition | null;
-  onSaved: () => void;
+  competition: CustomCompetition;
+  /** Says whether it was stored; if not, the form stays with what was typed. */
+  onSave: (next: CustomCompetition) => boolean;
+  onCancel: () => void;
 }) {
-  const [form, setForm] = useState<CustomCompetition | null>(comp);
-  const [error, setError] = useState("");
+  const text = editorMessages(useT().lang);
+  const label = useId();
+  // Clubs come from the game's own leagues, not from another custom one.
+  const leagues = useMemo(() => LEAGUES.filter(({ id }) => !id.startsWith("custom-")), []);
+  const [leagueId, setLeagueId] = useState(leagues[0]!.id);
+  const [clubIds, setClubIds] = useState(competition.clubIds);
+  const [problem, setProblem] = useState<string | null>(null);
+  const { clubs } = getLeague(leagueId);
+  const toggle = (id: string) =>
+    setClubIds(clubIds.includes(id) ? clubIds.filter((other) => other !== id) : [...clubIds, id]);
 
-  if (comp && form?.id !== comp.id && open) {
-    setForm(comp);
-    setError("");
-  }
-  if (!form) return null;
-
-  const set = <K extends keyof CustomCompetition>(k: K, v: CustomCompetition[K]) =>
-    setForm((f) => (f ? { ...f, [k]: v } : f));
-
-  function toggleClub(id: string) {
-    setForm((f) => {
-      if (!f) return f;
-      const has = f.clubIds.includes(id);
-      return { ...f, clubIds: has ? f.clubIds.filter((c) => c !== id) : [...f.clubIds, id] };
+  function submit(read: (field: string) => string) {
+    const name = read("name");
+    if (!name) return setProblem(text.needsCompetitionName);
+    if (clubIds.length < 2) return setProblem(text.needsClubs);
+    const saved = onSave({
+      ...competition,
+      name,
+      country: read("country"),
+      format: read("format") as CompetitionFormat,
+      relegated: clampNumber(read("relegated"), PLACES, competition.relegated),
+      continentalSlots: clampNumber(read("continentalSlots"), PLACES, competition.continentalSlots),
+      clubIds,
     });
-  }
-
-  function save() {
-    if (!form) return;
-    if (!form.name.trim()) {
-      setError("Dê um nome à competição.");
-      return;
-    }
-    if (form.clubIds.length < 2) {
-      setError("Escolha pelo menos 2 clubes.");
-      return;
-    }
-    upsertCompetition({ ...form, name: form.name.trim() });
-    onSaved();
+    if (!saved) setProblem(text.noSpace);
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[85vh] max-w-2xl overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle>{comp?.name ? "Editar competição" : "Nova competição"}</DialogTitle>
-        </DialogHeader>
-
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div>
-            <span className={labelCls}>Nome</span>
-            <Input value={form.name} onChange={(e) => set("name", e.target.value)} />
-          </div>
-          <div>
-            <span className={labelCls}>País</span>
-            <Input value={form.country} onChange={(e) => set("country", e.target.value)} />
-          </div>
-          <div>
-            <span id="editor-competitions-formato" className={labelCls}>
-              Formato
-            </span>
-            <Select
-              value={form.format}
-              onValueChange={(v) => set("format", v as CompetitionFormat)}
-            >
-              <SelectTrigger aria-labelledby="editor-competitions-formato">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {FORMATS.map((f) => (
-                  <SelectItem key={f} value={f}>
-                    {FORMAT_LABEL[f]}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          <div>
-            <span className={labelCls}>Rebaixados</span>
+    <EditorForm
+      title={
+        competition.name
+          ? fillMessage(text.editOne, { name: competition.name })
+          : text.newCompetition
+      }
+      save={text.saveCompetition}
+      problem={problem}
+      onSubmit={submit}
+      onCancel={onCancel}
+    >
+      <div className="creation-pair">
+        <Field label={text.competitionName}>
+          <Input
+            name="name"
+            maxLength={60}
+            defaultValue={competition.name}
+            aria-invalid={problem === text.needsCompetitionName}
+          />
+        </Field>
+        <Field label={text.country}>
+          <Input name="country" maxLength={60} defaultValue={competition.country} />
+        </Field>
+        {(["relegated", "continentalSlots"] as const).map((key) => (
+          <Field key={key} label={text[key]} hint={fillMessage(text.between, PLACES)}>
             <Input
               type="number"
-              min={0}
-              max={6}
-              value={form.relegated}
-              onChange={(e) => set("relegated", Number(e.target.value))}
+              name={key}
+              inputMode="numeric"
+              {...PLACES}
+              defaultValue={competition[key]}
             />
-          </div>
-          <div>
-            <span className={labelCls}>Vagas continentais</span>
-            <Input
-              type="number"
-              min={0}
-              max={6}
-              value={form.continentalSlots}
-              onChange={(e) => set("continentalSlots", Number(e.target.value))}
-            />
-          </div>
-        </div>
-
+          </Field>
+        ))}
+      </div>
+      <Field label={text.format} hint={text.formatHint}>
+        <NativeSelect name="format" defaultValue={competition.format}>
+          {FORMATS.map((format) => (
+            <option key={format} value={format}>
+              {text[`format_${format}`]}
+            </option>
+          ))}
+        </NativeSelect>
+      </Field>
+      <LeagueField
+        label={text.clubsFrom}
+        leagues={leagues}
+        value={leagueId}
+        onValueChange={setLeagueId}
+      />
+      <div role="group" aria-labelledby={label} className="choices">
+        <p id={label}>{text.clubsOf}</p>
         <div>
-          <span className={labelCls}>Clubes participantes ({form.clubIds.length})</span>
-          <div className="max-h-64 overflow-y-auto rounded-lg border border-border/50 p-2">
-            {LEAGUES.map((l) => (
-              <div key={l.id} className="mb-2">
-                <p className="mb-1 text-[11px] uppercase tracking-wide text-muted-foreground">
-                  {l.name}
-                </p>
-                <div className="flex flex-wrap gap-1">
-                  {l.clubs.map((c) => (
-                    <button
-                      key={c.id}
-                      type="button"
-                      onClick={() => toggleClub(c.id)}
-                      className={`rounded-full border px-2 py-1 text-[11px] transition ${
-                        form.clubIds.includes(c.id)
-                          ? "border-primary bg-primary/15 text-primary"
-                          : "border-border/60 text-muted-foreground hover:border-primary/50"
-                      }`}
-                    >
-                      {c.short}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {error && <p className="text-sm text-destructive">{error}</p>}
-
-        <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
-            Cancelar
+          {clubs.map((club) => (
+            <button
+              key={club.id}
+              type="button"
+              className="choice"
+              aria-pressed={clubIds.includes(club.id)}
+              onClick={() => toggle(club.id)}
+            >
+              {club.name}
+            </button>
+          ))}
+          <Button
+            type="button"
+            variant="ghost"
+            onClick={() => setClubIds([...new Set([...clubIds, ...clubs.map(({ id }) => id)])])}
+          >
+            {text.addAll}
           </Button>
-          <Button onClick={save}>Salvar competição</Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        </div>
+      </div>
+      <div>
+        <p role="status" className="text-sm font-medium">
+          {fillMessage(text.chosen, { n: clubIds.length })}
+        </p>
+        {clubIds.length ? (
+          <ul className="mt-2 flex flex-wrap gap-2">
+            {clubIds.map((id) => {
+              const name = CLUBS[id]?.name ?? id;
+              return (
+                <li key={id}>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    aria-label={fillMessage(text.takeOut, { name })}
+                    onClick={() => toggle(id)}
+                  >
+                    {name}
+                    <X aria-hidden="true" />
+                  </Button>
+                </li>
+              );
+            })}
+          </ul>
+        ) : (
+          <p className="creation-note">{text.chosenHint}</p>
+        )}
+      </div>
+    </EditorForm>
   );
 }

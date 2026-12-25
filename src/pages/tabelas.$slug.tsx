@@ -1,25 +1,28 @@
-import { Link } from "@tanstack/react-router";
-
-import { PublicLinks } from "@/components/PublicLinks";
-
-import { StickyPlayCta } from "@/components/StickyPlayCta";
+import { getRouteApi, Link } from "@tanstack/react-router";
 
 import {
   Faq,
   HomeAway,
+  Injuries,
+  LeagueSection,
   MidCta,
   OtherLeagues,
   Prospects,
   TopPlayers,
   Zones,
 } from "@/components/LeagueExtras";
+import { PublicLinks } from "@/components/PublicLinks";
+import { StickyPlayCta } from "@/components/StickyPlayCta";
+import { buttonVariants } from "@/components/ui/button-variants";
+import { EmptyState } from "@/components/ui/content-state";
 import { leagueFaq } from "@/lib/league-faq";
-import { useT } from "@/i18n/provider";
-import { standingsMessages } from "@/i18n/standings-messages";
+import type { LeagueTable, StandingRow } from "@/lib/real-football.functions";
 
-import { type LeagueTable, type StandingRow } from "@/lib/real-football.functions";
-import { getRouteApi } from "@tanstack/react-router";
 const Route = getRouteApi("/tabelas/$slug");
+
+// The page is in Portuguese for everybody, whatever the language of the game.
+const HEADING = "Classificação";
+const PLAY = "Comandar um clube desta liga";
 
 function best(rows: StandingRow[], score: (r: StandingRow) => number) {
   return [...rows].sort((a, b) => score(b) - score(a))[0];
@@ -30,7 +33,9 @@ const ppg = (s: StandingRow["home"]) => (s.played ? (s.win * 3 + s.draw) / s.pla
 const formPts = (f: string | null) =>
   (f ?? "").split("").reduce((n, c) => n + (c === "W" ? 3 : c === "D" ? 1 : 0), 0);
 
-function Insights({ rows, name }: { rows: StandingRow[]; name: string }) {
+const record = ({ win, draw, lose }: StandingRow["home"]) => `${win} V, ${draw} E, ${lose} D`;
+
+function Insights({ rows, group }: { rows: StandingRow[]; group: string }) {
   if (rows.length < 4) return null;
   const leader = rows[0]!;
   const second = rows[1]!;
@@ -42,257 +47,266 @@ function Insights({ rows, name }: { rows: StandingRow[]; name: string }) {
   const gap = leader.points - second.points;
   const totalGoals = rows.reduce((n, r) => n + r.all.goals.for, 0);
   const totalPlayed = rows.reduce((n, r) => n + r.all.played, 0) / 2;
+  const facts = [
+    ["Melhor ataque", attack, `${attack.all.goals.for} gols marcados`],
+    ["Melhor defesa", defense, `${defense.all.goals.against} gols sofridos`],
+    ["Mais forte em casa", home, record(home.home)],
+    ["Melhor visitante", away, record(away.away)],
+  ] as const;
   return (
-    <section className="mt-10 space-y-4 text-muted-foreground" aria-labelledby="analise">
-      <h2 id="analise" className="font-display text-2xl text-foreground">
-        Análise da temporada
-      </h2>
+    <LeagueSection id="analise" title="Análise da temporada">
       <p>
-        <strong className="text-foreground">{leader.team.name}</strong> lidera a {name} com{" "}
-        {leader.points} pontos em {leader.all.played} jogos,{" "}
+        <strong>{leader.team.name}</strong> lidera{group} com {leader.points} pontos em{" "}
+        {leader.all.played} jogos,{" "}
         {gap === 0
           ? `empatado em pontos com ${second.team.name}`
           : `${gap} ${gap === 1 ? "ponto" : "pontos"} à frente de ${second.team.name}`}
         .
         {totalPlayed > 0 &&
-          ` A média do campeonato é de ${(totalGoals / totalPlayed).toFixed(2)} gols por partida.`}
+          ` A média é de ${(totalGoals / totalPlayed).toFixed(2).replace(".", ",")} gols por partida.`}
       </p>
-      <ul className="grid gap-3 sm:grid-cols-2">
-        <li className="rounded-lg border border-border/60 surface-card p-4">
-          <span className="text-xs uppercase tracking-widest text-primary">Melhor ataque</span>
-          <p className="mt-1 text-foreground">
-            {attack.team.name} — {attack.all.goals.for} gols
-          </p>
-        </li>
-        <li className="rounded-lg border border-border/60 surface-card p-4">
-          <span className="text-xs uppercase tracking-widest text-primary">Defesa mais sólida</span>
-          <p className="mt-1 text-foreground">
-            {defense.team.name} — {defense.all.goals.against} gols sofridos
-          </p>
-        </li>
-        <li className="rounded-lg border border-border/60 surface-card p-4">
-          <span className="text-xs uppercase tracking-widest text-primary">Mais forte em casa</span>
-          <p className="mt-1 text-foreground">
-            {home.team.name} — {home.home.win}V {home.home.draw}E {home.home.lose}D
-          </p>
-        </li>
-        <li className="rounded-lg border border-border/60 surface-card p-4">
-          <span className="text-xs uppercase tracking-widest text-primary">Melhor visitante</span>
-          <p className="mt-1 text-foreground">
-            {away.team.name} — {away.away.win}V {away.away.draw}E {away.away.lose}D
-          </p>
-        </li>
-      </ul>
+      <dl className="grid gap-x-8 sm:grid-cols-2">
+        {facts.map(([name, row, detail]) => (
+          <div key={name} className="border-t border-border py-3">
+            <dt className="text-sm text-muted-foreground">{name}</dt>
+            <dd>
+              <strong>{row.team.name}</strong>
+              <span className="block text-sm tabular-nums text-muted-foreground">{detail}</span>
+            </dd>
+          </div>
+        ))}
+      </dl>
       <p>
-        Em melhor fase nas últimas cinco rodadas está{" "}
-        <strong className="text-foreground">{hot.team.name}</strong> ({formPts(hot.form)} de 15
-        pontos possíveis). No jogo, um time em boa fase costuma ter moral alta — vale a pena
-        reforçar o meio-campo para manter a sequência.
+        Quem está em melhor fase nas últimas cinco rodadas é <strong>{hot.team.name}</strong>:{" "}
+        {formPts(hot.form)} de 15 pontos possíveis. No jogo, um time em boa fase costuma ter moral
+        alta. Vale reforçar o meio-campo para manter a sequência.
       </p>
-      <h3 className="pt-2 font-display text-lg text-foreground">
-        Que clube escolher na sua carreira?
-      </h3>
+      <h3 className="mt-2 font-display text-xl">Que clube escolher na sua carreira?</h3>
       <p>
-        Quer pressão por título desde a primeira rodada? Assuma {leader.team.name}. Prefere um
+        Quer cobrança por título desde a primeira rodada? Assuma {leader.team.name}. Prefere um
         desafio de reconstrução? Clubes da metade de baixo da tabela, como{" "}
-        {rows[rows.length - 3]?.team.name}, exigem mercado esperto e paciência da diretoria — e
-        rendem as campanhas mais marcantes.
+        {rows[rows.length - 3]?.team.name}, pedem boas contratações e paciência da diretoria.
       </p>
-    </section>
+    </LeagueSection>
   );
 }
 
-function Table({ rows, label }: { rows: StandingRow[]; label: string }) {
+const COLUMNS: readonly (readonly [string, string, (row: StandingRow) => number])[] = [
+  ["P", "Pontos", (r) => r.points],
+  ["J", "Jogos", (r) => r.all.played],
+  ["V", "Vitórias", (r) => r.all.win],
+  ["E", "Empates", (r) => r.all.draw],
+  ["D", "Derrotas", (r) => r.all.lose],
+  ["GP", "Gols marcados", (r) => r.all.goals.for],
+  ["GC", "Gols sofridos", (r) => r.all.goals.against],
+  ["SG", "Saldo de gols", (r) => r.goalsDiff],
+];
+const RESULTS: Record<string, readonly [string, string]> = {
+  W: ["V", "vitória"],
+  D: ["E", "empate"],
+  L: ["D", "derrota"],
+};
+
+// Position and club stay in view while the numbers scroll under them, so every
+// cell paints its own background and its own line (collapsed borders scroll away).
+const cell = "border-t border-border p-3";
+const head = "p-3 font-sans text-sm font-medium normal-case tracking-normal text-muted-foreground";
+const rankColumn = "sticky left-0 z-10 w-12 min-w-12 bg-card text-left";
+const clubColumn =
+  "sticky left-12 z-10 min-w-40 bg-card text-left max-sm:max-w-40 max-sm:border-r max-sm:border-border";
+
+function Table({ rows, group }: { rows: StandingRow[]; group: string }) {
+  const label = group ? `${HEADING}: ${group}` : HEADING;
   return (
-    <div
-      tabIndex={0}
-      role="region"
-      aria-label={label}
-      className="mt-6 overflow-x-auto rounded-xl border border-border/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-    >
-      <table className="w-full min-w-[640px] text-sm">
-        <thead className="bg-secondary/60 text-left text-xs uppercase tracking-widest text-muted-foreground">
-          <tr>
-            <th scope="col" className="p-2">
-              #
-            </th>
-            <th scope="col" className="p-2">
-              Clube
-            </th>
-            <th scope="col" className="p-2 text-right">
-              P
-            </th>
-            <th scope="col" className="p-2 text-right">
-              J
-            </th>
-            <th scope="col" className="p-2 text-right">
-              V
-            </th>
-            <th scope="col" className="p-2 text-right">
-              E
-            </th>
-            <th scope="col" className="p-2 text-right">
-              D
-            </th>
-            <th scope="col" className="p-2 text-right">
-              GP
-            </th>
-            <th scope="col" className="p-2 text-right">
-              GC
-            </th>
-            <th scope="col" className="p-2 text-right">
-              SG
-            </th>
-            <th scope="col" className="p-2">
-              Forma
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((r) => (
-            <tr key={r.team.id} className="border-t border-border/40">
-              <td className="p-2">{r.rank}</td>
-              <td className="p-2">
-                <span className="flex items-center gap-2">
-                  <img
-                    src={r.team.logo}
-                    alt=""
-                    width={20}
-                    height={20}
-                    loading="lazy"
-                    className="h-5 w-5 object-contain"
-                  />
-                  {r.team.name}
-                </span>
-              </td>
-              <td className="p-2 text-right font-semibold">{r.points}</td>
-              <td className="p-2 text-right">{r.all.played}</td>
-              <td className="p-2 text-right">{r.all.win}</td>
-              <td className="p-2 text-right">{r.all.draw}</td>
-              <td className="p-2 text-right">{r.all.lose}</td>
-              <td className="p-2 text-right">{r.all.goals.for}</td>
-              <td className="p-2 text-right">{r.all.goals.against}</td>
-              <td className="p-2 text-right">{r.goalsDiff}</td>
-              <td className="p-2 font-mono text-xs">
-                {(r.form ?? "").replace(/W/g, "V").replace(/D/g, "E").replace(/L/g, "D")}
-              </td>
+    <div>
+      {group ? <h2 className="mb-3 font-display text-2xl">{group}</h2> : null}
+      {/* `relative` keeps the hidden words of the cells inside this box; without it
+          they would widen the whole page on a phone. */}
+      <div
+        tabIndex={0}
+        role="region"
+        aria-label={label}
+        className="relative overflow-x-auto rounded-xl border border-border bg-card focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+      >
+        <table className="w-full border-separate border-spacing-0 text-sm tabular-nums">
+          <caption className="sr-only">{label}</caption>
+          <thead>
+            <tr>
+              <th scope="col" className={`${head} ${rankColumn}`}>
+                <abbr title="Posição" className="no-underline">
+                  #
+                </abbr>
+              </th>
+              <th scope="col" className={`${head} ${clubColumn}`}>
+                Clube
+              </th>
+              {COLUMNS.map(([short, name]) => (
+                <th key={short} scope="col" className={`${head} text-right`}>
+                  <abbr title={name} className="no-underline">
+                    {short}
+                  </abbr>
+                </th>
+              ))}
+              <th scope="col" className={`${head} text-left`}>
+                Forma
+              </th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.team.id}>
+                <td className={`${cell} ${rankColumn}`}>{r.rank}</td>
+                <th
+                  scope="row"
+                  className={`${cell} ${clubColumn} font-sans font-medium normal-case tracking-normal text-foreground`}
+                >
+                  <span className="flex items-center gap-2">
+                    <img
+                      src={r.team.logo}
+                      alt=""
+                      width={20}
+                      height={20}
+                      loading="lazy"
+                      className="size-5 shrink-0 object-contain"
+                    />
+                    {r.team.name}
+                  </span>
+                </th>
+                {COLUMNS.map(([short, , value], at) => (
+                  <td key={short} className={`${cell} text-right ${at === 0 ? "font-bold" : ""}`}>
+                    {value(r)}
+                  </td>
+                ))}
+                <td className={`${cell} whitespace-nowrap`}>
+                  {(r.form ?? "").split("").map((result, at) => {
+                    const [letter, name] = RESULTS[result] ?? [result, result];
+                    return (
+                      <span key={at} className="inline-block w-4 text-center">
+                        <span aria-hidden="true">{letter}</span>
+                        <span className="sr-only">{name} </span>
+                      </span>
+                    );
+                  })}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }
 
 export function LeaguePage() {
-  const { lang } = useT();
-  const heading = standingsMessages(lang).title;
   const { table, label } = Route.useLoaderData() as {
     table: LeagueTable | null;
     label: { name: string; country: string };
   };
   const { slug } = Route.useParams();
-  const rows = table?.groups[0] ?? [];
+  const groups = table?.groups.filter((group) => group.length > 0) ?? [];
+  const rows = groups[0] ?? [];
+  // A split league (MLS, Argentina) has one table per group.
+  const groupName = (at: number) => (groups.length > 1 ? `Grupo ${at + 1}` : "");
+  const anchors = table
+    ? (
+        [
+          ["analise", "Análise", rows.length >= 4],
+          ["artilharia", "Artilharia", table.scorers.length > 0],
+          [
+            "promessas",
+            "Promessas",
+            [...table.scorers, ...table.assisters].some((p) => p.age !== null && p.age <= 23),
+          ],
+          ["casa-fora", "Casa x fora", rows.length >= 6],
+          ["desfalques", "Desfalques", table.injuries.length > 0],
+          ["faq", "Perguntas", true],
+        ] as const
+      ).filter(([, , shown]) => shown)
+    : [];
   return (
-    <main className="pitch-bg min-h-dvh px-4 pb-28 pt-14 sm:pb-14">
-      <article className="mx-auto max-w-5xl">
-        <p className="font-display text-xs uppercase tracking-[0.4em] text-primary">
-          {label.country}
-        </p>
-        <h1 className="mt-3 font-display text-4xl leading-tight sm:text-5xl">
-          {heading} · {label.name}
-          {table ? ` ${table.season}` : ""}
-        </h1>
-        {!table ? (
-          <p className="mt-6 text-muted-foreground">
-            A classificação desta liga ainda está sendo atualizada. Volte em breve.
-          </p>
-        ) : (
-          <>
-            <p className="mt-4 text-sm text-muted-foreground">
-              Atualizado em{" "}
-              {new Date(table.updatedAt).toLocaleDateString("pt-BR", {
-                timeZone: "America/Sao_Paulo",
-              })}
-              . V = vitória, E = empate, D = derrota.
+    <>
+      <main className="mx-auto grid max-w-5xl grid-cols-1 gap-12 px-4 py-6 sm:px-6 sm:py-12">
+        <article className="grid grid-cols-1 gap-12">
+          <div>
+            <h1 className="font-display text-3xl leading-tight sm:text-4xl">
+              {HEADING} · {label.name}
+              {table ? ` ${table.season}` : ""}
+            </h1>
+            <p className="mt-2 text-sm text-muted-foreground">
+              {label.country}
+              {table
+                ? ` · Atualizado em ${new Date(table.updatedAt).toLocaleDateString("pt-BR", {
+                    timeZone: "America/Sao_Paulo",
+                  })}`
+                : ""}
             </p>
-            <nav aria-label="Nesta página" className="mt-4 flex flex-wrap gap-3 text-sm">
-              {[
-                ["analise", "Análise"],
-                ["artilharia", "Artilharia"],
-                ["promessas", "Promessas"],
-                ["casa-fora", "Casa x fora"],
-                ["desfalques", "Desfalques"],
-                ["faq", "Perguntas"],
-              ]
-                .filter(([id]) =>
-                  id === "desfalques"
-                    ? table.injuries.length > 0
-                    : id !== "analise" || rows.length >= 4,
-                )
-                .map(([id, t]) => (
+            {anchors.length > 0 && (
+              <nav aria-label="Nesta página" className="mt-2 flex flex-wrap gap-x-6 text-sm">
+                {anchors.map(([id, name]) => (
                   <a
                     key={id}
                     href={`#${id}`}
-                    className="text-primary underline-offset-4 hover:underline"
+                    className="inline-flex min-h-11 items-center text-primary underline-offset-4 hover:underline"
                   >
-                    {t}
+                    {name}
                   </a>
                 ))}
-            </nav>
-            {table.groups.map((g, i) => (
-              <div key={i}>
-                <Table rows={g} label={table.groups.length > 1 ? `${heading} ${i + 1}` : heading} />
-                {i === 0 && <Insights rows={g} name={label.name} />}
-              </div>
-            ))}
-            <MidCta team={rows[0]?.team.name} name={label.name} />
-            <TopPlayers table={table} />
-            <Prospects table={table} />
-            <HomeAway rows={rows} />
-            <Zones rows={rows} />
-            {table.injuries.length > 0 && (
-              <section className="mt-10" aria-labelledby="desfalques">
-                <h2 id="desfalques" className="font-display text-2xl">
-                  Desfalques recentes
-                </h2>
-                <ul className="mt-4 grid gap-2 sm:grid-cols-2">
-                  {table.injuries.map((i, idx) => (
-                    <li
-                      key={`${i.team}-${i.player}-${idx}`}
-                      className="rounded-lg border border-border/60 surface-card p-3 text-sm"
-                    >
-                      <strong>{i.player}</strong>{" "}
-                      <span className="text-muted-foreground">· {i.team}</span>
-                      <span className="block text-xs text-muted-foreground">
-                        {i.reason || i.type}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </section>
+              </nav>
             )}
-            <Faq items={leagueFaq(table, label.name)} />
-          </>
-        )}
-        <div className="mt-12 flex flex-wrap gap-3">
-          <Link
-            to="/new"
-            className="rounded-lg bg-primary px-6 py-3 font-display text-sm uppercase tracking-widest text-primary-foreground hover:brightness-110"
-          >
-            Comandar um clube desta liga
-          </Link>
-          <Link
-            to="/guia-de-scouting"
-            className="rounded-lg border border-border px-6 py-3 font-display text-sm uppercase tracking-widest hover:bg-secondary"
-          >
-            Guia de scouting
-          </Link>
-        </div>
+            {rows.length === 0 ? (
+              <EmptyState
+                className="mt-6 rounded-xl border border-border bg-card"
+                title="A classificação ainda não chegou"
+                hint="Os dados desta liga estão sendo atualizados. Volte daqui a algumas horas."
+                action={
+                  <Link to="/tabelas" className={buttonVariants({ variant: "outline" })}>
+                    Ver todas as tabelas
+                  </Link>
+                }
+              />
+            ) : (
+              <div className="mt-4 grid grid-cols-1 gap-8">
+                {groups.map((group, at) => (
+                  <Table key={at} rows={group} group={groupName(at)} />
+                ))}
+                <div className="grid gap-1 text-sm text-muted-foreground">
+                  <p className="sm:hidden">Deslize a tabela para o lado para ver mais números.</p>
+                  <p>
+                    {COLUMNS.map(([short, name]) => `${short}: ${name.toLowerCase()}`).join(" · ")}{" "}
+                    · Forma: últimos cinco jogos
+                  </p>
+                </div>
+              </div>
+            )}
+          </div>
+          {table && (
+            <>
+              <Insights rows={rows} group={groups.length > 1 ? " o grupo 1" : ""} />
+              <MidCta team={rows[0]?.team.name} />
+              <TopPlayers table={table} />
+              <Prospects table={table} />
+              <HomeAway rows={rows} />
+              <Zones rows={rows} />
+              <Injuries injuries={table.injuries} />
+              <Faq items={leagueFaq(table, label.name)} />
+            </>
+          )}
+          <div className="flex flex-wrap gap-3">
+            <Link to="/new" className={buttonVariants({ size: "lg", className: "max-sm:hidden" })}>
+              {PLAY}
+            </Link>
+            <Link
+              to="/guia-de-scouting"
+              className={buttonVariants({ size: "lg", variant: "outline" })}
+            >
+              Guia de scouting
+            </Link>
+          </div>
+        </article>
         <OtherLeagues current={slug} />
         <PublicLinks />
-      </article>
-      <StickyPlayCta label={`Treinar na ${label.name}`} />
-    </main>
+      </main>
+      <StickyPlayCta label={PLAY} />
+    </>
   );
 }

@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 
 import { ArticleShell, Section } from "@/components/ArticleShell";
+import { ArticleTable } from "@/components/article-parts";
 
 import { LeagueDataInsights } from "@/components/LeagueDataInsights";
 import { GUIA_DE_SCOUTING_PATH as PATH } from "@/lib/public-route-paths";
@@ -12,7 +13,6 @@ export function ScoutingPage() {
   const { leagues } = Route.useLoaderData();
   return (
     <ArticleShell
-      kicker="Scouting"
       title="Guia de scouting: encontrar craques antes dos rivais"
       intro="Scouting é transformar uma necessidade do elenco em uma escolha de contratação justificável. Aprenda a organizar observações, comparar opções e interpretar incertezas antes de investir."
       path={PATH}
@@ -102,44 +102,16 @@ export function ScoutingPage() {
           tabela abaixo usa notas ilustrativas de 1 a 5 atribuídas pelo treinador, não uma fórmula
           oficial de overall do jogo.
         </p>
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[520px] text-left text-sm">
-            <thead>
-              <tr className="border-b border-border">
-                <th className="p-2">Critério</th>
-                <th className="p-2">Jogador A</th>
-                <th className="p-2">Jogador B</th>
-                <th className="p-2">O que analisar</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr className="border-b border-border/50">
-                <td className="p-2">Encaixe na posição</td>
-                <td className="p-2">5</td>
-                <td className="p-2">3</td>
-                <td className="p-2">Função e atributos relevantes</td>
-              </tr>
-              <tr className="border-b border-border/50">
-                <td className="p-2">Custo total</td>
-                <td className="p-2">3</td>
-                <td className="p-2">5</td>
-                <td className="p-2">Transferência e salários</td>
-              </tr>
-              <tr className="border-b border-border/50">
-                <td className="p-2">Prontidão atual</td>
-                <td className="p-2">4</td>
-                <td className="p-2">2</td>
-                <td className="p-2">Condição e rendimento recente</td>
-              </tr>
-              <tr>
-                <td className="p-2">Perspectiva futura</td>
-                <td className="p-2">2</td>
-                <td className="p-2">5</td>
-                <td className="p-2">Idade e potencial estimado</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
+        <ArticleTable
+          caption="Notas de exemplo para dois jogadores"
+          head={["Critério", "Jogador A", "Jogador B", "O que analisar"]}
+          rows={[
+            ["Encaixe na posição", "5", "3", "Função e atributos relevantes"],
+            ["Custo total", "3", "5", "Transferência e salários"],
+            ["Prontidão atual", "4", "2", "Condição e rendimento recente"],
+            ["Perspectiva futura", "2", "5", "Idade e potencial estimado"],
+          ]}
+        />
         <p>
           O Jogador A pode ser mais adequado para uma disputa imediata por título. O Jogador B pode
           fazer sentido num projeto de formação, desde que o orçamento e o tempo de jogo permitam. O
@@ -157,11 +129,8 @@ export function ScoutingPage() {
           Confira se as estatísticas vêm da mesma temporada e competição. Misturar amostras de ligas
           diferentes sem considerar a força dos adversários pode produzir comparações injustas.
           Quando faltar uma informação, registre a incerteza em vez de inventar uma nota. Consulte
-          as{" "}
-          <Link to="/tabelas" className="text-primary underline">
-            páginas de tabelas reais
-          </Link>{" "}
-          para ampliar o contexto da competição.
+          as <Link to="/tabelas">páginas de tabelas reais</Link> para ampliar o contexto da
+          competição.
         </p>
       </Section>
       <Section id="perfis" title="Defina o perfil por função antes de buscar nomes">
@@ -171,32 +140,29 @@ export function ScoutingPage() {
           atacantes; preciso de um atacante que complemente o titular. Essa descrição ajuda a
           interpretar atributos e posições, em vez de reunir nomes sem um problema definido.
         </p>
-        <ul className="list-disc space-y-2 pl-5">
+        <ul>
           <li>
-            <strong className="text-foreground">Defesa:</strong> observe cobertura, condição e
-            compatibilidade com a altura da linha.
+            <strong>Defesa:</strong> observe cobertura, condição e compatibilidade com a altura da
+            linha.
           </li>
           <li>
-            <strong className="text-foreground">Meio-campo:</strong> diferencie proteção, circulação
-            e criação; três jogadores parecidos podem deixar uma função descoberta.
+            <strong>Meio-campo:</strong> diferencie proteção, circulação e criação; três jogadores
+            parecidos podem deixar uma função descoberta.
           </li>
           <li>
-            <strong className="text-foreground">Ataque:</strong> avalie se o candidato cria
-            profundidade, recebe entre linhas ou ocupa a área conforme o plano.
+            <strong>Ataque:</strong> avalie se o candidato cria profundidade, recebe entre linhas ou
+            ocupa a área conforme o plano.
           </li>
           <li>
-            <strong className="text-foreground">Banco:</strong> considere versatilidade e prontidão;
-            potencial distante não resolve necessariamente uma ausência imediata.
+            <strong>Banco:</strong> considere versatilidade e prontidão; potencial distante não
+            resolve necessariamente uma ausência imediata.
           </li>
         </ul>
         <p>
           Use os atributos e informações efetivamente disponíveis no perfil. Esses critérios são um
           roteiro de observação, não pesos secretos do motor. O
-          <Link to="/melhores-formacoes" className="text-primary underline">
-            {" "}
-            guia de formações
-          </Link>
-          ajuda a relacionar a necessidade com a organização da equipe.
+          <Link to="/melhores-formacoes"> guia de formações</Link> ajuda a relacionar a necessidade
+          com a organização da equipe.
         </p>
       </Section>
       <Section id="amostra" title="Minutos e amostra: compare o que realmente é comparável">
@@ -220,49 +186,37 @@ export function ScoutingPage() {
       </Section>
       <Section id="checklist-decisao" title="Checklist de decisão: do objetivo à proposta">
         <section aria-labelledby="scout-encaixe">
-          <h3 id="scout-encaixe" className="font-display text-lg text-foreground">
-            1. Confirme o encaixe esportivo
-          </h3>
+          <h3 id="scout-encaixe">1. Confirme o encaixe esportivo</h3>
           <p>
             Relacione a função procurada com uma carência do elenco. Compare o candidato com a
             alternativa que já está no clube e registre qual problema ele deve resolver.
           </p>
         </section>
         <section aria-labelledby="scout-orcamento">
-          <h3 id="scout-orcamento" className="font-display text-lg text-foreground">
-            2. Verifique a viabilidade financeira
-          </h3>
-          <section className="mt-3 space-y-2" aria-labelledby="scout-custo">
-            <h4 id="scout-custo" className="font-display text-base text-foreground">
-              Some o compromisso total do contrato
-            </h4>
+          <h3 id="scout-orcamento">2. Verifique a viabilidade financeira</h3>
+          <section aria-labelledby="scout-custo">
+            <h4 id="scout-custo">Some o compromisso total do contrato</h4>
             <p>
               Separe a transferência dos pagamentos recorrentes. Use os valores e a periodicidade
               apresentados na interface, sem tratar o preço de compra como o custo completo.
             </p>
             <section aria-labelledby="scout-periodicidade">
-              <h5 id="scout-periodicidade" className="font-display text-sm text-foreground">
-                Confira a periodicidade antes de comparar salários
-              </h5>
+              <h5 id="scout-periodicidade">Confira a periodicidade antes de comparar salários</h5>
               <p>
                 Compare propostas no mesmo período. Um valor semanal e outro mensal não podem ser
                 somados ou comparados diretamente; registre também a duração do compromisso.
               </p>
             </section>
             <section aria-labelledby="scout-incerteza">
-              <h5 id="scout-incerteza" className="font-display text-sm text-foreground">
-                Registre custos e informações ainda desconhecidos
-              </h5>
+              <h5 id="scout-incerteza">Registre custos e informações ainda desconhecidos</h5>
               <p>
                 Se uma condição não estiver disponível, marque-a como pendente. Não complete dados
                 ausentes por suposição e não conte com uma venda futura ainda não confirmada.
               </p>
             </section>
           </section>
-          <section className="mt-3 space-y-2" aria-labelledby="scout-reserva">
-            <h4 id="scout-reserva" className="font-display text-base text-foreground">
-              Preserve uma reserva para o restante da temporada
-            </h4>
+          <section aria-labelledby="scout-reserva">
+            <h4 id="scout-reserva">Preserve uma reserva para o restante da temporada</h4>
             <p>
               Reveja o saldo previsto depois da proposta. Considere contratos existentes e a
               possibilidade de precisar substituir um atleta indisponível antes de comprometer todo
@@ -271,9 +225,7 @@ export function ScoutingPage() {
           </section>
         </section>
         <section aria-labelledby="scout-decisao">
-          <h3 id="scout-decisao" className="font-display text-lg text-foreground">
-            3. Registre a decisão e o momento de revisar
-          </h3>
+          <h3 id="scout-decisao">3. Registre a decisão e o momento de revisar</h3>
           <p>
             Anote se vai contratar, observar mais ou manter o elenco atual. Depois de uma sequência
             de oportunidades, compare o papel esperado com a participação real do jogador.
@@ -281,26 +233,23 @@ export function ScoutingPage() {
         </section>
       </Section>
       <Section id="relatorio" title="Um relatório curto que melhora a decisão de contratação">
-        <ol className="list-decimal space-y-2 pl-5">
+        <ol>
           <li>
-            <strong className="text-foreground">Necessidade:</strong> função, urgência e alternativa
-            já existente no elenco.
+            <strong>Necessidade:</strong> função, urgência e alternativa já existente no elenco.
           </li>
           <li>
-            <strong className="text-foreground">Evidência:</strong> posição, atributos disponíveis,
-            condição e período observado.
+            <strong>Evidência:</strong> posição, atributos disponíveis, condição e período
+            observado.
           </li>
           <li>
-            <strong className="text-foreground">Custo:</strong> transferência, salário e duração,
-            nas unidades da interface.
+            <strong>Custo:</strong> transferência, salário e duração, nas unidades da interface.
           </li>
           <li>
-            <strong className="text-foreground">Incerteza:</strong> poucos minutos, dados ausentes
-            ou potencial estimado.
+            <strong>Incerteza:</strong> poucos minutos, dados ausentes ou potencial estimado.
           </li>
           <li>
-            <strong className="text-foreground">Decisão:</strong> contratar, observar mais ou manter
-            a alternativa atual, com uma justificativa.
+            <strong>Decisão:</strong> contratar, observar mais ou manter a alternativa atual, com
+            uma justificativa.
           </li>
         </ol>
         <p>
@@ -308,11 +257,7 @@ export function ScoutingPage() {
           limite financeiro, não haver espaço para minutos ou faltar uma informação essencial. Um
           relatório que recomenda esperar também pode proteger o projeto. Para comparar propostas e
           custo total, continue no
-          <Link to="/mercado-de-transferencias" className="text-primary underline">
-            {" "}
-            guia de transferências
-          </Link>
-          .
+          <Link to="/mercado-de-transferencias"> guia de transferências</Link>.
         </p>
       </Section>
       <Section
@@ -329,24 +274,14 @@ export function ScoutingPage() {
           Se o reforço não resolveu a carência, descubra se o problema estava no perfil, na
           utilização ou no plano coletivo. Essa revisão melhora a próxima lista curta e evita
           repetir contratações para a mesma vaga. Organize minutos e prioridades no
-          <Link to="/dicas-de-gestao" className="text-primary underline">
-            {" "}
-            planejamento da temporada
-          </Link>
-          .
+          <Link to="/dicas-de-gestao"> planejamento da temporada</Link>.
         </p>
       </Section>
       <LeagueDataInsights leagues={leagues} mode="scouting" />
-      <p className="mt-8">
+      <p>
         Depois de contratar, organize o elenco com as{" "}
-        <Link to="/dicas-de-gestao" className="text-primary underline">
-          orientações de temporada e finanças
-        </Link>{" "}
-        e acompanhe as{" "}
-        <Link to="/tabelas" className="text-primary underline">
-          tabelas atualizadas
-        </Link>
-        .
+        <Link to="/dicas-de-gestao">orientações de temporada e finanças</Link> e acompanhe as{" "}
+        <Link to="/tabelas">tabelas atualizadas</Link>.
       </p>
     </ArticleShell>
   );

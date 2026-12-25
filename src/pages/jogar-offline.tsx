@@ -6,7 +6,6 @@ import { JOGAR_OFFLINE_PATH as PATH } from "@/lib/public-route-paths";
 export function OfflinePage() {
   return (
     <ArticleShell
-      kicker="Progresso e conexão"
       title="Como cuidar da carreira, do backup e da sincronização"
       intro="Uma carreira salva no navegador e uma carreira sincronizada são estados diferentes. Saiba o que verificar antes de ficar sem conexão, limpar dados ou trocar de aparelho."
       path={PATH}
@@ -68,16 +67,13 @@ export function OfflinePage() {
           um save ausente são recursos diferentes e pedem verificações diferentes.
         </p>
         <p>
-          Consulte as{" "}
-          <Link to="/perguntas-frequentes" className="text-primary underline">
-            perguntas frequentes
-          </Link>{" "}
-          para entender modos e acesso. Dados externos servem de contexto e não substituem a
-          temporada da sua carreira.
+          Consulte as <Link to="/perguntas-frequentes">perguntas frequentes</Link> para entender
+          modos e acesso. Dados externos servem de contexto e não substituem a temporada da sua
+          carreira.
         </p>
       </Section>
       <Section id="preparar" title="3. Checklist antes de ficar sem sinal">
-        <ol className="list-decimal space-y-2 pl-5">
+        <ol>
           <li>Com conexão, abra a carreira correta e confira clube, temporada e rodada.</li>
           <li>Visite as telas que pretende usar e aguarde o carregamento dos recursos.</li>
           <li>Confira o salvamento local e, se usa conta, o estado da sincronização.</li>
@@ -123,10 +119,7 @@ export function OfflinePage() {
         <p>
           Depois de resolver o aviso, confirme o estado novamente antes de encerrar. Uma tentativa
           iniciada e um envio concluído são eventos diferentes. O{" "}
-          <Link to="/contato" className="text-primary underline">
-            suporte oficial
-          </Link>{" "}
-          pode ajudar a interpretar um erro persistente.
+          <Link to="/contato">suporte oficial</Link> pode ajudar a interpretar um erro persistente.
         </p>
       </Section>
       <Section id="instalar" title="6. Adicionar à tela inicial facilita o acesso">
@@ -149,14 +142,8 @@ export function OfflinePage() {
         </p>
         <p>
           Guarde as cópias existentes até entender o que ocorreu. Use os canais de{" "}
-          <Link to="/contato" className="text-primary underline">
-            contato
-          </Link>{" "}
-          para pedir ajuda. Para organizar decisões entre sessões, volte ao{" "}
-          <Link to="/dicas-de-gestao" className="text-primary underline">
-            planejamento da temporada
-          </Link>
-          .
+          <Link to="/contato">contato</Link> para pedir ajuda. Para organizar decisões entre
+          sessões, volte ao <Link to="/dicas-de-gestao">planejamento da temporada</Link>.
         </p>
       </Section>
     </ArticleShell>

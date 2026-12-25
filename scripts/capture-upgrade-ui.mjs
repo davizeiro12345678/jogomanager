@@ -278,11 +278,11 @@ try {
         if (route === "/new") {
           await careerWizard(viewport);
         }
-        const support = page.getByRole("button", { name: "Abrir formulário de suporte" });
-        if (route === "/contato" && (await support.count())) {
-          await support.click();
-          await page.getByText(/formulário está temporariamente indisponível/).waitFor();
-          const supportFile = `support-unavailable-${viewport.width}.png`;
+        if (route === "/contato") {
+          // Without an account the form asks the visitor to sign in first.
+          await page.getByRole("button", { name: "Começar atendimento", exact: true }).click();
+          await page.getByText(/Entre na sua conta para abrir um pedido/).waitFor();
+          const supportFile = `support-signed-out-${viewport.width}.png`;
           await page.screenshot({
             path: path.join(output, supportFile),
             fullPage: true,
@@ -292,7 +292,7 @@ try {
             file: supportFile,
             route,
             viewport,
-            supportUnavailableFallback: true,
+            supportSignedOut: true,
           });
         }
         journey.status = "passed";
@@ -364,8 +364,13 @@ async function careerWizard(viewport, makeGuest = false) {
   };
   report.journeys.push(journey);
   try {
-    await page.locator("#manager-name").fill("QA Local Fixture", { timeout: 20000 });
-    journey.countries = await page.locator(".career-country-list button").allTextContents();
+    await page
+      .getByLabel("Nome do treinador", { exact: true })
+      .fill("QA Local Fixture", { timeout: 20000 });
+    journey.countries = await page
+      .getByLabel("País de origem", { exact: true })
+      .locator("option")
+      .allTextContents();
     journey.duplicates = journey.countries.filter(
       (name, index, list) => list.indexOf(name) !== index,
     );

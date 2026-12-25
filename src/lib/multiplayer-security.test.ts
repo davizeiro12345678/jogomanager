@@ -19,6 +19,10 @@ const functionsSource = await readFile(
   "utf8",
 );
 const pageSource = await readFile(new URL("../pages/multiplayer.tsx", import.meta.url), "utf8");
+const waitingRoomSource = await readFile(
+  new URL("../features/multiplayer/WaitingRoom.tsx", import.meta.url),
+  "utf8",
+);
 const liveRoomSource = await readFile(
   new URL("../features/multiplayer/LiveRoom.tsx", import.meta.url),
   "utf8",
@@ -62,6 +66,7 @@ describe("server-managed multiplayer results", () => {
   it("uses a public presentation seed and replaces the displayed score with server replay", () => {
     expect(liveRoomSource).toContain('seed: ["multiplayer-view", room.id].join(":")');
     expect(pageSource).not.toContain("seed: room.seed");
+    expect(waitingRoomSource).not.toContain("room.seed");
     expect(liveRoomSource).not.toContain("seed: room.seed");
     expect(liveRoomSource).toContain("authoritativeResult.current = true");
     expect(liveRoomSource).toContain(
@@ -168,6 +173,8 @@ describe("server-managed multiplayer results", () => {
     expect(leave).toContain('.lt("updated_at", settlementLeaseCutoff())');
     expect(liveRoomSource).toContain('retryReason === "settling"');
     expect(liveRoomSource).toContain("MATCH_SETTLEMENT_LEASE_MS + 1000");
-    expect(pageSource).toContain("isSettlementLeaseExpired(room.updated_at)");
+    expect(waitingRoomSource).toContain(
+      "disabled={settling && !isSettlementLeaseExpired(room.updated_at)}",
+    );
   });
 });

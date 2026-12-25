@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 
 import { ArticleShell, Section } from "@/components/ArticleShell";
+import { ArticleTable } from "@/components/article-parts";
 import { ANALISE_DE_PARTIDA_DE_FUTEBOL_PATH as PATH } from "@/lib/public-route-paths";
 
 const FAQ = [
@@ -84,7 +85,6 @@ const DIAGNOSES = [
 export function MatchAnalysisPage() {
   return (
     <ArticleShell
-      kicker="Leitura de jogo"
       title="Como analisar uma partida pelas estatísticas"
       intro="O placar responde quem venceu; o relatório ajuda a entender como a partida se desenvolveu. Este roteiro explica os números mostrados durante o jogo no JogoManager e como usá-los para testar uma decisão tática sem tirar conclusões de um único resultado."
       path={PATH}
@@ -107,7 +107,7 @@ export function MatchAnalysisPage() {
           indicadores importam. Sem ela, é fácil destacar o número mais alto e ignorar o problema da
           partida.
         </p>
-        <ol className="list-decimal space-y-2 pl-5">
+        <ol>
           <li>
             <strong>Resultado:</strong> registre o placar e o adversário, sem usá-los como única
             medida de desempenho.
@@ -127,35 +127,11 @@ export function MatchAnalysisPage() {
       </Section>
 
       <Section id="metricas" title="O que cada estatística mostra — e o que não mostra">
-        <div className="overflow-x-auto rounded-xl border border-border">
-          <table className="w-full text-left text-sm">
-            <caption className="sr-only">Significado e limites das estatísticas da partida</caption>
-            <thead>
-              <tr>
-                <th scope="col" className="p-3">
-                  Indicador
-                </th>
-                <th scope="col" className="p-3">
-                  Ajuda a observar
-                </th>
-                <th scope="col" className="p-3">
-                  Não conclua apenas isso
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {METRICS.map((metric) => (
-                <tr key={metric.name} className="border-t border-border align-top">
-                  <th scope="row" className="p-3">
-                    {metric.name}
-                  </th>
-                  <td className="p-3 text-muted-foreground">{metric.shows}</td>
-                  <td className="p-3 text-muted-foreground">{metric.limit}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <ArticleTable
+          caption="Significado e limites das estatísticas da partida"
+          head={["Indicador", "Ajuda a observar", "Não conclua apenas isso"]}
+          rows={METRICS.map((metric) => [metric.name, metric.shows, metric.limit])}
+        />
         <p>
           Para avaliar a criação, leia chutes, finalizações no gol e xG juntos. Para avaliar a
           circulação, compare passes completos e o número de oportunidades. Nenhum desses grupos
@@ -169,47 +145,15 @@ export function MatchAnalysisPage() {
           não uma resposta universal: a mesma equipe pode precisar de outro ajuste contra um
           adversário ou em uma situação diferente.
         </p>
-        <div className="overflow-x-auto rounded-xl border border-border">
-          <table className="w-full text-left text-sm">
-            <caption className="sr-only">
-              Exemplos de diagnóstico de partida e próximos testes
-            </caption>
-            <thead>
-              <tr>
-                <th scope="col" className="p-3">
-                  Sinal
-                </th>
-                <th scope="col" className="p-3">
-                  Pergunta de diagnóstico
-                </th>
-                <th scope="col" className="p-3">
-                  Próximo teste
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {DIAGNOSES.map((row) => (
-                <tr key={row.signal} className="border-t border-border align-top">
-                  <th scope="row" className="p-3">
-                    {row.signal}
-                  </th>
-                  <td className="p-3 text-muted-foreground">{row.question}</td>
-                  <td className="p-3 text-muted-foreground">{row.test}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <ArticleTable
+          caption="Exemplos de diagnóstico de partida e próximos testes"
+          head={["Sinal", "Pergunta de diagnóstico", "Próximo teste"]}
+          rows={DIAGNOSES.map((row) => [row.signal, row.question, row.test])}
+        />
         <p>
           Se a dificuldade estiver no desenho do time, compare as funções de cada esquema no guia de{" "}
-          <Link to="/taticas-e-formacoes" className="text-primary underline">
-            táticas e formações
-          </Link>
-          . Se estiver preparando o próximo jogo, siga a{" "}
-          <Link to="/guias" className="text-primary underline">
-            rotina de carreira
-          </Link>
-          .
+          <Link to="/taticas-e-formacoes">táticas e formações</Link>. Se estiver preparando o
+          próximo jogo, siga a <Link to="/guias">rotina de carreira</Link>.
         </p>
       </Section>
 
@@ -220,7 +164,7 @@ export function MatchAnalysisPage() {
           partida com dez jogadores ou contra uma equipe mais forte não é uma comparação direta com
           uma escalação completa contra outro adversário.
         </p>
-        <ul className="list-disc space-y-2 pl-5">
+        <ul>
           <li>Escolha um indicador que corresponda à pergunta que você quer responder.</li>
           <li>Compare jogos de contexto parecido sempre que possível.</li>
           <li>Mude uma instrução por vez e deixe a formação estável durante o teste.</li>
@@ -241,15 +185,9 @@ export function MatchAnalysisPage() {
           ajuda a separar a hipótese do resultado final.
         </p>
         <p>
-          Você pode praticar essa leitura em uma{" "}
-          <Link to="/partida-rapida" className="text-primary underline">
-            partida rápida
-          </Link>
-          . Na carreira, depois de cada rodada, confira disponibilidade e banco com o guia de{" "}
-          <Link to="/guias" className="text-primary underline">
-            gestão entre partidas
-          </Link>
-          .
+          Você pode praticar essa leitura em uma <Link to="/partida-rapida">partida rápida</Link>.
+          Na carreira, depois de cada rodada, confira disponibilidade e banco com o guia de{" "}
+          <Link to="/guias">gestão entre partidas</Link>.
         </p>
       </Section>
     </ArticleShell>

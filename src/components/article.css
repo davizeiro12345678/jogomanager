@@ -1,0 +1,257 @@
+/*
+ * Reading pages: guides, articles, help, about and the legal texts. One column,
+ * text at reading size, headings that carry the structure and no boxes around
+ * paragraphs. Written once here, so the pages hold only their words. In a layer,
+ * so a utility class on one element still wins. Scale: design-system.css.
+ */
+@layer components {
+  .article-page {
+    display: grid;
+    grid-template-columns: minmax(0, 44rem);
+    justify-content: center;
+    gap: var(--space-12);
+    padding: var(--space-6) var(--space-4) var(--space-12);
+  }
+  .article {
+    min-width: 0;
+    line-height: 1.7;
+    overflow-wrap: break-word;
+  }
+  .article :where(section, li, dd, details, div) > :where(* + *) {
+    margin-block-start: var(--space-3);
+  }
+  .article > :where(* + *) {
+    margin-block-start: var(--space-6);
+  }
+  .article > :where(section, h2),
+  .article-body > :where(section + section) {
+    margin-block-start: var(--space-12);
+  }
+  .article h1 {
+    margin-block-start: var(--space-4);
+    font-size: var(--text-4xl);
+    letter-spacing: -0.02em;
+    line-height: 1.1;
+    text-wrap: balance;
+  }
+  .article h2 {
+    font-size: var(--text-2xl);
+    line-height: 1.25;
+    scroll-margin-block-start: var(--space-6);
+    text-wrap: balance;
+  }
+  .article h3 {
+    font-size: var(--text-xl);
+    line-height: 1.3;
+  }
+  .article :is(h4, h5),
+  .article dt {
+    font-family: var(--font-sans);
+    font-size: var(--text-base);
+    font-weight: 700;
+  }
+  .article section > :where(h3, h4, h5, section, div):not(:first-child) {
+    margin-block-start: var(--space-6);
+  }
+  .article strong {
+    font-weight: 700;
+  }
+  .article a:is(:not([class]), .active) {
+    color: var(--primary);
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+  .article a:is(:not([class]), .active):hover {
+    color: var(--foreground);
+  }
+  .article ul {
+    padding-inline-start: var(--space-6);
+    list-style: disc;
+  }
+  .article ol {
+    padding-inline-start: var(--space-6);
+    list-style: decimal;
+  }
+  .article li + li {
+    margin-block-start: var(--space-2);
+  }
+  .article li::marker {
+    color: var(--muted-foreground);
+    font-variant-numeric: tabular-nums;
+  }
+  .article dl > div,
+  .article dl > :where(dt) {
+    padding-block-start: var(--space-3);
+    border-block-start: 1px solid var(--border);
+  }
+  .article-home {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: 44px;
+    color: var(--primary);
+    font-size: var(--text-sm);
+    font-weight: 600;
+  }
+  .article-home:hover {
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+  .article-intro {
+    font-size: var(--text-lg);
+    line-height: 1.6;
+  }
+  .article-note {
+    color: var(--muted-foreground);
+    font-size: var(--text-sm);
+  }
+  .article-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+  }
+  .article .article-actions > * {
+    margin: 0;
+  }
+
+  /* Contents and questions: closed rows that open with a tap. */
+  .article details {
+    margin-block-start: 0;
+    border-block-end: 1px solid var(--border);
+  }
+  .article details:first-of-type {
+    border-block-start: 1px solid var(--border);
+  }
+  .article summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    min-height: 48px;
+    padding-block: var(--space-2);
+    font-weight: 600;
+    line-height: 1.4;
+    cursor: pointer;
+  }
+  .article summary::after {
+    content: "+";
+    flex: none;
+    color: var(--primary);
+    font-family: var(--font-mono);
+    font-size: var(--text-xl);
+  }
+  .article details[open] > summary::after {
+    content: "−";
+  }
+  .article summary > h3 {
+    font: inherit;
+  }
+  .article details > :last-child:not(summary) {
+    margin-block: 0 var(--space-4);
+  }
+  .article nav :is(ol, ul) {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+    gap: 0 var(--space-6);
+    padding: 0;
+    list-style: none;
+  }
+  .article nav li:is(li) {
+    margin: 0;
+  }
+  .article nav a {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: 44px;
+    font-size: var(--text-sm);
+  }
+
+  /* Two short answers side by side, ruled instead of boxed. */
+  .article-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+    gap: var(--space-6);
+  }
+  .article .article-grid > * {
+    display: block;
+    margin: 0;
+    padding-block-start: var(--space-3);
+    border-block-start: 1px solid var(--border);
+  }
+  .article .article-grid > a:is(a) {
+    color: inherit;
+    text-decoration: none;
+  }
+  .article-grid > a h3 {
+    color: var(--primary);
+  }
+  .article-grid > a:hover h3 {
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+
+  .article-table {
+    width: 100%;
+    border-block: 1px solid var(--border);
+    font-size: var(--text-sm);
+    line-height: 1.5;
+    text-align: start;
+  }
+  .article-table :is(th, td) {
+    padding: var(--space-3) var(--space-4) var(--space-3) 0;
+    font-family: var(--font-sans);
+    font-weight: 400;
+    letter-spacing: normal;
+    text-align: start;
+    text-transform: none;
+    vertical-align: top;
+  }
+  .article-table thead th {
+    color: var(--muted-foreground);
+    font-weight: 600;
+  }
+  .article-table tbody th {
+    color: var(--foreground);
+    font-weight: 600;
+  }
+  .article-table tbody tr {
+    border-block-start: 1px solid var(--border);
+  }
+  /* On a phone each row is a block and each value carries its column name. */
+  @media (width < 640px) {
+    .article-table,
+    .article-table :is(tbody, tr, th, td) {
+      display: block;
+    }
+    .article-table thead {
+      display: none;
+    }
+    .article-table tr {
+      padding-block: var(--space-3);
+    }
+    .article-table tbody tr:first-child {
+      border: 0;
+    }
+    .article-table :is(th, td) {
+      padding: 0;
+    }
+    .article-table tbody th {
+      font-size: var(--text-base);
+    }
+    .article-table td {
+      margin-block-start: var(--space-1);
+    }
+    .article-table td::before {
+      content: attr(data-label) ": ";
+      color: var(--muted-foreground);
+    }
+  }
+
+  @media (width >= 640px) {
+    .article-page {
+      padding-block-start: var(--space-12);
+    }
+  }
+}

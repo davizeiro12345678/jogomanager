@@ -1,46 +1,44 @@
-import { useT } from "@/i18n/context";
-import { authRecoveryMessages } from "@/i18n/auth-recovery-messages";
-import { Link, useNavigate } from "@tanstack/react-router";
-
+import { getRouteApi, Link, useNavigate } from "@tanstack/react-router";
+import { ArrowLeft, CircleAlert, Eye, EyeOff, Fingerprint, Mail } from "lucide-react";
 import {
-  CheckCircle2,
-  Cloud,
-  Eye,
-  EyeOff,
-  Fingerprint,
-  Gamepad2,
-  Mail,
-  ShieldCheck,
-} from "lucide-react";
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ComponentProps,
+  type ReactNode,
+} from "react";
 
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { DiscordLink } from "@/components/DiscordLink";
+import { AccountNotice } from "@/components/security/AccountNotice";
 import { AuthCaptcha } from "@/components/security/AuthCaptcha";
-import { needsAuthCaptcha, takeCaptchaOptions } from "@/integrations/supabase/auth-captcha";
-import { needsMfaChallenge } from "@/lib/mfa-session";
-import { requestSignOut } from "@/lib/request-sign-out";
-
+import { Alert, AlertContent } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-
-import { DiscordLink } from "@/components/CommunityInvite";
-
+import { buttonVariants } from "@/components/ui/button-variants";
+import { SkeletonRows } from "@/components/ui/content-state";
+import { Field } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { useAuthMethods } from "@/hooks/useAuthMethods";
+import { authMessages, type AuthText } from "@/i18n/auth-messages";
+import { authRecoveryMessages } from "@/i18n/auth-recovery-messages";
+import { useT } from "@/i18n/context";
+import { featureMessageLanguage, fillMessage } from "@/i18n/feature-messages";
+import { passkeyMessages, type PasskeyText } from "@/i18n/passkey-messages";
+import { needsAuthCaptcha, takeCaptchaOptions } from "@/integrations/supabase/auth-captcha";
 import { getConfiguredSupabaseClient, supabase } from "@/integrations/supabase/client";
-
+import { passkeyErrorKey, supportsPasskeys } from "@/integrations/supabase/passkey-auth";
 import {
   socialOAuthOptions,
   socialProviderLabel,
   type SocialProvider,
 } from "@/integrations/supabase/social-auth";
+import { authCallbackErrorKey, authErrorKey, type AuthMode } from "@/lib/auth-policy";
+import { needsMfaChallenge } from "@/lib/mfa-session";
+import { requestSignOut } from "@/lib/request-sign-out";
+import { cn } from "@/lib/utils";
 
-import { authCallbackErrorMessage, authErrorMessage, type AuthMode } from "@/lib/auth-policy";
-
-import { useAuthMethods } from "@/hooks/useAuthMethods";
-
-import { passkeyErrorMessage, supportsPasskeys } from "@/integrations/supabase/passkey-auth";
-
-import authHero from "@/assets/hero-stadium.jpg?format=webp&w=1024&quality=60&as=url";
-
-import "@/components/auth-store.css";
-import { getRouteApi } from "@tanstack/react-router";
 const Route = getRouteApi("/auth");
 
 const PhoneAuthPanel = lazy(() =>
@@ -53,39 +51,57 @@ const MfaChallenge = lazy(() =>
   import("@/components/security/MfaChallenge").then((m) => ({ default: m.MfaChallenge })),
 );
 
+type NoticeName = keyof AuthText | keyof PasskeyText;
+
+const LINK =
+  "inline-flex min-h-11 items-center gap-2 text-sm font-medium text-primary underline-offset-4 hover:underline";
+
+/* `auth-stage`, `auth-email` and `auth-social` carry no style: the browser check
+   in .github/scripts finds the page, the field and the buttons by these names. */
+function Stage({ wide = false, children }: { wide?: boolean; children: ReactNode }) {
+  return (
+    <main
+      className={cn(
+        "auth-stage mx-auto grid min-h-dvh w-full content-start gap-6 px-4 py-8",
+        // Centred, the wide page would jump when the ways to sign in arrive.
+        wide ? "max-w-5xl lg:grid-cols-2 lg:gap-16 lg:py-16" : "max-w-md lg:content-center",
+      )}
+      lang={featureMessageLanguage(useT().lang)}
+      dir="ltr"
+    >
+      {children}
+    </main>
+  );
+}
+
 export function AuthPage() {
-  const { lang } = useT();
-  const copy = authRecoveryMessages(lang);
+  const copy = authRecoveryMessages(useT().lang);
   const search = Route.useSearch();
   if (!getConfiguredSupabaseClient())
     return (
-      <main className="auth-stage grid min-h-dvh place-items-center px-4 py-10">
-        <section className="surface-card max-w-md rounded-2xl border border-border p-6">
-          <h1 id="auth-unavailable-title" className="font-display text-2xl">
-            {copy.unavailableTitle}
-          </h1>
-          <p className="mt-3 text-sm text-muted-foreground">{copy.unavailableHint}</p>
-          <div className="mt-4 flex flex-wrap gap-x-4">
-            <Link
-              to="/new"
-              className="inline-flex min-h-11 items-center text-sm font-medium text-primary underline"
-            >
-              {copy.playAsGuest}
-            </Link>
-            <a
-              href={search.next ?? "/"}
-              className="inline-flex min-h-11 items-center text-sm text-muted-foreground underline"
-            >
-              {copy.backToGame}
-            </a>
-          </div>
-        </section>
-      </main>
+      <Stage>
+        <h1 id="auth-unavailable-title" className="font-display text-3xl">
+          {copy.unavailableTitle}
+        </h1>
+        <p className="text-muted-foreground">{copy.unavailableHint}</p>
+        <div className="grid gap-2">
+          <Link to="/new" className={buttonVariants()}>
+            {copy.playAsGuest}
+          </Link>
+          <a href={search.next ?? "/"} className={buttonVariants({ variant: "ghost" })}>
+            {copy.backToGame}
+          </a>
+        </div>
+      </Stage>
     );
   return <ConfiguredAuthPage search={search} />;
 }
 
 function ConfiguredAuthPage({ search }: { search: ReturnType<typeof Route.useSearch> }) {
+  const { lang } = useT();
+  const copy = authRecoveryMessages(lang);
+  const text = { ...authMessages(lang), ...passkeyMessages(lang) };
+  const heading = useRef<HTMLHeadingElement>(null);
   const navigate = useNavigate();
   const destination = search.next ?? "/club";
   // Only the path: query strings could carry codes or personal values.
@@ -97,8 +113,8 @@ function ConfiguredAuthPage({ search }: { search: ReturnType<typeof Route.useSea
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [error, setError] = useState<NoticeName | "">("");
+  const [notice, setNotice] = useState<NoticeName | "">("");
   const [confirmationSent, setConfirmationSent] = useState(false);
   const {
     methods,
@@ -156,7 +172,7 @@ function ConfiguredAuthPage({ search }: { search: ReturnType<typeof Route.useSea
       hashParams.get("error_description") || searchParams.get("error_description");
     const authError = hashParams.get("error") || searchParams.get("error");
     if (authError || authErrorCode || authErrorDescription) {
-      setError(authCallbackErrorMessage(authErrorCode, authErrorDescription));
+      setError(authCallbackErrorKey(authErrorCode, authErrorDescription));
       return;
     }
     if (recovery) setMode("update");
@@ -172,9 +188,7 @@ function ConfiguredAuthPage({ search }: { search: ReturnType<typeof Route.useSea
       .then(async ({ data, error: sessionError }) => {
         if (!alive) return;
         if (sessionError) {
-          setError(
-            "O link não pôde ser validado. Tente entrar novamente ou solicite outro e-mail.",
-          );
+          setError("err_link");
           return;
         }
         if (data.session) {
@@ -187,8 +201,7 @@ function ConfiguredAuthPage({ search }: { search: ReturnType<typeof Route.useSea
         }
         if (recovery) {
           setRecoveryReady(Boolean(data.session));
-          if (!data.session)
-            setError("Abra o link de recuperação recebido por e-mail para definir uma nova senha.");
+          if (!data.session) setError("err_recovery");
         } else if (data.session) {
           // Create missing profiles; preserve names and avatars customized by players.
           void supabase
@@ -210,12 +223,11 @@ function ConfiguredAuthPage({ search }: { search: ReturnType<typeof Route.useSea
           // Só redireciona sozinho ao voltar de um login (next na URL);
           // abrir /auth direto mostra a conta atual e permite trocar.
           if (search.next) void navigate({ href: destination });
-          else setSignedInAs(data.session.user.email ?? "sua conta");
+          else setSignedInAs(data.session.user.email ?? "");
         }
       })
       .catch(() => {
-        if (alive)
-          setError("Não foi possível verificar sua sessão. Confira a conexão e tente novamente.");
+        if (alive) setError("err_session");
       });
     return () => {
       alive = false;
@@ -228,23 +240,25 @@ function ConfiguredAuthPage({ search }: { search: ReturnType<typeof Route.useSea
   function switchMode(nextMode: AuthMode) {
     resetCaptcha();
     setMode(nextMode);
-    setError(null);
-    setNotice(null);
+    setError("");
+    setNotice("");
     setConfirmationSent(false);
     setPassword("");
     setConfirmPassword("");
     setOtpSent(false);
     setEmailOtp("");
     setMagicEmail("");
+    // The pressed button may be gone in the new form; the title says what changed.
+    requestAnimationFrame(() => heading.current?.focus());
   }
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     if (busy) return;
-    setError(null);
-    setNotice(null);
+    setError("");
+    setNotice("");
     if ((mode === "up" || mode === "update") && password !== confirmPassword) {
-      setError("As senhas precisam ser iguais.");
+      setError("err_mismatch");
       return;
     }
     setBusy(true);
@@ -276,9 +290,7 @@ function ConfiguredAuthPage({ search }: { search: ReturnType<typeof Route.useSea
           if (result.error) throw result.error;
           setMagicEmail(submittedEmail);
           setOtpSent(true);
-          setNotice(
-            "Confira seu e-mail e abra o link de acesso. Se a mensagem trouxer um código, você também pode informá-lo abaixo.",
-          );
+          setNotice("linkSent");
         }
       } else if (mode === "reset") {
         const result = await supabase.auth.resetPasswordForEmail(email.trim(), {
@@ -286,15 +298,13 @@ function ConfiguredAuthPage({ search }: { search: ReturnType<typeof Route.useSea
           ...takeCaptcha(),
         });
         if (result.error) throw result.error;
-        setNotice(
-          "Se houver uma conta com esse e-mail, você receberá as instruções de recuperação. Confira também o spam.",
-        );
+        setNotice("resetSent");
       } else if (mode === "update") {
         if (!recoveryReady) throw new Error("No recovery session");
         if (await checkMfa()) return;
         const result = await supabase.auth.updateUser({ password });
         if (result.error) throw result.error;
-        setNotice("Senha atualizada. Você já pode continuar sua carreira.");
+        setNotice("ok_password");
         setPassword("");
         setConfirmPassword("");
       } else {
@@ -330,13 +340,11 @@ function ConfiguredAuthPage({ search }: { search: ReturnType<typeof Route.useSea
         if (result.data.session) await continueSession();
         else {
           setConfirmationSent(true);
-          setNotice(
-            "Confira sua caixa de entrada para concluir o cadastro. Se já tiver uma conta, entre ou recupere sua senha.",
-          );
+          setNotice("confirmSent");
         }
       }
     } catch (cause) {
-      setError(authErrorMessage(cause, mode));
+      setError(authErrorKey(cause, mode));
     } finally {
       setBusy(false);
     }
@@ -345,8 +353,8 @@ function ConfiguredAuthPage({ search }: { search: ReturnType<typeof Route.useSea
   async function signInWith(provider: SocialProvider) {
     if (busy || !methods?.socialProviders.includes(provider)) return;
     setBusy(true);
-    setError(null);
-    setNotice(null);
+    setError("");
+    setNotice("");
     try {
       const result = await supabase.auth.signInWithOAuth({
         provider,
@@ -354,7 +362,7 @@ function ConfiguredAuthPage({ search }: { search: ReturnType<typeof Route.useSea
       });
       if (result.error) throw result.error;
     } catch (cause) {
-      setError(authErrorMessage(cause, mode));
+      setError(authErrorKey(cause, mode));
     } finally {
       setBusy(false);
     }
@@ -363,8 +371,8 @@ function ConfiguredAuthPage({ search }: { search: ReturnType<typeof Route.useSea
   async function signInWithPasskey() {
     if (busy || !methods?.passkeys || !passkeysSupported) return;
     setBusy(true);
-    setError(null);
-    setNotice(null);
+    setError("");
+    setNotice("");
     try {
       const result = await supabase.auth.signInWithPasskey({ options: takeCaptcha() });
       if (result.error) throw result.error;
@@ -375,7 +383,7 @@ function ConfiguredAuthPage({ search }: { search: ReturnType<typeof Route.useSea
       });
       await continueSession();
     } catch (cause) {
-      setError(passkeyErrorMessage(cause));
+      setError(passkeyErrorKey(cause));
     } finally {
       setBusy(false);
     }
@@ -384,7 +392,7 @@ function ConfiguredAuthPage({ search }: { search: ReturnType<typeof Route.useSea
   async function resend() {
     if (busy) return;
     setBusy(true);
-    setError(null);
+    setError("");
     try {
       const result = await supabase.auth.resend({
         type: "signup",
@@ -395,29 +403,41 @@ function ConfiguredAuthPage({ search }: { search: ReturnType<typeof Route.useSea
         },
       });
       if (result.error) throw result.error;
-      setNotice(
-        "Se o cadastro estiver pendente, um novo link será enviado. Confira também o spam.",
-      );
+      setNotice("resent");
     } catch (cause) {
-      setError(authErrorMessage(cause, mode));
+      setError(authErrorKey(cause, mode));
     } finally {
       setBusy(false);
     }
   }
 
-  const title = {
-    in: "Entrar e continuar",
-    up: "Criar sua conta",
-    reset: "Recuperar sua senha",
-    update: "Definir nova senha",
-    magic: "Entrar sem senha",
-  }[mode];
-  const inputClass =
-    "min-h-11 w-full rounded-lg border border-input bg-background/60 px-3 py-2 text-sm focus:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary";
+  async function resume() {
+    if (busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      await continueSession();
+    } catch {
+      setError("err_continue");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function switchAccount() {
+    if (busy) return;
+    setBusy(true);
+    setError("");
+    const { error: signOutError } = await requestSignOut();
+    if (signOutError) setError("err_signOut");
+    else setSignedInAs(null);
+    setBusy(false);
+  }
+
   if (mfaRequired)
     return (
-      <main className="auth-stage grid min-h-dvh place-items-center px-4 py-10">
-        <Suspense fallback={<p role="status">Carregando verificação de segurança…</p>}>
+      <Stage>
+        <Suspense fallback={<SkeletonRows label={text.checking} />}>
           <MfaChallenge
             onVerified={async () => {
               if (await checkMfa()) return;
@@ -425,445 +445,357 @@ function ConfiguredAuthPage({ search }: { search: ReturnType<typeof Route.useSea
             }}
           />
         </Suspense>
-      </main>
+      </Stage>
     );
-  if (signedInAs && mode !== "update")
+  if (signedInAs !== null && mode !== "update")
     return (
-      <main className="auth-stage grid min-h-dvh place-items-center px-4 py-10">
-        <div className="auth-card w-full max-w-md rounded-2xl border border-border/60 bg-card/85 p-8 text-center shadow-2xl backdrop-blur-xl">
-          <h1 className="font-display text-2xl font-bold">Você já está conectado</h1>
-          <p className="mt-2 text-sm text-muted-foreground">{signedInAs}</p>
-          <div className="mt-6 grid gap-3">
-            <Button
-              size="lg"
-              onClick={async () => {
-                setError(null);
-                try {
-                  await continueSession();
-                } catch (err) {
-                  setError(
-                    err instanceof Error ? err.message : "Não foi possível continuar sua sessão.",
-                  );
-                }
-              }}
-            >
-              Continuar para o jogo
-            </Button>
-            <Button
-              size="lg"
-              variant="outline"
-              onClick={async () => {
-                setError(null);
-                const { error: signOutError } = await requestSignOut();
-                if (signOutError) {
-                  setError(signOutError.message);
-                  return;
-                }
-                setSignedInAs(null);
-              }}
-            >
-              Sair e entrar com outra conta
-            </Button>
-          </div>
-          {error ? (
-            <p role="alert" className="mt-4 text-sm text-destructive">
-              {error}
-            </p>
-          ) : null}
+      <Stage>
+        <h1 className="font-display text-3xl">{text.signedIn}</h1>
+        {signedInAs ? <p className="break-words text-muted-foreground">{signedInAs}</p> : null}
+        <div className="grid gap-2">
+          <Button loading={busy} onClick={resume}>
+            {text.continueGame}
+          </Button>
+          <Button variant="outline" disabled={busy} onClick={switchAccount}>
+            {text.switchAccount}
+          </Button>
         </div>
-      </main>
+        <AccountNotice text={text} name={error} />
+      </Stage>
     );
+
+  const entering = mode === "in" || mode === "up";
+  const creating = mode === "up" || mode === "update";
+  const passwordSaved = mode === "update" && notice === "ok_password";
+  const showForm =
+    !confirmationSent &&
+    !passwordSaved &&
+    (mode === "update" || (methods?.email && (mode !== "up" || methods.signup)));
+  // A failed answer describes the fields that may have caused it.
+  const described = error ? { "aria-describedby": "auth-error" } : {};
+  // Google leads the list; without the form, the first way in is the main action.
+  const providers = [...(methods?.socialProviders ?? [])].sort(
+    (a, b) => Number(b === "google") - Number(a === "google"),
+  );
+  const mainWay: "default" | "outline" = showForm ? "outline" : "default";
+  // The quickest way in stays above the form; the others wait below it.
+  const quickest = showForm && providers[0] === "google" ? providers[0] : undefined;
+  const otherProviders = quickest ? providers.slice(1) : providers;
+  // Only the list below the form has two columns; above it, a span would add one.
+  const providerButton = (provider: SocialProvider, lead: boolean, className = "") => {
+    const label = fillMessage(text.withProvider, { provider: socialProviderLabel(provider) });
+    return (
+      <Button
+        key={provider}
+        type="button"
+        variant={lead ? mainWay : "outline"}
+        disabled={busy}
+        aria-label={label}
+        className={cn("auth-social", className)}
+        onClick={() => signInWith(provider)}
+      >
+        {lead ? label : socialProviderLabel(provider)}
+      </Button>
+    );
+  };
   return (
-    <main className="auth-stage grid min-h-dvh items-start justify-items-center lg:items-center px-4 py-10">
-      <div className="auth-card grid w-full max-w-5xl overflow-hidden rounded-2xl border border-border/60 bg-card/85 shadow-2xl backdrop-blur-xl lg:grid-cols-[1.05fr_0.95fr]">
-        <section
-          className="auth-hero relative hidden overflow-hidden border-r border-border/60 p-10 lg:flex lg:flex-col lg:justify-between"
-          style={{ backgroundImage: `url(${authHero})` }}
-        >
-          <div className="relative">
-            <Link
-              to="/"
-              className="inline-flex items-center gap-2 font-display text-sm uppercase text-primary"
-            >
-              <Gamepad2 size={18} /> Pro Football Manager 3D
-            </Link>
-            <h2 className="mt-14 font-display text-5xl leading-none">
-              Seu clube tem história. Sua conta ajuda a guardá-la.
-            </h2>
-            <p className="mt-5 text-muted-foreground">
-              Jogue como convidado ou entre para usar os recursos online. Mantenha uma cópia
-              exportada da sua carreira.
-            </p>
-          </div>
-          <ul className="relative mt-10 space-y-4 text-sm">
-            <li className="flex items-center gap-3">
-              <Cloud className="shrink-0 text-primary" /> Salve sua carreira na nuvem quando estiver
-              conectado
-            </li>
-            <li className="flex items-center gap-3">
-              <ShieldCheck className="shrink-0 text-primary" /> Acesse as compras vinculadas à sua
-              conta
-            </li>
-            <li className="flex items-center gap-3">
-              <CheckCircle2 className="shrink-0 text-primary" /> Continue com a mesma conta em outro
-              aparelho
-            </li>
-          </ul>
-          <div className="relative mt-8">
-            <DiscordLink>Conhecer a comunidade</DiscordLink>
-          </div>
-        </section>
-        <section className="p-6 sm:p-9">
-          <Link
-            to="/"
-            className="inline-flex min-h-11 items-center font-display text-xs uppercase text-primary"
-          >
-            ← Voltar ao jogo
+    <Stage wide>
+      <section className="grid w-full max-w-md content-start gap-6 justify-self-center">
+        <header className="grid gap-2">
+          <Link to="/" className={LINK}>
+            <ArrowLeft size={16} aria-hidden="true" />
+            {copy.backToGame}
           </Link>
-          <p className="mt-4 font-display text-xs uppercase text-primary">Nuvem do treinador</p>
-          <h1 className="mt-2 font-display text-3xl">{title}</h1>
-          <p className="mt-2 text-sm text-muted-foreground">
-            {mode === "reset"
-              ? "Enviaremos um link para o e-mail da sua conta."
-              : mode === "update"
-                ? "Escolha uma senha com pelo menos 8 caracteres."
-                : mode === "magic"
-                  ? "Receba um link ou código no e-mail da sua conta."
-                  : "Escolha como entrar para continuar sua carreira."}
-          </p>
-          {methodsLoading && (
-            <p role="status" className="mt-5 text-sm text-muted-foreground">
-              Carregando formas de entrada…
-            </p>
-          )}
-          {methodsError && (
-            <div className="mt-5 rounded-lg border border-border p-3">
-              <p role="alert" className="text-sm text-destructive">
-                {methodsError}
-              </p>
-              <Button
-                type="button"
-                variant="outline"
-                disabled={busy || methodsLoading}
-                onClick={retryMethods}
-                className="mt-2 min-h-11"
-              >
-                Tentar novamente
-              </Button>
-            </div>
-          )}
-          {(mode === "in" || mode === "up") && Boolean(methods?.socialProviders.length) && (
-            <div className="mt-5 space-y-2">
-              {methods?.socialProviders.includes("google") && (
-                <Button
-                  type="button"
-                  disabled={busy}
-                  className="auth-social min-h-12 w-full font-semibold"
-                  onClick={() => signInWith("google")}
-                >
-                  Continuar com Google
-                </Button>
-              )}
-              {methods && methods.socialProviders.some((p) => p !== "google") && (
-                <div className="grid grid-cols-1 gap-2 min-[360px]:grid-cols-2 sm:grid-cols-3">
-                  {methods.socialProviders
-                    .filter((p) => p !== "google")
-                    .map((provider) => (
-                      <Button
-                        key={provider}
-                        type="button"
-                        variant="outline"
-                        disabled={busy}
-                        aria-label={`Continuar com ${socialProviderLabel(provider)}`}
-                        className="auth-social min-h-11 w-full text-sm"
-                        onClick={() => signInWith(provider)}
-                      >
-                        {socialProviderLabel(provider)}
-                      </Button>
-                    ))}
-                </div>
-              )}
-              {methods?.email && (
-                <p className="pt-2 text-center text-xs text-muted-foreground">
-                  ou continue com e-mail
-                </p>
-              )}
-            </div>
-          )}
-          {captchaSiteKey && (confirmationSent || needsAuthCaptcha(mode, otpSent)) && (
-            <AuthCaptcha
-              key={captchaGeneration}
-              siteKey={captchaSiteKey}
-              onToken={receiveCaptcha}
-              onRetry={resetCaptcha}
-            />
-          )}
-          {(mode === "in" || mode === "up") && methods?.passkeys && (
-            <div className="mt-4">
-              <Button
-                type="button"
-                variant="outline"
-                className="min-h-11 w-full"
-                disabled={busy || !passkeysSupported || captchaBlocked}
-                onClick={signInWithPasskey}
-              >
-                <Fingerprint size={18} /> Entrar com chave de acesso
-              </Button>
-              <p className="mt-2 text-xs text-muted-foreground">
-                {passkeysSupported
-                  ? "Use uma chave já cadastrada. Para cadastrar a primeira, entre na conta e abra seu perfil."
-                  : "Abra o jogo por HTTPS em um navegador com suporte a chaves de acesso."}
-              </p>
-            </div>
-          )}
-          {notice && (
-            <p
-              role="status"
-              aria-live="polite"
-              className="mt-5 rounded-lg border border-primary/35 bg-primary/10 p-4 text-sm"
-            >
-              {notice}
-            </p>
-          )}
-          {error && (
-            <p id="auth-error" role="alert" className="mt-4 text-sm text-destructive">
-              {error}
-            </p>
-          )}
-          {mode === "up" && methods && !methods.signup && (
-            <p role="status" className="mt-4 text-sm">
-              O cadastro está indisponível no momento. Se você já tem conta, volte para entrar.
-            </p>
-          )}
-          {confirmationSent ? (
+          <h1 ref={heading} tabIndex={-1} className="font-display text-3xl outline-none">
+            {text[`title_${mode}`]}
+          </h1>
+          <p className="text-muted-foreground">{text[`hint_${mode}`]}</p>
+        </header>
+        {methodsError && (
+          <Alert variant="destructive">
+            <CircleAlert aria-hidden="true" />
+            <AlertContent>{text.err_methods}</AlertContent>
             <Button
               type="button"
               variant="outline"
-              disabled={busy || captchaBlocked}
-              onClick={resend}
-              className="mt-4 min-h-11 w-full"
+              disabled={busy || methodsLoading}
+              onClick={retryMethods}
             >
-              {busy ? "Aguarde…" : "Reenviar confirmação"}
+              {copy.captchaRetry}
             </Button>
-          ) : (
-            (mode === "update" || (methods?.email && (mode !== "up" || methods.signup))) && (
-              <form onSubmit={submit} className="mt-5 space-y-4" aria-busy={busy}>
-                {mode === "up" && (
-                  <div>
-                    <label htmlFor="auth-name" className="text-sm">
-                      Nome do treinador
-                    </label>
-                    <input
-                      id="auth-name"
-                      required
-                      minLength={2}
-                      maxLength={60}
-                      autoComplete="nickname"
-                      value={name}
-                      onChange={(event) => setName(event.target.value)}
-                      className={`${inputClass} mt-1`}
-                    />
-                  </div>
-                )}
-                {mode !== "update" && (
-                  <div>
-                    <label htmlFor="auth-email" className="text-sm">
-                      E-mail
-                    </label>
-                    <input
-                      id="auth-email"
-                      type="email"
-                      required
-                      autoComplete="email"
-                      maxLength={254}
-                      value={email}
-                      disabled={busy || (mode === "magic" && otpSent)}
-                      onChange={(event) => setEmail(event.target.value)}
-                      aria-describedby={error ? "auth-error" : undefined}
-                      className={`${inputClass} mt-1`}
-                    />
-                  </div>
-                )}
-                {mode === "magic" && otpSent && (
-                  <div>
-                    <label htmlFor="auth-otp" className="text-sm">
-                      Código recebido por e-mail
-                    </label>
-                    <input
-                      id="auth-otp"
-                      type="text"
-                      required
-                      minLength={6}
-                      maxLength={64}
-                      autoComplete="one-time-code"
-                      value={emailOtp}
-                      onChange={(event) => setEmailOtp(event.target.value)}
-                      aria-describedby={error ? "auth-error" : undefined}
-                      className={`${inputClass} mt-1`}
-                    />
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      disabled={busy}
-                      className="mt-2"
-                      onClick={() => switchMode("magic")}
-                    >
-                      Solicitar outro link ou código
-                    </Button>
-                  </div>
-                )}
-                {mode !== "reset" && mode !== "magic" && (
-                  <div>
-                    <label htmlFor="auth-password" className="text-sm">
-                      {mode === "update" ? "Nova senha" : "Senha"}
-                    </label>
-                    <div className="relative mt-1">
-                      <input
-                        id="auth-password"
-                        type={showPassword ? "text" : "password"}
-                        required
-                        minLength={mode === "in" ? 1 : 8}
-                        maxLength={128}
-                        autoComplete={mode === "in" ? "current-password" : "new-password"}
-                        value={password}
-                        onChange={(event) => setPassword(event.target.value)}
-                        aria-describedby={error ? "auth-error" : "password-hint"}
-                        className={`${inputClass} pr-12`}
-                      />
-                      <button
-                        type="button"
-                        aria-label={showPassword ? "Ocultar senha" : "Mostrar senha"}
-                        aria-pressed={showPassword}
-                        onClick={() => setShowPassword((value) => !value)}
-                        className="absolute inset-y-0 right-0 grid w-11 place-items-center text-muted-foreground"
-                      >
-                        {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
-                      </button>
-                    </div>
-                    <p id="password-hint" className="mt-1 text-xs text-muted-foreground">
-                      {mode === "in"
-                        ? "Use a senha da sua conta."
-                        : "Use pelo menos 8 caracteres e evite senhas usadas em outros sites."}
-                    </p>
-                  </div>
-                )}
-                {(mode === "up" || mode === "update") && (
-                  <div>
-                    <label htmlFor="auth-confirm-password" className="text-sm">
-                      Confirmar senha
-                    </label>
-                    <input
-                      id="auth-confirm-password"
-                      type={showPassword ? "text" : "password"}
-                      required
-                      minLength={8}
-                      maxLength={128}
-                      autoComplete="new-password"
-                      value={confirmPassword}
-                      onChange={(event) => setConfirmPassword(event.target.value)}
-                      className={`${inputClass} mt-1`}
-                    />
-                  </div>
-                )}
-                <Button
-                  type="submit"
-                  disabled={
-                    busy ||
-                    (mode === "update" && !recoveryReady) ||
-                    (needsAuthCaptcha(mode, otpSent) && captchaBlocked)
-                  }
-                  className="min-h-11 w-full"
-                >
-                  <Mail size={18} />
-                  {busy
-                    ? "Aguarde…"
-                    : {
-                        in: "Entrar com e-mail",
-                        up: "Criar conta com e-mail",
-                        reset: "Enviar link de recuperação",
-                        update: "Salvar nova senha",
-                        magic: otpSent ? "Validar código e entrar" : "Enviar link de acesso",
-                      }[mode]}
-                </Button>
-              </form>
-            )
-          )}
-          {mode === "in" && methods?.email && (
-            <Button
-              type="button"
-              variant="outline"
-              disabled={busy}
-              className="mt-3 min-h-11 w-full text-sm"
-              onClick={() => switchMode("magic")}
-            >
-              Entrar por link ou código de e-mail
-            </Button>
-          )}
-          {mode === "in" && methods?.email && (
-            <Button
-              type="button"
-              variant="ghost"
-              disabled={busy}
-              className="mt-2 min-h-11 w-full text-sm"
-              onClick={() => switchMode("reset")}
-            >
-              Esqueci minha senha
-            </Button>
-          )}
-          {mode === "in" &&
-            methods?.phone &&
-            import.meta.env.VITE_PHONE_AUTH_ENABLED === "true" && (
-              <Suspense fallback={null}>
-                <PhoneAuthPanel
-                  captchaOptions={takeCaptcha}
-                  captchaBlocked={captchaBlocked}
-                  onSignedIn={async () => {
-                    window.__lovableEvents?.track?.("project.account_signed_in", {
-                      method: "phone",
-                      entry_route: entryRoute,
-                    });
-                    await continueSession();
-                  }}
+          </Alert>
+        )}
+        <AccountNotice text={text} name={notice} />
+        <AccountNotice text={text} name={error} id="auth-error" />
+        {mode === "up" && methods && !methods.signup && (
+          <Alert variant="info">
+            <AlertContent>{text.signupOff}</AlertContent>
+          </Alert>
+        )}
+        {methodsLoading && mode !== "update" && (
+          <div className="min-h-128">
+            <SkeletonRows rows={6} label={text.loading} />
+          </div>
+        )}
+        {captchaSiteKey && (confirmationSent || needsAuthCaptcha(mode, otpSent)) && (
+          <AuthCaptcha
+            key={captchaGeneration}
+            siteKey={captchaSiteKey}
+            onToken={receiveCaptcha}
+            onRetry={resetCaptcha}
+          />
+        )}
+        {confirmationSent && (
+          <Button type="button" loading={busy} disabled={captchaBlocked} onClick={resend}>
+            {text.resend}
+          </Button>
+        )}
+        {entering && quickest && providerButton(quickest, true)}
+        {showForm && (
+          <form onSubmit={submit} className="grid gap-4" aria-busy={busy}>
+            {mode === "up" && (
+              <Field label={text.name}>
+                <Input
+                  required
+                  minLength={2}
+                  maxLength={60}
+                  autoComplete="nickname"
+                  value={name}
+                  onChange={(event) => setName(event.target.value)}
                 />
-              </Suspense>
+              </Field>
             )}
-          {mode === "update" && notice ? (
-            <Button asChild className="mt-4 w-full">
-              <a href={destination}>Continuar minha carreira</a>
+            {mode !== "update" && (
+              <div className="grid gap-1">
+                <label htmlFor="auth-email" className="text-sm font-medium">
+                  {text.email}
+                </label>
+                <Input
+                  id="auth-email"
+                  type="email"
+                  required
+                  autoComplete="email"
+                  maxLength={254}
+                  value={email}
+                  disabled={busy || (mode === "magic" && otpSent)}
+                  onChange={(event) => setEmail(event.target.value)}
+                  {...described}
+                />
+              </div>
+            )}
+            {mode === "magic" && otpSent && (
+              <Field label={text.code}>
+                <Input
+                  type="text"
+                  required
+                  minLength={6}
+                  maxLength={64}
+                  autoComplete="one-time-code"
+                  value={emailOtp}
+                  onChange={(event) => setEmailOtp(event.target.value)}
+                  {...described}
+                />
+              </Field>
+            )}
+            {mode !== "reset" && mode !== "magic" && (
+              <Field
+                label={mode === "update" ? text.newPassword : text.password}
+                {...(creating ? { hint: text.passwordHint } : {})}
+              >
+                <PasswordInput
+                  visible={showPassword}
+                  toggleLabel={text.showPassword}
+                  onToggle={() => setShowPassword((value) => !value)}
+                  minLength={mode === "in" ? 1 : 8}
+                  autoComplete={mode === "in" ? "current-password" : "new-password"}
+                  value={password}
+                  onChange={(event) => setPassword(event.target.value)}
+                  {...described}
+                />
+              </Field>
+            )}
+            {creating && (
+              <Field label={text.confirmPassword}>
+                <Input
+                  type={showPassword ? "text" : "password"}
+                  required
+                  minLength={8}
+                  maxLength={128}
+                  autoComplete="new-password"
+                  value={confirmPassword}
+                  onChange={(event) => setConfirmPassword(event.target.value)}
+                />
+              </Field>
+            )}
+            <Button
+              type="submit"
+              loading={busy}
+              disabled={
+                (mode === "update" && !recoveryReady) ||
+                (needsAuthCaptcha(mode, otpSent) && captchaBlocked)
+              }
+            >
+              {mode === "magic" && otpSent ? text.submit_code : text[`submit_${mode}`]}
             </Button>
-          ) : (
-            (mode !== "in" || (methods?.email && methods.signup)) && (
+            {mode === "in" && (
               <Button
                 type="button"
                 variant="ghost"
                 disabled={busy}
-                className="mt-3 min-h-11 w-full text-sm"
-                onClick={() => switchMode(mode === "in" ? "up" : "in")}
+                onClick={() => switchMode("reset")}
               >
-                {mode === "in" ? "Não tem conta? Cadastre-se" : "Voltar para entrar"}
+                {text.forgot}
               </Button>
-            )
+            )}
+            {mode === "magic" && otpSent && (
+              <Button
+                type="button"
+                variant="ghost"
+                disabled={busy}
+                onClick={() => switchMode("magic")}
+              >
+                {text.codeAgain}
+              </Button>
+            )}
+          </form>
+        )}
+        {entering &&
+          !confirmationSent &&
+          methods &&
+          (otherProviders.length > 0 || methods.passkeys || (mode === "in" && methods.email)) && (
+            <section aria-labelledby="auth-other-ways" className="grid grid-cols-2 gap-2">
+              <h2
+                id="auth-other-ways"
+                className={
+                  showForm ? "col-span-2 text-sm font-medium text-muted-foreground" : "sr-only"
+                }
+              >
+                {text.otherWays}
+              </h2>
+              {otherProviders.map((provider, index) =>
+                !quickest && index === 0
+                  ? providerButton(provider, true, "col-span-2")
+                  : providerButton(provider, false),
+              )}
+              {methods.passkeys && (
+                <>
+                  <Button
+                    type="button"
+                    variant={providers.length ? "outline" : mainWay}
+                    className="col-span-2"
+                    disabled={busy || !passkeysSupported || captchaBlocked}
+                    aria-describedby="auth-passkey-hint"
+                    onClick={signInWithPasskey}
+                  >
+                    <Fingerprint aria-hidden="true" /> {text.passkey}
+                  </Button>
+                  <p id="auth-passkey-hint" className="col-span-2 text-sm text-muted-foreground">
+                    {passkeysSupported ? text.passkeyHint : text.passkeyUnsupported}
+                  </p>
+                </>
+              )}
+              {mode === "in" && methods.email && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="col-span-2 whitespace-normal"
+                  disabled={busy}
+                  onClick={() => switchMode("magic")}
+                >
+                  <Mail aria-hidden="true" /> {text.magicLink}
+                </Button>
+              )}
+            </section>
           )}
-          <p className="mt-4 text-center text-xs text-muted-foreground">
-            Ao criar uma conta, você concorda com os{" "}
-            <Link to="/termos" className="underline">
-              Termos de uso
-            </Link>{" "}
-            e a{" "}
-            <Link to="/privacidade" className="underline">
-              Política de privacidade
+        {mode === "in" && methods?.phone && import.meta.env.VITE_PHONE_AUTH_ENABLED === "true" && (
+          <Suspense fallback={null}>
+            <PhoneAuthPanel
+              captchaOptions={takeCaptcha}
+              captchaBlocked={captchaBlocked}
+              onSignedIn={async () => {
+                window.__lovableEvents?.track?.("project.account_signed_in", {
+                  method: "phone",
+                  entry_route: entryRoute,
+                });
+                await continueSession();
+              }}
+            />
+          </Suspense>
+        )}
+        {passwordSaved ? (
+          <a href={destination} className={buttonVariants()}>
+            {text.continueCareer}
+          </a>
+        ) : (
+          (mode !== "in" || (methods?.email && methods.signup)) && (
+            <Button
+              type="button"
+              variant="ghost"
+              disabled={busy}
+              onClick={() => switchMode(mode === "in" ? "up" : "in")}
+            >
+              {mode === "in" ? text.noAccount : text.backToSignIn}
+            </Button>
+          )
+        )}
+        <footer className="border-t border-border pt-4 text-sm text-muted-foreground">
+          <p>{text.legal}</p>
+          <div className="flex flex-wrap gap-x-4">
+            <Link to="/termos" className={LINK}>
+              {text.terms}
             </Link>
-            .
-          </p>
-          <p className="mt-3 text-center text-xs text-muted-foreground">
-            Você também pode{" "}
-            <Link to="/new" className="text-primary underline">
-              começar uma carreira como convidado
+            <Link to="/privacidade" className={LINK}>
+              {text.privacy}
             </Link>
-            .
-          </p>
-        </section>
-      </div>
-    </main>
+            <Link to="/new" className={LINK}>
+              {copy.playAsGuest}
+            </Link>
+          </div>
+        </footer>
+      </section>
+      <aside className="hidden content-start justify-items-start gap-4 border-s border-border ps-16 lg:grid">
+        <h2 className="font-display text-2xl">{text.asideTitle}</h2>
+        <ul className="grid gap-3 text-muted-foreground">
+          <li>{text.asideSave}</li>
+          <li>{text.asideStore}</li>
+          <li>{text.asideDevice}</li>
+          <li>{text.asideGuest}</li>
+        </ul>
+        <DiscordLink className={buttonVariants({ variant: "outline" })}>
+          {text.community}
+        </DiscordLink>
+      </aside>
+    </Stage>
+  );
+}
+
+/** Password with the eye button inside; one name plus the pressed state says it all. */
+function PasswordInput({
+  visible,
+  toggleLabel,
+  onToggle,
+  ...props
+}: { visible: boolean; toggleLabel: string; onToggle: () => void } & ComponentProps<"input">) {
+  return (
+    <div className="relative">
+      <Input
+        type={visible ? "text" : "password"}
+        required
+        maxLength={128}
+        className="pe-12"
+        {...props}
+      />
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon"
+        aria-label={toggleLabel}
+        aria-pressed={visible}
+        onClick={onToggle}
+        className="absolute inset-y-0 end-0 text-muted-foreground"
+      >
+        {visible ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}
+      </Button>
+    </div>
   );
 }

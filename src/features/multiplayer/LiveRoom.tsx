@@ -1,8 +1,13 @@
+import { Link } from "@tanstack/react-router";
 import { MessageSquare, WifiOff } from "lucide-react";
-import { RoomChat } from "./RoomChat";
 import { useEffect, useMemo, useRef, useState } from "react";
+
+import { RoomChat } from "./RoomChat";
 import { Crest } from "@/components/game/Crest";
 import { Stadium3D, type CameraMode, type Quality } from "@/components/game/Stadium3D";
+import { Alert, AlertContent } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button-variants";
 import { CLUBS } from "@/game/data/leagues";
 import { detectQuality } from "@/game/device";
 import { WorkerMatchView } from "@/game/live-match";
@@ -16,8 +21,10 @@ import {
 import { MATCH_SETTLEMENT_LEASE_MS } from "@/lib/multiplayer-settlement";
 import type { MultiplayerRoomRecord as Room } from "@/lib/multiplayer.functions";
 import { reportSilent } from "@/lib/silent-errors";
-import { useT } from "@/i18n/provider";
+import { featureMessageLanguage, fillMessage } from "@/i18n/feature-messages";
 import { multiplayerLiveMessages } from "@/i18n/multiplayer-live-messages";
+import { multiplayerRoomMessages } from "@/i18n/multiplayer-room-messages";
+import { useT } from "@/i18n/provider";
 
 /**
  * Each browser renders a deterministic presentation seeded by the room ID.
@@ -28,12 +35,16 @@ export function LiveRoom({
   userId,
   isHost,
   online,
+  leaving,
+  leaveError,
   onExit,
 }: {
   room: Room;
   userId: string;
   isHost: boolean;
   online: boolean;
+  leaving: boolean;
+  leaveError: "leaveSettling" | "leaveFailed" | null;
   onExit: () => void;
 }) {
   const { lang } = useT();
@@ -49,6 +60,7 @@ export function LiveRoom({
   const sim = useMemo(() => new WorkerMatchView(setups.home, setups.away), [setups]);
   const [quality, setQuality] = useState<Quality>(() => detectQuality() as Quality);
   const [showChat, setShowChat] = useState(false);
+  const [asking, setAsking] = useState(false);
   const [authorityStatus, setAuthorityStatus] = useState<AuthorityConnectionStatus>("disconnected");
   const socketClientRef = useRef<AuthoritativeMatchSocketClient | null>(null);
   const [pendingForfeit, setPendingForfeit] = useState<number | null>(null);
@@ -260,23 +272,28 @@ export function LiveRoom({
 
   const home = CLUBS[room.host_club]!;
   const away = CLUBS[room.guest_club!]!;
+  const authoritative = room.settlement_authority === "websocket";
+  // Only a result the server already sent can be left without losing anything.
+  const settled = authoritative && snap.finished;
 
   return (
-    <main className="relative h-[100dvh] w-full overflow-hidden bg-background">
+    <main
+      lang={featureMessageLanguage(lang)}
+      dir="ltr"
+      className="relative h-dvh w-full overflow-hidden bg-background"
+    >
       <Stadium3D sim={sim} mode={camera} quality={quality} showStartupOverlay />
-      <h1 className="sr-only">
-        {copy.title} {home.name} {copy.versus} {away.name}
-      </h1>
+      <h1 className="sr-only">{fillMessage(copy.title, { home: home.name, away: away.name })}</h1>
       <div className="pointer-events-none absolute inset-x-0 top-3 z-10 flex justify-center px-3">
-        <div className="flex w-full max-w-md items-center gap-2 rounded-2xl border border-white/12 bg-black/70 px-3 py-2 backdrop-blur-xl">
+        <div className="flex w-full max-w-md items-center gap-2 rounded-lg border border-border bg-card px-3 py-2">
           <Crest club={home} size={26} detail="simple" />
-          <span className="font-display text-base text-white">{home.short}</span>
-          <span className="mx-auto font-display text-2xl tabular-nums text-white">
-            {snap.hg} <span className="text-white/35">:</span> {snap.ag}
+          <span>{home.short}</span>
+          <span className="mx-auto text-2xl tabular-nums">
+            {snap.hg} : {snap.ag}
           </span>
-          <span className="font-display text-base text-white">{away.short}</span>
+          <span>{away.short}</span>
           <Crest club={away} size={26} detail="simple" />
-          <span className="ml-1 rounded-md bg-primary px-2 py-0.5 font-display text-xs tabular-nums text-primary-foreground">
+          <span className="rounded-sm bg-primary px-2 text-sm tabular-nums text-primary-foreground">
             {snap.minute}'
           </span>
         </div>
@@ -285,88 +302,132 @@ export function LiveRoom({
         <div
           role="status"
           aria-live="assertive"
-          className="absolute inset-0 z-30 grid place-items-center bg-background/85 px-5 text-center backdrop-blur-sm"
+          className="absolute inset-0 z-30 grid place-items-center bg-background/90 px-4 text-center"
         >
-          <div className="max-w-sm rounded-2xl border border-amber-400/30 bg-black/70 p-6 shadow-2xl">
-            <WifiOff className="mx-auto mb-3 text-amber-300" size={28} aria-hidden="true" />
-            <h2 className="font-display text-lg uppercase tracking-wide text-white">
-              {connection.notice.title}
-            </h2>
-            <p className="mt-2 text-sm leading-6 text-white/70">{connection.notice.detail}</p>
+          <div className="max-w-sm rounded-xl border border-border bg-card p-6">
+            <WifiOff className="mx-auto mb-3 text-warning" size={28} aria-hidden="true" />
+            <h2 className="font-display text-lg">{copy.offline}</h2>
+            <p className="mt-2 text-muted-foreground">{copy.offlineHint}</p>
           </div>
         </div>
       ) : null}
-      {showChat ? (
-        <aside
-          aria-label={copy.chatLabel}
-          className="absolute bottom-20 right-3 z-30 w-[min(24rem,calc(100vw-1.5rem))] max-h-[50dvh] overflow-y-auto rounded-xl border border-white/20 bg-black/85 p-2 text-white backdrop-blur-xl"
+      <div className="pointer-events-none absolute inset-x-3 bottom-3 z-20 grid justify-items-center gap-2 *:pointer-events-auto">
+        {showChat ? (
+          <aside
+            aria-label={copy.chatLabel}
+            className="max-h-[50dvh] w-full max-w-sm overflow-y-auto rounded-xl border border-border bg-card p-3 sm:justify-self-end"
+          >
+            <RoomChat roomId={room.id} userId={userId} />
+          </aside>
+        ) : null}
+        {leaveError ? (
+          <Alert variant="destructive" className="max-w-md">
+            <AlertContent>{multiplayerRoomMessages(lang)[leaveError]}</AlertContent>
+          </Alert>
+        ) : null}
+        {asking && !settled ? (
+          <div
+            role="group"
+            aria-label={copy.leave}
+            className="w-full max-w-md rounded-xl border border-border bg-card p-4"
+          >
+            <p role="status">
+              {authoritative
+                ? copy.leaveForfeits
+                : snap.finished
+                  ? copy.leaveUnconfirmed
+                  : copy.leaveCloses}
+            </p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <Button
+                type="button"
+                variant="destructive"
+                disabled={!online || (authoritative && authorityStatus !== "connected")}
+                onClick={() => {
+                  setAsking(false);
+                  exitLiveRoom();
+                }}
+              >
+                {copy.leaveYes}
+              </Button>
+              <Button type="button" variant="outline" onClick={() => setAsking(false)}>
+                {copy.stay}
+              </Button>
+            </div>
+          </div>
+        ) : null}
+        <p
+          role="status"
+          aria-live="polite"
+          className="max-w-md rounded-lg border border-border bg-card px-3 py-2 text-center text-sm text-muted-foreground"
         >
-          <RoomChat roomId={room.id} userId={userId} />
-        </aside>
-      ) : null}
-      <p
-        role="status"
-        aria-live="polite"
-        className="pointer-events-none absolute inset-x-3 bottom-20 z-10 max-w-xs rounded-md bg-black/65 px-2 py-1 text-xs text-white/70"
-      >
-        {room.settlement_authority === "websocket"
-          ? authorityStatus === "connected"
-            ? copy.authorityConnected
-            : authorityStatus === "unavailable"
-              ? copy.authorityUnavailable
-              : copy.authorityConnecting
-          : copy.previewNotice}
-      </p>
-      <div className="absolute bottom-3 left-1/2 z-20 flex -translate-x-1/2 gap-2 rounded-full border border-white/12 bg-black/70 p-1.5 backdrop-blur-xl">
-        <button
-          onClick={() =>
-            setCamera((c) =>
-              c === "broadcast" ? "tactical" : c === "tactical" ? "fan" : "broadcast",
-            )
-          }
-          className="rounded-full px-4 py-1.5 font-display text-xs uppercase tracking-wide text-white/80"
-        >
-          {copy.camera}
-        </button>
-        <button
-          type="button"
-          aria-pressed={showChat}
-          onClick={() => setShowChat((current) => !current)}
-          className="flex items-center gap-1 rounded-full px-3 py-1.5 font-display text-xs uppercase tracking-wide text-white/80"
-        >
-          <MessageSquare size={13} aria-hidden="true" />
-          {copy.chat}
-        </button>
-        <button
-          type="button"
-          aria-label={`${copy.qualityLabel}: ${quality}`}
-          onClick={() =>
-            setQuality((current) =>
-              current === "alta" ? "media" : current === "media" ? "baixa" : "alta",
-            )
-          }
-          className="rounded-full px-3 py-1.5 font-display text-xs uppercase tracking-wide text-white/80"
-        >
-          {quality}
-        </button>
-        <button
-          onClick={exitLiveRoom}
-          disabled={
-            !online ||
-            (room.settlement_authority === "websocket" &&
-              !snap.finished &&
-              (authorityStatus !== "connected" || pendingForfeit !== null))
-          }
-          className="rounded-full bg-white/15 px-4 py-1.5 font-display text-xs uppercase tracking-wide text-white disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          {!online
-            ? copy.reconnecting
-            : pendingForfeit !== null
-              ? copy.authorityForfeitPending
-              : snap.finished
-                ? copy.finish
-                : copy.leave}
-        </button>
+          {authoritative
+            ? authorityStatus === "connected"
+              ? copy.authorityConnected
+              : authorityStatus === "unavailable"
+                ? copy.authorityUnavailable
+                : copy.authorityConnecting
+            : copy.previewNotice}
+        </p>
+        {authoritative && authorityStatus === "unavailable" ? (
+          <Link to="/dashboard" className={buttonVariants({ variant: "outline" })}>
+            {copy.backToDashboard}
+          </Link>
+        ) : null}
+        <div className="flex flex-wrap justify-center gap-1 rounded-xl border border-border bg-card p-1">
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={() =>
+              setCamera((c) =>
+                c === "broadcast" ? "tactical" : c === "tactical" ? "fan" : "broadcast",
+              )
+            }
+          >
+            {copy.camera}
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            aria-pressed={showChat}
+            onClick={() => setShowChat((current) => !current)}
+          >
+            <MessageSquare aria-hidden="true" />
+            {copy.chat}
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            aria-label={fillMessage(copy.quality, { level: copy[`quality_${quality}`] })}
+            onClick={() =>
+              setQuality((current) =>
+                current === "alta" ? "media" : current === "media" ? "baixa" : "alta",
+              )
+            }
+          >
+            {copy[`quality_${quality}`]}
+          </Button>
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            aria-expanded={settled ? undefined : asking}
+            loading={leaving || pendingForfeit !== null}
+            disabled={!online || (authoritative && !settled && authorityStatus !== "connected")}
+            onClick={() => (settled ? onExit() : setAsking(true))}
+          >
+            {!online
+              ? copy.reconnecting
+              : pendingForfeit !== null
+                ? copy.authorityForfeitPending
+                : snap.finished
+                  ? copy.finish
+                  : copy.leave}
+          </Button>
+        </div>
       </div>
     </main>
   );

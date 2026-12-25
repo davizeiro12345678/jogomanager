@@ -26,16 +26,15 @@ describe("career hub summaries", () => {
 
     expect(summary).toMatchObject({
       managerName: "Marina Souza",
-      clubName: "Clube não identificado",
+      club: null,
       season: 4,
       round: 12,
       active: false,
-      status: "Disponível para um novo clube",
     });
   });
 
   it("keeps an empty athlete slot empty and preserves the saved athlete context", () => {
-    expect(summarizeAthleteCareer(null, 2)).toBeNull();
+    expect(summarizeAthleteCareer(null)).toBeNull();
 
     const athlete = {
       nickname: "Rafa",
@@ -49,11 +48,10 @@ describe("career hub summaries", () => {
       attrs: { passe: 72, finalizacao: 66, visao: 75 },
     } as unknown as PlayerCareerState;
 
-    expect(summarizeAthleteCareer(athlete, 1)).toMatchObject({
-      slot: 1,
+    expect(summarizeAthleteCareer(athlete)).toMatchObject({
       athleteName: "Rafa",
-      clubName: "Clube não identificado",
-      position: "Meia",
+      club: null,
+      position: "MEI",
       age: 20,
       season: 2,
       week: 7,
@@ -75,11 +73,11 @@ describe("career hub summaries", () => {
     expect(nextAthleteDecision(career).tab).toBe("semana");
     expect(career).toEqual(previous);
     career.energy = 22;
-    expect(nextAthleteDecision(career).title).toBe("Recuperar a energia");
+    expect(nextAthleteDecision(career)).toEqual({ kind: "energy", tab: "semana", n: 22 });
     career.offers = [{ id: "x", clubId: "clube", salary: 1000, years: 2, loan: false }];
     expect(nextAthleteDecision(career).tab).toBe("contrato");
     career.injury = { label: "Distensão", weeksLeft: 2 };
-    expect(nextAthleteDecision(career).title).toBe("Priorizar recuperação");
+    expect(nextAthleteDecision(career)).toEqual({ kind: "injury", tab: "semana", n: 2 });
     career.retired = true;
     expect(nextAthleteDecision(career).tab).toBe("historico");
   });

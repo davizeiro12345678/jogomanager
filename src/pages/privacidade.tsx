@@ -1,5 +1,4 @@
-import { Link } from "@tanstack/react-router";
-
+import { ArticleHome } from "@/components/article-parts";
 import { ConsentCenter, TrustBadges } from "@/components/privacy/ConsentCenter";
 
 import { PublicLinks } from "@/components/PublicLinks";
@@ -52,43 +51,29 @@ export function PrivacidadePage() {
   const { lang } = useT();
   const copy = creatorMessages(lang);
   return (
-    <main className="pitch-bg min-h-dvh px-4 py-10">
-      <div className="mx-auto max-w-3xl">
-        <Link to="/" className="text-xs uppercase tracking-widest text-primary">
-          ← Início
-        </Link>
-        <h1 className="mt-3 font-display text-3xl uppercase tracking-wide sm:text-4xl">
-          Política de privacidade
-        </h1>
-        <p className="mt-3 text-muted-foreground">
+    <main className="article-page">
+      <article className="article">
+        <ArticleHome />
+        <h1>Política de privacidade</h1>
+        <p className="article-intro">
           Esta página explica, em linguagem simples, o que o Pro Football Manager 3D faz com os seus
-          dados. Atualizada em <time dateTime="2026-11-08">{copy.updatedDate}</time>.
+          dados.
         </p>
-
-        <div className="mt-6">
-          <TrustBadges />
-          <p className="mt-3 text-xs text-muted-foreground">
-            Os dados completos do cartão são processados pela Stripe e não são armazenados pelo
-            JogoManager.
-          </p>
-        </div>
-
-        <div className="mt-8">
-          <ConsentCenter />
-        </div>
-
-        <div className="mt-8 space-y-6">
-          {BLOCKS.map((b) => (
-            <section key={b.title} className="surface-card rounded-xl border border-border/60 p-5">
-              <h2 className="font-display text-lg uppercase tracking-wide">{b.title}</h2>
-              <p className="mt-2 text-sm text-muted-foreground">{b.body}</p>
-            </section>
-          ))}
-        </div>
-
-        <PublicLinks exclude={PATH} />
-        <SiteFooter path={PATH} />
-      </div>
+        <p className="article-note">
+          Atualizada em <time dateTime="2026-11-08">{copy.updatedDate}</time>. Os dados completos do
+          cartão são processados pela Stripe e não são armazenados pelo JogoManager.
+        </p>
+        <TrustBadges />
+        <ConsentCenter />
+        {BLOCKS.map((b) => (
+          <section key={b.title}>
+            <h2>{b.title}</h2>
+            <p>{b.body}</p>
+          </section>
+        ))}
+      </article>
+      <PublicLinks exclude={PATH} />
+      <SiteFooter path={PATH} />
     </main>
   );
 }
