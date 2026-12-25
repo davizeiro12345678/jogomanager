@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { Frustum, Matrix4, PerspectiveCamera } from "three";
 import { describe, expect, it } from "vitest";
-import { bowlCrowdMaterial, createBowlCrowdUniforms } from "./bowl-crowd-material";
+import { bowlCrowdMaterial, createBowlCrowdUniforms, printCrowdKit } from "./bowl-crowd-material";
 import { bowlAttendance } from "./bowl-attendance";
 import { BowlNearSeats } from "./bowl-near-seats";
 import { bowlSupporterGeometry, CHAIR_REGION } from "./bowl-supporter-geometry";
@@ -136,6 +136,29 @@ describe("seated crowd", () => {
     for (const use of ["crowdCheer", "crowdArticulate(", "crowdLift()"])
       expect(main.indexOf(use), use).toBeGreaterThan(feel);
     material.dispose();
+  });
+
+  it("prints this season's shirt on part of the crowd only", () => {
+    let printed = 0;
+    let people = 0;
+    for (const { chairs, skins, count } of attendance(1))
+      for (let seat = 0; seat < count; seat++) {
+        if (skins[seat * 3]! < 0) continue;
+        people++;
+        if (chairs[seat * 3]! < 0) printed++;
+      }
+    expect(printed / people).toBeGreaterThan(0.2);
+    expect(printed / people).toBeLessThan(0.6);
+    const kit = { base: "#c8102e", detail: "#ffffff", shorts: "#fff", socks: "#fff" };
+    const target = new THREE.Vector4();
+    printCrowdKit(target, { ...kit, pattern: "hoops" }, kit.base);
+    expect(target.w).toBe(2);
+    // A weave nobody can see from the pitch leaves the shirt plain.
+    printCrowdKit(target, { ...kit, pattern: "argyle" }, kit.base);
+    expect(target.w).toBe(0);
+    // A red band on white, on a crowd dressed in red: the white is what shows.
+    printCrowdKit(target, { ...kit, base: "#ffffff", detail: kit.base, pattern: "band" }, kit.base);
+    expect(target.y).toBeGreaterThan(0.7);
   });
 
   it("puts flags above the balcony, not inside it", () => {

@@ -1,19 +1,26 @@
 import { useRuntimeSceneBudget } from "@/components/game/runtime-budget-context";
 import { useVisual } from "@/game/visual-settings";
 import { bowlAttendance, type BowlBlock } from "@/game/bowl-attendance";
-import { bowlCrowdMaterial, createBowlCrowdUniforms } from "@/game/bowl-crowd-material";
+import {
+  bowlCrowdMaterial,
+  createBowlCrowdUniforms,
+  printCrowdKit,
+} from "@/game/bowl-crowd-material";
 import { BowlNearSeats, NEAR_SEATS_TURN, blockInView } from "@/game/bowl-near-seats";
 import { bowlSupporterGeometry } from "@/game/bowl-supporter-geometry";
 import type { SupporterMatchday } from "@/game/career-world-types";
 import { censusRef } from "@/game/scene-census";
-import { bowlTerraceGeometry } from "@/game/stadium-bowl-geometry";
+import { kitFor } from "@/game/kits";
+import type { TeamSetup } from "@/game/sim-contracts";
+import { bowlRibbonGeometry, bowlTerraceGeometry } from "@/game/stadium-bowl-geometry";
 import { bowlLayout, bowlSeats } from "@/game/stadium-bowl-layout";
 import { aimStandLight, standSurface } from "@/game/stadium-stand-light";
 import type { TimeOfDay, Weather } from "@/game/matchday";
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
-import { feedCrowd } from "./crowd-reaction-context";
+import { crowdSceneState, feedCrowd } from "./crowd-reaction-context";
+import { ribbonTexture } from "./textures/tifo";
 
 /** Metres the lens may travel before the close seats are chosen again. */
 const REPACK_DISTANCE = 1.5;
@@ -86,6 +93,8 @@ export function BowlStands({
   homeColor,
   awayColor,
   accent,
+  home,
+  away,
   steel,
   occupancy,
   pulse,
@@ -100,6 +109,8 @@ export function BowlStands({
   homeColor: string;
   awayColor: string;
   accent: string;
+  home: TeamSetup;
+  away: TeamSetup;
   steel: string;
   occupancy: number;
   pulse: React.MutableRefObject<number>;
@@ -147,6 +158,27 @@ export function BowlStands({
   }, []);
   // The surface takes its program from the hook: set before its first frame.
   const surface = useMemo(() => standSurface(concrete, shared.uniforms, true), [concrete, shared]);
+  useMemo(() => {
+    const { crowdKitHome, crowdKitAway } = shared.uniforms;
+    for (const [target, { clubId, primary, secondary }] of [
+      [crowdKitHome.value, home],
+      [crowdKitAway.value, away],
+    ] as const)
+      printCrowdKit(target, kitFor(clubId, primary, secondary), primary);
+  }, [shared, home, away]);
+  const ribbon = useMemo(() => {
+    const geometry = bowlRibbonGeometry(layout);
+    const map = geometry && ribbonTexture(home.name, home.primary, home.secondary);
+    return map ? { geometry, map, material: new THREE.MeshBasicMaterial({ map }) } : null;
+  }, [layout, home.name, home.primary, home.secondary]);
+  useEffect(
+    () => () => {
+      ribbon?.geometry?.dispose();
+      ribbon?.map.dispose();
+      ribbon?.material.dispose();
+    },
+    [ribbon],
+  );
   useMemo(
     () => aimStandLight(shared.uniforms, rings, covered, time, weather, wet),
     [shared, rings, covered, time, weather, wet],
@@ -277,15 +309,22 @@ export function BowlStands({
     stands.add(...farMeshes, close.mesh);
     return () => void stands.clear();
   }, [stands, farMeshes, close]);
-  useFrame(({ clock, scene }, dt) =>
-    feedCrowd(shared.uniforms, scene, clock.elapsedTime, dt, pulse.current, supporters),
-  );
+  useFrame(({ clock, scene }, dt) => {
+    feedCrowd(shared.uniforms, scene, clock.elapsedTime, dt, pulse.current, supporters);
+    if (!ribbon) return;
+    // Screens turn down at night and up for a goal; the text strolls by.
+    const still = crowdSceneState(scene)?.still;
+    const glow = still ? 1 : 1 + pulse.current * 0.5;
+    ribbon.material.color.setScalar((time === "noite" ? 0.7 : 1.2) * glow);
+    ribbon.map.offset.x = still ? 0 : (clock.elapsedTime * 0.02) % 1;
+  });
 
   return (
     <group>
       <group ref={censusRef("static")} dispose={null}>
         <mesh geometry={terrace.concrete} material={surface} receiveShadow />
         <mesh geometry={terrace.paint} material={shared.paint} />
+        {ribbon?.geometry ? <mesh geometry={ribbon.geometry} material={ribbon.material} /> : null}
       </group>
       <group ref={censusRef("crowd")} dispose={null}>
         <primitive object={stands} />

@@ -33,12 +33,12 @@ uniform float crowdTime, crowdPulse, crowdAgitation;
 // Angle and strength of the ola, share of motion allowed, 1 when visitors cheer.
 uniform vec4 crowdOla;
 attribute vec2 crowdLimb;
-float crowdCheer, crowdCrest;
+float crowdCheer, crowdCrest, crowdVisitor;
 /** What this seat feels now: only the side that attacks or scores gets up. */
 void crowdFeel() {
   vec3 seat = instanceMatrix[3].xyz;
-  float visitor = step(seat.x, ${AWAY_SECTOR.x.toFixed(1)}) * step(seat.z, ${AWAY_SECTOR.z.toFixed(1)});
-  crowdCheer = crowdPulse * mix(1.0 - visitor, visitor, crowdOla.w);
+  crowdVisitor = step(seat.x, ${AWAY_SECTOR.x.toFixed(1)}) * step(seat.z, ${AWAY_SECTOR.z.toFixed(1)});
+  crowdCheer = crowdPulse * mix(1.0 - crowdVisitor, crowdVisitor, crowdOla.w);
   float turn = abs(mod(atan(seat.z, seat.x) - crowdOla.x + 9.42477796, 6.2831853) - 3.14159265);
   crowdCrest = crowdOla.y * exp(-turn * turn * 20.0);
 }
@@ -68,6 +68,11 @@ vec3 crowdArticulate(vec3 v, bool normalOnly) {
   float shoulderX = -clap * (0.38 + energy * 0.84);
   float elbowX = -clap * (0.44 + energy * (0.58 + beat * 0.56));
   float elbowZ = -side * energy * mix(0.28, 0.28 + beat * 0.22, clap);
+  // The quiet ones watch with folded arms until something happens.
+  float folded = step(0.68, crowdStyle.y) * step(crowdStyle.y, 0.86) * (1.0 - smoothstep(0.15, 0.4, energy));
+  shoulderX -= folded * 0.22;
+  elbowX -= folded * 1.45;
+  elbowZ -= side * folded * 1.1;
   vec3 shoulder = vec3(side * 0.21, 0.25, 0.0);
   vec3 elbow = vec3(side * 0.245, 0.025, 0.0);
   if (crowdLimb.y > 1.5) {

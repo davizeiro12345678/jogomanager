@@ -7,7 +7,7 @@ import { useRuntimeSceneBudget } from "@/components/game/runtime-budget-context"
 import type { SupporterMatchday } from "@/game/career-world-types";
 import { censusRef } from "@/game/scene-census";
 import { stadiumMaterials, type StadiumFamilySpec } from "@/game/stadium-family";
-import type { SimView } from "@/game/sim-contracts";
+import type { SimView, TeamSetup } from "@/game/sim-contracts";
 import { FIELD_X, FIELD_Z } from "@/game/sim-rules";
 import type { TimeOfDay, Weather } from "@/game/matchday";
 import { stadiumBackgroundMaterial } from "@/game/stadium-background-material";
@@ -403,7 +403,12 @@ type StandProps = {
   wet?: number | undefined;
 };
 
-function ModelledStands({ accent, ...props }: StandProps & { accent: string }) {
+function ModelledStands({
+  accent,
+  home,
+  away,
+  ...props
+}: StandProps & { accent: string; home: TeamSetup; away: TeamSetup }) {
   const { family, night } = props;
   const concrete = useBackgroundConcrete(
     night ? family.concreteNight : family.concreteDay,
@@ -419,6 +424,8 @@ function ModelledStands({ accent, ...props }: StandProps & { accent: string }) {
       homeColor={props.homeColor}
       awayColor={props.awayColor}
       accent={accent}
+      home={home}
+      away={away}
       steel={family.steelColor}
       occupancy={props.occupancy}
       pulse={props.goalPulse}
@@ -504,7 +511,7 @@ function BoxedStands({
     const positions: THREE.Vector3[] = [];
     const colors: THREE.Color[] = [];
     const skins: THREE.Color[] = [];
-    const shirtOf = crowdWardrobe(homeColor, awayColor);
+    const { shirtOf } = crowdWardrobe(homeColor, awayColor);
     const skinColors = ["#e8b98f", "#d19b6d", "#a9713f", "#7a4b26", "#f2cfa8", "#5c3418"].map(
       (c) => new THREE.Color(c),
     );
@@ -645,7 +652,7 @@ export function Stands({
   return (
     <group>
       {modelled ? (
-        <ModelledStands {...shared} accent={accent} />
+        <ModelledStands {...shared} accent={accent} home={sim.home} away={sim.away} />
       ) : (
         <BoxedStands {...shared} webgl2={webgl2} />
       )}
@@ -660,7 +667,13 @@ export function Stands({
           stands={modelled ? "modelled" : "boxed"}
         />
       ) : null}
-      <Banners color={homeColor} alt={sim.home.secondary} rings={rings} modelled={modelled} />
+      <Banners
+        name={sim.home.name}
+        color={homeColor}
+        alt={sim.home.secondary}
+        rings={rings}
+        modelled={modelled}
+      />
       <CrowdFlags
         sim={sim}
         color={homeColor}

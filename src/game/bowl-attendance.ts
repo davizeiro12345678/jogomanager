@@ -13,7 +13,7 @@ export interface BowlBlock {
   skins: Float32Array;
   /** Two stable random numbers per seat: build and height. */
   styles: Float32Array;
-  /** Chair shell colour in rgb. */
+  /** Chair shell colour in rgb; a negative red marks a printed club shirt. */
   chairs: Float32Array;
   sphere: THREE.Sphere;
   /** Tight bounds for culling, a few rows and metres each: one sphere, or one
@@ -63,8 +63,10 @@ export function crowdWardrobe(homeColor: string, awayColor: string) {
     cloth(club, 0.45, 0.3),
   ];
   const clubs = [shirts(home), shirts(away)];
+  // The two freshest shades are this season's shirt, with the print of the kit.
+  const printed = new Set(clubs.flatMap((club) => club.slice(0, 2)));
   const everyday = EVERYDAY.map((color) => new THREE.Color(color));
-  return (seat: number, row: number, stand: number, along: number): THREE.Color => {
+  const shirtOf = (seat: number, row: number, stand: number, along: number): THREE.Color => {
     const own = crowdSeatVariation(seat, row, stand, 3);
     const pair = row >> 1;
     const width = stand % 2 ? 26 : 44;
@@ -80,6 +82,7 @@ export function crowdWardrobe(homeColor: string, awayColor: string) {
       ? clubs[visitor ? 1 : 0]![Math.floor(own.offset * 3.99)]!
       : everyday[Math.floor(own.offset * 7.99)]!;
   };
+  return { shirtOf, printed };
 }
 
 /**
@@ -93,7 +96,7 @@ export function bowlAttendance(
   share: number,
 ): BowlBlock[] {
   const home = new THREE.Color(homeColor);
-  const shirtOf = crowdWardrobe(homeColor, awayColor);
+  const { shirtOf, printed } = crowdWardrobe(homeColor, awayColor);
   const skins = SKIN.map((color) => new THREE.Color(color));
   const cards = [cloth(home, 0.1, 0.9), new THREE.Color("#c9c7bf"), cloth(home, 0.2, 0.5)];
   // Sun-worn plastic: darker and greyer than the shirts that fill it.
@@ -159,7 +162,8 @@ export function bowlAttendance(
     // A pale stripe of chairs every sixth sector breaks up empty stands.
     const pale = sector % 6 === 2 ? shellAlt : shell;
     const wear = 0.86 + second.shade * 0.2;
-    block.chairs.set([pale.r * wear, pale.g * wear, pale.b * wear], slot * 3);
+    const print = printed.has(shirt) ? -1 : 1;
+    block.chairs.set([(pale.r * wear + 1e-3) * print, pale.g * wear, pale.b * wear], slot * 3);
   }
   return blocks.filter((block) => {
     const whole = new THREE.Box3();

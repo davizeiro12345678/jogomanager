@@ -385,7 +385,7 @@ export function CrowdLod({
     const materials = [0, 1, 2].map((tier) => {
       const material = crowdLodMaterial(tier, card);
       if (webgl2) {
-        material.customProgramCacheKey = () => `crowd-lod-v12:${tier}`;
+        material.customProgramCacheKey = () => `crowd-lod-v13:${tier}`;
         material.onBeforeCompile = (shader) => {
           Object.assign(shader.uniforms, standLight, uniforms);
           shader.vertexShader = shader.vertexShader
