@@ -34,6 +34,7 @@ const EVERYDAY = [
 ];
 const SKIN = ["#e8b98f", "#d19b6d", "#a9713f", "#7a4b26", "#f2cfa8", "#5c3418"];
 const SECTORS = 14;
+const CARD_REACH = 0.24;
 
 /** Dyed cotton under a jacket or in a fold is never the pure colour of a logo. */
 function cloth(color: THREE.Color, dull: number, light: number) {
@@ -94,11 +95,14 @@ export function bowlAttendance(
   homeColor: string,
   awayColor: string,
   share: number,
+  /** Letters of the mosaic, the ink that reads on the club's colour and the rows they fill. */
+  letters?: { ink: string; rows: number; at: (along: number, row: number) => boolean } | null,
 ): BowlBlock[] {
   const home = new THREE.Color(homeColor);
   const { shirtOf, printed } = crowdWardrobe(homeColor, awayColor);
   const skins = SKIN.map((color) => new THREE.Color(color));
-  const cards = [cloth(home, 0.1, 0.9), new THREE.Color("#c9c7bf"), cloth(home, 0.2, 0.5)];
+  const card = cloth(home, 0.08, 0.92);
+  const inked = new THREE.Color(letters?.ink ?? "#ffffff").multiplyScalar(0.86);
   // Sun-worn plastic: darker and greyer than the shirts that fill it.
   const shell = home.clone().multiplyScalar(0.62).lerp(new THREE.Color("#59626b"), 0.34);
   const shellAlt = shell.clone().lerp(new THREE.Color("#c9ced2"), 0.6);
@@ -149,10 +153,9 @@ export function bowlAttendance(
     const along = seats.along[seat]!;
     const sector = Math.max(0, Math.min(SECTORS - 1, Math.floor(along * SECTORS)));
     let shirt = shirtOf(seat, row, stand, along);
-    // Card mosaic: chevrons held up by the lower tier behind the home goal.
-    const mosaic = stand === 1 && row < 9 && Math.abs(along - 0.5) < 0.24;
-    if (mosaic && variation.shirt > 0.06)
-      shirt = cards[Math.floor((row + Math.abs(along - 0.5) * 48) / 2.6) % 3]!;
+    // Card mosaic: the club's letters, held up by the lower tier behind the goal.
+    if (stand === 1 && row < (letters?.rows ?? 9) && Math.abs(along - 0.5) < CARD_REACH)
+      if (variation.shirt > 0.05) shirt = letters?.at(z, row) ? inked : card;
     const light = 0.76 + variation.shade * 0.34;
     block.shirts.set([shirt.r * light, shirt.g * light, shirt.b * light], slot * 3);
     const taken = bowlSeatTaken(seat, row, stand, share);

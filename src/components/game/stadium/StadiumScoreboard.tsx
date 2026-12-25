@@ -2,10 +2,18 @@ import type React from "react";
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { FIELD_Z } from "@/game/sim-rules";
-import type { SimView } from "@/game/sim-contracts";
+import type { SimView, TeamSetup } from "@/game/sim-contracts";
 import { LED_MESH_GLSL } from "@/game/stadium-led";
+import { crowdSceneState } from "./crowd-reaction-context";
 import { useReducedMotionRef } from "./crowd-reduced-motion";
+import { light } from "./textures/tifo";
+
+const PANEL = "#0a130f";
+/** A black club on a black panel shows its second colour instead. */
+const screenInk = ({ primary, secondary }: TeamSetup) =>
+  light(new THREE.Color(primary)) < 0.02 ? secondary : primary;
 
 export function Scoreboard({
   sim,
@@ -57,9 +65,23 @@ export function Scoreboard({
     return material;
   }, [board, goalFlash, night]);
   useEffect(() => () => panelMaterial.dispose(), [panelMaterial]);
+  // Above the front edge of the roof, on two masts that stand behind the stand.
+  const height = Math.max(22, 19 + rings * 1.45);
+  const cabinet = useMemo(() => {
+    const parts = [new THREE.BoxGeometry(30, 10, 1)];
+    for (const x of [-9, 9])
+      parts.push(new THREE.BoxGeometry(0.9, height - 4, 0.9).translate(x, -height / 2 - 2, -0.95));
+    const merged = mergeGeometries(parts);
+    parts.forEach((part) => part.dispose());
+    return merged;
+  }, [height]);
+  useEffect(() => () => cabinet.dispose(), [cabinet]);
   const tick = useRef(0);
+  const scored = useRef({ side: "home" as "home" | "away", home: 0, away: 0 });
+  const homeColor = useMemo(() => screenInk(sim.home), [sim.home]);
+  const awayColor = useMemo(() => screenInk(sim.away), [sim.away]);
   const reducedMotion = useReducedMotionRef();
-  useFrame(({ clock }) => {
+  useFrame(({ clock, scene }) => {
     // One slow breath a second: anything near three flashes is a health risk.
     const breath = reducedMotion.current ? 0 : Math.sin(clock.elapsedTime * Math.PI * 2);
     goalFlash.value = Math.max(0, goalPulse.current) * (0.5 + 0.5 * breath);
@@ -70,28 +92,33 @@ export function Scoreboard({
         ? Math.round((sim.stats.home.possessionTicks / possessionTotal) * 100)
         : 50;
     // Rasterize only celebration transitions; the oscillation is a GPU uniform.
-    const celebrating = goalPulse.current > 0.45;
-    const homeColor = sim.home.primary;
-    const awayColor = sim.away.primary;
+    const crowd = crowdSceneState(scene)?.reaction.current;
+    const celebrating =
+      goalPulse.current > 0.45 || (crowd?.mood === "erupt" && crowd.intensity > 0.3);
+    const last = scored.current;
+    const { home, away } = sim.stats;
+    // A replay winds the score back; only a goal names a scorer.
+    if (home.goals > last.home) last.side = "home";
+    else if (away.goals > last.away) last.side = "away";
+    last.home = home.goals;
+    last.away = away.goals;
     const key = `${sim.home.short}|${homeColor}|${sim.stats.home.goals}|${sim.stats.away.goals}|${sim.away.short}|${awayColor}|${sim.minute()}|${replay}|${homePossession}|${sim.stats.home.shots}|${sim.stats.away.shots}|${celebrating}`;
     if (board.last === key) return;
     board.last = key;
     const ctx = board.canvas.getContext("2d");
     if (!ctx) return;
     ctx.clearRect(0, 0, board.canvas.width, board.canvas.height);
-    const bg = ctx.createLinearGradient(0, 0, 0, board.canvas.height);
-    if (celebrating) {
-      bg.addColorStop(0, "#3d080d");
-      bg.addColorStop(1, "#220407");
-    } else if (replay) {
-      bg.addColorStop(0, "#5f151b");
-      bg.addColorStop(1, "#2f090d");
-    } else {
-      bg.addColorStop(0, "#0b1a14");
-      bg.addColorStop(1, "#050b08");
-    }
-    ctx.fillStyle = bg;
+    ctx.fillStyle = PANEL;
     ctx.fillRect(0, 0, board.canvas.width, board.canvas.height);
+    if (celebrating || replay) {
+      // The night belongs to whoever scored: a wash of that club's colour, thin
+      // enough on a light one for the white numbers to stand out.
+      const wash = last.side === "home" ? homeColor : awayColor;
+      ctx.fillStyle = wash;
+      ctx.globalAlpha = 0.5 - 0.42 * light(new THREE.Color(wash));
+      ctx.fillRect(0, 0, board.canvas.width, board.canvas.height);
+      ctx.globalAlpha = 1;
+    }
     // Club-colored LED bezel strips along left/right and top/bottom split
     ctx.fillStyle = homeColor;
     ctx.fillRect(0, 0, 512, 10);
@@ -159,9 +186,8 @@ export function Scoreboard({
   });
   useEffect(() => () => board?.texture.dispose(), [board]);
   return (
-    <group position={[0, Math.max(22, 15.6 + rings * 1.45), -(FIELD_Z + 26)]}>
-      <mesh>
-        <boxGeometry args={[30, 10, 1]} />
+    <group position={[0, height, -(FIELD_Z + 26)]}>
+      <mesh geometry={cabinet}>
         <meshStandardMaterial color="#0b0e12" roughness={0.55} metalness={0.25} />
       </mesh>
       {/* O placar DOM concentra os dados. O painel físico continua emissivo,

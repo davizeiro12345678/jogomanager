@@ -1,12 +1,7 @@
 import { describe, expect, it } from "vitest";
 import * as THREE from "three";
-import {
-  applyHandPose,
-  handPoseAt,
-  handBoneSpecs,
-  FINGER_LENGTHS,
-  FINGER_RADII,
-} from "./player-hands";
+import { applyHandPose, handBoneSpecs, FINGER_LENGTHS, FINGER_RADII } from "./player-hands";
+import { handPoseAt } from "./hand-gestures";
 import { anatomicalFinger, anatomicalNail } from "./rig-geometry";
 import { buildRigBody } from "./rig-body";
 import { buildRigSkin } from "./rig-skin";

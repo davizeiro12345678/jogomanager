@@ -122,9 +122,18 @@ export function eyeWhiteMaterial(hi = false): THREE.Material {
  * left a pale yellow strip around dark beards in portrait lighting. */
 export function beardAlbedo(skin: string, hair: string, style: string): THREE.Color {
   return new THREE.Color(skinAlbedo(skin)).lerp(
-    new THREE.Color(hair),
+    bodyHairTone(skin, hair),
     style === "stubble" ? 0.3 : 0.7,
   );
+}
+
+/** Brows and beard keep the shade a man was born with, whatever he does to the
+ * hair on his head: never paler than his complexion allows. */
+export function bodyHairTone(skin: string, hair: string): THREE.Color {
+  const light = ({ r, g, b }: THREE.Color) => r * 0.3 + g * 0.6 + b * 0.1;
+  const tone = new THREE.Color(hair);
+  const most = light(new THREE.Color(skinAlbedo(skin))) * 0.42;
+  return tone.multiplyScalar(Math.min(1, most / Math.max(light(tone), 0.001)));
 }
 
 /** Stubble stays close to the skin; full beards retain a warm skin transition. */

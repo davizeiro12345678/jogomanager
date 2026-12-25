@@ -5,22 +5,23 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import { FIELD_X, FIELD_Z } from "@/game/sim-rules";
 import { LED_MESH_GLSL, ledSlide } from "@/game/stadium-led";
 import { useVisual } from "@/game/visual-settings";
+import { crowdSceneState } from "./crowd-reaction-context";
 import { useReducedMotionRef } from "./crowd-reduced-motion";
 import { adTexture, retainAdTexture } from "./textures/ads";
 
-const LED_PROGRAM_KEY = () => "broadcast-led-goool-v7";
+const LED_PROGRAM_KEY = () => "broadcast-led-goool-v8";
 const SIDE = (FIELD_X + 8) * 2;
 const END = (FIELD_Z + 4.9) * 2;
 
 /** All boards in one draw. Only the face towards the pitch shows the ribbon:
  * the cabinet reads the black first line of the texture. */
-function boardRing(ends: boolean) {
-  const boards = [
+function boardRing() {
+  const boards: [number, number, number, number, number][] = [
     [0, -(FIELD_Z + 5), 0, SIDE, 3],
     [0, FIELD_Z + 5, Math.PI, SIDE, 3],
     [-(FIELD_X + 5), 0, Math.PI / 2, END, 2],
     [FIELD_X + 5, 0, -Math.PI / 2, END, 2],
-  ].slice(0, ends ? 4 : 2) as [number, number, number, number, number][];
+  ];
   const parts = boards.map(([x, z, turn, length, ribbons]) => {
     const box = new THREE.BoxGeometry(length, 1.24, 0.22);
     const uv = box.getAttribute("uv");
@@ -47,8 +48,7 @@ export function AdBoards({
 }) {
   const visual = useVisual();
   const key = visual.sponsors.join(",");
-  const ends = visual.quality === "alta" || visual.quality === "cinema";
-  const ring = useMemo(() => boardRing(ends), [ends]);
+  const ring = useMemo(boardRing, []);
   useEffect(() => () => ring.dispose(), [ring]);
   const source = useMemo(
     () => adTexture(homeColor, awayColor, key ? key.split(",") : []),
@@ -65,15 +65,10 @@ export function AdBoards({
     () => ({
       ledTime: { value: 0 },
       ledGoalPulse: { value: 0 },
-      ledHome: { value: new THREE.Color("#ffffff") },
-      ledAway: { value: new THREE.Color("#ffffff") },
+      ledClub: { value: new THREE.Color("#ffffff") },
     }),
     [],
   );
-  useEffect(() => {
-    ledUniforms.ledHome.value.set(homeColor);
-    ledUniforms.ledAway.value.set(awayColor);
-  }, [ledUniforms, homeColor, awayColor]);
   const compileLed = useMemo<THREE.MeshStandardMaterial["onBeforeCompile"]>(
     () => (shader) => {
       Object.assign(shader.uniforms, ledUniforms);
@@ -91,8 +86,7 @@ export function AdBoards({
       varying vec2 vLedUv;
       uniform float ledTime;
       uniform float ledGoalPulse;
-      uniform vec3 ledHome;
-      uniform vec3 ledAway;
+      uniform vec3 ledClub;
       ${LED_MESH_GLSL}
       vec2 aa;
       float ledRect(vec2 p, vec2 lo, vec2 hi) {
@@ -123,12 +117,11 @@ export function AdBoards({
       shader.fragmentShader = shader.fragmentShader.replace(
         "#include <emissivemap_fragment>",
         `#include <emissivemap_fragment>
-      float goalAmount = smoothstep(0.08, 0.2, ledGoalPulse) * step(0.001, vLedUv.y);
+      float goalAmount = smoothstep(0.1, 0.13, ledGoalPulse) * step(0.001, vLedUv.y);
       float goalWave = 0.5 + 0.5 * sin(vLedUv.x * 20.0 - ledTime * 5.0);
-      vec3 goalColor = mix(ledHome, ledAway, goalWave);
       float goalText = ledGoalText(vLedUv);
       totalEmissiveRadiance = mix(totalEmissiveRadiance,
-        goalColor * (0.32 + goalWave * 0.22) + vec3(goalText) * 1.15, goalAmount);
+        ledClub * (0.2 + goalWave * 0.4) + vec3(goalText) * 1.15, goalAmount);
       // Diodes four centimetres apart; a panel also dims at a grazing look.
       totalEmissiveRadiance *= ledMesh(vLedUv * vec2(1008.0, 31.0))
         * mix(0.72, 1.0, smoothstep(0.0, 0.45, abs(dot(normal, normalize(vViewPosition)))));`,
@@ -137,11 +130,21 @@ export function AdBoards({
     [ledUniforms],
   );
 
+  const clubs = useMemo(
+    () => [new THREE.Color(homeColor), new THREE.Color(awayColor)] as const,
+    [homeColor, awayColor],
+  );
   const reducedMotion = useReducedMotionRef();
-  useFrame(({ clock }) => {
+  useFrame(({ clock, scene }) => {
     const still = reducedMotion.current === true;
     ledUniforms.ledTime.value = still ? 0 : clock.elapsedTime;
-    ledUniforms.ledGoalPulse.value = goalPulse?.current ?? 0;
+    // The boards cheer as long as the stands do, in the colour of who scored.
+    const crowd = crowdSceneState(scene)?.reaction.current;
+    ledUniforms.ledGoalPulse.value = Math.max(
+      goalPulse?.current ?? 0,
+      crowd?.mood === "erupt" ? crowd.intensity : 0,
+    );
+    ledUniforms.ledClub.value.copy(crowd?.side === "away" ? clubs[1] : clubs[0]);
     if (!ribbon || !source) return;
     ribbon.offset.x = ledSlide(clock.elapsedTime, still);
     // A sponsor's logo can arrive after the first upload of this clone.

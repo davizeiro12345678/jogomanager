@@ -38,8 +38,9 @@ export const AmbientLife = memo(function AmbientLife({ time }: { time: TimeOfDay
     for (let i = 0; i < BIRDS; i++) {
       birdSeeds.set(
         [
-          38 + (i % 3) * 14 + ((i * 7) % 9),
-          48 + ((i * 13) % 12),
+          // Outside the ground: over the pitch they crossed the high cameras.
+          88 + (i % 3) * 12 + ((i * 7) % 9),
+          34 + ((i * 13) % 14),
           (0.05 + (i % 4) * 0.012) * (i % 2 ? 1 : -1),
           (i / BIRDS) * Math.PI * 2,
         ],

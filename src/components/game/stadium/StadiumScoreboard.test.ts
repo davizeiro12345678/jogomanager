@@ -4,13 +4,13 @@ import { renderToStaticMarkup } from "react-dom/server";
 import * as THREE from "three";
 import type { SimView } from "@/game/sim-contracts";
 import { Scoreboard } from "./StadiumScoreboard";
+type FrameState = { clock: { elapsedTime: number }; scene: THREE.Scene };
 const observed = vi.hoisted(() => ({
   memos: [] as unknown[],
-  frames: [] as ((state: { clock: { elapsedTime: number } }) => void)[],
+  frames: [] as ((state: FrameState) => void)[],
 }));
 vi.mock("@react-three/fiber", () => ({
-  useFrame: (callback: (state: { clock: { elapsedTime: number } }) => void) =>
-    observed.frames.push(callback),
+  useFrame: (callback: (state: FrameState) => void) => observed.frames.push(callback),
 }));
 vi.mock("./StaticBatch", () => ({ StaticBatch: () => null }));
 vi.mock("react", async (importOriginal) => {
@@ -30,7 +30,6 @@ it("animates a continuing goal flash without rerasterizing the scoreboard atlas"
   observed.frames.length = 0;
   const context = {
     clearRect: vi.fn(),
-    createLinearGradient: () => ({ addColorStop() {} }),
     fillRect() {},
     beginPath() {},
     roundRect() {},
@@ -47,11 +46,10 @@ it("animates a continuing goal flash without rerasterizing the scoreboard atlas"
     stats: { home: { ...stats }, away: { ...stats } },
     minute: () => 30,
   } as unknown as SimView;
+  const goalPulse = { current: 0.9 };
   const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
   try {
-    renderToStaticMarkup(
-      createElement(Scoreboard, { sim, replay: false, goalPulse: { current: 0.9 } }),
-    );
+    renderToStaticMarkup(createElement(Scoreboard, { sim, replay: false, goalPulse }));
   } finally {
     log.mockRestore();
   }
@@ -61,7 +59,7 @@ it("animates a continuing goal flash without rerasterizing the scoreboard atlas"
   const material = observed.memos.find(
     (value) => value instanceof THREE.MeshBasicMaterial,
   ) as THREE.MeshBasicMaterial;
-  const state = { clock: { elapsedTime: 0 } };
+  const state = { clock: { elapsedTime: 0 }, scene: new THREE.Scene() };
   for (let index = 0; index < 12; index++) {
     state.clock.elapsedTime += 1 / 60;
     observed.frames[0]!(state);
@@ -84,4 +82,16 @@ it("animates a continuing goal flash without rerasterizing the scoreboard atlas"
   expect(shader.fragmentShader).toContain("outgoingLight +=");
   material.dispose();
   board.texture.dispose();
+  // The pulse is short; the board keeps the goal for as long as the crowd does.
+  goalPulse.current = 0;
+  const crowd = { mood: "erupt", intensity: 0.9, side: "home", since: 0 };
+  state.scene.userData["crowdReactionState"] = { reaction: { current: crowd } };
+  const frames = (count: number) => {
+    for (let index = 0; index < count; index++) observed.frames[0]!(state);
+  };
+  frames(24);
+  expect(context.clearRect).toHaveBeenCalledTimes(1);
+  crowd.mood = "buzz";
+  frames(24);
+  expect(context.clearRect).toHaveBeenCalledTimes(2);
 });

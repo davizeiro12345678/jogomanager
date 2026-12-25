@@ -106,7 +106,7 @@ it("leaves more than half of a dusk pitch in the sun behind the tallest stands",
   // Thirteen rings, the cinema preset, are the most that any budget draws.
   for (const covered of [true, false])
     for (const rings of [4, 7, 9, 11, 13]) {
-      const shade = roofPitchShade(keyPosition, sunwardEdge(rings, covered), 1);
+      const shade = roofPitchShade(keyPosition, sunwardEdge(rings, covered, true, true), 1);
       const share = lit(shade.edgeX, FIELD_X) * lit(shade.edgeZ, FIELD_Z);
       expect(share, `${rings} ${covered}`).toBeGreaterThan(0.5);
     }

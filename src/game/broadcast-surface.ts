@@ -13,11 +13,12 @@ export function roofPitchShade(
   const [x, y, z] = key;
   const throwX = Math.abs(x) / Math.max(1, y);
   const throwZ = Math.abs(z) / Math.max(1, y);
+  const rooms = edge.rooms ? edge.rooms.z - edge.rooms.y * throwZ : Infinity;
   return {
     // A sun steeper than the rake clears the back of an open stand and still
     // meets the heads of its front row.
     edgeX: Math.min(edge.x - edge.y * throwX, BOWL_FRONT.x - FRONT_ROW * throwX),
-    edgeZ: Math.min(edge.z - edge.y * throwZ, BOWL_FRONT.z - FRONT_ROW * throwZ),
+    edgeZ: Math.min(edge.z - edge.y * throwZ, rooms, BOWL_FRONT.z - FRONT_ROW * throwZ),
     turn: edge.turn,
     sideX: Math.sign(x),
     sideZ: Math.sign(z),

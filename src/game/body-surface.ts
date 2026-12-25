@@ -126,6 +126,8 @@ function scatteredLight(soften: string): string {
     /reflectedLight\.directDiffuse ?\+= ?irradiance ?\*/,
     `${soften}
 	vec3 scatter = max(vec3(0.0), (dot(geometryNormal, directLight.direction) + wrap) / (1.0 + wrap));
+	// Red alone reaches the very end, and drew a lipstick line round the neck.
+	scatter.gb = max(scatter.gb, scatter.r * vec2(0.42, 0.32));
 	reflectedLight.directDiffuse += scatter * mix(vec3(1.0), sqrt(scatter), deep) * directLight.color *`,
   );
 }
@@ -139,7 +141,7 @@ export function applyBeardSurface<T extends THREE.Material>(material: T): T {
       scatteredLight("vec3 wrap = vec3(0.3, 0.2, 0.16); float deep = 0.4;"),
     );
   };
-  material.customProgramCacheKey = () => "beard-scatter-v1";
+  material.customProgramCacheKey = () => "beard-scatter-v2";
   return material;
 }
 
@@ -187,7 +189,8 @@ float skinFair(vec3 tone) { return smoothstep(0.04, 0.4, dot(tone, vec3(0.3, 0.6
         scatteredLight(`// Melanin keeps the light that a fair skin scatters back red: a dark one
 	// turns away from the lamp just as softly, in its own colour.
 	float fair = skinFair(material.diffuseContribution);
-	vec3 wrap = mix(vec3(0.18, 0.15, 0.13), vec3(0.3, 0.1, 0.05), fair) * vSkinKind.y;
+	// Any redder and the edge of the shade is a stripe painted down the leg.
+	vec3 wrap = mix(vec3(0.18, 0.15, 0.13), vec3(0.2, 0.11, 0.08), fair) * vSkinKind.y;
 	float deep = vSkinKind.y * fair;`),
       )
       .replace(
@@ -196,7 +199,8 @@ float skinFair(vec3 tone) { return smoothstep(0.04, 0.4, dot(tone, vec3(0.3, 0.6
         + surfaceNoise(vSkinSurfaceUv * vec2(71.0, 53.0)) * 0.4;
       // Pores and down only where a close camera can resolve them.
       vec2 pore = vSkinSurfaceUv * vec2(520.0, 340.0);
-      float grain = (surfaceNoise(pore) - 0.5) * (1.0 - smoothstep(0.5, 1.6, length(fwidth(pore))));
+      float blurred = smoothstep(0.5, 1.6, length(fwidth(pore)));
+      float grain = (surfaceNoise(pore) - 0.5) * (1.0 - blurred);
       mottle += grain;
       // Cut hairs speckle and dull the skin, so a shaved scalp or jaw does not
       // shine like a painted one.
@@ -207,8 +211,10 @@ float skinFair(vec3 tone) { return smoothstep(0.04, 0.4, dot(tone, vec3(0.3, 0.6
       float faceFront = 1.0 - smoothstep(0.08, 0.24, min(vSkinSurfaceUv.x, 1.0 - vSkinSurfaceUv.x));
       float faceTZone = faceFront * (exp(-pow(abs((vSkinSurfaceUv.y - 0.72) / 0.13), 2.0))
         + 0.75 * exp(-pow(abs((vSkinSurfaceUv.y - 0.48) / 0.11), 2.0)));
-      material.roughness = clamp(material.roughness + vSkinKind.y * ((mottle - 0.5) * 0.22
-        - faceTZone * (0.07 + skinRainWet * 0.16)), 0.34, 1.0);
+      // Relief too small to see still spreads the light. Without it the sun drew
+      // one thin white line down every limb, as on moulded plastic.
+      material.roughness = clamp(material.roughness + vSkinKind.y * ((mottle - 0.8 * grain - 0.5) * 0.3 + blurred * 0.13
+        - faceTZone * (0.07 + skinRainWet * 0.16)), 0.4 - skinRainWet * 0.06, 1.0);
       material.roughness = mix(material.roughness, 1.0, stubble);
       #ifdef USE_CLEARCOAT
         material.clearcoat *= 1.0 - stubble;
@@ -216,5 +222,5 @@ float skinFair(vec3 tone) { return smoothstep(0.04, 0.4, dot(tone, vec3(0.3, 0.6
       #endif`,
       );
   };
-  material.customProgramCacheKey = () => "skin-scatter-v15";
+  material.customProgramCacheKey = () => "skin-scatter-v17";
 }

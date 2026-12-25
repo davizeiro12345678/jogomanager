@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef } from "react";
 import * as THREE from "three";
 import { useRuntimeSceneBudget } from "@/components/game/runtime-budget-context";
+import type { RoofKind } from "@/game/customStyle";
 import type { TimeOfDay } from "@/game/matchday";
 import { FIELD_X, FIELD_Z } from "@/game/sim-rules";
 import type { Quality } from "../Stadium3D";
@@ -71,11 +72,14 @@ export function Floodlights({
   quality,
   wet,
   rings,
+  roof = "total",
 }: {
   time: TimeOfDay;
   quality: Quality;
   wet: number;
   rings?: number;
+  /** The lamp bars hang under a roof: no roof over a stand, no bars there. */
+  roof?: RoofKind;
 }) {
   const budget = useRuntimeSceneBudget();
   const standRings =
@@ -128,7 +132,10 @@ export function Floodlights({
   );
 
   return (
-    <StaticBatch immutable signature={`floodlights:${time}:${quality}:${wetStep}:${standRings}`}>
+    <StaticBatch
+      immutable
+      signature={`floodlights:${time}:${quality}:${wetStep}:${standRings}:${roof}`}
+    >
       {FLOODLIGHTS.map(({ x, z, yaw }, i) => {
         return (
           <group key={i} position={[x, 0, z]} rotation={[0, yaw, 0]}>
@@ -169,7 +176,7 @@ export function Floodlights({
         );
       })}
       {/* Continuous upper-fascia stadium ring-light LED bars (0 extra draws via lampMat). */}
-      {on && (
+      {on && roof !== "aberto" && (
         <group>
           {[-4, -3, -2, -1, 0, 1, 2, 3, 4].map((slot) => (
             <mesh
@@ -179,7 +186,7 @@ export function Floodlights({
               material={shared.lampMat}
             />
           ))}
-          {[-1, 1].map((side) =>
+          {(roof === "total" ? [-1, 1] : []).map((side) =>
             [-3, -2, -1, 0, 1, 2, 3].map((slot) => (
               <mesh
                 key={`rl-e-${side}-${slot}`}
@@ -189,10 +196,13 @@ export function Floodlights({
               />
             )),
           )}
-          {[
-            [-1, -1],
-            [1, -1],
-          ].map(([sx, sz], i) => (
+          {(roof === "total"
+            ? [
+                [-1, -1],
+                [1, -1],
+              ]
+            : []
+          ).map(([sx, sz], i) => (
             <mesh
               key={`rl-c-${i}`}
               position={[

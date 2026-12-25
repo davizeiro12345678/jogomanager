@@ -231,10 +231,7 @@ export default function QuickLive({
         setSkipping(false);
         setDone(true);
       },
-      onError: (message) => {
-        setSkipping(false);
-        setRuntimeWarning({ view: sim, message });
-      },
+      onError: (message) => setRuntimeWarning({ view: sim, message }),
     });
     controllerRef.current = controller;
     setSkipping(false);
@@ -246,6 +243,11 @@ export default function QuickLive({
       controllerRef.current = null;
     };
   }, [setups, sim]);
+
+  // The match goes on from its last moment, and a skip does not survive that.
+  useEffect(() => {
+    if (runtimeWarning) setSkipping(false);
+  }, [runtimeWarning]);
 
   useEffect(() => controllerRef.current?.pause(document.hidden || paused), [paused]);
   useEffect(() => controllerRef.current?.setSpeed(speed), [speed]);

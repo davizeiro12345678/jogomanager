@@ -23,6 +23,8 @@ it("retains every material surface in three core draws without incompatible geom
       expect(Array.from(group.geometry.getAttribute("position").array).every(Number.isFinite)).toBe(
         true,
       );
+      for (const attribute of Object.values(group.geometry.attributes))
+        expect(attribute.array).toBeInstanceOf(Float32Array);
       const weight = group.geometry.getAttribute("skinWeight");
       for (let i = 0; i < weight.count; i++) {
         expect(weight.getX(i) + weight.getY(i) + weight.getZ(i) + weight.getW(i)).toBeCloseTo(1);

@@ -103,7 +103,7 @@ export function batchRigidActors(root: THREE.Group): RigidActorBatch {
     geometry.setAttribute("uv", new THREE.Float32BufferAttribute(new Float32Array(count * 2), 2));
     const authored = material.vertexColors ? geometry.getAttribute("color") : undefined;
     const colors = new Float32Array(count * 3);
-    const indices = new Uint16Array(count * 4);
+    const indices = new Float32Array(count * 4);
     const weights = new Float32Array(count * 4);
     for (let vertex = 0; vertex < count; vertex++) {
       colors[vertex * 3] = material.color.r * (authored?.getX(vertex) ?? 1);
@@ -113,7 +113,7 @@ export function batchRigidActors(root: THREE.Group): RigidActorBatch {
       weights[vertex * 4] = 1;
     }
     geometry.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
-    geometry.setAttribute("skinIndex", new THREE.Uint16BufferAttribute(indices, 4));
+    geometry.setAttribute("skinIndex", new THREE.Float32BufferAttribute(indices, 4));
     geometry.setAttribute("skinWeight", new THREE.Float32BufferAttribute(weights, 4));
     let bucket = buckets.get(key);
     if (!bucket) {

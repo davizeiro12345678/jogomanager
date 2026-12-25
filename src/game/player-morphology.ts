@@ -25,6 +25,14 @@ export interface FaceMorphology {
   chinProjection: number;
 }
 
+/**
+ * Heights of the facial landmarks, in head radii from the centre of the skull.
+ * An adult pupil sits half way between chin and crown and the mouth closes at
+ * three fifths of the way from the pupil to the chin. With both set higher the
+ * cranium was too low and the chin too tall, which is how a toy is proportioned.
+ */
+export const FACE = { brow: 0.21, eye: 0.04, mouth: -0.652 } as const;
+
 const faces = new Map<number, Readonly<FaceMorphology>>();
 
 /** Keep the athlete's tone identity while avoiding overly yellow albedo
@@ -49,6 +57,24 @@ export function skinAlbedo(color: string): string {
       )
       .join("")
   );
+}
+
+/** The iris carries the pigment of the skin around it: a light eye drawn for a
+ * dark complexion settles into brown. The saved look keeps its own colour. */
+export function irisTone(look: { eyeColor: string; skin: string }): string {
+  const read = (hex: string) =>
+    [1, 3, 5].map((start) => parseInt(hex.slice(start, start + 2), 16)) as [number, number, number];
+  const skin = read(look.skin);
+  const luminance = skin[0] * 0.3 + skin[1] * 0.59 + skin[2] * 0.11;
+  const brown = [58, 40, 27];
+  const share = Math.min(1, Math.max(0, (168 - luminance) / 50)) * 0.92;
+  return `#${read(look.eyeColor)
+    .map((value, i) =>
+      Math.round(value + (brown[i]! - value) * share)
+        .toString(16)
+        .padStart(2, "0"),
+    )
+    .join("")}`;
 }
 
 const CLOTH_CEILING = 226;
@@ -94,16 +120,18 @@ export function faceMorphology(seed: number): Readonly<FaceMorphology> {
   const silhouetteRng = makeLookRng(seed ^ 0xbb67ae85);
   const silhouetteRange = (lo: number, hi: number) => lo + (hi - lo) * silhouetteRng();
   const face = Object.freeze({
-    jaw: range(0.94, 1.09),
-    cheek: range(0.96, 1.055),
-    temple: range(0.97, 1.035),
-    noseWidth: range(0.105, 0.145),
-    noseProjection: range(0.14, 0.205),
+    // Wide enough that two team-mates are told apart by their faces, not only
+    // by their hair: a squad of average faces reads as one man copied.
+    jaw: range(0.91, 1.1),
+    cheek: range(0.945, 1.065),
+    temple: range(0.965, 1.035),
+    noseWidth: range(0.1, 0.178),
+    noseProjection: range(0.135, 0.212),
     eyeSpacing: range(0.33, 0.38),
-    eyeWidth: range(0.154, 0.178),
-    eyeOpening: range(0.095, 0.112),
-    mouthWidth: range(0.235, 0.285),
-    lipVolume: range(0.018, 0.029),
+    eyeWidth: range(0.152, 0.178),
+    eyeOpening: range(0.09, 0.114),
+    mouthWidth: range(0.232, 0.292),
+    lipVolume: range(0.018, 0.042),
     hairline: range(-0.015, 0.055),
     parting: range(-0.6, 0.6),
     // Appended samples preserve all existing seeded face and hair landmarks.

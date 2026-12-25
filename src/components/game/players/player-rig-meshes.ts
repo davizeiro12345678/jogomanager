@@ -14,6 +14,7 @@ import {
 import type { LodLevel, PlayerLook, Proportions } from "@/game/player-model";
 import { finishOrDispose, runBuildInSlices } from "@/game/build-slices";
 import { finishBuild } from "@/game/build-steps";
+import { finishMatchRig } from "@/game/finish-match-rig";
 import { buildRigSkin, rebindRigSkinMaterials, rigSkinSteps, type RigSkin } from "@/game/rig-skin";
 import { reportSilent } from "@/lib/silent-errors";
 import {
@@ -129,7 +130,7 @@ export function usePlayerRigMeshes({
     // Prepare the retained immutable morph buffers before applying the dormant
     // byte budget. Mounted owners construct their own dynamics and bindings.
     finishOrDispose(createSkin(), (skin) =>
-      stagedCloth.set(skin, new AthleteCloth(skin, P, hi && clothPhysics)),
+      stagedCloth.set(skin, finishMatchRig(skin, P, hi && clothPhysics)),
     );
   const poolKey = JSON.stringify([
     player.id,

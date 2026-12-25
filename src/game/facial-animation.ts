@@ -55,7 +55,8 @@ export function facialPoseAt(
     Math.sin(t * (3.5 + clamp(effort, 0, 1) * 2.5) + actor) * 0.012 * clamp(effort, 0, 1);
   const talking =
     expression.jaw > 0.3 && expression.jaw < 0.7 ? Math.sin(t * 9 + actor) * 0.015 : 0;
-  out.jaw = clamp(0.015 + expression.jaw * 0.24 + breathing + talking, 0.008, 0.29);
+  // A runner parts his lips; opened twice as far, a whole team looked startled.
+  out.jaw = clamp(0.012 + expression.jaw * 0.11 + breathing + talking, 0.008, 0.29);
   // Short fixation intervals with small saccades; sustained attention follows the ball.
   const fixation = t / (0.24 + noise(actor, 3) * 0.16);
   const index = Math.floor(fixation),

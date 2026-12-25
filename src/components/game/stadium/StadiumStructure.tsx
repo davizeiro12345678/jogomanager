@@ -28,7 +28,6 @@ import { ktx2, needsKtx2ProceduralFallback, onKtx2Ready } from "@/game/textures/
 import { useVisual } from "@/game/visual-settings";
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
-import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { Quality } from "../Stadium3D";
 import { ArenaArchitecture } from "./ArenaArchitecture";
 import { BowlStands } from "./BowlStands";
@@ -41,7 +40,8 @@ import {
 } from "./textures/concrete";
 import { STADIUM_SEATS_PER_TILE } from "@/game/stadium-seat-palette";
 import { Banners, CrowdBackdrop, CrowdFlags } from "./StadiumCrowdDecor";
-import { StadiumRoof } from "./StadiumRoof";
+import { FarStandRoof, StadiumRoof } from "./StadiumRoof";
+import { Skyline } from "./StadiumSkyline";
 
 function constantMap(
   bytes: [number, number, number, number],
@@ -123,54 +123,42 @@ function assignClonedTexture(
 }
 
 function useConcrete(
-  color = "#6d747b",
-  repeat = 6,
-  high = false,
-  physical = high,
-  albedoLift = 0.82,
+  color: string,
+  repeat: number,
+  high: boolean,
+  physical: boolean,
+  albedoLift: number,
 ) {
-  const ownedRef = useRef(new Set<THREE.Texture>());
-  const material = useMemo(() => {
-    const owned = new Set<THREE.Texture>();
-    const { map, rough, normal } = resolveConcreteMaps(high, physical);
-    const m = new THREE.MeshStandardMaterial({
+  const { material, dress, dispose } = useMemo(() => {
+    const material = new THREE.MeshStandardMaterial({
       // Albedo already contains concrete pigmentation. Multiplying it by a
       // second dark grey crushed all panel detail, especially on the stairs.
-      color: map ? new THREE.Color(color).lerp(new THREE.Color("#ffffff"), albedoLift) : color,
+      color: new THREE.Color(color).lerp(new THREE.Color("#ffffff"), albedoLift),
       roughness: 0.96,
       metalness: 0.02,
     });
-    assignClonedTexture(m, "map", map, repeat, owned);
-    assignClonedTexture(m, "roughnessMap", rough, repeat, owned);
-    assignClonedTexture(m, "normalMap", normal, repeat, owned);
-    if (normal) m.normalScale.set(0.24, 0.24);
-    m.userData["ownedTextures"] = owned;
-    return m;
-  }, [color, repeat, high, physical, albedoLift]);
-  useEffect(() => {
-    const owned =
-      (material.userData["ownedTextures"] as Set<THREE.Texture> | undefined) ?? ownedRef.current;
-    const refresh = () => {
+    material.normalScale.set(0.24, 0.24);
+    const owned = new Set<THREE.Texture>();
+    /** Compressed maps arrive one by one and replace what stood in for them. */
+    const dress = () => {
       const { map, rough, normal } = resolveConcreteMaps(high, physical);
       assignClonedTexture(material, "map", map, repeat, owned);
       assignClonedTexture(material, "roughnessMap", rough, repeat, owned);
       assignClonedTexture(material, "normalMap", normal, repeat, owned);
-      if (normal) material.normalScale.set(0.24, 0.24);
     };
-    refresh();
-    return onKtx2Ready(refresh);
-  }, [material, repeat, high, physical]);
-  useEffect(
-    () => () => {
-      const owned = material.userData["ownedTextures"] as Set<THREE.Texture> | undefined;
-      if (owned) {
-        for (const t of owned) t.dispose();
-        owned.clear();
-      }
+    dress();
+    const dispose = () => {
+      for (const texture of owned) texture.dispose();
+      owned.clear();
       material.dispose();
-    },
-    [material],
-  );
+    };
+    return { material, dress, dispose };
+  }, [color, repeat, high, physical, albedoLift]);
+  useEffect(() => {
+    dress();
+    return onKtx2Ready(dress);
+  }, [dress]);
+  useEffect(() => dispose, [dispose]);
   return material;
 }
 
@@ -222,7 +210,7 @@ function TierInstances({
 function Tiers({
   rings,
   homeColor,
-  awayColor,
+  trim,
   high,
   night,
   family,
@@ -231,7 +219,8 @@ function Tiers({
   light?: StandLight | undefined;
   rings: number;
   homeColor: string;
-  awayColor: string;
+  /** Second colour of the club that owns the chairs. */
+  trim: string;
   high: boolean;
   night: boolean;
   family: StadiumFamilySpec;
@@ -240,7 +229,7 @@ function Tiers({
   const physical = sceneTier === "cinema";
   const lenX = FIELD_X * 2 + 30;
   const lenZ = FIELD_Z * 2 + 34;
-  const physicalConcrete = useConcrete(
+  const source = useConcrete(
     night ? family.concreteNight : family.concreteDay,
     10,
     high,
@@ -249,39 +238,15 @@ function Tiers({
     // ruled a pale line across every row and flattened the crowd.
     0.42,
   );
-  const concrete = useMemo(() => {
-    if (physical) return physicalConcrete;
-    const material = stadiumBackgroundMaterial(physicalConcrete);
-    return light ? standSurface(material, light) : material;
-  }, [physical, physicalConcrete, light]);
-  useEffect(() => {
-    if (concrete === physicalConcrete) return undefined;
-    const sync = () => {
-      if (concrete.map !== physicalConcrete.map) {
-        const prev = concrete.map;
-        concrete.map = physicalConcrete.map;
-        if (Boolean(prev) !== Boolean(concrete.map) || prev?.channel !== concrete.map?.channel) {
-          concrete.needsUpdate = true;
-        }
-      }
-    };
-    const unsubscribe = onKtx2Ready(() => queueMicrotask(sync));
-    sync();
-    return unsubscribe;
-  }, [concrete, physicalConcrete]);
-  useEffect(
-    () => () => {
-      if (concrete !== physicalConcrete) concrete.dispose();
-    },
-    [concrete, physicalConcrete],
-  );
+  const background = useBackgroundConcrete(source, false, light);
+  const concrete = physical ? source : background;
   const chairFront = useMemo(
     () => stadiumSeatFront(lenX, 1.2, stadiumAisleCenters(FIELD_X)),
     [lenX],
   );
   useEffect(() => () => chairFront.dispose(), [chairFront]);
 
-  const seatTexture = useMemo(() => seatsTexture(homeColor, awayColor), [homeColor, awayColor]);
+  const seatTexture = useMemo(() => seatsTexture(homeColor, trim), [homeColor, trim]);
   useEffect(() => retainSeatsTexture(seatTexture), [seatTexture]);
   const seatMat = useMemo(() => {
     const t = seatTexture;
@@ -363,14 +328,16 @@ function Tiers({
 }
 
 /** Lit concrete that keeps its albedo but skips the reflection path. */
-function useBackgroundConcrete(...options: Parameters<typeof useConcrete>) {
-  const source = useConcrete(...options);
+function useBackgroundConcrete(
+  source: THREE.MeshStandardMaterial,
+  vertexColors: boolean,
+  light?: StandLight,
+) {
   const material = useMemo(() => {
     const background = stadiumBackgroundMaterial(source);
-    background.vertexColors = true;
-    background.name = "bowl-concrete";
-    return background;
-  }, [source]);
+    background.vertexColors = vertexColors;
+    return light ? standSurface(background, light) : background;
+  }, [source, vertexColors, light]);
   useEffect(() => {
     // The compressed albedo may arrive later and replaces the source texture.
     const sync = () => {
@@ -410,13 +377,14 @@ function ModelledStands({
   ...props
 }: StandProps & { accent: string; home: TeamSetup; away: TeamSetup }) {
   const { family, night } = props;
-  const concrete = useBackgroundConcrete(
+  const source = useConcrete(
     night ? family.concreteNight : family.concreteDay,
     10,
     true,
     false,
     0.5,
   );
+  const concrete = useBackgroundConcrete(source, true);
   return (
     <BowlStands
       rings={props.rings}
@@ -454,7 +422,8 @@ function BoxedStands({
   time,
   weather,
   wet,
-}: StandProps & { webgl2: boolean }) {
+  trim,
+}: StandProps & { webgl2: boolean; trim: string }) {
   const vis = useVisual();
   const budget = useRuntimeSceneBudget();
   const light = useMemo(() => (webgl2 ? createStandLight() : undefined), [webgl2]);
@@ -477,36 +446,6 @@ function BoxedStands({
   const density = Math.round(
     Math.min(maximumDensity, sourceDensity) * Math.max(0.1, vis.crowdDensity),
   );
-  const wallMat = useConcrete(
-    night ? family.wallNight : family.wallDay,
-    14,
-    quality === "alta",
-    budget.tier === "cinema",
-    0.26,
-  );
-
-  // Tucked strictly behind the stepped risers and below the top tier/roof line
-  // so no untextured grey slab protrudes past the stadium bowl at corners.
-  const outerWalls = useMemo(() => {
-    const geos: THREE.BufferGeometry[] = [];
-    const wallHeight = Math.min(10, Math.max(4.5, 1.5 + rings * 1.15));
-    const wallY = wallHeight * 0.5;
-    for (const z of [-1, 1]) {
-      const g = new THREE.BoxGeometry(FIELD_X * 2 + 26, wallHeight, 1.6);
-      g.translate(0, wallY, z * (FIELD_Z + 8.6 + rings * 1.5));
-      geos.push(g);
-    }
-    for (const x of [-1, 1]) {
-      const g = new THREE.BoxGeometry(1.6, wallHeight, FIELD_Z * 2 + 30);
-      g.translate(x * (FIELD_X + 11.6 + rings * 1.5), wallY, 0);
-      geos.push(g);
-    }
-    const merged = mergeGeometries(geos, false)!;
-    geos.forEach((g) => g.dispose());
-    return merged;
-  }, [rings]);
-  useEffect(() => () => outerWalls.dispose(), [outerWalls]);
-
   const crowd = useMemo(() => {
     const positions: THREE.Vector3[] = [];
     const colors: THREE.Color[] = [];
@@ -525,6 +464,8 @@ function BoxedStands({
         if (xAisles.some((aisle) => Math.abs(px - aisle) < STADIUM_AISLE_WIDTH / 2 + 0.45))
           continue;
         for (const zSide of [-1, 1]) {
+          // The television platforms: nobody sits between the tripod's legs.
+          if (!ring && zSide > 0 && Math.abs(Math.abs(px) - 28) < 1.3) continue;
           const variation = crowdSeatVariation(i, ring, zSide, 0);
           positions.push(
             stadiumCrowdSeatPosition(
@@ -546,6 +487,7 @@ function BoxedStands({
         const t = i / n;
         const pz = -FIELD_Z - 8 + t * (FIELD_Z * 2 + 16);
         if (zAisles.some((aisle) => Math.abs(pz - aisle) < 0.88)) continue;
+        if (!ring && Math.abs(pz) < 1.3) continue;
         for (const xSide of [-1, 1]) {
           const variation = crowdSeatVariation(i, ring, xSide, 1);
           positions.push(
@@ -567,19 +509,17 @@ function BoxedStands({
 
   return (
     <>
-      {/* muro externo (atrás das arquibancadas) */}
-      <mesh geometry={outerWalls} material={wallMat} />
       <Tiers
         rings={rings}
         homeColor={homeColor}
-        awayColor={awayColor}
+        trim={trim}
         high={quality === "alta"}
         night={night}
         family={family}
         light={light}
       />
       <CrowdBackdrop
-        stepped={quality === "alta"}
+        fine={quality === "alta"}
         homeColor={homeColor}
         awayColor={awayColor}
         rings={rings}
@@ -654,9 +594,13 @@ export function Stands({
       {modelled ? (
         <ModelledStands {...shared} accent={accent} home={sim.home} away={sim.away} />
       ) : (
-        <BoxedStands {...shared} webgl2={webgl2} />
+        <BoxedStands {...shared} webgl2={webgl2} trim={sim.home.secondary} />
       )}
-      {venue.roof === "total" && <StadiumRoof rings={rings} time={shared.time} />}
+      <Skyline time={shared.time} club={sim.home.clubId} />
+      {venue.roof === "total" && (
+        <StadiumRoof rings={rings} time={shared.time} modelled={modelled} />
+      )}
+      {quality === "baixa" && venue.roof === "parcial" && <FarStandRoof rings={rings} />}
       {quality !== "baixa" ? (
         <ArenaArchitecture
           family={venue.family}
@@ -669,6 +613,7 @@ export function Stands({
       ) : null}
       <Banners
         name={sim.home.name}
+        short={sim.home.short}
         color={homeColor}
         alt={sim.home.secondary}
         rings={rings}
@@ -682,6 +627,10 @@ export function Stands({
         count={budget.flagCount}
         webgl2={webgl2}
         modelled={modelled}
+        covered={shared.covered}
+        time={shared.time}
+        weather={weather}
+        wet={wet}
       />
     </group>
   );

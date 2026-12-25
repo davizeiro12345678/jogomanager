@@ -41,7 +41,8 @@ import {
   shoulderPose,
   settleControlArms,
 } from "@/game/athlete-posture";
-import { applyHandPose, handPoseAt } from "@/game/player-hands";
+import { handPoseAt } from "@/game/hand-gestures";
+import { applyHandPose } from "@/game/player-hands";
 import { AthletePoseBlender } from "@/game/athlete-pose-blender";
 import {
   advanceAthleteHairMotion,

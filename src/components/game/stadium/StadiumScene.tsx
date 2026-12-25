@@ -349,7 +349,7 @@ export function StadiumScene({
       />
       {/* Static subtrees use their own immutable StaticBatch boundaries so
           dynamic crowds, flags, scoreboard and sideline flashes are never scanned. */}
-      <Floodlights time={time} quality={quality} wet={look.wet} rings={rings} />
+      <Floodlights time={time} quality={quality} wet={look.wet} rings={rings} roof={venue.roof} />
       <Stands
         venue={venue}
         ringLimit={rings}
@@ -367,7 +367,6 @@ export function StadiumScene({
       />
       {/* O que a arquibancada faz em cada lance: gol, chance, falta, protesto */}
       <StadiumProps
-        roof={venue.roof}
         rings={rings}
         quality={quality}
         homeColor={sim.home.primary}
@@ -383,7 +382,7 @@ export function StadiumScene({
         rings={rings}
         night={time === "noite"}
       />
-      <SidelineLife goalPulse={goalPulse} fixtureKey={fixtureKey} />
+      <SidelineLife sim={sim} goalPulse={goalPulse} fixtureKey={fixtureKey} />
       <CrowdReaction
         sim={sim}
         quality={quality}

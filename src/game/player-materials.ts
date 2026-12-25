@@ -93,6 +93,15 @@ const textureRefreshers = new Map<PlayerMaterials, () => void>();
 /** arredonda o suor para poucos degraus: evita um material por jogador */
 const sweatStep = (s: number) => Math.round(Math.max(0, Math.min(1, s)) * 4) / 4;
 
+/**
+ * A gloss nobody sees, on every cloth that sweat or rain will polish later. The
+ * first drop on a cloth without any built another program for it in the middle
+ * of play, and the match stopped for over a second.
+ */
+const DRY_COAT = 0.001;
+/** Three starts a coat as a mirror, which would sparkle in scenes without weather. */
+const DRY_COAT_ROUGHNESS = 0.25;
+
 export function detailTextureNames(
   look: PlayerLookLike,
   kit: Kit,
@@ -437,7 +446,7 @@ export function playerMaterials(
           roughness: 0.82 - sweat * 0.12,
           normalMap: pores,
           roughnessMap: skinRough,
-          normalScale: new THREE.Vector2(0.44, 0.44),
+          normalScale: new THREE.Vector2(0.3, 0.3),
           clearcoat: 0.02 + sweat * 0.07,
           clearcoatRoughness: 0.7 - sweat * 0.14,
           // gotas de suor: só o verniz recebe o relevo, a pele continua macia
@@ -468,7 +477,7 @@ export function playerMaterials(
           normalScale: new THREE.Vector2(0.55, 0.55),
           roughness: 0.94 - sweat * 0.12,
           envMapIntensity: 0.54,
-          clearcoat: sweat * 0.14,
+          clearcoat: DRY_COAT + sweat * 0.14,
           clearcoatRoughness: 0.64,
           clearcoatNormalMap: sweatNormal,
           clearcoatNormalScale: new THREE.Vector2(0.2 + sweat * 0.55, 0.2 + sweat * 0.55),
@@ -489,7 +498,7 @@ export function playerMaterials(
       envMapIntensity: 0.54,
       ...(hi
         ? {
-            clearcoat: sweat * 0.14,
+            clearcoat: DRY_COAT + sweat * 0.14,
             clearcoatRoughness: 0.64,
             clearcoatNormalMap: sweatNormal,
             clearcoatNormalScale: new THREE.Vector2(0.2 + sweat * 0.55, 0.2 + sweat * 0.55),
@@ -504,6 +513,8 @@ export function playerMaterials(
           normalMap: maps.shorts,
           roughnessMap: maps.shortsRough,
           normalScale: SHORTS_NORMAL_SCALE,
+          clearcoat: DRY_COAT,
+          clearcoatRoughness: DRY_COAT_ROUGHNESS,
           envMapIntensity: 0.36,
         })
       : new THREE.MeshStandardMaterial({
@@ -518,6 +529,8 @@ export function playerMaterials(
           normalMap: rib,
           roughnessMap: maps.socksRough,
           normalScale: NORMAL_SCALE,
+          clearcoat: DRY_COAT,
+          clearcoatRoughness: DRY_COAT_ROUGHNESS,
         })
       : new THREE.MeshStandardMaterial({ color: clothAlbedo(kit.socks), roughness: 0.9 }),
     trim: new THREE.MeshStandardMaterial({

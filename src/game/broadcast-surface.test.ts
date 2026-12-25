@@ -50,10 +50,21 @@ describe("broadcast pitch direction and framing", () => {
     // At dusk the sun is steeper than the rake: the front row shades first.
     const dusk = roofPitchShade([76, 42, 38], sunwardEdge(7, false, false), 1);
     expect(dusk.edgeZ).toBeCloseTo(BOWL_FRONT.z - 3.2 * (38 / 42), 6);
-    // Press rooms shade the touchline of a single slope and hide behind two tiers.
-    const rooms = pressBox(6, true);
-    expect(sunwardEdge(6, false, true, true).z).toBeCloseTo(rooms.z - rooms.depth / 2, 6);
-    expect(sunwardEdge(11, false, true, true)).toEqual(sunwardEdge(11, false));
+  });
+
+  it("lets the press rooms shade the touchlines and never the goal lines", () => {
+    const key = [60, 50, 52] as const;
+    for (const modelled of [true, false])
+      for (const rings of [4, 6, 9, 11, 14]) {
+        const wall = roofPitchShade(key, sunwardEdge(rings, false, modelled), 1);
+        const shade = roofPitchShade(key, sunwardEdge(rings, false, modelled, true), 1);
+        const box = pressBox(rings, modelled);
+        const [top, front] = [box.y + box.height / 2, box.z - box.depth / 2];
+        // The ray over the front of the rooms lands where the shade begins.
+        expect(shade.edgeZ).toBeCloseTo(front - top * (52 / 50), 6);
+        expect(shade.edgeZ).toBeLessThan(wall.edgeZ - 1);
+        expect(shade.edgeX).toBe(wall.edgeX);
+      }
   });
 
   it("keeps moving paper on both sides outside the lines", () => {

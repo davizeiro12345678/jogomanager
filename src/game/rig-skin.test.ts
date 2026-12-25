@@ -17,6 +17,8 @@ import { clampPoseAnatomy, solveGroundContact } from "./ground-contact";
 import { eyelidRotationFor } from "./facial-animation";
 import { sharedDetailMaterial } from "./rig-materials";
 import { AthleteCloth } from "./athlete-cloth";
+import { matchFace } from "./match-face";
+import { FACE } from "./player-morphology";
 
 const KIT = {
   base: "#0a8f3c",
@@ -311,6 +313,17 @@ describe("rig skin", () => {
     });
     skin.dispose();
     Object.values(rebound).forEach((material) => material.dispose());
+  });
+
+  it("feeds the shaders floats only, so no driver builds a program again on the first draw", () => {
+    const ctx = context();
+    for (const options of [{}, { mergeLods: true }]) {
+      const skin = buildRigSkin(ctx, ROOT, options);
+      for (const { geometry } of skin.all)
+        for (const [name, attribute] of Object.entries(geometry.attributes))
+          expect([name, attribute.array.constructor.name]).toEqual([name, "Float32Array"]);
+      skin.dispose();
+    }
   });
 
   it("batches cinematic LOD groups without losing vertices or changing skinning", () => {
@@ -643,5 +656,37 @@ describe("rig skin", () => {
     }
     // mesma silhueta, mesmo lugar: o port não move um único vértice
     expect(worst).toBeLessThan(0.0001);
+  });
+
+  it("moves the whole lower lip with the jaw, so an open mouth never shows two", () => {
+    const { P } = context();
+    const skin = buildRigSkin({ ...context(), portrait: false, matchFace }, ROOT);
+    const { jaw, face } = skin.boneOf;
+    const rest = rigRestMatrix(skin, "face");
+    const seam = new THREE.Vector3(0, P.headR * FACE.mouth, 0).applyMatrix4(rest).y;
+    const at = (group: THREE.BufferGeometry, bone: THREE.Bone, i: number) => {
+      const index = group.getAttribute("skinIndex");
+      const weight = group.getAttribute("skinWeight");
+      let sum = 0;
+      for (let slot = 0; slot < 4; slot++)
+        if (index.getComponent(i, slot) === skin.bones.indexOf(bone))
+          sum += weight.getComponent(i, slot);
+      return sum;
+    };
+    let seen = 0;
+    for (const { geometry } of skin.groups) {
+      const position = geometry.getAttribute("position");
+      for (let i = 0; i < position.count; i++) {
+        const below = (seam - position.getY(i)) / P.headR;
+        const inFront = position.getZ(i) > P.headD * 0.6;
+        if (!inFront || Math.abs(position.getX(i)) > P.headR * 0.2) continue;
+        if (below < 0.02 || below > 0.1) continue;
+        if (at(geometry, jaw, i) + at(geometry, face, i) < 0.5) continue;
+        seen++;
+        expect(at(geometry, jaw, i)).toBeGreaterThan(0.98);
+      }
+    }
+    expect(seen).toBeGreaterThan(20);
+    skin.dispose();
   });
 });

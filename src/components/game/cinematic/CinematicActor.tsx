@@ -22,7 +22,7 @@ import {
 } from "@/game/cinematic-action";
 import { emptyPose, mixPose } from "@/game/animation-core";
 import { proportionsFor } from "@/game/player-model";
-import { faceMorphology } from "@/game/player-morphology";
+import { FACE, faceMorphology } from "@/game/player-morphology";
 import {
   detailTextureNames,
   playerMaterials,
@@ -355,7 +355,7 @@ export function CinematicActor({
     for (const left of [true, false]) {
       const brow = b[left ? "browL" : "browR"];
       brow.position.y =
-        p.headR * (0.31 + facialShape.browAsymmetry * (left ? 1 : -1)) + expression.browLift;
+        p.headR * (FACE.brow + facialShape.browAsymmetry * (left ? 1 : -1)) + expression.browLift;
       brow.rotation.z = (left ? 1 : -1) * expression.browTilt;
       const wrist = b[left ? "handL" : "handR"];
       if (exercise) wrist.rotation.set(0, 0, (left ? 1 : -1) * 0.06);

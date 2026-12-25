@@ -490,4 +490,22 @@ describe("tailored player shorts", () => {
       rig.dispose();
     }
   });
+
+  it("hands the seat of long trousers over to the legs without a change of tone", () => {
+    const P = proportionsFor(lookFor("coach", "MF", true));
+    const geometry = footballShorts(P, 24, { seat: true, legRows: 4 });
+    const position = geometry.getAttribute("position");
+    const normal = geometry.getAttribute("normal");
+    const color = geometry.getAttribute("color");
+    const leg = geometry.getAttribute("openingLeg");
+    let seen = 0;
+    for (let i = 0; i < position.count; i++) {
+      if (!leg.getX(i) || position.getY(i) > -P.hipH * SHORTS_RISE * 1.6) continue;
+      seen++;
+      expect(Math.abs(normal.getY(i))).toBeLessThan(1e-6);
+      expect(color.getX(i)).toBeCloseTo(1, 3);
+    }
+    expect(seen).toBeGreaterThan(48);
+    geometry.dispose();
+  });
 });

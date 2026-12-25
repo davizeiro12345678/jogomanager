@@ -6,6 +6,15 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 /** How far the full roof reaches forward over the rows it used to start behind. */
 export const roofOverhang = (rings: number) => rings * 0.9;
 
+export type SunwardEdge = Readonly<{
+  x: number;
+  y: number;
+  z: number;
+  turn: number;
+  /** Top front edge of the press rooms, which stand along the long sides only. */
+  rooms?: Readonly<{ y: number; z: number }>;
+}>;
+
 /** Inner edge of the full roof on both axes and the height of its underside. */
 export function stadiumRoofEdge(rings: number) {
   const reach = 7 + rings * 1.5 - roofOverhang(rings);
@@ -15,7 +24,12 @@ export function stadiumRoofEdge(rings: number) {
 /** The last thing the sun clears on its way to the pitch: the top of the full
  * roof's front edge, or the back of an open stand, whose corners `turn` by that
  * radius. A partial roof hangs over the far side, away from the sun. */
-export function sunwardEdge(rings: number, covered: boolean, modelled = true, rooms = false) {
+export function sunwardEdge(
+  rings: number,
+  covered: boolean,
+  modelled = true,
+  rooms = false,
+): SunwardEdge {
   // A slab cuts the roof's inner corner at 45 degrees; an arc of six metres fits it.
   if (covered) return { ...stadiumRoofEdge(rings), y: 9.33 + rings * 1.45, turn: 6 };
   const { topY, maxOffset } = bowlLayout(rings);
@@ -33,12 +47,11 @@ export function sunwardEdge(rings: number, covered: boolean, modelled = true, ro
         y: 2.35 + rings * 1.45,
         turn: 0,
       };
-  // The press rooms of a single slope stand as high as its back, but nearer.
+  if (!rooms) return edge;
+  // They look over the parapet of the bowl, or stand nearer than the back of the boxes.
   const box = pressBox(rings, modelled);
-  if (rooms) edge.z = Math.min(edge.z, box.z - box.depth / 2);
-  return edge;
+  return { ...edge, rooms: { y: box.y + box.height / 2, z: box.z - box.depth / 2 } };
 }
-export type SunwardEdge = Readonly<ReturnType<typeof sunwardEdge>>;
 
 /** Closed steel box sections, authored in metres and baked into one draw.
  * Cantilevers terminate over the front rows; their rear columns meet the
@@ -47,7 +60,7 @@ export function stadiumRoofStructure(
   rings: number,
   fieldX: number,
   fieldZ: number,
-  part: "all" | "permanent" | "camera-side" = "all",
+  part: "all" | "permanent" | "camera-side" | "far" = "all",
 ) {
   const pieces: THREE.BufferGeometry[] = [];
   const outer = 9 + rings * 1.5;
@@ -87,15 +100,18 @@ export function stadiumRoofStructure(
     beamTruss(lower, middleTop, 0.12);
     beamTruss(rear, middleBottom, 0.12);
   };
-  for (const sign of [-1, 1]) {
+  // A ground with one covered stand carries its roof over the far side only.
+  const far = part === "far";
+  for (const sign of far ? [-1] : [-1, 1]) {
     for (let i = -5; i <= 5; i++) truss((i * (fieldX * 2 + 20)) / 10, sign, false);
-    for (let i = -3; i <= 3; i++) truss((i * (fieldZ * 2 + 14)) / 6, sign, true);
+    if (!far) for (let i = -3; i <= 3; i++) truss((i * (fieldZ * 2 + 14)) / 6, sign, true);
     beam(
       new THREE.Vector3(-fieldX - 10, roof - 0.6, sign * (fieldZ + outer + front)),
       new THREE.Vector3(fieldX + 10, roof - 0.6, sign * (fieldZ + outer + front)),
       0.14,
       sign === 1,
     );
+    if (far) continue;
     beam(
       new THREE.Vector3(sign * (fieldX + outer + front), roof - 0.6, -fieldZ - 7),
       new THREE.Vector3(sign * (fieldX + outer + front), roof - 0.6, fieldZ + 7),

@@ -2,12 +2,13 @@ import { finishBuild } from "./build-steps";
 import * as THREE from "three";
 import type { PlayerLook, Proportions } from "./player-model";
 import { makeLookRng } from "./player-model";
-import { faceMorphology, skinAlbedo } from "./player-morphology";
+import { FACE, faceMorphology, irisTone, skinAlbedo } from "./player-morphology";
 import type { PlayerMaterials } from "./player-materials";
 import { rigPart, type RigPart } from "./rig-geometry";
 import {
   beardMaterial,
   beardAlbedo,
+  bodyHairTone,
   eyeWhiteMaterial,
   goldMaterial,
   headbandMaterial,
@@ -16,24 +17,26 @@ import {
   skinDetailMaterial,
 } from "./rig-materials";
 
-// Chin, jaw angle, cheekbones, temples and crown. Radii are interpolated
-// into ONE surface; the face is no longer a pile of intersecting spheres.
+// Chin, jaw angle, cheekbones, temples and crown: half breadth, half depth and
+// centre of each level, from the average adult skull (155 mm across the
+// parietals, 138 mm at the cheekbones, 112 mm at the angles of the jaw).
 const HEAD_PROFILE = [
-  [-1.14, 0.012, 0.012, 0.2],
-  // A narrower jaw and a gently recessed lower face prevent the portrait
-  // silhouette from becoming a round toy head while retaining enough volume
-  // for strong and wide athlete variants.
-  [-1.08, 0.31, 0.36, 0.17],
-  [-0.96, 0.506, 0.53, 0.122],
-  [-0.78, 0.676, 0.654, 0.074],
-  [-0.52, 0.767, 0.756, 0.035],
-  [-0.25, 0.85, 0.86, -0.005],
-  [0, 0.9, 0.92, -0.045],
-  [0.24, 0.87, 0.9, -0.038],
-  [0.48, 0.84, 0.86, -0.025],
-  [0.7, 0.8, 0.81, -0.035],
-  [0.9, 0.66, 0.67, -0.055],
-  [1.06, 0.37, 0.39, -0.065],
+  [-1.14, 0.012, 0.012, 0.33],
+  [-1.09, 0.27, 0.275, 0.31],
+  [-1, 0.432, 0.455, 0.235],
+  [-0.86, 0.582, 0.58, 0.155],
+  [-0.68, 0.684, 0.682, 0.097],
+  [-0.48, 0.726, 0.752, 0.036],
+  [-0.25, 0.774, 0.822, -0.012],
+  [-0.05, 0.816, 0.88, -0.036],
+  [0.2, 0.84, 0.9, -0.042],
+  [0.45, 0.852, 0.88, -0.044],
+  [0.7, 0.79, 0.796, -0.05],
+  [0.9, 0.647, 0.655, -0.06],
+  [1.04, 0.44, 0.452, -0.068],
+  // A dome is round to its pole. Straight down from here the crown was a cone.
+  [1.11, 0.247, 0.254, -0.07],
+  [1.133, 0.118, 0.122, -0.07],
   [1.14, 0.006, 0.006, -0.07],
 ] as const;
 
@@ -63,8 +66,14 @@ function profile(y: number) {
   };
 }
 
-const gauss = (x: number, y: number, cx: number, cy: number, sx: number, sy: number) =>
-  Math.exp(-(((x - cx) / sx) ** 2) - ((y - cy) / sy) ** 2);
+/** Half breadth of the skull where the ear grows out of it. */
+const EAR_ROOT = 0.836;
+
+/** Most landmarks are nowhere near a given point of the head: skip the exponent. */
+const gauss = (x: number, y: number, cx: number, cy: number, sx: number, sy: number) => {
+  const away = ((x - cx) / sx) ** 2 + ((y - cy) / sy) ** 2;
+  return away > 14 ? 0 : Math.exp(-away);
+};
 
 // Concentrate vertices around eyes, nose and mouth; the back of the skull
 // needs fewer samples. This adds detail without multiplying every head ring.
@@ -75,30 +84,54 @@ const headAngle = (u: number) => u * Math.PI * 2 - Math.sin(u * Math.PI * 2) * 0
  * the fitted scalp when a player changes style in the studio. */
 function fittedHairlineY(angle: number, face: ReturnType<typeof faceMorphology>, detail: boolean) {
   const front = Math.max(0, Math.cos(angle));
-  const back = Math.max(0, -Math.cos(angle));
-  const temples = Math.abs(Math.sin(angle));
+  const across = Math.abs(Math.atan2(Math.sin(angle), Math.cos(angle)));
   const edgeNoise = detail
     ? 0.021 * Math.sin(angle * 11 + face.parting * 2.7) +
       0.004 * Math.sin(angle * 23 - face.parting * 4.1)
     : 0;
+  // A hairline crosses the forehead nearly level, recedes a little at the
+  // corners, drops down the temple to a sideburn before the ear, passes over
+  // the ear and falls behind it to the nape.
+  const { smoothstep } = THREE.MathUtils;
+  const forehead =
+    0.7 + face.hairline + 0.035 * smoothstep(across, 0.3, 0.72) - 0.012 * Math.cos(angle * 7);
+  const sideburn = -0.12 + 0.27 * smoothstep(across, 1.4, 1.56);
+  const nape = 0.15 - 0.64 * smoothstep(across, 1.72, 2.2) + 0.03 * smoothstep(across, 2.5, 3.1);
   return (
-    -0.385 -
-    // Extend occipital nape coverage subtly so rear-view cameras never read short hair as a high skullcap.
-    0.075 * back ** 1.5 +
-    // Pull the frontal edge back slightly further than the temples. That
-    // exposes a forehead plane instead of forming a heavy close-up fringe.
-    0.055 * front ** 3 +
-    (1.06 + face.hairline) * front ** 1.9 +
-    0.078 * temples ** 5.5 * front +
-    // Hair turns above the ear and recedes at the temple. The previous
-    // frontal-to-nape interpolation made one dark diagonal slab cover the
-    // entire temporal plane, even for a short haircut. Preserve the seeded
-    // centre hairline while revealing this anatomical transition.
-    0.44 * temples ** 4 +
-    0.14 * temples ** 2 * front ** 0.7 -
-    0.022 * Math.cos(angle * 3 + face.parting) +
+    THREE.MathUtils.lerp(
+      forehead,
+      THREE.MathUtils.lerp(sideburn, nape, smoothstep(across, 1.56, 1.74)),
+      smoothstep(across, 0.52, 1.26),
+    ) +
     edgeNoise * front ** 3
   );
+}
+
+/**
+ * How far a point of the scalp lies inside the hair, in head radii: negative on
+ * bare skin. The line runs down the temple, so its height above the point says
+ * nothing there, and a fade measured that way ended in the rim of a cap.
+ */
+function hairlineDepth(face: ReturnType<typeof faceMorphology>, detail: boolean) {
+  const steps = 120,
+    turn = (Math.PI * 2) / steps,
+    reach = 4;
+  const line = Float64Array.from({ length: steps }, (_, i) =>
+    fittedHairlineY(i * turn, face, detail),
+  );
+  return (y: number, angle: number) => {
+    if (y < -0.6) return -1;
+    const column = Math.round(angle / turn) + steps * 4;
+    const above = y - line[column % steps]!;
+    let depth = Math.abs(above);
+    for (let k = 1; k <= reach; k++)
+      for (const side of [-k, k]) {
+        const gap = y - line[(column + side) % steps]!;
+        const across = k * turn * 0.86;
+        depth = Math.min(depth, gap * above <= 0 ? across : Math.hypot(across, gap));
+      }
+    return above < 0 ? -depth : depth;
+  };
 }
 
 /** The same surface sampler positions facial details and the fitted hair. */
@@ -123,9 +156,9 @@ function faceRing(y: number, seed: number) {
   const face = faceMorphology(seed);
   ring.width *=
     1 +
-    (face.jaw - 1) * Math.exp(-(((y + 0.74) / 0.28) ** 2)) +
-    (face.chinWidth - 1) * Math.exp(-(((y + 0.99) / 0.145) ** 2)) +
-    (face.cheek - 1) * Math.exp(-(((y + 0.06) / 0.36) ** 2)) +
+    (face.jaw - 1) * Math.exp(-(((y + 0.7) / 0.28) ** 2)) +
+    (face.chinWidth - 1) * Math.exp(-(((y + 1) / 0.145) ** 2)) +
+    (face.cheek - 1) * Math.exp(-(((y + 0.15) / 0.34) ** 2)) +
     (face.temple - 1) * Math.exp(-(((y - 0.5) / 0.25) ** 2));
   ring.depth *= 1 + (face.cranialDepth - 1) * Math.exp(-(((y - 0.16) / 0.85) ** 2));
   return ring;
@@ -157,62 +190,79 @@ function headPointOnRing(
   // left a ledge that every light from above drew as a dark slash.
   const lateral = Math.sin(angle);
   const temporal =
-    THREE.MathUtils.smoothstep(Math.abs(lateral), 0.9, 0.99) *
-    (1 - THREE.MathUtils.smoothstep(Math.abs(y + 0.054), 0.128, y < -0.054 ? 0.82 : 0.37));
-  const x = lateral * (ring.width + Math.max(0, 0.959 - ring.width) * temporal);
+    THREE.MathUtils.smoothstep(Math.abs(lateral), 0.78, 0.99) *
+    (1 - THREE.MathUtils.smoothstep(Math.abs(y + 0.09), 0.16, y < -0.09 ? 0.7 : 0.4));
+  const x = lateral * (ring.width + Math.max(0, EAR_ROOT - ring.width) * temporal);
   const front = Math.max(0, Math.cos(angle));
+  // The border of the mandible climbs from the chin to its angle below the ear.
+  // What lies under that border is throat: it turns in towards the neck, and
+  // that turn is the jaw line every side view was missing.
+  const side = Math.abs(lateral);
+  const border = -1.06 + 0.4 * THREE.MathUtils.smoothstep(side, 0.6, 0.985);
+  const throat =
+    0.17 *
+    THREE.MathUtils.smoothstep(side, 0.5, 0.92) *
+    THREE.MathUtils.smoothstep(border - y, -0.05, 0.3);
   // Back-of-skull vertices have no frontal relief. Avoid evaluating the
   // orbital/nasal gaussians that are multiplied by zero on this hemisphere.
-  if (front === 0)
+  if (front === 0) {
+    // Below the occiput the nape belongs to the neck: the skull turns inside
+    // it instead of ending in the rim of a bowl.
+    const nape =
+      0.34 *
+      THREE.MathUtils.smoothstep(-y, 0.4, 1) *
+      THREE.MathUtils.smoothstep(-Math.cos(angle), 0, 0.6);
     return target.set(
-      x * P.headW,
+      x * (1 - Math.max(throat, nape)) * P.headW,
       y * P.headR,
-      (ring.center + Math.cos(angle) * ring.depth) * P.headD,
+      (ring.center + Math.cos(angle) * ring.depth * (1 - nape * 0.35)) * P.headD,
     );
+  }
   const noseX = x - f.noseDeviation;
   // Separate bridge, soft dorsum, rounded tip and alar wings read as an
   // athletic adult nose in both frontal and three-quarter studio views.
-  const noseBridge = f.noseProjection * 0.62 * gauss(noseX, y, 0, 0.01, f.noseWidth * 0.62, 0.33);
-  const noseTip = f.noseProjection * 0.66 * gauss(noseX, y, 0, -0.205, f.noseWidth * 0.76, 0.115);
+  const noseBridge = f.noseProjection * 0.6 * gauss(noseX, y, 0, -0.11, f.noseWidth * 0.62, 0.3);
+  const noseTip = f.noseProjection * 0.72 * gauss(noseX, y, 0, -0.325, f.noseWidth * 0.78, 0.105);
   const alar =
-    0.044 *
-    (gauss(Math.abs(noseX), y, f.noseWidth * 0.78, -0.23, 0.052, 0.068) +
-      gauss(Math.abs(noseX), y, f.noseWidth * 0.56, -0.29, 0.042, 0.052));
-  const nasalRoot = -0.026 * gauss(noseX, y, 0, 0.225, f.noseWidth * 0.68, 0.1);
-  const columella = 0.019 * gauss(noseX, y, 0, -0.32, f.noseWidth * 0.4, 0.065);
+    0.05 *
+    (gauss(Math.abs(noseX), y, f.noseWidth * 0.8, -0.355, 0.052, 0.062) +
+      gauss(Math.abs(noseX), y, f.noseWidth * 0.56, -0.405, 0.042, 0.045));
+  const nasalRoot = -0.03 * gauss(noseX, y, 0, 0.105, f.noseWidth * 0.75, 0.095);
+  const columella = 0.02 * gauss(noseX, y, 0, -0.435, f.noseWidth * 0.4, 0.055);
   const nose = noseBridge + noseTip + alar + nasalRoot + columella;
-  const sockets =
-    -0.056 *
-    (gauss(x, y, f.eyeSpacing, 0.14, 0.245, 0.185) +
-      gauss(x, y, -f.eyeSpacing, 0.14, 0.245, 0.185));
-  const brows =
-    0.036 *
-    (gauss(x, y, f.eyeSpacing, 0.315, 0.25, 0.088) +
-      gauss(x, y, -f.eyeSpacing, 0.315, 0.25, 0.088));
-  const browRidge = 0.012 * gauss(Math.abs(x), y, 0.15, 0.295, 0.135, 0.078);
+  const eyeX = Math.abs(x) - f.eyeSpacing;
+  const sockets = -0.07 * gauss(eyeX, y, -0.01, FACE.eye + 0.005, 0.225, 0.15);
+  const brows = 0.036 * gauss(eyeX, y, 0.01, FACE.brow, 0.25, 0.085);
+  const browRidge = 0.016 * gauss(Math.abs(x), y, 0.15, FACE.brow - 0.01, 0.15, 0.08);
   const cheeks =
-    0.044 *
-    (gauss(x, y, 0.5, -0.13, 0.3, 0.23) * (1 + f.cheekAsymmetry) +
-      gauss(x, y, -0.5, -0.13, 0.3, 0.23) * (1 - f.cheekAsymmetry));
-  const zygoma = 0.02 * gauss(Math.abs(x), y, 0.62, -0.06, 0.16, 0.12);
-  const buccalHollow = -0.014 * gauss(Math.abs(x), y, 0.54, -0.42, 0.15, 0.17);
-  const muzzle = 0.021 * gauss(x, y, 0, -0.49, 0.3, 0.13);
-  const philtrum = -0.024 * gauss(x, y, 0, -0.365, 0.042, 0.065);
-  const chin = 0.052 * f.chinProjection * gauss(x, y, 0, -0.85, 0.28 * f.chinWidth, 0.14);
-  const nasolabial = -0.016 * gauss(Math.abs(x), y, 0.305, -0.43, 0.07, 0.2);
-  const lipFossa = -0.018 * gauss(x, y, 0, -0.66, 0.3, 0.06);
-  const temples = -0.028 * gauss(Math.abs(x), y, 0.75, 0.28, 0.13, 0.25);
+    0.05 * gauss(Math.abs(x), y, 0.47, -0.225, 0.22, 0.16) * (1 + Math.sign(x) * f.cheekAsymmetry);
+  const zygoma = 0.034 * gauss(Math.abs(x), y, 0.6, -0.15, 0.14, 0.1);
+  const buccalHollow = -0.03 * gauss(Math.abs(x), y, 0.5, -0.56, 0.14, 0.17);
+  const muzzle = 0.034 * gauss(x, y, 0, FACE.mouth + 0.02, 0.27, 0.15);
+  const philtrum = -0.018 * gauss(x, y, 0, -0.52, 0.04, 0.06);
+  // Two soft rolls of flesh meet in the seam; the lip patches ride on them.
+  const lips =
+    0.022 * gauss(x, y, 0, FACE.mouth + 0.042, 0.17, 0.034) +
+    0.03 * gauss(x, y, 0, FACE.mouth - 0.05, 0.15, 0.04) -
+    0.02 * gauss(x, y, 0, FACE.mouth, 0.23, 0.018);
+  const chin = 0.06 * f.chinProjection * gauss(x, y, 0, -0.955, 0.24 * f.chinWidth, 0.115);
+  const nasolabial = -0.018 * gauss(Math.abs(x), y, 0.29, -0.53, 0.06, 0.15);
+  const lipFossa = -0.034 * gauss(x, y, 0, -0.8, 0.25, 0.055);
+  const temples = -0.03 * gauss(Math.abs(x), y, 0.72, 0.22, 0.13, 0.22);
   // A broad transition from the orbital rim into the cheek avoids the
   // continuous bright ridge created by a narrow, deep under-eye groove.
-  const lowerOrbit = -0.01 * gauss(Math.abs(x), y, f.eyeSpacing, -0.005, 0.21, 0.075);
-  const jawAngle = 0.032 * gauss(Math.abs(x), y, 0.66, -0.7, 0.13, 0.15);
-  const masseter = 0.031 * gauss(Math.abs(x), y, 0.64, -0.48, 0.16, 0.18);
+  const lowerOrbit = -0.014 * gauss(eyeX, y, -0.03, -0.095, 0.17, 0.06);
+  const masseter = 0.03 * gauss(Math.abs(x), y, 0.62, -0.56, 0.13, 0.17);
+  // A face is flatter than an ellipse between the outer corners of the eyes and
+  // turns to the temples over the cheekbone.
+  const across =
+    front ** THREE.MathUtils.lerp(0.74, 0.92, THREE.MathUtils.smoothstep(y, 0.35, 0.95));
   return target.set(
-    x * P.headW,
+    x * (1 - throat) * P.headW,
     y * P.headR,
     (ring.center +
-      (front > 0 ? front ** 0.88 : Math.cos(angle)) * ring.depth +
-      front ** 4 *
+      across * ring.depth * (1 - throat * 0.5) +
+      front ** 3 *
         (nose +
           sockets +
           brows +
@@ -222,12 +272,12 @@ function headPointOnRing(
           buccalHollow +
           muzzle +
           philtrum +
+          lips +
           chin +
           nasolabial +
           lipFossa +
           temples +
           lowerOrbit +
-          jawAngle +
           masseter)) *
       P.headD,
   );
@@ -243,6 +293,8 @@ function gridSurface(
   columns: number,
   rows: number,
   point: (u: number, v: number) => THREE.Vector3,
+  /** Rows that run down the face turn their front the other way. */
+  down = false,
 ) {
   const positions: number[] = [],
     uv: number[] = [],
@@ -259,13 +311,35 @@ function gridSurface(
     for (let col = 0; col < columns; col++) {
       const a = row * (columns + 1) + col,
         b = a + columns + 1;
-      indices.push(a, a + 1, b, a + 1, b + 1, b);
+      if (down) indices.push(b, a + 1, a, b, b + 1, a + 1);
+      else indices.push(a, a + 1, b, a + 1, b + 1, b);
     }
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
   geometry.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
   geometry.setIndex(indices);
   geometry.computeVertexNormals();
+  return geometry;
+}
+
+/** Hair lying on the face, `lift` head radii off it. It takes the light of the
+ * skin underneath: with normals of its own, the edge that blends into the
+ * complexion caught the lamps alone and outlined every brow and moustache. */
+function hairPatch(
+  P: HeadShape,
+  seed: number,
+  columns: number,
+  rows: number,
+  at: (u: number, v: number) => [x: number, y: number, lift: number],
+) {
+  const lifts: number[] = [];
+  const geometry = gridSurface(columns, rows, (u, v) => {
+    const [x, y, lift] = at(u, v);
+    lifts.push(lift * P.headR);
+    return new THREE.Vector3(x, y, faceSurfaceZ(P, x, y, seed));
+  });
+  const position = geometry.getAttribute("position");
+  lifts.forEach((lift, i) => position.setZ(i, position.getZ(i) + lift));
   return geometry;
 }
 
@@ -289,6 +363,17 @@ function sampleHeadNormal(
   tangentHeight.copy(sample(height + epsilon, angle, a)).sub(sample(height - epsilon, angle, b));
   return target.crossVectors(tangentAngle, tangentHeight).normalize();
 }
+
+/** One where the closed lips hide the skull, zero from their border on. */
+const behindLips = (x: number, y: number, z: number, headR: number, width: number) =>
+  z > 0
+    ? 1 -
+      THREE.MathUtils.smoothstep(
+        (x / (headR * width * 0.92)) ** 2 + ((y / headR - FACE.mouth + 0.005) / 0.062) ** 2,
+        0.35,
+        1,
+      )
+    : 0;
 
 export function sculptedHead(
   P: HeadShape,
@@ -346,22 +431,22 @@ export function sculptedHead(
     const front = Math.max(0, positions.getZ(i) / P.headD);
     // Subtle blood flow in cheeks/nose, cooler sockets and warmer temples.
     // Baked linear multipliers preserve every skin tone and add no draw calls.
-    const cheek = Math.exp(-(((Math.abs(x) - 0.52) / 0.25) ** 2) - ((y + 0.18) / 0.28) ** 2);
-    const nose = Math.exp(-((x / 0.17) ** 2) - ((y + 0.24) / 0.18) ** 2);
-    const socket = Math.exp(-(((Math.abs(x) - 0.35) / 0.2) ** 2) - ((y - 0.09) / 0.18) ** 2);
+    const cheek = Math.exp(-(((Math.abs(x) - 0.52) / 0.25) ** 2) - ((y + 0.29) / 0.26) ** 2);
+    const nose = Math.exp(-((x / 0.17) ** 2) - ((y + 0.35) / 0.16) ** 2);
+    const socket = Math.exp(-(((Math.abs(x) - 0.35) / 0.2) ** 2) - ((y + 0.01) / 0.16) ** 2);
     const frontal = Math.min(1, front);
     const noseX = x - face.noseDeviation;
-    const nostril = gauss(Math.abs(noseX), y, face.noseWidth * 0.62, -0.302, 0.036, 0.047);
-    const orbitalWarmth = gauss(Math.abs(x), y, face.eyeSpacing, 0.044, 0.19, 0.085);
-    const cheekbone = gauss(Math.abs(x), y, 0.53, -0.027, 0.19, 0.104);
+    const nostril = gauss(Math.abs(noseX), y, face.noseWidth * 0.62, -0.418, 0.036, 0.04);
+    const orbitalWarmth = gauss(Math.abs(x), y, face.eyeSpacing, -0.055, 0.19, 0.08);
+    const cheekbone = gauss(Math.abs(x), y, 0.53, -0.13, 0.19, 0.104);
     const warmth = (cheek * 0.071 + nose * 0.043 + orbitalWarmth * 0.031) * frontal;
     // Local albedo, not a fake lighting lobe: warm vascular areas and the
     // lightly desaturated malar ridge remain coherent under moving lights.
     const pigmentLift = cheekbone * frontal * 0.041;
-    const nasalFold = gauss(Math.abs(x), y, 0.18, -0.28, 0.06, 0.09);
-    const philtrum = gauss(x, y, 0, -0.37, 0.045, 0.075);
-    const chinFossa = gauss(x, y, 0, -0.67, 0.26, 0.055);
-    const bridge = gauss(Math.abs(x), y, 0.115, 0.055, 0.055, 0.24);
+    const nasalFold = gauss(Math.abs(x), y, 0.18, -0.4, 0.06, 0.08);
+    const philtrum = gauss(x, y, 0, -0.52, 0.045, 0.07);
+    const chinFossa = gauss(x, y, 0, -0.8, 0.25, 0.05);
+    const bridge = gauss(Math.abs(x), y, 0.115, -0.06, 0.055, 0.22);
     const jawline = gauss(Math.abs(x), y, 0.61, -0.76, 0.2, 0.12);
     const subJaw = gauss(x, y, 0, -1.04, 0.58, 0.12);
     const templeShade = gauss(Math.abs(x), y, 0.72, 0.24, 0.14, 0.24);
@@ -388,6 +473,13 @@ export function sculptedHead(
     );
   }
   geometry.setAttribute("color", new THREE.BufferAttribute(complexion, 3));
+  // The lips are surfaces of their own. Behind them the skull steps back, or it
+  // cut through the lower one as soon as the jaw opened.
+  if (detail)
+    for (let i = 0; i < positions.count; i++) {
+      const [px, py, pz] = [positions.getX(i), positions.getY(i), positions.getZ(i)];
+      positions.setZ(i, pz - P.headR * 0.03 * behindLips(px, py, pz, P.headR, face.mouthWidth));
+    }
   for (let a = 0; a < normal.count; a += columns + 1) {
     const b = a + columns;
     const n = new THREE.Vector3(
@@ -412,7 +504,10 @@ export function sculptedHair(
   const f = faceMorphology(look.seed);
   // Coarser shells cut chords through the skull: without extra clearance the
   // parting and the nape sank under the skin and left bald patches.
-  const clearance = detail && (sampling?.columns ?? 96) < 90 ? 0.014 : 0.004;
+  const clearance = (sampling?.columns ?? (detail ? 96 : 18)) < 90 ? 0.014 : 0.004;
+  const depthAt = hairlineDepth(f, detail);
+  const depths: number[] = [];
+  const crests: number[] = [];
   const geometry = gridSurface(
     // Spend the extra vertices on close athletes only. The scalp is one
     // continuous surface, so strand relief below does not add meshes/draws.
@@ -425,21 +520,34 @@ export function sculptedHair(
       const hairline = fittedHairlineY(angle, f, detail);
       const y = hairline + (1.14 - hairline) * v;
       const p = headPoint(P, y, angle, look.seed);
+      const depth = v === 0 ? 0 : depthAt(y, angle);
+      depths.push(depth);
       // Clear the skin by a fraction of a millimetre. A constant radial
       // inflation at the pole turned the crown into a blunt helmet rim.
       const minimumRadius = Math.hypot(p.x, p.z) + P.headR * 0.003 * Math.sin(v * Math.PI);
-      const fade = THREE.MathUtils.smoothstep(v, 0, 0.22);
+      // A mohawk is one crest from the forehead to the nape.
+      const crest = style === "mohawk" ? Math.exp(-((p.x / (P.headW * 0.26)) ** 4)) : 1;
+      crests.push(crest);
+      // An afro leaves the hairline at once, as a ball does; cut hair lies down.
+      const fade =
+        style === "afro"
+          ? Math.sqrt(THREE.MathUtils.clamp(depth / 0.4, 0, 1))
+          : crest *
+            THREE.MathUtils.smoothstep(v, 0, 0.22) *
+            THREE.MathUtils.smoothstep(depth, 0, 0.11);
       const textured = style === "curly" || style === "afro";
       const volume =
         style === "braids"
           ? 0.011
           : style === "afro"
-            ? 0.32
+            ? 0
             : style === "curly"
               ? 0.135
               : style === "medium"
                 ? 0.095
-                : 0.042;
+                : style === "mohawk"
+                  ? 0.36
+                  : 0.042;
       // Modern footballer tapered side fade: tighter above the ears and nape,
       // blooming naturally into layered crown volume and a swept frontal quiff.
       const crown = THREE.MathUtils.smoothstep(v, 0.18, 0.86);
@@ -447,7 +555,11 @@ export function sculptedHair(
         style === "afro"
           ? 1
           : THREE.MathUtils.lerp(0.28, 1.0, THREE.MathUtils.smoothstep(v, 0.1, 0.44)) *
-            (1 - temples ** 1.6 * (1 - crown) * (style === "medium" ? 0.35 : 0.62));
+            // Clippers leave the sides close to the skull; what stands up is on top.
+            (1 -
+              temples ** 1.6 *
+                (1 - THREE.MathUtils.smoothstep(y, 0.5, 0.98)) *
+                (style === "medium" ? 0.56 : 0.86));
       const quiff =
         !textured && (style === "short" || style === "medium")
           ? (style === "medium" ? 0.08 : 0.046) *
@@ -457,14 +569,13 @@ export function sculptedHair(
           : 0;
       const strands = detail
         ? textured
-          ? // Round curls in staggered rows; crossed waves drew combed ridges.
-            0.042 *
-            Math.sin(angle * 15 + 2.2 * Math.sin(v * 9)) *
-            Math.sin(v * 34 + 1.8 * Math.sin(angle * 6))
+          ? // Curls stand out at random. Waves of any kind drew combed ridges.
+            0.07 * Math.abs((Math.sin((u % 1) * 1229.8 + v * 5632.7) * 437.585) % 1)
           : (style === "braids" ? 0.005 : 0.024) *
             Math.sin(angle * 17 + v * 8 + f.parting * 3) *
             Math.sin(v * Math.PI) *
-            (0.45 + 0.55 * crown)
+            (0.45 + 0.55 * crown) *
+            sideFade
         : 0;
       // Taper the frontal temples and cut a sculpted seeded part through the
       // crown so short and medium cuts break away from a smooth helmet cap.
@@ -497,11 +608,18 @@ export function sculptedHair(
       p.x *= shell;
       p.z *= shell;
       const ordinaryLift = (volume * (0.18 + crown * 0.4) + quiff * 0.8) * fade * sideFade;
-      const texturedLift = style === "afro" ? volume * fade : volume * fade * 0.72;
       p.y +=
         P.headR *
-        ((textured ? texturedLift : ordinaryLift) +
+        ((textured ? volume * fade * 0.72 : ordinaryLift) +
           (style === "short" || style === "medium" ? 0.022 * front * v * (1 - v) * 4 : 0));
+      if (style === "afro") {
+        // It grows the same length all round: a ball, whatever skull is inside.
+        const centre = P.headR * 0.3;
+        p.y -= centre;
+        const reach = P.headR * (1.12 + 0.12 * look.hairVolume + strands);
+        p.multiplyScalar(1 + fade * Math.max(0, reach / p.length() - 1));
+        p.y += centre;
+      }
       const sweep =
         P.headR * (0.044 + f.parting * 0.058) * Math.sin(v * Math.PI) * front * fade * templeTaper;
       // Hair combed across leaves the scalp on one side only. Moving the whole
@@ -522,7 +640,8 @@ export function sculptedHair(
   const colors = new Float32Array(uv.count * 3);
   const partAngle = f.parting * 0.42;
   const hair = new THREE.Color(look.hairColor).toArray();
-  const scalp = follicleTone(look, SCALP_FADE).toArray();
+  const bare = follicleTone(look, 0).toArray();
+  const cut = follicleTone(look, 1).toArray();
   for (let i = 0; i < uv.count; i++) {
     const angle = headAngle(uv.getX(i));
     const v = uv.getY(i);
@@ -540,9 +659,17 @@ export function sculptedHair(
     // the fringe keeps a short edge. The rim of the shell was a painted cap.
     const side = 1 - THREE.MathUtils.smoothstep(Math.cos(angle), 0.2, 0.75);
     const fade =
-      1 - THREE.MathUtils.smoothstep(v, 0.02, 0.09 + side * (style === "afro" ? 0.1 : 0.36));
+      1 -
+      THREE.MathUtils.smoothstep(crests[i]!, 0.02, 0.3) *
+        THREE.MathUtils.smoothstep(depths[i]!, 0, 0.07 + side * (style === "afro" ? 0.08 : 0.3));
+    // The rim takes the tone of the scalp it lies on, or it is a drawn line.
+    const cover = scalpCover(depths[i]!) * (MACHINE_CUT[style] ?? SCALP_FADE);
     colors.set(
-      hair.map((tone, c) => value * (1 - fade) + (fade * scalp[c]!) / Math.max(0.002, tone)),
+      hair.map(
+        (tone, c) =>
+          value * (1 - fade) +
+          (fade * THREE.MathUtils.lerp(bare[c]!, cut[c]!, cover)) / Math.max(0.002, tone),
+      ),
       i * 3,
     );
   }
@@ -554,6 +681,22 @@ function curve(points: THREE.Vector3[], radius: number, segments = 14) {
   return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), segments, radius, 5, false);
 }
 
+/** Hair hangs in a lock that swells below its root and thins to a tip. */
+function hangingLock(points: THREE.Vector3[], radius: number, segments: number, blunt = 3) {
+  const path = new THREE.CatmullRomCurve3(points);
+  const lock = new THREE.TubeGeometry(path, segments, radius, 6, false);
+  const position = lock.getAttribute("position");
+  const centre = new THREE.Vector3(),
+    point = new THREE.Vector3();
+  for (let i = 0; i < position.count; i++) {
+    const t = Math.floor(i / 7) / segments;
+    const girth = 0.72 + 0.4 * Math.sin(Math.min(1, t * 1.6) * Math.PI * 0.5) - 0.98 * t ** blunt;
+    point.fromBufferAttribute(position, i).sub(path.getPointAt(t, centre)).multiplyScalar(girth);
+    position.setXYZ(i, centre.x + point.x, centre.y + point.y, centre.z + point.z);
+  }
+  return lock;
+}
+
 export function eyePatch(P: Proportions, side: number, seed: number) {
   const f = faceMorphology(seed);
   const eye = renderedEyeMetrics(f);
@@ -563,7 +706,7 @@ export function eyePatch(P: Proportions, side: number, seed: number) {
     const aperture = Math.sin(u * Math.PI) ** 0.78;
     const x = P.headW * (side * f.eyeSpacing + t * eye.width * 0.94);
     const y =
-      P.headR * (0.14 + side * f.eyeAsymmetry + side * t * 0.012) +
+      P.headR * (FACE.eye + side * f.eyeAsymmetry + side * t * 0.012) +
       // Use the very same rim as the attached lids. The narrower old sclera
       // left a skin gap at its corners and exposed a complete circular iris.
       aperture * P.headR * (v * 0.96 - 0.5) * eye.opening;
@@ -683,16 +826,16 @@ export function sculptedEar(P: Proportions, side: number, detail: boolean) {
     const rim =
       -0.015 + flare + helix * 0.045 + antihelix * v * 0.028 + concha + tragus + lobe * v * 0.01;
     const depth = THREE.MathUtils.lerp(rim, -0.022, fold);
-    const localY = sinA * v * (0.205 + lobe * 0.016);
-    const localZ = cosA * v * 0.125;
+    const localY = sinA * v * (0.275 + lobe * 0.016);
+    const localZ = cosA * v * 0.158;
     // Natural ~11 degree anatomical posterior ear tilt (top tilts back, lobe forward).
     const tilt = 0.19;
     const tiltedY = localY * Math.cos(tilt) - localZ * Math.sin(tilt);
     const tiltedZ = localY * Math.sin(tilt) + localZ * Math.cos(tilt);
     return new THREE.Vector3(
       // The concha must stay near the skull surface even on narrow heads.
-      side * Math.max(P.headW * 0.925, P.headW * 0.965 + R * depth),
-      R * (-0.06 + tiltedY),
+      side * Math.max(P.headW * (EAR_ROOT - 0.034), P.headW * (EAR_ROOT + 0.006) + R * depth),
+      R * (-0.1 + tiltedY),
       R * (-0.045 + tiltedZ),
     );
   });
@@ -730,14 +873,16 @@ export function sculptedEar(P: Proportions, side: number, detail: boolean) {
 
 export function lipPatch(P: Proportions, seed: number, lower: boolean) {
   const f = faceMorphology(seed);
-  const geometry = gridSurface(24, 6, (u, v) => {
+  // Lower lip rows run downward.
+  const lip = (u: number, v: number) => {
     const t = u * 2 - 1;
     const x = t * P.headR * f.mouthWidth;
     const arch = Math.sin(u * Math.PI);
-    const seam = -0.498 + 0.01 * (1 - t * t) + t * f.mouthTilt;
+    const seam = FACE.mouth + 0.01 * (1 - t * t) + t * f.mouthTilt;
     const cupid = 0.018 * Math.exp(-(((Math.abs(t) - 0.28) / 0.17) ** 2));
     const cornerDip = 0.003 * THREE.MathUtils.smoothstep(Math.abs(t), 0.68, 1);
-    const lipHeight = lower ? 0.064 : 0.027 + cupid;
+    const fullness = 0.62 + f.lipVolume * 14.5;
+    const lipHeight = (lower ? 0.094 : 0.053 + cupid) * fullness;
     const y =
       P.headR * (seam + (lower ? -1 : 1) * arch * v * lipHeight - (lower ? 1 : -1) * cornerDip * v);
     return new THREE.Vector3(
@@ -753,31 +898,21 @@ export function lipPatch(P: Proportions, seed: number, lower: boolean) {
               (0.008 * (1 - v) ** 2 +
                 f.lipVolume * (lower ? 0.6 : 0.5) * Math.sin(v * Math.PI) * (1 - v))),
     );
-  });
-  // Lower lip rows run downward. Reverse their winding so the vermilion
-  // surface faces the camera instead of disappearing behind backface culling.
-  if (lower) {
-    const index = geometry.getIndex()!;
-    for (let i = 0; i < index.count; i += 3) {
-      const first = index.getX(i);
-      index.setX(i, index.getX(i + 2));
-      index.setX(i + 2, first);
-    }
-    geometry.computeVertexNormals();
-  }
+  };
+  const geometry = gridSurface(24, 6, lip, lower);
   const color = new Float32Array(geometry.getAttribute("position").count * 3);
   const uv = geometry.getAttribute("uv");
   for (let i = 0; i < color.length; i += 3) {
     const u = uv.getX(i / 3),
       v = uv.getY(i / 3);
     const arch = Math.sin(u * Math.PI) ** 0.65;
-    const pigment = arch * (1 - THREE.MathUtils.smoothstep(v, 0.52, 1));
+    const pigment = arch * (1 - THREE.MathUtils.smoothstep(v, 0.7, 1));
     const seam = (1 - THREE.MathUtils.smoothstep(v, 0, 0.18)) * arch * 0.072;
     // Richer warm vermilion fades cleanly into corners and outer attachment
     // while keeping the outer row (v=1) flush at (1,1,1) with shared skin.
-    color[i] = 1 - pigment * 0.03 - seam;
-    color[i + 1] = 1 - pigment * (lower ? 0.28 : 0.34) - seam;
-    color[i + 2] = 1 - pigment * (lower ? 0.22 : 0.26) - seam * 0.72;
+    color[i] = 1 - pigment * (lower ? 0.1 : 0.17) - seam;
+    color[i + 1] = 1 - pigment * (lower ? 0.46 : 0.5) - seam;
+    color[i + 2] = 1 - pigment * (lower ? 0.38 : 0.42) - seam * 0.72;
   }
   geometry.setAttribute("color", new THREE.Float32BufferAttribute(color, 3));
   mapHeadSurfaceUv(geometry, P, seed);
@@ -829,7 +964,7 @@ function mouthInterior(P: Proportions, seed: number) {
     const x = t * P.headR * f.mouthWidth * 0.88;
     // A relaxed mouth has a narrow seam. The jaw exposes this interior while
     // speaking; a permanently tall cavity made a neutral face look grimacing.
-    const y = P.headR * (-0.497 + t * f.mouthTilt + (v - 0.5) * arch * 0.016);
+    const y = P.headR * (FACE.mouth + 0.001 + t * f.mouthTilt + (v - 0.5) * arch * 0.016);
     return new THREE.Vector3(x, y, faceSurfaceZ(P, x, y, seed) + P.headR * 0.0025);
   });
 }
@@ -841,9 +976,9 @@ export function sculptedBeard(P: HeadShape, look: PlayerLook, detail = true) {
   if (moustache) return sculptedMoustache(P, look, detail);
   const full = look.beard === "full";
   const geometry = gridSurface(detail ? 40 : 16, detail ? 18 : 8, (u, v) => {
-    const angle = (u - 0.5) * (look.beard === "goatee" ? 0.78 : 3.02);
+    const angle = (u - 0.5) * (look.beard === "goatee" ? 0.86 : 3);
     const side = Math.abs(Math.sin(angle));
-    const bottom = -1.075 + side * 0.12;
+    const bottom = -1.115 + side ** 2 * 0.2;
     // A smooth, tapered cheek line with a restrained seeded break-up avoids
     // the ruler-straight mask that made every beard look painted on.
     const edge = detail
@@ -853,15 +988,17 @@ export function sculptedBeard(P: HeadShape, look: PlayerLook, detail = true) {
     // Keep growth below the lower vermilion at the centre, then rise along
     // the jaw toward the sideburns. The former flat central edge crossed the
     // relaxed mouth and turned the lower face into a dark hemispherical cap.
-    const cheekRise = (full ? 0.385 : 0.345) * side ** 1.7;
-    const top = -0.605 + cheekRise + edge;
+    // Before the ear it climbs into the sideburn instead of ending on the cheek.
+    const cheekRise =
+      (full ? 0.44 : 0.4) * side ** 1.7 + 0.19 * THREE.MathUtils.smoothstep(side, 0.92, 0.995);
+    const top = -0.755 + cheekRise + edge;
     const p = headPoint(P, bottom + (top - bottom) * v, angle, look.seed);
     const chin = Math.max(0, Math.cos(angle)) ** 2;
     const taper = 1 - THREE.MathUtils.smoothstep(v, 0.7, 1);
     const lift = full
       ? taper * (0.005 + chin * Math.sin(Math.PI * v) * 0.022)
       : look.beard === "stubble"
-        ? 0.0008
+        ? 0.0025
         : 0.003;
     p.x += P.headR * lift * Math.sin(angle);
     p.z += P.headR * (lift + 0.002) * Math.cos(angle);
@@ -882,43 +1019,31 @@ export function sculptedBeard(P: HeadShape, look: PlayerLook, detail = true) {
  * the face. It uses fewer triangles and the beard's existing material. */
 export function sculptedMoustache(P: HeadShape, look: PlayerLook, detail = true) {
   const f = faceMorphology(look.seed);
-  const geometry = gridSurface(detail ? 22 : 12, 3, (u, v) => {
+  const geometry = hairPatch(P, look.seed, detail ? 16 : 12, 4, (u, v) => {
     const t = u * 2 - 1;
-    const taper = Math.max(0.035, Math.sin(u * Math.PI) ** 0.75);
+    const taper = Math.max(0.035, Math.sin(u * Math.PI) ** 0.6);
     const x = t * P.headR * (f.mouthWidth * 0.93);
     const split = Math.exp(-((t / 0.15) ** 2));
     // Taper the silhouette itself, not just its relief. The previous fixed
     // top/bottom edges left a dark rectangle at either side of the philtrum.
-    const centre = -0.397 - Math.abs(t) * 0.004 + split * 0.008;
-    const halfHeight = 0.044 * taper * (1 - split * 0.58) * (0.9 + Math.abs(t) * 0.2);
-    const y = P.headR * (centre + (1 - v * 2) * halfHeight + t * f.mouthTilt * 0.45);
-    return new THREE.Vector3(
-      x,
-      y,
-      faceSurfaceZ(P, x, y, look.seed) + P.headR * (0.002 + taper * Math.sin(v * Math.PI) * 0.0065),
-    );
+    // It thins out over the corners of the mouth and stands on the upper lip.
+    const centre = -0.549 - t * t * 0.03 + split * 0.008;
+    const halfHeight = 0.056 * taper * (1 - split * 0.44);
+    const y = P.headR * (centre + (v * 2 - 1) * halfHeight + t * f.mouthTilt * 0.45);
+    return [x, y, 0.002 + taper * Math.sin(v * Math.PI) * 0.0065];
   });
-  // Rows run down the face, so their front-facing winding is reversed.
-  const index = geometry.getIndex()!;
-  for (let i = 0; i < index.count; i += 3) {
-    const first = index.getX(i);
-    index.setX(i, index.getX(i + 2));
-    index.setX(i + 2, first);
-  }
-  geometry.computeVertexNormals();
-  return tintBeardSurface(geometry, look, (u, v) => {
+  tintBeardSurface(geometry, look, (u, v) => {
     const t = u * 2 - 1;
-    const edge = Math.abs(v * 2 - 1);
-    return (
-      0.18 +
-      0.82 *
-        Math.max(
-          THREE.MathUtils.smoothstep(edge, 0.35, 1) * 0.88,
-          Math.exp(-((t / 0.14) ** 2)) * 0.9,
-          THREE.MathUtils.smoothstep(Math.abs(t), 0.78, 1),
-        )
+    return Math.max(
+      THREE.MathUtils.smoothstep(Math.abs(v * 1.9 - 0.8), 0.45, 1),
+      Math.exp(-((t / 0.12) ** 2)) * 0.6,
+      THREE.MathUtils.smoothstep(Math.abs(t), 0.72, 1),
     );
   });
+  // Whiskers as thick as those of the beard, not its whole map on one lip.
+  const uv = geometry.getAttribute("uv");
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 0.18 + 0.4, uv.getY(i) * 0.2 + 0.3);
+  return geometry;
 }
 
 function tintBeardSurface(
@@ -946,7 +1071,7 @@ function tintBeardSurface(
 export function eyelidSurface(P: Proportions, side: number, seed: number, upper: boolean) {
   const f = faceMorphology(seed);
   const eye = renderedEyeMetrics(f);
-  const geometry = gridSurface(24, 4, (u, v) => {
+  const lid = (u: number, v: number) => {
     const t = u * 2 - 1,
       arch = Math.max(0.012, Math.sin(u * Math.PI) ** 0.8);
     const x = P.headW * (side * f.eyeSpacing + t * eye.width * 0.94);
@@ -954,7 +1079,7 @@ export function eyelidSurface(P: Proportions, side: number, seed: number, upper:
     const fold = upper ? 0.044 : 0.028;
     const y =
       P.headR *
-      (0.14 +
+      (FACE.eye +
         side * f.eyeAsymmetry +
         side * t * 0.012 +
         (upper ? 1 : -1) * arch * (rim + v * fold));
@@ -980,16 +1105,8 @@ export function eyelidSurface(P: Proportions, side: number, seed: number, upper:
           ) +
             tarsalCrease),
     );
-  });
-  if (!upper) {
-    const index = geometry.getIndex()!;
-    for (let i = 0; i < index.count; i += 3) {
-      const first = index.getX(i);
-      index.setX(i, index.getX(i + 2));
-      index.setX(i + 2, first);
-    }
-    geometry.computeVertexNormals();
-  }
+  };
+  const geometry = gridSurface(24, 4, lid, !upper);
   const uv = geometry.getAttribute("uv");
   const color = new Float32Array(uv.count * 3);
   for (let i = 0; i < uv.count; i++) {
@@ -997,14 +1114,15 @@ export function eyelidSurface(P: Proportions, side: number, seed: number, upper:
     const v = uv.getY(i);
     // Warm dark lash-line rim on the upper eyelid frames the eye naturally;
     // attached edge (v=1) settles back to (1,1,1) for seamless skull transition.
-    const lash = upper ? (1 - THREE.MathUtils.smoothstep(v, 0, 0.32)) * arch * 0.24 : 0;
+    const lash = upper ? (1 - THREE.MathUtils.smoothstep(v, 0.2, 0.5)) * arch * 0.86 : 0;
     const rim = (1 - THREE.MathUtils.smoothstep(v, 0, 0.75)) * arch * (upper ? 0.16 : 0.12);
-    const crease = upper ? gauss(v, 0, 0.56, 0, 0.16, 1) * arch * 0.065 : 0;
+    // The lid lies in the shade of the brow. Lit like the cheek, it stared.
+    const crease = upper ? gauss(v, 0, 0.6, 0, 0.26, 1) * arch * 0.2 : 0;
     color.set(
       [
-        Math.max(0.62, 1 - rim * 0.45 - lash * 0.85 - crease),
-        Math.max(0.58, 1 - rim - lash - crease * 1.1),
-        Math.max(0.56, 1 - rim * 1.12 - lash * 1.05 - crease * 1.15),
+        Math.max(0.09, 1 - rim * 0.45 - lash - crease),
+        Math.max(0.07, 1 - rim - lash - crease * 1.1),
+        Math.max(0.06, 1 - rim * 1.12 - lash - crease * 1.15),
       ],
       i * 3,
     );
@@ -1028,7 +1146,7 @@ export function eyelidPivot(P: Proportions, side: number, seed: number, upper: b
   const x = P.headW * side * f.eyeSpacing;
   const y =
     P.headR *
-    (0.14 +
+    (FACE.eye +
       side * f.eyeAsymmetry +
       (upper ? 1 : -1) * (eye.opening * (upper ? 0.46 : 0.5) + (upper ? 0.044 : 0.028)));
   return new THREE.Vector3(x, y, faceSurfaceZ(P, x, y, seed) + P.headR * 0.0008);
@@ -1037,7 +1155,7 @@ export function eyelidPivot(P: Proportions, side: number, seed: number, upper: b
 export function eyebrowSurface(P: Proportions, side: number, seed: number) {
   const f = faceMorphology(seed);
   const eye = renderedEyeMetrics(f);
-  return gridSurface(24, 4, (u, v) => {
+  return hairPatch(P, seed, 24, 4, (u, v) => {
     const t = u * 2 - 1;
     const x = P.headW * (side * f.eyeSpacing + t * eye.width * 1.12);
     const outer = Math.max(0, side * t);
@@ -1045,22 +1163,19 @@ export function eyebrowSurface(P: Proportions, side: number, seed: number) {
     // Natural, straighter athletic male brow: full medial head, restrained arch, clean tail.
     const taper =
       Math.max(0.06, Math.sin(u * Math.PI) ** 0.55) * (1.08 - outer * 0.36 + inner * 0.1);
-    const arch = 0.018 * Math.exp(-(((t + side * 0.16) / 0.62) ** 2));
+    const arch = 0.012 * Math.exp(-(((t + side * 0.16) / 0.62) ** 2));
     const tailDrop = 0.018 * THREE.MathUtils.smoothstep(outer, 0.28, 1);
     const hairRelief = 0.0014 * Math.sin(u * Math.PI * 19 + v * 2.4) * Math.sin(v * Math.PI);
     const y =
       P.headR *
-      (0.298 +
+      (FACE.brow -
+        0.012 +
         side * f.browAsymmetry +
         arch -
         tailDrop +
         side * (u - 0.5) * 0.012 +
-        (v - 0.5) * 0.038 * taper);
-    return new THREE.Vector3(
-      x,
-      y,
-      faceSurfaceZ(P, x, y, seed) + P.headR * (0.014 + Math.sin(v * Math.PI) * 0.0055 + hairRelief),
-    );
+        (v - 0.5) * 0.074 * taper);
+    return [x, y, 0.006 + Math.sin(v * Math.PI) * 0.005 + hairRelief];
   });
 }
 
@@ -1090,34 +1205,52 @@ export const MACHINE_CUT: Partial<Record<PlayerLook["hairStyle"], number>> = {
   mohawk: 0.84,
 };
 const SCALP_FADE = 0.7;
+const scalpCover = (depth: number) => THREE.MathUtils.smoothstep(depth, -0.05, 0.12);
 /** Follicles under the skin: a shaved head reads as cut hair, not as a bare
  * dome, every haircut starts from a shadow instead of a cut-out edge, and the
  * jaw of a grown man is never one flat colour with his forehead. */
-function shadeFollicles(geometry: THREE.BufferGeometry, P: HeadShape, look: PlayerLook) {
+function shadeFollicles(
+  geometry: THREE.BufferGeometry,
+  P: HeadShape,
+  look: PlayerLook,
+  hi: boolean,
+) {
   const face = faceMorphology(look.seed);
   const skin = new THREE.Color(skinAlbedo(look.skin)).toArray();
   const full = follicleTone(look, 1).toArray();
-  const cut = MACHINE_CUT[look.hairStyle] ?? SCALP_FADE;
+  // A coarse shell of hair sinks into the skull here and there: under it the
+  // scalp is as dark as the hair, or the gaps read as bald patches.
+  const shell = look.hairStyle !== "bald" && look.hairStyle !== "buzz";
+  const cut = shell && !hi ? 1 : (MACHINE_CUT[look.hairStyle] ?? SCALP_FADE);
   const position = geometry.getAttribute("position");
   const uv = geometry.getAttribute("uv");
   const color = geometry.getAttribute("color") as THREE.BufferAttribute;
   const razor = 0.05 + ((look.seed >>> 5) % 4) * 0.045;
+  const depthAt = hairlineDepth(face, true);
   for (let i = 0; i < position.count; i++) {
     const angle = headAngle(uv.getX(i));
     const front = Math.cos(angle);
     const y = position.getY(i) / P.headR;
-    const scalp = THREE.MathUtils.smoothstep(y - fittedHairlineY(angle, face, true), -0.13, 0.09);
+    const scalp = scalpCover(depthAt(y, angle));
     // Below the line from the sideburn to the corner of the mouth, off the lips.
     const jaw =
       THREE.MathUtils.smoothstep(-0.12 - 0.26 * Math.max(0, front) ** 2 - y, 0, 0.16) *
       THREE.MathUtils.smoothstep(front, -0.1, 0.4) *
-      (1 - gauss(position.getX(i) / P.headW, y, 0, -0.49, 0.24, 0.05));
+      (1 - gauss(position.getX(i) / P.headW, y, 0, FACE.mouth, 0.24, 0.05));
     const cover = Math.max(scalp * cut, jaw * razor);
+    // What an open mouth shows between the lips.
+    const inside = hi
+      ? 1 -
+        0.94 *
+          behindLips(position.getX(i), position.getY(i), position.getZ(i), P.headR, face.mouthWidth)
+      : 1;
     for (let c = 0; c < 3; c++)
       color.setComponent(
         i,
         c,
-        color.getComponent(i, c) * (1 - cover + (cover * full[c]!) / Math.max(0.002, skin[c]!)),
+        color.getComponent(i, c) *
+          inside *
+          (1 - cover + (cover * full[c]!) / Math.max(0.002, skin[c]!)),
       );
   }
   return geometry;
@@ -1137,7 +1270,7 @@ export function* sculptedFaceSteps(
     (hi ? (portrait ? { columns: 136, rows: 102 } : { columns: 80, rows: 68 }) : undefined);
   const head: RigPart[] = [
     rigPart(
-      shadeFollicles(sculptedHead(P, look.seed, hi, portrait, headSampling), P, look),
+      shadeFollicles(sculptedHead(P, look.seed, hi, portrait, headSampling), P, look, hi),
       mats.skin,
       undefined,
       true,
@@ -1158,14 +1291,14 @@ export function* sculptedFaceSteps(
   // folds matching landmarks together instead of allocating one material or
   // draw per nostril, fold, ring or catchlight.
   const eyeWhite = eyeWhiteMaterial(hi);
-  const iris = irisMaterial(look.eyeColor, hi);
+  const iris = irisMaterial(irisTone(look), hi);
   const pupil = pupilMaterial(hi);
   const skinDetail = skinDetailMaterial(look.skin, hi);
   yield;
   for (const side of [-1, 1]) {
     head.push(rigPart(sculptedEar(P, side, hi), mats.skin, undefined, true));
     const x = side * P.headW * f.eyeSpacing,
-      y = R * (0.14 + side * f.eyeAsymmetry);
+      y = R * (FACE.eye + side * f.eyeAsymmetry);
     const socketZ = faceSurfaceZ(P, x, y, look.seed);
     const z = socketZ + R * 0.043;
     // Keep the exported dome's measurement contract intact, then sink its
@@ -1239,7 +1372,7 @@ export function* sculptedFaceSteps(
     yield;
     const browGeometry = eyebrowSurface(P, side, look.seed);
     const detailMaterial = skinDetail as THREE.MeshStandardMaterial;
-    const browColor = new THREE.Color(look.hairColor);
+    const browColor = bodyHairTone(look.skin, look.hairColor);
     const browSkin = new THREE.Color(skinAlbedo(look.skin));
     const browColors = new Float32Array(browGeometry.getAttribute("position").count * 3);
     const browUv = browGeometry.getAttribute("uv");
@@ -1266,10 +1399,18 @@ export function* sculptedFaceSteps(
     face.push(rigPart(browGeometry, detailMaterial));
     // A recessed oval opening reads as a nostril; the old projected sphere
     // made two charcoal beads sit on the end of the nose in close-up.
-    const nx = f.noseDeviation * P.headW + side * R * f.noseWidth * 0.76,
-      ny = -R * 0.25;
+    const nx = f.noseDeviation * P.headW + side * R * f.noseWidth * 0.5,
+      ny = -R * 0.425;
+    const nostril = new THREE.CircleGeometry(R * 0.0155, hi ? 10 : 7);
+    nostril.setAttribute(
+      "color",
+      new THREE.BufferAttribute(
+        new Float32Array(nostril.getAttribute("position").count * 3).fill(0.16),
+        3,
+      ),
+    );
     face.push(
-      rigPart(new THREE.CircleGeometry(R * 0.0155, hi ? 10 : 7), skinDetail, {
+      rigPart(nostril, skinDetail, {
         position: [nx, ny, faceSurfaceZ(P, nx, ny, look.seed) + R * 0.0045],
         scale: [1.28, 0.54, 1],
       }),
@@ -1280,7 +1421,7 @@ export function* sculptedFaceSteps(
   for (let i = 0; i <= 12; i++) {
     const t = (i / 12) * 2 - 1,
       x = t * R * f.mouthWidth;
-    const y = R * (-0.495 + 0.009 * (1 - t * t) + t * f.mouthTilt);
+    const y = R * (FACE.mouth + 0.003 + 0.009 * (1 - t * t) + t * f.mouthTilt);
     lips.push(new THREE.Vector3(x, y, faceSurfaceZ(P, x, y, look.seed) + R * 0.008));
   }
   face.push(
@@ -1304,7 +1445,7 @@ export function* sculptedFaceSteps(
   if (hi && look.earring)
     face.push(
       rigPart(new THREE.SphereGeometry(R * 0.041, 8, 8), goldMaterial(hi), {
-        position: [P.headW * 1.006, -R * 0.22, R * 0.005],
+        position: [P.headW * (EAR_ROOT + 0.047), -R * 0.36, R * 0.01],
       }),
     );
 
@@ -1329,14 +1470,14 @@ export function* sculptedFaceSteps(
   if (look.hairStyle !== "bald") {
     // The fitted scalp remains fully lit in the beauty pass. Its thin shell
     // does not need to duplicate the head silhouette in the shadow map.
-    if (!(look.hairStyle in MACHINE_CUT))
+    if (look.hairStyle !== "buzz")
       hair.push(
         rigPart(
           sculptedHair(
             P,
             look,
             hi,
-            hi ? (portrait ? { columns: 96, rows: 72 } : { columns: 72, rows: 32 }) : undefined,
+            hi ? (portrait ? { columns: 96, rows: 72 } : { columns: 72, rows: 32 }) : headSampling,
           ),
           mats.hair,
         ),
@@ -1353,27 +1494,20 @@ export function* sculptedFaceSteps(
     if (look.hairStyle === "ponytail")
       (hi ? hairSecondary : hair).push(
         rigPart(
-          curve(
+          hangingLock(
             [
-              new THREE.Vector3(0, R * 0.37, -R * 0.92),
-              new THREE.Vector3(0, 0, -R * 1.19),
-              new THREE.Vector3(R * 0.09, -R * 0.6, -R * 1.2),
+              new THREE.Vector3(0, R * 0.42, -R * 0.94),
+              new THREE.Vector3(0, R * 0.3, -R * 1.18),
+              new THREE.Vector3(R * 0.02, -R * 0.12, -R * 1.27),
+              new THREE.Vector3(R * 0.08, -R * 0.68, -R * 1.17),
             ],
-            R * 0.115,
-            12,
+            R * 0.15,
+            14,
           ),
           mats.hair,
         ),
       );
-    if (look.hairStyle === "mohawk")
-      hair.push(
-        rigPart(
-          new THREE.SphereGeometry(R * 0.75, 14, 12),
-          mats.hair,
-          { position: [0, R * 0.91, -R * 0.1], scale: [0.18, 0.43, 1.12] },
-          true,
-        ),
-      );
+
     if (look.hairStyle === "dreads" || look.hairStyle === "braids") {
       const rng = makeLookRng(look.seed);
       const lockCount = hi ? 18 : 12;
@@ -1392,10 +1526,11 @@ export function* sculptedFaceSteps(
         end.y = -R * (0.36 + rng() * 0.46);
         end.x *= 1.04 + (rng() - 0.5) * 0.08;
         end.z -= R * (0.14 + rng() * 0.18);
-        const strand = curve(
+        const strand = hangingLock(
           [root, mid, end],
           R * (look.hairStyle === "braids" ? 0.042 : 0.052),
-          10,
+          12,
+          18,
         );
         // The scalp mask fades its hairline, but must not cut an open slice
         // through the circumference of a tubular lock using that same atlas.

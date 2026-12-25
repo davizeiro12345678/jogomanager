@@ -8,7 +8,7 @@ import { eyelidRotationFor, facialPoseAt, type FacialPose } from "@/game/facial-
 import type { ClipName } from "@/game/animation";
 import type { RigSkin } from "@/game/rig-skin";
 import type { Proportions } from "@/game/player-model";
-import type { FaceMorphology } from "@/game/player-morphology";
+import { FACE, type FaceMorphology } from "@/game/player-morphology";
 
 export interface FacialPresentation {
   speed: number;
@@ -80,7 +80,7 @@ export function applyRigFacialPresentation({
     const response = previewAt !== undefined ? 1 : 1 - Math.exp(-12 * adt);
     const sideSign = side === "L" ? 1 : -1;
     brow.position.y +=
-      (P.headR * (0.31 + facialShape.browAsymmetry * sideSign) + browLift - brow.position.y) *
+      (P.headR * (FACE.brow + facialShape.browAsymmetry * sideSign) + browLift - brow.position.y) *
       response;
     brow.rotation.z += ((side === "L" ? 1 : -1) * browTilt - brow.rotation.z) * response;
   }
