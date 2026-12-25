@@ -26,7 +26,7 @@ const BLOCKS = [
   },
   {
     title: "Grátis e sem obrigação de pagar",
-    body: "Dá para jogar uma carreira inteira sem gastar nada. As compras da loja são só atalhos: moedas, relatórios de olheiro, impulsos de treino e temas visuais. Nada disso é necessário para ganhar títulos.",
+    body: "Dá para jogar uma carreira inteira sem gastar nada. As compras da loja são só atalhos: moedas, relatórios de olheiro e impulsos de treino. Nada disso é necessário para ganhar títulos.",
   },
   {
     title: "Seu progresso fica salvo",
