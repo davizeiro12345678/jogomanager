@@ -96,6 +96,8 @@ describe("bundle names", () => {
   it("names the monthly pass by its old key and shows an unknown bundle as saved", () => {
     expect(productName("season_pass_monthly", "en")).toBe("Season pass");
     expect(productName("novo", "en", "Pacote novo")).toBe("Pacote novo");
+    // Off sale, but an old receipt still has to name it.
+    expect(productName("theme_pack", "en", "Temas e escudos")).toBe("Theme bundle");
   });
   it("translates the looks", () => {
     expect(themeNames(["premium_gold", "neon_stadium"], "en")).toBe("gold theme, neon stadium");

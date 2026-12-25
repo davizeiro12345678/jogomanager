@@ -1,44 +1,29 @@
 /**
- * The shopping guide under the bundles. Its numbers come from the same
- * catalogue and wallet rules the game uses, so the text never drifts from what
- * the player receives.
+ * The shopping guide under the bundles. What each one has comes from the shop's
+ * own table, the one that delivers the purchase, and the rates from the wallet
+ * rules, so the text never drifts from what the player receives.
  */
 import { Link } from "@tanstack/react-router";
 
-import { formatPrice, PACK_BY_KEY, STORE_PACKS } from "@/game/store-catalog";
+import { formatPrice, PACK_BY_KEY } from "@/game/store-catalog";
 import {
   careerValue,
-  type OfferContents,
   parseOfferContents,
   TRAINING_BOOST_EVOLUTION_PCT,
   TRAINING_BOOST_RECOVERY,
 } from "@/game/store-value";
+import { salePrice, useStoreCatalog } from "@/hooks/useStoreCatalog";
 import { catalogMessages } from "@/i18n/catalog-messages";
 import { featureMessageLanguage, fillMessage } from "@/i18n/feature-messages";
 import { careerValueText, productMessages, productName } from "@/i18n/product-messages";
 import { useT } from "@/i18n/provider";
 import {
   COIN_EXCHANGE,
+  INJURY_RECOVERY_WEEKS,
   PREMIUM_SCOUT_REPORT_SIZE,
   SEASON_PASS_WEEKLY_COINS,
 } from "@/lib/wallet-rules";
 
-/** What each bundle has besides its coins, as in the catalogue. */
-const INSIDE: Readonly<Record<string, Partial<OfferContents>>> = {
-  coins_starter: { scoutReports: 1 },
-  coins_small: { scoutReports: 2 },
-  coins_medium: { scoutReports: 5, trainingBoosts: 2 },
-  coins_large: { scoutReports: 10, trainingBoosts: 5, themes: ["premium_gold"] },
-  celebration_pack: { themes: ["celebration_extra"] },
-  stadium_pack: { themes: ["stadium_mow", "stadium_tifo"] },
-  scout_pack: { scoutReports: 15, trainingBoosts: 1 },
-  training_pack: { scoutReports: 3, trainingBoosts: 10 },
-  theme_pack: { themes: ["premium_gold", "premium_carbon", "neon_stadium", "stadium_mow"] },
-  starter_bundle: { scoutReports: 3, trainingBoosts: 2, injuryTreatments: 2 },
-  club_kit_pack: { themes: ["celebration_extra", "stadium_tifo", "premium_gold"] },
-  tactical_pack: { opponentReports: 10 },
-  medical_pack: { injuryTreatments: 5 },
-};
 const LINKS = [
   "/loja",
   "/compras",
@@ -54,15 +39,21 @@ export function ProdutosGuide() {
   const bundle = productMessages(lang);
   const locale = featureMessageLanguage(lang);
   const pass = PACK_BY_KEY["season_pass"]!;
-  const rows = STORE_PACKS.map((pack) => {
-    const contents = parseOfferContents({ coins: pack.coins, ...INSIDE[pack.key] });
-    const value = careerValue(pack.kind, contents, { annual: pack.recurring === "year" });
+  const { data: products = [] } = useStoreCatalog();
+  const rows = products.map((product) => {
+    const annual = product.key === "season_pass_annual";
+    const value = careerValue(product.kind, parseOfferContents(product.contents), { annual });
+    const { cents } = salePrice(product);
+    const price = formatPrice(cents, product.currency, locale);
     return {
-      pack,
-      name: productName(pack.key, locale),
-      price: formatPrice(pack.priceCents, pack.currency, locale),
+      key: product.key,
+      name: productName(product.key, locale, product.name),
+      price,
+      cost: product.kind === "pass" ? `${price} ${annual ? bundle.annual : bundle.month}` : price,
       total: value.coinEquivalent,
+      perReal: Math.round(value.coinEquivalent / (cents / 100)),
       inside: careerValueText(value, lang, locale).benefits,
+      coins: product.kind === "coins",
     };
   });
   const list = (text: string) => text.split("|").map((line) => <li key={line}>{line}</li>);
@@ -97,52 +88,53 @@ export function ProdutosGuide() {
             boost: COIN_EXCHANGE.training_boost,
           })}
         </p>
-        <table>
-          {head(words.columns)}
-          <tbody>
-            {rows
-              .filter(({ pack }) => pack.key.startsWith("coins_"))
-              .map(({ pack, name, price, total }) => (
-                <tr key={pack.key}>
-                  <th scope="row">{name}</th>
-                  <td>{price}</td>
-                  <td>{total.toLocaleString(locale)}</td>
-                  <td>{Math.round(total / (pack.priceCents / 100))}</td>
+        {rows.length ? (
+          <>
+            <table>
+              {head(words.columns)}
+              <tbody>
+                {rows
+                  .filter((row) => row.coins)
+                  .map(({ key, name, price, total, perReal }) => (
+                    <tr key={key}>
+                      <th scope="row">{name}</th>
+                      <td>{price}</td>
+                      <td>{total.toLocaleString(locale)}</td>
+                      <td>{perReal}</td>
+                    </tr>
+                  ))}
+              </tbody>
+            </table>
+            <p>{words.worthNote}</p>
+          </>
+        ) : null}
+      </section>
+      {rows.length ? (
+        <section>
+          <h3>{words.allTitle}</h3>
+          <table className="store-words">
+            {head(words.allColumns)}
+            <tbody>
+              {rows.map(({ key, name, cost, inside }) => (
+                <tr key={key}>
+                  <th scope="row">
+                    {name}
+                    <small>{cost}</small>
+                    {key === "starter_bundle" ? <small>{bundle.once}</small> : null}
+                  </th>
+                  <td>
+                    <ul>
+                      {inside.map(({ kind, title }) => (
+                        <li key={kind}>{title}</li>
+                      ))}
+                    </ul>
+                  </td>
                 </tr>
               ))}
-          </tbody>
-        </table>
-        <p>{words.worthNote}</p>
-      </section>
-      <section>
-        <h3>{words.allTitle}</h3>
-        <table className="store-words">
-          {head(words.allColumns)}
-          <tbody>
-            {rows.map(({ pack, name, price, inside }) => (
-              <tr key={pack.key}>
-                <th scope="row">
-                  {name}
-                  <small>
-                    {price}
-                    {pack.recurring
-                      ? ` ${pack.recurring === "year" ? bundle.annual : bundle.month}`
-                      : null}
-                  </small>
-                  {pack.key === "starter_bundle" ? <small>{bundle.once}</small> : null}
-                </th>
-                <td>
-                  <ul>
-                    {inside.map(({ kind, title, hint }) => (
-                      <li key={kind}>{kind === "cosmetic" ? hint : title}</li>
-                    ))}
-                  </ul>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </section>
+            </tbody>
+          </table>
+        </section>
+      ) : null}
       <section>
         <h3>{words.passTitle}</h3>
         <p>
@@ -178,6 +170,7 @@ export function ProdutosGuide() {
               n: PREMIUM_SCOUT_REPORT_SIZE,
               evolution: TRAINING_BOOST_EVOLUTION_PCT,
               recovery: TRAINING_BOOST_RECOVERY,
+              weeks: INJURY_RECOVERY_WEEKS,
             }),
           )}
         </ul>

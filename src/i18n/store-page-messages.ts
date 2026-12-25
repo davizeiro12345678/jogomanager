@@ -5,7 +5,7 @@ const pt = {
   backToPanel: "Painel",
   title: "Loja",
   subtitle:
-    "Moedas, olheiros, treinos, visuais e o passe de temporada. Todo pacote vem com bônus extras, e quanto maior o pacote, mais você ganha por real.",
+    "Moedas, olheiros, treinos e o passe de temporada. A loja é opcional: dá para jogar a carreira inteira sem comprar nada.",
   paymentsOff: "As compras estão desligadas nesta versão do jogo.",
   paymentsTest: "Versão de teste: nenhum pagamento é cobrado de verdade.",
 };
@@ -16,7 +16,7 @@ const messages: FeatureMessages<keyof typeof pt> = {
     backToPanel: "Dashboard",
     title: "Store",
     subtitle:
-      "Coins, scouting, training, cosmetics and the season pass. Every bundle includes extras, and larger bundles give you more value for your money.",
+      "Coins, scouting, training and the season pass. The store is optional: you can play the whole career without buying anything.",
     paymentsOff: "Purchases are switched off in this version of the game.",
     paymentsTest: "Test version: no payment is really charged.",
   },
@@ -24,7 +24,7 @@ const messages: FeatureMessages<keyof typeof pt> = {
     backToPanel: "Panel",
     title: "Tienda",
     subtitle:
-      "Monedas, ojeadores, entrenamientos, artículos visuales y el pase de temporada. Todos los paquetes incluyen extras; los más grandes ofrecen más por tu dinero.",
+      "Monedas, ojeadores, entrenamientos y el pase de temporada. La tienda es opcional: puedes jugar toda la carrera sin comprar nada.",
     paymentsOff: "Las compras están desactivadas en esta versión del juego.",
     paymentsTest: "Versión de prueba: no se cobra ningún pago de verdad.",
   },

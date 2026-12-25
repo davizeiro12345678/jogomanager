@@ -631,6 +631,13 @@
       "when": 1795712400000,
       "tag": "0089_moderation_foreign_key_indexes",
       "breakpoints": true
+    },
+    {
+      "idx": 90,
+      "version": "7",
+      "when": 1795716000000,
+      "tag": "0090_visual_packs_off_sale",
+      "breakpoints": true
     }
   ]
 }

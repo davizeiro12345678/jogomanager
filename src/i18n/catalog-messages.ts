@@ -24,10 +24,10 @@ const pt = {
 
   worthTitle: "Quanto vale cada moeda",
   worth:
-    "No jogo, um relatório de olheiro custa {report} moedas e um treino turbinado custa {boost}. A tabela soma as moedas com o valor dos bônus de cada pacote.",
+    "No jogo, um relatório de olheiro custa {report} moedas e um treino turbinado custa {boost}.",
   columns: "Pacote|Preço|Total em moedas|Por R$ 1",
   worthNote:
-    "Quanto maior o pacote, mais moedas por real. O menor serve para experimentar. O maior compensa para quem joga várias temporadas.",
+    "O menor pacote serve para experimentar. O maior é o que dá mais moedas por real e compensa para quem joga várias temporadas.",
 
   passTitle: "Passe ou compra única?",
   pass: "O passe custa {price} por mês e credita {weekly} moedas a cada sete dias, cerca de {monthly} por mês. Também libera relatórios de olheiro sem limite. Você cancela quando quiser.",
@@ -38,11 +38,11 @@ const pt = {
     "O passe rende mais para quem joga toda semana. Para quem joga de vez em quando, a compra única é mais previsível: você paga uma vez e usa no seu ritmo.",
 
   fitTitle: "Qual pacote combina com você",
-  fit: "Quer só experimentar: moedas iniciais.|Joga uma temporada por semana: baú de moedas.|Mantém várias carreiras: cofre de moedas ou passe de temporada.|Gosta de descobrir jovens: pacote de olheiros.|Quer evoluir o elenco mais rápido: pacote de treino.",
+  fit: "Quer só experimentar: o menor pacote de moedas.|Joga toda semana: passe de temporada.|Mantém várias carreiras: o maior pacote de moedas.|Gosta de descobrir jovens: pacote de olheiros.|Quer estudar cada rival: pacote de análise tática.|Perde titulares por lesão: pacote do departamento médico.",
 
   itemsTitle: "O que cada item faz",
   items:
-    "Relatório de olheiro: mostra o potencial e a personalidade de {n} jovens de até 23 anos.|Treino turbinado: mais {evolution}% de evolução e {recovery} pontos de recuperação na semana. Vários se somam e rendem mais em jovens com potencial alto.|Itens visuais: são só aparência. Não mudam a força do time nem o resultado, nem no jogo online.",
+    "Relatório de olheiro: mostra o potencial e a personalidade de {n} jovens de até 23 anos.|Treino turbinado: mais {evolution}% de evolução e {recovery} pontos de recuperação na semana. Vários se somam e rendem mais em jovens com potencial alto.|Relatório do adversário: mostra a forma do próximo rival, os pontos fortes e onde atacar.|Tratamento de lesão: tira {weeks} semanas da lesão de um jogador.",
 
   stepsTitle: "Como comprar",
   steps:
@@ -77,11 +77,10 @@ const messages: FeatureMessages<keyof typeof pt> = {
     free: "Career, transfers, tactics, 3D matches and online play work without spending anything. Bundles bring forward what you can also earn by playing. A well-used scout and a wage bill under control are worth more than any bonus.",
 
     worthTitle: "What a coin is worth",
-    worth:
-      "In the game, a scout report costs {report} coins and a boosted training costs {boost}. The table adds the coins to the value of each bundle's extras.",
+    worth: "In the game, a scout report costs {report} coins and a boosted training costs {boost}.",
     columns: "Bundle|Price|Total in coins|Per R$1",
     worthNote:
-      "The larger the bundle, the more coins for your money. The smallest is for trying it out. The largest pays off if you play several seasons.",
+      "The smallest bundle is for trying it out. The largest gives the most coins for your money and pays off if you play several seasons.",
 
     passTitle: "Pass or single purchase?",
     pass: "The pass costs {price} a month and credits {weekly} coins every seven days, about {monthly} a month. It also unlocks unlimited scout reports. You cancel whenever you want.",
@@ -92,11 +91,11 @@ const messages: FeatureMessages<keyof typeof pt> = {
       "The pass gives more to those who play every week. If you play now and then, a single purchase is more predictable: you pay once and use it at your pace.",
 
     fitTitle: "Which bundle suits you",
-    fit: "Just trying it out: starter coins.|One season a week: chest of coins.|Several careers at once: vault of coins or season pass.|You enjoy finding young players: scouting bundle.|You want the squad to improve faster: training bundle.",
+    fit: "Just trying it out: the smallest coin bundle.|You play every week: season pass.|Several careers at once: the largest coin bundle.|You enjoy finding young players: scouting bundle.|You want to study each opponent: tactical analysis bundle.|You lose starters to injury: medical bundle.",
 
     itemsTitle: "What each item does",
     items:
-      "Scout report: shows the potential and personality of {n} players up to age 23.|Boosted training: {evolution}% more development and {recovery} recovery points in the week. Several add up, and they give more to young players with high potential.|Visual items: looks only. They never change the team's strength or the result, not even online.",
+      "Scout report: shows the potential and personality of {n} players up to age 23.|Boosted training: {evolution}% more development and {recovery} recovery points in the week. Several add up, and they give more to young players with high potential.|Opponent report: shows the next opponent's form, strengths and where to attack.|Injury treatment: takes {weeks} weeks off one player's injury.",
 
     stepsTitle: "How to buy",
     steps:
@@ -130,10 +129,10 @@ const messages: FeatureMessages<keyof typeof pt> = {
 
     worthTitle: "Cuánto vale cada moneda",
     worth:
-      "En el juego, un informe de ojeador cuesta {report} monedas y un entrenamiento potenciado cuesta {boost}. La tabla suma las monedas con el valor de los extras de cada paquete.",
+      "En el juego, un informe de ojeador cuesta {report} monedas y un entrenamiento potenciado cuesta {boost}.",
     columns: "Paquete|Precio|Total en monedas|Por R$ 1",
     worthNote:
-      "Cuanto mayor es el paquete, más monedas por tu dinero. El menor sirve para probar. El mayor compensa si juegas varias temporadas.",
+      "El paquete más pequeño sirve para probar. El mayor es el que da más monedas por tu dinero y compensa si juegas varias temporadas.",
 
     passTitle: "¿Pase o compra única?",
     pass: "El pase cuesta {price} al mes y acredita {weekly} monedas cada siete días, cerca de {monthly} al mes. También libera informes de ojeador sin límite. Lo cancelas cuando quieras.",
@@ -144,11 +143,11 @@ const messages: FeatureMessages<keyof typeof pt> = {
       "El pase rinde más para quien juega cada semana. Si juegas de vez en cuando, la compra única es más previsible: pagas una vez y la usas a tu ritmo.",
 
     fitTitle: "Qué paquete va contigo",
-    fit: "Solo quieres probar: monedas iniciales.|Juegas una temporada por semana: cofre de monedas.|Mantienes varias carreras: caja fuerte de monedas o pase de temporada.|Te gusta descubrir jóvenes: paquete de ojeadores.|Quieres que la plantilla mejore más rápido: paquete de entrenamiento.",
+    fit: "Solo quieres probar: el paquete de monedas más pequeño.|Juegas cada semana: pase de temporada.|Mantienes varias carreras: el mayor paquete de monedas.|Te gusta descubrir jóvenes: paquete de ojeadores.|Quieres estudiar a cada rival: paquete de análisis táctico.|Pierdes titulares por lesión: paquete médico.",
 
     itemsTitle: "Qué hace cada artículo",
     items:
-      "Informe de ojeador: muestra el potencial y la personalidad de {n} jóvenes de hasta 23 años.|Entrenamiento potenciado: {evolution}% más de evolución y {recovery} puntos de recuperación en la semana. Varios se suman y rinden más en jóvenes con potencial alto.|Artículos visuales: solo apariencia. No cambian la fuerza del equipo ni el resultado, tampoco en el juego online.",
+      "Informe de ojeador: muestra el potencial y la personalidad de {n} jóvenes de hasta 23 años.|Entrenamiento potenciado: {evolution}% más de evolución y {recovery} puntos de recuperación en la semana. Varios se suman y rinden más en jóvenes con potencial alto.|Informe del rival: muestra la forma del próximo rival, sus puntos fuertes y dónde atacar.|Tratamiento de lesión: quita {weeks} semanas de la lesión de un jugador.",
 
     stepsTitle: "Cómo comprar",
     steps:

@@ -430,9 +430,12 @@ export function assertNonPayToWin(benefits: readonly CommercialBenefit[]): void 
   }
 }
 
-/** Store package kinds approved for sale. Unknown kinds stay blocked until reviewed. */
+/**
+ * Store package kinds approved for sale. Unknown kinds stay blocked until reviewed.
+ * "cosmetic" is off sale by the owner's decision: a purchase saves the looks in the
+ * wallet, but nothing in the game applies them yet. Paid orders are still delivered.
+ */
 export const CHECKOUT_PRODUCT_KINDS = [
-  "cosmetic",
   "coins",
   "scout",
   "training",
