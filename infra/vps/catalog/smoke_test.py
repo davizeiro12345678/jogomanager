@@ -1,10 +1,15 @@
 #!/usr/bin/env python3
 from concurrent.futures import ThreadPoolExecutor
-import json, time, urllib.request
-BASE="http://127.0.0.1:8080/v1/public/clubs?limit=1000&page="
+from contextlib import closing
+from http.client import HTTPConnection
+import json, time
+# The gateway on this machine and nothing else: no other host or scheme is possible.
+HOST, PORT, PATH = "127.0.0.1", 8080, "/v1/public/clubs?limit=1000&page="
 def get_page(n):
     t=time.monotonic()
-    with urllib.request.urlopen(BASE+str(n), timeout=12) as resp:
+    with closing(HTTPConnection(HOST, PORT, timeout=12)) as conn:
+        conn.request("GET", PATH+str(n))
+        resp=conn.getresponse()
         assert resp.status==200, resp.status
         rows=json.load(resp)
         cache=resp.headers.get("X-Catalog-Cache", "UNKNOWN")

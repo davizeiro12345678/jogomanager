@@ -89,8 +89,8 @@ export function BroadcastCameraControls({ sim }: { sim?: SimView | undefined }) 
               </div>
               <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-foreground/10">
                 <div
-                  className="h-full rounded-full bg-amber-400 transition-[width] duration-200"
-                  style={{ width: `${dangerPct}%` }}
+                  className="h-full rounded-full bg-amber-400 transition-transform duration-[var(--motion-enter,240ms)]"
+                  style={{ transform: `translateX(${dangerPct - 100}%)` }}
                 />
               </div>
             </div>
@@ -101,8 +101,8 @@ export function BroadcastCameraControls({ sim }: { sim?: SimView | undefined }) 
               </div>
               <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-foreground/10">
                 <div
-                  className="h-full rounded-full bg-sky-400 transition-[width] duration-200"
-                  style={{ width: `${powerPct}%` }}
+                  className="h-full rounded-full bg-sky-400 transition-transform duration-[var(--motion-enter,240ms)]"
+                  style={{ transform: `translateX(${powerPct - 100}%)` }}
                 />
               </div>
             </div>

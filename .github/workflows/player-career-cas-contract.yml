@@ -24,5 +24,7 @@ jobs:
         options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-retries 12
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
       - name: Test SQL migration contract
         run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f tests/sql/player-career-cas.sql

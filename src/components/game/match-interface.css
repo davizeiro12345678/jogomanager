@@ -381,11 +381,7 @@ body:has(#conteudo .quick-match) {
   color: var(--match-ink);
 }
 .match-quick-possession {
-  display: flex;
   height: 4px;
-}
-.match-quick-possession > :last-child {
-  flex: 1;
 }
 .match-quick-statistics {
   display: flex;

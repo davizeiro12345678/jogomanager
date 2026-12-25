@@ -5,13 +5,15 @@ full app. Independently verify Supabase, Stripe and Worker bindings as well.
 """
 import json
 import sys
-from urllib.request import Request, urlopen
+from urllib.request import build_opener
 from urllib.error import HTTPError, URLError
 
 class StageNotReady(RuntimeError):
     pass
 
 ALLOWED_ORIGIN = "https://staging.jogomanager.com/"
+# Written out in full: the request never uses an address that came from outside.
+HEALTH_URL = "https://staging.jogomanager.com/__security/health"
 PROD_SUPABASE_REF = "lguqnwvsfeefxamzeyos"
 
 def validate_real_stage(target: str, headers: dict, data: dict):
@@ -43,10 +45,11 @@ def validate_real_stage(target: str, headers: dict, data: dict):
 def verify_live_stage(target: str):
     if target != ALLOWED_ORIGIN:
         raise StageNotReady("Invalid requested staging origin")
-    req = Request(target+"__security/health", headers={"User-Agent":"PFM-ZAP-Real-Stage-Gate/1.0"})
+    opener = build_opener()
+    opener.addheaders = [("User-Agent", "PFM-ZAP-Real-Stage-Gate/1.0")]
     try:
-        with urlopen(req,timeout=18) as response:
-            if response.status != 200 or response.url != target+"__security/health":
+        with opener.open(HEALTH_URL, timeout=18) as response:
+            if response.status != 200 or response.url != HEALTH_URL:
                 raise StageNotReady("Staging health redirected, denied or unavailable")
             data = json.load(response)
             validate_real_stage(target,dict(response.headers),data)

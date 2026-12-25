@@ -37,7 +37,8 @@ jobs:
       - run: npm run graphics:build
       - name: Install isolated browser tooling
         run: |
-          npm install --prefix "$RUNNER_TEMP/cinematic-qa" --no-package-lock --no-save playwright@1.62.1
+          cp -r .github/qa-tools/playwright "$RUNNER_TEMP/cinematic-qa"
+          npm ci --prefix "$RUNNER_TEMP/cinematic-qa" --ignore-scripts --no-audit --no-fund
           command -v google-chrome > "$RUNNER_TEMP/cinematic-chrome-path"
       - name: Exercise transient failure, retry and illustrated fallback
         env:

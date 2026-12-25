@@ -31,6 +31,7 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
+          persist-credentials: false
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
@@ -42,7 +43,8 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends ffmpeg
-          npm install --prefix "$RUNNER_TEMP/match3d-qa" --no-package-lock --no-save playwright@1.62.1
+          cp -r .github/qa-tools/playwright "$RUNNER_TEMP/match3d-qa"
+          npm ci --prefix "$RUNNER_TEMP/match3d-qa" --ignore-scripts --no-audit --no-fund
           command -v google-chrome > "$RUNNER_TEMP/match3d-chrome-path"
       - name: Prepare immutable baseline
         run: |

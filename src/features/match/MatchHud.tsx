@@ -14,12 +14,12 @@ export function StatRow({ label, h, a }: { label: string; h: number; a: number }
         <span className="uppercase tracking-widest">{label}</span>
         <span className="font-display tabular-nums text-white">{a}</span>
       </div>
-      <div className="flex h-1.5 gap-0.5 overflow-hidden rounded-full bg-white/10">
+      {/* The bars slide or scale: animating a width lays the page out again. */}
+      <div className="h-1.5 overflow-hidden rounded-full bg-white/45">
         <div
-          className="rounded-l-full bg-primary transition-[width] duration-500"
-          style={{ width: `${pct}%` }}
+          className="h-full border-r-2 border-black/40 bg-primary transition-transform duration-[var(--motion-enter,240ms)]"
+          style={{ transform: `translateX(${pct - 100}%)` }}
         />
-        <div className="flex-1 rounded-r-full bg-white/45" />
       </div>
     </div>
   );
@@ -65,8 +65,8 @@ function Timeline({ minute, events }: { minute: number; events: Snap["events"] }
   return (
     <div className="relative mx-4 mb-1 mt-1 h-1 rounded-full bg-white/12">
       <div
-        className="h-full rounded-full bg-white/45 transition-[width] duration-700"
-        style={{ width: `${Math.min(100, (minute / 90) * 100)}%` }}
+        className="h-full origin-left bg-white/45 transition-transform duration-[var(--motion-enter,240ms)]"
+        style={{ transform: `scaleX(${Math.min(1, minute / 90)})` }}
       />
       <span className="absolute inset-y-0 left-1/2 w-px bg-white/25" />
       {marks.map((e, i) => (
@@ -170,22 +170,21 @@ export const Scoreboard = memo(function Scoreboard({
           awayGoals={snap.ag}
           clock={snap.clock}
         />
-        <div className="flex h-1.5 w-full">
+        <div className="h-1.5 w-full" style={{ background: away.primary }}>
           <div
-            className="transition-[width] duration-700"
-            style={{ width: `${ph}%`, background: home.primary }}
+            className="h-full origin-left transition-transform duration-[var(--motion-enter,240ms)]"
+            style={{ transform: `scaleX(${ph / 100})`, background: home.primary }}
           />
-          <div className="flex-1" style={{ background: away.primary }} />
         </div>
         {/* pressão: de quem é o jogo neste momento */}
         <div className="hidden px-3 pb-1 sm:block">
           <div className="relative h-1.5 overflow-hidden rounded-full bg-white/10">
             <span className="absolute inset-y-0 left-1/2 w-px bg-white/25" />
             <div
-              className="absolute inset-y-0 rounded-full transition-all duration-500"
+              className="absolute inset-y-0 left-1/2 w-1/2 origin-left transition-transform duration-[var(--motion-enter,240ms)]"
               style={{
-                left: momentum >= 0 ? "50%" : `${50 + momentum * 50}%`,
-                width: `${Math.abs(momentum) * 50}%`,
+                // Below zero it mirrors, and grows towards the away side.
+                transform: `scaleX(${momentum})`,
                 background: momentum >= 0 ? home.primary : away.primary,
               }}
             />
