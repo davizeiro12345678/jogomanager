@@ -265,7 +265,7 @@ export function CornerFlags({ sim, webgl2 }: { sim: SimView; webgl2: boolean }) 
   const uYaw = useRef({ value: 0 });
   const dummy = useMemo(() => new THREE.Object3D(), []);
   const poleGeometry = useMemo(() => {
-    const g = new THREE.CylinderGeometry(0.05, 0.05, 1.5, 6);
+    const g = new THREE.CylinderGeometry(0.028, 0.028, 1.5, 6);
     g.translate(0, 0.75, 0);
     return g;
   }, []);
