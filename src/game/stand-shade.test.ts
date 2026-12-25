@@ -15,7 +15,8 @@ import {
   tapeMaterial,
 } from "./rig-materials";
 import { FIELD_X, FIELD_Z } from "./sim-rules";
-import { setStandShade, STAND_SHADE_GLSL, standShadeUniforms, underStands } from "./stand-shade";
+import { STAND_SHADE_GLSL, standShadeUniforms, underStands } from "./stand-shade";
+import { setStandShade } from "./stand-shade-setup";
 import { TURF_SHADING_GLSL } from "./turf-shading";
 
 const KIT = {

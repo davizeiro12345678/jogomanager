@@ -18,7 +18,7 @@ import {
   type OfficialRole,
 } from "@/game/official-presentation";
 import { FIELD_X, FIELD_Z, type SimView } from "@/game/sim";
-import { castRigOnPitch, OVER_SHADOWS } from "./pitch-shadows";
+import { castRigOnPitch, OVER_SHADOWS } from "./pitch-casters";
 import { censusRef } from "@/game/scene-census";
 
 /** Officials share the athlete's anatomical skeleton, joint corrections and

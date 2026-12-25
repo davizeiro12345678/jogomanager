@@ -28,7 +28,7 @@ import type React from "react";
 import { createElement, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import type { Quality } from "./player-rig-contract";
-import { OVER_SHADOWS } from "./pitch-shadows";
+import { OVER_SHADOWS } from "./pitch-casters";
 
 const stagedCloth = new WeakMap<RigSkin, AthleteCloth>();
 

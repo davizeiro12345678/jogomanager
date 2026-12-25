@@ -1,9 +1,5 @@
 import * as THREE from "three";
 import { BODY_LIGHT_CALL, BODY_LIGHT_GLSL } from "./athlete-body-light";
-import { roofPitchShade } from "./broadcast-surface";
-import { matchLighting } from "./match-lighting";
-import type { TimeOfDay, Weather } from "./matchday";
-import { FIELD_X, FIELD_Z } from "./sim-rules";
 
 /** Edge and side of the shade on x and z; how far it leans per metre of height
  * and how deep it is. Every material below reads these; zero outside a match. */
@@ -11,15 +7,6 @@ export const standShadeUniforms = {
   standEdge: { value: new THREE.Vector4() },
   standSun: { value: new THREE.Vector3() },
 };
-
-/** Call when the light or the stadium changes; without `time` there is no shade. */
-export function setStandShade(time?: TimeOfDay, weather: Weather = "seco", rings = 14): void {
-  const { keyPosition, standShade } = matchLighting(time ?? "noite", weather, false);
-  const shade = roofPitchShade(keyPosition, [FIELD_X, FIELD_Z], rings, standShade);
-  const [x, y, z] = keyPosition;
-  standShadeUniforms.standEdge.value.set(shade.edgeX, shade.edgeZ, shade.sideX, shade.sideZ);
-  standShadeUniforms.standSun.value.set(x / y, z / y, shade.strength);
-}
 
 /** One where the sun reaches a point of the world, less inside the shade that the
  * grass draws there, with the tint it draws it in. A tall body leaves the shade

@@ -9,7 +9,8 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import type { MutableRefObject } from "react";
 import * as THREE from "three";
-import { OVER_SHADOWS, PitchShadows, type PitchLight } from "./pitch-shadows";
+import { OVER_SHADOWS } from "./pitch-casters";
+import { PitchShadows, type PitchLight } from "./pitch-shadows";
 import { softShadowTexture } from "./soft-shadow";
 import {
   bootGrainNormal,

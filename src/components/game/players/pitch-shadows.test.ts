@@ -1,8 +1,11 @@
+import { existsSync, readFileSync } from "node:fs";
+import path from "node:path";
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
 import { lookFor, proportionsFor } from "@/game/player-model";
 import { matchLighting } from "@/game/match-lighting";
-import { castOnPitch, castRigOnPitch, OVER_SHADOWS, PitchShadows } from "./pitch-shadows";
+import { castOnPitch, castRigOnPitch, OVER_SHADOWS } from "./pitch-casters";
+import { PitchShadows } from "./pitch-shadows";
 
 const light = { time: "dia", weather: "seco" } as const;
 const p = proportionsFor(lookFor("7", "MF", false));
@@ -142,4 +145,31 @@ describe("pitch silhouettes", () => {
     expect(shadows.used).toBe(326);
     shadows.dispose();
   });
+});
+
+/** Every source file that comes along with `entry`, by static imports alone. */
+function startup(entry: string): string[] {
+  const found = [entry];
+  for (const file of found) {
+    const source = readFileSync(file, "utf8");
+    const imports = /^(?:import|export)\s+(?!type\b)(?:[^;"']*?\sfrom\s+)?["']([^"']+)["']/gm;
+    for (const [, name] of source.matchAll(imports)) {
+      const target = name!.startsWith("@/")
+        ? `src/${name!.slice(2)}`
+        : path.posix.join(path.posix.dirname(file), name!);
+      const local = [`${target}.ts`, `${target}.tsx`].find((candidate) => existsSync(candidate));
+      if (local && !found.includes(local)) found.push(local);
+    }
+  }
+  return found;
+}
+
+it("keeps the shadows, and the rules of the pitch, out of a scene that borrows the athletes", () => {
+  const scene = startup("src/components/game/CinematicStage3D.tsx");
+  // The detailed athlete of the match shares its download with the scene.
+  const rig = startup("src/components/game/players/player-rig-meshes.ts");
+  expect(scene).toContain("src/game/stand-shade.ts");
+  expect(rig).toContain("src/components/game/players/pitch-casters.ts");
+  for (const match of ["pitch-shadows", "stand-shade-setup", "sim-rules", "match-lighting"])
+    expect([...scene, ...rig].filter((file) => file.includes(`/${match}.`))).toEqual([]);
 });

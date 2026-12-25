@@ -16,7 +16,7 @@ import { reportSilent } from "@/lib/silent-errors";
 import { hasPendingStaticBatches } from "../stadium/static-batch-context";
 import { LowPlayers } from "./LowPlayers";
 import { createMatchRigPool } from "@/game/match-rig-pool";
-import { setStandShade } from "@/game/stand-shade";
+import { setStandShade } from "@/game/stand-shade-setup";
 
 /** Full articulated geometry is mounted only for visible, nearby athletes.
  * Distant athletes share the existing instance batches; the pitch shadows of both

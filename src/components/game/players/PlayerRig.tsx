@@ -37,7 +37,7 @@ import { useVisual } from "@/game/visual-settings";
 import { type Quality, type RigProps } from "./player-rig-contract";
 import { usePlayerRigFrame, type PlayerRigBoneRefs } from "./player-rig-frame";
 import { usePlayerRigMeshes } from "./player-rig-meshes";
-import { castRigOnPitch } from "./pitch-shadows";
+import { castRigOnPitch } from "./pitch-casters";
 import { softShadowTexture } from "./soft-shadow";
 export type { Quality } from "./player-rig-contract";
 

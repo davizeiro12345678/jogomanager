@@ -16,7 +16,7 @@ import {
   presentationBall,
   rotatePresentationBall,
 } from "./stadium-ball";
-import { castOnPitch, OVER_SHADOWS } from "../players/pitch-shadows";
+import { castOnPitch, OVER_SHADOWS } from "../players/pitch-casters";
 import { softShadowTexture } from "../players/soft-shadow";
 
 function constantBallMap(

@@ -1,18 +1,14 @@
 import * as THREE from "three";
 import { matchLighting } from "@/game/match-lighting";
 import type { TimeOfDay, Weather } from "@/game/matchday";
-import { bodyJoints, castBody, type CapsuleSink, writeCapsule } from "@/game/athlete-capsules";
-import type { Proportions } from "@/game/player-model";
+import { type CapsuleSink, writeCapsule } from "@/game/athlete-capsules";
 import { FIELD_X, FIELD_Z } from "@/game/sim-rules";
 import { STAND_SHADE_GLSL, standShadeUniforms } from "@/game/stand-shade";
 import { FLOODLIGHTS } from "../stadium/floodlight-layout";
+import { castersOf, OVER_SHADOWS } from "./pitch-casters";
 
 /** What the shadow needs to know about the match around the athletes. */
 export type PitchLight = Readonly<{ time: TimeOfDay; weather: Weather }>;
-
-/** Draw order of whoever stands on the pitch: after the shadows, or the sheet
- * would cut a dark line across every boot at the height of the leaves. */
-export const OVER_SHADOWS = 2;
 
 /** Twenty-two athletes and three officials of thirteen capsules, and the ball. */
 const CAPSULES = 326;
@@ -227,30 +223,4 @@ export class PitchShadows
     ])
       owned.dispose();
   }
-}
-
-/** Reads finished joints right before the draw, when every rig has posed. */
-type ShadowCaster = (shadows: PitchShadows) => void;
-
-function castersOf(scene: THREE.Object3D): Set<ShadowCaster> {
-  return (scene.userData["pitchCasters"] ??= new Set<ShadowCaster>()) as Set<ShadowCaster>;
-}
-
-export function castOnPitch(scene: THREE.Object3D, caster: ShadowCaster): () => void {
-  const casters = castersOf(scene).add(caster);
-  return () => void casters.delete(caster);
-}
-
-/** The same capsules for a skinned skeleton, from its posed bones. */
-export function castRigOnPitch(
-  scene: THREE.Object3D,
-  bones: Readonly<Record<string, THREE.Object3D>>,
-  p: Proportions,
-  standing?: () => boolean,
-): () => void {
-  const joints = bodyJoints(bones);
-  return castOnPitch(scene, (shadows) => {
-    if (standing?.() === false) return;
-    castBody(shadows, joints, p);
-  });
 }
