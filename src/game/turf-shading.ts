@@ -200,7 +200,7 @@ float turfSnow(vec2 xz, float edge, float tips, float soft) {
   // Snow lies in drifts of every size, and boots scatter it into smaller ones.
   // The middle of the pitch is trodden thin; the corners stay white.
   float drift = turfNoise(mat2(0.6, -0.8, 0.8, 0.6) * xz * 0.43 + 11.0);
-  float steps = turfNoise(vec2(xz.x * 0.75, xz.y * 1.35) + drift * 0.8 + 31.0);
+  float steps = turfNoise(mat2(0.8, 0.6, -0.6, 0.8) * xz * 1.05 + 31.0);
   float play = 1.0 - smoothstep(0.1, 1.05, length(xz / pitchHalf * vec2(0.8, 1.0)));
   // The ground staff sweep a strip along every line.
   float swept = 1.0 - smoothstep(0.14, 0.37 + soft, edge + turfFleck * 0.09);
