@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { matchLighting } from "@/game/match-lighting";
 import type { TimeOfDay, Weather } from "@/game/matchday";
+import { bodyJoints, castBody, type CapsuleSink, writeCapsule } from "@/game/athlete-capsules";
 import type { Proportions } from "@/game/player-model";
 import { FIELD_X, FIELD_Z } from "@/game/sim-rules";
 import { STAND_SHADE_GLSL, standShadeUniforms } from "@/game/stand-shade";
@@ -8,8 +9,6 @@ import { FLOODLIGHTS } from "../stadium/floodlight-layout";
 
 /** What the shadow needs to know about the match around the athletes. */
 export type PitchLight = Readonly<{ time: TimeOfDay; weather: Weather }>;
-
-type Joint = THREE.Matrix4;
 
 /** Draw order of whoever stands on the pitch: after the shadows, or the sheet
  * would cut a dark line across every boot at the height of the leaves. */
@@ -116,7 +115,10 @@ void main() {
  * instead of adding up. One sheet over the grass then applies the target. Two
  * draws in total, and they replace the round blobs of the athletes and the ball.
  */
-export class PitchShadows extends THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial> {
+export class PitchShadows
+  extends THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>
+  implements CapsuleSink
+{
   /** Capsules written this frame. Rigs and the ball add theirs before the draw. */
   used = 0;
   /** Where a shadow lies from the boots: athletes just out of frame still cast. */
@@ -185,67 +187,10 @@ export class PitchShadows extends THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMa
     this.mask.frustumCulled = false;
   }
 
-  /** From a point down one joint's own axis to a point down another's. */
-  capsule(
-    from: Joint,
-    y0: number,
-    r0: number,
-    to: Joint,
-    y1: number,
-    r1: number,
-    x0 = 0,
-    x1 = 0,
-    z0 = 0,
-    z1 = 0,
-  ): void {
+  capsule: CapsuleSink["capsule"] = (...segment) => {
     if (this.used >= CAPSULES) return;
-    const out = this.mask.instanceMatrix.array;
-    const at = this.used++ * 16;
-    const a = from.elements;
-    const b = to.elements;
-    for (let i = 0; i < 3; i++) {
-      out[at + i] = a[i]! * x0 + a[i + 4]! * y0 + a[i + 8]! * z0 + a[i + 12]!;
-      out[at + i + 4] = b[i]! * x1 + b[i + 4]! * y1 + b[i + 8]! * z1 + b[i + 12]!;
-    }
-    out[at + 3] = r0;
-    out[at + 7] = r1;
-  }
-
-  /** Two columns from pelvis to shoulders turn with the trunk; then the head. */
-  trunk(hips: Joint, chest: Joint, neck: Joint, p: Proportions): void {
-    for (let x = -1; x < 2; x += 2)
-      this.capsule(
-        hips,
-        p.hipH * -0.3,
-        p.chestD,
-        chest,
-        p.chestLen * 0.62,
-        p.chestD,
-        x * p.hipW * 0.24,
-        x * p.chestW * 0.56,
-      );
-    this.capsule(neck, 0, p.neckR, neck, p.neckLen + p.headR * 0.9, p.headR);
-  }
-
-  limbs(arm: Joint, fore: Joint, thigh: Joint, shin: Joint, ankle: Joint, p: Proportions): void {
-    const { armR, legR, footH, footLen } = p;
-    this.capsule(arm, 0, armR * 1.3, fore, 0, armR);
-    this.capsule(fore, 0, armR, fore, -p.foreArm - p.handR * 1.6, armR * 0.6);
-    this.capsule(thigh, 0, legR * 1.5, shin, 0, legR);
-    this.capsule(shin, 0, legR, ankle, 0, legR * 0.6);
-    this.capsule(
-      ankle,
-      footH * -0.4,
-      footH * 0.4,
-      ankle,
-      footH * -0.5,
-      footH * 0.35,
-      0,
-      0,
-      footLen * -0.16,
-      footLen * 0.5,
-    );
-  }
+    writeCapsule(this.mask.instanceMatrix.array as Float32Array, this.used++ * 16, segment);
+  };
 
   override onBeforeRender = (
     renderer: THREE.WebGLRenderer,
@@ -303,14 +248,9 @@ export function castRigOnPitch(
   p: Proportions,
   standing?: () => boolean,
 ): () => void {
-  const joints = (...names: string[]) => names.map((name) => bones[name]!.matrixWorld);
-  const trunk = joints("hips", "chest", "neck") as [Joint, Joint, Joint];
-  const limbs = ["L", "R"].map((side) =>
-    joints(...["arm", "fore", "leg", "knee", "ankle"].map((name) => name + side)),
-  ) as [Joint, Joint, Joint, Joint, Joint][];
+  const joints = bodyJoints(bones);
   return castOnPitch(scene, (shadows) => {
     if (standing?.() === false) return;
-    shadows.trunk(...trunk, p);
-    for (const limb of limbs) shadows.limbs(...limb, p);
+    castBody(shadows, joints, p);
   });
 }

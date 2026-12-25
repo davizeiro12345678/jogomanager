@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { BODY_LIGHT_CALL, BODY_LIGHT_GLSL } from "./athlete-body-light";
 import { roofPitchShade } from "./broadcast-surface";
 import { matchLighting } from "./match-lighting";
 import type { TimeOfDay, Weather } from "./matchday";
@@ -33,33 +34,48 @@ float standLight(vec3 p) {
 
 /** The stands are not in the shadow map, so the key light, always the first one,
  * dims by the same edge. What is left of it stands for the bright sky: a player
- * in the shade ends as dark and as blue as the turf around him. */
+ * in the shade ends as dark and as blue as the turf around him. With `body`, the
+ * other limbs of an `AthleteSkeleton` shade the surface as well. */
 export function dimUnderStands(
   shader: Pick<THREE.WebGLProgramParametersWithUniforms, "uniforms" | "fragmentShader">,
+  body = false,
 ): void {
   Object.assign(shader.uniforms, standShadeUniforms);
   shader.fragmentShader = shader.fragmentShader
-    .replace("#include <common>", `#include <common>${STAND_SHADE_GLSL}`)
+    .replace(
+      "#include <common>",
+      `#include <common>${STAND_SHADE_GLSL}${body ? BODY_LIGHT_GLSL : ""}`,
+    )
     .replace(
       "#include <lights_fragment_begin>",
-      THREE.ShaderChunk.lights_fragment_begin.replace(
-        /getDirectionalLightInfo\(.*;/,
-        `$&
-    if (UNROLLED_LOOP_INDEX == 0) directLight.color *= mix(vec3(0.2, 0.36, 0.52), vec3(1.0),
-      standLight(cameraPosition - vViewPosition * mat3(viewMatrix)));`,
-      ),
+      `vec3 shadeAt = cameraPosition - vViewPosition * mat3(viewMatrix);
+    vec2 body = vec2(1.0);${body ? BODY_LIGHT_CALL : ""}
+    ${THREE.ShaderChunk.lights_fragment_begin.replace(
+      /getDirectionalLightInfo\(.*;/,
+      `$&
+    directLight.color *= UNROLLED_LOOP_INDEX == 0
+      ? body.y * mix(vec3(0.2, 0.36, 0.52), vec3(1.0), standLight(shadeAt)) : vec3(body.x);`,
+    )}`,
+    )
+    .replace(
+      "#include <aomap_fragment>",
+      `#include <aomap_fragment>
+    // Light bounces between pale limbs, so white cloth darkens less than black.
+    reflectedLight.indirectDiffuse *= pow(vec3(body.x), 1.0 - 0.5 * min(diffuseColor.rgb, 1.0));
+    reflectedLight.indirectSpecular *= body.x;`,
     );
 }
 
 /** The same for a finished material, on top of any surface patch it carries. */
-export function underStands<T extends THREE.Material>(material: T): T {
+export function underStands<T extends THREE.Material>(material: T, body = false): T {
   if (!(material as unknown as THREE.MeshStandardMaterial).isMeshStandardMaterial) return material;
   const compile = material.onBeforeCompile;
   const programKey = material.customProgramCacheKey;
   material.onBeforeCompile = (shader, renderer) => {
     compile.call(material, shader, renderer);
-    dimUnderStands(shader);
+    dimUnderStands(shader, body);
   };
-  material.customProgramCacheKey = () => `${programKey.call(material)}|stands`;
+  material.customProgramCacheKey = () =>
+    `${programKey.call(material)}|stands${body ? "-body" : ""}`;
   return material;
 }

@@ -19,6 +19,8 @@
 //  Função pura: não cria contexto WebGL e pode ser testada em Node.
 // ============================================================================
 
+import { bodyJoints } from "./athlete-capsules";
+import { AthleteSkeleton } from "./athlete-body-light";
 import * as THREE from "three";
 import { mergeRigSurfaces } from "./rig-geometry";
 
@@ -320,7 +322,7 @@ export function* rigSkinSteps(
     localRest.set(spec.joint, matrix);
     boneInverses.push(new THREE.Matrix4().multiplyMatrices(bindMatrix, matrix).invert());
   }
-  const skeleton = new THREE.Skeleton(bones, boneInverses);
+  const skeleton = new AthleteSkeleton(bones, boneInverses, bodyJoints(boneOf), ctx.P);
 
   const buckets = new Map<
     string,

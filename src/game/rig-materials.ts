@@ -14,7 +14,7 @@
 import * as THREE from "three";
 import { beardFiberColor, beardFiberMask, hairStrandNormal, irisColor } from "./textures/fabric";
 import { clothAlbedo, skinAlbedo } from "./player-morphology";
-import { applyClothSurface } from "./body-surface";
+import { applyBeardSurface, applyClothSurface } from "./body-surface";
 import { underStands } from "./stand-shade";
 
 const MAX_ENTRIES = 64;
@@ -55,9 +55,15 @@ function disposeSharedMaterial(material: THREE.Material) {
 
 /**
  * Devolve (e memoriza) um material de detalhe. `make` só é chamado quando a
- * chave ainda não existe.
+ * chave ainda não existe. `hi` liga a sombra do próprio corpo, que tem de ser a
+ * mesma da pele e do tecido em volta: só nos rigs da qualidade alta.
  */
-export function sharedDetailMaterial(key: string, make: () => THREE.Material): THREE.Material {
+export function sharedDetailMaterial(
+  name: string,
+  make: () => THREE.Material,
+  hi = false,
+): THREE.Material {
+  const key = `${name}:${hi}`;
   const hit = cache.get(key);
   if (hit) {
     // LRU simples: reinsere para marcar como recente
@@ -65,7 +71,7 @@ export function sharedDetailMaterial(key: string, make: () => THREE.Material): T
     cache.set(key, hit);
     return hit;
   }
-  const material = underStands(make());
+  const material = underStands(make(), hi);
   cache.set(key, material);
   if (cache.size > MAX_ENTRIES) {
     const oldest = cache.keys().next().value;
@@ -93,18 +99,21 @@ export function sharedDetailMaterialCount(): number {
 
 /** Esclera do olho. */
 export function eyeWhiteMaterial(hi = false): THREE.Material {
-  return sharedDetailMaterial(`eye-white:${hi}`, () =>
-    hi
-      ? new THREE.MeshPhysicalMaterial({
-          color: "#a8a197",
-          vertexColors: true,
-          roughness: 0.34,
-          clearcoat: 0.55,
-          clearcoatRoughness: 0.08,
-          envMapIntensity: 0.9,
-          ior: 1.376,
-        })
-      : new THREE.MeshStandardMaterial({ color: "#b8b2a9", vertexColors: true, roughness: 0.52 }),
+  return sharedDetailMaterial(
+    "eye-white",
+    () =>
+      hi
+        ? new THREE.MeshPhysicalMaterial({
+            color: "#a8a197",
+            vertexColors: true,
+            roughness: 0.34,
+            clearcoat: 0.55,
+            clearcoatRoughness: 0.08,
+            envMapIntensity: 0.9,
+            ior: 1.376,
+          })
+        : new THREE.MeshStandardMaterial({ color: "#b8b2a9", vertexColors: true, roughness: 0.52 }),
+    hi,
   );
 }
 
@@ -119,45 +128,56 @@ export function beardAlbedo(skin: string, hair: string, style: string): THREE.Co
 }
 
 /** Stubble stays close to the skin; full beards retain a warm skin transition. */
-export function beardMaterial(skin: string, hair: string, style: string): THREE.Material {
-  return sharedDetailMaterial(`beard:${skin}:${hair}:${style}`, () => {
-    const tone = beardAlbedo(skin, hair, style);
-    const map = beardFiberColor("#" + tone.getHexString());
-    return new THREE.MeshStandardMaterial({
-      color: map ? "#ffffff" : tone,
-      vertexColors: true,
-      map,
-      roughness: 0.94,
-      alphaMap: beardFiberMask(style === "stubble"),
-      // Keep the dense central growth, but allow the fibre mask to soften the
-      // edge rather than layering an almost opaque dark shell over the jaw.
-      alphaTest: style === "stubble" ? 0.04 : 0.075,
-      transparent: true,
-      // Keep full facial hair dense enough to read on the broadcast camera,
-      // while letting the sculpted cheek and jaw planes remain visible in a
-      // close portrait instead of forming an opaque mask.
-      opacity: style === "stubble" ? 0.64 : 0.84,
-      depthWrite: false,
-      alphaToCoverage: true,
-      normalMap: hairStrandNormal(),
-      normalScale: new THREE.Vector2(0.08, 0.14),
-      envMapIntensity: 0.18,
-    });
-  });
+export function beardMaterial(
+  skin: string,
+  hair: string,
+  style: string,
+  hi = false,
+): THREE.Material {
+  return sharedDetailMaterial(
+    `beard:${skin}:${hair}:${style}`,
+    () => {
+      const tone = beardAlbedo(skin, hair, style);
+      const map = beardFiberColor("#" + tone.getHexString());
+      const material = new THREE.MeshStandardMaterial({
+        color: map ? "#ffffff" : tone,
+        vertexColors: true,
+        map,
+        roughness: 0.94,
+        alphaMap: beardFiberMask(style === "stubble"),
+        // Keep the dense central growth, but allow the fibre mask to soften the
+        // edge rather than layering an almost opaque dark shell over the jaw.
+        alphaTest: style === "stubble" ? 0.04 : 0.075,
+        transparent: true,
+        // Keep full facial hair dense enough to read on the broadcast camera,
+        // while letting the sculpted cheek and jaw planes remain visible in a
+        // close portrait instead of forming an opaque mask.
+        opacity: style === "stubble" ? 0.64 : 0.84,
+        depthWrite: false,
+        alphaToCoverage: true,
+        normalMap: hairStrandNormal(),
+        normalScale: new THREE.Vector2(0.08, 0.14),
+        envMapIntensity: 0.18,
+      });
+      return hi ? applyBeardSurface(material) : material;
+    },
+    hi,
+  );
 }
 
 /** Pupila. */
-export function pupilMaterial(): THREE.Material {
+export function pupilMaterial(hi = false): THREE.Material {
   return sharedDetailMaterial(
     "pupil",
     () => new THREE.MeshStandardMaterial({ color: "#0b0b0b", roughness: 0.15 }),
+    hi,
   );
 }
 
 /** Íris na cor do atleta. */
 export function irisMaterial(color: string, hi = false): THREE.Material {
   return sharedDetailMaterial(
-    `iris:${color}:${hi}`,
+    `iris:${color}`,
     () =>
       new (hi ? THREE.MeshPhysicalMaterial : THREE.MeshStandardMaterial)({
         // Keep natural iris saturation legible without glowing, while the wet
@@ -169,22 +189,25 @@ export function irisMaterial(color: string, hi = false): THREE.Material {
           ? { clearcoat: 0.88, clearcoatRoughness: 0.04, envMapIntensity: 1.35, ior: 1.376 }
           : {}),
       }),
+    hi,
   );
 }
 
 /** Travas da chuteira. */
-export function studMaterial(): THREE.Material {
+export function studMaterial(hi = false): THREE.Material {
   return sharedDetailMaterial(
     "stud",
     () => new THREE.MeshStandardMaterial({ color: "#e6e6e6", roughness: 0.45, metalness: 0.3 }),
+    hi,
   );
 }
 
 /** Braçadeira de capitão. */
-export function armbandMaterial(): THREE.Material {
+export function armbandMaterial(hi = false): THREE.Material {
   return sharedDetailMaterial(
     "armband",
     () => new THREE.MeshStandardMaterial({ color: "#ffd54a", roughness: 0.6 }),
+    hi,
   );
 }
 
@@ -192,32 +215,41 @@ export function armbandMaterial(): THREE.Material {
  * Detalhe de pele (narinas, lábio, boca) num material único por tom: três
  * malhas a menos por atleta com a mesma leitura visual.
  */
-export function skinDetailMaterial(skin: string): THREE.Material {
-  return sharedDetailMaterial(`skin-detail:${skin}`, () => {
-    const dark = new THREE.Color(skinAlbedo(skin)).lerp(new THREE.Color("#3a1d12"), 0.45);
-    return new THREE.MeshStandardMaterial({ color: dark, vertexColors: true, roughness: 0.62 });
-  });
+export function skinDetailMaterial(skin: string, hi = false): THREE.Material {
+  return sharedDetailMaterial(
+    `skin-detail:${skin}`,
+    () => {
+      const dark = new THREE.Color(skinAlbedo(skin)).lerp(new THREE.Color("#3a1d12"), 0.45);
+      return new THREE.MeshStandardMaterial({ color: dark, vertexColors: true, roughness: 0.62 });
+    },
+    hi,
+  );
 }
 
 /** Segunda campa por baixo da camisa. */
 export function undershirtMaterial(color: string, hi: boolean): THREE.Material {
-  return sharedDetailMaterial(`undershirt:${hi}:${color}`, () => {
-    // The arm's own muscle shading and a few creases: flat white was porcelain.
-    const material = new THREE.MeshStandardMaterial({
-      color: clothAlbedo(color),
-      roughness: 0.85,
-      vertexColors: true,
-    });
-    if (hi) applyClothSurface(material, [0, 0, 0, 0]);
-    return material;
-  });
+  return sharedDetailMaterial(
+    `undershirt:${color}`,
+    () => {
+      // The arm's own muscle shading and a few creases: flat white was porcelain.
+      const material = new THREE.MeshStandardMaterial({
+        color: clothAlbedo(color),
+        roughness: 0.85,
+        vertexColors: true,
+      });
+      if (hi) applyClothSurface(material, [0, 0, 0, -2]);
+      return material;
+    },
+    hi,
+  );
 }
 
 /** Faixa de cabeça. */
-export function headbandMaterial(color: string): THREE.Material {
+export function headbandMaterial(color: string, hi = false): THREE.Material {
   return sharedDetailMaterial(
     `headband:${color}`,
     () => new THREE.MeshStandardMaterial({ color, roughness: 0.8 }),
+    hi,
   );
 }
 
@@ -230,18 +262,20 @@ export function jerseyInkMaterial(color: string): THREE.Material {
 }
 
 /** Fita branca de pulso/meião. */
-export function tapeMaterial(): THREE.Material {
+export function tapeMaterial(hi = false): THREE.Material {
   return sharedDetailMaterial(
     "tape",
     () => new THREE.MeshStandardMaterial({ color: "#f2f2ee", roughness: 0.85 }),
+    hi,
   );
 }
 
 /** Brinco dourado. */
-export function goldMaterial(): THREE.Material {
+export function goldMaterial(hi = false): THREE.Material {
   return sharedDetailMaterial(
     "gold",
     () => new THREE.MeshStandardMaterial({ color: "#e8b93c", roughness: 0.3, metalness: 0.85 }),
+    hi,
   );
 }
 
@@ -331,33 +365,37 @@ export function tattooAlphaMask(seed: number, size = 64): Uint8Array {
 
 /** Subtle, seeded ink conforms to a partial forearm decal (one small texture
  * per tattooed athlete), with no extra geometry or material slot. */
-export function tattooMaterial(seed: number): THREE.Material {
-  return sharedDetailMaterial(`tattoo:${seed % 100003}`, () => {
-    const size = 64;
-    const alpha = tattooAlphaMask(seed, size);
-    const pixels = new Uint8Array(size * size * 4);
-    for (let i = 0; i < alpha.length; i++) {
-      pixels[i * 4] = 28;
-      pixels[i * 4 + 1] = 26;
-      pixels[i * 4 + 2] = 29;
-      pixels[i * 4 + 3] = alpha[i]!;
-    }
-    const texture = new THREE.DataTexture(pixels, size, size, THREE.RGBAFormat);
-    texture.name = `athlete-tattoo-${seed % 100003}`;
-    texture.colorSpace = THREE.SRGBColorSpace;
-    texture.wrapS = texture.wrapT = THREE.ClampToEdgeWrapping;
-    texture.magFilter = THREE.LinearFilter;
-    texture.minFilter = THREE.LinearMipmapLinearFilter;
-    texture.generateMipmaps = true;
-    texture.needsUpdate = true;
-    const material = new THREE.MeshStandardMaterial({
-      color: "#ffffff",
-      map: texture,
-      transparent: true,
-      depthWrite: false,
-      roughness: 0.78,
-    });
-    material.userData["ownedTexture"] = texture;
-    return material;
-  });
+export function tattooMaterial(seed: number, hi = false): THREE.Material {
+  return sharedDetailMaterial(
+    `tattoo:${seed % 100003}`,
+    () => {
+      const size = 64;
+      const alpha = tattooAlphaMask(seed, size);
+      const pixels = new Uint8Array(size * size * 4);
+      for (let i = 0; i < alpha.length; i++) {
+        pixels[i * 4] = 28;
+        pixels[i * 4 + 1] = 26;
+        pixels[i * 4 + 2] = 29;
+        pixels[i * 4 + 3] = alpha[i]!;
+      }
+      const texture = new THREE.DataTexture(pixels, size, size, THREE.RGBAFormat);
+      texture.name = `athlete-tattoo-${seed % 100003}`;
+      texture.colorSpace = THREE.SRGBColorSpace;
+      texture.wrapS = texture.wrapT = THREE.ClampToEdgeWrapping;
+      texture.magFilter = THREE.LinearFilter;
+      texture.minFilter = THREE.LinearMipmapLinearFilter;
+      texture.generateMipmaps = true;
+      texture.needsUpdate = true;
+      const material = new THREE.MeshStandardMaterial({
+        color: "#ffffff",
+        map: texture,
+        transparent: true,
+        depthWrite: false,
+        roughness: 0.78,
+      });
+      material.userData["ownedTexture"] = texture;
+      return material;
+    },
+    hi,
+  );
 }

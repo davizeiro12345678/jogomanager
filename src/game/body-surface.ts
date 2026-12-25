@@ -1,7 +1,7 @@
 import * as THREE from "three";
 
-/** Smooth value noise shared by the skin and cloth surfaces. */
-const SURFACE_NOISE = `
+/** Smooth value noise shared by the skin, cloth and hair surfaces. */
+export const SURFACE_NOISE = `
 float surfaceNoise(vec2 p){
   vec2 cell=floor(p),f=fract(p);f*=f*(3.0-2.0*f);
   vec4 h=fract(sin(vec4(0.0,1.0,57.0,58.0)+cell.x+cell.y*57.0)*43758.5453);
@@ -9,19 +9,31 @@ float surfaceNoise(vec2 p){
 }
 `;
 
-/** Creases of a hanging garment, for the detailed and the distant athlete alike:
- * soft bulges parted by narrower valleys. Drapes open towards the free hem and
- * pulls run in from each armpit. `c` is the garment UV with the hem at zero,
- * `load` how far the arms pull and `legs` one for shorts. */
+/** Depth of the creases of a hanging garment, for the detailed and the distant
+ * athlete alike: long drapes that open towards the free hem, a few buckles above
+ * it, and rays of tension from the armpit of a shirt or the hip of shorts. `c` is
+ * the garment UV with the hem at zero, `load` how far the arms pull and `legs`
+ * one for shorts. The noise is stretched along each fold and only leans a little:
+ * where it was free to turn, its contours crawled over the cloth like worms. */
 export const CLOTH_CREASE = `${SURFACE_NOISE}
 float clothHem(vec2 c,float legs){return 1.0-smoothstep(0.1,0.85,mix(c.y,abs(c.y-0.45),legs));}
+float clothValley(vec2 p,float soft){
+  float v=2.0*surfaceNoise(p)-1.0;
+  v=max(0.0,1.0+soft-sqrt(v*v+soft*soft));
+  return v*v;
+}
 float clothCrease(vec2 c,float load,float legs){
-  float side=abs(fract(c.x*2.0)-0.5)*2.0;
-  float drift=surfaceNoise(c*vec2(7.0,4.0)+7.0);
-  float drape=1.0-abs(2.0*surfaceNoise(vec2(c.x*13.0+drift*2.6,c.y*1.9+3.0))-1.0);
-  float pull=1.0-abs(2.0*surfaceNoise(vec2(c.y*6.5+side*4.0+drift*2.2,side*1.3+floor(c.x*4.0)*9.0))-1.0);
-  float reach=smoothstep(0.0,0.3,c.y)*(1.0-smoothstep(0.7,0.95,c.y))*smoothstep(0.05,0.5,side);
-  return drape*drape*(0.25+0.75*clothHem(c,legs))+pull*pull*reach*(0.7+load);
+  float flank=fract(c.x*2.0)*2.0-1.0,side=abs(flank);
+  float sway=surfaceNoise(vec2(c.x*4.0+3.0,c.y*0.9+9.0))-0.5;
+  float lean=sway*(2.6-1.4*c.y)+c.y*1.1*sign(flank)*smoothstep(0.0,0.3,side)*(1.0-smoothstep(0.7,1.0,side));
+  float drape=clothValley(vec2(c.x*mix(12.0,15.0,legs)+lean,c.y*0.8+5.0),0.2);
+  float buckle=clothValley(vec2(c.x*9.0-sway*4.0+40.0,c.y*3.4+side*1.5+13.0),0.3);
+  vec2 pull=vec2(mix(flank*0.62,side*0.5-0.25,legs),mix(0.84,1.06,legs)-c.y);
+  float reach=length(pull);
+  float ray=clothValley(vec2(atan(pull.y,mix(abs(pull.x),pull.x,legs))*mix(2.6,3.4,legs)+20.0,reach*1.1+pull.x+2.0),0.25);
+  return drape*(0.25+0.75*clothHem(c,legs))
+    +buckle*0.4*smoothstep(0.02,0.2,c.y)*(1.0-smoothstep(0.35,0.7,c.y))
+    +ray*smoothstep(0.08,0.24,reach)*(1.0-smoothstep(0.3,0.62,reach))*(0.6+load);
 }
 `;
 
@@ -39,13 +51,14 @@ export const CLOTH_RELIEF = `
   vec3 clothU=cross(clothY,normal),clothV=cross(normal,clothX);
   float clothDet=dot(clothX,clothU)*faceDirection;
   normal=normalize(max(abs(clothDet),1e-12)*normal+sign(clothDet)*clothNear*slack*(clothRise.x*clothU+clothRise.y*clothV));
-  diffuseColor.rgb*=1.0-29.0*slack*crease;
+  diffuseColor.rgb*=1.0-17.0*slack*crease;
 `;
 
 /** Folds, knit, stains, sweat and rain in garment UVs: one program for shirt,
  * sleeves, shorts and socks, no texture. `state` is [dirt, sweat, wet, garment]
  * and the garment is 0 for a shirt, 1 for shorts, 2 for a tight ribbed sock and 3
- * for the upper of a boot. */
+ * for the upper of a boot; -1 is a sleeve, whose narrow tube folds in proportion,
+ * and -2 a thermal layer that clings to the arm. */
 export function applyClothSurface(
   material: THREE.Material,
   state: [number, number, number, number],
@@ -78,8 +91,10 @@ uniform vec4 uCloth;${CLOTH_CREASE}`,
         "#include <normal_fragment_maps>",
         `#include <normal_fragment_maps>
       vec2 cloth = vClothUv;
-      float load = vClothLoad, legs = min(uCloth.w, 1.0), sock = step(1.5, uCloth.w);
-      float slack = mix(0.0075, 0.002, sock);${CLOTH_RELIEF}
+      float load = vClothLoad, legs = clamp(uCloth.w, 0.0, 1.0), sock = step(1.5, uCloth.w);
+      float slack = mix(0.012 * exp2(min(uCloth.w, 0.0) * 1.5), 0.002, sock);${CLOTH_RELIEF}
+      // The shirt hangs over the waistband.
+      diffuseColor.rgb *= 1.0 - 0.4 * legs * smoothstep(0.8, 0.98, cloth.y);
       float hem = clothHem(cloth, legs), clothSide = abs(fract(cloth.x * 2.0) - 0.5) * 2.0;
       // The open knit of a match shirt, once the camera is close enough.
       vec2 knit = cloth * mix(vec2(300.0, 190.0), vec2(56.0, 0.0), sock);
@@ -96,12 +111,37 @@ uniform vec4 uCloth;${CLOTH_CREASE}`,
       roughnessFactor = clamp(roughnessFactor - 0.2 * soaked + 0.1 * mud, 0.3, 1.0);`,
       );
   };
-  material.customProgramCacheKey = () => "cloth-metric-folds-v11";
+  material.customProgramCacheKey = () => "cloth-metric-folds-v13";
 }
 
 /** A sleeve or a glove on the instanced skin material of a distant athlete: a
  * negative colour keeps the light and the pigment of the skin off it. */
 export const coveredLimb = (color: THREE.Color) => color.multiplyScalar(-1);
+
+/** The lamps on a surface that light gets into. `soften` declares `wrap`, how far
+ * past the terminator each colour still arrives, and `deep`, how much of the
+ * brightness that adds is taken back. */
+function scatteredLight(soften: string): string {
+  return THREE.ShaderChunk.lights_physical_pars_fragment.replace(
+    /reflectedLight\.directDiffuse ?\+= ?irradiance ?\*/,
+    `${soften}
+	vec3 scatter = max(vec3(0.0), (dot(geometryNormal, directLight.direction) + wrap) / (1.0 + wrap));
+	reflectedLight.directDiffuse += scatter * mix(vec3(1.0), sqrt(scatter), deep) * directLight.color *`,
+  );
+}
+
+/** Whiskers catch the light of the skin they stand on. With the hard terminator
+ * of a solid the hollow of the jaw turned black under the beard alone. */
+export function applyBeardSurface<T extends THREE.Material>(material: T): T {
+  material.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace(
+      "#include <lights_physical_pars_fragment>",
+      scatteredLight("vec3 wrap = vec3(0.3, 0.2, 0.16); float deep = 0.4;"),
+    );
+  };
+  material.customProgramCacheKey = () => "beard-scatter-v1";
+  return material;
+}
 
 /** Skin that scatters: red light travels furthest under the surface, so the
  * terminator warms before it darkens. The lights do it themselves, instead of
@@ -135,19 +175,20 @@ export function applySkinSurface(material: THREE.Material, wet = 0) {
     shader.fragmentShader = shader.fragmentShader
       .replace(
         "#include <common>",
-        `#include <common>
+        `#define BARE_SKIN
+#include <common>
 varying vec2 vSkinSurfaceUv;
 varying vec2 vSkinKind;
-uniform float skinRainWet;${SURFACE_NOISE}`,
+uniform float skinRainWet;${SURFACE_NOISE}
+float skinFair(vec3 tone) { return smoothstep(0.04, 0.4, dot(tone, vec3(0.3, 0.6, 0.1))); }`,
       )
       .replace(
         "#include <lights_physical_pars_fragment>",
-        THREE.ShaderChunk.lights_physical_pars_fragment.replace(
-          /reflectedLight\.directDiffuse ?\+= ?irradiance ?\*/,
-          `vec3 wrap = vec3(0.3, 0.1, 0.05) * vSkinKind.y;
-	vec3 scatter = max(vec3(0.0), (dot(geometryNormal, directLight.direction) + wrap) / (1.0 + wrap));
-	reflectedLight.directDiffuse += scatter * mix(vec3(1.0), sqrt(scatter), vSkinKind.y) * directLight.color *`,
-        ),
+        scatteredLight(`// Melanin keeps the light that a fair skin scatters back red: a dark one
+	// turns away from the lamp just as softly, in its own colour.
+	float fair = skinFair(material.diffuseContribution);
+	vec3 wrap = mix(vec3(0.18, 0.15, 0.13), vec3(0.3, 0.1, 0.05), fair) * vSkinKind.y;
+	float deep = vSkinKind.y * fair;`),
       )
       .replace(
         "#include <lights_physical_fragment>",
@@ -161,7 +202,7 @@ uniform float skinRainWet;${SURFACE_NOISE}`,
       // shine like a painted one.
       float stubble = vSkinKind.x * vSkinKind.y;
       diffuseColor.rgb *= 1.0 + stubble * grain;
-      diffuseColor.rgb *= mix(vec3(1.0), mix(vec3(1.05, 1.03, 1.02), vec3(0.97, 0.89, 0.87), mottle), vSkinKind.y);
+      diffuseColor.rgb *= mix(vec3(1.0), mix(vec3(1.05, 1.03, 1.02), mix(vec3(0.95, 0.93, 0.92), vec3(0.97, 0.89, 0.87), skinFair(diffuseColor.rgb)), mottle), vSkinKind.y);
       #include <lights_physical_fragment>
       float faceFront = 1.0 - smoothstep(0.08, 0.24, min(vSkinSurfaceUv.x, 1.0 - vSkinSurfaceUv.x));
       float faceTZone = faceFront * (exp(-pow(abs((vSkinSurfaceUv.y - 0.72) / 0.13), 2.0))
@@ -175,5 +216,5 @@ uniform float skinRainWet;${SURFACE_NOISE}`,
       #endif`,
       );
   };
-  material.customProgramCacheKey = () => "skin-scatter-v12";
+  material.customProgramCacheKey = () => "skin-scatter-v15";
 }

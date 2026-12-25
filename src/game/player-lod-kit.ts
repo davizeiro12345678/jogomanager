@@ -33,7 +33,7 @@ export function applyLowKitShader(
   const uniforms = { uLowWet: { value: THREE.MathUtils.clamp(wet, 0, 1) } };
   material.userData["lowKitUniforms"] = uniforms;
   material.customProgramCacheKey = () =>
-    prints ? `instanced-club-kit-print-v3${folds ? "-folds" : ""}` : "instanced-club-kit-v4";
+    prints ? `instanced-club-kit-print-v5${folds ? "-folds" : ""}` : "instanced-club-kit-v4";
   material.onBeforeCompile = (shader) => {
     shader.uniforms["uLowWet"] = uniforms.uLowWet;
     shader.vertexShader = shader.vertexShader
@@ -111,7 +111,7 @@ varying vec4 vShirtPrint;uniform sampler2D uShirtPrint;${folds ? CLOTH_CREASE : 
           "#include <normal_fragment_maps>",
           folds
             ? `#include <normal_fragment_maps>
-          vec2 cloth=vLowKitUv;float load=0.15,legs=0.0,slack=0.0075;${CLOTH_RELIEF}`
+          vec2 cloth=vLowKitUv;float load=0.15,legs=0.0,slack=0.012;${CLOTH_RELIEF}`
             : "#include <normal_fragment_maps>",
         )
         .replace(

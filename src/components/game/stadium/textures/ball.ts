@@ -79,6 +79,9 @@ export function footballTextures() {
   return (cached = { map: textures[0]!, bumpMap: textures[1]!, roughnessMap: textures[2]! });
 }
 
+/** three passes the renderer as a second argument, which is not for the shade. */
+export const shadeBall = (shader: Parameters<typeof dimUnderStands>[0]) => dimUnderStands(shader);
+
 /** three measures a bump per pixel, so the seams went flat as the camera came
  * closer. Without the normalisation the height is in metres at any distance. */
 export const seamRelief = {

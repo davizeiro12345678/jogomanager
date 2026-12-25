@@ -584,17 +584,17 @@ export function eyePatch(P: Proportions, side: number, seed: number) {
     const arch = Math.sin(u * Math.PI) ** 0.78;
     // Upper-eyelid cast shadow across top 35% of sclera + warm inner lacrimal
     // caruncle eliminate the staring-doll white band without extra draws.
-    const upperCast = THREE.MathUtils.smoothstep(v, 0.45, 1.0) * 0.28 * arch;
+    const upperCast = THREE.MathUtils.smoothstep(v, 0.35, 0.95) * 0.5 * arch;
     const lowerRim = THREE.MathUtils.smoothstep(1 - v, 0.62, 1.0) * 0.13 * arch;
-    const cornerShade = 0.14 * (1 - arch);
+    const cornerShade = 0.3 * (1 - arch);
     const shade = upperCast + lowerRim + cornerShade;
     const inner = side > 0 ? 1 - u : u;
     const caruncle = 0.18 * THREE.MathUtils.smoothstep(inner, 0.68, 1);
     color.set(
       [
-        Math.max(0.58, 1 - shade * 0.78),
-        Math.max(0.54, 1 - shade - caruncle * 0.34),
-        Math.max(0.52, 1 - shade - caruncle * 0.56),
+        Math.max(0.42, 1 - shade * 0.88),
+        Math.max(0.37, 1 - shade - caruncle * 0.34),
+        Math.max(0.35, 1 - shade - caruncle * 0.56),
       ],
       i * 3,
     );
@@ -1159,8 +1159,8 @@ export function* sculptedFaceSteps(
   // draw per nostril, fold, ring or catchlight.
   const eyeWhite = eyeWhiteMaterial(hi);
   const iris = irisMaterial(look.eyeColor, hi);
-  const pupil = pupilMaterial();
-  const skinDetail = skinDetailMaterial(look.skin);
+  const pupil = pupilMaterial(hi);
+  const skinDetail = skinDetailMaterial(look.skin, hi);
   yield;
   for (const side of [-1, 1]) {
     head.push(rigPart(sculptedEar(P, side, hi), mats.skin, undefined, true));
@@ -1303,7 +1303,7 @@ export function* sculptedFaceSteps(
   );
   if (hi && look.earring)
     face.push(
-      rigPart(new THREE.SphereGeometry(R * 0.041, 8, 8), goldMaterial(), {
+      rigPart(new THREE.SphereGeometry(R * 0.041, 8, 8), goldMaterial(hi), {
         position: [P.headW * 1.006, -R * 0.22, R * 0.005],
       }),
     );
@@ -1315,12 +1315,12 @@ export function* sculptedFaceSteps(
     // The skull already contributes the macro shadow. Fine beard fibres do
     // not need their own shadow-map draw, which keeps a fully accessorized
     // portrait athlete inside the hero draw budget.
-    hair.push(rigPart(beard, beardMaterial(look.skin, look.hairColor, look.beard)));
+    hair.push(rigPart(beard, beardMaterial(look.skin, look.hairColor, look.beard, hi)));
     if (!moustache) {
       hair.push(
         rigPart(
           sculptedMoustache(P, look, hi),
-          beardMaterial(look.skin, look.hairColor, look.beard),
+          beardMaterial(look.skin, look.hairColor, look.beard, hi),
         ),
       );
     }
@@ -1415,7 +1415,7 @@ export function* sculptedFaceSteps(
       hair.push(
         rigPart(
           new THREE.TorusGeometry(R * 0.91, R * 0.038, 6, 24),
-          headbandMaterial(look.headbandColor),
+          headbandMaterial(look.headbandColor, hi),
           {
             position: [0, R * 0.39, -R * 0.025],
             rotation: [Math.PI / 2, 0, 0],

@@ -5,9 +5,28 @@ import { seamRelief } from "@/components/game/stadium/textures/ball";
 import { applySkinSurface } from "./body-surface";
 import { roofPitchShade } from "./broadcast-surface";
 import { matchLighting } from "./match-lighting";
+import { playerMaterials } from "./player-materials";
+import { lookFor } from "./player-model";
+import {
+  armbandMaterial,
+  beardMaterial,
+  pupilMaterial,
+  studMaterial,
+  tapeMaterial,
+} from "./rig-materials";
 import { FIELD_X, FIELD_Z } from "./sim-rules";
 import { setStandShade, STAND_SHADE_GLSL, standShadeUniforms, underStands } from "./stand-shade";
 import { TURF_SHADING_GLSL } from "./turf-shading";
+
+const KIT = {
+  base: "#ad1733",
+  detail: "#171b20",
+  shorts: "#15191e",
+  socks: "#ad1733",
+  pattern: "solid",
+} as const;
+const athleteMaterials = (quality: "alta" | "media") =>
+  playerMaterials(lookFor("shade", "MF"), KIT, null, quality);
 
 type Shader = Parameters<THREE.Material["onBeforeCompile"]>[0];
 
@@ -79,11 +98,32 @@ describe("shade of the stands on the people below", () => {
     underStands(material);
     expect(material.customProgramCacheKey()).toContain(key);
     const source = program(material);
-    expect(source).toContain("if (UNROLLED_LOOP_INDEX == 0) directLight.color *=");
+    expect(source).toContain("directLight.color *= UNROLLED_LOOP_INDEX == 0");
     expect(source.split("float standLight(")).toHaveLength(2);
     expect(source).toContain("vec3 scatter");
     const plain = new THREE.MeshBasicMaterial();
     expect(underStands(plain).onBeforeCompile).toBe(THREE.Material.prototype.onBeforeCompile);
+  });
+
+  it("lets the body shade itself in every surface of a rig, or in none", () => {
+    for (const [quality, shaded] of [
+      ["alta", true],
+      ["media", false],
+    ] as const) {
+      const own = Object.values(athleteMaterials(quality)).filter(
+        (part) => part instanceof THREE.MeshStandardMaterial,
+      );
+      const worn = [tapeMaterial, armbandMaterial, studMaterial, pupilMaterial];
+      expect(own.length).toBeGreaterThan(8);
+      for (const material of [...own, ...worn.map((make) => make(shaded))]) {
+        const source = program(material);
+        const where = `${quality} ${material.customProgramCacheKey()}`;
+        expect(source.includes("body = bodyLight(shadeAt"), where).toBe(shaded);
+        // Without the capsules `body` stays at one, in the same arithmetic.
+        expect(source, where).toContain("pow(vec3(body.x)");
+        expect(source, where).toContain("? body.y * mix(");
+      }
+    }
   });
 
   it("patches the published build at the same places as this one", () => {
@@ -91,7 +131,10 @@ describe("shade of the stands on the people below", () => {
     applySkinSurface(skin);
     const ball = Object.assign(new THREE.MeshPhysicalMaterial(), seamRelief);
     const cloth = underStands(new THREE.MeshPhysicalMaterial());
-    for (const material of [skin, ball, cloth]) {
+    const body = underStands(new THREE.MeshPhysicalMaterial(), true);
+    const { skin: face, hair, jersey } = athleteMaterials("alta");
+    const beard = beardMaterial("#8d5524", "#15110f", "stubble", true);
+    for (const material of [skin, ball, cloth, body, face, hair, jersey, beard]) {
       const here = program(material);
       expect(here).not.toBe(program(new THREE.MeshPhysicalMaterial()));
       expect(tight(published(() => program(material)))).toBe(tight(here));

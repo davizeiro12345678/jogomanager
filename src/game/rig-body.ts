@@ -769,7 +769,7 @@ export function* rigBodySteps(ctx: RigBodyContext): BuildSteps<RigBody> {
             P.armR * 0.05,
             segs.radial,
           ),
-          armbandMaterial(),
+          armbandMaterial(hi),
         ),
       );
     yield;
@@ -803,7 +803,7 @@ export function* rigBodySteps(ctx: RigBodyContext): BuildSteps<RigBody> {
       fore.push(
         rigPart(
           wrappedBand(forearm, -P.foreArm * 0.89, 0.032, P.armR * 0.05, segs.radial),
-          tapeMaterial(),
+          tapeMaterial(hi),
         ),
       );
     const inked =
@@ -813,7 +813,7 @@ export function* rigBodySteps(ctx: RigBodyContext): BuildSteps<RigBody> {
       fore.push(
         rigPart(
           forearmTattooSurface(P.foreArm, P.armR, segs.radial, side),
-          tattooMaterial(look.seed + (isLeft ? 7 : 29)),
+          tattooMaterial(look.seed + (isLeft ? 7 : 29), hi),
         ),
       );
 
@@ -1024,7 +1024,7 @@ export function* rigBodySteps(ctx: RigBodyContext): BuildSteps<RigBody> {
       knee.push(
         rigPart(
           wrappedBand(sock, -P.shin * (sockTop + 0.06), 0.015, 0.0024, segs.radial),
-          tapeMaterial(),
+          tapeMaterial(hi),
         ),
       );
 
@@ -1161,7 +1161,7 @@ export function* rigBodySteps(ctx: RigBodyContext): BuildSteps<RigBody> {
       bootDetail.push(
         rigPart(
           new THREE.CylinderGeometry(stud.radius, stud.radius * 0.56, stud.height, 5),
-          studMaterial(),
+          studMaterial(hi),
           { position: [stud.x, stud.y, stud.z] },
         ),
       );

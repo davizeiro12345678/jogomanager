@@ -48,7 +48,7 @@ import {
 
 /** Degrau neutro: sem suor, sem grama, sem chuva. */
 const NEUTRAL_STEPS: SurfaceSteps = { sweat: 0, dirt: 0, wet: 0 };
-import { applyClothSurface, applySkinSurface } from "./body-surface";
+import { applyClothSurface, applySkinSurface, SURFACE_NOISE } from "./body-surface";
 import { underStands } from "./stand-shade";
 import { SKIN_TONES } from "@/game/kits";
 import { shade, skinShadow } from "@/game/player-model";
@@ -298,67 +298,47 @@ function refreshPlayerTextureMaps(
   updateTexture(set.glove, "normalMap", gloveLatexNormal());
 }
 
-/** Tangent-aligned Kajiya-Kay dual-lobe anisotropic hair shader.
- * Gives jet-black, brown, and blonde hair crisp silky strand-bundle highlights
- * without crushing dark hair into a flat matte swim-cap silhouette. */
-function applyHairAnisotropy(material: THREE.Material) {
+/**
+ * Hair is thousands of fibres, not a lacquered cap. Locks part into valleys and
+ * strands differ in tone; the sun of the match draws one pale highlight across
+ * them, broken at a different height on every strand, and a wider one in the
+ * colour of the hair under it (Kajiya-Kay). In the shade both are gone.
+ */
+function applyHairStrands(material: THREE.Material) {
   material.onBeforeCompile = (shader) => {
-    shader.vertexShader = shader.vertexShader.replace(
-      "#include <common>",
-      "#include <common>\nvarying vec2 vHairAnisoUv;\nvarying vec3 vHairViewPos;",
-    );
-    shader.vertexShader = shader.vertexShader.replace(
-      "#include <begin_vertex>",
-      "#include <begin_vertex>\nvHairAnisoUv = uv;",
-    );
-    shader.vertexShader = shader.vertexShader.replace(
-      "#include <project_vertex>",
-      "#include <project_vertex>\nvHairViewPos = -mvPosition.xyz;",
-    );
-    shader.fragmentShader = shader.fragmentShader.replace(
-      "#include <common>",
-      "#include <common>\nvarying vec2 vHairAnisoUv;\nvarying vec3 vHairViewPos;",
-    );
-    shader.fragmentShader = shader.fragmentShader.replace(
-      "#include <lights_fragment_end>",
-      `#include <lights_fragment_end>
-      vec3 hView = normalize(vViewPosition);
-      // Approximate hair strand tangent flowing vertically along UV v.
-      vec3 hairUp = vec3(0.0, 1.0, 0.0);
-      vec3 hairT = normalize(hairUp - normal * dot(hairUp, normal) + vec3(0.0001, 0.001, 0.0));
-      float strandBreakup =
-        0.55 +
-        0.28 * sin(vHairAnisoUv.x * 94.247 + sin(vHairAnisoUv.y * 12.566) * 0.9) +
-        0.17 * cos(vHairAnisoUv.x * 213.628 - vHairAnisoUv.y * 9.424);
-      float strandShift = (strandBreakup - 0.5) * 0.14;
-      vec3 keyDir = normalize(vec3(-0.36, 0.78, 0.51));
-      vec3 rimDir = normalize(vec3(0.55, 0.48, -0.68));
-      vec3 hKey = normalize(keyDir + hView);
-      vec3 hRim = normalize(rimDir + hView);
-      // Primary white-warm anisotropic sheen shifted slightly toward root.
-      vec3 tPrimary = normalize(hairT + normal * (-0.08 + strandShift));
-      float tdH1 = dot(tPrimary, hKey);
-      float sinTH1 = sqrt(max(0.0, 1.0 - tdH1 * tdH1));
-      float primaryLobe = pow(sinTH1, 46.0) * smoothstep(-0.15, 0.35, dot(normal, keyDir));
-      // Secondary warm tinted scatter shifted toward tips.
-      vec3 tSecondary = normalize(hairT + normal * (0.14 + strandShift * 0.7));
-      float tdH2 = dot(tSecondary, hKey);
-      float sinTH2 = sqrt(max(0.0, 1.0 - tdH2 * tdH2));
-      float secondaryLobe = pow(sinTH2, 18.0) * smoothstep(-0.2, 0.3, dot(normal, keyDir));
-      // Back-rim anisotropic kicker along the silhouette.
-      float tdHRim = dot(tPrimary, hRim);
-      float sinTHRim = sqrt(max(0.0, 1.0 - tdHRim * tdHRim));
-      float hairNdotV = clamp(dot(normal, hView), 0.0, 1.0);
-      float hairRim = pow(1.0 - hairNdotV, 2.1) * (0.45 + 0.55 * pow(sinTHRim, 14.0));
-      vec3 primaryCol = mix(vec3(0.28, 0.26, 0.25), diffuseColor.rgb * 0.8 + vec3(0.24), 0.45);
-      vec3 secondaryCol = diffuseColor.rgb * 1.15 + vec3(0.09, 0.065, 0.045);
-      reflectedLight.directSpecular +=
-        (primaryCol * primaryLobe * 0.26 + secondaryCol * secondaryLobe * 0.14) * strandBreakup;
-      reflectedLight.indirectSpecular +=
-        (diffuseColor.rgb * 0.55 + vec3(0.17, 0.15, 0.14)) * hairRim * (0.14 + 0.10 * strandBreakup);`,
-    );
+    shader.vertexShader = shader.vertexShader
+      .replace("#include <common>", "#include <common>\nvarying vec2 vHairUv;")
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvHairUv = uv;");
+    shader.fragmentShader = shader.fragmentShader
+      .replace("#include <common>", `#include <common>\nvarying vec2 vHairUv;${SURFACE_NOISE}`)
+      .replace(
+        "#include <normal_fragment_maps>",
+        `#include <normal_fragment_maps>
+      vec2 fibre = vHairUv * vec2(330.0, 7.0);
+      float fine = 1.0 - smoothstep(0.35, 1.1, fwidth(fibre.x));
+      float strand = mix(0.5, surfaceNoise(fibre), fine);
+      float lock = surfaceNoise(vec2(vHairUv.x * 96.0 + surfaceNoise(vHairUv * 7.0), vHairUv.y * 1.6));
+      diffuseColor.rgb *= (0.7 + 0.45 * lock) * (0.6 + 0.8 * strand);`,
+      )
+      .replace(
+        "#include <lights_fragment_end>",
+        `#include <lights_fragment_end>
+      #if NUM_DIR_LIGHTS > 0
+        // The fibres run along v: the surface direction in which u stands still.
+        vec2 hairDx = dFdx(vHairUv), hairDy = dFdy(vHairUv);
+        vec3 along = dFdx(vViewPosition) * hairDy.x - dFdy(vViewPosition) * hairDx.x;
+        along = normalize(along - normal * dot(along, normal) + vec3(0.0, 0.000001, 0.0));
+        vec3 sun = directionalLights[0].direction, halfway = normalize(sun + normalize(vViewPosition));
+        float shift = (strand + lock - 1.0) * 0.22;
+        float tip = dot(normalize(along + normal * (shift - 0.06)), halfway);
+        float root = dot(normalize(along + normal * (shift + 0.16)), halfway);
+        float lit = smoothstep(-0.15, 0.5, dot(normal, sun)) * body.y * standLight(shadeAt);
+        reflectedLight.directSpecular += directionalLights[0].color * lit * (0.35 + 0.65 * lock)
+          * (0.016 * pow(1.0 - tip * tip, 60.0) + 0.3 * diffuseColor.rgb * pow(1.0 - root * root, 11.0));
+      #endif`,
+      );
   };
-  material.customProgramCacheKey = () => "hair-aniso-strand-v3";
+  material.customProgramCacheKey = () => "hair-strands-v4";
 }
 
 /**
@@ -644,11 +624,14 @@ export function playerMaterials(
 
   if (hi) {
     const { dirt, wet } = surfaceFromSteps(surface ?? NEUTRAL_STEPS);
-    [set.jersey, set.jerseyPlain, set.shorts, set.socks, set.boot].forEach((cloth, garment) =>
-      applyClothSurface(cloth, [dirt, sweat, wet, Math.max(0, garment - 1)]),
-    );
+    applyClothSurface(set.jersey, [dirt, sweat, wet, 0]);
+    // The plain cloth of a kit is cut into its sleeves.
+    applyClothSurface(set.jerseyPlain, [dirt, sweat, wet, -1]);
+    applyClothSurface(set.shorts, [dirt, sweat, wet, 1]);
+    applyClothSurface(set.socks, [dirt, sweat, wet, 2]);
+    applyClothSurface(set.boot, [dirt, sweat, wet, 3]);
     applySkinSurface(set.skin, wet);
-    applyHairAnisotropy(set.hair);
+    applyHairStrands(set.hair);
   }
   // Superfície da partida: suor, grama e chuva em cima dos materiais já
   // criados. Só escalares — nenhuma recompilação de shader, nenhum upload.
@@ -665,7 +648,7 @@ export function playerMaterials(
     applySurface(set.shin, state);
   }
 
-  new Set<THREE.Material>(Object.values(set)).forEach(underStands);
+  for (const material of new Set<THREE.Material>(Object.values(set))) underStands(material, hi);
 
   textureRefreshers.set(set, () =>
     refreshPlayerTextureMaps(set, hi, playerTextureMaps(hi, detailNames)),

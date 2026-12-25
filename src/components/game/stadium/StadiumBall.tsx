@@ -3,8 +3,7 @@ import { useEffect, useMemo, useRef, type RefObject } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { censusRef } from "@/game/scene-census";
-import { footballTextures, seamRelief } from "./textures/ball";
-import { dimUnderStands } from "@/game/stand-shade";
+import { footballTextures, seamRelief, shadeBall } from "./textures/ball";
 import { ktx2, needsKtx2ProceduralFallback, onKtx2Ready } from "@/game/textures/ktx2";
 import { BallResponse } from "@/game/ball-response";
 import type { SimView } from "@/game/sim-contracts";
@@ -332,7 +331,7 @@ export function Ball({
       ) : (
         <meshStandardMaterial
           ref={matRef as RefObject<THREE.MeshStandardMaterial>}
-          onBeforeCompile={dimUnderStands}
+          onBeforeCompile={shadeBall}
           map={textures?.map ?? null}
           emissive={night ? (hiVis ? "#d6e635" : "#e2ebf5") : "#000000"}
           emissiveMap={night ? (textures?.map ?? null) : null}

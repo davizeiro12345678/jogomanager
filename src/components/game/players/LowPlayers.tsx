@@ -49,6 +49,7 @@ import { LowShortsAnimator } from "@/game/player-lod-shorts";
 import { LowTorsoAnimator } from "@/game/player-lod-torso";
 import { armAlbedo, bootAlbedo, clothAlbedo, skinAlbedo } from "@/game/player-morphology";
 import { applyClothSurface, applySkinSurface, coveredLimb } from "@/game/body-surface";
+import { castLimbs, castTrunk } from "@/game/athlete-capsules";
 import { underStands } from "@/game/stand-shade";
 import {
   appendPlayerInstance,
@@ -329,7 +330,7 @@ export function LowPlayers({
         ? { normalMap: hairStrandNormal(), normalScale: new THREE.Vector2(0.14, 0.22) }
         : {}),
     });
-    [torso, boots, skin, cloth, knit, hair].forEach(underStands);
+    for (const material of [torso, boots, skin, cloth, knit, hair]) underStands(material);
     return { shadow, torso, boots, skin, cloth, knit, hair };
   }, [shadowTexture, webgl2, simplified, surfaces, prints]);
   const kitSource = useMemo(() => new Float32Array(MAX_PLAYERS * 4), []);
@@ -913,7 +914,7 @@ export function LowPlayers({
       }
       joint(chest, spine, 0, p.spineLen, 0, pose.chest + p.posture, -pose.hipYaw * 0.6);
       joint(neck, chest, 0, p.chestLen, 0, pose.headPitch, pose.headYaw);
-      silhouettes?.trunk(hips, chest, neck, p);
+      if (silhouettes) castTrunk(silhouettes, hips, chest, neck, p);
       draw("neck", index, neck, 0, p.neckLen * 0.5, 0, p.neckR * 2, p.neckLen * 1.15, p.neckR * 2);
       joint(head, neck, 0, p.neckLen + p.headR * 0.66, 0);
       draw("head", index, head, 0, 0, 0, p.headW * 2, p.headR * 2, p.headD * 2);
@@ -1000,7 +1001,7 @@ export function LowPlayers({
         draw(selectedSock, i, shin, 0, 0, 0, p.legR * 2, p.shin, p.legR * 2);
         joint(ankle, shin, 0, -p.shin, 0, left ? pose.ankleL : pose.ankleR);
         draw("boots", i, ankle, 0, 0, 0, p.footH * 2, p.footH * 2, p.footLen);
-        silhouettes?.limbs(arm, fore, thigh, shin, ankle, p);
+        if (silhouettes) castLimbs(silhouettes, arm, fore, thigh, shin, ankle, p);
       }
       blob(index, rootX, rootZ, stanceSpread);
     }

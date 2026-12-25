@@ -54,7 +54,7 @@ export function buildOfficialRig(
     applyClothSurface(shirt, [0, 0.4, 0, 0]);
     applySkinSurface(skinMaterial);
   }
-  [shirt, skinMaterial, dark].forEach(underStands);
+  for (const material of [shirt, skinMaterial, dark]) underStands(material, hi);
   // Material identity lets the actual skin builder merge core anatomy.
   const mats: PlayerMaterials = {
     skin: skinMaterial,

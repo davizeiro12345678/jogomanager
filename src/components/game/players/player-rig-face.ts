@@ -98,7 +98,9 @@ export function applyRigFacialPresentation({
     eyes.rotation.x += (-facePose.eyeY * 0.005 - eyes.rotation.x) * faceResponse;
   }
   const exertionSquint = Math.min(0.1, effort * 0.045 + (protesting ? 0.025 : 0));
-  const lidClosure = Math.min(1, facePose.lidClosure + exertionSquint);
+  // An awake eye rests with the lid over the top of the iris: wide open lids
+  // showed the whole ring, and every athlete stared like a doll.
+  const lidClosure = Math.min(1, 0.2 + facePose.lidClosure * 0.8 + exertionSquint);
   const upperLidRotation = eyelidRotationFor(lidClosure, true);
   const lowerLidRotation = eyelidRotationFor(lidClosure, false);
   for (const lid of [upperLeft, upperRight])

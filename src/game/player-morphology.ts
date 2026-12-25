@@ -36,7 +36,9 @@ export function skinAlbedo(color: string): string {
   // pull the pigment a little towards its own luminance before they act.
   const luminance = rgb[0]! * 0.3 + rgb[1]! * 0.59 + rgb[2]! * 0.11;
   const muted = rgb.map((channel) => channel + (luminance - channel) * 0.16);
-  const corrected = [muted[0]! * 0.97, muted[1]! * 0.955, muted[2]! * 0.93 + 16];
+  // The touch of blue cools a fair skin; the same amount turned a dark one violet.
+  const cool = 16 * Math.min(1, luminance / 170) ** 2;
+  const corrected = [muted[0]! * 0.97, muted[1]! * 0.955, muted[2]! * 0.93 + cool];
   return (
     "#" +
     corrected
