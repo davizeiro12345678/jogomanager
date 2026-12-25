@@ -8,6 +8,8 @@ import { createPitchSurfaceMaterial, pitchSurfaceUniforms } from "@/game/pitch-m
 import { resolveRuntimeSceneBudget, sceneGeometryBudget } from "@/game/runtime-scene-budget";
 import type { SimView } from "@/game/sim-contracts";
 import { FIELD_X, FIELD_Z } from "@/game/sim-rules";
+import type { SunwardEdge } from "@/game/stadium-structure";
+import { underStands } from "@/game/stand-shade";
 import { ktx2, needsKtx2ProceduralFallback, onKtx2Ready } from "@/game/textures/ktx2";
 import { pitchTextureSelection } from "@/game/textures/pitch-texture-selection";
 import { useResolvedVisual, useVisual } from "@/game/visual-settings";
@@ -154,7 +156,7 @@ export function Pitch({
   mow,
   webgl2,
   lightVector,
-  standRings,
+  sunEdge,
   shadeStrength,
   night = false,
   floodlightGlow = night ? 1 : 0,
@@ -168,7 +170,7 @@ export function Pitch({
   mow: MowPattern;
   webgl2: boolean;
   lightVector: readonly [number, number, number];
-  standRings: number;
+  sunEdge: SunwardEdge;
   shadeStrength: number;
   night?: boolean;
   floodlightGlow?: number;
@@ -210,7 +212,7 @@ export function Pitch({
     lx,
     ly,
     lz,
-    standRings,
+    sunEdge,
     floodlightGlow,
     goalColor,
   });
@@ -220,7 +222,7 @@ export function Pitch({
     lx,
     ly,
     lz,
-    standRings,
+    sunEdge,
     floodlightGlow,
     goalColor,
   };
@@ -246,7 +248,7 @@ export function Pitch({
               tile: NEUTRAL_TURF_TILE,
               fieldHalf: [FIELD_X + 5, FIELD_Z + 5] as const,
               light: [p.lx, p.ly, p.lz] as const,
-              shade: roofPitchShade([p.lx, p.ly, p.lz], [FIELD_X, FIELD_Z], p.standRings, p.shaded),
+              shade: roofPitchShade([p.lx, p.ly, p.lz], p.sunEdge, p.shaded),
             },
           }
         : {}),
@@ -288,6 +290,7 @@ export function Pitch({
       | {
           pitchWearOpacity?: { value: number };
           pitchShadeStrength?: { value: number };
+          pitchShadeTurn?: { value: number };
           pitchShade?: { value: THREE.Vector4 };
           pitchKeyDirection?: { value: THREE.Vector3 };
           pitchFloodlight?: { value: number };
@@ -300,8 +303,9 @@ export function Pitch({
         0,
         0.75,
       );
-    const shade = roofPitchShade([lx, ly, lz], [FIELD_X, FIELD_Z], standRings, shaded);
+    const shade = roofPitchShade([lx, ly, lz], sunEdge, shaded);
     if (uniforms.pitchShadeStrength) uniforms.pitchShadeStrength.value = shade.strength;
+    if (uniforms.pitchShadeTurn) uniforms.pitchShadeTurn.value = shade.turn;
     uniforms.pitchShade?.value.set(shade.edgeX, shade.edgeZ, shade.sideX, shade.sideZ);
     uniforms.pitchKeyDirection?.value.set(lx, ly, lz).normalize();
     if (uniforms.pitchFloodlight) {
@@ -316,7 +320,7 @@ export function Pitch({
     if (goalColor && goalUniforms?.pitchGoalColor) {
       goalUniforms.pitchGoalColor.value.set(goalColor);
     }
-  }, [surface, wearOpacity, shaded, lx, ly, lz, standRings, floodlightGlow, goalColor]);
+  }, [surface, wearOpacity, shaded, lx, ly, lz, sunEdge, floodlightGlow, goalColor]);
   useFrame(({ clock }) => {
     const uniforms = pitchSurfaceUniforms(surface);
     uniforms.pitchTime.value = clock.elapsedTime;
@@ -403,6 +407,7 @@ export function Pitch({
             #include <opaque_fragment>`,
           );
       };
+      underStands(mat);
     }
     return mat;
   }, [night, webgl2, wet]);

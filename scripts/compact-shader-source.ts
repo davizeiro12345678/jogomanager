@@ -162,14 +162,17 @@ const PROJECT_GLSL = /\b(?:float|u?int|[iub]?vec[234]|mat[234])\s+\w+\s*(?:=|;|\
 const SHADER_FILES =
   /[\\/]node_modules[\\/](?:n8ao|postprocessing|@react-three[\\/]drei)[\\/].*\.js$|^(?!.*[\\/]node_modules[\\/]).*[\\/]src[\\/].*\.tsx?$/;
 
-/** Text this file looks up in a shader; compacting it would lose the match. */
+/** Text this file looks up in a shader; compacting it would lose the match. A
+ * pattern cannot be kept this way: write its spaces as optional. */
 function searchedText(tree: ts.SourceFile): string[] {
   const found: string[] = [];
   const visit = (node: ts.Node) => {
     if (
       ts.isCallExpression(node) &&
       ts.isPropertyAccessExpression(node.expression) &&
-      /^(?:replace|replaceAll|includes|indexOf|split)$/.test(node.expression.name.text) &&
+      /^(?:replace|replaceAll|includes|indexOf|lastIndexOf|split)$/.test(
+        node.expression.name.text,
+      ) &&
       node.arguments[0] &&
       ts.isStringLiteralLike(node.arguments[0])
     ) {

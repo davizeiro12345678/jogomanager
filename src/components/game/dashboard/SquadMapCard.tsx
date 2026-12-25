@@ -1,6 +1,5 @@
 import { useMemo, useRef, useState } from "react";
 
-import { HudCard } from "@/components/ui/hud";
 import { formatMoney, formatWage } from "@/game/economy";
 import { roleGroupOf } from "@/game/player-model";
 import { spreadMarks, squadMap, squadNeighbour } from "@/game/squad-map";
@@ -8,6 +7,7 @@ import type { Player } from "@/game/types";
 import { deskMessages } from "@/i18n/desk-messages";
 import { useT } from "@/i18n/provider";
 
+import { SectionCard } from "../screen-parts";
 import { useElementWidth } from "./desk-hooks";
 import { Segment } from "./desk-parts";
 import "./team-desk.css";
@@ -67,7 +67,7 @@ export default function SquadMapCard({
   const drawn = [...map.points].sort((a, b) => Number(a.id === active) - Number(b.id === active));
 
   return (
-    <HudCard title={text.squad} tone="neutral" interactive={false} className="desk-squad">
+    <SectionCard title={text.squad} className="desk-squad">
       <p className="desk-lead">{text.squadLead}</p>
       <div className="desk-controls">
         <Segment
@@ -209,6 +209,6 @@ export default function SquadMapCard({
           </div>
         )}
       </div>
-    </HudCard>
+    </SectionCard>
   );
 }

@@ -731,6 +731,9 @@ export function PrematchCeremony({
       completion.cancel();
     };
   }, [short]);
+  const skipRef = useRef<HTMLButtonElement>(null);
+  // The keyboard starts inside the dialog, on what it asks: skip or watch.
+  useEffect(() => skipRef.current?.focus({ preventScroll: true }), []);
   const finishCeremony = () => completionRef.current?.complete();
 
   // Enter/Espaço pula a cerimônia; a saída tem um fade rápido
@@ -760,7 +763,7 @@ export function PrematchCeremony({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-[#04070c]"
+      className="fixed inset-0 z-50 bg-black"
       role="dialog"
       aria-modal="true"
       aria-label={t("ceremony.pregame")}
@@ -787,55 +790,55 @@ export function PrematchCeremony({
       {/* corte seco: flash de 120ms a cada beat */}
       <div
         aria-hidden="true"
-        className={`pointer-events-none absolute inset-0 bg-black transition-opacity duration-150 ${fading ? "opacity-60" : "opacity-0"}`}
+        className={`pointer-events-none absolute inset-0 bg-black transition-opacity duration-[var(--motion-press)] ${fading ? "opacity-60" : "opacity-0"}`}
       />
 
       {/* placar do confronto */}
       <div className="absolute inset-x-0 top-4 flex justify-center">
-        <div className="flex items-center gap-3 rounded-full border border-white/10 bg-black/60 px-5 py-2 backdrop-blur">
-          <span className="h-3 w-3 rounded-full" style={{ background: home.primary }} />
-          <span className="font-display text-sm uppercase tracking-widest text-white">
-            {home.short}
-          </span>
-          <span className="rounded bg-white/10 px-2 py-0.5 text-[11px] uppercase tracking-widest text-white/70">
-            {t("ceremony.pregame")}
-          </span>
-          <span className="font-display text-sm uppercase tracking-widest text-white">
-            {away.short}
-          </span>
-          <span className="h-3 w-3 rounded-full" style={{ background: away.primary }} />
+        <div className="flex items-center gap-3 rounded-full bg-black/75 px-6 py-2 text-white">
+          <span
+            className="h-3 w-3 rounded-full ring-1 ring-white/60"
+            style={{ background: home.primary }}
+          />
+          <span className="font-semibold">{home.short}</span>
+          <span className="text-xs text-white/75">{t("ceremony.pregame")}</span>
+          <span className="font-semibold">{away.short}</span>
+          <span
+            className="h-3 w-3 rounded-full ring-1 ring-white/60"
+            style={{ background: away.primary }}
+          />
         </div>
       </div>
 
       {/* legenda + progresso + ações */}
-      <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 to-transparent p-5 pt-10">
-        <p
-          key={beat}
-          className="text-center font-display text-lg uppercase tracking-wide text-white md:text-xl"
-        >
+      <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 to-transparent p-6 pt-12">
+        <p key={beat} className="text-center font-display text-xl text-white md:text-2xl">
           {beat === 5 ? featureMessages(lang, DRESSING_ROOM).name : t(`ceremony.beat${beat}`)}
         </p>
-        <div className="mt-3 flex justify-center gap-1.5" aria-hidden="true">
+        <div className="mt-3 flex justify-center gap-2" aria-hidden="true">
           {(short ? QUICK : BEAT_LEN).map((_, k) => (
             <span
               key={k}
-              className={`h-1.5 w-8 rounded-full ${k <= (short ? QUICK_CAM.indexOf(beat) : beat) ? "bg-primary" : "bg-white/25"}`}
+              className={`h-1 w-8 rounded-full ${k <= (short ? QUICK_CAM.indexOf(beat) : beat) ? "bg-primary" : "bg-white/25"}`}
             />
           ))}
         </div>
         <div className="mt-3 flex justify-center gap-2">
           <button
+            ref={skipRef}
+            type="button"
             onClick={finishCeremony}
-            className="min-h-11 rounded-full border border-white/20 bg-black/70 px-4 py-2 text-xs uppercase tracking-widest text-white/85 backdrop-blur"
+            className="min-h-11 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground"
           >
             {t("ceremony.skip")}
           </button>
           <button
+            type="button"
             onClick={() => {
               storeCeremony(false);
               finishCeremony();
             }}
-            className="min-h-11 rounded-full border border-white/20 bg-black/75 px-4 py-2 text-xs uppercase tracking-widest text-white/90 backdrop-blur"
+            className="min-h-11 rounded-lg border border-white/30 bg-black/75 px-4 text-sm font-semibold text-white"
           >
             {t("ceremony.hide")}
           </button>

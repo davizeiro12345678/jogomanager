@@ -41,6 +41,8 @@ export type Quality = "alta" | "media" | "baixa";
 
 const BENCH_Z = FIELD_Z + 3.85;
 const TECH_Z = FIELD_Z + 3.1;
+/** Hips of a reserve on the dugout seat, whose cushion ends at 0.82 m. */
+const SEATED_Y = 0.86;
 
 /** Reserva sentado: tronco, cabeça e pernas dobradas; pula no gol. */
 const Seated = memo(function Seated({
@@ -67,12 +69,12 @@ const Seated = memo(function Seated({
     if (torso.current) torso.current.rotation.x = Math.sin(t * 1.4 + phase) * 0.05 - 0.06;
     if (g.current) {
       const jumping = bounce.current > 0.5 ? Math.abs(Math.sin(t * 9 + phase)) * 0.35 : 0;
-      g.current.position.y = 0.62 + jumping;
+      g.current.position.y = SEATED_Y + jumping;
       g.current.rotation.z = Math.sin(t * 0.9 + phase) * 0.03;
     }
   }, -20);
   return (
-    <group ref={g} position={[x, 0.62, z]} rotation={[0, face, 0]}>
+    <group ref={g} position={[x, SEATED_Y, z]} rotation={[0, face, 0]}>
       {/* tronco */}
       <group ref={torso} position={[0, 0.32, 0]}>
         <Jacket color={shirt} />
@@ -101,11 +103,11 @@ const Seated = memo(function Seated({
       {/* coxas dobradas + canelas */}
       {[-0.09, 0.09].map((dx) => (
         <group key={dx}>
-          <mesh position={[dx, 0.02, 0.2]} rotation={[Math.PI / 2 - 0.15, 0, 0]}>
+          <mesh position={[dx, 0.02, 0.26]} rotation={[Math.PI / 2 - 0.15, 0, 0]}>
             <capsuleGeometry args={[0.06, 0.3, 3, 6]} />
             <meshStandardMaterial color={skin} roughness={0.85} />
           </mesh>
-          <mesh position={[dx, -0.28, 0.36]}>
+          <mesh position={[dx, -0.19, 0.46]}>
             <capsuleGeometry args={[0.055, 0.24, 3, 6]} />
             <meshStandardMaterial color={shirt} roughness={0.85} />
           </mesh>

@@ -1,7 +1,7 @@
 export function RoutePending() {
   return (
     <div
-      className="mx-auto max-w-7xl space-y-5 px-4 py-8"
+      className="mx-auto max-w-7xl space-y-6 px-4 py-8"
       role="status"
       aria-label="Carregando página"
     >

@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { paymentAnswer, paymentMessages } from "@/i18n/payment-messages";
+import { useT } from "@/i18n/provider";
 import { startEmbeddedCheckout, type CheckoutPhase } from "@/lib/embedded-checkout";
 import { getStripe } from "@/lib/stripe";
 
@@ -10,6 +12,7 @@ export function StripeCheckoutFrame({
 }: {
   fetchClientSecret: () => Promise<string>;
 }) {
+  const words = paymentMessages(useT().lang);
   const target = useRef<HTMLDivElement>(null);
   const [attempt, setAttempt] = useState(0);
   const [phase, setPhase] = useState<CheckoutPhase>("loading");
@@ -44,20 +47,16 @@ export function StripeCheckoutFrame({
             aria-hidden="true"
             className="size-6 animate-spin rounded-full border-2 border-current border-t-transparent"
           />
-          <span>
-            {phase === "loading"
-              ? "Preparando o pagamento seguro…"
-              : "Carregando o checkout da Stripe…"}
-          </span>
+          <span>{phase === "loading" ? words.preparing : words.opening}…</span>
         </div>
       ) : null}
       {error ? (
         <div className="absolute inset-0 z-10 flex min-h-80 flex-col items-center justify-center gap-4 rounded-xl bg-card p-6 text-center">
           <p role="alert" aria-live="assertive" className="max-w-xl text-sm text-destructive">
-            {error}
+            {paymentAnswer(error, words)}
           </p>
           <Button type="button" variant="outline" onClick={() => setAttempt((value) => value + 1)}>
-            Tentar novamente
+            {words.retry}
           </Button>
         </div>
       ) : null}

@@ -10,6 +10,12 @@ const CORNER_X = FIELD_X + 2;
 const CORNER_Z = FIELD_Z - 1;
 const CORNER_RADIUS = 7.25;
 const CORNER_SEGMENTS = 10;
+/** Front rail of the first row on both axes, and the radius of its corners. */
+export const BOWL_FRONT = {
+  x: CORNER_X + CORNER_RADIUS,
+  z: CORNER_Z + CORNER_RADIUS,
+  radius: CORNER_RADIUS,
+};
 export const BOWL_ROW_DEPTH = 0.75;
 export const BOWL_ROW_RISE = 0.725;
 const BOWL_BASE = 2;

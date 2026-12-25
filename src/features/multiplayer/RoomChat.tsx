@@ -1,5 +1,12 @@
 import { Flag, Send, Volume2, VolumeX } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+
+import { Alert, AlertContent } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button-variants";
+import { Field } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { featureMessageLanguage, fillMessage } from "@/i18n/feature-messages";
 import { useT } from "@/i18n/provider";
 import { roomChatMessages } from "@/i18n/room-chat-messages";
 import * as supabaseClientModule from "@/integrations/supabase/client";
@@ -51,11 +58,10 @@ function parseRoomChatMessage(payload: unknown): RoomChatMessage | null {
   return { id: rawId, text: rawText, senderId, createdAt };
 }
 
-/** Chat da sala por canal privado em tempo real (não fica salvo). */
+/** Private real-time chat of one room; nothing is stored. */
 export function RoomChat({ roomId, userId }: { roomId: string; userId: string }) {
   const { t, lang } = useT();
   const copy = roomChatMessages(lang);
-  const messageInputLabel = copy.message;
   const [msgs, setMsgs] = useState<RoomChatMessage[]>([]);
   const [text, setText] = useState("");
   const [feedback, setFeedback] = useState<string | null>(null);
@@ -150,46 +156,115 @@ export function RoomChat({ roomId, userId }: { roomId: string; userId: string })
     return stop;
   }, [roomId, userId]);
 
+  /** The server explains a refusal in Portuguese; the other languages use its reason. */
+  function translatedRefusal(result: { reason: string; until?: string | null }) {
+    if (featureMessageLanguage(lang) === "pt") return null;
+    if (result.reason === "blocked") return copy.blocked;
+    if (result.reason !== "muted" || !result.until) return null;
+    const time = new Date(result.until).toLocaleString(featureMessageLanguage(lang), {
+      dateStyle: "short",
+      timeStyle: "short",
+    });
+    return fillMessage(copy.muted, { time });
+  }
+
+  function send() {
+    const value = text.trim();
+    const channel = chanRef.current;
+    if (
+      !value ||
+      value.length > ROOM_CHAT_MAX_TEXT_LENGTH ||
+      status !== "ready" ||
+      !channel ||
+      sendingRef.current
+    ) {
+      return;
+    }
+    setFeedback(null);
+    sendingRef.current = true;
+    setSending(true);
+    // Reuse the same client ID after an uncertain response.
+    if (!pendingSend.current || pendingSend.current.text !== value)
+      pendingSend.current = { text: value, id: crypto.randomUUID() };
+    const clientMessageId = pendingSend.current.id;
+    void import("@/lib/chat.functions")
+      .then(({ sendRoomChatMessage }) =>
+        sendRoomChatMessage({ data: { roomId, text: value, clientMessageId } }),
+      )
+      .then((result) => {
+        if (result.ok) {
+          if (pendingSend.current?.id === clientMessageId) pendingSend.current = null;
+          setText((current) => (current === value ? "" : current));
+          return;
+        }
+        setFeedback(
+          translatedRefusal(result) ??
+            result.message ??
+            (result.reason === "rate_limited"
+              ? copy.tooFast
+              : result.reason === "room_unavailable"
+                ? copy.unavailable
+                : t("screen.error")),
+        );
+      })
+      .catch(() => {
+        setFeedback(t("screen.error"));
+      })
+      .finally(() => {
+        sendingRef.current = false;
+        setSending(false);
+      });
+  }
+
+  const notice =
+    status === "checking"
+      ? copy.checking
+      : status === "unavailable"
+        ? copy.unavailable
+        : msgs.length === 0
+          ? copy.empty
+          : null;
+
   return (
-    <div className="mt-5 rounded-xl border border-border/50 bg-background/40 p-3">
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <h3 className="font-display text-xs font-semibold uppercase tracking-[0.16em]">
-          {copy.heading}
-        </h3>
-        <div className="flex items-center gap-2">
-          <button
+    <div>
+      <div className="flex flex-wrap items-center justify-between gap-x-4">
+        <h2 className="font-display text-base">{copy.heading}</h2>
+        <div className="flex flex-wrap items-center gap-1">
+          <Button
             type="button"
-            aria-pressed={hideOpponent}
+            variant="ghost"
+            size="sm"
             aria-label={hideOpponent ? copy.showOpponent : copy.hideOpponent}
             onClick={() => setHideOpponent((previous) => !previous)}
-            className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-border px-2 text-xs text-muted-foreground hover:text-foreground"
           >
-            {hideOpponent ? <VolumeX size={14} aria-hidden /> : <Volume2 size={14} aria-hidden />}
-            {hideOpponent ? copy.show : copy.mute}
-          </button>
+            {hideOpponent ? <VolumeX aria-hidden /> : <Volume2 aria-hidden />}
+            {hideOpponent ? copy.show : copy.hide}
+          </Button>
           <a
             href={`/contato?reportRoom=${encodeURIComponent(roomId)}`}
             aria-label={copy.reportLabel}
-            className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-border px-2 text-xs text-muted-foreground hover:text-foreground"
+            className={buttonVariants({ variant: "ghost", size: "sm" })}
           >
-            <Flag size={14} aria-hidden />
+            <Flag aria-hidden />
             {copy.report}
           </a>
         </div>
       </div>
-      <div className="max-h-40 overflow-y-auto text-sm" aria-live="polite">
-        {status === "checking" ? (
-          <p className="text-xs text-muted-foreground">{copy.checking}</p>
-        ) : status === "unavailable" ? (
-          <p className="text-xs text-muted-foreground">{copy.unavailable}</p>
-        ) : msgs.length === 0 ? (
-          <p className="text-xs text-muted-foreground">{copy.empty}</p>
+      <div
+        role="log"
+        aria-live="polite"
+        aria-label={copy.heading}
+        tabIndex={0}
+        className="my-2 max-h-40 space-y-1 overflow-y-auto"
+      >
+        {notice ? (
+          <p className="text-sm text-muted-foreground">{notice}</p>
         ) : (
           msgs
             .filter((m) => !hideOpponent || m.senderId === userId)
             .map((m) => (
-              <p key={`${m.senderId}:${m.id}`} className="mb-1">
-                <span className="text-muted-foreground">
+              <p key={`${m.senderId}:${m.id}`} className="break-words">
+                <span className="text-sm text-muted-foreground">
                   {m.senderId === userId ? copy.you : copy.opponent}:{" "}
                 </span>
                 {m.text}
@@ -198,81 +273,42 @@ export function RoomChat({ roomId, userId }: { roomId: string; userId: string })
         )}
       </div>
       {hideOpponent ? (
-        <p role="status" className="mt-2 text-xs text-muted-foreground">
+        <p role="status" className="mb-2 text-sm text-muted-foreground">
           {copy.hidden}
         </p>
       ) : null}
       <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          const value = text.trim();
-          const channel = chanRef.current;
-          if (
-            !value ||
-            value.length > ROOM_CHAT_MAX_TEXT_LENGTH ||
-            status !== "ready" ||
-            !channel ||
-            sendingRef.current
-          ) {
-            return;
-          }
-          setFeedback(null);
-          sendingRef.current = true;
-          setSending(true);
-          // Reuse the same client ID after an uncertain response.
-          if (!pendingSend.current || pendingSend.current.text !== value)
-            pendingSend.current = { text: value, id: crypto.randomUUID() };
-          const clientMessageId = pendingSend.current.id;
-          void import("@/lib/chat.functions")
-            .then(({ sendRoomChatMessage }) =>
-              sendRoomChatMessage({ data: { roomId, text: value, clientMessageId } }),
-            )
-            .then((result) => {
-              if (result.ok) {
-                if (pendingSend.current?.id === clientMessageId) pendingSend.current = null;
-                setText((current) => (current === value ? "" : current));
-                return;
-              }
-              setFeedback(
-                result.message ??
-                  (result.reason === "rate_limited" ? t("common.retry") : t("screen.error")),
-              );
-            })
-            .catch(() => {
-              setFeedback(t("screen.error"));
-            })
-            .finally(() => {
-              sendingRef.current = false;
-              setSending(false);
-            });
+        onSubmit={(event) => {
+          event.preventDefault();
+          send();
         }}
-        className="mt-2 flex gap-2"
+        className="flex items-center gap-2"
       >
-        <label className="sr-only" htmlFor={`room-chat-message-${roomId}`}>
-          {messageInputLabel}
-        </label>
-        <input
-          id={`room-chat-message-${roomId}`}
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          placeholder={messageInputLabel}
-          maxLength={ROOM_CHAT_MAX_TEXT_LENGTH}
-          disabled={status !== "ready" || sending}
-          className="flex-1 rounded-lg border border-border bg-background px-3 py-1.5 text-sm"
-        />
-        <button
+        <Field label={copy.message} hideLabel className="flex-1 gap-0">
+          <Input
+            value={text}
+            onChange={(event) => setText(event.target.value)}
+            placeholder={copy.message}
+            maxLength={ROOM_CHAT_MAX_TEXT_LENGTH}
+            autoComplete="off"
+            disabled={status !== "ready"}
+            readOnly={sending}
+          />
+        </Field>
+        <Button
           type="submit"
+          size="icon"
           aria-label={copy.send}
           disabled={status !== "ready"}
-          className="min-h-11 rounded-lg bg-primary px-3 py-1.5 text-primary-foreground"
+          loading={sending}
         >
-          <Send size={14} />
-        </button>
+          {sending ? null : <Send aria-hidden />}
+        </Button>
       </form>
       {feedback ? (
-        <p role="alert" className="mt-2 text-xs text-destructive">
-          {feedback}
-        </p>
+        <Alert variant="destructive" role="alert" className="mt-2">
+          <AlertContent>{feedback}</AlertContent>
+        </Alert>
       ) : null}
     </div>
   );

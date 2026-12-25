@@ -6,7 +6,7 @@ type Options = Parameters<typeof createPitchSurfaceMaterial>[0];
 const PLAIN: Options = { wearOpacity: 0, tint: new THREE.Color("white"), wet: 0, high: false };
 const FIELD: NonNullable<Options["broadcastSurface"]> = {
   fieldHalf: [57.5, 39],
-  shade: { edgeX: 45, edgeZ: 25, sideX: 1, sideZ: 1, strength: 0.36 },
+  shade: { edgeX: 45, edgeZ: 25, turn: 0, sideX: 1, sideZ: 1, strength: 0.36 },
 };
 
 function compile(material: THREE.Material) {
@@ -192,7 +192,7 @@ it("merges the broadcast grass response and soft architectural shade only in Web
   };
   const broadcastSurface = {
     fieldHalf: [57.5, 39] as const,
-    shade: { edgeX: 45, edgeZ: 25, sideX: 1, sideZ: 1, strength: 0.36 },
+    shade: { edgeX: 45, edgeZ: 25, turn: 0, sideX: 1, sideZ: 1, strength: 0.36 },
   };
   const material = createPitchSurfaceMaterial({ ...fallback, broadcastSurface });
   const plain = createPitchSurfaceMaterial(fallback);
@@ -242,7 +242,7 @@ it("floods worn turf and mirrors the lamps inside the pitch program, with no wat
     high: true,
     broadcastSurface: {
       fieldHalf: [57.5, 39],
-      shade: { edgeX: 45, edgeZ: 25, sideX: 1, sideZ: 1, strength: 0.36 },
+      shade: { edgeX: 45, edgeZ: 25, turn: 0, sideX: 1, sideZ: 1, strength: 0.36 },
     },
   });
   const lib = THREE.ShaderLib.physical;
@@ -306,7 +306,7 @@ it("keeps snow before paint and out of the normal pitch program", () => {
     high: true,
     broadcastSurface: {
       fieldHalf: [57.5, 39] as const,
-      shade: { edgeX: 1, edgeZ: 1, sideX: 1, sideZ: 1, strength: 0 },
+      shade: { edgeX: 1, edgeZ: 1, turn: 0, sideX: 1, sideZ: 1, strength: 0 },
     },
   };
   const snow = createPitchSurfaceMaterial({ ...options, snow: true });

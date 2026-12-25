@@ -3,13 +3,18 @@ import { BookOpen, Check, RotateCcw } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { Progress } from "@/components/ui/progress";
 import {
   TUTORIAL_CHAPTERS,
   parseReviewedTutorialLessons,
   verifiedCareerLessons,
   tutorialProgress,
+  type TutorialLesson,
 } from "@/game/career-tutorial";
 import type { CareerState } from "@/game/types";
+import { featureMessageLanguage, fillMessage } from "@/i18n/feature-messages";
+import { useT } from "@/i18n/provider";
+import { tutorialMessages } from "@/i18n/tutorial-messages";
 import "./career-tutorial.css";
 
 export default function CareerTutorialDialog({
@@ -25,6 +30,10 @@ export default function CareerTutorialDialog({
   careerKey: string;
   career: CareerState;
 }) {
+  const { lang } = useT();
+  const words = tutorialMessages(lang);
+  /** Only some lessons have one. */
+  const exercise = (id: string) => (words as Record<string, string>)[`try_${id}`];
   const [onlyPending, setOnlyPending] = useState(false);
   const [reviewed, setReviewed] = useState<Set<string>>(() => new Set());
   const storageKey = `jm.tutorial:${careerKey}`;
@@ -49,62 +58,63 @@ export default function CareerTutorialDialog({
   const verified = verifiedCareerLessons(career);
   const progress = tutorialProgress(verified, reviewed);
   const completed = new Set([...verified, ...reviewed]);
-  const chapters = TUTORIAL_CHAPTERS.map((chapter, index) => ({
-    ...chapter,
-    index,
-    completed: chapter.lessons.filter(({ id }) => completed.has(id)).length,
-    total: chapter.lessons.length,
-    lessons: onlyPending ? chapter.lessons.filter(({ id }) => !completed.has(id)) : chapter.lessons,
-  })).filter(({ lessons }) => lessons.length > 0);
+  const chapters = TUTORIAL_CHAPTERS.map(({ id, ...chapter }, index) => {
+    const lessons: readonly TutorialLesson[] = chapter.lessons;
+    const pending = lessons.filter((lesson) => !completed.has(lesson.id));
+    return {
+      id,
+      index,
+      completed: lessons.length - pending.length,
+      total: lessons.length,
+      lessons: onlyPending ? pending : lessons,
+    };
+  }).filter(({ lessons }) => lessons.length > 0);
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        className="career-guide max-h-[85dvh] w-[calc(100%-2rem)] overflow-y-auto overscroll-contain sm:max-w-2xl"
+        className="career-guide max-h-[85dvh] overscroll-contain sm:max-w-2xl"
+        lang={featureMessageLanguage(lang)}
+        dir="ltr"
         onCloseAutoFocus={(event) => {
           if (onReturnFocus?.()) event.preventDefault();
         }}
       >
         <DialogTitle className="flex items-center gap-2">
           <BookOpen size={20} aria-hidden />
-          Tutorial da carreira
+          {words.heading}
         </DialogTitle>
-        <DialogDescription>
-          Retome de onde parou. O guia usa os registros da carreira para reconhecer ações. Você
-          também pode marcar lições que revisou.
-        </DialogDescription>
+        <DialogDescription>{words.intro}</DialogDescription>
         <p role="status" className="career-guide-progress text-sm">
           <strong>
-            {progress.completed}/{progress.total} lições concluídas ou revisadas
+            {fillMessage(words.count, { n: progress.completed, total: progress.total })}
           </strong>
           <span>
-            {progress.verified} comprovadas na carreira · {progress.reviewed} marcadas por você
+            {fillMessage(words.split, { done: progress.verified, marked: progress.reviewed })}
           </span>
         </p>
-        <progress
-          aria-label="Progresso da tutorial, incluindo prática comprovada e revisão manual"
-          aria-valuetext={`${progress.completed} de ${progress.total}; ${progress.verified} comprovadas na carreira e ${progress.reviewed} marcadas por você`}
-          className="h-2 w-full accent-primary"
+        <Progress
+          aria-label={words.progress}
+          valueText={fillMessage(words.count, { n: progress.completed, total: progress.total })}
           max={progress.total}
           value={progress.completed}
         />
         {progress.next ? (
           <div className="border-b border-border pb-4">
-            <p className="mb-1 text-xs text-muted-foreground">Próximo passo</p>
-            <h3 className="mb-2 text-base font-semibold">{progress.next.title}</h3>
-            <p className="mb-3 text-sm text-muted-foreground">{progress.next.instruction}</p>
+            <p className="mb-1 text-sm text-muted-foreground">{words.next}</p>
+            <h3 className="mb-2 text-base font-semibold">{words[`title_${progress.next.id}`]}</h3>
+            <p className="mb-3 text-sm text-muted-foreground">{words[`do_${progress.next.id}`]}</p>
             <Button
               asChild
-              className="min-h-11 h-auto whitespace-normal text-left"
+              className="h-auto whitespace-normal text-start"
               onClick={() => onOpenChange(false)}
             >
-              <Link to={progress.next.to}>Continuar: {progress.next.title}</Link>
+              <Link to={progress.next.to}>
+                {fillMessage(words.go, { title: words[`title_${progress.next.id}`] })}
+              </Link>
             </Button>
           </div>
         ) : (
-          <p className="text-sm text-primary">
-            Todas as lições têm prática registrada ou foram marcadas como revisadas. Você pode rever
-            qualquer capítulo.
-          </p>
+          <p className="text-sm text-primary">{words.all}</p>
         )}
         <label className="career-guide-filter">
           <input
@@ -112,22 +122,22 @@ export default function CareerTutorialDialog({
             checked={onlyPending}
             onChange={(event) => setOnlyPending(event.target.checked)}
           />
-          Mostrar apenas lições pendentes
+          {words.pending}
         </label>
         {chapters.length === 0 && onlyPending ? (
           <p role="status" className="text-sm text-muted-foreground">
-            Nenhuma lição pendente.
+            {words.nothing}
           </p>
         ) : null}
         {chapters.map((chapter) => (
           <details
-            key={chapter.title}
+            key={chapter.id}
             open={chapter.lessons.some((lesson) => lesson.id === progress.next?.id)}
             className="career-guide-chapter"
           >
             <summary className="career-guide-chapter-heading">
               <span>
-                {chapter.index + 1}. {chapter.title}
+                {chapter.index + 1}. {words[`chapter_${chapter.id}`]}
               </span>
               <span className="career-guide-chapter-count">
                 {chapter.completed}/{chapter.total}
@@ -140,19 +150,19 @@ export default function CareerTutorialDialog({
                     {completed.has(lesson.id) ? (
                       <Check size={16} aria-hidden className="text-primary" />
                     ) : null}
-                    {lesson.title}
+                    {words[`title_${lesson.id}`]}
                   </h3>
                   {completed.has(lesson.id) && (
                     <p className="mt-1 text-xs text-muted-foreground">
-                      {verified.has(lesson.id) ? "Concluída na carreira" : "Marcada por você"}
+                      {verified.has(lesson.id) ? words.proved : words.marked}
                     </p>
                   )}
-                  <p className="mt-1 text-sm text-muted-foreground">{lesson.instruction}</p>
-                  {lesson.exercise && (
+                  <p className="mt-1 text-sm text-muted-foreground">{words[`do_${lesson.id}`]}</p>
+                  {exercise(lesson.id) ? (
                     <p className="career-guide-exercise mt-2 text-sm">
-                      <strong>Experimente.</strong> {lesson.exercise}
+                      <strong>{words.try}</strong> {exercise(lesson.id)}
                     </p>
-                  )}
+                  ) : null}
                   <div className="mt-2 flex flex-wrap gap-2">
                     <Button
                       asChild
@@ -161,8 +171,13 @@ export default function CareerTutorialDialog({
                       variant="outline"
                       onClick={() => onOpenChange(false)}
                     >
-                      <Link to={lesson.to} aria-label={`Abrir tela da lição ${lesson.title}`}>
-                        Abrir tela
+                      <Link
+                        to={lesson.to}
+                        aria-label={fillMessage(words.openThis, {
+                          title: words[`title_${lesson.id}`],
+                        })}
+                      >
+                        {words.open}
                       </Link>
                     </Button>
                     <Button
@@ -179,10 +194,10 @@ export default function CareerTutorialDialog({
                       }}
                     >
                       {verified.has(lesson.id)
-                        ? "Concluída na carreira"
+                        ? words.proved
                         : reviewed.has(lesson.id)
-                          ? "Desmarcar revisão"
-                          : "Marcar como revisada"}
+                          ? words.unmark
+                          : words.mark}
                     </Button>
                   </div>
                 </li>
@@ -193,10 +208,10 @@ export default function CareerTutorialDialog({
         <div className="flex flex-wrap gap-2 border-t border-border pt-4">
           <Button variant="ghost" size="sm" onClick={() => save(new Set())}>
             <RotateCcw size={16} aria-hidden />
-            Limpar marcações manuais
+            {words.clear}
           </Button>
           <Button asChild variant="outline" size="sm">
-            <Link to="/perguntas-frequentes">Buscar no FAQ</Link>
+            <Link to="/perguntas-frequentes">{words.faq}</Link>
           </Button>
         </div>
       </DialogContent>

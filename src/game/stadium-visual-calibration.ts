@@ -36,8 +36,8 @@ export function turfOptics(wet: number) {
   return { environment: 0.24 + w * 0.12, roughness: 0.96 - w * 0.17 };
 }
 
-/** Keep recognizable home/away sections in the distant crowd atlas without
- * painting perfectly vertical color boundaries through every row. */
+/** Home supporters fill the distant crowd atlas in patches of a few seats up to
+ * the visitors' block at its end, whose edge wanders by a seat or two. */
 export function crowdBackdropShirt(
   row: number,
   col: number,
@@ -46,14 +46,12 @@ export function crowdBackdropShirt(
   awayColor: string,
   neutral: readonly string[],
 ) {
-  const sector = (col + 0.5) / columns;
-  const rowKey = Math.imul(row + 1, 0x85ebca77);
-  const seatKey = rowKey ^ Math.imul(col + 1, 0x9e3779b1);
-  const edgeOffset = (mix(rowKey ^ 0x16c2f8b9) - 0.5) * 0.036;
-  const home = Math.max(0, Math.min(1, (0.34 + edgeOffset - sector) / 0.08));
-  const away = Math.max(0, Math.min(1, (sector - 0.78 + edgeOffset) / 0.08));
-  const draw = mix(seatKey ^ 0x4bf725a1);
-  if (draw < home * 0.82) return homeColor;
-  if (draw < away * 0.82) return awayColor;
-  return neutral[Math.floor(mix(seatKey ^ 0x35a4f123) * neutral.length)]!;
+  const own = crowdSeatVariation(col, row, 0, 3);
+  const pair = row >> 1;
+  const drift = crowdSeatVariation(pair, 0, 0, 5);
+  const group = crowdSeatVariation(Math.floor(col / 4 + drift.offset), pair, 0, 19);
+  const visitor = (col + 0.5) / columns > 0.82 + (own.offset - 0.5) * 0.04;
+  const roll = own.shade < 0.32 ? own.shirt : group.shirt;
+  if (roll < (visitor ? 0.92 : 0.76)) return visitor ? awayColor : homeColor;
+  return neutral[Math.floor(own.offset * neutral.length)]!;
 }

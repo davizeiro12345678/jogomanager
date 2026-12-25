@@ -1,129 +1,137 @@
 import { Link } from "@tanstack/react-router";
+import { ArrowLeft, Check, CircleAlert, Copy, Share2 } from "lucide-react";
+import { useEffect, useState } from "react";
 
-import { Check, Copy, Share2 } from "lucide-react";
-
-import { useEffect, useRef, useState } from "react";
-
+import { Alert, AlertContent } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-
-import { COPY_FIRST_DESTINATIONS, SHARE_MESSAGE, SHARE_URL, shareDestinations } from "@/lib/share";
+import { buttonVariants } from "@/components/ui/button-variants";
+import { featureMessageLanguage } from "@/i18n/feature-messages";
+import { useT } from "@/i18n/provider";
+import { shareMessages } from "@/i18n/share-messages";
+import { COPY_FIRST_DESTINATIONS, SHARE_URL, shareDestinations } from "@/lib/share";
 
 export function SharePage() {
-  const [copied, setCopied] = useState(false);
-  const copyTimerRef = useRef<number | null>(null);
-
+  const { lang } = useT();
+  const text = shareMessages(lang);
+  const message = `${text.message}\n\n${SHARE_URL}`;
+  const [copy, setCopy] = useState<"rest" | "done" | "failed">("rest");
   useEffect(() => {
-    return () => {
-      if (copyTimerRef.current !== null) {
-        window.clearTimeout(copyTimerRef.current);
-        copyTimerRef.current = null;
-      }
-    };
-  }, []);
+    if (copy !== "done") return;
+    const timer = window.setTimeout(() => setCopy("rest"), 4000);
+    return () => window.clearTimeout(timer);
+  }, [copy]);
 
   async function copyMessage() {
     try {
-      if (!navigator.clipboard?.writeText) return false;
-      await navigator.clipboard.writeText(`${SHARE_MESSAGE}\n\n${SHARE_URL}`);
-      setCopied(true);
-      if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
-      copyTimerRef.current = window.setTimeout(() => {
-        copyTimerRef.current = null;
-        setCopied(false);
-      }, 1800);
-      return true;
+      await navigator.clipboard.writeText(message);
+      setCopy("done");
     } catch {
-      return false;
+      setCopy("failed");
     }
   }
 
-  async function nativeShare() {
-    if (!navigator.share) {
-      await copyMessage();
-      return;
-    }
+  async function share() {
     try {
       await navigator.share({
         title: "Pro Football Manager 3D",
-        text: SHARE_MESSAGE,
+        text: text.message,
         url: SHARE_URL,
       });
     } catch (error) {
-      if (
-        (error instanceof DOMException && error.name === "AbortError") ||
-        (typeof error === "object" &&
-          error !== null &&
-          "name" in error &&
-          (error as { name?: unknown }).name === "AbortError")
-      ) {
-        return;
-      }
-      await copyMessage();
+      // Closing the device's own window is an answer, not a failure.
+      if ((error as { name?: unknown } | null)?.name !== "AbortError") await copyMessage();
     }
   }
 
   return (
-    <main className="pitch-bg min-h-dvh px-4 py-12">
-      <div className="mx-auto max-w-3xl">
-        <Link to="/" className="text-xs uppercase text-primary">
-          ← Voltar ao jogo
+    <main
+      className="mx-auto grid max-w-3xl gap-8 px-4 pt-4 pb-12"
+      lang={featureMessageLanguage(lang)}
+      dir="ltr"
+    >
+      <header className="grid gap-2">
+        <Link
+          to="/"
+          className="inline-flex min-h-11 items-center gap-2 justify-self-start text-sm font-semibold text-primary underline-offset-4 hover:underline"
+        >
+          <ArrowLeft size={16} aria-hidden="true" />
+          {text.back}
         </Link>
-        <p className="mt-8 font-display text-xs uppercase text-primary">Convide um treinador</p>
-        <h1 className="mt-2 font-display text-4xl uppercase sm:text-5xl">Compartilhe o jogo</h1>
-        <p className="mt-3 max-w-2xl text-muted-foreground">
-          Envie uma mensagem pronta ou copie o texto para publicar onde quiser.
-        </p>
+        <h1 className="font-display text-3xl sm:text-4xl">{text.title}</h1>
+        <p className="text-muted-foreground">{text.intro}</p>
+      </header>
 
-        <section className="surface-card mt-8 rounded-xl border border-border/60 p-5">
-          <h2 className="font-display text-xl uppercase">Mensagem pronta</h2>
-          <p className="mt-3 whitespace-pre-line text-sm leading-relaxed text-muted-foreground">
-            {`${SHARE_MESSAGE}\n\n${SHARE_URL}`}
+      <section
+        aria-labelledby="share-ready"
+        className="rounded-xl border border-border bg-card p-4 sm:p-6"
+      >
+        <h2 id="share-ready" className="font-display text-xl">
+          {text.ready}
+        </h2>
+        <p className="mt-3 whitespace-pre-line break-words">{message}</p>
+        <div className="mt-6 flex flex-wrap gap-2">
+          <Button onClick={() => void share()}>
+            <Share2 aria-hidden="true" />
+            {text.share}
+          </Button>
+          <Button variant="outline" onClick={() => void copyMessage()}>
+            {copy === "done" ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
+            {text.copy}
+          </Button>
+          <p role="status" className="flex min-h-11 items-center text-sm text-success">
+            {copy === "done" ? text.copied : null}
           </p>
-          <div className="mt-5 flex flex-wrap gap-2">
-            <Button onClick={nativeShare}>
-              <Share2 /> Compartilhar
-            </Button>
-            <Button variant="outline" onClick={copyMessage}>
-              {copied ? <Check /> : <Copy />} {copied ? "Copiado" : "Copiar mensagem"}
-            </Button>
-          </div>
-        </section>
+        </div>
+        {copy === "failed" ? (
+          <Alert variant="destructive" className="mt-4">
+            <CircleAlert aria-hidden="true" />
+            <AlertContent>{text.copyFailed}</AlertContent>
+          </Alert>
+        ) : null}
+      </section>
 
-        <section className="mt-8">
-          <h2 className="font-display text-2xl uppercase">Enviar diretamente</h2>
-          <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-            {shareDestinations().map((item) => (
-              <Button key={item.id} asChild variant="outline" className="min-h-11 justify-start">
-                <a href={item.href} target="_blank" rel="noopener noreferrer">
-                  {item.label}
-                </a>
-              </Button>
-            ))}
-          </div>
-        </section>
+      <section aria-labelledby="share-direct">
+        <h2 id="share-direct" className="font-display text-xl">
+          {text.direct}
+        </h2>
+        <ul className="mt-3 flex flex-wrap gap-2">
+          {shareDestinations(SHARE_URL, text.message).map(({ id, href, label }) => (
+            <li key={id}>
+              <a
+                href={href}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={buttonVariants({ variant: "outline" })}
+              >
+                {label}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </section>
 
-        <section className="mt-8">
-          <h2 className="font-display text-2xl uppercase">Copiar e publicar</h2>
-          <p className="mt-2 text-sm text-muted-foreground">
-            Estas redes não aceitam texto preenchido automaticamente pelo navegador. Copie a
-            mensagem e abra o destino.
-          </p>
-          <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-            {COPY_FIRST_DESTINATIONS.map((item) => (
+      <section aria-labelledby="share-copy">
+        <h2 id="share-copy" className="font-display text-xl">
+          {text.copyFirst}
+        </h2>
+        <p className="mt-1 text-sm text-muted-foreground">{text.copyFirstHint}</p>
+        <ul className="mt-3 flex flex-wrap gap-2">
+          {COPY_FIRST_DESTINATIONS.map(({ id, href, label }) => (
+            <li key={id}>
               <Button
-                key={item.id}
-                variant="secondary"
+                variant="outline"
                 onClick={async () => {
+                  // Some in-app browsers refuse to copy; the network opens anyway.
                   await copyMessage();
-                  window.open(item.href, "_blank", "noopener,noreferrer");
+                  window.open(href, "_blank", "noopener,noreferrer");
                 }}
               >
-                {item.label}
+                {label}
               </Button>
-            ))}
-          </div>
-        </section>
-      </div>
+            </li>
+          ))}
+        </ul>
+      </section>
     </main>
   );
 }

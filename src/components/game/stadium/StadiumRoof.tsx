@@ -7,7 +7,7 @@ import {
   shouldShowCameraSideRoof,
 } from "@/game/stadium-near-roof-visibility";
 import { FIELD_X, FIELD_Z } from "@/game/sim-rules";
-import { stadiumRoofStructure } from "@/game/stadium-structure";
+import { roofOverhang, stadiumRoofStructure } from "@/game/stadium-structure";
 import { StaticBatch } from "./StaticBatch";
 import { createRoofSoffit } from "./textures/roof-soffit";
 
@@ -33,12 +33,14 @@ function inferTimeFromBackground(bg: THREE.Scene["background"]): TimeOfDay {
 
 export function StadiumRoof({ rings, time }: { rings: number; time?: TimeOfDay }) {
   const outer = 9 + rings * 1.5;
-  const depth = 12;
+  const over = roofOverhang(rings);
+  const depth = 12 + over;
+  const middle = outer + 4 - over / 2;
   const height = 2.0 + rings * 1.45 + 7;
   const longSpan = Math.max(FIELD_X * 2 + 36, FIELD_X * 2 + outer * 2 + 2);
   const endSpan = Math.max(FIELD_Z * 2 + 40, FIELD_Z * 2 + outer * 2 + 2);
   const cornerWidth = Math.max(34, outer * 1.45);
-  const cornerDepth = depth + 6;
+  const cornerDepth = 18;
   const structure = useMemo(
     () => stadiumRoofStructure(rings, FIELD_X, FIELD_Z, "permanent"),
     [rings],
@@ -57,15 +59,15 @@ export function StadiumRoof({ rings, time }: { rings: number; time?: TimeOfDay }
   const soffit = useMemo(() => {
     const long = createRoofSoffit();
     const end = long?.clone() ?? null;
-    long?.repeat.set(Math.round(longSpan / 2.5), 3);
-    end?.repeat.set(4, Math.round(endSpan / 5));
+    long?.repeat.set(Math.round(longSpan / 2.5), Math.round(depth / 4));
+    end?.repeat.set(Math.round(depth / 3), Math.round(endSpan / 5));
     if (end) {
       end.center.set(0.5, 0.5);
       end.rotation = Math.PI / 2;
       end.needsUpdate = true;
     }
     return { long, end };
-  }, [longSpan, endSpan]);
+  }, [longSpan, endSpan, depth]);
   useEffect(
     () => () => {
       soffit.long?.dispose();
@@ -124,13 +126,13 @@ export function StadiumRoof({ rings, time }: { rings: number; time?: TimeOfDay }
         </mesh>
         {[-1].map((z) => (
           <group key={`rz${z}`}>
-            <mesh position={[0, height, z * (FIELD_Z + outer + depth / 2 - 2)]}>
+            <mesh position={[0, height, z * (FIELD_Z + middle)]}>
               <boxGeometry args={[longSpan, 0.6, depth]} />
               <meshStandardMaterial color="#4b5661" roughness={0.75} metalness={0.25} />
             </mesh>
             {/* forro iluminado por baixo */}
             <mesh
-              position={[0, height - 0.42, z * (FIELD_Z + outer + depth / 2 - 2)]}
+              position={[0, height - 0.42, z * (FIELD_Z + middle)]}
               rotation={[Math.PI / 2, 0, 0]}
               material={soffitMaterials.long}
             >
@@ -140,12 +142,13 @@ export function StadiumRoof({ rings, time }: { rings: number; time?: TimeOfDay }
         ))}
         {[-1, 1].map((x) => (
           <group key={`rx${x}`}>
-            <mesh position={[x * (FIELD_X + outer + depth / 2 - 2), height, 0]}>
+            <mesh position={[x * (FIELD_X + middle), height, 0]}>
               <boxGeometry args={[depth, 0.6, endSpan]} />
               <meshStandardMaterial color="#4b5661" roughness={0.75} metalness={0.25} />
             </mesh>
             <mesh
-              position={[x * (FIELD_X + outer + depth / 2 - 2), height - 0.42, 0]}
+              // Below the long ceiling, which crosses it at the corners.
+              position={[x * (FIELD_X + middle), height - 0.46, 0]}
               rotation={[Math.PI / 2, 0, 0]}
               material={soffitMaterials.end}
             >
@@ -160,8 +163,8 @@ export function StadiumRoof({ rings, time }: { rings: number; time?: TimeOfDay }
           [-1, 1],
           [-1, -1],
         ].map(([sx, sz], i) => {
-          const cx = sx! * (FIELD_X + outer + 2.4);
-          const cz = sz! * (FIELD_Z + outer + 2.4);
+          const cx = sx! * (FIELD_X + outer + 2.4 - over);
+          const cz = sz! * (FIELD_Z + outer + 2.4 - over);
           const rotY = (sx! * sz! * Math.PI) / 4;
           return (
             <group key={`c${i}`} position={[cx, height, cz]} rotation={[0, rotY, 0]}>
@@ -190,12 +193,12 @@ export function StadiumRoof({ rings, time }: { rings: number; time?: TimeOfDay }
         <mesh geometry={cameraSideSteel}>
           <meshStandardMaterial color="#5a6672" roughness={0.7} metalness={0.35} />
         </mesh>
-        <mesh position={[0, height, FIELD_Z + outer + depth / 2 - 2]}>
+        <mesh position={[0, height, FIELD_Z + middle]}>
           <boxGeometry args={[longSpan, 0.6, depth]} />
           <meshStandardMaterial color="#4b5661" roughness={0.75} metalness={0.25} />
         </mesh>
         <mesh
-          position={[0, height - 0.42, FIELD_Z + outer + depth / 2 - 2]}
+          position={[0, height - 0.42, FIELD_Z + middle]}
           rotation={[Math.PI / 2, 0, 0]}
           material={soffitMaterials.long}
         >

@@ -2,9 +2,8 @@ import * as THREE from "three";
 import { OwnedTextureCache } from "@/game/owned-texture-cache";
 
 /**
- * Placas de LED da beira do campo: faixa longa com vários anúncios, brilho
- * de painel e leve varredura. A animação é feita deslocando o `offset` da
- * textura, sem redesenhar nada por quadro.
+ * Placas de LED da beira do campo: faixa longa com vários anúncios. A troca é
+ * feita deslocando o `offset` da textura, sem redesenhar nada por quadro.
  */
 
 const SPONSORS = [
@@ -65,76 +64,53 @@ function build(primary: string, secondary: string, sponsors: string[]) {
   const ctx = c.getContext("2d");
   if (!ctx) return null;
 
-  const n = SPONSORS.length;
-  const panel = w / n;
-  const indexColor = [
+  // An advert is four times wider than tall on the board and half that in the
+  // canvas: drawing at double width keeps letters and logos in proportion.
+  ctx.scale(0.5, 1);
+  const panel = (w * 2) / SPONSORS.length;
+  const accents = [
     primary,
-    "#0f5298",
-    "#c99732",
+    "#5aa9f0",
+    "#e0b04a",
     secondary,
-    "#18795a",
-    "#b83244",
+    "#3fcf92",
+    "#ff8a78",
     primary,
-    "#5b4899",
+    "#a894f0",
   ];
-  const bgPair: ReadonlyArray<readonly [string, string]> = [
-    ["#182736", "#0b1118"],
-    ["#0d3266", "#071834"],
-    ["#1b2530", "#0c1118"],
-    ["#231b2c", "#0f0c16"],
-    ["#0c4b34", "#062319"],
-    ["#471620", "#1e090f"],
-    ["#132a42", "#09131e"],
-    ["#271f47", "#120d22"],
+  const grounds = [
+    "#14304a",
+    "#0d3f80",
+    "#26313b",
+    "#33264a",
+    "#0c553a",
+    "#6d1b2a",
+    "#173f5c",
+    "#35296b",
   ];
-  for (let i = 0; i < n; i++) {
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  SPONSORS.forEach((label, i) => {
     const x = i * panel;
-    const [topBg, bottomBg] = bgPair[i % bgPair.length]!;
-    const g = ctx.createLinearGradient(x, 0, x + panel, h);
-    g.addColorStop(0, topBg);
-    g.addColorStop(1, bottomBg);
-    ctx.fillStyle = g;
+    ctx.fillStyle = grounds[i]!;
     ctx.fillRect(x, 0, panel, h);
-
-    // Broadcast LED ribbon bars and vibrant team/league accents.
-    const accent = indexColor[i]!;
-    ctx.fillStyle = accent;
-    ctx.fillRect(x + panel * 0.08, 6, panel * 0.84, 5);
-    ctx.fillRect(x + panel * 0.12, h - 13, panel * 0.76, 5);
-    ctx.fillRect(x + panel * 0.05, h * 0.28, 4, h * 0.44);
+    ctx.fillStyle = accents[i]!;
+    ctx.beginPath();
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x + 62, 0);
+    ctx.lineTo(x + 26, h);
+    ctx.lineTo(x, h);
+    ctx.fill();
     ctx.fillStyle = "#f4f8ff";
-    // Fit the label to its panel instead of letting fillText squash it.
-    const label = SPONSORS[i]!;
-    let size = Math.min(48, h * 0.62);
-    ctx.font = `bold ${size}px system-ui, sans-serif`;
-    const maxW = panel * 0.82;
-    const measured = ctx.measureText(label).width;
-    if (measured > maxW) size = Math.floor((size * maxW) / measured);
-    ctx.font = `bold ${size}px system-ui, sans-serif`;
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    // Crisp double-stroke glow without a canvas shadow filter.
-    ctx.strokeStyle = accent;
-    ctx.lineWidth = 4;
-    ctx.strokeText(label, x + panel / 2, h / 2);
-    ctx.strokeStyle = "rgba(244,248,255,0.3)";
-    ctx.lineWidth = 1.5;
-    ctx.strokeText(label, x + panel / 2, h / 2);
-    ctx.fillText(label, x + panel / 2, h / 2);
-
-    // moldura do painel
-    ctx.strokeStyle = "rgba(0,0,0,0.7)";
-    ctx.lineWidth = 3;
-    ctx.strokeRect(x + 1.5, 1.5, panel - 3, h - 3);
-  }
-
-  // grade de pixels do LED + varredura horizontal
-  ctx.globalCompositeOperation = "multiply";
-  for (let y = 0; y < h; y += 2) {
-    ctx.fillStyle = "rgba(0,0,0,0.18)";
-    ctx.fillRect(0, y, w, 0.9);
-  }
-  ctx.globalCompositeOperation = "source-over";
+    ctx.font = "800 62px system-ui, sans-serif";
+    const fit = Math.min(1, (panel * 0.78) / ctx.measureText(label).width);
+    ctx.font = `800 ${Math.floor(62 * fit)}px system-ui, sans-serif`;
+    ctx.fillText(label, x + panel * 0.54, h * 0.52);
+  });
+  // Edge of the cabinet, also read by its sides and back.
+  ctx.fillStyle = "#000000";
+  ctx.fillRect(0, 0, w * 2, 3);
+  ctx.fillRect(0, h - 3, w * 2, 3);
 
   const tex = new THREE.CanvasTexture(c);
   if (sponsors.length) paintLogos(ctx, tex, sponsors, panel, h);

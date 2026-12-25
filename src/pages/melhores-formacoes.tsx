@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 
 import { ArticleShell, Section } from "@/components/ArticleShell";
+import { ArticleTable } from "@/components/article-parts";
 import { MELHORES_FORMACOES_PATH as PATH } from "@/lib/public-route-paths";
 
 const FORMATIONS = [
@@ -29,7 +30,6 @@ const FORMATIONS = [
 export function FormationsPage() {
   return (
     <ArticleShell
-      kicker="Táticas"
       title="Melhores formações e quando usar cada uma"
       intro="Não existe formação perfeita — existe a formação certa para o seu elenco e para o adversário da rodada. Veja o que cada esquema entrega e o que ele cobra."
       path={PATH}
@@ -63,9 +63,9 @@ export function FormationsPage() {
       <Section id="comparar-formacoes" title="Compare quatro formações para o seu elenco">
         {FORMATIONS.map((f) => (
           <Section key={f.name} id={f.name} title={f.name} level={3}>
-            <h4 className="font-display text-base text-foreground">Pontos fortes do {f.name}</h4>
+            <h4>Pontos fortes do {f.name}</h4>
             <p>{f.good}</p>
-            <h4 className="font-display text-base text-foreground">Riscos desse esquema</h4>
+            <h4>Riscos desse esquema</h4>
             <p>{f.bad}</p>
           </Section>
         ))}
@@ -78,21 +78,18 @@ export function FormationsPage() {
         </p>
       </Section>
       <Section id="ajustes" title="Os três ajustes que mais mudam o jogo">
-        <ul className="list-disc space-y-2 pl-5">
+        <ul>
           <li>
-            <strong className="text-foreground">Mentalidade</strong> orienta a postura geral do
-            time. Uma opção mais ofensiva pode aumentar a presença no ataque, mas exige atenção aos
-            espaços deixados para trás.
+            <strong>Mentalidade</strong> orienta a postura geral do time. Uma opção mais ofensiva
+            pode aumentar a presença no ataque, mas exige atenção aos espaços deixados para trás.
           </li>
           <li>
-            <strong className="text-foreground">Altura da linha</strong> influencia o espaço atrás
-            da defesa. Linha alta pode pressionar mais à frente, mas permite ataques às costas dos
-            zagueiros.
+            <strong>Altura da linha</strong> influencia o espaço atrás da defesa. Linha alta pode
+            pressionar mais à frente, mas permite ataques às costas dos zagueiros.
           </li>
           <li>
-            <strong className="text-foreground">Ritmo</strong> muda a velocidade pretendida das
-            ações. Acompanhe a condição física e evite presumir que acelerar sempre produzirá mais
-            chances.
+            <strong>Ritmo</strong> muda a velocidade pretendida das ações. Acompanhe a condição
+            física e evite presumir que acelerar sempre produzirá mais chances.
           </li>
         </ul>
       </Section>
@@ -101,11 +98,7 @@ export function FormationsPage() {
           Perdendo em casa: suba a mentalidade um nível e a linha também — não os dois ao mesmo
           tempo se o adversário tem velocidade. Ganhando fora: baixe o ritmo, recue a linha e guarde
           uma substituição para os últimos quinze minutos. Para ver em quais ligas o mandante mais
-          vence, consulte as{" "}
-          <Link to="/tabelas" className="text-primary underline">
-            tabelas reais
-          </Link>
-          .
+          vence, consulte as <Link to="/tabelas">tabelas reais</Link>.
         </p>
       </Section>
 
@@ -123,25 +116,19 @@ export function FormationsPage() {
         </p>
       </Section>
       <Section id="exemplos" title="Três cenários táticos para estudar">
-        <h3 className="font-display text-base text-foreground">
-          Cenário A: pontas velozes, meio-campo limitado
-        </h3>
+        <h3>Cenário A: pontas velozes, meio-campo limitado</h3>
         <p>
           No 4-3-3, a equipe pode explorar profundidade pelos lados, mas precisa proteger o setor
           central. Se o adversário acumula jogadores por dentro, experimente apoio adicional de um
           volante ou um ajuste da pressão, sem trocar tudo de uma só vez.
         </p>
-        <h3 className="font-display text-base text-foreground">
-          Cenário B: dois volantes fortes e um armador
-        </h3>
+        <h3>Cenário B: dois volantes fortes e um armador</h3>
         <p>
           O 4-2-3-1 permite distribuir responsabilidade defensiva na frente dos zagueiros e deixar
           um meia mais livre para organizar. Analise se o centroavante está isolado e se os extremos
           conseguem participar da criação.
         </p>
-        <h3 className="font-display text-base text-foreground">
-          Cenário C: vantagem pequena no fim da partida
-        </h3>
+        <h3>Cenário C: vantagem pequena no fim da partida</h3>
         <p>
           Recuar a linha pode proteger a área, mas também entregar o meio-campo ao rival. Antes de
           mudar a organização defensiva, observe o perfil dos substitutos, o desgaste físico e de
@@ -153,7 +140,7 @@ export function FormationsPage() {
         </p>
       </Section>
       <Section id="comparar" title="Como testar se uma mudança tática realmente funcionou">
-        <ol className="list-decimal space-y-2 pl-5">
+        <ol>
           <li>
             Comece com uma formação que aproveite os melhores jogadores nas posições naturais.
           </li>
@@ -166,15 +153,8 @@ export function FormationsPage() {
         </ol>
         <p>
           Para construir o elenco adequado ao seu plano, use o
-          <Link to="/guia-de-scouting" className="text-primary underline">
-            {" "}
-            guia de scouting
-          </Link>
-          e organize as contratações com o
-          <Link to="/mercado-de-transferencias" className="text-primary underline">
-            guia de transferências
-          </Link>
-          .
+          <Link to="/guia-de-scouting"> guia de scouting</Link> e organize as contratações com o{" "}
+          <Link to="/mercado-de-transferencias">guia de transferências</Link>.
         </p>
       </Section>
       <Section id="mapa" title="Relacione o problema observado com um ajuste possível">
@@ -184,54 +164,32 @@ export function FormationsPage() {
           um lateral sem cobertura ou um atacante que não oferece saída. Identifique a sequência
           antes de escolher o controle que pretende alterar.
         </p>
-        <div className="overflow-x-auto rounded-lg border border-border/60">
-          <table className="w-full min-w-[560px] text-left text-sm">
-            <caption className="sr-only">Hipóteses táticas para observar em partidas</caption>
-            <thead>
-              <tr>
-                <th scope="col" className="p-3">
-                  Problema
-                </th>
-                <th scope="col" className="p-3">
-                  Pergunta
-                </th>
-                <th scope="col" className="p-3">
-                  Teste possível
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr className="border-t border-border/50">
-                <th scope="row" className="p-3">
-                  Espaço atrás da defesa
-                </th>
-                <td className="p-3">A linha está alta para os jogadores disponíveis?</td>
-                <td className="p-3">Revisar altura e cobertura mantendo os demais ajustes.</td>
-              </tr>
-              <tr className="border-t border-border/50">
-                <th scope="row" className="p-3">
-                  Centroavante isolado
-                </th>
-                <td className="p-3">Quem conecta o meio à área?</td>
-                <td className="p-3">Rever o perfil do armador ou a organização do apoio.</td>
-              </tr>
-              <tr className="border-t border-border/50">
-                <th scope="row" className="p-3">
-                  Perdas frequentes no centro
-                </th>
-                <td className="p-3">Há opções de passe e proteção próximas?</td>
-                <td className="p-3">Rever o equilíbrio do meio antes de acelerar o ritmo.</td>
-              </tr>
-              <tr className="border-t border-border/50">
-                <th scope="row" className="p-3">
-                  Queda no fim do jogo
-                </th>
-                <td className="p-3">É desgaste, substituição ou mudança do rival?</td>
-                <td className="p-3">Comparar condição e minutos antes de alterar o sistema.</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
+        <ArticleTable
+          caption="Hipóteses táticas para observar em partidas"
+          head={["Problema", "Pergunta", "Teste possível"]}
+          rows={[
+            [
+              "Espaço atrás da defesa",
+              "A linha está alta para os jogadores disponíveis?",
+              "Revisar altura e cobertura mantendo os demais ajustes.",
+            ],
+            [
+              "Centroavante isolado",
+              "Quem conecta o meio à área?",
+              "Rever o perfil do armador ou a organização do apoio.",
+            ],
+            [
+              "Perdas frequentes no centro",
+              "Há opções de passe e proteção próximas?",
+              "Rever o equilíbrio do meio antes de acelerar o ritmo.",
+            ],
+            [
+              "Queda no fim do jogo",
+              "É desgaste, substituição ou mudança do rival?",
+              "Comparar condição e minutos antes de alterar o sistema.",
+            ],
+          ]}
+        />
         <p>
           A tabela apresenta hipóteses de observação. Nenhum ajuste garante a correção, e uma
           vitória isolada não confirma a causa. Veja se o problema reaparece em contextos
@@ -254,31 +212,17 @@ export function FormationsPage() {
         <p>
           O calendário pode limitar suas opções: preservar um atleta agora altera o banco do
           confronto seguinte. Relacione o plano tático ao
-          <Link to="/dicas-de-gestao" className="text-primary underline">
-            {" "}
-            guia de rodízio e temporada
-          </Link>
-          e use o{" "}
-          <Link to="/guia-de-scouting" className="text-primary underline">
-            {" "}
-            scouting
-          </Link>
-          para identificar funções sem cobertura.
+          <Link to="/dicas-de-gestao"> guia de rodízio e temporada</Link> e use o{" "}
+          <Link to="/guia-de-scouting"> scouting</Link> para identificar funções sem cobertura.
         </p>
       </Section>
       <Section id="registro" title="Como registrar uma experiência tática útil">
         <section aria-labelledby="registro-teste">
-          <h3 id="registro-teste" className="font-display text-lg text-foreground">
-            Organize o teste de uma mudança
-          </h3>
-          <section className="mt-3 space-y-2" aria-labelledby="registro-contexto">
-            <h4 id="registro-contexto" className="font-display text-base text-foreground">
-              Guarde o contexto de cada tentativa
-            </h4>
+          <h3 id="registro-teste">Organize o teste de uma mudança</h3>
+          <section aria-labelledby="registro-contexto">
+            <h4 id="registro-contexto">Guarde o contexto de cada tentativa</h4>
             <section aria-labelledby="registro-comparacao">
-              <h5 id="registro-comparacao" className="font-display text-sm text-foreground">
-                Compare períodos com condições semelhantes
-              </h5>
+              <h5 id="registro-comparacao">Compare períodos com condições semelhantes</h5>
               <p>
                 Registre adversário, placar, expulsões e condição física. Uma melhora contra dez
                 jogadores não demonstra, sozinha, que a formação resolveu o problema observado.

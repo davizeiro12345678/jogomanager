@@ -23,8 +23,15 @@ it.each([3, 5, 9])(
       expect(bounds.max.z).toBeCloseTo(40.5 + rings * 1.5, 5);
       expect(bounds.min.z).toBeCloseTo(-bounds.max.z, 5);
       const uv = geometry.getAttribute("uv");
-      expect(Math.max(...Array.from({ length: 8 }, (_, i) => uv.getX(i)))).toBe(1);
-      expect(Math.max(...Array.from({ length: 8 }, (_, i) => uv.getX(i + 8)))).toBe(1);
+      // The visitors' end of the atlas (above 0.82) meets at the far left corner.
+      const position = geometry.getAttribute("position");
+      for (let i = 0; i < uv.count; i++) {
+        const [x, z] = [position.getX(i), position.getZ(i)];
+        const far = i < 4;
+        const left = i >= 8 && i < 12;
+        const corner = (far && x < 0) || (left && z < 0);
+        expect(uv.getX(i) > 0.82).toBe(corner);
+      }
     } finally {
       geometry.dispose();
     }

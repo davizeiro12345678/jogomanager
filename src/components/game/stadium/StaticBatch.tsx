@@ -41,6 +41,7 @@ export function StaticBatch({
   enabled = true,
   bucket,
   shadows,
+  dress,
   immutable = false,
 }: {
   children: ReactNode;
@@ -48,6 +49,8 @@ export function StaticBatch({
   enabled?: boolean;
   bucket?: CensusBucket;
   shadows?: boolean;
+  /** Patch for the merged materials; must not change while mounted. */
+  dress?: ((material: THREE.Material) => void) | undefined;
   /** All source mutations must be represented by signature. */
   immutable?: boolean;
 }) {
@@ -119,6 +122,7 @@ export function StaticBatch({
         const next = batchStaticStadium(currentRoot, {
           ...(bucket ? { bucket } : {}),
           ...(shadows === undefined ? {} : { shadows }),
+          ...(dress ? { dress } : {}),
           exclude: dynamicSources.current,
           mergeFinishes: true,
         });

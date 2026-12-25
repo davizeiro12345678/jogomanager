@@ -53,7 +53,11 @@ type Data = {
   geometries: THREE.BufferGeometry[];
   materials: THREE.Material[];
   card: THREE.Texture;
-  uniforms: { pulse: { value: number }; agitation: { value: number }; night: { value: number } };
+  uniforms: {
+    crowdPulse: { value: number };
+    crowdAgitation: { value: number };
+    crowdOla: { value: THREE.Vector4 };
+  };
 };
 function select(indices: number[], tier = 1) {
   observed.selected = {
@@ -146,7 +150,7 @@ describe("persistent crowd slots", () => {
     expect(mesh.instanceMatrix.updateRanges).toEqual([{ start: 3999 * 16, count: 16 }]);
     dispose();
   });
-  it("caps detailed spectators and connects chance/protest/night uniforms without extra draws", () => {
+  it("caps detailed spectators and connects chance/protest uniforms and the stand light without extra draws", () => {
     select(
       Array.from({ length: 500 }, (_, index) => index),
       0,
@@ -154,29 +158,40 @@ describe("persistent crowd slots", () => {
     const { data, meshes, state, frame, dispose } = fixture();
     state.scene.userData["crowdReactionState"] = {
       reaction: { current: { mood: "chance", intensity: 0.6 } },
-      night: true,
     };
-    frame();
+    // The stand rises over a few frames instead of snapping to the mood.
+    for (let i = 0; i < 4; i++) frame();
     expect(meshes[0]!.count).toBe(384);
     expect(meshes[1]!.count).toBe(116);
     expect(observed.thresholds).toMatchObject({ detailedPixels: 68, meshPixels: 38 });
-    expect(data.uniforms.pulse.value).toBeCloseTo(0.48);
-    expect(data.uniforms.night.value).toBe(1);
+    expect(data.uniforms.crowdPulse.value).toBeCloseTo(0.48);
     state.scene.userData["crowdReactionState"] = {
       reaction: { current: { mood: "protest", intensity: 0.7 } },
-      night: true,
     };
     frame();
-    expect(data.uniforms.agitation.value).toBeCloseTo(0.7);
+    expect(data.uniforms.crowdAgitation.value).toBeCloseTo(0.7);
+    // A goal of the visitors lifts their corner and leaves the home stands down.
+    state.scene.userData["crowdReactionState"] = {
+      reaction: { current: { mood: "erupt", intensity: 1, side: "away" } },
+      ola: { x: 2, y: 1 },
+      still: true,
+    };
+    for (let i = 0; i < 4; i++) frame();
+    const [angle, ola, motion, visitors] = data.uniforms.crowdOla.value.toArray();
+    expect([angle, ola, motion]).toEqual([2, 0, 0.15]);
+    expect(visitors).toBeCloseTo(1);
     expect(data.materials[1]).toBeInstanceOf(THREE.MeshLambertMaterial);
     const shader = {
       uniforms: {},
       vertexShader: "#include <common>\n#include <begin_vertex>\n#include <color_vertex>",
-      fragmentShader: "#include <common>\n#include <opaque_fragment>\n#include <fog_fragment>",
+      fragmentShader:
+        "#include <common>\n#include <lights_fragment_end>\n#include <opaque_fragment>\n#include <fog_fragment>",
     } as THREE.WebGLProgramParametersWithUniforms;
     data.materials[2]!.onBeforeCompile(shader, {} as THREE.WebGLRenderer);
     expect(shader.fragmentShader).toContain("phoneSeat");
-    expect(shader.fragmentShader).toContain("crowdUpperRim");
+    expect(shader.fragmentShader).toContain("directDiffuse *= vStandLight.x");
+    expect(shader.vertexShader).toContain("vStandLight = standLight(instanceMatrix[3].xyz)");
+    expect(shader.uniforms).toHaveProperty("standRoof");
     expect(shader.fragmentShader).toContain("#include <fog_fragment>");
     expect(meshes).toHaveLength(3);
     dispose();

@@ -1,18 +1,24 @@
-/** Visual only. Everything outwards of the roof's front edge, at the height of
- * StadiumRoof, lies in the shade of the stands. */
+import { BOWL_FRONT } from "./stadium-bowl-layout";
+import type { SunwardEdge } from "./stadium-structure";
+
+const FRONT_ROW = 3.2;
+
+/** Visual only. The ground outwards of where the sun clears `edge`, the roof or
+ * the back of the stands that are drawn, lies in their shade. */
 export function roofPitchShade(
   key: readonly [number, number, number],
-  field: readonly [number, number],
-  rings: number,
+  edge: SunwardEdge,
   strength: number,
 ) {
   const [x, y, z] = key;
-  const outer = 9 + rings * 1.5;
-  const roofHeight = 9 + rings * 1.45;
-  const reach = Math.max(1, y);
+  const throwX = Math.abs(x) / Math.max(1, y);
+  const throwZ = Math.abs(z) / Math.max(1, y);
   return {
-    edgeX: field[0] + outer - 2 - (roofHeight * Math.abs(x)) / reach,
-    edgeZ: field[1] + outer - 2 - (roofHeight * Math.abs(z)) / reach,
+    // A sun steeper than the rake clears the back of an open stand and still
+    // meets the heads of its front row.
+    edgeX: Math.min(edge.x - edge.y * throwX, BOWL_FRONT.x - FRONT_ROW * throwX),
+    edgeZ: Math.min(edge.z - edge.y * throwZ, BOWL_FRONT.z - FRONT_ROW * throwZ),
+    turn: edge.turn,
     sideX: Math.sign(x),
     sideZ: Math.sign(z),
     strength: Math.max(0, Math.min(1, strength)),

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import * as THREE from "three";
 import { FIELD_X, FIELD_Z } from "./sim-rules";
+import { buildArenaArchitecture } from "@/components/game/stadium/arena-architecture-builder";
 import { shouldShowCameraSideRoof } from "./stadium-near-roof-visibility";
 
 describe("broadcast grandstand roof occlusion", () => {
@@ -58,6 +59,26 @@ describe("broadcast grandstand roof occlusion", () => {
       shouldShowCameraSideRoof(new THREE.Vector3(0, 37, -68), new THREE.Vector3(0, 0, 1), 5),
     ).toBe(true);
   });
+
+  it.each(["default", "modern", "grand", "monumental"] as const)(
+    "hides the near roof from a lens level with its lowest steel (%s)",
+    (family) => {
+      for (const rings of [4, 8, 11, 16]) {
+        const arena = buildArenaArchitecture(rings, "#329954", false, family, "total", "modelled");
+        const steel = new THREE.Box3();
+        for (const { geometry } of arena.cameraSideMeshes) {
+          geometry.computeBoundingBox();
+          steel.union(geometry.boundingBox!);
+        }
+        const lens = new THREE.Vector3(0, steel.min.y - 0.1, steel.min.z + 0.1);
+        expect(shouldShowCameraSideRoof(lens, new THREE.Vector3(0, -0.3, -0.95), rings)).toBe(
+          false,
+        );
+        for (const mesh of [...arena.meshes, ...arena.cameraSideMeshes]) mesh.geometry.dispose();
+        arena.materials.forEach((material) => material.dispose());
+      }
+    },
+  );
 
   it("fails conservatively for invalid camera samples", () => {
     expect(

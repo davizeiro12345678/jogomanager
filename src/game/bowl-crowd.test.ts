@@ -1,4 +1,7 @@
+import * as THREE from "three";
+import { Frustum, Matrix4, PerspectiveCamera } from "three";
 import { describe, expect, it } from "vitest";
+import { bowlCrowdMaterial, createBowlCrowdUniforms, printCrowdKit } from "./bowl-crowd-material";
 import { bowlAttendance } from "./bowl-attendance";
 import { BowlNearSeats } from "./bowl-near-seats";
 import { bowlSupporterGeometry, CHAIR_REGION } from "./bowl-supporter-geometry";
@@ -72,6 +75,90 @@ describe("seated crowd", () => {
     expect(picker.select(blocks, 0, 3, 34, 0)).toMatchObject({ count: 0, radius: 0 });
     expect(picker.select(blocks, NaN, 3, 34, 46)).toMatchObject({ count: 0, radius: 0 });
     expect(picker.select(blocks, 0, 400, 0, 46).count).toBe(0);
+  });
+
+  it("spends the close mesh only on seats inside the picture", () => {
+    const blocks = attendance(1);
+    const lens = (x: number, y: number, z: number, towards: [number, number, number]) => {
+      const camera = new PerspectiveCamera(40, 16 / 9, 0.1, 400);
+      camera.position.set(x, y, z);
+      camera.lookAt(...towards);
+      camera.updateMatrixWorld();
+      const view = new Frustum().setFromProjectionMatrix(
+        new Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
+      );
+      const picker = new BowlNearSeats(500).select(blocks, x, y, z, 46, view);
+      return {
+        view,
+        picker,
+        drawn: blocks.filter(({ boxes }) => boxes.some((box) => view.intersectsBox(box))),
+      };
+    };
+    // Behind the goal, looking down the pitch: the stand at the lens's back used
+    // to take all 500 close seats and to be drawn whole.
+    const goal = lens(-58.5, 6.5, 2, [0, 0, 0]);
+    const behind = blocks.filter(({ boxes }) => boxes.every((box) => box.max.x < -58.5));
+    expect(behind.length).toBeGreaterThan(0);
+    expect(goal.drawn.some((block) => behind.includes(block))).toBe(false);
+    for (let i = 0; i < goal.picker.count; i++) {
+      const { matrices } = blocks[goal.picker.seats[i * 2]!]!;
+      expect(matrices[goal.picker.seats[i * 2 + 1]! * 16 + 12]!).toBeGreaterThan(-62);
+    }
+    // Facing a stand, every visible seat inside the radius is in the list.
+    const { picker, view } = lens(10, 3, 12, [10, 6, 45]);
+    expect(picker.count).toBeGreaterThan(200);
+    let visible = 0;
+    for (const { matrices: m, count } of blocks)
+      for (let seat = 0; seat < count; seat++) {
+        const o = seat * 16 + 12;
+        const inside = Math.hypot(m[o]! - 10, m[o + 1]! - 3, m[o + 2]! - 12) < picker.radius;
+        const seen = view.planes.every(
+          ({ normal: n, constant }) =>
+            n.x * m[o]! + n.y * m[o + 1]! + n.z * m[o + 2]! + constant > 0,
+        );
+        if (inside && seen) visible++;
+      }
+    expect(picker.count).toBeGreaterThanOrEqual(visible);
+  });
+
+  it("reads the mood of a seat before colour, limbs and lift use it", () => {
+    const { vertexShader, fragmentShader } = THREE.ShaderLib.lambert;
+    const material = bowlCrowdMaterial(createBowlCrowdUniforms(), false);
+    const shader = {
+      uniforms: {},
+      vertexShader,
+      fragmentShader,
+    } as THREE.WebGLProgramParametersWithUniforms;
+    material.onBeforeCompile(shader, {} as THREE.WebGLRenderer);
+    const main = shader.vertexShader.slice(shader.vertexShader.indexOf("void main()"));
+    const feel = main.indexOf("crowdFeel();");
+    expect(feel).toBeGreaterThan(0);
+    for (const use of ["crowdCheer", "crowdArticulate(", "crowdLift()"])
+      expect(main.indexOf(use), use).toBeGreaterThan(feel);
+    material.dispose();
+  });
+
+  it("prints this season's shirt on part of the crowd only", () => {
+    let printed = 0;
+    let people = 0;
+    for (const { chairs, skins, count } of attendance(1))
+      for (let seat = 0; seat < count; seat++) {
+        if (skins[seat * 3]! < 0) continue;
+        people++;
+        if (chairs[seat * 3]! < 0) printed++;
+      }
+    expect(printed / people).toBeGreaterThan(0.2);
+    expect(printed / people).toBeLessThan(0.6);
+    const kit = { base: "#c8102e", detail: "#ffffff", shorts: "#fff", socks: "#fff" };
+    const target = new THREE.Vector4();
+    printCrowdKit(target, { ...kit, pattern: "hoops" }, kit.base);
+    expect(target.w).toBe(2);
+    // A weave nobody can see from the pitch leaves the shirt plain.
+    printCrowdKit(target, { ...kit, pattern: "argyle" }, kit.base);
+    expect(target.w).toBe(0);
+    // A red band on white, on a crowd dressed in red: the white is what shows.
+    printCrowdKit(target, { ...kit, base: "#ffffff", detail: kit.base, pattern: "band" }, kit.base);
+    expect(target.y).toBeGreaterThan(0.7);
   });
 
   it("puts flags above the balcony, not inside it", () => {

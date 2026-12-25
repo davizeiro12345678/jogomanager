@@ -82,8 +82,9 @@ export interface OpponentReport {
   goalsAgainstAvg: number;
   secondHalfGoalShare: number | null;
   strengthGap: number;
-  approach: string;
-  advice: string;
+  /** Which sentence the card shows; the words live in service-messages.ts. */
+  approach: "initiative" | "counter" | "even";
+  advice: "attack" | "midfield" | "close" | "press";
 }
 
 const avg = (total: number, n: number) => (n > 0 ? Math.round((total / n) * 10) / 10 : 0);
@@ -123,20 +124,15 @@ export function opponentReport(career: CareerState): OpponentReport | null {
   const strengthGap = (CLUBS[opponentId]?.strength ?? 70) - (CLUBS[career.clubId]?.strength ?? 70);
   const goalsForAvg = avg(gf, played.length);
   const goalsAgainstAvg = avg(ga, played.length);
-  const approach =
-    strengthGap >= 4
-      ? "Deve tomar a iniciativa, ficar com a bola e pressionar alto."
-      : strengthGap <= -4
-        ? "Deve se fechar atrás e apostar no contra-ataque."
-        : "Jogo equilibrado: deve alternar posse e transições rápidas.";
+  const approach = strengthGap >= 4 ? "initiative" : strengthGap <= -4 ? "counter" : "even";
   const advice =
     goalsAgainstAvg >= 1.6
-      ? "A defesa deles sofre muito: vale uma mentalidade ofensiva."
+      ? "attack"
       : goalsForAvg >= 1.8
-        ? "O ataque deles é perigoso: reforce o meio e evite deixar espaço nas costas."
+        ? "midfield"
         : strengthGap >= 4
-          ? "Feche os espaços e saia rápido quando recuperar a bola."
-          : "Pressione a saída de bola para forçar erros.";
+          ? "close"
+          : "press";
   return {
     opponentId,
     opponentName: CLUBS[opponentId]?.name ?? "Adversário",

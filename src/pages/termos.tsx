@@ -1,5 +1,4 @@
-import { Link } from "@tanstack/react-router";
-
+import { ArticleHome } from "@/components/article-parts";
 import { PublicLinks } from "@/components/PublicLinks";
 
 import { CONTENT_UPDATED, SiteFooter } from "@/components/SiteFooter";
@@ -42,31 +41,25 @@ const BLOCKS: { title: string; body: string }[] = [
 
 export function TermosPage() {
   return (
-    <main className="pitch-bg min-h-dvh px-4 py-10">
-      <div className="mx-auto max-w-3xl">
-        <Link to="/" className="text-xs uppercase tracking-widest text-primary">
-          ← Início
-        </Link>
-        <h1 className="mt-3 font-display text-3xl uppercase tracking-wide sm:text-4xl">
-          Termos de uso
-        </h1>
-        <p className="mt-3 text-muted-foreground">
-          Regras claras para jogar, conversar e comprar no Pro Football Manager 3D. Atualizados em{" "}
-          <time dateTime={CONTENT_UPDATED}>14 de setembro de 2026</time>.
+    <main className="article-page">
+      <article className="article">
+        <ArticleHome />
+        <h1>Termos de uso</h1>
+        <p className="article-intro">
+          Regras claras para jogar, conversar e comprar no Pro Football Manager 3D.
         </p>
-
-        <div className="mt-8 space-y-6">
-          {BLOCKS.map((b) => (
-            <section key={b.title} className="surface-card rounded-xl border border-border/60 p-5">
-              <h2 className="font-display text-lg uppercase tracking-wide">{b.title}</h2>
-              <p className="mt-2 text-sm text-muted-foreground">{b.body}</p>
-            </section>
-          ))}
-        </div>
-
-        <PublicLinks exclude={PATH} />
-        <SiteFooter path={PATH} />
-      </div>
+        <p className="article-note">
+          Atualizados em <time dateTime={CONTENT_UPDATED}>14 de setembro de 2026</time>.
+        </p>
+        {BLOCKS.map((b) => (
+          <section key={b.title}>
+            <h2>{b.title}</h2>
+            <p>{b.body}</p>
+          </section>
+        ))}
+      </article>
+      <PublicLinks exclude={PATH} />
+      <SiteFooter path={PATH} />
     </main>
   );
 }

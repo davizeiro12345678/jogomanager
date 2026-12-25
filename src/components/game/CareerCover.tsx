@@ -242,8 +242,8 @@ export function CareerMasthead({
         </div>
         {teamView && slots ? (
           <svg className="jm-board" viewBox="0 0 280 166" fill="none" aria-hidden="true">
-            <rect width="280" height="166" rx="4" fill="#094238" />
-            <g stroke="#ccffe496" strokeWidth="1.4">
+            <rect width="280" height="166" rx="4" fill="var(--pitch)" />
+            <g stroke="var(--pitch-line)" strokeWidth="1.4">
               <path d="M7 7h266v152H7z M140 7v152 M7 38h42v90H7 M273 38h-42v90h42 M7 62h17v42H7 M273 62h-17v42h17" />
               <circle cx="140" cy="83" r="24" />
             </g>
@@ -255,9 +255,9 @@ export function CareerMasthead({
                   cx={140 + x * 124}
                   cy={83 + z * 73}
                   r="6.2"
-                  stroke="#f5fff9"
+                  stroke="var(--foreground)"
                   strokeWidth="2"
-                  fill={p?.clubId === career.clubId ? club.primary : "#233035"}
+                  fill={p?.clubId === career.clubId ? club.primary : "var(--muted)"}
                 />
               );
             })}

@@ -12,13 +12,11 @@ import { toast } from "sonner";
 import {
   BarChart3,
   ChevronDown,
-  FastForward,
   MessageCircle,
   Pause,
   Play,
   ShoppingBag,
   SkipForward,
-  Sparkles,
   Volume2,
   VolumeX,
   X,
@@ -69,11 +67,7 @@ import { useMatchNarration } from "@/hooks/useMatchNarration";
 
 import { NarrationSettings } from "@/components/accessibility/NarrationSettings";
 
-import {
-  advanceRoundAsync,
-  createLiveMatchController,
-  type LiveMatchController,
-} from "@/game/simWorkerClient";
+import { createLiveMatchController, type LiveMatchController } from "@/game/simWorkerClient";
 
 import { reportSilent } from "@/lib/silent-errors";
 
@@ -86,6 +80,7 @@ import {
   type QualityPref,
 } from "@/game/visual-settings";
 
+import { eventPlayer, eventTeam } from "@/game/event-player";
 import { nextFixture } from "@/game/season";
 
 import { safeClub } from "@/game/squad";
@@ -97,17 +92,22 @@ import { getMatchEligibilityFailure } from "@/game/match-eligibility";
 
 import { useCareer } from "@/hooks/useCareer";
 
+import { fillMessage } from "@/i18n/feature-messages";
+import { matchScreenMessages } from "@/i18n/match-screen-messages";
 import { useT } from "@/i18n/provider";
 
 import type { CareerState, ManagerLook, Player } from "@/game/types";
 
 import { Feed, Scoreboard } from "@/features/match/MatchHud";
+import { SkippingNote } from "@/features/match/SkippingNote";
+import { GoalMoments } from "@/components/ui/special-moments";
 const MatchManagementControls = lazy(() =>
   import("@/features/match/MatchManagementControls").then((module) => ({
     default: module.MatchManagementControls,
   })),
 );
 
+import { careerOnScreen, saveRound } from "@/features/match/match-session";
 import { snapshot, type Snap } from "@/features/match/types";
 
 /** Aparência padrão do treinador nas cenas, quando a carreira não tem uma. */
@@ -129,6 +129,14 @@ const PrematchCeremony = lazy(() =>
 
 const MatchDrawer = lazy(() => import("@/features/match/MatchDrawer"));
 
+const HalfTimeTalk = lazy(() =>
+  import("@/features/match/HalfTimeTalk").then((module) => ({ default: module.HalfTimeTalk })),
+);
+
+const LineupBlocked = lazy(() =>
+  import("@/features/match/LineupBlocked").then((module) => ({ default: module.LineupBlocked })),
+);
+
 const MatchStatsPanel = lazy(() =>
   import("@/features/match/MatchStatsPanel").then((module) => ({
     default: module.MatchStatsPanel,
@@ -138,6 +146,15 @@ const MatchStatsPanel = lazy(() =>
 const MatchReport = lazy(() =>
   import("@/components/game/MatchReport").then((module) => ({ default: module.MatchReport })),
 );
+
+/** Half time and the report wait for the end of long minutes. Bring them while
+ * there is a connection: without them the match could not go on or be saved. */
+function keepWhatTheMatchNeeds() {
+  return Promise.allSettled([
+    import("@/features/match/HalfTimeTalk"),
+    import("@/components/game/MatchReport"),
+  ]);
+}
 
 function prematchIntroEnabled(): boolean {
   try {
@@ -163,8 +180,14 @@ function buildOpponent(clubId: string): TeamSetup {
 
 export function MatchPage() {
   useCinematicPreload();
-  const { career, update, isLoading } = useCareer();
+  const { career: ready, settling, update, isLoading } = useCareer();
   const navigate = useNavigate();
+  const words = matchScreenMessages(useT().lang);
+  const latest = ready ?? settling;
+  const [playing, setPlaying] = useState(latest);
+  const [over, setOver] = useState(false);
+  const career = careerOnScreen(playing, latest, { loading: isLoading, over });
+  if (career !== playing) setPlaying(career);
 
   if (!career) {
     const waiting = (
@@ -177,7 +200,7 @@ export function MatchPage() {
     if (isLoading) return waiting;
     return (
       <Suspense fallback={waiting}>
-        <NoCareer hint="Comece uma carreira para disputar os 90 minutos em 3D." />
+        <NoCareer hint={words.noCareer} />
       </Suspense>
     );
   }
@@ -186,17 +209,26 @@ export function MatchPage() {
   if (!fixture) {
     return (
       <main className="flex min-h-dvh flex-col items-center justify-center gap-3">
-        <h1 className="font-display text-2xl">Temporada concluída.</h1>
+        <h1 className="font-display text-2xl">{words.seasonOver}</h1>
         <Link to="/league" className="text-primary underline">
-          Ver tabela
+          {words.toTable}
         </Link>
       </main>
     );
   }
 
-  return <LiveMatch career={career} update={update} navigate={navigate} />;
+  return (
+    <LiveMatch
+      career={career}
+      latest={latest ?? career}
+      update={update}
+      onSaved={() => setOver(true)}
+      navigate={navigate}
+    />
+  );
 }
 
+const QUALITY_STEPS: readonly Quality[] = ["baixa", "media", "alta"];
 const MATCH_SPEEDS = [1, 2, 4, 8] as const;
 
 function nextMatchSpeed(current: number) {
@@ -206,11 +238,17 @@ function nextMatchSpeed(current: number) {
 
 function LiveMatch({
   career,
+  latest,
   update,
+  onSaved,
   navigate,
 }: {
+  /** The save the match began with. It stays the same object until the end. */
   career: CareerState;
-  update: (s: CareerState) => void;
+  /** The save as it is now: the round is added to this one. */
+  latest: CareerState;
+  update: (s: CareerState) => boolean;
+  onSaved: () => void;
   navigate: ReturnType<typeof useNavigate>;
 }) {
   const fixture = nextFixture(career)!;
@@ -243,15 +281,17 @@ function LiveMatch({
       rulesRevision: career.matchRulesRevision ?? 1,
     };
   }, [career, isHome, myClub, oppId]);
-  const lineupError = useMemo(() => {
-    const failure =
-      getMatchEligibilityFailure(setups.home) ?? getMatchEligibilityFailure(setups.away);
-    return failure?.message ?? null;
-  }, [setups]);
+  const lineupError = useMemo(
+    () =>
+      (getMatchEligibilityFailure(setups.home) ?? getMatchEligibilityFailure(setups.away))?.code ??
+      null,
+    [setups],
+  );
   const sim = useMemo(() => new WorkerMatchView(setups.home, setups.away), [setups]);
 
   const mySide = isHome ? "home" : "away";
-  const { t } = useT();
+  const { t, lang } = useT();
+  const words = matchScreenMessages(lang);
   const [speed, setSpeed] = useState(1);
   const [pausedManually, setPaused] = useState(false);
   const [camera, setCamera] = useState<CameraMode>(() => getBroadcastPreferences().camera);
@@ -289,6 +329,11 @@ function LiveMatch({
   const [done, setDone] = useState(false);
   const [postMatchStep, setPostMatchStep] = useState<number | null>(null);
   const [advancing, setAdvancing] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  /** Which of my goals the special moment card has told. */
+  const [goalTold, setGoalTold] = useState(0);
+  const saving = useRef({ latest, update });
+  saving.current = { latest, update };
   /** sequência imersiva (vestiário → camisas → túnel → apito) antes do pontapé */
   const [opening] = useState(() => (prefersReducedMotion() ? "off" : ceremonyMode()));
   const [introStep, setIntroStep] = useState(() =>
@@ -366,6 +411,11 @@ function LiveMatch({
     rulesRevision: setups.rulesRevision,
     phase: measurementPhase,
   });
+  useEffect(() => {
+    if (!measurementActive) return;
+    const timer = window.setTimeout(() => void keepWhatTheMatchNeeds(), 4000);
+    return () => window.clearTimeout(timer);
+  }, [measurementActive]);
   const measurementActiveRef = useRef(measurementActive);
   measurementActiveRef.current = measurementActive;
   const onRenderedMatchFrame = useCallback(
@@ -405,9 +455,10 @@ function LiveMatch({
       qualityChangedAt.current = now;
       qualityTrendRef.current = { slow: 0, healthy: 0 };
       setQuality(outcome.quality);
-      toast.info(`Gráficos em "${outcome.quality}" após desempenho sustentado.`);
+      const better = QUALITY_STEPS.indexOf(outcome.quality) > QUALITY_STEPS.indexOf(quality);
+      toast.info(better ? words.graphicsRaised : words.graphicsEased);
     });
-  }, [measurementActive, quality, visual.adaptive, visual.quality]);
+  }, [measurementActive, quality, visual.adaptive, visual.quality, words]);
   pausedRef.current = paused || introActive || ceremonyActive || halfHeld;
   const { narrating, setNarrating, caption, narratorRef } = useMatchNarration(
     sim,
@@ -448,9 +499,7 @@ function LiveMatch({
       if (!ev) continue;
       const neutral = ev === "kickoff" || ev === "halftime" || ev === "fulltime";
       if (e.side === "neutral" && !neutral) continue;
-      const team =
-        e.side === "home" ? sim.home.short : e.side === "away" ? sim.away.short : sim.home.short;
-      const player = e.text.match(/'\s+([^.!]+?)(?:\s+faz|\s+finaliza|\s+marca|!|\.)/)?.[1];
+      const player = eventPlayer(e);
       const goalDifference = Math.abs(snap.hg - snap.ag);
       const importance =
         snap.minute >= 80 && goalDifference <= 1
@@ -462,7 +511,7 @@ function LiveMatch({
         const clubId = (e.side === "home" ? sim.home : sim.away).clubId;
         void import("@/game/goal-anthem").then((m) => m.playGoalAnthem(clubId));
       }
-      n.speak(ev, team, {
+      n.speak(ev, sim[eventTeam(e)].short, {
         minute: e.minute,
         homeGoals: snap.hg,
         awayGoals: snap.ag,
@@ -472,6 +521,7 @@ function LiveMatch({
     }
   }, [snap, sim, narratorRef]);
 
+  const [skipping, setSkipping] = useState(false);
   const recorderRef = useRef<ReplayRecorder | null>(null);
   const savedRef = useRef(false);
   const storeReplay = useCallback(() => {
@@ -498,11 +548,17 @@ function LiveMatch({
       },
       onFinished: (view) => {
         setSnap(snapshot(view));
+        setSkipping(false);
         setPostMatchStep(0);
       },
-      onError: (message) => toast.warning(message),
+      onError: (message) => {
+        // The match goes on from its last moment, and a skip does not survive that.
+        setSkipping(false);
+        toast.warning(message);
+      },
     });
     controllerRef.current = controller;
+    setSkipping(false);
     const onVisibility = () => {
       qualityTrendRef.current = { slow: 0, healthy: 0 };
       controller.pause(shouldPauseMatch(pausedRef.current, false, false, false, document.hidden));
@@ -548,6 +604,7 @@ function LiveMatch({
   }, [done, storeReplay]);
 
   const skip = useCallback(() => {
+    setSkipping(true);
     controllerRef.current?.skip();
   }, []);
 
@@ -603,17 +660,31 @@ function LiveMatch({
         red: r.red,
         injuryWeeks: r.injuryWeeks,
       }));
+    // Stays locked after a save: a second press would play this score in the next round.
     setAdvancing(true);
-    void advanceRoundAsync(career, { hg: snap.hg, ag: snap.ag }, perf)
+    setSaveError(null);
+    void saveRound(saving.current.latest, { hg: snap.hg, ag: snap.ag }, perf, (next) =>
+      saving.current.update(next),
+    )
       .then((next) => {
+        if (!next) {
+          // The report stays open with its button, so ninety minutes are not lost.
+          setSaveError(words.roundRefused);
+          setAdvancing(false);
+          return;
+        }
+        onSaved();
         const before = new Set(career.achievements ?? []);
         const unlocked = (next.achievements ?? []).filter((id) => !before.has(id));
         if (unlocked.length > 0) {
-          void import("@/game/achievements")
-            .then(({ achievementById }) => {
+          void Promise.all([import("@/game/achievements"), import("@/i18n/achievements-messages")])
+            .then(([{ achievementById }, { achievementsMessages }]) => {
+              const names = achievementsMessages(lang);
               for (const id of unlocked) {
                 const achievement = achievementById(id);
-                if (achievement) toast.success(`Conquista desbloqueada: ${achievement.title}`);
+                if (!achievement) continue;
+                const title = names[`a_${id}` as keyof typeof names] ?? achievement.title;
+                toast.success(fillMessage(words.unlocked, { title }));
               }
             })
             .catch((error: unknown) =>
@@ -623,18 +694,17 @@ function LiveMatch({
               }),
             );
         }
-        update(next);
         navigate({ to: "/club" });
       })
       .catch((error: unknown) => {
-        toast.error("Não foi possível concluir a rodada. Tente novamente.");
+        setSaveError(words.roundFailed);
+        setAdvancing(false);
         reportSilent("match.advance", error, {
           classification: "degradation",
           feature: "match-report",
           phase: "advance",
         });
-      })
-      .finally(() => setAdvancing(false));
+      });
   }
 
   function setMentality(v: number) {
@@ -671,21 +741,18 @@ function LiveMatch({
 
   if (lineupError)
     return (
-      <main className="flex min-h-dvh flex-col items-center justify-center gap-4 p-6 text-center">
-        <h1 className="font-display text-2xl">Partida bloqueada</h1>
-        <p role="alert" className="max-w-lg text-muted-foreground">
-          {lineupError}
-        </p>
-        <Link to="/squad" className="text-primary underline">
-          Corrigir escalação
-        </Link>
-      </main>
+      <Suspense fallback={<MatchLoading />}>
+        <LineupBlocked
+          code={lineupError}
+          starters={(mySide === "home" ? setups.home : setups.away).players}
+        />
+      </Suspense>
     );
 
   return (
-    <main className="match-interface relative h-[100dvh] w-full overflow-hidden bg-[#070b12]">
+    <main className="match-interface match-stage relative h-[100dvh] w-full overflow-hidden">
       {introActive || ceremonyActive ? (
-        <div className="absolute inset-0 bg-[#070b12]" aria-hidden="true" />
+        <div className="match-stage absolute inset-0" aria-hidden="true" />
       ) : (
         <Stadium3D
           sim={sim}
@@ -722,18 +789,6 @@ function LiveMatch({
           {caption}
         </div>
       ) : null}
-      <div className="sr-only" aria-hidden="false">
-        <h2>Atalhos de teclado</h2>
-        <ul>
-          <li>Espaço: Pausar/Retomar</li>
-          <li>1, 2, 3, 4: Alterar velocidade</li>
-          <li>C: Alternar câmeras</li>
-          <li>E: Ver estatísticas</li>
-          <li>M: Mostrar/ocultar radar</li>
-          <li>S: Pular partida</li>
-        </ul>
-      </div>
-
       {/* Vestiário → camisas → túnel → apito: só começa o jogo ao fim (ou ao pular) */}
       {introActive ? (
         <>
@@ -743,6 +798,7 @@ function LiveMatch({
             autoPlay
             look={career.manager?.look ?? FALLBACK_LOOK}
             club={myClub}
+            rival={safeClub(oppId)}
             managerName={career.managerName}
             manner={worldFor(career).identity}
             trophies={career.trophies.length}
@@ -760,7 +816,7 @@ function LiveMatch({
                   }}
                   className="cutscene-control px-3 text-xs"
                 >
-                  Pular para o jogo
+                  {words.skipIntro}
                 </button>
                 <button
                   type="button"
@@ -772,7 +828,7 @@ function LiveMatch({
                   }}
                   className="cutscene-control px-3 text-xs"
                 >
-                  Não mostrar mais
+                  {words.neverIntro}
                 </button>
               </>
             }
@@ -796,11 +852,30 @@ function LiveMatch({
       ) : null}
 
       <h1 className="sr-only">
-        {safeClub(fixture.home).name} x {safeClub(fixture.away).name} — partida ao vivo em 3D
+        {fillMessage(words.heading, {
+          home: safeClub(fixture.home).name,
+          away: safeClub(fixture.away).name,
+        })}
       </h1>
 
-      <Scoreboard homeId={fixture.home} awayId={fixture.away} snap={snap} paused={paused} />
+      <Scoreboard
+        homeId={fixture.home}
+        awayId={fixture.away}
+        snap={snap}
+        paused={paused}
+        told={goalTold}
+        cheered={mySide}
+      />
       <Feed events={snap.events} />
+      <GoalMoments
+        match={`${setups.seed}-${career.season}`}
+        minute={snap.minute}
+        finished={snap.finished}
+        side={mySide}
+        scorers={sim.scorers}
+        name={(mySide === "home" ? sim.home : sim.away).name}
+        onTold={setGoalTold}
+      />
       <MatchMinimap view={sim} />
 
       {/* Estatísticas ao vivo — gaveta no celular, painel lateral no desktop */}
@@ -809,9 +884,9 @@ function LiveMatch({
           fallback={
             <p
               role="status"
-              className="absolute right-3 top-[6.75rem] z-30 rounded-xl border border-white/15 bg-card/95 p-3 text-sm text-foreground shadow-xl backdrop-blur-xl"
+              className="match-stats-panel absolute right-3 top-[6.75rem] z-30 p-3 text-sm"
             >
-              Carregando estatísticas…
+              {words.loadingStatistics}
             </p>
           }
         >
@@ -819,23 +894,25 @@ function LiveMatch({
         </Suspense>
       ) : null}
 
+      <SkippingNote skipping={skipping} />
+      <p className="sr-only">{words.keys.replaceAll("|", ". ")}</p>
       {/* Barra de transporte sempre visível */}
       <div
         role="toolbar"
-        aria-label="Controles da partida"
+        aria-label={t("match.controls")}
         className="match-transport absolute z-20 items-center border border-white/12"
       >
         <button
           onClick={() => setPaused((p) => !p)}
-          aria-label={paused ? "Retomar partida" : "Pausar partida"}
-          title={paused ? "Retomar partida" : "Pausar partida"}
+          aria-label={t(paused ? "match.resume" : "match.pause")}
+          title={t(paused ? "match.resume" : "match.pause")}
           className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-black active:scale-95 motion-reduce:transform-none"
         >
           {paused ? <Play size={16} /> : <Pause size={16} />}
         </button>
         <button
           onClick={() => setSpeed((current) => nextMatchSpeed(current))}
-          aria-label={`Velocidade ${speed}x; ativar para alternar`}
+          aria-label={fillMessage(words.speedNow, { n: speed })}
           className="h-11 w-11 shrink-0 rounded-full font-display text-xs text-white/80 transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
         >
           {speed}x
@@ -845,8 +922,8 @@ function LiveMatch({
             setShowStats((s) => !s);
             setPanelOpen(false);
           }}
-          aria-label="Ver estatísticas"
-          title="Estatísticas ao vivo"
+          aria-label={words.statistics}
+          title={words.statistics}
           aria-pressed={showStats}
           className={`grid h-11 w-11 shrink-0 place-items-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${showStats ? "bg-white/25 text-white" : "text-white/70 hover:bg-white/10"}`}
         >
@@ -876,7 +953,7 @@ function LiveMatch({
           <button
             onClick={(event) => openDrawer("store", event.currentTarget)}
             aria-haspopup="dialog"
-            aria-label="Abrir loja"
+            aria-label={words.store}
             className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-white/80 transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
           >
             <ShoppingBag size={16} />
@@ -884,14 +961,14 @@ function LiveMatch({
           <button
             onClick={(event) => openDrawer("chat", event.currentTarget)}
             aria-haspopup="dialog"
-            aria-label="Abrir chat"
+            aria-label={words.chat}
             className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-white/80 transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
           >
             <MessageCircle size={16} />
           </button>
           <button
             onClick={skip}
-            aria-label="Pular para o fim"
+            aria-label={t("match.skip")}
             className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-white/80 transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
           >
             <SkipForward size={16} />
@@ -904,8 +981,8 @@ function LiveMatch({
             setPanelOpen((v) => !v);
             setShowStats(false);
           }}
-          aria-label={panelOpen ? "Fechar controles" : "Abrir controles"}
-          title="Táticas e substituições"
+          aria-label={panelOpen ? words.closeManagement : words.openManagement}
+          title={panelOpen ? words.closeManagement : words.openManagement}
           aria-controls="match-control-panel"
           aria-expanded={panelOpen}
           className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-white/80 transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
@@ -935,16 +1012,16 @@ function LiveMatch({
       {/* Painel de controle */}
       <section
         id="match-control-panel"
-        aria-label="Gestão da partida"
+        aria-label={words.management}
         hidden={!panelOpen}
         className="match-control-panel absolute z-20 space-y-3"
       >
         <div className="match-panel-heading">
-          <h2>Gestão da partida</h2>
+          <h2>{words.management}</h2>
           <button
             type="button"
             ref={panelClose}
-            aria-label="Fechar gestão da partida"
+            aria-label={words.closeManagement}
             onClick={() => {
               setPanelOpen(false);
               panelTrigger.current?.focus();
@@ -953,45 +1030,19 @@ function LiveMatch({
             <X size={18} aria-hidden="true" />
           </button>
         </div>
-        <div className="flex flex-wrap items-center gap-1">
-          <button
-            onClick={() => setPaused((p) => !p)}
-            className="flex flex-1 items-center justify-center gap-1 rounded-lg bg-primary px-2 py-1.5 font-display text-xs uppercase tracking-wider text-primary-foreground transition-transform hover:scale-[1.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary active:scale-95 motion-reduce:transform-none"
-          >
-            {paused ? <Play size={13} /> : <Pause size={13} />}
-            {paused ? "Seguir" : "Pausar"}
-          </button>
+        <div role="group" aria-label={t("match.speed")} className="grid grid-cols-4 gap-2">
           {MATCH_SPEEDS.map((s) => (
             <button
               key={s}
+              type="button"
               onClick={() => setSpeed(s)}
-              aria-label={`Velocidade ${s}x`}
+              aria-label={fillMessage(words.speedTo, { n: s })}
               aria-pressed={speed === s}
-              className={`min-w-11 rounded-lg py-1.5 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
-                speed === s
-                  ? "bg-white/25 text-white"
-                  : "bg-white/10 text-white/70 hover:bg-white/20"
-              }`}
+              className="match-panel-choice"
             >
               {s}x
             </button>
           ))}
-
-          <button
-            onClick={() => setNarrating((v) => !v)}
-            aria-label={t(narrating ? "narration.off" : "narration.on")}
-            aria-pressed={narrating}
-            className={`grid min-w-11 place-items-center rounded-lg py-1.5 ${narrating ? "bg-primary/30 text-primary" : "bg-white/10 text-white/60"}`}
-          >
-            {narrating ? <Volume2 size={13} /> : <VolumeX size={13} />}
-          </button>
-          <button
-            onClick={skip}
-            aria-label="Pular partida"
-            className="grid min-w-11 place-items-center rounded-lg bg-white/10 py-1.5 text-white/80"
-          >
-            <FastForward size={14} />
-          </button>
         </div>
 
         {panelVisited && (
@@ -1008,34 +1059,40 @@ function LiveMatch({
           </Suspense>
         )}
 
-        <button
-          onClick={() => {
-            setShowStats((s) => !s);
-            setPanelOpen(false);
-          }}
-          className="flex w-full items-center justify-center gap-1 rounded-lg bg-white/10 px-2 py-1.5 text-xs text-white"
-        >
-          <Sparkles size={12} /> {showStats ? "Ocultar" : "Ver"} estatísticas
-        </button>
+        {/* What the bar has no room for on a phone. */}
         <div className="match-panel-actions">
+          <button type="button" onClick={() => setNarrating((v) => !v)} aria-pressed={narrating}>
+            {narrating ? <Volume2 size={16} /> : <VolumeX size={16} />}
+            {t(narrating ? "narration.off" : "narration.on")}
+          </button>
+          <button type="button" onClick={skip}>
+            <SkipForward size={16} /> {t("match.skip")}
+          </button>
           <button
             type="button"
             onClick={(event) => openDrawer("store", event.currentTarget)}
             aria-haspopup="dialog"
           >
-            <ShoppingBag size={16} /> Loja
+            <ShoppingBag size={16} /> {words.store}
           </button>
           <button
             type="button"
             onClick={(event) => openDrawer("chat", event.currentTarget)}
             aria-haspopup="dialog"
           >
-            <MessageCircle size={16} /> Chat
+            <MessageCircle size={16} /> {words.chat}
           </button>
         </div>
-        <p className="hidden text-[11px] leading-relaxed text-white/40 md:block">
-          Espaço pausa · 1–4 velocidade · C câmera · E estatísticas · S pular
-        </p>
+        <ul
+          aria-hidden="true"
+          className="hidden flex-wrap gap-x-3 text-xs text-muted-foreground md:flex"
+        >
+          {words.keys.split("|").map((key) => (
+            <li key={key} className="whitespace-nowrap">
+              {key}
+            </li>
+          ))}
+        </ul>
       </section>
 
       {postMatchStep !== null && postMatchStep < POSTMATCH_SCENE_IDS.length ? (
@@ -1044,6 +1101,7 @@ function LiveMatch({
           scene={POSTMATCH_SCENE_IDS[postMatchStep]!}
           look={career.manager?.look ?? FALLBACK_LOOK}
           club={myClub}
+          rival={safeClub(oppId)}
           managerName={career.managerName}
           trophies={career.trophies.length}
           narrate
@@ -1059,71 +1117,14 @@ function LiveMatch({
       ) : null}
 
       {snap.phase === "half" && halfTalk === null && !done ? (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Papo de intervalo"
-          className="absolute inset-0 z-30 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
-        >
-          <div className="w-full max-w-md rounded-2xl border border-white/10 bg-[#0c1322] p-5 shadow-2xl">
-            <p className="font-display text-[11px] uppercase tracking-[0.25em] text-amber-300/80">
-              Intervalo · vestiário
-            </p>
-            <h2 className="mt-1 font-display text-xl text-white">
-              O que você diz ao {(mySide === "home" ? sim.home : sim.away).short}?
-            </h2>
-            <p className="mt-1 text-xs text-white/55">
-              {snap.hg}–{snap.ag} no placar. Uma escolha por jogo — o time volta diferente.
-            </p>
-            <div className="mt-4 grid gap-2">
-              {(
-                [
-                  {
-                    kind: "motivar",
-                    icon: "🔥",
-                    label: "Motivar",
-                    desc: "+6 moral · +2 fôlego",
-                    quote: '"É AGORA! Vamos virar isso juntos!"',
-                  },
-                  {
-                    kind: "cobrar",
-                    icon: "😠",
-                    label: "Cobrar",
-                    desc: "−2 moral · +6 fôlego",
-                    quote: '"Quero mais entrega! Ninguém sai vaiado!"',
-                  },
-                  {
-                    kind: "poupar",
-                    icon: "🧊",
-                    label: "Poupar",
-                    desc: "+1 moral · +8 fôlego",
-                    quote: '"Cabeça fria, pernas frescas. O jogo é longo."',
-                  },
-                ] as {
-                  kind: TeamTalkKind;
-                  icon: string;
-                  label: string;
-                  desc: string;
-                  quote: string;
-                }[]
-              ).map((opt) => (
-                <button
-                  key={opt.kind}
-                  onClick={() => void chooseTalk(opt.kind)}
-                  className="group rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-left transition hover:border-amber-300/50 hover:bg-white/10"
-                >
-                  <span className="flex items-center justify-between">
-                    <span className="text-sm font-semibold text-white">
-                      {opt.icon} {opt.label}
-                    </span>
-                    <span className="text-[11px] text-amber-200/80">{opt.desc}</span>
-                  </span>
-                  <span className="mt-0.5 block text-xs italic text-white/50">{opt.quote}</span>
-                </button>
-              ))}
-            </div>
-          </div>
-        </div>
+        <Suspense fallback={null}>
+          <HalfTimeTalk
+            club={(mySide === "home" ? sim.home : sim.away).short}
+            home={snap.hg}
+            away={snap.ag}
+            onChoose={(kind) => void chooseTalk(kind)}
+          />
+        </Suspense>
       ) : null}
 
       {done ? (
@@ -1135,6 +1136,7 @@ function LiveMatch({
             mySide={mySide}
             onFinish={finish}
             advancing={advancing}
+            error={saveError}
           />
         </Suspense>
       ) : null}

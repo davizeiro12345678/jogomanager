@@ -1,9 +1,15 @@
 import { useMemo, useState } from "react";
-import { ArrowRight, Check, LoaderCircle } from "lucide-react";
+
+import { ChoiceGroup } from "@/components/game/ChoiceGroup";
+import { Alert, AlertContent } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { suggestedWeekAction, summarizeCoachSquad } from "@/game/coach-office";
 import { applyWeekAction, WEEK_ACTIONS, type WeekActionId } from "@/game/season-mode";
-import { summarizeCoachSquad, suggestedWeekAction } from "@/game/coach-office";
 import type { CareerState } from "@/game/types";
+import { coachMessages, weekActionWords } from "@/i18n/coach-messages";
+import { featureMessageLanguage } from "@/i18n/feature-messages";
+import { useT } from "@/i18n/provider";
+import "@/components/game/career-file.css";
 
 export function CoachWeekPlanner({
   career,
@@ -16,19 +22,21 @@ export function CoachWeekPlanner({
   error: string;
   onRun: (action: WeekActionId) => void;
 }) {
+  const { lang } = useT();
+  const words = coachMessages(lang);
+  const locale = featureMessageLanguage(lang);
   const summary = useMemo(() => summarizeCoachSquad(career), [career]);
   const suggestion = suggestedWeekAction(summary, career.pressure);
   const [selected, setSelected] = useState<WeekActionId | null>(null);
   const actionId = selected ?? suggestion;
-  const action = WEEK_ACTIONS.find((item) => item.id === actionId);
-  const preview = useMemo(() => {
+  const effects = useMemo(() => {
     const prepared = applyWeekAction(career, actionId);
     const next = summarizeCoachSquad(prepared);
     return [
-      ["Moral", next.morale - summary.morale],
-      ["Condição", next.condition - summary.condition],
-      ["Forma", next.form - summary.form],
-      ["Pressão", prepared.pressure - career.pressure],
+      ["dMorale", next.morale - summary.morale],
+      ["dCondition", next.condition - summary.condition],
+      ["dForm", next.form - summary.form],
+      ["dPressure", prepared.pressure - career.pressure],
     ] as const;
   }, [career, actionId, summary]);
 
@@ -39,41 +47,38 @@ export function CoachWeekPlanner({
       aria-labelledby="coach-week-title"
       aria-busy={busy}
     >
-      <h2 id="coach-week-title">Trabalho da semana</h2>
-      <p className="text-muted-foreground">
-        Escolha o foco; avançar resolve automaticamente a próxima rodada.
-      </p>
-      <div className="coach-action-grid" role="group" aria-label="Foco da semana">
-        {WEEK_ACTIONS.map((item) => (
-          <Button
-            key={item.id}
-            variant="outline"
-            className="coach-action"
-            aria-pressed={actionId === item.id}
-            disabled={busy || career.sacked}
-            onClick={() => setSelected(item.id)}
-          >
-            <span className="coach-action-title">
-              {item.label}
-              {actionId === item.id ? <Check size={16} aria-hidden="true" /> : null}
-            </span>
-            <span className="text-muted-foreground">{item.desc}</span>
-            {suggestion === item.id ? (
-              <span className="text-primary">Indicado para o elenco atual</span>
-            ) : null}
-          </Button>
-        ))}
-      </div>
+      <h2 id="coach-week-title">{words.week}</h2>
+      <p className="file-note">{words.weekHint}</p>
+      <ChoiceGroup
+        className="mt-4"
+        label={words.focus}
+        options={WEEK_ACTIONS.map((item) => {
+          const [title, hint] = weekActionWords(item, locale);
+          return {
+            value: item.id,
+            title,
+            hint: (
+              <>
+                {hint}
+                {suggestion === item.id ? (
+                  <span className="mt-1 text-primary">{words.advised}</span>
+                ) : null}
+              </>
+            ),
+          };
+        })}
+        value={actionId}
+        onChange={setSelected}
+        locked={busy || career.sacked}
+      />
       <div className="coach-week-confirm">
         <div>
-          <strong>{action?.label}</strong>
-          <p className="text-muted-foreground">
-            Efeito antes da partida; o resultado e o desgaste ainda podem alterar estes valores.
-          </p>
+          <strong>{words.effect}</strong>
+          <p className="file-note">{words.effectHint}</p>
           <dl className="coach-effect-list">
-            {preview.map(([label, delta]) => (
-              <div key={label}>
-                <dt>{label}</dt>
+            {effects.map(([key, delta]) => (
+              <div key={key}>
+                <dt>{words[key]}</dt>
                 <dd>
                   {delta > 0 ? "+" : ""}
                   {Math.round(delta)}
@@ -82,25 +87,26 @@ export function CoachWeekPlanner({
             ))}
           </dl>
         </div>
-        <Button disabled={busy || career.sacked} onClick={() => onRun(actionId)}>
-          {busy ? (
-            <LoaderCircle className="animate-spin motion-reduce:animate-none" size={16} />
-          ) : (
-            <ArrowRight size={16} />
-          )}
-          {busy ? "Resolvendo rodada…" : "Aplicar foco e avançar rodada"}
+        <Button
+          type="button"
+          size="lg"
+          loading={busy}
+          disabled={career.sacked}
+          onClick={() => onRun(actionId)}
+        >
+          {busy ? words.running : words.advance}
         </Button>
       </div>
-      {career.sacked ? (
-        <p role="status">
-          Você está sem clube. Consulte as propostas na diretoria para voltar ao comando.
+      {career.sacked ? <p role="status">{words.sacked}</p> : null}
+      {busy ? (
+        <p role="status" className="sr-only">
+          {words.running}
         </p>
       ) : null}
-      {busy ? <p role="status">Simulando a rodada. Sua escolha está sendo processada.</p> : null}
       {error ? (
-        <p role="alert" className="text-destructive">
-          {error}
-        </p>
+        <Alert variant="destructive">
+          <AlertContent>{error}</AlertContent>
+        </Alert>
       ) : null}
     </section>
   );

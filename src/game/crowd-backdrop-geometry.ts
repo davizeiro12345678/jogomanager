@@ -38,7 +38,10 @@ export function crowdBackdropRing(rings: number, stepped = false) {
         const uv = panel.getAttribute("uv") as THREE.BufferAttribute;
         for (let i = 0; i < uv.count; i++)
           uv.setY(i, stepped ? (row + uv.getY(i)) / rows : uv.getY(i) * visibleRows);
-        if (side > 0) for (let i = 0; i < uv.count; i++) uv.setX(i, 1 - uv.getX(i));
+        // The atlas ends in the visitors' block: only the two stands that meet
+        // at their corner, far and left, show that end of it.
+        const [from, to] = side > 0 ? [0.77, 0] : axis === "z" ? [0, 0.91] : [1, 0.24];
+        for (let i = 0; i < uv.count; i++) uv.setX(i, from! + (to! - from!) * uv.getX(i));
         panel.rotateY(axis === "z" ? (side > 0 ? 0 : Math.PI) : (side * Math.PI) / 2);
         panel.translate(axis === "x" ? side * edge : 0, y, axis === "z" ? side * edge : 0);
         panels.push(panel);

@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { dimUnderStands } from "@/game/stand-shade";
 
 let cached: { map: THREE.Texture; bumpMap: THREE.Texture; roughnessMap: THREE.Texture } | null =
   null;
@@ -77,3 +78,22 @@ export function footballTextures() {
   textures[0]!.colorSpace = THREE.SRGBColorSpace;
   return (cached = { map: textures[0]!, bumpMap: textures[1]!, roughnessMap: textures[2]! });
 }
+
+/** three passes the renderer as a second argument, which is not for the shade. */
+export const shadeBall = (shader: Parameters<typeof dimUnderStands>[0]) => dimUnderStands(shader);
+
+/** three measures a bump per pixel, so the seams went flat as the camera came
+ * closer. Without the normalisation the height is in metres at any distance. */
+export const seamRelief = {
+  onBeforeCompile: (shader: Parameters<typeof dimUnderStands>[0]) => {
+    dimUnderStands(shader);
+    shader.fragmentShader = shader.fragmentShader.replace(
+      "#include <bumpmap_pars_fragment>",
+      THREE.ShaderChunk.bumpmap_pars_fragment.replace(
+        /normalize\( ?(dFd[xy]\( ?surf_pos.xyz ?\)) ?\)/g,
+        "$1",
+      ),
+    );
+  },
+  customProgramCacheKey: () => "ball-seam-metres",
+};

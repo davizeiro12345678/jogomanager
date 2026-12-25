@@ -6,6 +6,8 @@ import { allocateHeroes, HERO_MESH_COST, MATCH_HERO_MESH_COST } from "@/game/dra
 import { denseMatchRig, legacyMatchRigRequested } from "@/game/match-rig-detail";
 import { createNonHeroDrawCounter } from "@/game/scene-census";
 import { HeroSelectionBuffer, stageHeroMembership, heroPriorityScore } from "@/game/hero-selection";
+import { isCoarsePointer } from "@/game/device";
+import type { TimeOfDay, Weather } from "@/game/matchday";
 import type { RuntimeSceneBudget } from "@/game/runtime-scene-budget";
 import type { SimView } from "@/game/sim";
 import { goalPresentationFor, type GoalFocusRef } from "@/game/goal-choreography";
@@ -14,9 +16,12 @@ import { reportSilent } from "@/lib/silent-errors";
 import { hasPendingStaticBatches } from "../stadium/static-batch-context";
 import { LowPlayers } from "./LowPlayers";
 import { createMatchRigPool } from "@/game/match-rig-pool";
+import type { SunwardEdge } from "@/game/stadium-structure";
+import { setStandShade } from "@/game/stand-shade-setup";
 
 /** Full articulated geometry is mounted only for visible, nearby athletes.
- * Distant athletes share the existing instance batches, including contact shadows.
+ * Distant athletes share the existing instance batches; the pitch shadows of both
+ * are drawn by LowPlayers.
  *
  * Quantos atletas ganham o rig completo não é um número fixo: o custo por herói
  * é conhecido (`HERO_MESH_COST`) e o teto de desenhos do tier também, então a
@@ -35,6 +40,9 @@ export function MatchPlayers({
   replay,
   budget,
   lightPosition,
+  time,
+  weather = "seco",
+  sunEdge,
   webgl2 = true,
   highRefresh = false,
 }: {
@@ -51,6 +59,9 @@ export function MatchPlayers({
     "heroPlayers" | "replayHeroPlayers" | "tier" | "maxDrawCalls" | "geometry"
   >;
   lightPosition?: readonly [number, number, number] | undefined;
+  time?: TimeOfDay;
+  weather?: Weather;
+  sunEdge?: SunwardEdge;
   webgl2?: boolean;
   highRefresh?: boolean;
 }) {
@@ -83,6 +94,18 @@ export function MatchPlayers({
     [retainRoster],
   );
   const rigPool = poolLifecycle.pool;
+  // Phones and the low profile keep the round blob: no extra render target.
+  const pitchLight = useMemo(
+    () =>
+      time && webgl2 && quality !== "baixa" && !isCoarsePointer() ? { time, weather } : undefined,
+    [time, weather, webgl2, quality],
+  );
+  // The grass of the low profile has no shade of the stands to agree with.
+  const shadeEdge = quality === "baixa" ? undefined : sunEdge;
+  useEffect(() => {
+    setStandShade(shadeEdge, time, weather);
+    return () => setStandShade();
+  }, [shadeEdge, time, weather]);
   const [prepared, setPrepared] = useState<ReadonlySet<string>>(new Set());
   const rememberRig = useMemo(
     () => (id: string) =>
@@ -343,6 +366,7 @@ export function MatchPlayers({
         excluded={DetailedRig ? excluded : NO_DETAILED_RIGS}
         simplified={quality === "baixa"}
         lightPosition={lightPosition}
+        pitchLight={pitchLight}
         webgl2={webgl2}
       />
       {DetailedRig &&

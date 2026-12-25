@@ -41,8 +41,12 @@ import type { Club, ManagerLook } from "@/game/types";
 import type { QualityLevel } from "@/game/device";
 import type { CinematicManner } from "@/game/cinematic-actor";
 import { createCinematicStage, preloadCinematicStage } from "./cinematic-loading";
+import { useSceneScript } from "./scene-script";
 import { armCutsceneStageReadinessFallback } from "@/game/cutscene-stage-readiness";
 import { cinematicSetFor } from "@/game/cinematic-set";
+import { useT } from "@/i18n/context";
+import { cutsceneMessages } from "@/i18n/cutscene-messages";
+import { fillMessage } from "@/i18n/feature-messages";
 import { CutsceneLoadFallback } from "./CutsceneLoadFallback";
 import { CutsceneDialogue } from "./CutsceneDialogue";
 import { GraphicsBoundary } from "../GraphicsBoundary";
@@ -78,6 +82,8 @@ interface Props {
   trophies?: number;
   /** clube da campanha: escudo e nome reais aparecem na cena */
   club?: Club | undefined;
+  /** The other team of the match, dressed in its own shirt on the pitch and in the tunnel. */
+  rival?: Club | undefined;
   /** nome do treinador, usado no lugar de "Você" */
   managerName?: string | undefined;
   /** nome do capitão, usado no lugar de "Capitão" */
@@ -121,13 +127,21 @@ const CutsceneSettings = lazy(() =>
 
 /* ------------------------------------------------------------- runtime */
 
-export function CutsceneStage({
+/** The first line is typed as soon as the scene opens, so its words come first. */
+export function CutsceneStage(props: Props) {
+  const script = useSceneScript(useT().lang);
+  return script ? <ScriptedStage {...props} script={script} /> : null;
+}
+
+function ScriptedStage({
+  script,
   scene,
   look,
   accent: accentProp,
   accent2: accent2Prop,
   trophies = 0,
   club,
+  rival,
   managerName,
   captainName,
   narrate = false,
@@ -146,7 +160,7 @@ export function CutsceneStage({
   autoPlay = false,
   reduceMotion = false,
   startPaused = false,
-}: Props) {
+}: Props & { script: NonNullable<ReturnType<typeof useSceneScript>> }) {
   // uniforme real do clube tinge o cenário quando nenhuma cor é forçada
   const accent = accentProp ?? club?.primary ?? "#0a8f3c";
   const accent2 = accent2Prop ?? club?.secondary ?? "#0b1220";
@@ -262,6 +276,8 @@ export function CutsceneStage({
     };
   }, [mode, data, stageAttempt]);
   const [captions, setCaptions] = useState(true);
+  const { lang } = useT();
+  const words = cutsceneMessages(lang);
   const [automatic, setAutomatic] = useState(autoPlay);
   const [ambientEnabled, setAmbientEnabled] = useState(false);
   const ambientRef = useRef<CinematicSound | null>(null);
@@ -502,7 +518,9 @@ export function CutsceneStage({
   const previousLine = i > 0 ? lines[i - 1] : undefined;
   const branchReactionForLine =
     line && branchReaction && branchLines.includes(line) ? branchReaction : undefined;
-  const full = line?.text ?? "";
+  const full = line ? script.say(line.words ?? line.id, line.text) : "";
+  const translated = Boolean(line) && full !== line?.text;
+  const textLang = translated ? script.locale : "pt-BR";
   const cue = useMemo(
     () =>
       line && direction?.lines[i] && data
@@ -570,7 +588,7 @@ export function CutsceneStage({
       }
       setVoiceState("playing");
       voicePlayingRef.current = true;
-      const utterance = new SpeechSynthesisUtterance(line.text);
+      const utterance = new SpeechSynthesisUtterance(full);
       utterance.onstart = () => {
         if (!alive) return;
         voicePlayingRef.current = true;
@@ -586,8 +604,7 @@ export function CutsceneStage({
         voicePlayingRef.current = false;
         setVoiceState("idle");
       };
-      const lang = document.documentElement.lang || navigator.language || "pt-BR";
-      utterance.lang = lang;
+      utterance.lang = textLang;
       utterance.rate = line.who === "referee" ? 0.9 : line.who === "commentator" ? 1.08 : 0.96;
       utterance.pitch =
         line.who === "referee"
@@ -627,8 +644,11 @@ export function CutsceneStage({
       else setVoiceState("idle");
     };
 
-    const localClip = cutsceneVoiceFor(data.id, line.id);
-    if (localClip) {
+    // The recorded voices speak Portuguese; the browser reads the translations.
+    const localClip = translated ? undefined : cutsceneVoiceFor(data.id, line.id);
+    if (translated) {
+      fallback();
+    } else if (localClip) {
       beginAudio(localClip.src, localClip.visemes);
     } else {
       const authoredIndex = data.lines.indexOf(line);
@@ -654,7 +674,7 @@ export function CutsceneStage({
     const authoredIndex = data.lines.indexOf(line);
     const nextLine = lines[i + 1];
     const nextAuthored = nextLine ? data.lines.indexOf(nextLine) : -1;
-    if (nextAuthored >= 0 && nextLine) {
+    if (!translated && nextAuthored >= 0 && nextLine) {
       void sceneVoice(loadVoice, data.id, nextAuthored, nextLine.id).catch(() => undefined);
     }
     return () => {
@@ -675,6 +695,9 @@ export function CutsceneStage({
     stageReady,
     clearVoiceFallbackTimer,
     startVoiceAudio,
+    full,
+    translated,
+    textLang,
   ]);
 
   // The dialogue begins with the visible scene, in small batches of characters.
@@ -837,7 +860,13 @@ export function CutsceneStage({
 
   if (!data || !line || !portalHost) return null;
   // elenco que fala: nome e rosto do locutor atual vêm do elenco da carreira
-  const speaker = speakerName(cast, SPEAKER_LABEL, line.who, {
+  const role = {
+    ...SPEAKER_LABEL,
+    [line.who]: script.say(`@${line.who}`, SPEAKER_LABEL[line.who]),
+  };
+  const title = script.say(`#${data.id}`, data.title);
+  const titleLang = title === data.title ? "pt-BR" : script.locale;
+  const speaker = speakerName(cast, role, line.who, {
     ...(managerName ? { manager: managerName } : {}),
     ...(captainName ? { captain: captainName } : {}),
   });
@@ -870,7 +899,7 @@ export function CutsceneStage({
           <div ref={illustrationRef} className="absolute inset-0" aria-hidden="true">
             <Suspense
               fallback={
-                <div className="absolute inset-0 bg-gradient-to-b from-slate-800 to-slate-950" />
+                <div className="absolute inset-0 bg-gradient-to-b from-secondary to-background" />
               }
             >
               <Backdrop
@@ -895,14 +924,14 @@ export function CutsceneStage({
                 onClick={() => onUnavailable(stageIdentity)}
                 className="cutscene-loading z-10"
               >
-                A cena 3D não carregou. Abrir cena ilustrada.
+                {words.failed}. {words.illustrated}
               </button>
             }
           >
             <Suspense
               fallback={
                 <p role="status" className="cutscene-loading">
-                  Preparando cena 3D…
+                  {words.preparing}
                 </p>
               }
             >
@@ -912,6 +941,7 @@ export function CutsceneStage({
                 business={data.business}
                 primary={accent}
                 secondary={accent2}
+                rival={rival}
                 beat={i}
                 mood={lineMood}
                 intensity={lineTension}
@@ -940,15 +970,15 @@ export function CutsceneStage({
         ) : null}
         {mode === "3d" && !stageReady && !stageLoadError ? (
           <p role="status" className="cutscene-loading">
-            Preparando cena 3D…
+            {words.preparing}
           </p>
         ) : null}
       </div>
       <div className="cutscene-matte" style={matteStyle} aria-hidden="true" />
       {stageReady && i === 0 && (
         <div className="cutscene-slate" aria-hidden="true">
-          <span>{club?.short ?? "Futebol. Bastidores. História."}</span>
-          <strong>{data.title}</strong>
+          <span>{club?.short ?? words.studio}</span>
+          <strong lang={titleLang}>{title}</strong>
         </div>
       )}
       <header className="cutscene-top">
@@ -966,14 +996,13 @@ export function CutsceneStage({
             <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-primary" />
           )}
           <div className="min-w-0">
-            <p className="text-[11px] uppercase tracking-[0.24em] text-white/55">
-              {club?.short ?? "Carreira de treinador"}
-            </p>
+            <p className="text-xs text-white/75">{club?.short ?? words.career}</p>
             <h2
               id="cutscene-title"
-              className="truncate font-display text-sm uppercase tracking-wide text-white sm:text-base"
+              lang={titleLang}
+              className="truncate text-sm font-semibold text-white sm:text-base"
             >
-              {data.title}
+              {title}
             </h2>
           </div>
         </div>
@@ -984,7 +1013,7 @@ export function CutsceneStage({
           className="text-white/80 hover:bg-white/10 hover:text-white"
           onClick={() => doneRef.current()}
         >
-          Pular cena
+          {words.skip}
         </Button>
       </header>
       <div className="cutscene-bottom">
@@ -994,16 +1023,21 @@ export function CutsceneStage({
             speaker={speaker}
             fullText={full}
             visibleText={full.slice(0, typed)}
-            choices={line.choices}
+            choices={line.choices?.map((choice) => ({
+              ...choice,
+              label: script.say(choice.words ?? choice.id, choice.label),
+              ...(choice.hint
+                ? { hint: script.say(`${choice.words?.id ?? choice.id}.hint`, choice.hint) }
+                : {}),
+            }))}
+            textLang={textLang}
             selectedChoice={chosen}
             choiceLocked={chosen !== null}
             onAdvance={next}
             onChoose={choose}
           />
         )}
-        {pendingChoice && (
-          <p className="cutscene-decision">Sua resposta muda o rumo da conversa.</p>
-        )}
+        {pendingChoice && <p className="cutscene-decision">{words.matters}</p>}
         {settingsOpen && (
           <Suspense fallback={null}>
             <CutsceneSettings
@@ -1030,11 +1064,10 @@ export function CutsceneStage({
             <span key={index} data-complete={index < i} data-active={index === i} />
           ))}
         </div>
-        <div className="cutscene-controls" role="group" aria-label="Controles da cena">
+        <div className="cutscene-controls" role="group" aria-label={words.controls}>
           <button
             type="button"
-            aria-label={paused ? "Reproduzir cena" : "Pausar cena"}
-            aria-pressed={paused}
+            aria-label={paused ? words.play : words.pause}
             onClick={() => setPaused((value) => !value)}
             className="cutscene-control"
           >
@@ -1042,38 +1075,40 @@ export function CutsceneStage({
           </button>
           <button
             type="button"
-            aria-label="Preferências da cena"
+            aria-label={words.settings}
             aria-expanded={settingsOpen}
             aria-controls="cutscene-settings"
             onClick={() => setSettingsOpen((value) => !value)}
             className="cutscene-control px-3 text-xs"
           >
             <SlidersHorizontal size={17} />
-            <span className="hidden sm:inline">Ajustes</span>
+            <span className="hidden sm:inline">{words.settingsShort}</span>
           </button>
           {sequenceActions}
-          <span
-            className="ml-auto text-xs tabular-nums text-white/60"
-            aria-label="Progresso do diálogo"
-          >
-            {i + 1} / {lines.length}
+          <span className="ms-auto text-xs tabular-nums text-white/75">
+            <span aria-hidden="true">
+              {i + 1} / {lines.length}
+            </span>
+            <span className="sr-only">
+              {fillMessage(words.progress, { n: i + 1, total: lines.length })}
+            </span>
           </span>
           <button
             type="button"
             onClick={next}
             disabled={pendingChoice && typed >= full.length}
             className="cutscene-control bg-primary px-3 text-primary-foreground"
-            aria-label="Avançar diálogo"
+            aria-label={words.next}
           >
             <ChevronRight size={18} />
-            <span className="hidden text-xs sm:inline">Continuar</span>
+            <span className="hidden text-xs sm:inline">{words.nextShort}</span>
           </button>
         </div>
         <span className="sr-only" aria-live="polite">
           {voiceState === "loading"
-            ? "Carregando narração"
+            ? words.voiceLoading
             : voiceState === "playing"
-              ? "Narração em reprodução"
+              ? words.voicePlaying
               : ""}
         </span>
       </div>

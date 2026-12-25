@@ -50,23 +50,19 @@ export function TacticalPreview() {
   const [formation, setFormation] = useState<Formation>("4-3-3");
   return (
     <div className="home-tactics" aria-label="Prévia das formações">
-      <div className="home-tactics-top">
-        <span>PRANCHETA DO TREINADOR</span>
-        <span>PRÉVIA</span>
-      </div>
       <svg viewBox="0 0 240 300" role="img" aria-label={`Onze jogadores na formação ${formation}`}>
         <defs>
           <pattern id="home-mow" width="240" height="50" patternUnits="userSpaceOnUse">
-            <rect width="240" height="25" fill="#17382c" />
-            <rect y="25" width="240" height="25" fill="#1a3e30" />
+            <rect width="240" height="50" fill="var(--pitch)" />
+            <rect y="25" width="240" height="25" fill="#fff" fillOpacity=".03" />
           </pattern>
         </defs>
         <rect x="8" y="8" width="224" height="284" rx="5" fill="url(#home-mow)" />
-        <g fill="none" stroke="#b6d2bd" strokeOpacity=".35" strokeWidth="1.2">
+        <g fill="none" stroke="var(--pitch-line)" strokeWidth="1.2">
           <rect x="19" y="18" width="202" height="264" />
           <path d="M19 150h202M69 18v42h102V18M69 282v-42h102v42M97 18v15h46V18M97 282v-15h46v15" />
           <circle cx="120" cy="150" r="28" />
-          <circle cx="120" cy="150" r="2" fill="#b6d2bd" />
+          <circle cx="120" cy="150" r="2" fill="var(--pitch-line)" />
         </g>
         {FORMATIONS[formation].map(([x, y], i) => (
           <g
@@ -76,8 +72,8 @@ export function TacticalPreview() {
           >
             <circle
               r="12"
-              fill={i === 0 ? "#d9b967" : "#b4ec6b"}
-              stroke="#081510"
+              fill={i === 0 ? "var(--warning)" : "var(--primary)"}
+              stroke="var(--background)"
               strokeWidth="3"
             />
             <text
@@ -86,7 +82,7 @@ export function TacticalPreview() {
               fontSize="10"
               fontFamily="sans-serif"
               fontWeight="700"
-              fill="#102416"
+              fill="var(--primary-foreground)"
             >
               {i + 1}
             </text>

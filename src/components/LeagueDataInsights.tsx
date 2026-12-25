@@ -1,7 +1,10 @@
 import { Link } from "@tanstack/react-router";
+
+import { ArticleTable } from "@/components/article-parts";
 import type { LeagueDigest } from "@/lib/real-football.functions";
 
 const pct = (n: number) => `${Math.round(n)}%`;
+const decimal = (n: number) => n.toFixed(2).replace(".", ",");
 
 /** Imported statistics provide context, not causal rules for the simulation. */
 function gestaoAdvice(l: LeagueDigest) {
@@ -20,11 +23,11 @@ function gestaoAdvice(l: LeagueDigest) {
     );
   if (l.goalsPerGame >= 2.9)
     tips.push(
-      `média de ${l.goalsPerGame.toFixed(2)} gols por jogo; observe criação e proteção defensiva sem atribuir a média a um único perfil de jogador`,
+      `média de ${decimal(l.goalsPerGame)} gols por jogo; observe criação e proteção defensiva sem atribuir a média a um único perfil de jogador`,
     );
   else if (l.goalsPerGame <= 2.4)
     tips.push(
-      `média de ${l.goalsPerGame.toFixed(2)} gols por jogo; esse dado não mede isoladamente a qualidade da posse ou da finalização`,
+      `média de ${decimal(l.goalsPerGame)} gols por jogo; esse dado não mede isoladamente a qualidade da posse ou da finalização`,
     );
   if (l.injuries >= 150)
     tips.push(
@@ -69,8 +72,8 @@ export function LeagueDataInsights({
   const goalsTop = [...leagues].sort((a, b) => b.goalsPerGame - a.goalsPerGame)[0]!;
   const goalsLow = [...leagues].sort((a, b) => a.goalsPerGame - b.goalsPerGame)[0]!;
   return (
-    <section aria-labelledby={`dados-${mode}`} className="mt-10 space-y-5">
-      <h2 id={`dados-${mode}`} className="font-display text-2xl text-foreground">
+    <section aria-labelledby={`dados-${mode}`}>
+      <h2 id={`dados-${mode}`}>
         {mode === "gestao"
           ? "Contexto das ligas reais para estudar a gestão"
           : "Contexto das ligas reais para observar jogadores"}
@@ -79,77 +82,44 @@ export function LeagueDataInsights({
         Indicadores importados de {leagues.length} ligas nas temporadas informadas abaixo. A média
         simples dos percentuais de vitórias dos mandantes é {pct(homeAvg)}; cada liga tem o mesmo
         peso, independentemente do número de partidas. A maior média de gols nesta amostra é da{" "}
-        {goalsTop.name} ({goalsTop.goalsPerGame.toFixed(2)} gols por jogo) e a menor é da{" "}
-        {goalsLow.name} ({goalsLow.goalsPerGame.toFixed(2)}).{" "}
+        {goalsTop.name} ({decimal(goalsTop.goalsPerGame)} gols por jogo) e a menor é da{" "}
+        {goalsLow.name} ({decimal(goalsLow.goalsPerGame)}).{" "}
         {mode === "gestao"
           ? "Use esses dados para formular perguntas; sua temporada simulada tem resultados próprios."
           : "Os indicadores ajudam a organizar observações, mas não confirmam potencial, preço ou disponibilidade no modo carreira."}
       </p>
-      <div className="overflow-x-auto rounded-xl border border-border/60">
-        <table className="w-full min-w-[560px] text-sm">
-          <caption className="sr-only">Indicadores reais por liga</caption>
-          <thead className="bg-muted/40 text-left text-xs uppercase tracking-wider text-muted-foreground">
-            <tr>
-              <th scope="col" className="px-3 py-2">
-                Liga
-              </th>
-              <th scope="col" className="px-3 py-2 text-right">
-                Gols/jogo
-              </th>
-              <th scope="col" className="px-3 py-2 text-right">
-                Casa
-              </th>
-              <th scope="col" className="px-3 py-2 text-right">
-                Empate
-              </th>
-              <th scope="col" className="px-3 py-2 text-right">
-                Fora
-              </th>
-              <th scope="col" className="px-3 py-2">
-                Líder
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {leagues.map((l) => (
-              <tr key={l.slug} className="border-t border-border/40">
-                <th scope="row" className="px-3 py-2 text-left font-medium text-foreground">
-                  <Link
-                    to="/tabelas/$slug"
-                    params={{ slug: l.slug }}
-                    className="hover:text-primary hover:underline"
-                  >
-                    {l.name}
-                  </Link>
-                </th>
-                <td className="px-3 py-2 text-right tabular-nums">{l.goalsPerGame.toFixed(2)}</td>
-                <td className="px-3 py-2 text-right tabular-nums">{pct(l.homeWinPct)}</td>
-                <td className="px-3 py-2 text-right tabular-nums">{pct(l.drawPct)}</td>
-                <td className="px-3 py-2 text-right tabular-nums">{pct(l.awayWinPct)}</td>
-                <td className="px-3 py-2">
-                  {l.leader}
-                  <span className="text-muted-foreground"> (+{l.leaderGap})</span>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      <div className="grid gap-4 md:grid-cols-2">
+      <ArticleTable
+        caption="Indicadores reais por liga"
+        head={["Liga", "Gols por jogo", "Vitórias em casa", "Empates", "Vitórias fora", "Líder"]}
+        rows={leagues.map((l) => [
+          <Link
+            key={l.slug}
+            to="/tabelas/$slug"
+            params={{ slug: l.slug }}
+            className="inline-flex min-h-11 items-center text-primary underline-offset-4 hover:underline"
+          >
+            {l.name}
+          </Link>,
+          decimal(l.goalsPerGame),
+          pct(l.homeWinPct),
+          pct(l.drawPct),
+          pct(l.awayWinPct),
+          `${l.leader} (vantagem de pontos: ${l.leaderGap})`,
+        ])}
+      />
+      <div className="article-grid">
         {leagues.map((l) => (
-          <article key={l.slug} className="rounded-xl border border-border/60 surface-card p-4">
-            <h3 className="font-display text-lg text-foreground">
-              {l.name}{" "}
-              <span className="text-sm font-normal text-muted-foreground">
-                · {l.country} {l.season}
-              </span>
-            </h3>
-            <ul className="mt-2 list-disc space-y-1.5 pl-5">
+          <div key={l.slug}>
+            <h3>{l.name}</h3>
+            <p>
+              {l.country}, {l.season}
+            </p>
+            <ul>
               {(mode === "gestao" ? gestaoAdvice(l) : scoutingAdvice(l)).map((t) => (
                 <li key={t}>{t[0]!.toUpperCase() + t.slice(1)}.</li>
               ))}
             </ul>
-          </article>
+          </div>
         ))}
       </div>
     </section>

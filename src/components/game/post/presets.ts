@@ -23,12 +23,16 @@ export type PostPreset = {
   dof: number; // 0 = sem foco seletivo
 };
 
-// Thresholds are scene light before the film curve: a white shirt in full sun
-// reaches about 1.6, so only lamps and wet glints may glow.
-const BASE: Record<PostMoment, PostPreset> = {
+/**
+ * Scene light before the film curve: a white shirt in full sun reaches about
+ * 1.6, so only lamps and wet glints may glow. It belongs to the time of day and
+ * never to the moment, because changing it rebuilds the bloom mid-goal.
+ */
+const BLOOM_THRESHOLD: Record<PostTime, number> = { dia: 2, entardecer: 1.9, noite: 1.6 };
+
+const BASE: Record<PostMoment, Omit<PostPreset, "bloomThreshold">> = {
   match: {
     bloom: 0.16,
-    bloomThreshold: 2,
     saturation: 0.055,
     hue: 0,
     brightness: 0.008,
@@ -40,7 +44,6 @@ const BASE: Record<PostMoment, PostPreset> = {
   },
   replay: {
     bloom: 0.26,
-    bloomThreshold: 1.9,
     saturation: 0.14,
     hue: 0.002,
     brightness: -0.012,
@@ -52,7 +55,6 @@ const BASE: Record<PostMoment, PostPreset> = {
   },
   drama: {
     bloom: 0.34,
-    bloomThreshold: 1.8,
     saturation: 0.18,
     hue: 0.008,
     brightness: -0.018,
@@ -65,21 +67,19 @@ const BASE: Record<PostMoment, PostPreset> = {
 };
 
 /** Correção de cor por horário: manhã fria, entardecer quente, noite contrastada. */
-const TIME_TINT: Record<PostTime, Partial<PostPreset>> = {
+const TIME_TINT: Record<PostTime, Partial<Omit<PostPreset, "bloomThreshold">>> = {
   dia: { saturation: 0.025, brightness: 0.008, contrast: 0.032 },
   entardecer: {
     saturation: 0.095,
     hue: 0.014,
     contrast: 0.048,
     bloom: 0.06,
-    bloomThreshold: 1.9,
   },
   noite: {
     saturation: 0.01,
     brightness: -0.018,
     contrast: 0.096,
     bloom: 0.115,
-    bloomThreshold: 1.6,
   },
 };
 
@@ -95,12 +95,7 @@ export function postPreset(
   const p: PostPreset = {
     ...base,
     bloom: base.bloom + (tint.bloom ?? 0),
-    bloomThreshold:
-      tint.bloomThreshold !== undefined
-        ? moment === "match"
-          ? tint.bloomThreshold
-          : Math.min(base.bloomThreshold, tint.bloomThreshold)
-        : base.bloomThreshold,
+    bloomThreshold: BLOOM_THRESHOLD[time],
     saturation: base.saturation + (tint.saturation ?? 0),
     hue: base.hue + (tint.hue ?? 0),
     brightness: base.brightness + (tint.brightness ?? 0),
@@ -124,4 +119,13 @@ export function postPreset(
   p.aberration *= amount;
   p.dof *= amount;
   return p;
+}
+
+/**
+ * How far from the focused player the lens still holds detail, in metres. It
+ * grows with the square of the distance, as in a real lens: a close-up melts the
+ * stand behind the scorer and a wide shot stays sharp from end to end.
+ */
+export function focusRangeAt(distance: number): number {
+  return Math.max(10, (distance * distance) / 8);
 }

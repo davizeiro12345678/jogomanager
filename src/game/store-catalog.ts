@@ -1,10 +1,10 @@
 /**
- * Catálogo dos pacotes da loja.
+ * Preços e cores dos pacotes, para as páginas que não esperam o banco.
  *
- * É a mesma lista que está na tabela `store_products`; aqui ela existe em
- * código para a vitrine pública (/produtos) funcionar sem login e sem
- * esperar o banco responder. Os `priceId` são exatamente os mesmos usados
- * no checkout da loja.
+ * Quem decide o que cada pacote entrega é a tabela `store_products`, e os
+ * números de lá são outros. Uma tela que diz ao comprador o que vem no pacote
+ * lê `useStoreCatalog`, nunca `coins` ou `contents` daqui. Os `priceId` são os
+ * mesmos usados no checkout da loja.
  */
 
 export type PackKind =
@@ -85,8 +85,7 @@ export const STORE_PACKS: StorePack[] = [
     priceId: "coins_large",
     name: "Cofre de moedas",
     tagline: "Para quem joga várias temporadas",
-    description:
-      "4.800 moedas, 10 relatórios, 5 impulsos de treino e o tema dourado exclusivo. O melhor custo por real.",
+    description: "4.800 moedas, 10 relatórios e 5 impulsos de treino. O melhor custo por real.",
     priceCents: 5990,
     currency: "brl",
     coins: 4800,
@@ -94,41 +93,10 @@ export const STORE_PACKS: StorePack[] = [
     contents: [
       "4.800 moedas creditadas na hora",
       "+10 relatórios e +5 impulsos de treino",
-      "Tema dourado exclusivo",
       "Melhor custo por real da loja",
     ],
     accent: "#ffe9a8",
     accent2: "#6a3d05",
-  },
-  {
-    key: "celebration_pack",
-    priceId: "celebration_pack",
-    name: "Pacote de comemorações",
-    tagline: "Comemore o gol do seu jeito",
-    description:
-      "Novas comemorações dos jogadores no 3D, com câmeras próprias para o replay do gol.",
-    priceCents: 990,
-    currency: "brl",
-    coins: 150,
-    kind: "cosmetic",
-    contents: ["8 comemorações novas em 3D", "Câmera exclusiva no replay", "+150 moedas de bônus"],
-    accent: "#fb7185",
-    accent2: "#651224",
-  },
-  {
-    key: "stadium_pack",
-    priceId: "stadium_pack",
-    name: "Pacote de estádio",
-    tagline: "A casa do seu clube mais bonita",
-    description:
-      "Cortes de gramado, bandeirões e mosaicos da torcida para deixar o estádio com a cara do seu clube.",
-    priceCents: 1290,
-    currency: "brl",
-    coins: 150,
-    kind: "cosmetic",
-    contents: ["6 cortes de gramado", "Bandeirões e mosaicos da torcida", "+150 moedas de bônus"],
-    accent: "#34d399",
-    accent2: "#064e3b",
   },
   {
     key: "scout_pack",
@@ -170,24 +138,6 @@ export const STORE_PACKS: StorePack[] = [
     accent2: "#14532d",
   },
   {
-    key: "theme_pack",
-    priceId: "theme_pack",
-    name: "Pacote de temas",
-    tagline: "O jogo com a cara do seu clube",
-    description: "Temas dourado, carbono e neon, corte de gramado exclusivo e 300 moedas de bônus.",
-    priceCents: 1990,
-    currency: "brl",
-    coins: 300,
-    kind: "cosmetic",
-    contents: [
-      "Temas dourado, carbono e neon",
-      "Corte de gramado exclusivo",
-      "+300 moedas de bônus",
-    ],
-    accent: "#c084fc",
-    accent2: "#3b1170",
-  },
-  {
     key: "starter_bundle",
     priceId: "starter_bundle",
     name: "Pacote de estreia",
@@ -207,20 +157,6 @@ export const STORE_PACKS: StorePack[] = [
     ],
     accent: "#a3e635",
     accent2: "#365314",
-  },
-  {
-    key: "club_kit_pack",
-    priceId: "club_kit_pack",
-    name: "Kit do clube",
-    tagline: "A festa com a cara do seu clube",
-    description: "Comemorações extras, mosaicos da torcida e tema dourado, mais 200 moedas.",
-    priceCents: 1290,
-    currency: "brl",
-    coins: 200,
-    kind: "cosmetic",
-    contents: ["Comemorações extras", "Mosaicos da torcida", "Tema dourado", "+200 moedas"],
-    accent: "#facc15",
-    accent2: "#713f12",
   },
   {
     key: "tactical_pack",
@@ -261,8 +197,7 @@ export const STORE_PACKS: StorePack[] = [
     priceId: "season_pass_monthly",
     name: "Passe de temporada",
     tagline: "Tudo aberto, mês a mês",
-    description:
-      "Assinatura mensal com moedas semanais, relatórios ilimitados de olheiros e todos os cosméticos liberados.",
+    description: "Assinatura mensal com moedas semanais e relatórios ilimitados de olheiros.",
     priceCents: 2490,
     currency: "brl",
     coins: 0,
@@ -278,7 +213,7 @@ export const STORE_PACKS: StorePack[] = [
     name: "Passe de temporada anual",
     tagline: "12 meses pelo preço de 10",
     description:
-      "O passe de temporada por um ano inteiro com 2 meses grátis: moedas semanais, relatórios ilimitados e todos os cosméticos.",
+      "O passe de temporada por um ano inteiro com 2 meses grátis: moedas semanais e relatórios ilimitados.",
     priceCents: 24900,
     currency: "brl",
     coins: 0,
@@ -294,8 +229,8 @@ export const PACK_BY_KEY: Record<string, StorePack> = Object.fromEntries(
   STORE_PACKS.map((p) => [p.key, p]),
 );
 
-export function formatPrice(cents: number, currency = "brl"): string {
-  return new Intl.NumberFormat("pt-BR", {
+export function formatPrice(cents: number, currency = "brl", locale = "pt-BR"): string {
+  return new Intl.NumberFormat(locale, {
     style: "currency",
     currency: currency.toUpperCase(),
   }).format(cents / 100);

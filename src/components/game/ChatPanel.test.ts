@@ -14,26 +14,28 @@ vi.mock("./screen-kit", () => ({
   SkeletonRows: () => null,
 }));
 
+import { chatPanelMessages } from "@/i18n/chat-panel-messages";
+import type { Lang } from "@/i18n/locale-catalog";
 import { ChatPanel } from "./ChatPanel";
 
-const feedbackContracts = ChatPanel as typeof ChatPanel & {
-  chatConnectionMessage: (status: "connecting" | "connected" | "disconnected") => string;
+const { chatSendFailureMessage } = ChatPanel as typeof ChatPanel & {
   chatSendFailureMessage: (
     result: {
       ok: false;
       reason: "blocked" | "muted" | "rate_limited" | "invalid_length" | "error";
       message?: string;
+      until?: string | null;
     } | null,
+    lang: Lang,
   ) => string;
 };
 
 describe("ChatPanel feedback contracts", () => {
   it("describes connection lifecycle without claiming durable delivery", () => {
-    expect(feedbackContracts.chatConnectionMessage("connecting")).toBe("Conectando ao chat…");
-    expect(feedbackContracts.chatConnectionMessage("disconnected")).toBe(
-      "A conexão do chat caiu. Tente reconectar.",
-    );
-    expect(feedbackContracts.chatConnectionMessage("connected")).toBe("Chat conectado.");
+    const words = chatPanelMessages("pt-BR");
+    expect(words.connecting).toBe("Conectando ao chat…");
+    expect(words.disconnected).toBe("A conexão do chat caiu. Tente reconectar.");
+    expect(words.connected).toBe("Chat conectado.");
   });
 
   it.each([
@@ -50,6 +52,20 @@ describe("ChatPanel feedback contracts", () => {
     ],
     [{ ok: false, reason: "error" }, "Não foi possível enviar a mensagem."],
   ] as const)("maps send result %j to safe feedback", (result, expected) => {
-    expect(feedbackContracts.chatSendFailureMessage(result)).toBe(expected);
+    expect(chatSendFailureMessage(result, "pt-BR")).toBe(expected);
+  });
+
+  it("answers in the reader's language when the server writes in Portuguese", () => {
+    const muted = { ok: false, reason: "muted", message: "Você está silenciado no chat." } as const;
+    expect(chatSendFailureMessage(muted, "en")).toBe("You are muted in the chat for a while.");
+    expect(chatSendFailureMessage(muted, "es")).toBe("Estás silenciado en el chat por un tiempo.");
+  });
+
+  it("does not call a block without end a mute for a while", () => {
+    const banned = { ok: false, reason: "muted", until: null } as const;
+    for (const lang of ["pt-BR", "en", "es"] as const)
+      expect(chatSendFailureMessage(banned, lang)).toBe(chatPanelMessages(lang).banned);
+    const later = { ...banned, until: "2026-12-25T00:00:00.000Z" };
+    expect(chatSendFailureMessage(later, "en")).toBe("You are muted in the chat for a while.");
   });
 });

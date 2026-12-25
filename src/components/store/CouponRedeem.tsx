@@ -1,63 +1,66 @@
-import { useState, type FormEvent } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { Ticket } from "lucide-react";
+import { type FormEvent, useState } from "react";
 import { toast } from "sonner";
 
-import { redeemCoupon } from "@/lib/coupons.functions";
 import { Button } from "@/components/ui/button";
+import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { fillMessage } from "@/i18n/feature-messages";
+import { paymentAnswer, paymentMessages } from "@/i18n/payment-messages";
+import { useT } from "@/i18n/provider";
+import { walletMessages } from "@/i18n/wallet-messages";
+import { redeemCoupon } from "@/lib/coupons.functions";
 
-/** Campo de cupom: o servidor valida e credita, uma vez por conta. */
+/** The server checks the coupon and credits it, once per account. */
 export function CouponRedeem({ onRedeemed }: { onRedeemed: () => void }) {
+  const { lang } = useT();
+  const words = walletMessages(lang);
   const redeem = useServerFn(redeemCoupon);
   const [code, setCode] = useState("");
-  const [isBusy, setIsBusy] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const ready = code.trim().length >= 3;
 
-  async function handleSubmit(e: FormEvent) {
-    e.preventDefault();
-    if (isBusy || code.trim().length < 3) return;
-    setIsBusy(true);
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    if (busy || !ready) return;
+    setBusy(true);
     try {
-      const r = await redeem({ data: { code } });
-      if (!r.ok) {
-        toast.error(r.message);
+      const result = await redeem({ data: { code } });
+      if (!result.ok) {
+        toast.error(paymentAnswer(result.message, paymentMessages(lang)));
         return;
       }
-      const parts = [
-        r.coins && `${r.coins} moedas`,
-        r.scoutReports && `${r.scoutReports} relatórios`,
-        r.trainingBoosts && `${r.trainingBoosts} treinos`,
-      ].filter(Boolean);
-      toast.success(`${r.description}: ${parts.join(", ")}`);
+      const gains = [
+        [words.gotCoins, result.coins],
+        [words.gotReports, result.scoutReports],
+        [words.gotBoosts, result.trainingBoosts],
+      ] as const;
+      const list = gains
+        .filter(([, n]) => n)
+        .map(([text, n]) => fillMessage(text, { n }))
+        .join(", ");
+      toast.success(fillMessage(words.got, { list }));
       setCode("");
       onRedeemed();
     } catch {
-      toast.error("Não foi possível resgatar agora. Tente de novo.");
+      toast.error(words.failed);
     } finally {
-      setIsBusy(false);
+      setBusy(false);
     }
   }
 
   return (
-    <form
-      onSubmit={handleSubmit}
-      className="mb-4 flex flex-wrap items-center gap-2 rounded-2xl border border-border/60 surface-card p-4"
-    >
-      <Ticket className="text-primary" size={18} aria-hidden />
-      <label htmlFor="coupon-code" className="font-display text-sm uppercase tracking-wide">
-        Cupom
-      </label>
-      <Input
-        id="coupon-code"
-        value={code}
-        onChange={(e) => setCode(e.target.value.toUpperCase())}
-        placeholder="Ex.: BEMVINDO"
-        maxLength={24}
-        autoComplete="off"
-        className="h-9 min-w-0 flex-1 uppercase"
-      />
-      <Button type="submit" size="sm" disabled={isBusy || code.trim().length < 3}>
-        {isBusy ? "Resgatando…" : "Resgatar"}
+    <form onSubmit={submit} className="store-row">
+      <Field label={words.coupon} className="store-grow">
+        <Input
+          value={code}
+          onChange={(event) => setCode(event.target.value.toUpperCase())}
+          maxLength={24}
+          autoComplete="off"
+        />
+      </Field>
+      <Button type="submit" variant="outline" loading={busy} disabled={!ready}>
+        {words.redeem}
       </Button>
     </form>
   );

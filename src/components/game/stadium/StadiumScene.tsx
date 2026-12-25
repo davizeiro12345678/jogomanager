@@ -12,6 +12,7 @@ import { StadiumProps } from "./Props";
 import { StadiumEnvironment } from "./StadiumEnvironment";
 import { Ball } from "./StadiumBall";
 import { stadiumMaterials } from "@/game/stadium-family";
+import { sunwardEdge } from "@/game/stadium-structure";
 import { venueProfile } from "@/game/venue-profile";
 import { Stands } from "./StadiumStructure";
 import { Pitch } from "./StadiumTurf";
@@ -87,6 +88,12 @@ export function StadiumScene({
     ),
     venue.family === "municipal" ? 6 : venue.family === "traditional" ? 9 : 16,
   );
+  const covered = venue.roof === "total";
+  const modelled = backend === "webgl2" && budget.geometry.modelledSeats;
+  const sunEdge = useMemo(
+    () => sunwardEdge(rings, covered, modelled, quality === "alta"),
+    [rings, covered, modelled, quality],
+  );
   const fixtureKey = stadiumFixtureKey(sim.home.clubId, sim.away.clubId);
   const pressure = useQualityPressure();
   const gl = useThree((state) => state.gl);
@@ -124,6 +131,7 @@ export function StadiumScene({
   const [replay, setReplay] = useState(false);
   const [moment, setMoment] = useState<"match" | "replay" | "drama">("match");
   const momentRef = useRef<"match" | "replay" | "drama">("match");
+  const [lensFocus] = useState(() => new THREE.Vector3());
 
   // Before every child: the camera rig reads this frame's ball, goal pulse and
   // restart, so a kickoff cuts instead of sweeping across the pitch.
@@ -146,6 +154,10 @@ export function StadiumScene({
     if (goalPulse.current > 0) {
       goalPulse.current = Math.max(0, goalPulse.current - dt * 0.22);
       if (goalPulse.current <= 0.01) goalFocus.current = null;
+      // The celebration and its camera stay on the captured point; the scorer
+      // in the simulation may already be running back.
+      const subject = goalFocus.current ?? sim.ball;
+      lensFocus.set(subject.x, 1, subject.z);
     }
     const r = goalPulse.current > 0.55;
 
@@ -291,7 +303,7 @@ export function StadiumScene({
         wet={look.wet}
         mow={look.mow}
         lightVector={lighting.keyPosition}
-        standRings={rings}
+        sunEdge={sunEdge}
         shadeStrength={lighting.standShade}
         night={time === "noite"}
         floodlightGlow={time === "noite" ? 1 : time === "entardecer" ? 0.35 : 0}
@@ -348,6 +360,8 @@ export function StadiumScene({
         goalPulse={goalPulse}
         night={time !== "dia"}
         time={time}
+        weather={look.weather}
+        wet={look.wet}
         supporters={supporters}
         webgl2={backend === "webgl2"}
       />
@@ -360,9 +374,15 @@ export function StadiumScene({
         awayColor={sim.away.primary}
         sim={sim}
         night={time === "noite"}
-        modelled={backend === "webgl2" && budget.geometry.modelledSeats}
+        modelled={modelled}
       />
-      <Scoreboard sim={sim} replay={replay} goalPulse={goalPulse} rings={rings} />
+      <Scoreboard
+        sim={sim}
+        replay={replay}
+        goalPulse={goalPulse}
+        rings={rings}
+        night={time === "noite"}
+      />
       <SidelineLife goalPulse={goalPulse} fixtureKey={fixtureKey} />
       <CrowdReaction
         sim={sim}
@@ -398,6 +418,9 @@ export function StadiumScene({
           replay={replay}
           budget={budget}
           lightPosition={lighting.keyPosition}
+          time={time}
+          weather={look.weather}
+          sunEdge={sunEdge}
           webgl2={backend === "webgl2"}
         />
       </MatchSurfaceProvider>
@@ -430,8 +453,9 @@ export function StadiumScene({
         time={time}
         intensity={postIntensity}
         cinematic={cameraOption(mode).cinematicTreatment}
-        liveDirector={mode === "director" && moment === "match"}
-        performance120={performance120}
+        // Never by moment: a new sample count rebuilds the occlusion on the goal.
+        liveDirector={mode === "director"}
+        focusTarget={lensFocus}
       />
     </>
   );

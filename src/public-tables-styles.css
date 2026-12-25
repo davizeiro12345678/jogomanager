@@ -3,7 +3,7 @@
 @import "./design-system.css";
 @source "./components/PublicLinks.tsx";
 @source "./components/StickyPlayCta.tsx";
-@source "./components/LeagueDataInsights.tsx";
+@source "./components/ui/content-state.tsx";
 @source "./components/LeagueExtras.tsx";
 @source "./pages/tabelas.index.tsx";
 @source "./pages/tabelas.$slug.tsx";

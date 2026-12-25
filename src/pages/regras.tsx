@@ -4,7 +4,6 @@ import { REGRAS_PATH as PATH } from "@/lib/public-route-paths";
 export function RulesPage() {
   return (
     <ArticleShell
-      kicker="Regras"
       title="Regras do futebol: conceitos básicos e o que a simulação mostra"
       intro="Este guia resume situações comuns de uma partida e separa o que aparece no JogoManager da aplicação completa das Leis do Jogo. A simulação simplifica decisões de arbitragem; para uma regra oficial ou atualizada, consulte a IFAB."
       path={PATH}
@@ -108,7 +107,6 @@ export function RulesPage() {
             href="https://www.theifab.com/laws-of-the-game-documents/"
             target="_blank"
             rel="noreferrer"
-            className="text-primary underline"
           >
             Leis do Jogo da IFAB
           </a>

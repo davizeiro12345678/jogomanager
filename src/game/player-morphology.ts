@@ -1,4 +1,4 @@
-import { makeLookRng } from "./player-model";
+import { makeLookRng, shade } from "./player-model";
 
 export interface FaceMorphology {
   jaw: number;
@@ -36,7 +36,9 @@ export function skinAlbedo(color: string): string {
   // pull the pigment a little towards its own luminance before they act.
   const luminance = rgb[0]! * 0.3 + rgb[1]! * 0.59 + rgb[2]! * 0.11;
   const muted = rgb.map((channel) => channel + (luminance - channel) * 0.16);
-  const corrected = [muted[0]! * 0.97, muted[1]! * 0.955, muted[2]! * 0.93 + 16];
+  // The touch of blue cools a fair skin; the same amount turned a dark one violet.
+  const cool = 16 * Math.min(1, luminance / 170) ** 2;
+  const corrected = [muted[0]! * 0.97, muted[1]! * 0.955, muted[2]! * 0.93 + cool];
   return (
     "#" +
     corrected
@@ -67,6 +69,9 @@ export function clothAlbedo(color: string): string {
     )
     .join("")}`;
 }
+
+/** A neon upper is bright, not a lamp: at full pigment it lost all its shape. */
+export const bootAlbedo = (color: string): string => shade(color, -0.24);
 
 /** What covers an arm below the short sleeve: a long sleeve, a thermal layer or
  * nothing. The distant athlete painted only long forearms and forgot the

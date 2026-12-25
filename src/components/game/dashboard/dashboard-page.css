@@ -1,0 +1,266 @@
+/*
+ * The club file: a career record, not a wall of widgets. One dark cover asks
+ * the only urgent question; below it, ruled lines instead of boxes in boxes.
+ * The club's colour runs down the edge of the cover and its checklist, so both
+ * read as one object. Every measure comes from the scale in design-system.css.
+ */
+.career-content .file-top {
+  margin-block-end: var(--space-8);
+  border-radius: var(--radius-xl);
+  background: var(--card);
+}
+.career-content .file-top .jm-cover {
+  margin: 0;
+  border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+  box-shadow: none;
+}
+.career-content .file-top .jm-cover:last-child {
+  border-radius: var(--radius-xl);
+}
+.file-cover {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-2);
+  max-width: 40rem;
+  text-shadow: 0 2px 6px rgb(0 0 0 / 0.55);
+}
+.career-content .file-cover :is(h1, p) {
+  color: #fff;
+}
+.career-content .file-cover h1 {
+  font-size: var(--text-display);
+  letter-spacing: -0.03em;
+  line-height: 0.98;
+}
+.career-content .file-cover p {
+  font-size: var(--text-base);
+  line-height: 1.5;
+}
+.career-content .file-cover .file-cover-date {
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+.career-content .file-cover .file-cover-story {
+  font-weight: 600;
+}
+.file-cover-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-6);
+  margin-block-start: var(--space-3);
+  text-shadow: none;
+}
+.file-cover-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: #fff;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+/* Checklist under the cover */
+.file-ready {
+  display: grid;
+  border: 1px solid var(--border);
+  border-block-start: 0;
+  border-inline-start: 5px solid var(--team-tone);
+  border-radius: 0 0 var(--radius-xl) var(--radius-xl);
+}
+.file-ready-verdict {
+  display: grid;
+  align-content: center;
+  gap: var(--space-1);
+  padding: var(--space-4);
+}
+.career-content .file-ready-verdict h2 {
+  font-size: var(--text-lg);
+}
+.career-content .file-ready-verdict p {
+  font-size: var(--text-base);
+  line-height: 1.5;
+}
+.file-ready-verdict[data-ready="false"] p {
+  color: var(--color-warning);
+}
+.file-ready-steps {
+  display: grid;
+}
+.file-ready-steps a {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 64px;
+  padding: var(--space-3) var(--space-4);
+  border-block-start: 1px solid var(--border);
+}
+.file-ready-steps a:hover {
+  background: var(--muted);
+}
+.file-ready-steps a:active {
+  background: var(--secondary);
+}
+.file-ready-steps a > span {
+  flex: 1;
+  min-width: 0;
+}
+.file-ready-steps :is(strong, small) {
+  display: block;
+  font-size: var(--text-sm);
+  line-height: 1.5;
+}
+.file-ready-steps strong {
+  font-weight: 600;
+}
+.file-ready-steps small {
+  color: var(--muted-foreground);
+}
+.file-ready-steps svg {
+  flex-shrink: 0;
+  color: var(--muted-foreground);
+}
+.file-ready-steps [data-state="done"] > svg:first-child {
+  color: var(--color-success);
+}
+.file-ready-steps [data-state="warn"] > svg:first-child {
+  color: var(--color-warning);
+}
+
+/* Next goals: three lines of the same record, not three boxes in a box */
+.file-goals {
+  margin-block-end: var(--space-8);
+}
+.career-content .file-goals h2 {
+  font-size: var(--text-lg);
+}
+.file-goals ol {
+  display: grid;
+  gap: 0 var(--space-6);
+  margin-block-start: var(--space-3);
+}
+.file-goals li {
+  display: grid;
+  align-content: start;
+  gap: var(--space-2);
+  padding-block: var(--space-4) var(--space-2);
+  border-block-start: 1px solid var(--border);
+}
+.career-content .file-goals li p {
+  font-size: var(--text-sm);
+  line-height: 1.5;
+}
+.career-content .file-goals .file-goal-title {
+  font-size: var(--text-base);
+  font-weight: 600;
+}
+.career-content .file-return {
+  display: flex;
+  gap: var(--space-2);
+  margin-block-start: var(--space-3);
+  font-size: var(--text-sm);
+  line-height: 1.5;
+}
+
+/* Files under the season */
+.file-cards {
+  display: grid;
+  align-items: start;
+  gap: var(--space-4);
+}
+.career-content .file-cards .game-section {
+  border-radius: var(--radius-xl);
+  box-shadow: none;
+}
+.career-content .file-cards .screen-section-title {
+  font-size: var(--text-lg);
+  letter-spacing: 0;
+}
+.career-content .file-cards .section-card-head {
+  margin-block-end: var(--space-2);
+}
+.career-content .file-cards .file-card-note {
+  color: var(--muted-foreground);
+  font-family: var(--font-sans);
+  font-size: var(--text-sm);
+  font-weight: 400;
+}
+.file-counts {
+  display: grid;
+  grid-template-columns: repeat(3, auto);
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.career-content .file-counts :is(dt, dd) {
+  font-size: var(--text-sm);
+  line-height: 1.5;
+}
+.file-counts dt {
+  color: var(--muted-foreground);
+  overflow-wrap: normal;
+}
+.career-content .file-counts dd {
+  font-family: var(--font-mono);
+  font-size: var(--text-xl);
+  font-weight: 700;
+}
+.file-news li + li {
+  margin-block-start: var(--space-3);
+  padding-block-start: var(--space-3);
+  border-block-start: 1px solid var(--border);
+}
+.career-content .file-news h3 {
+  font-family: var(--font-sans);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  line-height: 1.5;
+}
+.career-content .file-news p {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--muted-foreground);
+  font-size: var(--text-sm);
+  line-height: 1.5;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+@container career-content (min-width: 40rem) {
+  .file-goals ol {
+    grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  }
+  .file-ready-steps {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .file-ready-steps li:nth-child(odd) {
+    border-inline-end: 1px solid var(--border);
+  }
+  .file-ready-verdict {
+    padding: var(--space-6);
+  }
+  .file-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .file-cards > :last-child {
+    grid-column: 1 / -1;
+  }
+}
+@container career-content (min-width: 64rem) {
+  .file-ready {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  }
+  .file-ready-verdict {
+    border-inline-end: 1px solid var(--border);
+  }
+  .file-ready-steps li:nth-child(-n + 2) a {
+    border-block-start: 0;
+  }
+  .file-cards {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .file-cards > :last-child {
+    grid-column: auto;
+  }
+}

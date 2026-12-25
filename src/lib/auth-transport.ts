@@ -1,5 +1,5 @@
 import type { SocialProvider } from "@/integrations/supabase/social-auth";
-import { authErrorMessage, type AuthMode } from "./auth-policy";
+import { authErrorKey, type AuthErrorKey, type AuthMode } from "./auth-policy";
 
 /** OAuth identity is always owned by the configured Supabase project. */
 export function oauthTransport(_mode: unknown, provider: SocialProvider) {
@@ -7,7 +7,7 @@ export function oauthTransport(_mode: unknown, provider: SocialProvider) {
 }
 
 /** Explain unavailable direct providers without disclosing raw upstream errors. */
-export function socialAuthErrorMessage(error: unknown, mode: AuthMode): string {
+export function socialAuthErrorKey(error: unknown, mode: AuthMode): AuthErrorKey {
   const code = error && typeof error === "object" && "code" in error ? error.code : undefined;
   const message =
     error && typeof error === "object" && "message" in error && typeof error.message === "string"
@@ -19,7 +19,7 @@ export function socialAuthErrorMessage(error: unknown, mode: AuthMode): string {
     (code === "validation_failed" &&
       /unsupported provider|provider.*(?:not enabled|disabled)/i.test(message))
   ) {
-    return "Este provedor não está configurado para entrada direta. Use e-mail ou outro método disponível.";
+    return "err_provider_disabled";
   }
-  return authErrorMessage(error, mode);
+  return authErrorKey(error, mode);
 }

@@ -132,7 +132,9 @@ describe("joint volume correction", () => {
     }
     skin.skeleton.computeBoneTexture();
     expect(skin.skeleton.boneTexture!.image.width).toBe(16);
-    expect(skin.skeleton.boneTexture!.image.height).toBe(16);
+    // Sixteen rows of bones, and two of the capsules that shade the body.
+    expect(skin.bones).toHaveLength(64);
+    expect(skin.skeleton.boneTexture!.image.height).toBe(18);
     skin.dispose();
   });
 

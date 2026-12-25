@@ -84,6 +84,7 @@ function pitchUniforms(options: PitchSurfaceOptions, wet: number) {
         : new THREE.Vector4(),
     },
     pitchShadeStrength: { value: broadcast?.shade.strength ?? 0 },
+    pitchShadeTurn: { value: broadcast?.shade.turn ?? 0 },
     turfTint: { value: options.tint.clone() },
     turfMow: { value: layout.mow },
     turfRings: { value: layout.rings },

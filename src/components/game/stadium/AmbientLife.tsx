@@ -78,7 +78,8 @@ export const AmbientLife = memo(function AmbientLife({ time }: { time: TimeOfDay
     moth.setAttribute("position", new THREE.BufferAttribute(mothPositions, 3));
     moth.setAttribute("ambientSeed", new THREE.BufferAttribute(mothSeeds, 4));
     const birdMaterial = new THREE.MeshBasicMaterial({ color: "#cfd7df", side: THREE.DoubleSide });
-    const paperMaterial = new THREE.MeshBasicMaterial({ color: "#e8e4d8", side: THREE.DoubleSide });
+    // Unlit: a grey that passes for white paper in the shade of the roof too.
+    const paperMaterial = new THREE.MeshBasicMaterial({ color: "#8f8b82", side: THREE.DoubleSide });
     const mothMaterial = new THREE.PointsMaterial({
       ...POINT_CAP,
       color: "#ffe9b8",

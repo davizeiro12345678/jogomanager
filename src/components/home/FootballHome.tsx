@@ -1,19 +1,7 @@
 import { Await, getRouteApi, Link } from "@tanstack/react-router";
 import { HomeLeaguePulse } from "@/components/home/HomeLeaguePulse";
 import { Suspense, lazy, useEffect, useRef, useState } from "react";
-import {
-  ArrowDown,
-  ArrowRight,
-  Check,
-  ChevronRight,
-  Gamepad2,
-  Menu,
-  Play,
-  Shield,
-  Trophy,
-  Users,
-  X,
-} from "lucide-react";
+import { ArrowRight, ChevronRight, Menu, Play, X } from "lucide-react";
 import { SiteFooter } from "@/components/SiteFooter";
 import { DiscordLink } from "@/components/DiscordLink";
 import heroMobileAvif from "@/assets/hero-stadium.jpg?format=avif&w=390;450&aspect=1:2&fit=cover&position=centre&quality=44&as=srcset";
@@ -25,32 +13,82 @@ import brandLogoSources from "@/assets/brand/jogomanager-logo-header.webp?format
 
 // Defer lengthy editorial sections without creating an extra chunk for the tiny league pulse.
 const HomeDetails = lazy(() => import("./HomeDetails").then((m) => ({ default: m.HomeDetails })));
-const SYSTEMS = [
+/** The first mode is the page's proposal; the others are ways to try it. */
+const MODES = [
   {
-    id: "tactics",
-    label: "Tática",
-    title: "O plano é seu. O campo responde.",
-    text: "Ajuste as linhas, encontre espaço e mude a pressão durante o jogo. Uma substituição pode mudar a sua tarde.",
-    detail: "Formação · mentalidade · pressão · substituições",
-    to: "/melhores-formacoes",
+    title: "Carreira de técnico",
+    text: "Crie seu treinador, escolha um clube e conduza a temporada inteira: escalação, treinos, contratações, metas da diretoria e orçamento. O resultado de uma rodada muda o elenco que você terá na seguinte.",
+    to: "/new",
+    cta: "Assumir um clube",
   },
   {
-    id: "squad",
-    label: "Elenco",
-    title: "Um time vai além de onze nomes.",
-    text: "Observe a condição dos atletas, desenvolva os jovens e negocie reforços que fazem sentido para o seu clube.",
-    detail: "Scouting · treino · contratos · vestiário",
-    to: "/planejamento-de-elenco",
+    title: "Partida rápida em 3D",
+    text: "Escolha dois clubes e assista ao confronto no estádio 3D, com narração, câmeras de transmissão e estatísticas ao vivo.",
+    to: "/partida-rapida",
+    cta: "Jogar uma partida",
   },
   {
-    id: "career",
-    label: "Carreira",
-    title: "Toda temporada deixa uma história.",
-    text: "Encare a diretoria, responda à imprensa e conquiste a confiança da torcida. Suas escolhas acompanham o treinador.",
-    detail: "Entrevistas · relações · calendário · finanças",
-    to: "/guias",
+    title: "Carreira de jogador",
+    text: "Comece como um atleta jovem, defina posição e estilo e evolua com minutos em campo, treinos e propostas de outros clubes.",
+    to: "/jogador",
+    cta: "Criar meu atleta",
+  },
+  {
+    title: "Desafio 1x1 com amigos",
+    text: "Crie uma sala, envie o código para um amigo e disputem a mesma partida. O resultado é calculado pelo servidor.",
+    to: "/multiplayer",
+    cta: "Abrir multiplayer",
   },
 ] as const;
+const DECISIONS = [
+  {
+    title: "Prepare o elenco",
+    text: "Confira condição física, suspensões e banco antes de escalar. Distribua os minutos para chegar inteiro à próxima rodada.",
+    to: "/guias",
+    cta: "Preparar minha primeira temporada",
+  },
+  {
+    title: "Dê uma identidade ao time",
+    text: "Escolha formação, mentalidade e pressão. Observe o adversário e ajuste o plano durante a partida.",
+    to: "/melhores-formacoes",
+    cta: "Entender as táticas",
+  },
+  {
+    title: "Contrate com um plano",
+    text: "Leia os relatórios dos olheiros e compare posição, potencial, taxa, luvas e salário semanal antes de negociar.",
+    to: "/planejamento-de-elenco",
+    cta: "Planejar scouting e contratações",
+  },
+  {
+    title: "Construa uma carreira",
+    text: "Acompanhe orçamento, metas da diretoria e resultados da temporada. Exporte uma cópia da carreira antes de grandes alterações.",
+    to: "/dicas-de-gestao",
+    cta: "Organizar as finanças",
+  },
+] as const;
+const STEPS = [
+  [
+    "Escolha o desafio",
+    "Assuma um favorito ao título ou um clube pequeno que precisa subir de divisão.",
+  ],
+  [
+    "Monte o elenco",
+    "Compare condição física, posição e potencial; use olheiros antes de gastar o orçamento.",
+  ],
+  [
+    "Defina a tática",
+    "Formação, mentalidade, pressão e substituições. Mude uma coisa por vez e observe o efeito.",
+  ],
+  [
+    "Assista e ajuste",
+    "A partida roda em 3D. No intervalo, corrija o plano a partir do que aconteceu em campo.",
+  ],
+] as const;
+const TITLES = {
+  modes: "Quatro jeitos de jogar futebol como técnico",
+  steps: "Sua primeira temporada em quatro passos",
+  playerGuide: "Como funciona a carreira de jogador",
+} as const;
 const TacticalPreview = lazy(() =>
   import("./TacticalPreview").then(({ TacticalPreview }) => ({ default: TacticalPreview })),
 );
@@ -170,40 +208,41 @@ function HomeNav({ hasCareer }: { hasCareer: boolean }) {
   );
 }
 
-/** A tab change must not reconcile the hero, navigation or editorial sections. */
+/** Opening a decision must not reconcile the hero, navigation or editorial sections. */
 function HomeSystems() {
   const [system, setSystem] = useState(0);
-  const active = SYSTEMS[system]!;
   return (
     <section className="home-manager-section home-section" aria-labelledby="home-manager-title">
       <div className="home-manager-copy">
-        <p className="home-kicker">PENSE COMO TREINADOR</p>
         <h2 id="home-manager-title">
           O futebol começa
           <br />
           antes da bola rolar.
         </h2>
-        <div className="home-system-buttons" role="group" aria-label="Explorar gestão">
-          {SYSTEMS.map((item, i) => (
-            <button
-              key={item.id}
-              type="button"
-              aria-pressed={system === i}
-              onClick={() => setSystem(i)}
-            >
-              {item.label}
-            </button>
+        <ul className="home-decisions">
+          {DECISIONS.map((item, i) => (
+            <li key={item.title}>
+              <h3>
+                <button
+                  type="button"
+                  aria-expanded={system === i}
+                  aria-controls={`home-decision-${i}`}
+                  onClick={() => setSystem(i)}
+                >
+                  {item.title}
+                  <ChevronRight size={20} aria-hidden="true" />
+                </button>
+              </h3>
+              <div id={`home-decision-${i}`} hidden={system !== i}>
+                <p>{item.text}</p>
+                <Link to={item.to} className="home-link">
+                  {item.cta}
+                  <ArrowRight size={16} aria-hidden="true" />
+                </Link>
+              </div>
+            </li>
           ))}
-        </div>
-        <div className="home-system-detail" aria-live="polite">
-          <h3>{active.title}</h3>
-          <p>{active.text}</p>
-          <small>{active.detail}</small>
-          <Link to={active.to}>
-            Conhecer as decisões
-            <ArrowRight size={16} />
-          </Link>
-        </div>
+        </ul>
       </div>
       <DeferredTacticalPreview />
     </section>
@@ -274,253 +313,174 @@ export function FootballHome() {
     };
   }, []);
   return (
-    <main className="football-home">
+    <div className="football-home">
       <HomeNav hasCareer={Boolean(resume)} />
-      <section id="home-content" className="home-hero" aria-labelledby="home-title" tabIndex={-1}>
-        <picture>
-          <source
-            media="(max-width: 640px)"
-            type="image/avif"
-            srcSet={heroMobileAvif}
-            sizes="100vw"
-          />
-          <source type="image/avif" srcSet={heroAvif} sizes="100vw" />
-          <source type="image/webp" srcSet={heroWebp} sizes="100vw" />
-          <img
-            className="home-hero-image"
-            src={heroFallback}
-            alt=""
-            width={1600}
-            height={912}
-            fetchPriority="high"
-            // AVIF decode should not synchronously monopolize the mobile main thread.
-            decoding="async"
-          />
-        </picture>
-        <div className="home-hero-shade" aria-hidden="true" />
-        <div className="home-hero-content">
-          <h1 id="home-title">
-            <span className="sr-only">Pro Football Manager 3D: jogo de gestão de futebol. </span>
-            SEU CLUBE.
-            <br />
-            <em>SUA HISTÓRIA.</em>
-          </h1>
-          <p className="home-hero-copy">
-            Do primeiro treino ao último apito, você está no comando. Monte o time, viva a temporada
-            e veja suas decisões ganharem vida em 3D.
-          </p>
-          <div className="home-hero-actions">
-            <Link to={resume ? "/dashboard" : "/new"} className="home-button">
-              {resume ? "Continuar minha carreira" : "Criar minha carreira"}
-              <ArrowRight size={19} />
-            </Link>
-            <Link to="/partida-rapida" className="home-button home-button-secondary">
-              <Play size={16} />
-              Experimentar uma partida
-            </Link>
-          </div>
-          <p className="home-hero-note">
-            <Check size={14} />
-            Grátis para começar<span>·</span>Direto no navegador<span>·</span>Sem cadastro inicial
-          </p>
-          <dl className="home-hero-stats" aria-label="O jogo em números">
-            <div>
-              <dt>Clubes</dt>
-              <dd>24 mil+</dd>
-            </div>
-            <div>
-              <dt>Jogadores reais</dt>
-              <dd>200 mil</dd>
-            </div>
-            <div>
-              <dt>Ligas</dt>
-              <dd>1.900</dd>
-            </div>
-          </dl>
-          {resume ? (
-            <div className="home-resume-wrap">
-              <Link to="/dashboard" className="home-resume">
-                <span>SEU PRÓXIMO CAPÍTULO</span>
-                <strong>{resume.club}</strong>
-                <small>
-                  Temporada {resume.season} · rodada {resume.round}
-                  {resume.next
-                    ? ` · ${resume.next.home ? "em casa contra" : "fora contra"} ${resume.next.opponent}`
-                    : ""}
-                </small>
-                <ChevronRight size={20} />
+      <main>
+        <section id="home-content" className="home-hero" aria-labelledby="home-title" tabIndex={-1}>
+          <picture>
+            <source
+              media="(max-width: 640px)"
+              type="image/avif"
+              srcSet={heroMobileAvif}
+              sizes="100vw"
+            />
+            <source type="image/avif" srcSet={heroAvif} sizes="100vw" />
+            <source type="image/webp" srcSet={heroWebp} sizes="100vw" />
+            <img
+              className="home-hero-image"
+              src={heroFallback}
+              alt=""
+              width={1600}
+              height={912}
+              fetchPriority="high"
+              // AVIF decode should not synchronously monopolize the mobile main thread.
+              decoding="async"
+            />
+          </picture>
+          <div className="home-hero-shade" aria-hidden="true" />
+          <div className="home-hero-content">
+            <h1 id="home-title">
+              <span className="sr-only">Pro Football Manager 3D: jogo de gestão de futebol. </span>
+              SEU CLUBE.
+              <br />
+              <em>SUA HISTÓRIA.</em>
+            </h1>
+            <p className="home-hero-copy">
+              Do primeiro treino ao último apito, você está no comando. Monte o time, viva a
+              temporada e veja suas decisões ganharem vida em 3D.
+            </p>
+            <div className="home-hero-actions">
+              <Link to={resume ? "/dashboard" : "/new"} className="home-button">
+                {resume ? "Continuar minha carreira" : "Criar minha carreira"}
+                <ArrowRight size={19} />
               </Link>
-              {resume.next ? (
-                <Link to="/pre-jogo" className="home-resume-play">
-                  Jogar o próximo jogo
-                  <ArrowRight size={16} aria-hidden />
+              <Link to="/partida-rapida" className="home-button home-button-secondary">
+                <Play size={16} />
+                Experimentar uma partida
+              </Link>
+            </div>
+            <p className="home-hero-note">
+              <span>Grátis para começar</span> <span>Direto no navegador</span>{" "}
+              <span>Sem cadastro inicial</span>
+            </p>
+            <dl className="home-hero-stats" aria-label="O jogo em números">
+              <div>
+                <dt>Clubes</dt>
+                <dd>24 mil+</dd>
+              </div>
+              <div>
+                <dt>Jogadores reais</dt>
+                <dd>200 mil</dd>
+              </div>
+              <div>
+                <dt>Ligas</dt>
+                <dd>1.900</dd>
+              </div>
+            </dl>
+            {resume ? (
+              <div className="home-resume-wrap">
+                <Link to="/dashboard" className="home-resume">
+                  <strong>{resume.club}</strong>
+                  <small>
+                    Temporada {resume.season} · rodada {resume.round}
+                    {resume.next
+                      ? ` · ${resume.next.home ? "em casa contra" : "fora contra"} ${resume.next.opponent}`
+                      : ""}
+                  </small>
+                  <ChevronRight size={20} />
                 </Link>
-              ) : null}
-            </div>
-          ) : null}
-        </div>
-        <div className="home-hero-foot">
-          <a href="#modos">
-            Encontre seu jogo
-            <ArrowDown size={15} />
-          </a>
-        </div>
-      </section>
-      <div className="home-promises" aria-label="Experiência do jogo">
-        <span>
-          <Trophy />
-          Uma carreira para construir
-        </span>
-        <span>
-          <Gamepad2 />
-          Partidas em 3D para acompanhar
-        </span>
-        <span>
-          <Shield />
-          Progresso salvo neste aparelho
-        </span>
-      </div>
-      <div className="home-body">
-        <Suspense fallback={null}>
-          <Await promise={leagues}>{(resolved) => <HomeLeaguePulse leagues={resolved} />}</Await>
-        </Suspense>
-        <section id="modos" className="home-section" aria-labelledby="home-modes-title">
-          <div className="home-section-heading">
-            <div>
-              <p className="home-kicker">ESCOLHA COMO ENTRAR EM CAMPO</p>
-              <h2 id="home-modes-title">Hoje, o jogo é seu.</h2>
-            </div>
-            <p>
-              Uma partida para testar uma ideia.
-              <br />
-              Uma carreira para fazer história.
-            </p>
-          </div>
-          <div className="home-mode-grid">
-            <Link to="/new" className="home-mode home-mode-career">
-              <div className="home-mode-art" aria-hidden="true">
-                <Trophy />
+                {resume.next ? (
+                  <Link to="/pre-jogo" className="home-resume-play">
+                    Jogar o próximo jogo
+                    <ArrowRight size={16} aria-hidden />
+                  </Link>
+                ) : null}
               </div>
-              <p className="home-kicker">O SEU PROJETO</p>
-              <h3>Modo carreira</h3>
-              <p>
-                Escolha o clube, crie o treinador e conduza a próxima temporada. Elenco, tática,
-                finanças e a torcida esperam por você.
-              </p>
-              <span className="home-mode-link">
-                Assumir um clube
-                <ArrowRight size={19} />
-              </span>
-            </Link>
-            <Link to="/partida-rapida" className="home-mode">
-              <div className="home-mode-art" aria-hidden="true">
-                <Gamepad2 />
-              </div>
-              <p className="home-kicker">O PRIMEIRO APITO</p>
-              <h3>Partida rápida</h3>
-              <p>
-                Escolha dois times e vá para o estádio. Conheça os controles, as câmeras e o ritmo
-                do jogo antes da sua carreira.
-              </p>
-              <span className="home-mode-link">
-                Jogar uma partida
-                <ArrowRight size={19} />
-              </span>
-            </Link>
-            <Link to="/jogador" className="home-mode home-mode-player">
-              <div className="home-mode-art" aria-hidden="true">
-                <Users />
-              </div>
-              <p className="home-kicker">DA BASE AO AUGE</p>
-              <h3>Carreira de jogador</h3>
-              <p>
-                Crie seu atleta, treine, ganhe a vaga de titular, negocie contratos e chegue à
-                seleção.
-              </p>
-              <span className="home-mode-link">
-                Criar meu atleta
-                <ArrowRight size={19} />
-              </span>
-            </Link>
-            <Link to="/multiplayer" className="home-mode home-mode-friends">
-              <div className="home-mode-art" aria-hidden="true">
-                <Users />
-              </div>
-              <p className="home-kicker">A RIVALIDADE CONTINUA</p>
-              <h3>Com amigos</h3>
-              <p>
-                Abra uma sala, compartilhe o código e combine o próximo confronto. Cada treinador
-                com o seu plano de jogo.
-              </p>
-              <span className="home-mode-link">
-                Abrir multiplayer
-                <ArrowRight size={19} />
-              </span>
-            </Link>
+            ) : null}
           </div>
         </section>
-        <HomeSystems />
-        <section className="home-first-season" aria-labelledby="home-first-title">
-          <p className="home-kicker">SEU PRIMEIRO DIA NO CLUBE</p>
-          <h2 id="home-first-title">Quatro passos até o vestiário.</h2>
-          <ol>
-            {[
-              ["01", "Crie sua identidade", "Nome, origem e a sua aparência."],
-              ["02", "Defina seu perfil", "Personalidade e habilidades."],
-              ["03", "Escolha seu desafio", "Um favorito ou um clube para reconstruir."],
-              ["04", "Entre em campo", "Prepare o elenco e comece a temporada."],
-            ].map(([n, title, text]) => (
-              <li key={n}>
-                <span>{n}</span>
-                <h3>{title}</h3>
-                <p>{text}</p>
-              </li>
-            ))}
-          </ol>
-          <Link to="/new" className="home-button">
-            Começar minha história
-            <ArrowRight size={18} />
-          </Link>
-        </section>
-        <div className="home-guide-content">
+        <div className="home-body">
+          <section id="modos" className="home-section" aria-labelledby="home-modes-title">
+            <h2 id="home-modes-title">{TITLES.modes}</h2>
+            <ul className="home-mode-grid">
+              {MODES.map((mode) => (
+                <li key={mode.title}>
+                  <Link to={mode.to} className="home-mode">
+                    <h3>{mode.title}</h3>
+                    <p>{mode.text}</p>
+                    <span className="home-mode-link">
+                      {mode.cta}
+                      <ArrowRight size={16} aria-hidden="true" />
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+          <HomeSystems />
+          <section className="home-first-season" aria-labelledby="home-first-title">
+            <h2 id="home-first-title">{TITLES.steps}</h2>
+            <ol>
+              {STEPS.map(([title, text], i) => (
+                <li key={title}>
+                  <span aria-hidden="true">{i + 1}</span>
+                  <h3>{title}</h3>
+                  <p>{text}</p>
+                </li>
+              ))}
+            </ol>
+            <Link to="/new" className="home-button">
+              Começar minha história
+              <ArrowRight size={18} />
+            </Link>
+          </section>
           <Suspense fallback={null}>
-            <HomeDetails />
+            <Await promise={leagues}>{(resolved) => <HomeLeaguePulse leagues={resolved} />}</Await>
           </Suspense>
-        </div>
-        <nav className="home-more-modes" aria-label="Outras formas de jogar">
-          <span>Jogue do seu jeito</span>
-          <Link to="/clube/novo">
-            Criar meu próprio clube <ArrowRight size={15} />
-          </Link>
-          <Link to="/jogar-offline">
-            Jogar offline <ArrowRight size={15} />
-          </Link>
-          <Link to="/visual">
-            Ajustar gráficos e câmeras <ArrowRight size={15} />
-          </Link>
-        </nav>
-        <section className="home-final-cta">
-          <div>
-            <p className="home-kicker">O VESTIÁRIO ESTÁ ESPERANDO</p>
-            <h2>
-              A próxima decisão
-              <br />é sua.
-            </h2>
+          <div className="home-guide-content">
+            <Suspense fallback={null}>
+              <HomeDetails />
+            </Suspense>
           </div>
-          <div>
-            <Link to={resume ? "/dashboard" : "/new"} className="home-button">
-              {resume ? "Voltar ao meu clube" : "Assumir meu primeiro clube"}
-              <ArrowRight size={19} />
+          <nav className="home-more-modes" aria-label="Outras formas de jogar">
+            <span>Jogue do seu jeito</span>
+            <Link to="/clube/novo">
+              Criar meu próprio clube <ArrowRight size={15} />
             </Link>
-            <p>
-              Você pode começar como convidado.
-              <br />
-              <Link to="/auth">Entre na conta</Link> quando quiser usar a nuvem.
-            </p>
-          </div>
-        </section>
+            <Link to="/jogar-offline">
+              Jogar offline <ArrowRight size={15} />
+            </Link>
+            <Link to="/visual">
+              Ajustar gráficos e câmeras <ArrowRight size={15} />
+            </Link>
+            <Link to="/modo-carreira-de-jogador">
+              {TITLES.playerGuide} <ArrowRight size={15} />
+            </Link>
+          </nav>
+          <section className="home-final-cta">
+            <div>
+              <h2>
+                A próxima decisão
+                <br />é sua.
+              </h2>
+            </div>
+            <div>
+              <Link to={resume ? "/dashboard" : "/new"} className="home-button">
+                {resume ? "Voltar ao meu clube" : "Assumir meu primeiro clube"}
+                <ArrowRight size={19} />
+              </Link>
+              <p>
+                Você pode começar como convidado.
+                <br />
+                <Link to="/auth">Entre na conta</Link> quando quiser usar a nuvem.
+              </p>
+            </div>
+          </section>
+        </div>
+      </main>
+      <div className="home-body">
         <SiteFooter path="/" />
       </div>
-    </main>
+    </div>
   );
 }

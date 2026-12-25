@@ -12,6 +12,7 @@ import {
 } from "three";
 import { expect, it, vi } from "vitest";
 import type { SimView } from "@/game/sim-contracts";
+import { sunwardEdge } from "@/game/stadium-structure";
 import { Pitch } from "./StadiumTurf";
 import { retainTurfTile } from "./textures/turf-tile";
 
@@ -36,7 +37,11 @@ it("keeps procedural turf detail through preset promotion and releases it at the
   });
   const root = createRoot(new EventTarget());
   const sim = { home: { clubId: "test-home" }, minute: () => 0 } as unknown as SimView;
-  const presentation = { lightVector: [52, 47, 68] as const, standRings: 5, shadeStrength: 0.36 };
+  const presentation = {
+    lightVector: [52, 47, 68] as const,
+    sunEdge: sunwardEdge(5, true),
+    shadeStrength: 0.36,
+  };
   const pitches = (quality: "baixa" | "media", second = false) =>
     createElement(
       Fragment,
@@ -122,7 +127,7 @@ it.each([
           mow: "stripes",
           webgl2,
           lightVector: [52, 47, 68],
-          standRings: 5,
+          sunEdge: sunwardEdge(5, true),
           shadeStrength: 0,
         }),
       );

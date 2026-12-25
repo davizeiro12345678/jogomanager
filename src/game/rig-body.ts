@@ -56,7 +56,6 @@ import {
   type RigPart,
 } from "./rig-geometry";
 import { finishBuild, type BuildSteps } from "./build-steps";
-import { withRigGeometryContext } from "./rig-geometry-worker-client";
 
 /** Segmentação por qualidade, como no rig original. */
 export interface RigSegments {
@@ -69,6 +68,8 @@ export type MatchFace = (
   P: Proportions,
   look: PlayerLook,
   skin: THREE.Material,
+  lids: RigPart[],
+  neck: RigPart[],
 ) => BuildSteps<void>;
 
 export interface RigBodyContext {
@@ -673,7 +674,15 @@ export function* rigBodySteps(ctx: RigBodyContext): BuildSteps<RigBody> {
   yield;
   const sculpt = yield* sculptedFaceSteps(P, look, mats, hi, portrait, ctx.headSampling);
   const { head, face, eyes, jaw, eyelidUpperL, eyelidLowerL, eyelidUpperR, eyelidLowerR } = sculpt;
-  if (hi && !portrait && ctx.matchFace) yield* ctx.matchFace(head, P, look, skin);
+  if (hi && !portrait && ctx.matchFace)
+    yield* ctx.matchFace(
+      head,
+      P,
+      look,
+      skin,
+      [...eyelidUpperL, ...eyelidLowerL, ...eyelidUpperR, ...eyelidLowerR],
+      neck,
+    );
   const hairParts = sculpt.hair;
   const hairSecondaryParts = sculpt.hairSecondary;
 
@@ -701,7 +710,9 @@ export function* rigBodySteps(ctx: RigBodyContext): BuildSteps<RigBody> {
   // generated outfit asks for it.  It reuses the former skin owner, so the
   // thermal shirt is visible below a short sleeve without adding rig groups.
   const shortSleeveBase =
-    look.sleeves === "short" && look.undershirt ? undershirtMaterial(look.undershirtColor) : skin;
+    look.sleeves === "short" && look.undershirt
+      ? undershirtMaterial(look.undershirtColor, hi)
+      : skin;
 
   for (const side of SIDES) {
     const isLeft = side === 1;
@@ -758,7 +769,7 @@ export function* rigBodySteps(ctx: RigBodyContext): BuildSteps<RigBody> {
             P.armR * 0.05,
             segs.radial,
           ),
-          armbandMaterial(),
+          armbandMaterial(hi),
         ),
       );
     yield;
@@ -792,7 +803,7 @@ export function* rigBodySteps(ctx: RigBodyContext): BuildSteps<RigBody> {
       fore.push(
         rigPart(
           wrappedBand(forearm, -P.foreArm * 0.89, 0.032, P.armR * 0.05, segs.radial),
-          tapeMaterial(),
+          tapeMaterial(hi),
         ),
       );
     const inked =
@@ -802,7 +813,7 @@ export function* rigBodySteps(ctx: RigBodyContext): BuildSteps<RigBody> {
       fore.push(
         rigPart(
           forearmTattooSurface(P.foreArm, P.armR, segs.radial, side),
-          tattooMaterial(look.seed + (isLeft ? 7 : 29)),
+          tattooMaterial(look.seed + (isLeft ? 7 : 29), hi),
         ),
       );
 
@@ -1013,7 +1024,7 @@ export function* rigBodySteps(ctx: RigBodyContext): BuildSteps<RigBody> {
       knee.push(
         rigPart(
           wrappedBand(sock, -P.shin * (sockTop + 0.06), 0.015, 0.0024, segs.radial),
-          tapeMaterial(),
+          tapeMaterial(hi),
         ),
       );
 
@@ -1150,7 +1161,7 @@ export function* rigBodySteps(ctx: RigBodyContext): BuildSteps<RigBody> {
       bootDetail.push(
         rigPart(
           new THREE.CylinderGeometry(stud.radius, stud.radius * 0.56, stud.height, 5),
-          studMaterial(),
+          studMaterial(hi),
           { position: [stud.x, stud.y, stud.z] },
         ),
       );
@@ -1219,23 +1230,8 @@ export function* rigBodySteps(ctx: RigBodyContext): BuildSteps<RigBody> {
   return { ...merged, all };
 }
 
-/**
- * The presentation worker may warm only the exact sections requested by this
- * deterministic identity/style/LOD tuple. Until its full-flow benchmark passes
- * the release gate, this wrapper remains a zero-behaviour synchronous call.
- */
 export function buildRigBody(ctx: RigBodyContext): RigBody {
-  const lod = ctx.hi ? 0 : ctx.segs.radial >= 8 ? 1 : 2;
-  const style = [
-    ctx.trousers ? "trousers" : "shorts",
-    ctx.staffStyle ?? "athlete",
-    ctx.look.hairStyle,
-    ctx.look.gloves ? "gloves" : "hands",
-    ...(ctx.headSampling ? [`head-${ctx.headSampling.columns}x${ctx.headSampling.rows}`] : []),
-  ].join(":");
-  return withRigGeometryContext(String(ctx.look.seed), style, lod, () =>
-    finishBuild(rigBodySteps(ctx)),
-  );
+  return finishBuild(rigBodySteps(ctx));
 }
 
 /** Malhas visíveis no LOD 0 (todas) — usado no teste de orçamento. */

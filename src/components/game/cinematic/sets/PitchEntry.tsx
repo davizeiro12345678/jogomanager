@@ -9,6 +9,7 @@ import type { CinematicSetProps } from "./types";
 export function PitchEntry({
   primary,
   secondary,
+  rival,
   speaker,
   festive = false,
   training = false,
@@ -94,7 +95,8 @@ export function PitchEntry({
             role={i === 0 ? "captain" : undefined}
             holdingTrophy={festive && i === 0}
             pose="stand"
-            color={i < 6 ? primary : secondary}
+            // Nobody lifts a trophy next to the opponents.
+            color={i < 6 || festive ? primary : (rival ?? secondary)}
             seed={i * 9 + 1}
             acting={i === 0 && speaker === "captain"}
           />

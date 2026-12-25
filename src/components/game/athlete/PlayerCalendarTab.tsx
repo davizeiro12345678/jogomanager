@@ -1,63 +1,72 @@
+import { Crest } from "@/components/game/Crest";
+import { EmptyState } from "@/components/ui/content-state";
 import { CLUBS } from "@/game/data/leagues";
 import { opponentFor, seasonLength } from "@/game/player-career/engine";
 import type { PlayerCareerState } from "@/game/player-career/types";
+import { athletePanelMessages } from "@/i18n/athlete-panel-messages";
+import { fillMessage } from "@/i18n/feature-messages";
+import { useT } from "@/i18n/provider";
 
 export function PlayerCalendarTab({ state }: { state: PlayerCareerState }) {
-  const end = seasonLength(state);
-  const count = state.retired ? 0 : Math.min(8, Math.max(0, end - state.week + 1));
-  const upcoming = Array.from({ length: count }, (_, index) => {
+  const text = athletePanelMessages(useT().lang);
+  const left = state.retired ? 0 : Math.max(0, seasonLength(state) - state.week + 1);
+  const upcoming = Array.from({ length: Math.min(8, left) }, (_, index) => {
     const week = state.week + index;
-    const fixture = opponentFor({ ...state, week });
-    return { week, ...fixture };
+    return { week, ...opponentFor({ ...state, week }) };
   });
-
   return (
-    <div className="grid gap-4">
-      <section className="athlete-card">
-        <h2 className="text-lg font-bold">Próximos compromissos</h2>
-        <p className="athlete-meta mt-1">
-          Calendário da liga na temporada {state.season}, segundo a simulação do jogo.
-        </p>
-        {upcoming.length === 0 ? (
-          <p className="athlete-meta mt-3">Não há rodadas restantes nesta carreira.</p>
-        ) : (
-          <ol className="athlete-news mt-3">
+    <div className="athlete-columns">
+      <section className="athlete-block">
+        <h2>{text.upcoming}</h2>
+        <p className="athlete-note">{fillMessage(text.upcomingHint, { season: state.season })}</p>
+        {upcoming.length ? (
+          <ol className="athlete-list">
             {upcoming.map(({ week, club, home }) => (
-              <li key={week} className="flex flex-wrap items-center justify-between gap-2">
-                <strong>Semana {week}</strong>
+              <li key={week} data-now={week === state.week || undefined}>
+                <Crest club={club} size={28} />
                 <span>
-                  {home ? "Casa" : "Fora"} · {club.name}
+                  <strong>{club.name}</strong>
+                  <span className="athlete-note">
+                    {fillMessage(text.week, { n: week })} · {home ? text.home : text.away}
+                    {week === state.week ? ` · ${text.nextMatch}` : ""}
+                  </span>
                 </span>
-                {week === state.week && <span className="athlete-meta">Próximo jogo</span>}
               </li>
             ))}
           </ol>
+        ) : (
+          <p>{text.noUpcoming}</p>
         )}
       </section>
-      <section className="athlete-card">
-        <h2 className="text-lg font-bold">Partidas recentes</h2>
-        {!state.recent.length ? (
-          <p className="athlete-meta mt-3">Seu atleta ainda não disputou uma rodada.</p>
-        ) : (
-          <ol className="athlete-news mt-3">
-            {state.recent.map((match, index) => (
-              <li key={`${match.week}-${match.opponentId}-${index}`}>
-                <div className="flex flex-wrap justify-between gap-2">
-                  <strong>Semana {match.week}</strong>
+      <section className="athlete-block">
+        <h2>{text.recent}</h2>
+        {state.recent.length ? (
+          <ol className="athlete-list">
+            {state.recent.map((match, index) => {
+              const club = CLUBS[match.opponentId];
+              return (
+                <li key={`${match.week}-${match.opponentId}-${index}`}>
+                  {club ? <Crest club={club} size={28} /> : null}
                   <span>
-                    {match.home ? "Casa" : "Fora"} ·{" "}
-                    {CLUBS[match.opponentId]?.name ?? match.opponentId}
+                    <strong>
+                      {match.goalsFor} × {match.goalsAgainst} {club?.name ?? match.opponentId}
+                    </strong>
+                    <span className="athlete-note">
+                      {fillMessage(text.week, { n: match.week })} ·{" "}
+                      {match.home ? text.home : text.away} ·{" "}
+                      {fillMessage(text.minutes, { n: match.minutes })}
+                    </span>
+                    <span className="athlete-note">
+                      {text.rating}: {match.rating?.toFixed(1) ?? "—"} · {text.goals}: {match.goals}{" "}
+                      · {text.assists}: {match.assists}
+                    </span>
                   </span>
-                </div>
-                <p className="athlete-meta mt-1">
-                  {match.goalsFor} × {match.goalsAgainst} · {match.minutes} minutos
-                  {" · "}Nota {match.rating?.toFixed(1) ?? "—"}
-                  {" · "}
-                  {match.goals} gols · {match.assists} assistências
-                </p>
-              </li>
-            ))}
+                </li>
+              );
+            })}
           </ol>
+        ) : (
+          <EmptyState title={text.noMatch} hint={text.noMatchHint} />
         )}
       </section>
     </div>

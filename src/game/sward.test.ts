@@ -71,7 +71,7 @@ it("grows leaves from the tone, the water and the dry specular of their own grou
     high: true,
     broadcastSurface: {
       fieldHalf: [57.5, 39],
-      shade: { edgeX: 45, edgeZ: 25, sideX: 1, sideZ: 1, strength: 0.36 },
+      shade: { edgeX: 45, edgeZ: 25, turn: 0, sideX: 1, sideZ: 1, strength: 0.36 },
     },
   });
   const uniforms = pitchSurfaceUniforms(pitch);
@@ -106,7 +106,7 @@ it("lays one snow field on ground and leaves, swept clean along the painted line
       high: true,
       broadcastSurface: {
         fieldHalf: [57.5, 39] as const,
-        shade: { edgeX: 45, edgeZ: 25, sideX: 1, sideZ: 1, strength: 0 },
+        shade: { edgeX: 45, edgeZ: 25, turn: 0, sideX: 1, sideZ: 1, strength: 0 },
         lean,
       },
     });

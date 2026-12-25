@@ -7,6 +7,7 @@ import type { Quality } from "../Stadium3D";
 import { censusRef } from "@/game/scene-census";
 import { GoalNet } from "./GoalNet";
 import { lightNetCords, NET_ALPHA_TEST } from "@/game/goal-net-material";
+import { underStands } from "@/game/stand-shade";
 import { ktx2, onKtx2Ready } from "@/game/textures/ktx2";
 import { goalFrameStrike, loggedFrameStrike, type NetBall } from "@/game/net-dynamics";
 import { presentationBall } from "./stadium-ball";
@@ -70,7 +71,10 @@ function useNetMaterial(repeatX: number, repeatY: number, high: boolean, webgl2:
       depthWrite: false,
       opacity: 0.9,
     });
-    if (webgl2) lightNetCords(mat);
+    if (webgl2) {
+      lightNetCords(mat);
+      underStands(mat);
+    }
     if (alpha) {
       alpha.userData["sourceTexture"] = source;
       alpha.repeat.set(repeatX, repeatY);
@@ -208,7 +212,11 @@ export function Goal({
         />
       </mesh>
       <group ref={frame}>
-        <StaticBatch immutable signature={`goal-frame:${side}:${quality}`}>
+        <StaticBatch
+          immutable
+          signature={`goal-frame:${side}:${quality}`}
+          dress={webgl2 ? underStands : undefined}
+        >
           {[-3.66, 3.66].map((z) => (
             <group key={z}>
               <mesh position={[0, 1.22, z]} castShadow={quality === "alta"}>
@@ -303,6 +311,7 @@ export function CornerFlags({ sim, webgl2 }: { sim: SimView; webgl2: boolean }) 
           .replace("#include <beginnormal_vertex>", normalMotion)
           .replace("#include <begin_vertex>", `#include <begin_vertex>\n${motion}`);
       };
+      underStands(poleMaterial);
     } else {
       poleMaterial.onBeforeCompile = () => {};
     }
@@ -346,7 +355,7 @@ export function CornerFlags({ sim, webgl2 }: { sim: SimView; webgl2: boolean }) 
             diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.88, 0.9, 0.86), checker * 0.72);`,
           );
       };
-    return m;
+    return webgl2 ? underStands(m) : m;
   }, [webgl2, motion, normalMotion]);
   useLayoutEffect(() => {
     cloth.color.set(clubColor);

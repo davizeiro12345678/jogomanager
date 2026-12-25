@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import type { MowPattern } from "@/components/game/stadium/textures/grass";
 import { FIELD_X, FIELD_Z } from "./sim-rules";
+import { SHADE_EDGE_GLSL } from "./stand-shade";
 import { TURF_TILE_METRES } from "./turf-tile";
 
 /**
@@ -87,11 +88,11 @@ float pitchPaint(vec2 xz, vec2 dx, vec2 dy, float edge, float ragged) {
  * Requires `pitchUniforms` (see pitch-material) to be bound. TURF_LEAN is the
  * low preset: the same sward without its finest growth and its puddles.
  */
-export const TURF_SHADING_GLSL = /* glsl */ `
+export const TURF_SHADING_GLSL = /* glsl */ `${SHADE_EDGE_GLSL}
 uniform vec3 turfTint;
 uniform vec4 turfMow; uniform float turfRings;
 uniform vec2 pitchHalf; uniform vec3 pitchKeyDirection;
-uniform vec4 pitchShade; uniform float pitchShadeStrength;
+uniform vec4 pitchShade; uniform float pitchShadeStrength; uniform float pitchShadeTurn;
 uniform float pitchWet; uniform float pitchFloodlight; uniform float pitchTime;
 uniform float pitchPlayed;
 float turfHash(vec2 p) {
@@ -135,9 +136,7 @@ float turfPatch; float turfFleck; vec2 turfLay; float turfTraffic; float turfPoo
 // Share of the sun that the stands take away. It never enters the shadow map,
 // so it is the same on every tier, and nothing lit by the sun may ignore it.
 float turfShade(vec2 xz) {
-  // The sun is half a degree wide: thirty metres of throw blur the edge little.
-  vec2 roof = smoothstep(-0.6, 0.6, xz * pitchShade.zw - pitchShade.xy);
-  return max(roof.x, roof.y) * pitchShadeStrength;
+  return shadeEdge(xz * pitchShade.zw - pitchShade.xy, pitchShadeTurn) * pitchShadeStrength;
 }
 vec3 turfColour(vec2 xz, vec2 footprint, float ragged) {
   // The nine authored pitches average this one green, to a hundredth.

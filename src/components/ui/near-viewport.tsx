@@ -58,7 +58,7 @@ export function NearViewport<Props extends object>({
     <div ref={slot} className={cn("grid content-start gap-4", className)}>
       {Content && <Content {...props} />}
       {failed && (
-        <div role="status" className="surface-card grid gap-3 rounded-2xl p-5 text-sm">
+        <div role="status" className="surface-card grid gap-3 rounded-2xl p-4 text-sm">
           <p>{text.loadFailed}</p>
           <button
             type="button"

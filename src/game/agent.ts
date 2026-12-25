@@ -21,22 +21,6 @@ export interface Agent {
   patience: number;
 }
 
-export const AGENT_LABEL: Record<AgentPersona, string> = {
-  mercenario: "Mercenário",
-  protetor: "Protetor",
-  paciente: "Paciente",
-  estrela: "Caça-talentos",
-  duro: "Linha-dura",
-};
-
-export const AGENT_DESC: Record<AgentPersona, string> = {
-  mercenario: "Só pensa na comissão. Taxa alta, mas entrega o jogador rápido.",
-  protetor: "Defende o atleta. Odeia pressão e proposta indecente.",
-  paciente: "Negocia devagar e quase nunca sai da mesa.",
-  estrela: "Adora holofote. Se o clube for grande, facilita tudo.",
-  duro: "Não cede um euro. Ou paga, ou nem liga de volta.",
-};
-
 const AGENT_FIRST = [
   "Wagner",
   "Giuliano",
@@ -100,14 +84,6 @@ export function moodFor(heat: number): AgentMood {
   if (heat < 4) return "animado";
   return "eufórico";
 }
-
-export const MOOD_EMOJI: Record<AgentMood, string> = {
-  furioso: "😡",
-  irritado: "😠",
-  neutro: "😐",
-  animado: "🙂",
-  eufórico: "🤩",
-};
 
 export interface AgentState {
   agent: Agent;

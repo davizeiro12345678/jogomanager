@@ -28,6 +28,7 @@ import type React from "react";
 import { createElement, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import type { Quality } from "./player-rig-contract";
+import { OVER_SHADOWS } from "./pitch-casters";
 
 const stagedCloth = new WeakMap<RigSkin, AthleteCloth>();
 
@@ -270,6 +271,7 @@ export function usePlayerRigMeshes({
     if (!skin) return [];
     return skin.groups.map((group, index) => {
       const mesh = new THREE.SkinnedMesh(group.geometry, group.material);
+      if (!group.material.transparent) mesh.renderOrder = OVER_SHADOWS;
       // The portrait camera can sit beside an overhead glove, far outside
       // that detail bucket's rest-pose bounds. The single inspected athlete
       // stays visible; ordinary match players retain frustum culling.

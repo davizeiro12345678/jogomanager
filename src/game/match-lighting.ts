@@ -37,7 +37,9 @@ export function matchLighting(time: TimeOfDay, weather: Weather, low: boolean) {
     // How much of the turf's shade tint the stands lay on the pitch. The tint
     // keeps half the light; at dusk the sky holds a larger share of the total.
     standShade: night ? 0 : (sunset ? 0.8 : 1) * (cloud ? 0.3 : 1),
-    keyPosition: (night ? [45, 42, 32] : sunset ? [64, 34, 58] : [52, 47, 68]) as [
+    // The sun stands more along the pitch than across it: behind the long stand
+    // the same height would leave most of a roofed ground in the shade.
+    keyPosition: (night ? [45, 42, 32] : sunset ? [76, 42, 38] : [60, 50, 52]) as [
       number,
       number,
       number,
