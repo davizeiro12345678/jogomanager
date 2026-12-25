@@ -9,6 +9,7 @@ import { useAccessibility } from "@/hooks/useAccessibility";
 import { Environment, Lightformer, OrbitControls } from "@react-three/drei";
 import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { honourMaterialEnvironment } from "@/game/graphics/material-environment";
 import * as THREE from "three";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
 import { isCoarsePointer } from "@/game/device";
@@ -48,7 +49,9 @@ export function StudioScene({
   const pulse = useRef(0);
   const actionClock = useRef(0);
   const controls = useRef<OrbitControlsImpl>(null);
-  const { camera, invalidate, size } = useThree();
+  const { camera, invalidate, scene, size } = useThree();
+  // Skin, cloth and hair mirror the softboxes as much as they do the stadium.
+  useEffect(() => honourMaterialEnvironment(scene), [scene]);
   const { reducedMotion } = useAccessibility();
   useEffect(() => {
     const orbit = controls.current;
