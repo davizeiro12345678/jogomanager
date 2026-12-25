@@ -3,7 +3,8 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import * as THREE from "three";
 import type { SimView } from "@/game/sim-contracts";
-import { CornerFlags } from "./StadiumGoals";
+import { NET_ALPHA_TEST } from "@/game/goal-net-material";
+import { CornerFlags, Goal } from "./StadiumGoals";
 
 const observed = vi.hoisted(() => ({
   memos: [] as unknown[],
@@ -15,6 +16,13 @@ vi.mock("@react-three/fiber", () => ({
   useFrame: (callback: (state: { clock: { elapsedTime: number } }) => void) =>
     observed.frames.push(callback),
 }));
+vi.mock("@/game/textures/ktx2", async () => {
+  const { Texture } = await import("three");
+  const mask = new Texture();
+  return { ktx2: () => mask, onKtx2Ready: () => () => undefined };
+});
+vi.mock("./GoalNet", () => ({ GoalNet: () => null }));
+vi.mock("./StaticBatch", () => ({ StaticBatch: () => null }));
 vi.mock("react", async (importOriginal) => {
   const actual = await importOriginal<typeof import("react")>();
   return {
@@ -108,4 +116,21 @@ describe("corner flag GPU updates", () => {
     expect(shaders[1]!.fragmentShader).toContain("floor(cornerUv.x * 4.0)");
     dispose();
   });
+});
+it.each([
+  [true, NET_ALPHA_TEST, 0.015],
+  [false, 0.36, 0.045],
+])("cuts the net out for its backend (webgl2=%s)", (webgl2, alphaTest, glow) => {
+  const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+  try {
+    const sim = { home: { primary: "#195db3" }, eventSeq: 0 } as SimView;
+    renderToStaticMarkup(createElement(Goal, { side: 1, quality: "alta", sim, webgl2 }));
+  } finally {
+    log.mockRestore();
+  }
+  const net = observed.memos.find((value) => value instanceof THREE.MeshStandardMaterial);
+  // Native nets have no cord shader: the soft mask alone would fog the goal.
+  expect(net).toMatchObject({ alphaTest, emissiveIntensity: glow });
+  expect((net as THREE.Material).customProgramCacheKey().includes("goal-net-cords")).toBe(webgl2);
+  (net as THREE.Material).dispose();
 });

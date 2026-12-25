@@ -10,6 +10,8 @@ export type StaticStadiumBatchPolicy = {
   exclude?: ReadonlySet<THREE.Mesh>;
   /** Untextured surfaces that differ only in roughness and metalness share a draw. */
   mergeFinishes?: boolean;
+  /** Last word on each merged material, for a surface patch the sources go without. */
+  dress?: (material: THREE.Material) => void;
 };
 
 export interface StaticStadiumState {
@@ -770,8 +772,9 @@ function noOpBatch(state: StaticStadiumState): StaticStadiumBatch {
 function stageGeometry(
   batch: BatchGroup,
   inverse: THREE.Matrix4,
-  shadows: boolean,
+  policy: StaticStadiumBatchPolicy,
 ): THREE.Mesh | null {
+  const shadows = policy.shadows !== false;
   const finishes: SurfaceFinish[] = [];
   const slots = batch.meshes.map((mesh) =>
     finishSlot(finishes, mesh.material as THREE.MeshStandardMaterial),
@@ -811,6 +814,7 @@ function stageGeometry(
     // Every path that drops a generated mesh disposes its material.
     material.addEventListener("dispose", () => texture.dispose());
   }
+  policy.dress?.(material);
   const mesh = new THREE.Mesh(geometry, material);
   mesh.userData["staticBatchGenerated"] = true;
   tagCensus(mesh, batch.bucket);
@@ -932,7 +936,7 @@ export function prepareStaticStadiumBatch(
   for (const batch of batches.values()) {
     if (batch.meshes.length < 2) continue;
     try {
-      const mesh = stageGeometry(batch, inverse, policy.shadows !== false);
+      const mesh = stageGeometry(batch, inverse, policy);
       if (mesh) staged.push({ mesh, sources: batch.meshes, groupOrder: batch.groupOrder });
     } catch {
       // A failed merge is not a valid commit. The source meshes remain visible.

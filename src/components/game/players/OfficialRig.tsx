@@ -1,4 +1,4 @@
-import { createPortal, useFrame } from "@react-three/fiber";
+import { createPortal, useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { applyOfficialLegPose, assistantFlagGeometry, buildOfficialRig } from "@/game/official-rig";
@@ -18,6 +18,7 @@ import {
   type OfficialRole,
 } from "@/game/official-presentation";
 import { FIELD_X, FIELD_Z, type SimView } from "@/game/sim";
+import { castRigOnPitch, OVER_SHADOWS } from "./pitch-casters";
 import { censusRef } from "@/game/scene-census";
 
 /** Officials share the athlete's anatomical skeleton, joint corrections and
@@ -35,12 +36,14 @@ export function OfficialRig({
   const card = useRef<THREE.Mesh>(null);
   const flag = useRef<THREE.Group>(null);
   const spray = useRef<THREE.Mesh>(null);
+  const hi = quality === "alta";
   const data = useMemo(() => {
-    const { p, skin, materials } = buildOfficialRig(role, sim.home.primary, sim.away.primary);
+    const { p, skin, materials } = buildOfficialRig(role, sim.home.primary, sim.away.primary, hi);
     const meshes = skin.groups
       .filter((group) => group.lod === "core" || group.lod === "near")
       .map((part) => {
         const mesh = new THREE.SkinnedMesh(part.geometry, part.material);
+        mesh.renderOrder = OVER_SHADOWS;
         mesh.name = `official-${part.lod}`;
         mesh.visible = part.lod === "core";
         mesh.skeleton = skin.skeleton;
@@ -69,7 +72,7 @@ export function OfficialRig({
       homeFouls: 0,
       time: 0,
     };
-  }, [role, sim.home.primary, sim.away.primary]);
+  }, [role, sim.home.primary, sim.away.primary, hi]);
   useEffect(
     () => () => {
       data.skin.dispose();
@@ -78,6 +81,8 @@ export function OfficialRig({
     },
     [data],
   );
+  const scene = useThree((state) => state.scene);
+  useEffect(() => castRigOnPitch(scene, data.skin.boneOf, data.p), [scene, data]);
   useFrame(({ camera }, rawDt) => {
     const group = root.current;
     if (!group) return;

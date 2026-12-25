@@ -11,7 +11,7 @@ import { PRODUTOS_PATH as PATH } from "@/lib/public-route-paths";
 const TITLE = "Pacotes do jogomanager: preços, moedas por real e passe mensal";
 
 const DESC =
-  "Compare os 10 pacotes do manager de futebol 3D: custo por moeda, bônus de olheiros e treino, passe de temporada e itens visuais. Compra segura, também sem conta.";
+  "Compare os pacotes do manager de futebol 3D: moedas, relatórios de olheiro, treino, tratamento de lesão e passe de temporada. Dá para jogar tudo sem comprar.";
 
 export const Route = createFileRoute("/produtos")({
   head: () => ({

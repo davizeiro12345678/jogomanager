@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { ceremonyMode, storeCeremonyMode, type CeremonyMode } from "@/game/ceremony-prefs";
+import { SectionCard } from "@/components/game/screen-kit";
 import { featureMessages } from "@/i18n/feature-messages";
 import { useT } from "@/i18n/provider";
 
@@ -20,26 +21,28 @@ export function CeremonyOptions() {
   useEffect(() => setMode(ceremonyMode()), []);
   const labels = featureMessages(lang, LABELS);
   return (
-    <fieldset className="mt-4 flex flex-wrap items-center gap-3 rounded-2xl border border-border/60 surface-card p-5">
-      <legend className="px-2 font-display uppercase">{labels.title}</legend>
-      {(["short", "full", "off"] as const).map((id) => (
-        <label
-          key={id}
-          className="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border border-border px-4 has-checked:border-primary has-checked:bg-primary/10"
-        >
-          <input
-            type="radio"
-            name="ceremony"
-            value={id}
-            checked={mode === id}
-            onChange={() => {
-              setMode(id);
-              storeCeremonyMode(id);
-            }}
-          />
-          {labels[id]}
-        </label>
-      ))}
-    </fieldset>
+    <SectionCard title={labels.title}>
+      <fieldset className="flex flex-wrap gap-3">
+        <legend className="sr-only">{labels.title}</legend>
+        {(["short", "full", "off"] as const).map((id) => (
+          <label
+            key={id}
+            className="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border border-border px-4 text-sm has-checked:border-primary has-checked:bg-primary/10"
+          >
+            <input
+              type="radio"
+              name="ceremony"
+              value={id}
+              checked={mode === id}
+              onChange={() => {
+                setMode(id);
+                storeCeremonyMode(id);
+              }}
+            />
+            {labels[id]}
+          </label>
+        ))}
+      </fieldset>
+    </SectionCard>
   );
 }

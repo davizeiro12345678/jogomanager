@@ -2,6 +2,10 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 const page = readFileSync(new URL("../pages/multiplayer.tsx", import.meta.url), "utf8");
+const waitingRoom = readFileSync(
+  new URL("../features/multiplayer/WaitingRoom.tsx", import.meta.url),
+  "utf8",
+);
 const server = readFileSync(new URL("./chat.functions.ts", import.meta.url), "utf8");
 const chat = readFileSync(new URL("../features/multiplayer/RoomChat.tsx", import.meta.url), "utf8");
 const translations = readFileSync(
@@ -26,7 +30,10 @@ describe("authoritative room chat", () => {
     expect(page).toContain("<MultiplayerAccount key={userId} userId={userId} />");
     expect(chat).toContain("user.id !== userId");
     expect(chat).toContain("if (disposed) return");
-    expect(page).toContain("<RoomChat key={`${userId}:${room.id}`}");
+    // The waiting room carries the chat and loads only after joining a room.
+    expect(page).toMatch(/<WaitingRoom\s+key=\{`\$\{userId\}:\$\{room\.id\}`\}/);
+    expect(waitingRoom).toContain("<RoomChat key={`${userId}:${room.id}`}");
+    expect(page).not.toContain("RoomChat");
     expect(chat).toContain("removeChannel(ch)");
   });
   it("submits roomId/text and an idempotent client id; server delegates admission to the atomic RPC", () => {

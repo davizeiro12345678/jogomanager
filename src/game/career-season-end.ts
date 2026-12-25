@@ -190,7 +190,11 @@ export function endSeason(state: CareerState): CareerState {
         round: state.round,
         kind: "sistema",
         title: `Subiram / Caíram · ${upper} ↔ ${lower}`,
-        body: `Subiram: ${change.promoted.map((id) => CLUBS[id]?.name ?? id).join(", ")}. Caíram: ${change.relegated.map((id) => CLUBS[id]?.name ?? id).join(", ")}.`,
+        // State leagues send clubs up and take none back.
+        body: [["Subiram", change.promoted] as const, ["Caíram", change.relegated] as const]
+          .filter(([, ids]) => ids.length)
+          .map(([word, ids]) => `${word}: ${ids.map((id) => CLUBS[id]?.name ?? id).join(", ")}.`)
+          .join(" "),
       });
     }
   }

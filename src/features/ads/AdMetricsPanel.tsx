@@ -1,46 +1,49 @@
 import { useMemo } from "react";
-import { BarChart3 } from "lucide-react";
 
+import { adMessages, type AdText } from "@/i18n/ad-messages";
+import { featureMessageLanguage, fillMessage } from "@/i18n/feature-messages";
+import { useT } from "@/i18n/provider";
 import { getAdMetrics } from "./ad-manager";
 
+const COUNTED = { impression: "seen", click: "opened", dismiss: "closed" } as const;
+
+/** What the suggestions recorded on this device, by the names the player saw. */
 export function AdMetricsPanel() {
+  const { lang } = useT();
+  const text = adMessages(lang);
   const rows = useMemo(() => {
-    const all = getAdMetrics();
-    const grouped = new Map<string, { impressions: number; clicks: number; dismissals: number }>();
-    for (const metric of all) {
-      const row = grouped.get(metric.campaignId) ?? { impressions: 0, clicks: 0, dismissals: 0 };
-      if (metric.type === "impression") row.impressions++;
-      if (metric.type === "click") row.clicks++;
-      if (metric.type === "dismiss") row.dismissals++;
-      grouped.set(metric.campaignId, row);
+    const grouped = new Map<string, { seen: number; opened: number; closed: number }>();
+    for (const { campaignId, type } of getAdMetrics()) {
+      if (type === "conversion") continue;
+      // The store records its own products under "store-…".
+      const name = text[`${campaignId}_title` as keyof AdText] ?? text.store;
+      const row = grouped.get(name) ?? { seen: 0, opened: 0, closed: 0 };
+      row[COUNTED[type]]++;
+      grouped.set(name, row);
     }
-    return [...grouped.entries()];
-  }, []);
+    return [...grouped];
+  }, [text]);
 
   return (
-    <section className="ad-native border border-border/60 bg-card p-4">
-      <div className="flex items-center gap-2">
-        <BarChart3 size={16} className="text-primary" />
-        <h2 className="font-display text-sm uppercase">Desempenho das recomendações</h2>
-      </div>
+    <section
+      lang={featureMessageLanguage(lang)}
+      dir="ltr"
+      className="rounded-xl border border-border bg-card p-4"
+    >
+      <h2 className="font-sans text-base font-semibold tracking-normal">{text.seenTitle}</h2>
       {rows.length ? (
-        <ul className="mt-3 space-y-2 text-xs">
-          {rows.map(([id, row]) => (
-            <li
-              key={id}
-              className="grid grid-cols-[minmax(0,1fr)_auto] gap-3 border-t border-border/50 pt-2"
-            >
-              <span className="truncate">{id}</span>
-              <span className="tabular text-muted-foreground">
-                {row.impressions} exibições · {row.clicks} cliques · {row.dismissals} dispensas
+        <ul className="mt-2 text-sm">
+          {rows.map(([name, counts]) => (
+            <li key={name} className="border-t border-border py-3">
+              {name}
+              <span className="block tabular-nums text-muted-foreground">
+                {fillMessage(text.seenCounts, counts)}
               </span>
             </li>
           ))}
         </ul>
       ) : (
-        <p className="mt-2 text-xs text-muted-foreground">
-          As métricas locais aparecerão após a primeira recomendação.
-        </p>
+        <p className="mt-2 text-sm text-muted-foreground">{text.seenEmpty}</p>
       )}
     </section>
   );

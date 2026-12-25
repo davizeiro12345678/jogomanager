@@ -75,6 +75,22 @@ describe("immutable stadium batching", () => {
     expect(censusScene(group).total).toEqual(original.total);
   });
 
+  it("dresses the one merged material and leaves the sources as they were", () => {
+    const group = new THREE.Group();
+    const sources = [box("white", -2), box("white", 3)];
+    group.add(...sources);
+    const dress = vi.fn((material: THREE.Material) => {
+      material.onBeforeCompile = () => {};
+    });
+    const cleanup = batchStaticStadium(group, { dress });
+    const merged = generatedMeshes(group);
+    expect(merged).toHaveLength(1);
+    expect(dress.mock.calls).toEqual([[merged[0]!.material]]);
+    for (const mesh of sources)
+      expect(Object.hasOwn(mesh.material as THREE.Material, "onBeforeCompile")).toBe(false);
+    cleanup();
+  });
+
   it("batches vertex-color sources after baking their material colors into attributes", () => {
     const group = new THREE.Group();
     const plain = box("white", 0);

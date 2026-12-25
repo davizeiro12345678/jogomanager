@@ -48,6 +48,15 @@ describe("multiplayer lobby lazy boundary", () => {
       expect(runtimeImports).toContain(module);
     }
     expect(lobbyImports).not.toContain("@/features/multiplayer/LiveRoom");
+    // The lobby pays only for its own screen: no career shell, no room, no room texts.
+    for (const module of [
+      "@/components/game/screen-kit",
+      "@/features/multiplayer/WaitingRoom",
+      "@/features/multiplayer/RoomChat",
+      "@/i18n/multiplayer-live-messages",
+      "@/i18n/multiplayer-room-messages",
+    ])
+      expect(lobbyImports).not.toContain(module);
     const factory = descendants(page).find(
       (node) =>
         ts.isCallExpression(node) &&

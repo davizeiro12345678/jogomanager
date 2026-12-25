@@ -64,11 +64,18 @@ export interface ChoiceEffect {
   careerDecision?: import("@/game/career-world-types").InterviewDecision;
 }
 
+/** Where the other languages find a text that is written while the career runs. */
+export interface SceneWords {
+  id: string;
+  values?: Readonly<Record<string, string | number>>;
+}
+
 export interface CutsceneChoice {
   /** Stable identity for voice assets and authored branch analytics. */
   id?: string;
   label: string;
   hint?: string;
+  words?: SceneWords;
   response: CutsceneLine[];
   effect?: ChoiceEffect;
 }
@@ -78,6 +85,7 @@ export interface CutsceneLine {
   id?: string;
   who: Speaker;
   text: string;
+  words?: SceneWords;
   /** escolha jogável: pausa o avanço e mostra as opções */
   choices?: CutsceneChoice[];
 }

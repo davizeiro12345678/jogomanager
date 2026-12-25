@@ -1,3 +1,4 @@
+import { stadiumRoofEdge } from "@/game/stadium-structure";
 import { buildArenaArchitecture } from "@/components/game/stadium/arena-architecture-builder";
 import { expect, it } from "vitest";
 import { FIELD_Z } from "@/game/sim-rules";
@@ -38,8 +39,9 @@ it("isolates the camera-facing roof fascia and braces from the permanent archite
   for (const rings of [4, 7, 11, 16]) {
     const data = buildArenaArchitecture(rings, "#b22b42", false);
     expect(data.meshes).toHaveLength(3);
-    expect(data.cameraSideMeshes).toHaveLength(3);
-    const minRoofZ = FIELD_Z + 9 + rings * 1.5 - 3;
+    // Steel and club paint only: the near roof carries no concrete.
+    expect(data.cameraSideMeshes.map((mesh) => mesh.material)).toEqual(data.materials.slice(1));
+    const minRoofZ = stadiumRoofEdge(rings).z - 1;
     for (const roof of data.cameraSideMeshes) {
       roof.geometry.computeBoundingBox();
       expect(roof.geometry.boundingBox!.min.z).toBeGreaterThan(minRoofZ);

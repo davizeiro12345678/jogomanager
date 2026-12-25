@@ -79,3 +79,96 @@ test("preload planning keeps new JS and CSS while omitting already-loaded static
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+/** Builds a small site like ours: a bootstrap, the app it brings, a route and its panel. */
+async function buildApp(overrides = {}) {
+  const root = mkdtempSync(path.join(tmpdir(), "preload-plan-app-"));
+  const plan = modulePreloadPlan();
+  const decisions = [];
+  try {
+    for (const [name, code] of Object.entries({
+      "index.html": '<main>SSR content</main><script type="module" src="/client.js"></script>',
+      // Like src/client.tsx: paint first, then one import brings the whole app.
+      "client.js": 'requestAnimationFrame(() => import("./app.js").then(({ start }) => start()));',
+      "app.js":
+        'import { framework } from "./framework.js"; export const start = () => import("./route.js").then((r) => r.open(framework));',
+      "framework.js": "export const framework = Math.random();",
+      // The route itself never touches the framework; the panel it opens does.
+      "route.js": 'export const open = (x) => import("./panel.js").then((p) => p.panel(x));',
+      "panel.js":
+        'import { framework } from "./framework.js"; import { detail } from "./detail.js"; export const panel = (x) => x + framework + detail;',
+      "detail.js": "export const detail = Math.random();",
+      ...overrides,
+    }))
+      writeFileSync(path.join(root, name), code);
+    const result = await build({
+      root,
+      configFile: false,
+      logLevel: "silent",
+      plugins: [plan.plugin],
+      build: {
+        write: false,
+        modulePreload: {
+          resolveDependencies(filename, dependencies, context) {
+            const selected = plan.resolveDependencies(filename, dependencies, context);
+            if (context.hostType === "js") decisions.push({ dependencies, selected, ...context });
+            return selected;
+          },
+        },
+        rolldownOptions: {
+          output: {
+            codeSplitting: {
+              groups: ["framework", "detail", "early"].map((name) => ({
+                name,
+                test: new RegExp(`[/\\\\]${name}\\.js$`),
+                includeDependenciesRecursively: false,
+              })),
+            },
+          },
+        },
+      },
+    });
+    const { output } = Array.isArray(result) ? result[0] : result;
+    const chunk = (is) => output.find((item) => item.type === "chunk" && is(item))?.fileName;
+    const file = (name) => {
+      const found = chunk((item) => item.name === name);
+      assert.ok(found, `The fixture must emit ${name}`);
+      return found;
+    };
+    const entry = chunk((item) => item.isEntry);
+    const panel = decisions.find(
+      (decision) =>
+        decision.hostId === file("route") && decision.dependencies.includes(file("detail")),
+    );
+    assert.ok(panel?.dependencies.includes(file("framework")), "Vite offers the repeated module");
+    return { file, panel, starts: decisions.filter((decision) => decision.hostId === entry) };
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+}
+
+test("once the app has started, no later import lists the modules it already brought", async () => {
+  const { file, panel, starts } = await buildApp();
+  assert.ok(panel.selected.includes(file("detail")), "New modules stay preloaded");
+  assert.ok(!panel.selected.includes(file("framework")), "The app already brought this one");
+  assert.equal(starts.length, 1, "The bootstrap imports the app and nothing else");
+  assert.ok(starts[0].dependencies.includes(file("framework")));
+  assert.deepEqual(starts[0].selected, starts[0].dependencies, "Nothing loads before the app");
+});
+
+test("a second way in keeps the full lists, because a route may then run before the app", async () => {
+  const shortcut = '() => import("./route.js").then((r) => r.open(1))';
+  for (const overrides of [
+    {
+      "client.js": `requestAnimationFrame(() => import("./app.js").then(({ start }) => start())); onclick = ${shortcut};`,
+    },
+    {
+      "client.js":
+        'import { open } from "./early.js"; onclick = open; requestAnimationFrame(() => import("./app.js").then(({ start }) => start()));',
+      "early.js": `export const open = ${shortcut};`,
+    },
+  ]) {
+    const { panel } = await buildApp(overrides);
+    assert.deepEqual(panel.selected, panel.dependencies);
+  }
+});

@@ -1,113 +1,56 @@
-import { Button } from "@/components/ui/button";
-const SKINS = ["#f4d3b5", "#e2b48c", "#c68a5d", "#a0673f", "#7a4a2a", "#4e2e1a"];
+import { Chips } from "@/components/game/creation-parts";
+import { ATHLETE_HAIR_COLORS, ATHLETE_SKIN_TONES } from "@/game/player-career/appearance";
+import type { Appearance } from "@/game/player-career/types";
+import type { AthleteCreationText } from "@/i18n/athlete-creation-messages";
+import { fillMessage } from "@/i18n/feature-messages";
 
-const HAIR_COLORS = ["#1b1410", "#4a2f1d", "#8a5a2b", "#d8b46a", "#b5b5b5"];
-
-const HAIR_STYLES = [
-  "Raspado",
-  "Degradê",
-  "Curto",
-  "Cacheado",
-  "Black",
-  "Tranças",
-  "Coque",
-  "Moicano",
-  "Ondulado",
-  "Longo",
-];
+const HAIR = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] as const;
+const HAIR_COLOR = [0, 1, 2, 3, 4] as const;
+const BEARD = [0, 1, 2, 3] as const;
 
 export function AthleteAppearanceFields({
-  skin,
-  hair,
-  hairColor,
-  beard,
-  shirt,
-  setSkin,
-  setHair,
-  setHairColor,
-  setBeard,
-  setShirt,
+  look,
+  text,
+  onChange,
 }: {
-  skin: number;
-  hair: number;
-  hairColor: number;
-  beard: number;
-  shirt: number;
-  setSkin: (value: number) => void;
-  setHair: (value: number) => void;
-  setHairColor: (value: number) => void;
-  setBeard: (value: number) => void;
-  setShirt: (value: number) => void;
+  look: Appearance;
+  text: AthleteCreationText;
+  onChange: (patch: Partial<Appearance>) => void;
 }) {
   return (
     <>
-      {" "}
-      <div className="athlete-field">
-        <span>Tom de pele</span>
-        <div className="athlete-chips">
-          {SKINS.map((c, i) => (
-            <Button
-              key={c}
-              type="button"
-              variant="outline"
-              size="icon"
-              className="athlete-swatch"
-              aria-label={`Tom ${i + 1}`}
-              aria-pressed={skin === i}
-              style={{ background: c }}
-              onClick={() => setSkin(i)}
-            />
-          ))}
-        </div>
-      </div>
-      <label className="athlete-field">
-        <span>Cabelo</span>
-        <select value={hair} onChange={(e) => setHair(Number(e.target.value))}>
-          {HAIR_STYLES.map((h, i) => (
-            <option key={h} value={i}>
-              {h}
-            </option>
-          ))}
-        </select>
-      </label>
-      <div className="athlete-field">
-        <span>Cor do cabelo</span>
-        <div className="athlete-chips">
-          {HAIR_COLORS.map((c, i) => (
-            <Button
-              key={c}
-              type="button"
-              variant="outline"
-              size="icon"
-              className="athlete-swatch"
-              aria-label={`Cor ${i + 1}`}
-              aria-pressed={hairColor === i}
-              style={{ background: c }}
-              onClick={() => setHairColor(i)}
-            />
-          ))}
-        </div>
-      </div>
-      <label className="athlete-field">
-        <span>Barba</span>
-        <select value={beard} onChange={(e) => setBeard(Number(e.target.value))}>
-          {["Sem barba", "Rala", "Média", "Cheia"].map((b, i) => (
-            <option key={b} value={i}>
-              {b}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label className="athlete-field">
-        <span>Número da camisa</span>
-        <input
-          type="number"
-          min={1}
-          max={99}
-          value={shirt}
-          onChange={(e) => setShirt(Math.max(1, Math.min(99, Number(e.target.value) || 1)))}
-        />
-      </label>
+      <Chips
+        label={text.skin}
+        value={look.skin}
+        onChange={(skin) => onChange({ skin })}
+        options={ATHLETE_SKIN_TONES.map((color, id) => ({
+          id,
+          color,
+          label: fillMessage(text.skinTone, { n: id + 1 }),
+        }))}
+      />
+      <Chips
+        label={text.hair}
+        value={look.hair}
+        onChange={(hair) => onChange({ hair })}
+        options={HAIR.map((id) => ({ id, label: text[`hair${id}`] }))}
+      />
+      <Chips
+        label={text.hairColor}
+        value={look.hairColor}
+        onChange={(hairColor) => onChange({ hairColor })}
+        options={HAIR_COLOR.map((id) => ({
+          id,
+          color: ATHLETE_HAIR_COLORS[id],
+          label: text[`hairColor${id}`],
+        }))}
+      />
+      <Chips
+        label={text.beard}
+        value={look.beard}
+        onChange={(beard) => onChange({ beard })}
+        options={BEARD.map((id) => ({ id, label: text[`beard${id}`] }))}
+      />
     </>
   );
 }

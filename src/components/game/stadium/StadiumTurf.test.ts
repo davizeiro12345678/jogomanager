@@ -12,11 +12,17 @@ import {
 } from "three";
 import { expect, it, vi } from "vitest";
 import type { SimView } from "@/game/sim-contracts";
+import { sunwardEdge } from "@/game/stadium-structure";
 import { Pitch } from "./StadiumTurf";
 import { retainTurfTile } from "./textures/turf-tile";
 
 vi.mock("./GrassChunks", () => ({ GrassChunks: () => null }));
-vi.mock("./StadiumGoals", () => ({ Goal: () => null, CornerFlags: () => null }));
+vi.mock("./StadiumGoals", () => ({
+  Goal: ({ webgl2 }: { webgl2?: boolean }) =>
+    createElement("group", { name: webgl2 === false ? "native-goal" : "glsl-goal" }),
+  CornerFlags: () => null,
+}));
+vi.mock("./Puddles", () => ({ Puddles: () => createElement("group", { name: "puddles" }) }));
 
 it("keeps procedural turf detail through preset promotion and releases it at the last downgrade", async () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
@@ -31,7 +37,11 @@ it("keeps procedural turf detail through preset promotion and releases it at the
   });
   const root = createRoot(new EventTarget());
   const sim = { home: { clubId: "test-home" } } as SimView;
-  const presentation = { lightVector: [52, 47, 68] as const, standRings: 5, shadeStrength: 0.36 };
+  const presentation = {
+    lightVector: [52, 47, 68] as const,
+    sunEdge: sunwardEdge(5, true),
+    shadeStrength: 0.36,
+  };
   const pitches = (quality: "baixa" | "media", second = false) =>
     createElement(
       Fragment,
@@ -94,6 +104,42 @@ it("keeps procedural turf detail through preset promotion and releases it at the
   } finally {
     await act(async () => root.unmount());
     vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  }
+});
+
+it.each([
+  [true, 0],
+  [false, 1],
+])("draws a separate puddle layer only without WebGL2 (webgl2=%s)", async (webgl2, layers) => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  extend({ Group, InstancedMesh, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry });
+  const root = createRoot(new EventTarget());
+  const gl = { domElement: new EventTarget(), render() {}, setPixelRatio() {}, setSize() {} };
+  try {
+    await act(async () => {
+      await root.configure({ gl, frameloop: "never" });
+      const store = root.render(
+        createElement(Pitch, {
+          quality: "media",
+          sim: { home: { clubId: "test-home" } } as SimView,
+          wet: 1,
+          mow: "stripes",
+          webgl2,
+          lightVector: [52, 47, 68],
+          sunEdge: sunwardEdge(5, true),
+          shadeStrength: 0,
+        }),
+      );
+      await vi.waitFor(() => expect(store.getState().scene.children.length).toBeGreaterThan(0));
+      const { scene } = store.getState();
+      expect(scene.getObjectsByProperty("name", "puddles")).toHaveLength(layers);
+      // Nets lit by GLSL need the settings made for it, and native ones theirs.
+      expect(scene.getObjectsByProperty("name", "glsl-goal")).toHaveLength(webgl2 ? 2 : 0);
+      expect(scene.getObjectsByProperty("name", "native-goal")).toHaveLength(webgl2 ? 0 : 2);
+    });
+  } finally {
+    await act(async () => root.unmount());
     vi.unstubAllGlobals();
   }
 });

@@ -1,60 +1,62 @@
-import { clearLocalData, exportLocalData } from "@/lib/local-data-controls";
+import { Download, ShieldCheck, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 
-import { Download, ShieldCheck, Trash2 } from "lucide-react";
-
 import { Button } from "@/components/ui/button";
+import { Switch } from "@/components/ui/switch";
+import { consentMessages, type ConsentText } from "@/i18n/consent-messages";
+import { featureMessageLanguage, fillMessage } from "@/i18n/feature-messages";
+import { useT } from "@/i18n/provider";
+import { readConsent, saveConsent, type ConsentState } from "@/lib/consent";
+import { clearLocalData, exportLocalData } from "@/lib/local-data-controls";
 
 import { FirebasePushControl } from "./FirebasePushControl";
 
-import { Switch } from "@/components/ui/switch";
-
-import { TRUST_BADGES } from "@/components/privacy/trust-badges";
-import { readConsent, saveConsent, type ConsentState } from "@/lib/consent";
+/* Both parts live inside `.article`, which styles titles, paragraphs and lists. */
 
 export function TrustBadges() {
+  const { lang } = useT();
+  const text = consentMessages(lang);
   return (
-    <ul className="flex flex-wrap gap-2" aria-label="Selos de segurança">
-      {TRUST_BADGES.map(({ icon: Icon, label }) => (
-        <li
-          key={label}
-          className="inline-flex items-center gap-1.5 rounded-full border border-border/60 bg-card px-3 py-1 text-xs text-muted-foreground"
-        >
-          <Icon className="h-3.5 w-3.5 text-primary" aria-hidden />
-          {label}
-        </li>
-      ))}
+    <ul aria-label={text.trust} lang={featureMessageLanguage(lang)} dir="ltr">
+      <li>{text.trustConnection}</li>
+      <li>{text.trustOptional}</li>
+      <li>{text.trustData}</li>
+      <li>{text.trustPayment}</li>
     </ul>
   );
 }
 
+const ROW = "flex items-center justify-between gap-4 py-3";
+
 export function ConsentCenter() {
-  const [state, setState] = useState<ConsentState | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
+  const { lang } = useT();
+  const text = consentMessages(lang);
+  // The server draws the whole panel, so nothing below it moves when the stored
+  // choice arrives; until then the switches wait.
+  const [stored, setStored] = useState<ConsentState | null>(null);
+  const state = stored ?? { analytics: false, telemetry: false, decidedAt: null };
+  const [message, setMessage] = useState<keyof ConsentText | null>(null);
+  const [asking, setAsking] = useState(false);
   const [cookieManagerReady, setCookieManagerReady] = useState(false);
-  useEffect(() => setState(readConsent()), []);
+  useEffect(() => setStored(readConsent()), []);
   useEffect(() => {
     const checkReady = () => setCookieManagerReady(getCookieManager()?.APIReady === true);
     checkReady();
     document.addEventListener("zarazConsentAPIReady", checkReady);
     return () => document.removeEventListener("zarazConsentAPIReady", checkReady);
   }, []);
-  if (!state) return null;
 
-  const update = (patch: Partial<ConsentState>) => {
+  const choose = (id: "analytics" | "telemetry", value: boolean) => {
     const next = saveConsent({
-      analytics: patch.analytics ?? state.analytics,
-      telemetry: patch.telemetry ?? state.telemetry,
+      analytics: state.analytics,
+      telemetry: state.telemetry,
+      [id]: value,
     });
-    setState(next);
-    setMessage(
-      next.decidedAt === null
-        ? "Não foi possível salvar as preferências. A coleta opcional está desativada nesta página."
-        : "Preferências salvas.",
-    );
+    setStored(next);
+    setMessage(next.decidedAt === null ? "saveFailed" : "saved");
   };
 
-  const handleExport = () => {
+  const download = () => {
     const blob = new Blob([JSON.stringify(exportLocalData(), null, 2)], {
       type: "application/json",
     });
@@ -66,92 +68,88 @@ export function ConsentCenter() {
     URL.revokeObjectURL(url);
   };
 
-  const handleDelete = () => {
-    if (!window.confirm("Apagar a carreira e as preferências salvas neste navegador?")) return;
+  const remove = () => {
     clearLocalData();
-    setState(readConsent());
-    setMessage("Dados deste navegador apagados.");
+    setAsking(false);
+    setStored(readConsent());
+    setMessage("removed");
   };
 
-  const rows = [
-    {
-      id: "essential",
-      title: "Dados essenciais",
-      desc: "Salvar a carreira, login e compras. Necessário para o jogo funcionar.",
-      checked: true,
-      disabled: true,
-      onChange: () => undefined,
-    },
-    {
-      id: "telemetry",
-      title: "Telemetria de desempenho",
-      desc: "FPS médio, tempo por quadro, navegador, qualidade gráfica, tempo de carregamento e códigos de erro. Sem nome, e-mail, texto digitado, chat ou save.",
-      checked: state.telemetry,
-      disabled: false,
-      onChange: (v: boolean) => update({ telemetry: v }),
-    },
-    {
-      id: "analytics",
-      title: "Analytics anônimo",
-      desc: "Quais telas são usadas, para melhorar o jogo. Sem perfis de publicidade.",
-      checked: state.analytics,
-      disabled: false,
-      onChange: (v: boolean) => update({ analytics: v }),
-    },
-  ];
-
   return (
-    <section
-      className="surface-card rounded-xl border border-border/60 p-5"
-      aria-labelledby="consent-title"
-    >
-      <h2 id="consent-title" className="font-display text-lg uppercase tracking-wide">
-        Central de consentimento
-      </h2>
-      <div className="mt-4 divide-y divide-border/60">
-        {rows.map((r) => (
-          <div key={r.id} className="flex items-start justify-between gap-4 py-3">
-            <label htmlFor={`consent-${r.id}`} className="text-sm">
-              <span className="font-medium text-foreground">{r.title}</span>
-              <span className="mt-1 block text-muted-foreground">{r.desc}</span>
+    <section aria-labelledby="consent-title" lang={featureMessageLanguage(lang)} dir="ltr">
+      <h2 id="consent-title">{text.title}</h2>
+      <ul className="list-none divide-y divide-border border-y border-border p-0">
+        <li className={ROW}>
+          <Choice title={text.essential} hint={text.essentialHint} />
+          <span className="mt-0 shrink-0 text-sm font-semibold">{text.always}</span>
+        </li>
+        {(["telemetry", "analytics"] as const).map((id) => (
+          <li key={id} className={ROW}>
+            <label htmlFor={`consent-${id}`} className="min-w-0 flex-1 cursor-pointer">
+              <Choice title={text[id]} hint={text[`${id}Hint`]} />
             </label>
             <Switch
-              id={`consent-${r.id}`}
-              checked={r.checked}
-              disabled={r.disabled}
-              onCheckedChange={r.onChange}
+              id={`consent-${id}`}
+              className="mt-0"
+              checked={state[id]}
+              disabled={!stored}
+              onCheckedChange={(value) => choose(id, value)}
             />
-          </div>
+          </li>
         ))}
-      </div>
-      <div className="mt-4 flex flex-wrap gap-2">
+      </ul>
+      <p className="article-note" role="status" aria-live="polite">
+        {message
+          ? text[message]
+          : state.decidedAt
+            ? fillMessage(text.lastChoice, {
+                date: new Date(state.decidedAt).toLocaleString(featureMessageLanguage(lang)),
+              })
+            : text.noChoice}
+      </p>
+      <div className="article-actions">
         {cookieManagerReady && (
           <Button
             variant="outline"
-            size="sm"
             onClick={() => {
               const manager = getCookieManager();
               if (manager?.APIReady) manager.modal = true;
             }}
           >
-            <ShieldCheck className="mr-1.5 h-4 w-4" aria-hidden /> Preferências de cookies
+            <ShieldCheck aria-hidden="true" /> {text.cookies}
           </Button>
         )}
-        <Button variant="outline" size="sm" onClick={handleExport}>
-          <Download className="mr-1.5 h-4 w-4" aria-hidden /> Exportar meus dados (JSON)
+        <Button variant="outline" onClick={download}>
+          <Download aria-hidden="true" /> {text.download}
         </Button>
-        <Button variant="outline" size="sm" onClick={handleDelete}>
-          <Trash2 className="mr-1.5 h-4 w-4" aria-hidden /> Apagar dados deste navegador
+        <Button variant="outline" aria-expanded={asking} onClick={() => setAsking(!asking)}>
+          <Trash2 aria-hidden="true" /> {text.remove}
         </Button>
       </div>
-      <FirebasePushControl />
-      <p className="mt-3 text-xs text-muted-foreground" role="status" aria-live="polite">
-        {message ??
-          (state.decidedAt
-            ? `Última escolha: ${new Date(state.decidedAt).toLocaleString("pt-BR")}. Você pode mudar quando quiser.`
-            : "Nada opcional está ligado até você escolher.")}
-      </p>
+      {asking && (
+        <div role="group" aria-label={text.remove}>
+          <p>{text.removeAsk}</p>
+          <div className="article-actions">
+            <Button variant="destructive" onClick={remove}>
+              {text.removeYes}
+            </Button>
+            <Button variant="outline" onClick={() => setAsking(false)}>
+              {text.cancel}
+            </Button>
+          </div>
+        </div>
+      )}
+      <FirebasePushControl text={text} />
     </section>
+  );
+}
+
+function Choice({ title, hint }: { title: string; hint: string }) {
+  return (
+    <span className="block min-w-0">
+      <span className="block font-semibold">{title}</span>
+      <span className="block text-sm text-muted-foreground">{hint}</span>
+    </span>
   );
 }
 
@@ -163,5 +161,3 @@ function getCookieManager() {
     }
   ).zaraz?.consent;
 }
-
-export { ConsentBanner } from "./ConsentBanner";

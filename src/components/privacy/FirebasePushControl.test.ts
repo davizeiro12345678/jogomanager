@@ -41,7 +41,10 @@ vi.mock("@/lib/firebase-push", () => ({
   observeFirebasePushIdentity: mocks.observeFirebasePushIdentity,
 }));
 
+import { consentMessages } from "@/i18n/consent-messages";
 import { FirebasePushControl } from "./FirebasePushControl";
+
+const text = consentMessages("pt-BR");
 
 let effectCallback: (() => void | (() => void)) | undefined;
 let effectCleanup: (() => void) | undefined;
@@ -79,7 +82,7 @@ afterEach(() => {
 describe("FirebasePushControl identity ordering", () => {
   it("does not subscribe to push or auth when the project is unavailable", () => {
     mocks.configured = false;
-    FirebasePushControl();
+    FirebasePushControl({ text });
     expect(effectCallback?.()).toBeUndefined();
     expect(mocks.onAuthStateChange).not.toHaveBeenCalled();
     expect(mocks.getFirebaseWebConfig).not.toHaveBeenCalled();
@@ -92,7 +95,7 @@ describe("FirebasePushControl identity ordering", () => {
       return new Promise((resolve) => (resolveInitial = resolve));
     });
 
-    FirebasePushControl();
+    FirebasePushControl({ text });
     effectCleanup = effectCallback?.() ?? undefined;
     expect(mocks.events).toEqual(["listener", "initial-read"]);
 

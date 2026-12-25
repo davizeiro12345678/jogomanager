@@ -3,14 +3,17 @@ import { describe, expect, it, vi } from "vitest";
 import { persistGuestCheckoutIntentIfAllowed } from "./guest-checkout-policy.server";
 
 describe("guest checkout package policy gate", () => {
-  it("does not persist an intent for an unreviewed package kind", async () => {
+  it.each([
+    ["mystery_box", "lootbox"],
+    ["theme_pack", "cosmetic"],
+  ])("does not persist an intent for %s, whose kind is not on sale", async (key, kind) => {
     const persistIntent = vi.fn().mockResolvedValue({ id: "intent_should_not_exist" });
 
     await expect(
       persistGuestCheckoutIntentIfAllowed(
         {
-          key: "mystery_box",
-          kind: "lootbox",
+          key,
+          kind,
           contents: { coins: 10, scoutReports: 0, trainingBoosts: 0, themes: [] },
         },
         persistIntent,
@@ -20,19 +23,19 @@ describe("guest checkout package policy gate", () => {
     expect(persistIntent).not.toHaveBeenCalled();
   });
 
-  it("persists a zero-advantage cosmetic checkout intent normally", async () => {
-    const persistIntent = vi.fn().mockResolvedValue({ id: "cosmetic_intent" });
+  it("persists the checkout intent of an approved kind normally", async () => {
+    const persistIntent = vi.fn().mockResolvedValue({ id: "scout_intent" });
 
     await expect(
       persistGuestCheckoutIntentIfAllowed(
         {
-          key: "theme_pack",
-          kind: "cosmetic",
-          contents: { coins: 0, scoutReports: 0, trainingBoosts: 0, themes: ["premium_gold"] },
+          key: "scout_pack",
+          kind: "scout",
+          contents: { coins: 0, scoutReports: 10, trainingBoosts: 0, themes: [] },
         },
         persistIntent,
       ),
-    ).resolves.toEqual({ id: "cosmetic_intent" });
+    ).resolves.toEqual({ id: "scout_intent" });
     expect(persistIntent).toHaveBeenCalledTimes(1);
   });
 });

@@ -3,9 +3,12 @@ import type { MowPattern } from "@/components/game/stadium/textures/grass";
 import { turfOptics } from "./stadium-visual-calibration";
 import {
   mowUniforms,
+  SNOW_GLSL,
+  PITCH_PAINT_GLSL,
   softenShadowFrustum,
   TURF_SHADING_GLSL,
   TURF_SHADOW_COVER_GLSL,
+  TURF_SPECULAR_GLSL,
   TURF_TILE_SCALE,
 } from "./turf-shading";
 import * as THREE from "three";
@@ -69,6 +72,8 @@ function pitchUniforms(options: PitchSurfaceOptions, wet: number, color: THREE.C
     pitchPaintColor: { value: new THREE.Color(options.snow ? "#ff9c32" : "#d7ddd2") },
     pitchDetailRoughness: { value: options.microRoughness ?? null },
     pitchWet: { value: wet },
+    /** Seconds; only the rings of the raindrops in puddles read it. */
+    pitchTime: { value: 0 },
     pitchFloodlight: {
       value: THREE.MathUtils.clamp(
         Number.isFinite(options.floodlightGlow) ? (options.floodlightGlow ?? 0) : 0,
@@ -91,6 +96,7 @@ function pitchUniforms(options: PitchSurfaceOptions, wet: number, color: THREE.C
         : new THREE.Vector4(),
     },
     pitchShadeStrength: { value: broadcast?.shade.strength ?? 0 },
+    pitchShadeTurn: { value: broadcast?.shade.turn ?? 0 },
     turfAlbedo: { value: (albedo ?? whiteAlbedo()) as THREE.Texture | null },
     turfTint: { value: color },
     turfMow: { value: layout.mow },
@@ -130,7 +136,7 @@ export function createPitchSurfaceMaterial(options: PitchSurfaceOptions) {
   const uniforms = pitchUniforms(options, wet, material.color);
   material.userData["pitchUniforms"] = uniforms;
   material.customProgramCacheKey = () =>
-    `match-pitch-layers-v17:${Boolean(options.snow)}:${options.mergeLayers !== false}:${Boolean(wear)}:${Boolean(markings)}:${Boolean(options.microRoughness)}:${Boolean(broadcast)}:${Boolean(broadcast?.lines)}`;
+    `match-pitch-layers-v28:${Boolean(options.snow)}:${options.mergeLayers !== false}:${Boolean(wear)}:${Boolean(markings)}:${Boolean(options.microRoughness)}:${Boolean(broadcast)}:${Boolean(broadcast?.lines)}`;
   if (options.mergeLayers === false) return material;
   if (broadcast)
     material.onBeforeCompile = (shader) => {
@@ -177,7 +183,15 @@ function compileFlatSurface(shader: PitchShader, options: PitchSurfaceOptions) {
         diffuseColor.rgb = mix(diffuseColor.rgb, soil.rgb, soil.a * pitchWearOpacity);`
             : ""
         }
-        ${snow ? "diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.50,0.59,0.67),0.44);" : ""}
+        ${
+          snow
+            ? `// A blurred mip of the paint sweeps the snow off a strip along the lines.
+        // Far away the strip is thinner than a texel of it: follow the pixel.
+        ${markings ? "float sweepLod = max(2.0, log2(max(1.0, length(fwidth(vPitchUv * vec2(textureSize(pitchMarkings, 0)))))));" : ""}
+        float snowCover = ${wear ? "(0.7 - soil.a * 0.5)" : "0.7"}${markings ? " * (1.0 - min(textureLod(pitchMarkings, vPitchUv, sweepLod).a * 3.0, 0.9))" : ""};
+        diffuseColor.rgb = mix(diffuseColor.rgb, ${SNOW_GLSL}, snowCover);`
+            : ""
+        }
         ${
           markings
             ? `vec4 paint = texture2D(pitchMarkings, vPitchUv);
@@ -204,7 +218,7 @@ function compileFlatSurface(shader: PitchShader, options: PitchSurfaceOptions) {
     .replace(
       "#include <lights_physical_fragment>",
       `#include <lights_physical_fragment>
-          ${wetCoat(Boolean(wear), Boolean(markings), "")}`,
+          ${wetCoat(Boolean(wear), Boolean(markings))}`,
     )
     .replace(
       "#include <normal_fragment_maps>",
@@ -220,12 +234,11 @@ const soilAndPaintRoughness = (wear: boolean, markings: boolean) => `${
 }
           ${markings ? "roughnessFactor = mix(roughnessFactor, 0.94 - pitchWet * 0.08, pitchPaintCoverage);" : ""}`;
 
-const wetCoat = (wear: boolean, markings: boolean, extra: string) => `#ifdef USE_CLEARCOAT
+const wetCoat = (wear: boolean, markings: boolean) => `#ifdef USE_CLEARCOAT
           // Water collects in worn soil. Grass fibres retain a broad response,
           // instead of coating the whole pitch like a varnished green floor.
           // Reuse soil and paint already sampled above: no extra texture fetch.
           material.clearcoat *= ${wear ? "mix(0.28, 0.9, clamp(soil.a * pitchWearOpacity * 2.0, 0.0, 1.0))" : "0.28"};
-          ${extra}
           ${markings ? "material.clearcoat *= 1.0 - pitchPaintCoverage * 0.45;" : ""}
           #endif`;
 
@@ -244,7 +257,8 @@ function compileBroadcastSurface(shader: PitchShader, { snow, wear, lines }: Sur
         uniform float pitchWearOpacity; uniform vec3 pitchPaintColor;
         uniform float pitchGoalFlash; uniform vec3 pitchGoalColor;
         uniform sampler2D turfTile;
-        ${TURF_SHADING_GLSL}`,
+        ${TURF_SHADING_GLSL}
+        ${lines ? PITCH_PAINT_GLSL : ""}`,
     )
     .replace(
       "#include <shadowmap_pars_fragment>",
@@ -257,53 +271,60 @@ function compileBroadcastSurface(shader: PitchShader, { snow, wear, lines }: Sur
         // Leaves at life size, and the same leaves turned and enlarged as the
         // clumps between them. Both are mid-grey on average: their mipmaps
         // fade them to a plain tone, so no scale can shimmer or tile.
-        const mat2 clumpTurn = mat2(0.6, 0.8, -0.8, 0.6);
-        vec4 leaf = texture2D(turfTile, groundXZ * ${TURF_TILE_SCALE.toFixed(5)});
-        vec4 clump = texture2D(turfTile, clumpTurn * groundXZ * 0.137 + 0.31);
+        vec4 leaf = texture2D(turfTile, groundXZ * ${TURF_TILE_SCALE.toFixed(5)}, -0.6);
+        vec4 clump = texture2D(turfTile, turfClump(groundXZ));
         float leafTone = leaf.r * 2.0 - 1.0;
         float clumpTone = clump.r * 2.0 - 1.0;
         vec2 mowFootprint = fwidth(vec2(dot(groundXZ, turfMow.xy),
           dot(groundXZ, vec2(-turfMow.y, turfMow.x))));
-        diffuseColor.rgb = turfColour(groundXZ, mowFootprint, leafTone * 0.007);
+        diffuseColor.rgb = turfColour(groundXZ, mowFootprint, leafTone * 0.035);
         diffuseColor.rgb *= max(0.0, 1.0 + leafTone * 0.62 + clumpTone * 0.24);
         // Roots stay cool and tips dry out first.
         diffuseColor.rgb *= mix(vec3(0.94, 0.99, 1.06), vec3(1.06, 1.01, 0.90), leaf.r);
         // Traffic opens the sward from the gaps between leaves, not as a stain.
-        float bareGround = turfTraffic * smoothstep(0.66, 0.24, leaf.g + clumpTone * 0.22);
+        float bareGround = turfTraffic * (1.0 - smoothstep(0.24, 0.66, leaf.g + clumpTone * 0.22));
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.128, 0.104, 0.052), bareGround * 0.52);
         float waterFilm = smoothstep(-0.38, 0.86,
           0.62 * turfPatch + 0.4 * clumpTone + 0.4 * turfTraffic);
         diffuseColor.rgb *= 1.0 - pitchWet * waterFilm * 0.24;
+        // Tips of the leaves break the rim of a puddle; under it only drowned
+        // leaves and dark soil are left.
+        turfPool = clamp(turfPool * 1.9 - max(0.0, leaf.g * 1.5 + clumpTone * 0.5) * (1.0 - turfPool), 0.0, 1.0);
+        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 0.46 + vec3(0.012, 0.011, 0.007),
+          turfPool * 0.9);
         ${
           wear
             ? `vec4 soil = texture2D(pitchWear, vPitchUv);
         // WebGL2 sRGB texture formats already decode soil/paint into linear light.
-        soil.a *= clamp(1.5 - leaf.g * 1.1, 0.0, 1.4);
+        // Boots thin a sward leaf by leaf: the atlas says how likely bare ground
+        // is, clumps and leaves say where. Its soft halos never show as a stain.
+        soil.a *= 1.8 * smoothstep(-0.22, 0.26,
+          soil.a - 0.52 + turfFleck * 0.24 + clumpTone * 0.34 - (leaf.g - 0.45) * 0.6);
         diffuseColor.rgb = mix(diffuseColor.rgb, soil.rgb, clamp(soil.a * pitchWearOpacity, 0.0, 1.0));`
             : ""
         }
+        ${snow || lines ? "float lineEdge = pitchLineEdge(groundXZ.x, groundXZ.y);" : ""}
         ${
           snow
             ? `
-        // Accumulation in world space. Worn goal mouths, the centre and sprint
-        // marks leave the grass exposed, and leaf tips break the crust.
-        float drifts = 0.5 + turfNoise(groundXZ * vec2(0.34, 0.62)) * 0.29
-          + turfNoise(groundXZ * vec2(1.6, 2.9)) * 0.13 + clumpTone * 0.12;
-        float snowCover = clamp((0.19 + smoothstep(0.19, 0.81, drifts + turfPatch * 0.09) * 0.59)
-          * (1.0 - turfTraffic * 0.8) * (1.12 - leaf.g * 0.3), 0.0, 0.79);
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.50, 0.59, 0.67) * (0.91 + drifts * 0.12), snowCover);
+        // Leaf tips break the crust. Its rim is thin and lets the ground
+        // through in blue; the grass beside it lies in its shade.
+        float snowSoft = 0.09 + 0.3 * max(mowFootprint.x, mowFootprint.y);
+        float snowCover = turfSnow(groundXZ, lineEdge,
+          (leaf.g - 0.45) * 0.5 + clumpTone * 0.42, snowSoft);
+        float snowRim = 4.0 * snowCover * (1.0 - snowCover);
+        diffuseColor.rgb = mix(diffuseColor.rgb * (1.0 - snowRim * 0.35),
+          ${SNOW_GLSL} * (1.0 - pitchFloodlight * 0.3) * (0.96 + clumpTone * 0.12 + turfPatch * 0.05 + turfFleck * 0.04) * (1.0 - snowRim * 0.14),
+          snowCover * 0.94);
         `
             : ""
         }
         ${
           lines
             ? `
-        // Chalk sits on the leaves: tall ones reach over the rim, gaps swallow
-        // it. The box filter keeps a line's energy when it is under a pixel.
-        float lineEdge = pitchLineEdge(groundXZ.x, groundXZ.y);
-        float lineWidth = max(length(vec2(dFdx(lineEdge), dFdy(lineEdge))), 0.0015);
-        vec4 paint = vec4(pitchPaintColor, clamp(0.5 - (lineEdge + leafTone * 0.012) / lineWidth, 0.0, 1.0)
-          * min(1.0, 0.16 / lineWidth));
+        // Chalk sits on the leaves: tall ones reach over the rim, gaps swallow it.
+        vec4 paint = vec4(pitchPaintColor,
+          pitchPaint(groundXZ, dFdx(groundXZ), dFdy(groundXZ), lineEdge, leafTone * 0.012));
         float pitchPaintCoverage = paint.a * clamp(0.90 + leafTone * 0.34 - turfTraffic * 0.12, 0.0, 1.0);
         diffuseColor.rgb = mix(diffuseColor.rgb, paint.rgb * (0.95 + leafTone * 0.24), pitchPaintCoverage);`
             : ""
@@ -318,30 +339,47 @@ function compileBroadcastSurface(shader: PitchShader, { snow, wear, lines }: Sur
     .replace(
       "#include <normal_fragment_maps>",
       `// Leaf tilt plus the roller's lean. World axes need no tangent frame here.
-          vec2 leafLean = (leaf.ba - 0.5) * 1.5 + ((clump.ba - 0.5) * clumpTurn) * 0.55
-            + vec2(-turfMow.y, turfMow.x) * turfStripe * 0.07;
+          vec2 leafLean = (leaf.ba - 0.5) * 1.5 + ((clump.ba - 0.5) * TURF_CLUMP_TURN) * 0.55
+            - turfLay * 0.16;
+          ${snow ? "leafLean *= 1.0 - snowCover * 0.6;" : ""}
           ${lines ? "leafLean *= 1.0 - pitchPaintCoverage * 0.55;" : ""}
+          vec2 waterLean = leafLean * 0.12;
+          if (turfPool > 0.0) {
+            waterLean = mix(waterLean, pitchWet > 0.9 ? turfRipples(groundXZ * 2.6) * 0.09 : vec2(0.0), turfPool);
+            leafLean = mix(leafLean, waterLean, turfPool);
+          }
           normal = normalize((viewMatrix * vec4(leafLean.x, 1.0, leafLean.y, 0.0)).xyz);`,
     )
     .replace(
       "#include <lights_physical_fragment>",
-      `#include <lights_physical_fragment>
-          ${wetCoat(wear, lines, "material.clearcoatRoughness = mix(material.clearcoatRoughness, 0.5, (1.0 - turfGrazing) * 0.75);")}`,
+      `${TURF_SPECULAR_GLSL}
+          #ifdef USE_CLEARCOAT
+          // A thin even film over the leaves, a mirror where water stands.
+          material.clearcoat = mix(material.clearcoat * 0.25, 1.0, turfPool)${lines ? " * (1.0 - pitchPaintCoverage * 0.45)" : ""};
+          material.clearcoatRoughness = mix(0.5, 0.18, turfPool);
+          clearcoatNormal = normalize(mix(clearcoatNormal, normal, turfPool));
+          #endif`,
     )
     .replace(
       "#include <lights_fragment_begin>",
-      softenShadowFrustum(THREE.ShaderChunk.lights_fragment_begin),
+      `${softenShadowFrustum(THREE.ShaderChunk.lights_fragment_begin)}
+          #ifdef USE_CLEARCOAT
+          // A low sun in a puddle would burn out and swallow the white ball. In
+          // the shade of the stands there is no sun to mirror.
+          clearcoatSpecularDirect *= (1.0 - turfShade(groundXZ)) / (1.0 + 2.0 * max(clearcoatSpecularDirect.r,
+            max(clearcoatSpecularDirect.g, clearcoatSpecularDirect.b)));
+          #endif`,
     )
     .replace(
       "#include <opaque_fragment>",
       `outgoingLight *= turfLightField(groundXZ);
-          ${perimeterLight(wear)}
+          ${perimeterLight(lines)}
           #include <opaque_fragment>`,
     );
 }
 
 /** LED boards, goal flash and floodlights mirrored by a wet sward. */
-const perimeterLight = (wear: boolean) => `
+const perimeterLight = (lines: boolean) => `
           if (pitchFloodlight > 0.15 || pitchGoalFlash > 0.01) {
             float ledEdge = max(
               smoothstep(pitchHalf.x - 4.0, pitchHalf.x, abs(groundXZ.x)),
@@ -355,38 +393,6 @@ const perimeterLight = (wear: boolean) => `
               outgoingLight += pitchGoalColor * ledEdge * pitchGoalFlash * goalWave * (0.34 + 0.54 * pitchWet);
             }
           }
-          if (pitchWet > 0.35 && pitchFloodlight > 0.05) {
-            vec3 wetV = normalize(cameraPosition - vec3(groundXZ.x, 0.0, groundXZ.y));
-            // Anisotropic mowed-band modulation shifts specular tightness & grain lean per stripe.
-            float wetAlpha = clamp(mix(0.32, 0.19, pitchWet) * (1.0 - turfStripe * 0.15), 0.13, 0.38);
-            float wetA2 = wetAlpha * wetAlpha;
-            float wetNdv = max(wetV.y, 0.04);
-            float wetFresnel = 0.04 + 0.96 * pow(1.0 - wetNdv, 5.0);
-            vec2 wetGrainUv = groundXZ * 3.7;
-            float wetGrainVis = 1.0 - smoothstep(0.15, 0.75, max(fwidth(wetGrainUv.x), fwidth(wetGrainUv.y)));
-            // Droplets, not crossed sine waves: those printed a grid of bright
-            // bars inside the reflection of every floodlight.
-            vec3 wetN = normalize(vec3(
-              turfNoise(wetGrainUv) * 0.17 * wetGrainVis + turfStripe * 0.09,
-              1.0,
-              turfNoise(wetGrainUv + 37.0) * 0.17 * wetGrainVis
-            ));
-            float dampFilm = clamp(
-              0.30 + 0.45 * waterFilm + 0.15 * (0.5 + 0.5 * turfPatch) + ${wear ? "soil.a * pitchWearOpacity * 1.05" : "0.14 * (0.5 + 0.5 * clumpTone)"},
-              0.22,
-              1.18
-            );
-            float floodSpec = 0.0;
-            vec2 towerXZ = pitchHalf + vec2(15.0, 17.0);
-            for (int fi = 0; fi < 4; fi++) {
-              vec2 signXZ = vec2(fi < 2 ? -1.0 : 1.0, (fi == 0 || fi == 2) ? -1.0 : 1.0);
-              vec3 towerPos = vec3(signXZ.x * towerXZ.x, 28.5, signXZ.y * towerXZ.y);
-              vec3 wetL = normalize(towerPos - vec3(groundXZ.x, 0.0, groundXZ.y));
-              vec3 wetH = normalize(wetL + wetV);
-              float ndh = max(dot(wetN, wetH), 0.0);
-              float denom = ndh * ndh * (wetA2 - 1.0) + 1.0;
-              floodSpec += wetA2 / (3.14159265 * denom * denom);
-            }
-            floodSpec = min(floodSpec, 8.2) * dampFilm;
-            outgoingLight += vec3(0.88, 0.95, 1.0) * floodSpec * smoothstep(0.32, 0.82, pitchWet) * wetFresnel * pitchFloodlight * 0.048;
-          }`;
+          // Tips of the leaves carry the film; the gaps between them stay dark.
+          outgoingLight += turfLamps(groundXZ, normalize(vec3(waterLean.x, 1.0, waterLean.y)), turfPool)
+            * mix((0.84 + 0.16 * turfPatch) * (0.35 + 1.4 * leaf.g), 1.0, turfPool)${lines ? " * (1.0 - pitchPaintCoverage * 0.5)" : ""};`;

@@ -17,6 +17,16 @@ describe("FAQ", () => {
     expect(ld.mainEntity.map((q) => q.acceptedAnswer.text)).toEqual(visible.map((q) => q.a));
   });
 
+  it("promises in the store only what it delivers", () => {
+    const store = FAQ_GROUPS.find((g) => g.id === "loja")!;
+    const answers = store.questions.map((q) => q.a).join("\n");
+    // Visual packs left the store and nothing in the game applies them.
+    expect(answers).not.toMatch(/cosm[eé]tic|visua(l|is)|tema dourado|comemoraç/i);
+    // The checkout runs on the server for a signed-in account only.
+    expect(answers).not.toMatch(/visitante/i);
+    expect(store.questions.find((q) => /sem criar conta/.test(q.q))!.a).toMatch(/^Não\./);
+  });
+
   it("search ignores accents and case", () => {
     const results = searchFaq("NÚVEM sincronizacao");
     expect(results.some((g) => g.id === "salvamento")).toBe(true);

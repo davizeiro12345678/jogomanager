@@ -10,6 +10,16 @@
 @source "./components/security/MfaChallenge.tsx";
 @source "./components/security/PhoneAuthPanel.tsx";
 @source "./components/security/AuthCaptcha.tsx";
+@source "./components/game/athlete/AthleteSlots.tsx";
+@source "./components/ui/alert.tsx";
+@source "./components/game/creation-parts.tsx";
+@source "./components/game/CreationSteps.tsx";
+@source "./components/game/ManagerFields.tsx";
+@source "./components/ui/progress.tsx";
+@source "./components/ui/field.tsx";
+@source "./components/ui/input.tsx";
+@source "./components/ui/native-select.tsx";
+@source "./components/ui/content-state.tsx";
 @source "./components/game/Crest.tsx";
 @source "./components/game/Flag.tsx";
 @source "./components/game/ManagerPortrait.tsx";

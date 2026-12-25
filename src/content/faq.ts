@@ -256,7 +256,7 @@ export const FAQ_GROUPS: FaqGroup[] = [
     questions: [
       {
         q: "A loja é obrigatória para disputar partidas?",
-        a: "Não. Todo o jogo pode ser disputado de graça. Os pacotes adiantam recursos, como moedas, relatórios e impulsos de treino, ou mudam o visual do estádio e das comemorações.",
+        a: "Não. Todo o jogo pode ser disputado de graça. Os pacotes adiantam recursos, como moedas, relatórios e impulsos de treino.",
       },
       {
         q: "Para que servem as moedas?",
@@ -264,15 +264,15 @@ export const FAQ_GROUPS: FaqGroup[] = [
       },
       {
         q: "Qual pacote de moedas rende mais?",
-        a: `Quanto maior o pacote, mais moedas por real. O Cofre de moedas (${price("coins_large")}) tem o melhor custo por moeda e ainda inclui relatórios, impulsos e o tema dourado.`,
+        a: `O Cofre de moedas de ${price("coins_large")} é o que dá mais moedas por real.`,
       },
       {
         q: "Como funciona o Passe de temporada?",
-        a: `É uma assinatura mensal de ${price("season_pass")} que credita ${SEASON_PASS_WEEKLY_COINS} moedas a cada 7 dias, libera relatórios premium ilimitados e todos os cosméticos. Você pode cancelar quando quiser.`,
+        a: `É uma assinatura mensal de ${price("season_pass")} que deixa resgatar ${SEASON_PASS_WEEKLY_COINS} moedas a cada 7 dias e libera relatórios premium ilimitados. Você pode cancelar quando quiser.`,
       },
       {
         q: "Posso comprar sem criar conta?",
-        a: "Sim. A página de pacotes permite comprar como visitante informando um e-mail. Use um endereço ao qual você tenha acesso, para receber a confirmação e vincular os itens depois.",
+        a: "Não. Para comprar, entre na sua conta ou crie uma grátis: os itens comprados ficam guardados nela. Para jogar, a conta continua opcional.",
       },
       {
         q: "O pagamento é seguro?",

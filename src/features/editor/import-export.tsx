@@ -1,84 +1,90 @@
-import { useRef, useState, type ChangeEvent } from "react";
+import { Download, TriangleAlert } from "lucide-react";
+import { useState, type ChangeEvent } from "react";
+
+import { SectionCard } from "@/components/game/screen-parts";
+import { Alert, AlertContent } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { exportCustomJson, importCustomJson, type CustomData } from "@/lib/customData";
+import { editorMessages } from "@/i18n/custom-data-messages";
+import { fillMessage } from "@/i18n/feature-messages";
+import { useT } from "@/i18n/provider";
+import { exportCustomJson, importCustomJson } from "@/lib/customData";
+import { FileButton, Note } from "./fields";
+import { applyEdit, type EditorNote, type EditorTabProps } from "./shared";
 
-/* ================================================== IMPORTAR / EXPORTAR === */
-
-export default function ImportExportTab({
-  data,
-  onChange,
-}: {
-  data: CustomData;
-  onChange: () => void;
-}) {
-  const [msg, setMsg] = useState("");
-  const [error, setError] = useState("");
-  const fileRef = useRef<HTMLInputElement>(null);
+export default function FilesTab({ data, onChange }: EditorTabProps) {
+  const text = editorMessages(useT().lang);
+  const [note, setNote] = useState<EditorNote>(null);
+  /** A file that would take the place of what is stored waits for an answer. */
+  const [waiting, setWaiting] = useState<{ file: string; content: string } | null>(null);
+  const counts = {
+    clubs: Object.keys(data.clubs).length,
+    players: data.players.length,
+    competitions: data.competitions.length,
+  };
 
   function download() {
-    const blob = new Blob([exportCustomJson()], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = "pfm3d-editor.json";
-    a.click();
+    const url = URL.createObjectURL(new Blob([exportCustomJson()], { type: "application/json" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "pfm3d-editor.json";
+    link.click();
     URL.revokeObjectURL(url);
   }
 
-  async function onImport(e: ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
+  function open(content: string) {
+    const result = applyEdit(() => importCustomJson(content));
+    setWaiting(null);
+    setNote({ ok: result.ok, text: result.ok ? text.imported : text[`err_${result.error}`] });
+    onChange();
+  }
+
+  async function choose(event: ChangeEvent<HTMLInputElement>) {
+    const input = event.currentTarget;
+    const file = input.files?.[0];
     if (!file) return;
-    setError("");
-    setMsg("");
+    setNote(null);
+    setWaiting(null);
     try {
-      const text = await file.text();
-      const result = importCustomJson(text);
-      if (result.ok) {
-        setMsg("Dados importados com sucesso.");
-        onChange();
-      } else {
-        setError(result.error);
-      }
+      const content = await file.text();
+      if (counts.clubs + counts.players + counts.competitions)
+        setWaiting({ file: file.name, content });
+      else open(content);
     } catch {
-      setError("Não foi possível ler o arquivo.");
-    } finally {
-      if (fileRef.current) fileRef.current.value = "";
+      setNote({ ok: false, text: text.err_unreadable });
     }
+    input.value = "";
   }
 
   return (
-    <div className="mt-4 grid gap-4 sm:grid-cols-2">
-      <div className="rounded-xl border border-border/60 surface-card p-5">
-        <h2 className="font-display text-sm uppercase tracking-wide">Exportar</h2>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Baixe um arquivo .json com todos os clubes, jogadores e competições que você cadastrou.
-        </p>
-        <p className="mt-2 text-xs text-muted-foreground">
-          {Object.keys(data.clubs).length} clube(s) · {data.players.length} jogador(es) ·{" "}
-          {data.competitions.length} competição(ões)
-        </p>
+    <div className="grid gap-4">
+      <Note note={note} />
+      <SectionCard title={text.exportTitle}>
+        <p>{text.exportHint}</p>
+        <p className="mt-1 text-sm text-muted-foreground">{fillMessage(text.counts, counts)}</p>
         <Button className="mt-4" onClick={download}>
-          Baixar arquivo .json
+          <Download aria-hidden="true" />
+          {text.exportButton}
         </Button>
-      </div>
-
-      <div className="rounded-xl border border-border/60 surface-card p-5">
-        <h2 className="font-display text-sm uppercase tracking-wide">Importar</h2>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Importe um arquivo exportado anteriormente. Isso substitui os dados salvos neste
-          navegador.
-        </p>
-        <Input
-          ref={fileRef}
-          type="file"
-          accept="application/json"
-          className="mt-4"
-          onChange={onImport}
-        />
-        {msg && <p className="mt-2 text-sm text-emerald-400">{msg}</p>}
-        {error && <p className="mt-2 text-sm text-destructive">{error}</p>}
-      </div>
+      </SectionCard>
+      <SectionCard title={text.importTitle}>
+        <p className="mb-4">{text.importHint}</p>
+        {waiting ? (
+          <Alert variant="warning">
+            <TriangleAlert aria-hidden="true" />
+            <AlertContent className="break-words">
+              {fillMessage(text.importAsk, { file: waiting.file })}
+            </AlertContent>
+            <Button variant="destructive" onClick={() => open(waiting.content)}>
+              {text.importYes}
+            </Button>
+            <Button variant="outline" autoFocus onClick={() => setWaiting(null)}>
+              {text.cancel}
+            </Button>
+          </Alert>
+        ) : (
+          <FileButton label={text.importButton} accept="application/json" onPick={choose} />
+        )}
+      </SectionCard>
     </div>
   );
 }

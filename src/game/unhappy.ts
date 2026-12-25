@@ -23,14 +23,6 @@ export interface Grievance {
   detail: string;
 }
 
-export const REASON_LABEL: Record<UnhappyReason, string> = {
-  minutos: "Sem minutos",
-  oferta: "Quer sair",
-  salario: "Salário defasado",
-  moral: "Moral baixa",
-  promessa: "Promessa quebrada",
-};
-
 /** Detecta os insatisfeitos do elenco a partir dos fatos da carreira. */
 export function detectUnhappy(state: CareerState): Grievance[] {
   const out: Grievance[] = [];
@@ -94,13 +86,6 @@ export function detectUnhappy(state: CareerState): Grievance[] {
 }
 
 export type TalkAction = "elogiar" | "prometer" | "multar" | "liberar";
-
-export const TALK_LABEL: Record<TalkAction, string> = {
-  elogiar: "Elogiar em público",
-  prometer: "Prometer titularidade",
-  multar: "Multar e cobrar",
-  liberar: "Liberar para negociar",
-};
 
 export interface TalkResult {
   ok: boolean;

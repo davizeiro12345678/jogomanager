@@ -1,23 +1,39 @@
 import { useEffect, useState, type FormEvent } from "react";
+
+import { SectionCard } from "@/components/game/screen-kit";
+import { Button } from "@/components/ui/button";
+import {
+  accountSecurityMessages,
+  type AccountSecurityText,
+} from "@/i18n/account-security-messages";
+import { useT } from "@/i18n/context";
 import { getConfiguredSupabaseClient, supabase } from "@/integrations/supabase/client";
+
+import { AccountNotice } from "./AccountNotice";
+import { CodeField, PhoneField } from "./PhoneFields";
 
 const E164 = /^\+[1-9]\d{7,14}$/;
 
 export function VerifiedPhoneSettings() {
+  const text = accountSecurityMessages(useT().lang);
   const [phone, setPhone] = useState("");
   const [hasPhone, setHasPhone] = useState(false);
   const [challengePhone, setChallengePhone] = useState("");
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState("");
+  const [lastRequest, setLastRequest] = useState(0);
+  const [notice, setNotice] = useState<keyof AccountSecurityText | "">("");
 
   useEffect(() => {
     const client = getConfiguredSupabaseClient();
     if (!client) return;
     let active = true;
-    void client.auth.getUser().then(({ data }) => {
-      if (active) setHasPhone(Boolean(data.user?.phone));
-    });
+    void client.auth.getUser().then(
+      ({ data }) => {
+        if (active) setHasPhone(Boolean(data.user?.phone));
+      },
+      () => undefined,
+    );
     return () => {
       active = false;
     };
@@ -28,11 +44,11 @@ export function VerifiedPhoneSettings() {
     if (busy) return;
     const normalized = phone.trim();
     if (!E164.test(normalized)) {
-      setNotice("Use telefone internacional, por exemplo +5511999999999.");
+      setNotice("err_phone");
       return;
     }
     if (challengePhone && challengePhone !== normalized) {
-      setNotice("Confirme o número original ou solicite uma alteração nova.");
+      setNotice("err_phoneChanged");
       return;
     }
     setBusy(true);
@@ -41,12 +57,12 @@ export function VerifiedPhoneSettings() {
       const assurance = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
       if (assurance.error) throw assurance.error;
       if (assurance.data?.nextLevel === "aal2" && assurance.data.currentLevel !== "aal2") {
-        setNotice("Confirme seu segundo fator antes de modificar o telefone da conta.");
+        setNotice("err_secondStep");
         return;
       }
       if (challengePhone) {
         if (!/^\d{4,10}$/.test(code.trim())) {
-          setNotice("Informe um código de confirmação numérico.");
+          setNotice("err_code");
           return;
         }
         const result = await supabase.auth.verifyOtp({
@@ -59,72 +75,62 @@ export function VerifiedPhoneSettings() {
         setChallengePhone("");
         setCode("");
         setPhone("");
-        setNotice("Telefone confirmado. Agora você pode entrar com código telefônico.");
+        setNotice("ok_phone");
+        return;
+      }
+      if (Date.now() - lastRequest < 60_000) {
+        setNotice("codeWait");
         return;
       }
       const result = await supabase.auth.updateUser({ phone: normalized });
       if (result.error) throw result.error;
+      setLastRequest(Date.now());
       setChallengePhone(normalized);
-      setNotice("Se o envio estiver habilitado, você receberá um código de confirmação.");
+      setNotice("phoneChangeSent");
     } catch {
-      setNotice("A alteração do telefone não foi concluída. Tente novamente.");
+      setNotice("err_phoneChange");
     } finally {
       setBusy(false);
     }
   }
 
   return (
-    <section className="surface-card mt-5 space-y-3 p-5" aria-labelledby="verified-phone-heading">
-      <h2 id="verified-phone-heading" className="font-display text-lg font-bold">
-        Telefone da conta
-      </h2>
-      <p className="text-sm text-muted-foreground">
-        {hasPhone
-          ? "Você tem um telefone cadastrado. É possível substituí-lo após confirmar o novo número."
-          : "Cadastre e confirme um telefone para poder usar o acesso por SMS ou WhatsApp."}
-      </p>
-      <form className="space-y-3" onSubmit={(event) => void onSubmit(event)}>
-        <label className="block text-sm">
-          Número internacional
-          <input
-            className="mt-1 min-h-11 w-full rounded border border-input bg-background px-3"
-            autoComplete="tel"
-            inputMode="tel"
-            type="tel"
-            value={phone}
-            onChange={(event) => setPhone(event.target.value)}
-            placeholder="+5511999999999"
-            maxLength={16}
-            required
-          />
-        </label>
-        {challengePhone && (
-          <label className="block text-sm">
-            Código recebido
-            <input
-              className="mt-1 min-h-11 w-full rounded border border-input bg-background px-3"
-              type="text"
-              autoComplete="one-time-code"
-              inputMode="numeric"
-              value={code}
-              onChange={(event) => setCode(event.target.value)}
-              maxLength={10}
-            />
-          </label>
-        )}
-        <button
-          type="submit"
-          disabled={busy}
-          className="min-h-11 rounded bg-primary px-4 py-2 text-primary-foreground disabled:opacity-50"
-        >
-          {challengePhone ? "Confirmar telefone" : "Solicitar código de confirmação"}
-        </button>
-      </form>
-      {notice && (
-        <p role="status" className="text-sm">
-          {notice}
+    <SectionCard title={text.accountPhone}>
+      <form className="grid gap-4" onSubmit={(event) => void onSubmit(event)} aria-busy={busy}>
+        <p className="text-sm text-muted-foreground">
+          {hasPhone ? text.accountPhoneSet : text.accountPhoneNone}
         </p>
-      )}
-    </section>
+        <PhoneField
+          text={text}
+          value={phone}
+          invalid={notice === "err_phone"}
+          onValue={setPhone}
+          required
+        />
+        {challengePhone && (
+          <CodeField text={text} value={code} invalid={notice === "err_code"} onValue={setCode} />
+        )}
+        <Button type="submit" variant="outline" loading={busy}>
+          {challengePhone ? text.confirmCode : text.askCode}
+        </Button>
+        {challengePhone && (
+          <Button
+            type="button"
+            variant="ghost"
+            disabled={busy}
+            onClick={() => {
+              setChallengePhone("");
+              setCode("");
+              setNotice("");
+            }}
+          >
+            {text.otherNumber}
+          </Button>
+        )}
+        {notice !== "err_phone" && notice !== "err_code" && (
+          <AccountNotice text={text} name={notice} />
+        )}
+      </form>
+    </SectionCard>
   );
 }

@@ -1,9 +1,9 @@
 /** Match ball mesh, bounce deformation and contact shadow. */
 import { useEffect, useMemo, useRef, type RefObject } from "react";
-import { useFrame } from "@react-three/fiber";
+import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { censusRef } from "@/game/scene-census";
-import { footballTextures } from "./textures/ball";
+import { footballTextures, seamRelief, shadeBall } from "./textures/ball";
 import { ktx2, needsKtx2ProceduralFallback, onKtx2Ready } from "@/game/textures/ktx2";
 import { BallResponse } from "@/game/ball-response";
 import type { SimView } from "@/game/sim-contracts";
@@ -16,6 +16,7 @@ import {
   presentationBall,
   rotatePresentationBall,
 } from "./stadium-ball";
+import { castOnPitch, OVER_SHADOWS } from "../players/pitch-casters";
 import { softShadowTexture } from "../players/soft-shadow";
 
 function constantBallMap(
@@ -173,6 +174,18 @@ export function Ball({
     [],
   );
   const shadowOut = useMemo(() => ({ scale: 1, opacity: 0.42 }), []);
+  const scene = useThree((state) => state.scene);
+  // The pitch silhouettes ask for the ball while they are on; then the blob rests.
+  const silhouette = useRef(false);
+  useEffect(
+    () =>
+      castOnPitch(scene, (shadows) => {
+        const at = ref.current?.matrixWorld;
+        silhouette.current = true;
+        if (at) shadows.capsule(at, 0, 0.12, at, 0, 0.12);
+      }),
+    [scene],
+  );
   useEffect(() => {
     puff.current?.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   }, []);
@@ -240,6 +253,8 @@ export function Ball({
     }
     const s = shadow.current;
     if (s) {
+      s.visible = !silhouette.current;
+      silhouette.current = false;
       s.position.set(m.position.x, 0.018, m.position.z);
       const appearance = ballShadowAppearance(visualBall.height, shadowOut);
       s.scale.setScalar(appearance.scale);
@@ -293,19 +308,20 @@ export function Ball({
     }
   });
   const ball = (
-    <mesh ref={ref} castShadow={false} position={[0, 0.13, 0]}>
-      <sphereGeometry args={[0.12, high ? 28 : 18, high ? 20 : 12]} />
+    <mesh ref={ref} castShadow={false} position={[0, 0.13, 0]} renderOrder={OVER_SHADOWS}>
+      <sphereGeometry args={[0.12, high ? 40 : 18, high ? 26 : 12]} />
       {high ? (
         <meshPhysicalMaterial
           ref={matRef as RefObject<THREE.MeshPhysicalMaterial>}
+          {...seamRelief}
           map={textures?.map ?? null}
           emissive={night ? (hiVis ? "#d6e635" : "#e2ebf5") : "#000000"}
           emissiveMap={night ? (textures?.map ?? null) : null}
-          emissiveIntensity={night ? 0.14 : 0}
+          emissiveIntensity={night ? 0.05 : 0}
           bumpMap={textures?.bumpMap ?? null}
-          bumpScale={0.0012}
+          bumpScale={0.003}
           roughnessMap={textures?.roughnessMap ?? null}
-          color={hiVis ? "#f2ff45" : "#ffffff"}
+          color={hiVis ? "#f2ff45" : "#d3d4d0"}
           roughness={0.65 - wet * 0.27}
           metalness={0}
           clearcoat={0.22 + wet * 0.38}
@@ -315,6 +331,7 @@ export function Ball({
       ) : (
         <meshStandardMaterial
           ref={matRef as RefObject<THREE.MeshStandardMaterial>}
+          onBeforeCompile={shadeBall}
           map={textures?.map ?? null}
           emissive={night ? (hiVis ? "#d6e635" : "#e2ebf5") : "#000000"}
           emissiveMap={night ? (textures?.map ?? null) : null}

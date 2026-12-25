@@ -1,5 +1,8 @@
 import { Volume2, VolumeX, Eye, EyeOff } from "lucide-react";
 
+import { useT } from "@/i18n/context";
+import { cutsceneMessages } from "@/i18n/cutscene-messages";
+
 interface CutsceneSettingsProps {
   captions: boolean;
   pendingChoice: boolean;
@@ -29,12 +32,13 @@ export function CutsceneSettings({
   mode,
   onToggleMode,
 }: CutsceneSettingsProps) {
+  const words = cutsceneMessages(useT().lang);
   return (
     <div
       id="cutscene-settings"
       className="cutscene-settings"
       role="group"
-      aria-label="Preferências da cena"
+      aria-label={words.settings}
     >
       <button
         type="button"
@@ -44,7 +48,7 @@ export function CutsceneSettings({
         className="cutscene-control px-3 text-xs"
       >
         {captions ? <Eye size={17} /> : <EyeOff size={17} />}
-        {captions ? "Ocultar legendas" : "Mostrar legendas"}
+        {captions ? words.hideCaptions : words.showCaptions}
       </button>
       {narrate && (
         <button
@@ -54,7 +58,7 @@ export function CutsceneSettings({
           className="cutscene-control px-3 text-xs"
         >
           {voiceEnabled ? <Volume2 size={17} /> : <VolumeX size={17} />}
-          {voiceEnabled ? "Desligar voz" : "Ligar voz"}
+          {voiceEnabled ? words.voiceOff : words.voiceOn}
         </button>
       )}
       <button
@@ -64,7 +68,7 @@ export function CutsceneSettings({
         className="cutscene-control px-3 text-xs"
       >
         {ambientEnabled ? <Volume2 size={17} /> : <VolumeX size={17} />}
-        Som ambiente
+        {words.ambience}
       </button>
       <button
         type="button"
@@ -72,10 +76,10 @@ export function CutsceneSettings({
         onClick={onToggleAutomatic}
         className="cutscene-control px-3 text-xs"
       >
-        Automático
+        {words.automatic}
       </button>
       <button type="button" onClick={onToggleMode} className="cutscene-control px-3 text-xs">
-        {mode === "3d" ? "Cena ilustrada" : "Ver palco 3D"}
+        {mode === "3d" ? words.see2d : words.see3d}
       </button>
     </div>
   );

@@ -1,6 +1,7 @@
 import { ContactShadows, Environment, Lightformer } from "@react-three/drei";
 import { Canvas, useThree } from "@react-three/fiber";
-import { useLayoutEffect, useMemo, useRef } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { honourMaterialEnvironment } from "@/game/graphics/material-environment";
 import * as THREE from "three";
 
 import { kitFor } from "@/game/kits";
@@ -260,6 +261,8 @@ function AthletePortraitScene({ athlete }: { athlete: AthleteHeroData }) {
 
 function PortraitCamera() {
   const camera = useThree((state) => state.camera);
+  const scene = useThree((state) => state.scene);
+  useEffect(() => honourMaterialEnvironment(scene), [scene]);
   useLayoutEffect(() => {
     camera.position.set(1.35, 1.28, 4.25);
     camera.lookAt(0, 1.02, 0);

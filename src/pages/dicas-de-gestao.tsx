@@ -32,7 +32,6 @@ export function TipsPage() {
 
   return (
     <ArticleShell
-      kicker="Gestão esportiva"
       title="Como administrar uma temporada inteira no manager de futebol"
       intro="Uma temporada é uma sequência de decisões relacionadas: calendário, elenco, condição física, tática, objetivos e dinheiro. Este guia organiza o trabalho do treinador sem prometer vitórias automáticas."
       path={PATH}
@@ -71,11 +70,8 @@ export function TipsPage() {
         <p>
           Registre duas listas: problemas que você consegue resolver com a escalação atual e
           problemas que exigem contratação. A primeira lista pertence ao planejamento tático; a
-          segunda pode ser aprofundada no
-          <Link to="/mercado-de-transferencias" className="text-primary underline">
-            guia de mercado de transferências
-          </Link>
-          .
+          segunda pode ser aprofundada no{" "}
+          <Link to="/mercado-de-transferencias">guia de mercado de transferências</Link>.
         </p>
       </Section>
 
@@ -85,22 +81,22 @@ export function TipsPage() {
           podem exigir alternativas em posições de alto desgaste, enquanto uma semana sem partida
           pode servir para revisar a equipe e recuperar atletas.
         </p>
-        <ol className="list-decimal space-y-2 pl-5">
+        <ol>
           <li>
-            <strong className="text-foreground">Marque confrontos difíceis:</strong> rivais de alto
-            nível ou fases eliminatórias.
+            <strong>Marque confrontos difíceis:</strong> rivais de alto nível ou fases
+            eliminatórias.
           </li>
           <li>
-            <strong className="text-foreground">Identifique intervalos curtos:</strong> observe
-            quais jogadores acumulam mais minutos.
+            <strong>Identifique intervalos curtos:</strong> observe quais jogadores acumulam mais
+            minutos.
           </li>
           <li>
-            <strong className="text-foreground">Liste alternativas:</strong> determine quais
-            reservas cobrem mais de uma posição.
+            <strong>Liste alternativas:</strong> determine quais reservas cobrem mais de uma
+            posição.
           </li>
           <li>
-            <strong className="text-foreground">Reavalie semanalmente:</strong> lesões, suspensões e
-            resultados podem mudar o plano.
+            <strong>Reavalie semanalmente:</strong> lesões, suspensões e resultados podem mudar o
+            plano.
           </li>
         </ol>
         <p>
@@ -146,11 +142,8 @@ export function TipsPage() {
           ataque.
         </p>
         <p>
-          Aprenda a avaliar os setores com o
-          <Link to="/melhores-formacoes" className="text-primary underline">
-            guia de formações e ajustes táticos
-          </Link>
-          .
+          Aprenda a avaliar os setores com o{" "}
+          <Link to="/melhores-formacoes">guia de formações e ajustes táticos</Link>.
         </p>
       </Section>
 
@@ -195,7 +188,7 @@ export function TipsPage() {
           período cada custo é cobrado. Não compare uma folha semanal com uma receita mensal sem
           converter ambos para o mesmo intervalo.
         </p>
-        <ol className="list-decimal space-y-2 pl-5">
+        <ol>
           <li>Registre o caixa atual e os custos recorrentes conhecidos.</li>
           <li>Projete esses custos até a próxima revisão do calendário.</li>
           <li>
@@ -220,15 +213,8 @@ export function TipsPage() {
         <p>
           Se a projeção ficar negativa, revise os gastos adiáveis e o custo das alternativas antes
           de enfraquecer uma posição essencial. Para avaliar o custo de cada reforço, consulte o{" "}
-          <Link to="/mercado-de-transferencias" className="text-primary underline">
-            guia de transferências
-          </Link>
-          . Para comparar candidatos, use o
-          <Link to="/guia-de-scouting" className="text-primary underline">
-            {" "}
-            scouting
-          </Link>
-          .
+          <Link to="/mercado-de-transferencias">guia de transferências</Link>. Para comparar
+          candidatos, use o<Link to="/guia-de-scouting"> scouting</Link>.
         </p>
       </Section>
 
@@ -264,30 +250,19 @@ export function TipsPage() {
           Use os dados das ligas reais desta página como contexto, não como promessa do que ocorrerá
           dentro da simulação. A tabela de uma competição externa tem participantes e acontecimentos
           próprios; sua carreira cria outra história. Consulte as{" "}
-          <Link to="/tabelas" className="text-primary underline">
-            tabelas de futebol reais
-          </Link>{" "}
-          para explorar o contexto.
+          <Link to="/tabelas">tabelas de futebol reais</Link> para explorar o contexto.
         </p>
         <p>
           Se o problema for a qualidade das alternativas disponíveis, identifique candidatos no{" "}
-          <Link to="/guia-de-scouting" className="text-primary underline">
-            scouting
-          </Link>
-          . Se envolver custos ou negociação, siga o
-          <Link to="/mercado-de-transferencias" className="text-primary underline">
-            guia específico de transferências
-          </Link>
-          . Assim, cada decisão usa um material diferente, em vez de repetir o mesmo artigo em
-          várias páginas.
+          <Link to="/guia-de-scouting">scouting</Link>. Se envolver custos ou negociação, siga o{" "}
+          <Link to="/mercado-de-transferencias">guia específico de transferências</Link>. Assim,
+          cada decisão usa um material diferente, em vez de repetir o mesmo artigo em várias
+          páginas.
         </p>
         <p>
           Antes de alterações grandes na carreira, exporte uma cópia quando possível e confirme o
-          estado da sincronização. Veja as
-          <Link to="/jogar-offline" className="text-primary underline">
-            orientações de salvamento e uso offline
-          </Link>
-          .
+          estado da sincronização. Veja as{" "}
+          <Link to="/jogar-offline">orientações de salvamento e uso offline</Link>.
         </p>
       </Section>
       <Section id="rotina" title="10. Uma rotina curta entre duas rodadas">
@@ -297,7 +272,7 @@ export function TipsPage() {
           suspensão ou confirmar uma negociação sem olhar o saldo previsto. O tempo necessário varia
           com o clube e a fase do calendário.
         </p>
-        <ol className="list-decimal space-y-2 pl-5">
+        <ol>
           <li>Registre um problema e um ponto positivo da última partida.</li>
           <li>Confira condição, lesões, suspensões e opções para cada posição.</li>
           <li>Escolha uma prioridade para o próximo confronto, com uma alternativa no banco.</li>
@@ -308,11 +283,8 @@ export function TipsPage() {
           Em uma semana tranquila, aprofunde a avaliação do elenco. Em uma sequência apertada,
           priorize disponibilidade e cobertura. Uma decisão adiada conscientemente é melhor do que
           negociar por hábito sem uma carência definida. Retome o
-          <Link to="/guias" className="text-primary underline">
-            {" "}
-            roteiro de primeiros passos
-          </Link>
-          quando precisar reorganizar a base do plano.
+          <Link to="/guias"> roteiro de primeiros passos</Link> quando precisar reorganizar a base
+          do plano.
         </p>
       </Section>
       <Section id="crise" title="11. Como diagnosticar uma sequência ruim sem desmontar o projeto">
@@ -332,11 +304,8 @@ export function TipsPage() {
           Evite financiar uma reação com receitas que ainda dependem de venda ou premiação. Uma
           contratação pode resolver uma função e simultaneamente criar um problema de caixa. Compare
           a correção com as alternativas internas e use o
-          <Link to="/mercado-de-transferencias" className="text-primary underline">
-            {" "}
-            método de custo total
-          </Link>
-          antes de assumir outro compromisso.
+          <Link to="/mercado-de-transferencias"> método de custo total</Link> antes de assumir outro
+          compromisso.
         </p>
       </Section>
       <Section id="fechamento" title="12. Termine a temporada com um balanço que ajude a próxima">
@@ -356,11 +325,7 @@ export function TipsPage() {
           Guarde uma cópia da carreira quando a exportação estiver disponível e confira a
           sincronização. O balanço pessoal e o backup servem a objetivos diferentes: um preserva o
           raciocínio; o outro ajuda a preservar o progresso. Veja o
-          <Link to="/jogar-offline" className="text-primary underline">
-            {" "}
-            guia de saves e conexão
-          </Link>
-          .
+          <Link to="/jogar-offline"> guia de saves e conexão</Link>.
         </p>
       </Section>
     </ArticleShell>

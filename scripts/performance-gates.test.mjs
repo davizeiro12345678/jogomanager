@@ -568,6 +568,33 @@ test("startup measurement retains the deferred hydration runtime and its bootstr
   }
 });
 
+test("the bundle check refuses a second way into the app, which would undo the short preload lists", () => {
+  const cwd = mkdtempSync(path.join(tmpdir(), "bootstrap-starts-"));
+  try {
+    const check = (bootstrap) => {
+      for (const [name, source] of Object.entries({
+        "index-bootstrap.js": bootstrap,
+        "hydrate-app-test.js": 'export const dashboard=()=>import("./dashboard-lazy.js");',
+        "dashboard-lazy.js": 'export const screen="unopened dashboard";',
+      }))
+        writeFileSync(path.join(cwd, name), source);
+      return spawnSync(
+        process.execPath,
+        [path.join(root, "scripts/bundle-report.mjs"), "fixture", cwd, "--check"],
+        { cwd, encoding: "utf8" },
+      ).stderr;
+    };
+    const one = 'export const start=()=>import("./hydrate-app-test.js");';
+    assert.doesNotMatch(check(one), /one way into the app/);
+    assert.match(
+      check(one + 'export const peek=()=>import("./dashboard-lazy.js");'),
+      /one way into the app: 1 bootstraps start hydrate-app-test\.js, dashboard-lazy\.js/,
+    );
+  } finally {
+    rmSync(cwd, { recursive: true, force: true });
+  }
+});
+
 test("multiplayer analyzer uses the existing static/root/hydration closure and excludes lazy live graphics", () => {
   const cwd = mkdtempSync(path.join(tmpdir(), "multiplayer-startup-"));
   try {

@@ -87,19 +87,22 @@ function normalizedFinanceEventIds(value: unknown, ledgerIds: string[]) {
   let dropped = value !== undefined && !Array.isArray(value) ? 1 : 0;
   const seen = new Set<string>();
   const ids: string[] = [];
-  for (const candidate of [...source, ...ledgerIds]) {
+  const track = (candidate: unknown) => {
     if (
       typeof candidate !== "string" ||
       candidate.trim().length === 0 ||
       candidate.length > 180 ||
       seen.has(candidate)
-    ) {
-      dropped++;
-      continue;
-    }
+    )
+      return false;
     seen.add(candidate);
     ids.push(candidate);
-  }
+    return true;
+  };
+  for (const candidate of source) if (!track(candidate)) dropped++;
+  // Every healthy save keeps an id both here and in its ledger entry. Only the
+  // ids of older saves are missing, and adding them repairs nothing.
+  for (const candidate of ledgerIds) track(candidate);
   const bounded = ids.slice(-MAX_TRACKED_FINANCE_EVENT_IDS);
   return {
     ids: bounded,

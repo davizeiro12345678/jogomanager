@@ -7,16 +7,22 @@ import { useRuntimeSceneBudget } from "@/components/game/runtime-budget-context"
 import type { SupporterMatchday } from "@/game/career-world-types";
 import { censusRef } from "@/game/scene-census";
 import { stadiumMaterials, type StadiumFamilySpec } from "@/game/stadium-family";
-import type { SimView } from "@/game/sim-contracts";
+import type { SimView, TeamSetup } from "@/game/sim-contracts";
 import { FIELD_X, FIELD_Z } from "@/game/sim-rules";
-import type { TimeOfDay } from "@/game/matchday";
+import type { TimeOfDay, Weather } from "@/game/matchday";
 import { stadiumBackgroundMaterial } from "@/game/stadium-background-material";
 import {
   STADIUM_AISLE_WIDTH,
   stadiumAisleCenters,
   stadiumSeatFront,
 } from "@/game/stadium-structure";
-import { bakeStadiumTierGeometry } from "@/game/stadium-tier-baked";
+import {
+  aimStandLight,
+  createStandLight,
+  standSurface,
+  type StandLight,
+} from "@/game/stadium-stand-light";
+import { crowdWardrobe } from "@/game/bowl-attendance";
 import { stadiumTierInstances, type StadiumTierInstance } from "@/game/stadium-tier-instances";
 import { ktx2, needsKtx2ProceduralFallback, onKtx2Ready } from "@/game/textures/ktx2";
 import { useVisual } from "@/game/visual-settings";
@@ -27,7 +33,6 @@ import type { Quality } from "../Stadium3D";
 import { ArenaArchitecture } from "./ArenaArchitecture";
 import { BowlStands } from "./BowlStands";
 import { CrowdLod } from "./CrowdLod";
-import { StaticBatch } from "./StaticBatch";
 import {
   concreteAlbedo,
   concreteRoughness,
@@ -176,19 +181,12 @@ function TierInstances({
   material,
   placements,
   receiveShadow = false,
-  batching,
 }: {
   geometry: THREE.BufferGeometry;
   material: THREE.Material;
   placements: StadiumTierInstance[];
   receiveShadow?: boolean;
-  batching: "instanced" | "merged" | "legacy";
 }) {
-  const baked = useMemo(
-    () => (batching === "merged" ? bakeStadiumTierGeometry(geometry, placements) : null),
-    [batching, geometry, placements],
-  );
-  useEffect(() => () => baked?.dispose(), [baked]);
   const ref = useRef<THREE.InstancedMesh>(null);
   useEffect(() => {
     const mesh = ref.current;
@@ -211,27 +209,6 @@ function TierInstances({
     mesh.computeBoundingBox();
     mesh.computeBoundingSphere();
   }, [geometry, material, placements]);
-  if (batching === "merged")
-    return (
-      <mesh geometry={baked!} material={material} receiveShadow={receiveShadow} dispose={null} />
-    );
-  if (batching === "legacy")
-    return (
-      <group>
-        {placements.map((placement, index) => (
-          <mesh
-            key={index}
-            geometry={geometry}
-            material={material}
-            position={placement.position}
-            scale={placement.scale}
-            rotation={[0, placement.rotationY, 0]}
-            receiveShadow={receiveShadow}
-            dispose={null}
-          />
-        ))}
-      </group>
-    );
   return (
     <instancedMesh
       ref={ref}
@@ -249,7 +226,9 @@ function Tiers({
   high,
   night,
   family,
+  light,
 }: {
+  light?: StandLight | undefined;
   rings: number;
   homeColor: string;
   awayColor: string;
@@ -258,20 +237,7 @@ function Tiers({
   family: StadiumFamilySpec;
 }) {
   const sceneTier = useRuntimeSceneBudget().tier;
-  const physical =
-    sceneTier === "cinema" ||
-    (typeof location !== "undefined" &&
-      location.pathname.endsWith("/graphics-benchmark.html") &&
-      new URLSearchParams(location.search).get("backgroundLighting") === "legacy");
-  // All profiles (including cinema) default to instanced placements (3 draws)
-  // rather than mounting 748 legacy authoring meshes. Keep ?tierBatch=legacy
-  // query override available for A/B debugging.
-  const requestedBatch =
-    typeof location !== "undefined" ? new URLSearchParams(location.search).get("tierBatch") : null;
-  const batching =
-    requestedBatch === "instanced" || requestedBatch === "merged" || requestedBatch === "legacy"
-      ? requestedBatch
-      : "instanced";
+  const physical = sceneTier === "cinema";
   const lenX = FIELD_X * 2 + 30;
   const lenZ = FIELD_Z * 2 + 34;
   const physicalConcrete = useConcrete(
@@ -283,10 +249,11 @@ function Tiers({
     // ruled a pale line across every row and flattened the crowd.
     0.42,
   );
-  const concrete = useMemo(
-    () => (physical ? physicalConcrete : stadiumBackgroundMaterial(physicalConcrete)),
-    [physical, physicalConcrete],
-  );
+  const concrete = useMemo(() => {
+    if (physical) return physicalConcrete;
+    const material = stadiumBackgroundMaterial(physicalConcrete);
+    return light ? standSurface(material, light) : material;
+  }, [physical, physicalConcrete, light]);
   useEffect(() => {
     if (concrete === physicalConcrete) return undefined;
     const sync = () => {
@@ -321,6 +288,7 @@ function Tiers({
     const m = physical
       ? new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 0.82 })
       : new THREE.MeshLambertMaterial({ color: "#ffffff" });
+    if (light && m instanceof THREE.MeshLambertMaterial) standSurface(m, light);
     if (t) {
       const c = t.clone();
       c.needsUpdate = true;
@@ -332,9 +300,11 @@ function Tiers({
       m.color = new THREE.Color(homeColor);
     }
     return m;
-  }, [homeColor, lenX, physical, seatTexture]);
+  }, [homeColor, lenX, light, physical, seatTexture]);
   const seatMatSide = useMemo(() => {
     const c = seatMat.clone();
+    // `clone` copies no shader hook.
+    if (light && c instanceof THREE.MeshLambertMaterial) standSurface(c, light);
     if (c.map) {
       const t = c.map.clone();
       t.needsUpdate = true;
@@ -342,13 +312,13 @@ function Tiers({
       c.map = t;
     }
     return c;
-  }, [seatMat, lenZ]);
+  }, [seatMat, lenZ, light]);
   useEffect(() => {
     if (!seatTexture) return;
-    const seatTint = night ? "#9aa9bc" : "#e6eaee";
+    const seatTint = night && (physical || !light) ? "#9aa9bc" : "#e6eaee";
     (seatMat as THREE.MeshStandardMaterial).color.set(seatTint);
     (seatMatSide as THREE.MeshStandardMaterial).color.set(seatTint);
-  }, [seatMat, seatMatSide, seatTexture, night]);
+  }, [seatMat, seatMatSide, seatTexture, night, light, physical]);
   useEffect(
     () => () => {
       seatMat.map?.dispose();
@@ -370,38 +340,25 @@ function Tiers({
     [concreteGeometry, endGeometry],
   );
 
-  const buckets = (
-    <>
+  return (
+    <group ref={censusRef("static")}>
       <TierInstances
         geometry={concreteGeometry}
         material={concrete}
         placements={placements.concrete}
         receiveShadow
-        batching={batching}
       />
       <TierInstances
         geometry={chairFront}
         material={seatMat}
         placements={placements.longitudinalSeats}
-        batching={batching}
       />
       <TierInstances
         geometry={endGeometry}
         material={seatMatSide}
         placements={placements.endSeats}
-        batching={batching}
       />
-    </>
-  );
-  return batching === "legacy" ? (
-    <StaticBatch
-      immutable
-      signature={`tiers:${rings}:${concrete.uuid}:${seatMat.uuid}:${seatMatSide.uuid}`}
-    >
-      {buckets}
-    </StaticBatch>
-  ) : (
-    <group ref={censusRef("static")}>{buckets}</group>
+    </group>
   );
 }
 
@@ -440,9 +397,18 @@ type StandProps = {
   rings: number;
   occupancy: number;
   supporters?: SupporterMatchday | undefined;
+  covered: boolean;
+  time: TimeOfDay;
+  weather?: Weather | undefined;
+  wet?: number | undefined;
 };
 
-function ModelledStands({ accent, ...props }: StandProps & { accent: string }) {
+function ModelledStands({
+  accent,
+  home,
+  away,
+  ...props
+}: StandProps & { accent: string; home: TeamSetup; away: TeamSetup }) {
   const { family, night } = props;
   const concrete = useBackgroundConcrete(
     night ? family.concreteNight : family.concreteDay,
@@ -458,10 +424,16 @@ function ModelledStands({ accent, ...props }: StandProps & { accent: string }) {
       homeColor={props.homeColor}
       awayColor={props.awayColor}
       accent={accent}
+      home={home}
+      away={away}
       steel={family.steelColor}
       occupancy={props.occupancy}
       pulse={props.goalPulse}
       supporters={props.supporters}
+      covered={props.covered}
+      time={props.time}
+      weather={props.weather}
+      wet={props.wet}
     />
   );
 }
@@ -478,9 +450,19 @@ function BoxedStands({
   occupancy,
   supporters,
   webgl2,
+  covered,
+  time,
+  weather,
+  wet,
 }: StandProps & { webgl2: boolean }) {
   const vis = useVisual();
   const budget = useRuntimeSceneBudget();
+  const light = useMemo(() => (webgl2 ? createStandLight() : undefined), [webgl2]);
+  useMemo(
+    () =>
+      light && aimStandLight(light, rings, covered, time, weather, wet, false, quality === "baixa"),
+    [light, rings, covered, time, weather, wet, quality],
+  );
   const crowdBudget = useMemo(
     () => ({ ...budget, crowdInstances: Math.round(budget.crowdInstances * occupancy) }),
     [budget, occupancy],
@@ -495,16 +477,11 @@ function BoxedStands({
   const density = Math.round(
     Math.min(maximumDensity, sourceDensity) * Math.max(0.1, vis.crowdDensity),
   );
-  const physicalWall =
-    budget.tier === "cinema" ||
-    (typeof location !== "undefined" &&
-      location.pathname.endsWith("/graphics-benchmark.html") &&
-      new URLSearchParams(location.search).get("backgroundLighting") === "legacy");
   const wallMat = useConcrete(
     night ? family.wallNight : family.wallDay,
     14,
     quality === "alta",
-    physicalWall,
+    budget.tier === "cinema",
     0.26,
   );
 
@@ -534,35 +511,12 @@ function BoxedStands({
     const positions: THREE.Vector3[] = [];
     const colors: THREE.Color[] = [];
     const skins: THREE.Color[] = [];
-    const home = new THREE.Color(homeColor);
-    const homeAlt = new THREE.Color(homeColor).offsetHSL(0, -0.1, 0.14);
-    const away = new THREE.Color(awayColor);
-    const whiteHighlight = new THREE.Color("#f2f2f2");
-    const neutral = ["#d8d8d8", "#8fa3b8", "#42506b", "#e0c07a", "#b8c4cf", "#6c7a8c"].map(
-      (c) => new THREE.Color(c),
-    );
+    const { shirtOf } = crowdWardrobe(homeColor, awayColor);
     const skinColors = ["#e8b98f", "#d19b6d", "#a9713f", "#7a4b26", "#f2cfa8", "#5c3418"].map(
       (c) => new THREE.Color(c),
     );
     const xAisles = stadiumAisleCenters(FIELD_X);
     const zAisles = [-24, 24] as const;
-
-    /** Setores: a torcida se agrupa em blocos, como num estádio de verdade.
-     *  Cada bloco tem uma cor dominante e uma minoria de camisas neutras. */
-    const SECTORS = 14;
-    const sectorColor = (sector: number, side: number) => {
-      const s = (sector + (side > 0 ? 0 : 7)) % SECTORS;
-      if (s < 3) return home; // arquibancada organizada mandante
-      if (s === 3 || s === 10) return homeAlt; // bloco do terceiro uniforme
-      if (s >= 11) return away; // setor visitante
-      return neutral[s % neutral.length]!;
-    };
-    const shirtFor = (sector: number, side: number, v: ReturnType<typeof crowdSeatVariation>) => {
-      const dominant = sectorColor(sector, side);
-      // A deterministic minority breaks the block colour without re-hashing the seat.
-      const base = v.shirt < 0.28 ? neutral[Math.floor(v.offset * neutral.length)]! : dominant;
-      return base.clone().multiplyScalar(0.78 + v.shade * 0.34);
-    };
 
     for (let ring = 0; ring < rings; ring++) {
       for (let i = 0; i < density; i++) {
@@ -570,7 +524,6 @@ function BoxedStands({
         const px = -FIELD_X - 10 + t * (FIELD_X * 2 + 20);
         if (xAisles.some((aisle) => Math.abs(px - aisle) < STADIUM_AISLE_WIDTH / 2 + 0.45))
           continue;
-        const sector = Math.floor(t * SECTORS);
         for (const zSide of [-1, 1]) {
           const variation = crowdSeatVariation(i, ring, zSide, 0);
           positions.push(
@@ -582,7 +535,7 @@ function BoxedStands({
               "x",
             ),
           );
-          colors.push(shirtFor(sector, zSide, variation));
+          colors.push(shirtOf(i, ring, zSide + 1, t));
           skins.push(skinColors[variation.skin]!);
         }
       }
@@ -593,7 +546,6 @@ function BoxedStands({
         const t = i / n;
         const pz = -FIELD_Z - 8 + t * (FIELD_Z * 2 + 16);
         if (zAisles.some((aisle) => Math.abs(pz - aisle) < 0.88)) continue;
-        const sector = Math.floor(t * SECTORS);
         for (const xSide of [-1, 1]) {
           const variation = crowdSeatVariation(i, ring, xSide, 1);
           positions.push(
@@ -605,15 +557,7 @@ function BoxedStands({
               "z",
             ),
           );
-          // Alternate colours behind the home goal, but preserve the exact
-          // palette and seed as before; vary only each spectator's position.
-          const mosaic =
-            xSide === 1
-              ? variation.shirt < 0.27
-                ? whiteHighlight
-                : home
-              : shirtFor(sector, xSide, variation);
-          colors.push(mosaic);
+          colors.push(shirtOf(i, ring, 2 - xSide, t));
           skins.push(skinColors[variation.skin]!);
         }
       }
@@ -632,6 +576,7 @@ function BoxedStands({
         high={quality === "alta"}
         night={night}
         family={family}
+        light={light}
       />
       <CrowdBackdrop
         stepped={quality === "alta"}
@@ -640,6 +585,7 @@ function BoxedStands({
         rings={rings}
         occupancy={occupancy}
         night={night}
+        light={light}
       />
       <CrowdLod
         crowd={crowd}
@@ -647,6 +593,7 @@ function BoxedStands({
         budget={crowdBudget}
         supporters={supporters}
         webgl2={webgl2}
+        light={light}
       />
     </>
   );
@@ -664,6 +611,8 @@ export function Stands({
   ringLimit,
   sim,
   webgl2,
+  weather,
+  wet,
 }: {
   sim: SimView;
   homeColor: string;
@@ -672,6 +621,8 @@ export function Stands({
   goalPulse: React.MutableRefObject<number>;
   night: boolean;
   time?: TimeOfDay | undefined;
+  weather?: Weather | undefined;
+  wet?: number | undefined;
   venue: ReturnType<typeof import("@/game/venue-profile").venueProfile>;
   ringLimit: number;
   supporters?: SupporterMatchday | undefined;
@@ -692,18 +643,20 @@ export function Stands({
     rings,
     occupancy: supporters?.occupancy ?? 1,
     supporters,
+    covered: venue.roof === "total",
+    time: time ?? (night ? "noite" : "dia"),
+    weather,
+    wet,
   };
 
   return (
     <group>
       {modelled ? (
-        <ModelledStands {...shared} accent={accent} />
+        <ModelledStands {...shared} accent={accent} home={sim.home} away={sim.away} />
       ) : (
         <BoxedStands {...shared} webgl2={webgl2} />
       )}
-      {venue.roof === "total" && (
-        <StadiumRoof rings={rings} time={time ?? (night ? "noite" : "dia")} />
-      )}
+      {venue.roof === "total" && <StadiumRoof rings={rings} time={shared.time} />}
       {quality !== "baixa" ? (
         <ArenaArchitecture
           family={venue.family}
@@ -714,7 +667,13 @@ export function Stands({
           stands={modelled ? "modelled" : "boxed"}
         />
       ) : null}
-      <Banners color={homeColor} alt={awayColor} rings={rings} modelled={modelled} />
+      <Banners
+        name={sim.home.name}
+        color={homeColor}
+        alt={sim.home.secondary}
+        rings={rings}
+        modelled={modelled}
+      />
       <CrowdFlags
         sim={sim}
         color={homeColor}

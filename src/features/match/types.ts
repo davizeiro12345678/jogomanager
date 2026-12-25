@@ -1,4 +1,5 @@
 import type { MatchRuntime } from "@/game/live-match";
+import type { MatchEventLog } from "@/game/types";
 
 /** Instantâneo do estado do jogo enviado ao HUD (~10x por segundo). */
 export interface Snap {
@@ -26,13 +27,20 @@ export interface Snap {
   hRed: number;
   aRed: number;
   poss: [number, number];
-  events: { type: string; text: string; minute: number }[];
+  /** `team` is the short name of the club it happened to, empty for the referee. */
+  events: { type: MatchEventLog["type"]; text: string; minute: number; team: string }[];
   finished: boolean;
   danger: number;
   shotPower: number;
   counter: boolean;
   attackSide: "home" | "away" | "neutral";
 }
+
+export function momentOf(sim: MatchRuntime, event: MatchEventLog): Snap["events"][number] {
+  const { type, text, minute, side } = event;
+  return { type, text, minute, team: side === "neutral" ? "" : sim[side].short };
+}
+
 export function snapshot(sim: MatchRuntime): Snap {
   const started = sim.stats.home.possessionTicks + sim.stats.away.possessionTicks > 30;
   const [ph, pa] = started ? sim.possessionPct() : ([50, 50] as [number, number]);
@@ -78,7 +86,7 @@ export function snapshot(sim: MatchRuntime): Snap {
     hRed: sim.stats.home.red,
     aRed: sim.stats.away.red,
     poss: [ph, pa],
-    events: sim.events.slice(-14).map((e) => ({ type: e.type, text: e.text, minute: e.minute })),
+    events: sim.events.slice(-14).map((event) => momentOf(sim, event)),
     finished: sim.finished,
     danger,
     shotPower,

@@ -8,10 +8,11 @@
 @source "./components/home/HomeLeaguePulse.tsx";
 @source "./components/home/HomeSearchGuide.tsx";
 
-/* Keep the mobile headline typeface. Use resident text fonts for the rest of
-   the page so four Hind weights do not compete with the hero or interaction. */
+/* Keep the mobile headline typeface. Use resident fonts for the text and the
+   figures, so no other download competes with the hero or interaction. */
 @media (max-width: 640px) {
   :root {
     --font-sans: system-ui, sans-serif;
+    --font-mono: ui-monospace, monospace;
   }
 }

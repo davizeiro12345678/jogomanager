@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { matchLighting } from "@/game/match-lighting";
-import { postPreset } from "./presets";
+import { focusRangeAt, postPreset } from "./presets";
 
 /** Dimmest floodlight lens in StadiumFloodlights. */
 const LAMP = 2.8;
@@ -20,4 +20,16 @@ describe("bloom threshold in scene light", () => {
         }
     },
   );
+});
+
+describe("the lens on a goal", () => {
+  it("keeps the scorer and his huddle sharp in a close-up and melts the stand", () => {
+    const range = focusRangeAt(12);
+    expect(range).toBeGreaterThan(6 * 2);
+    expect(range).toBeLessThan(25);
+  });
+
+  it("leaves a wide shot sharp from end to end", () => {
+    expect(focusRangeAt(60)).toBeGreaterThan(400);
+  });
 });

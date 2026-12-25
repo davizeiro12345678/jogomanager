@@ -18,6 +18,8 @@ import {
 import { getAnnotatedClip } from "@/game/register-animations";
 import { useAccessibility } from "@/hooks/useAccessibility";
 import { useT } from "@/i18n/provider";
+import { featureMessageLanguage, fillMessage } from "@/i18n/feature-messages";
+import { studioLookMessages } from "@/i18n/studio-look-messages";
 import { studioMovementLabel } from "@/i18n/studio-movement-messages";
 import { ContactShadows, OrbitControls } from "@react-three/drei";
 import { Canvas } from "@react-three/fiber";
@@ -47,6 +49,24 @@ import "../cinematic/studio.css";
 import { type CameraCommand, MOVEMENTS, fixture } from "./player-studio-setup";
 import { StudioScene } from "./PlayerStudioScene";
 
+const HAIR_STYLES: readonly HairStyle[] = [
+  "buzz",
+  "short",
+  "medium",
+  "curly",
+  "afro",
+  "mohawk",
+  "bun",
+  "ponytail",
+  "dreads",
+  "braids",
+  "headband",
+  "bald",
+];
+const BEARD_STYLES: readonly BeardStyle[] = ["none", "stubble", "goatee", "full", "moustache"];
+const BODY_TYPES: readonly BodyType[] = ["slim", "normal", "strong", "tall"];
+const VIEW_ANGLES = ["threeQuarter", "front", "profile", "back"] as const;
+
 /**
  * `value` turns the appearance controls into a controlled editor. Existing
  * studio callers may continue to omit it and keep their local preview state.
@@ -69,6 +89,7 @@ export default function PlayerStudio({
   onChange,
 }: PlayerStudioProps) {
   const { t, dir, lang } = useT();
+  const words = studioLookMessages(lang);
   const { reducedMotion } = useAccessibility();
   const [deviceQuality] = useState(detectQuality);
   const [localPosition, setLocalPosition] = useState("MF");
@@ -153,7 +174,13 @@ export default function PlayerStudio({
     );
   }, [preview, position, controlledAppearance, hairStyle, beard, physique, heightCm, weightKg]);
   const metadata = getAnnotatedClip(movement.id)?.metadata;
-  const height = (appearance.height * 1.8).toFixed(2);
+  const height = (appearance.height * 1.8).toLocaleString(featureMessageLanguage(lang), {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+  const shownHeight = Math.round(appearance.height * 180);
+  const shownWeight =
+    weightKg ?? Math.round(76.788 * appearance.girth ** 2 * appearance.height ** 2);
   const selectClass = "studio-select";
   return (
     <section
@@ -373,9 +400,8 @@ export default function PlayerStudio({
             {panel === "look" && (
               <TabsContent value="look" className="studio-fields">
                 <label>
-                  Cabelo
+                  {words.hair}
                   <select
-                    aria-label="Cabelo do atleta"
                     value={controlledAppearance?.hairStyle ?? hairStyle}
                     disabled={value !== undefined && !onChange}
                     onChange={(e) => {
@@ -390,31 +416,17 @@ export default function PlayerStudio({
                     }}
                     className={selectClass}
                   >
-                    <option value="original">Original do atleta</option>
-                    {[
-                      { id: "buzz", label: "Raspado" },
-                      { id: "short", label: "Curto" },
-                      { id: "medium", label: "Médio" },
-                      { id: "curly", label: "Cacheado" },
-                      { id: "afro", label: "Afro" },
-                      { id: "mohawk", label: "Moicano" },
-                      { id: "bun", label: "Coque" },
-                      { id: "ponytail", label: "Rabo de cavalo" },
-                      { id: "dreads", label: "Dreads" },
-                      { id: "braids", label: "Tranças" },
-                      { id: "headband", label: "Com faixa" },
-                      { id: "bald", label: "Sem cabelo" },
-                    ].map((item) => (
-                      <option value={item.id} key={item.id}>
-                        {item.label}
+                    <option value="original">{words.own}</option>
+                    {HAIR_STYLES.map((id) => (
+                      <option value={id} key={id}>
+                        {words[`hair_${id}`]}
                       </option>
                     ))}
                   </select>
                 </label>
                 <label>
-                  Barba
+                  {words.beard}
                   <select
-                    aria-label="Barba do atleta"
                     value={controlledAppearance?.beardStyle ?? beard}
                     disabled={value !== undefined && !onChange}
                     onChange={(e) => {
@@ -429,18 +441,17 @@ export default function PlayerStudio({
                     }}
                     className={selectClass}
                   >
-                    <option value="original">Original do atleta</option>
-                    <option value="none">Sem barba</option>
-                    <option value="stubble">Por fazer</option>
-                    <option value="goatee">Cavanhaque</option>
-                    <option value="full">Completa</option>
-                    <option value="moustache">Bigode</option>
+                    <option value="original">{words.own}</option>
+                    {BEARD_STYLES.map((id) => (
+                      <option value={id} key={id}>
+                        {words[`beard_${id}`]}
+                      </option>
+                    ))}
                   </select>
                 </label>
                 <label className="studio-wide">
-                  Constituição física
+                  {words.body}
                   <select
-                    aria-label="Constituição física"
                     value={controlledAppearance?.bodyType ?? physique}
                     disabled={value !== undefined && !onChange}
                     onChange={(e) => {
@@ -456,11 +467,12 @@ export default function PlayerStudio({
                     }}
                     className={selectClass}
                   >
-                    <option value="original">Original do atleta</option>
-                    <option value="slim">Esguio</option>
-                    <option value="normal">Atlético</option>
-                    <option value="strong">Robusto</option>
-                    <option value="tall">Alto</option>
+                    <option value="original">{words.own}</option>
+                    {BODY_TYPES.map((id) => (
+                      <option value={id} key={id}>
+                        {words[`body_${id}`]}
+                      </option>
+                    ))}
                   </select>
                 </label>
                 <button
@@ -479,43 +491,33 @@ export default function PlayerStudio({
                   }}
                   disabled={value !== undefined && !onChange}
                 >
-                  Restaurar aparência
+                  {words.restore}
                 </button>
                 {hasExternalMeasurements ? (
-                  <p className="studio-hint studio-wide">
-                    Altura e peso acompanham os dados físicos definidos na criação.
-                  </p>
+                  <p className="studio-hint studio-wide">{words.fixed}</p>
                 ) : (
                   <>
                     <label className="studio-wide">
-                      Altura · {Math.round(appearance.height * 180)} cm
+                      {fillMessage(words.height, { n: shownHeight })}
                       <input
                         type="range"
-                        aria-label={t("studio.height")}
-                        aria-valuetext={`${Math.round(appearance.height * 180)} cm`}
+                        aria-valuetext={`${shownHeight} cm`}
                         className="studio-timeline"
                         min={160}
                         max={205}
-                        value={Math.round(appearance.height * 180)}
+                        value={shownHeight}
                         onChange={(e) => setLocalHeightCm(Number(e.target.value))}
                       />
                     </label>
                     <label className="studio-wide">
-                      Peso ·{" "}
-                      {weightKg ??
-                        Math.round(76.788 * appearance.girth ** 2 * appearance.height ** 2)}{" "}
-                      kg
+                      {fillMessage(words.weight, { n: shownWeight })}
                       <input
                         type="range"
-                        aria-label={t("studio.weight")}
-                        aria-valuetext={`${weightKg ?? Math.round(76.788 * appearance.girth ** 2 * appearance.height ** 2)} kg`}
+                        aria-valuetext={`${shownWeight} kg`}
                         className="studio-timeline"
                         min={55}
                         max={110}
-                        value={
-                          weightKg ??
-                          Math.round(76.788 * appearance.girth ** 2 * appearance.height ** 2)
-                        }
+                        value={shownWeight}
                         onChange={(e) => setLocalWeightKg(Number(e.target.value))}
                       />
                     </label>
@@ -526,17 +528,18 @@ export default function PlayerStudio({
             {panel === "scene" && (
               <TabsContent value="scene" className="studio-fields">
                 <label className="studio-wide">
-                  Ângulo da câmera
+                  {words.angle}
                   <select
-                    aria-label="Ângulo da câmera"
+                    aria-label={words.angle}
                     value={viewAngle}
                     onChange={(e) => setViewAngle(e.target.value)}
                     className={selectClass}
                   >
-                    <option value="threeQuarter">Três quartos</option>
-                    <option value="front">Frente</option>
-                    <option value="profile">Perfil</option>
-                    <option value="back">Costas</option>
+                    {VIEW_ANGLES.map((id) => (
+                      <option value={id} key={id}>
+                        {words[`angle_${id}`]}
+                      </option>
+                    ))}
                   </select>
                 </label>
                 <label className="studio-wide">
@@ -553,10 +556,7 @@ export default function PlayerStudio({
                   </select>
                 </label>
                 <p className="studio-hint studio-wide">{t("studio.cameraHint")}</p>
-                <label
-                  className="studio-wide"
-                  style={{ display: "flex", alignItems: "center", gap: 10 }}
-                >
+                <label className="studio-wide studio-check">
                   <input
                     type="checkbox"
                     checked={clothPhysics}
@@ -569,13 +569,13 @@ export default function PlayerStudio({
             )}
           </Tabs>
           {movement.action && (
-            <div className="studio-phase" aria-label="Inspeção do movimento">
+            <div className="studio-phase" role="group" aria-label={words.inspect}>
               <p className="studio-kicker">{t("studio.phase")}</p>
-              <div role="group" aria-label="Etapa do movimento" className="studio-phase-buttons">
+              <div role="group" aria-label={words.stage} className="studio-phase-buttons">
                 {[
                   { label: t("studio.prepare"), at: 0.12 },
                   ...(/^(diveLeft|diveRight|saveHigh)$/.test(movement.action)
-                    ? [{ label: "Impulsão", at: 0.28 }]
+                    ? [{ label: words.leap, at: 0.28 }]
                     : []),
                   { label: t("studio.contact"), at: footballContactAt(movement.action) },
                   {

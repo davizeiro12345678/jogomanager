@@ -482,8 +482,9 @@ export function clockText(
   const t = Math.floor(time / 60);
   if (phase === "shootout" || phase === "done") {
     if (phase === "shootout") return "PEN";
-    const base = etAdded > 0 || t > 95 ? 120 : 90;
-    return `${base}'`;
+    // The added time of an extra time is drawn for every match, played or not:
+    // only the time on the clock says that this one went beyond ninety minutes.
+    return t >= 105 ? "120'" : "90'";
   }
   if (phase === "first" || phase === "half") {
     if (t <= 45) return `${t}'`;

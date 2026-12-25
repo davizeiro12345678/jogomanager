@@ -7,29 +7,24 @@ const pt = {
   purchase: "Compra ou benefício",
   privacy: "Privacidade e dados",
   report: "Denúncia e segurança",
-  invalid:
-    "Informe um título de 5 a 120 caracteres e um relato de 20 a 4.000 caracteres, com texto visível. Espaços vazios não formam um pedido.",
-  unavailable: "O atendimento automático está indisponível. Use o e-mail principal abaixo.",
-  rateLimited: "O limite de pedidos desta hora foi atingido. Aguarde antes de enviar outro pedido.",
+  invalid: "Escreva um título de 5 a 120 caracteres e um relato de 20 a 4.000 caracteres.",
+  unavailable: "O atendimento por aqui não está disponível agora. Use o e-mail principal abaixo.",
+  rateLimited: "Você já enviou muitos pedidos nesta hora. Espere um pouco para enviar outro.",
   verification: "Confirme o e-mail da sua conta para abrir um pedido de suporte.",
-  error:
-    "Não foi possível confirmar o pedido. Tente novamente com o mesmo conteúdo para evitar duplicidade.",
-  connectionError:
-    "A conexão foi interrompida. Tente novamente: o mesmo identificador será usado para evitar pedidos duplicados.",
+  error: "Não foi possível confirmar o pedido. Tente de novo: ele não será registrado duas vezes.",
+  connectionError: "A conexão caiu. Tente de novo: o pedido não será registrado duas vezes.",
   checking: "Verificando sua conta…",
-  signedOut:
-    "Entre na sua conta para acompanhar a identificação do pedido. Você também pode usar os canais de e-mail abaixo.",
+  signedOut: "Entre na sua conta para abrir um pedido. Se preferir, use os e-mails abaixo.",
   signIn: "Entrar e abrir um pedido",
-  deliveredTitle: "Pedido encaminhado ao suporte",
-  failedTitle: "Pedido registrado; encaminhamento indisponível",
-  queuedTitle: "Pedido registrado na fila de atendimento",
+  deliveredTitle: "Pedido enviado ao suporte",
+  failedTitle: "Pedido registrado, mas ainda não entregue",
+  queuedTitle: "Pedido registrado",
   protocol: "Protocolo:",
   queuedDetail:
-    "O encaminhamento será tentado automaticamente. Guarde este protocolo; você não precisa reenviar o pedido.",
+    "Ele será enviado ao suporte automaticamente. Guarde este protocolo; não precisa mandar de novo.",
   failedDetail:
-    "O pedido permanece registrado, mas o serviço de encaminhamento não confirmou a entrega. Entre em contato pelo e-mail principal abaixo e informe este protocolo.",
-  deliveredDetail:
-    "O suporte recebeu o encaminhamento. O prazo de resposta depende do assunto e do volume de solicitações.",
+    "O pedido está guardado, mas o suporte ainda não o recebeu. Escreva para o e-mail principal abaixo e informe este protocolo.",
+  deliveredDetail: "O prazo de resposta depende do assunto e do volume de pedidos.",
   another: "Abrir outro pedido",
   category: "Assunto do atendimento",
   subject: "Título",
@@ -40,7 +35,7 @@ const pt = {
   privacyNotice:
     "O relato e o e-mail confirmado da sua conta serão encaminhados ao suporte. Não inclua senhas, códigos, cartão ou documentos pessoais. Para compras, basta o número do pedido.",
   submitting: "Registrando pedido…",
-  retry: "Tentar o mesmo pedido novamente",
+  retry: "Tentar de novo",
   submit: "Enviar pedido de suporte",
 };
 export const SUPPORT_MESSAGES: FeatureMessages<keyof typeof pt> = {
@@ -51,29 +46,24 @@ export const SUPPORT_MESSAGES: FeatureMessages<keyof typeof pt> = {
     purchase: "Purchase or benefit",
     privacy: "Privacy and data",
     report: "Reports and security",
-    invalid:
-      "Enter a subject of 5–120 characters and a description of 20–4,000 characters with visible text. Blank spaces do not form a request.",
-    unavailable: "Automatic support is unavailable. Use the main email below.",
-    rateLimited:
-      "You have reached this hour's request limit. Wait before submitting another request.",
+    invalid: "Write a subject of 5 to 120 characters and a description of 20 to 4,000 characters.",
+    unavailable: "Support through this form is not available right now. Use the main email below.",
+    rateLimited: "You have sent many requests this hour. Wait a while before sending another.",
     verification: "Verify your account email to open a support request.",
-    error: "The request could not be confirmed. Retry with the same content to avoid duplicates.",
-    connectionError:
-      "The connection was interrupted. Retry: the same identifier will be used to avoid duplicate requests.",
+    error: "The request could not be confirmed. Try again: it will not be recorded twice.",
+    connectionError: "The connection dropped. Try again: the request will not be recorded twice.",
     checking: "Checking your account…",
-    signedOut:
-      "Sign in to associate the request with your account. You can also use the email channels below.",
+    signedOut: "Sign in to open a request. If you prefer, use the emails below.",
     signIn: "Sign in and open a request",
-    deliveredTitle: "Request forwarded to support",
-    failedTitle: "Request recorded; forwarding unavailable",
-    queuedTitle: "Request added to the support queue",
+    deliveredTitle: "Request sent to support",
+    failedTitle: "Request recorded, but not delivered yet",
+    queuedTitle: "Request recorded",
     protocol: "Tracking number:",
     queuedDetail:
-      "Forwarding will be retried automatically. Keep this tracking number; you do not need to submit the request again.",
+      "It will be sent to support automatically. Keep this tracking number; you do not need to send it again.",
     failedDetail:
-      "Your request remains recorded, but the forwarding service did not confirm delivery. Contact the main email below and include this tracking number.",
-    deliveredDetail:
-      "Support received the forwarded request. Response time depends on the topic and request volume.",
+      "The request is saved, but support has not received it yet. Write to the main email below and include this tracking number.",
+    deliveredDetail: "Response time depends on the topic and on how many requests there are.",
     another: "Open another request",
     category: "Support category",
     subject: "Subject",
@@ -84,7 +74,7 @@ export const SUPPORT_MESSAGES: FeatureMessages<keyof typeof pt> = {
     privacyNotice:
       "Your report and verified account email will be forwarded to support. Do not include passwords, codes, card details or personal documents. For purchases, the order number is enough.",
     submitting: "Recording request…",
-    retry: "Retry the same request",
+    retry: "Try again",
     submit: "Send support request",
   },
   es: {
@@ -93,31 +83,27 @@ export const SUPPORT_MESSAGES: FeatureMessages<keyof typeof pt> = {
     purchase: "Compra o beneficio",
     privacy: "Privacidad y datos",
     report: "Denuncias y seguridad",
-    invalid:
-      "Introduce un título de 5 a 120 caracteres y una descripción de 20 a 4.000 caracteres con texto visible. Los espacios vacíos no forman una solicitud.",
+    invalid: "Escribe un título de 5 a 120 caracteres y un relato de 20 a 4.000 caracteres.",
     unavailable:
-      "La atención automática no está disponible. Utiliza el correo principal que aparece abajo.",
-    rateLimited:
-      "Has alcanzado el límite de solicitudes de esta hora. Espera antes de enviar otra.",
+      "La atención por aquí no está disponible ahora. Usa el correo principal que aparece abajo.",
+    rateLimited: "Ya enviaste muchas solicitudes en esta hora. Espera un poco para enviar otra.",
     verification: "Confirma el correo de tu cuenta para abrir una solicitud de soporte.",
-    error:
-      "No se pudo confirmar la solicitud. Vuelve a intentarlo con el mismo contenido para evitar duplicados.",
+    error: "No se pudo confirmar la solicitud. Inténtalo de nuevo: no se registrará dos veces.",
     connectionError:
-      "Se interrumpió la conexión. Vuelve a intentarlo: se utilizará el mismo identificador para evitar solicitudes duplicadas.",
+      "Se cortó la conexión. Inténtalo de nuevo: la solicitud no se registrará dos veces.",
     checking: "Verificando tu cuenta…",
     signedOut:
-      "Entra en tu cuenta para vincular la solicitud. También puedes utilizar los correos indicados abajo.",
+      "Entra en tu cuenta para abrir una solicitud. Si lo prefieres, usa los correos de abajo.",
     signIn: "Entrar y abrir una solicitud",
     deliveredTitle: "Solicitud enviada al soporte",
-    failedTitle: "Solicitud registrada; envío no disponible",
-    queuedTitle: "Solicitud registrada en la cola de atención",
+    failedTitle: "Solicitud registrada, pero aún no entregada",
+    queuedTitle: "Solicitud registrada",
     protocol: "Número de seguimiento:",
     queuedDetail:
-      "El envío se volverá a intentar automáticamente. Guarda este número; no necesitas reenviar la solicitud.",
+      "Se enviará al soporte automáticamente. Guarda este número; no hace falta enviarla de nuevo.",
     failedDetail:
-      "La solicitud sigue registrada, pero el servicio no confirmó la entrega. Contacta con el correo principal que aparece abajo e indica este número de seguimiento.",
-    deliveredDetail:
-      "El soporte recibió la solicitud. El plazo de respuesta depende del asunto y del volumen de solicitudes.",
+      "La solicitud está guardada, pero el soporte aún no la recibió. Escribe al correo principal de abajo e indica este número.",
+    deliveredDetail: "El plazo de respuesta depende del asunto y del volumen de solicitudes.",
     another: "Abrir otra solicitud",
     category: "Categoría de atención",
     subject: "Título",
@@ -128,7 +114,7 @@ export const SUPPORT_MESSAGES: FeatureMessages<keyof typeof pt> = {
     privacyNotice:
       "El relato y el correo verificado de tu cuenta se enviarán al soporte. No incluyas contraseñas, códigos, datos de tarjeta ni documentos personales. Para compras, basta con el número del pedido.",
     submitting: "Registrando solicitud…",
-    retry: "Reintentar la misma solicitud",
+    retry: "Intentar de nuevo",
     submit: "Enviar solicitud de soporte",
   },
 };

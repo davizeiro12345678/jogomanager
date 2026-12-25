@@ -1,0 +1,248 @@
+/*
+ * The squad file. The pitch is the page's one image and its first control:
+ * choose a starter, read who can replace him, change. Measures: design-system.css.
+ */
+/* Line-up and replacements */
+.squad-lineup {
+  display: grid;
+  margin-block-end: var(--space-8);
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  background: var(--card);
+}
+.squad-lineup-pitch,
+.squad-options {
+  padding: var(--space-4);
+}
+.squad-options {
+  border-block-start: 1px solid var(--border);
+}
+.career-content .squad-lineup h2 {
+  font-size: var(--text-lg);
+}
+.career-content .squad-lineup h3 {
+  margin-block-end: var(--space-2);
+  font-size: var(--text-lg);
+}
+.career-content .squad-lineup-head p {
+  margin-block: var(--space-1) var(--space-3);
+  color: var(--muted-foreground);
+}
+.squad-notice:focus {
+  outline: none;
+}
+.career-content .squad-notice:not(:empty) {
+  margin-block-end: var(--space-3);
+  color: var(--color-success);
+  font-weight: 600;
+}
+
+/* Filters */
+.squad-count {
+  color: var(--muted-foreground);
+}
+.squad-filters {
+  display: grid;
+  gap: var(--space-3);
+  margin-block-end: var(--space-4);
+}
+.squad-sort {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: var(--space-2);
+}
+
+/* Players: the ruled table of career-file.css with room, cards without it */
+.career-content .squad-table td.squad-level {
+  font-weight: 700;
+}
+.squad-table tbody th > * {
+  display: inline-block;
+  vertical-align: middle;
+}
+.squad-table img {
+  width: 32px;
+  height: 32px;
+  margin-inline-end: var(--space-2);
+  border-radius: 999px;
+  object-fit: cover;
+}
+.squad-number {
+  width: 2rem;
+  color: var(--muted-foreground);
+  font-family: var(--font-mono);
+}
+.career-content .squad-table tbody th button {
+  min-height: 44px;
+  margin: 0;
+  padding: 0;
+  margin-inline-end: var(--space-2);
+  font-weight: 600;
+  text-align: start;
+  text-underline-offset: 4px;
+}
+.squad-table tbody th button:hover {
+  text-decoration: underline;
+}
+.career-content .squad-table tbody [data-starting] {
+  background: var(--career-accent-soft);
+}
+.squad-condition {
+  display: grid;
+  grid-template-columns: minmax(3rem, 1fr) auto;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--hud-tone);
+}
+.squad-action {
+  min-width: 11rem;
+}
+.squad-action select {
+  font-family: var(--font-sans);
+}
+.squad-show-all {
+  display: none;
+  width: 100%;
+  margin-block-start: var(--space-3);
+}
+.career-content .squad-source {
+  margin-block-start: var(--space-3);
+  color: var(--muted-foreground);
+}
+
+/* After the team: talks and coins */
+.squad-more {
+  display: grid;
+  gap: var(--space-4);
+  margin-block-start: var(--space-8);
+}
+.squad-room li {
+  display: grid;
+  gap: var(--space-2);
+  padding-block: var(--space-4);
+  border-block-start: 1px solid var(--border);
+}
+.squad-room li:first-child {
+  padding-block-start: 0;
+  border-block-start: 0;
+}
+.squad-promises {
+  margin-block-start: var(--space-2);
+  color: var(--muted-foreground);
+  font-size: var(--text-sm);
+}
+
+@container career-content (min-width: 40rem) {
+  .squad-filters {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1.3fr);
+  }
+}
+@container career-content (min-width: 52rem) {
+  .squad-lineup {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .squad-lineup-pitch,
+  .squad-options {
+    padding: var(--space-6);
+  }
+  .squad-options {
+    border-block-start: 0;
+    border-inline-start: 1px solid var(--border);
+  }
+}
+@container career-content (max-width: 56rem) {
+  .career-content .squad-table table,
+  .squad-table tbody {
+    display: block;
+  }
+  /* The column names move next to each value; the header row stays readable
+     for assistive tech without taking space. */
+  .squad-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  /* Name and level; then who he is and the change; then goals and money. */
+  .squad-table tbody tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 var(--space-3);
+    padding: var(--space-1) var(--space-3) var(--space-2);
+    border-block-end: 1px solid var(--border);
+  }
+  .squad-table tbody tr::after {
+    flex-basis: 100%;
+    order: 3;
+    content: "";
+  }
+  .career-content .squad-table tbody :is(th, td) {
+    display: block;
+    order: 4;
+    min-width: 0;
+    min-height: 0;
+    padding: 0;
+    line-height: 1.75;
+    border: 0;
+  }
+  .career-content .squad-table tbody th {
+    display: flex;
+    /* Leaves room for the level only, whichever number font has arrived. */
+    flex: 1 1 calc(100% - 3.5rem);
+    align-items: center;
+    order: 1;
+  }
+  .squad-number {
+    flex-shrink: 0;
+  }
+  .career-content .squad-table tbody .squad-level {
+    order: 1;
+    font-size: var(--text-xl);
+  }
+  .career-content .squad-table tbody td:is(:nth-of-type(1), :nth-of-type(3), :nth-of-type(4)) {
+    order: 2;
+  }
+  .career-content .squad-table tbody .squad-action {
+    order: 2;
+    margin-inline-start: auto;
+  }
+  .squad-action select {
+    width: 9rem;
+  }
+  .squad-table td:is([data-label]:nth-of-type(4), [data-label]:nth-of-type(5))::before {
+    color: var(--muted-foreground);
+    font-family: var(--font-sans);
+    font-weight: 400;
+    content: attr(data-label) " ";
+  }
+  .squad-condition .hud-bar {
+    display: none;
+  }
+  .squad-condition {
+    display: inline;
+  }
+  .squad-table [data-short] tr:nth-child(n + 13) {
+    display: none;
+  }
+  .squad-show-all {
+    display: inline-flex;
+  }
+}
+@container career-content (max-width: 40rem) {
+  .squad-options li:nth-child(n + 6) {
+    display: none;
+  }
+}
+/* A tablet has room for the second and third lines side by side. */
+@container career-content (min-width: 40rem) and (max-width: 56rem) {
+  .squad-table tbody tr::after {
+    display: none;
+  }
+  .career-content .squad-table tbody .squad-action {
+    order: 5;
+  }
+}

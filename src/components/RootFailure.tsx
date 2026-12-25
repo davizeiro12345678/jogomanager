@@ -1,14 +1,20 @@
 import { Link, useRouter } from "@tanstack/react-router";
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+
+import { useT } from "@/i18n/context";
+import type { Lang } from "@/i18n/locale-catalog";
+import { rootFailureMessages } from "@/i18n/root-failure-messages";
 import { reportLovableError } from "@/lib/lovable-error-reporting";
 
 function PageFailure({
   title,
   message,
+  home,
   children,
 }: {
   title: string;
   message: string;
+  home: string;
   children?: ReactNode;
 }) {
   return (
@@ -20,9 +26,9 @@ function PageFailure({
           {children}
           <Link
             to="/"
-            className="inline-flex min-h-11 items-center rounded-md border border-input px-4 text-sm font-medium hover:bg-accent"
+            className="inline-flex min-h-11 items-center rounded-lg border border-input px-4 text-sm font-medium hover:bg-accent"
           >
-            Voltar ao início
+            {home}
           </Link>
         </div>
       </div>
@@ -31,34 +37,32 @@ function PageFailure({
 }
 
 export function NotFoundComponent() {
-  return (
-    <PageFailure
-      title="Página não encontrada"
-      message="Esta página mudou de endereço ou foi removida."
-    />
-  );
+  const words = rootFailureMessages(useT().lang);
+  return <PageFailure title={words.missing} message={words.missingText} home={words.home} />;
 }
 
 export function ErrorComponent({ error, reset }: { error: unknown; reset: () => void }) {
   const router = useRouter();
+  // It takes the place of the whole page, so of its language provider too. The
+  // document still carries the language the provider wrote.
+  const [lang, setLang] = useState(useT().lang);
+  useEffect(() => setLang((document.documentElement.lang || "pt-BR") as Lang), []);
+  const words = rootFailureMessages(lang);
   useEffect(() => {
     reportLovableError(error, { boundary: "tanstack_root_error_component" });
   }, [error]);
 
   return (
-    <PageFailure
-      title="Não foi possível carregar esta página"
-      message="Tente carregar novamente ou volte ao início."
-    >
+    <PageFailure title={words.failed} message={words.failedText} home={words.home}>
       <button
         type="button"
         onClick={() => {
           void router.invalidate();
           reset();
         }}
-        className="min-h-11 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground"
+        className="min-h-11 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground"
       >
-        Tentar novamente
+        {words.retry}
       </button>
     </PageFailure>
   );

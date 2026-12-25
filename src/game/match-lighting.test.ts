@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { roofPitchShade } from "./broadcast-surface";
 import { matchLighting } from "./match-lighting";
+import { FIELD_X, FIELD_Z } from "./sim-rules";
+import { sunwardEdge } from "./stadium-structure";
 
 describe("weather motivated match lighting", () => {
   it("replaces direct daylight with diffuse sky fill in rain without changing night floodlights", () => {
@@ -98,13 +100,16 @@ it("lays the shade of the stands by the sun, fainter at dusk and almost none und
 });
 
 it("leaves more than half of a dusk pitch in the sun behind the tallest stands", () => {
-  const { edgeX, edgeZ } = roofPitchShade(
-    matchLighting("entardecer", "seco", false).keyPosition,
-    [52.5, 34],
-    11,
-    1,
-  );
-  expect(((edgeX + 52.5) * (edgeZ + 34)) / (105 * 68)).toBeGreaterThan(0.5);
+  const { keyPosition } = matchLighting("entardecer", "seco", false);
+  /** Share of a side of the pitch that is left inwards of the shade. */
+  const lit = (edge: number, half: number) => Math.min(1, (edge + half) / (half * 2));
+  // Thirteen rings, the cinema preset, are the most that any budget draws.
+  for (const covered of [true, false])
+    for (const rings of [4, 7, 9, 11, 13]) {
+      const shade = roofPitchShade(keyPosition, sunwardEdge(rings, covered), 1);
+      const share = lit(shade.edgeX, FIELD_X) * lit(shade.edgeZ, FIELD_Z);
+      expect(share, `${rings} ${covered}`).toBeGreaterThan(0.5);
+    }
 });
 
 it("keeps daylight IBL restrained and preserves diffuse shadow fill", () => {

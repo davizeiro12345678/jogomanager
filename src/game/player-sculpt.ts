@@ -153,10 +153,12 @@ function headPointOnRing(
   // Carry the temporal plane up to the ear root. A narrow head can
   // otherwise leave daylight behind a correctly sized helix. Keep this
   // correction off the cheeks, the face-space eye samples and the crown.
+  // Under the ear it eases down to the angle of the jaw: ending there at once
+  // left a ledge that every light from above drew as a dark slash.
   const lateral = Math.sin(angle);
   const temporal =
     THREE.MathUtils.smoothstep(Math.abs(lateral), 0.9, 0.99) *
-    (1 - THREE.MathUtils.smoothstep(Math.abs(y + 0.054), 0.128, 0.37));
+    (1 - THREE.MathUtils.smoothstep(Math.abs(y + 0.054), 0.128, y < -0.054 ? 0.82 : 0.37));
   const x = lateral * (ring.width + Math.max(0, 0.959 - ring.width) * temporal);
   const front = Math.max(0, Math.cos(angle));
   // Back-of-skull vertices have no frontal relief. Avoid evaluating the
@@ -429,7 +431,7 @@ export function sculptedHair(
       const fade = THREE.MathUtils.smoothstep(v, 0, 0.22);
       const textured = style === "curly" || style === "afro";
       const volume =
-        style === "buzz" || style === "braids" || style === "mohawk"
+        style === "braids"
           ? 0.011
           : style === "afro"
             ? 0.32
@@ -455,9 +457,11 @@ export function sculptedHair(
           : 0;
       const strands = detail
         ? textured
-          ? 0.03 * Math.sin(angle * 17 + v * 37) * Math.sin(v * 31 - angle * 11) +
-            0.009 * Math.sin(angle * 31 + v * 54 + f.parting * 4)
-          : (style === "buzz" || style === "braids" ? 0.005 : 0.024) *
+          ? // Round curls in staggered rows; crossed waves drew combed ridges.
+            0.042 *
+            Math.sin(angle * 15 + 2.2 * Math.sin(v * 9)) *
+            Math.sin(v * 34 + 1.8 * Math.sin(angle * 6))
+          : (style === "braids" ? 0.005 : 0.024) *
             Math.sin(angle * 17 + v * 8 + f.parting * 3) *
             Math.sin(v * Math.PI) *
             (0.45 + 0.55 * crown)
@@ -467,9 +471,7 @@ export function sculptedHair(
       const partAngle = f.parting * 0.42;
       const wrappedPart = Math.atan2(Math.sin(angle - partAngle), Math.cos(angle - partAngle));
       const partGroove =
-        detail && !textured && style !== "buzz"
-          ? 0.03 * Math.exp(-((wrappedPart / 0.24) ** 2)) * crown
-          : 0;
+        detail && !textured ? 0.03 * Math.exp(-((wrappedPart / 0.24) ** 2)) * crown : 0;
       // Directional bundled lock relief carved into the scalp shell itself.
       const grainFade = detail ? fade * THREE.MathUtils.smoothstep(v, 0.1, 0.34) : 0;
       const grainFlow = angle - partAngle + (1 - v) * (textured ? 0.16 : 0.34);
@@ -516,8 +518,11 @@ export function sculptedHair(
   );
   // Directional locks carry baked valley AO, parting depth and crown sheen lift.
   const uv = geometry.getAttribute("uv");
+  if (!detail) return geometry;
   const colors = new Float32Array(uv.count * 3);
   const partAngle = f.parting * 0.42;
+  const hair = new THREE.Color(look.hairColor).toArray();
+  const scalp = follicleTone(look, SCALP_FADE).toArray();
   for (let i = 0; i < uv.count; i++) {
     const angle = headAngle(uv.getX(i));
     const v = uv.getY(i);
@@ -530,12 +535,18 @@ export function sculptedHair(
       0.05 * Math.cos((angle - partAngle) * 29 - v * 3);
     const root = 1 - 0.16 * Math.exp(-((v / 0.18) ** 2));
     const crownLift = 1 + 0.08 * THREE.MathUtils.smoothstep(v, 0.48, 0.92);
-    const value = detail
-      ? THREE.MathUtils.clamp(lock * root * crownLift - partShade, 0.68, 1.0)
-      : 1;
-    colors.set([value, value, value], i * 3);
+    const value = THREE.MathUtils.clamp(lock * root * crownLift - partShade, 0.68, 1.0);
+    // Barber's fade: the sides and the nape grow out of the scalp tone, while
+    // the fringe keeps a short edge. The rim of the shell was a painted cap.
+    const side = 1 - THREE.MathUtils.smoothstep(Math.cos(angle), 0.2, 0.75);
+    const fade =
+      1 - THREE.MathUtils.smoothstep(v, 0.02, 0.09 + side * (style === "afro" ? 0.1 : 0.36));
+    colors.set(
+      hair.map((tone, c) => value * (1 - fade) + (fade * scalp[c]!) / Math.max(0.002, tone)),
+      i * 3,
+    );
   }
-  if (detail) geometry.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+  geometry.setAttribute("color", new THREE.BufferAttribute(colors, 3));
   return geometry;
 }
 
@@ -573,17 +584,17 @@ export function eyePatch(P: Proportions, side: number, seed: number) {
     const arch = Math.sin(u * Math.PI) ** 0.78;
     // Upper-eyelid cast shadow across top 35% of sclera + warm inner lacrimal
     // caruncle eliminate the staring-doll white band without extra draws.
-    const upperCast = THREE.MathUtils.smoothstep(v, 0.45, 1.0) * 0.28 * arch;
+    const upperCast = THREE.MathUtils.smoothstep(v, 0.35, 0.95) * 0.5 * arch;
     const lowerRim = THREE.MathUtils.smoothstep(1 - v, 0.62, 1.0) * 0.13 * arch;
-    const cornerShade = 0.14 * (1 - arch);
+    const cornerShade = 0.3 * (1 - arch);
     const shade = upperCast + lowerRim + cornerShade;
     const inner = side > 0 ? 1 - u : u;
     const caruncle = 0.18 * THREE.MathUtils.smoothstep(inner, 0.68, 1);
     color.set(
       [
-        Math.max(0.58, 1 - shade * 0.78),
-        Math.max(0.54, 1 - shade - caruncle * 0.34),
-        Math.max(0.52, 1 - shade - caruncle * 0.56),
+        Math.max(0.42, 1 - shade * 0.88),
+        Math.max(0.37, 1 - shade - caruncle * 0.34),
+        Math.max(0.35, 1 - shade - caruncle * 0.56),
       ],
       i * 3,
     );
@@ -1053,6 +1064,65 @@ export function eyebrowSurface(P: Proportions, side: number, seed: number) {
   });
 }
 
+/** Cut to the root, hair of any colour is a dark point inside the skin. */
+export function follicleTone(look: PlayerLook, cover: number): THREE.Color {
+  const skin = new THREE.Color(skinAlbedo(look.skin));
+  const hair = new THREE.Color(look.hairColor).multiplyScalar(0.45);
+  return skin
+    .clone()
+    .lerp(
+      hair.setRGB(
+        ...([0, 1, 2].map((c) => Math.min(hair.toArray()[c]!, skin.toArray()[c]!)) as [
+          number,
+          number,
+          number,
+        ]),
+      ),
+      cover,
+    );
+}
+
+/** Cuts with no volume to model: they live in the scalp itself. The number is
+ * how much of the skin the cut hairs cover. */
+export const MACHINE_CUT: Partial<Record<PlayerLook["hairStyle"], number>> = {
+  bald: 0.58,
+  buzz: 0.95,
+  mohawk: 0.84,
+};
+const SCALP_FADE = 0.7;
+/** Follicles under the skin: a shaved head reads as cut hair, not as a bare
+ * dome, every haircut starts from a shadow instead of a cut-out edge, and the
+ * jaw of a grown man is never one flat colour with his forehead. */
+function shadeFollicles(geometry: THREE.BufferGeometry, P: HeadShape, look: PlayerLook) {
+  const face = faceMorphology(look.seed);
+  const skin = new THREE.Color(skinAlbedo(look.skin)).toArray();
+  const full = follicleTone(look, 1).toArray();
+  const cut = MACHINE_CUT[look.hairStyle] ?? SCALP_FADE;
+  const position = geometry.getAttribute("position");
+  const uv = geometry.getAttribute("uv");
+  const color = geometry.getAttribute("color") as THREE.BufferAttribute;
+  const razor = 0.05 + ((look.seed >>> 5) % 4) * 0.045;
+  for (let i = 0; i < position.count; i++) {
+    const angle = headAngle(uv.getX(i));
+    const front = Math.cos(angle);
+    const y = position.getY(i) / P.headR;
+    const scalp = THREE.MathUtils.smoothstep(y - fittedHairlineY(angle, face, true), -0.13, 0.09);
+    // Below the line from the sideburn to the corner of the mouth, off the lips.
+    const jaw =
+      THREE.MathUtils.smoothstep(-0.12 - 0.26 * Math.max(0, front) ** 2 - y, 0, 0.16) *
+      THREE.MathUtils.smoothstep(front, -0.1, 0.4) *
+      (1 - gauss(position.getX(i) / P.headW, y, 0, -0.49, 0.24, 0.05));
+    const cover = Math.max(scalp * cut, jaw * razor);
+    for (let c = 0; c < 3; c++)
+      color.setComponent(
+        i,
+        c,
+        color.getComponent(i, c) * (1 - cover + (cover * full[c]!) / Math.max(0.002, skin[c]!)),
+      );
+  }
+  return geometry;
+}
+
 /** Head, eyes, mouth and hair, pausing between parts. */
 export function* sculptedFaceSteps(
   P: Proportions,
@@ -1066,7 +1136,12 @@ export function* sculptedFaceSteps(
     sampling ??
     (hi ? (portrait ? { columns: 136, rows: 102 } : { columns: 80, rows: 68 }) : undefined);
   const head: RigPart[] = [
-    rigPart(sculptedHead(P, look.seed, hi, portrait, headSampling), mats.skin, undefined, true),
+    rigPart(
+      shadeFollicles(sculptedHead(P, look.seed, hi, portrait, headSampling), P, look),
+      mats.skin,
+      undefined,
+      true,
+    ),
   ];
   const face: RigPart[] = [],
     eyes: RigPart[] = [],
@@ -1084,8 +1159,8 @@ export function* sculptedFaceSteps(
   // draw per nostril, fold, ring or catchlight.
   const eyeWhite = eyeWhiteMaterial(hi);
   const iris = irisMaterial(look.eyeColor, hi);
-  const pupil = pupilMaterial();
-  const skinDetail = skinDetailMaterial(look.skin);
+  const pupil = pupilMaterial(hi);
+  const skinDetail = skinDetailMaterial(look.skin, hi);
   yield;
   for (const side of [-1, 1]) {
     head.push(rigPart(sculptedEar(P, side, hi), mats.skin, undefined, true));
@@ -1228,7 +1303,7 @@ export function* sculptedFaceSteps(
   );
   if (hi && look.earring)
     face.push(
-      rigPart(new THREE.SphereGeometry(R * 0.041, 8, 8), goldMaterial(), {
+      rigPart(new THREE.SphereGeometry(R * 0.041, 8, 8), goldMaterial(hi), {
         position: [P.headW * 1.006, -R * 0.22, R * 0.005],
       }),
     );
@@ -1240,12 +1315,12 @@ export function* sculptedFaceSteps(
     // The skull already contributes the macro shadow. Fine beard fibres do
     // not need their own shadow-map draw, which keeps a fully accessorized
     // portrait athlete inside the hero draw budget.
-    hair.push(rigPart(beard, beardMaterial(look.skin, look.hairColor, look.beard)));
+    hair.push(rigPart(beard, beardMaterial(look.skin, look.hairColor, look.beard, hi)));
     if (!moustache) {
       hair.push(
         rigPart(
           sculptedMoustache(P, look, hi),
-          beardMaterial(look.skin, look.hairColor, look.beard),
+          beardMaterial(look.skin, look.hairColor, look.beard, hi),
         ),
       );
     }
@@ -1254,17 +1329,18 @@ export function* sculptedFaceSteps(
   if (look.hairStyle !== "bald") {
     // The fitted scalp remains fully lit in the beauty pass. Its thin shell
     // does not need to duplicate the head silhouette in the shadow map.
-    hair.push(
-      rigPart(
-        sculptedHair(
-          P,
-          look,
-          hi,
-          hi ? (portrait ? { columns: 96, rows: 72 } : { columns: 72, rows: 32 }) : undefined,
+    if (!(look.hairStyle in MACHINE_CUT))
+      hair.push(
+        rigPart(
+          sculptedHair(
+            P,
+            look,
+            hi,
+            hi ? (portrait ? { columns: 96, rows: 72 } : { columns: 72, rows: 32 }) : undefined,
+          ),
+          mats.hair,
         ),
-        mats.hair,
-      ),
-    );
+      );
     if (look.hairStyle === "bun")
       hair.push(
         rigPart(
@@ -1339,7 +1415,7 @@ export function* sculptedFaceSteps(
       hair.push(
         rigPart(
           new THREE.TorusGeometry(R * 0.91, R * 0.038, 6, 24),
-          headbandMaterial(look.headbandColor),
+          headbandMaterial(look.headbandColor, hi),
           {
             position: [0, R * 0.39, -R * 0.025],
             rotation: [Math.PI / 2, 0, 0],

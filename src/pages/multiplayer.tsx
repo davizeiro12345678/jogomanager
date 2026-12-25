@@ -1,34 +1,38 @@
-import { ScreenHeader, SectionCard } from "@/components/game/screen-kit";
-
 import { Link } from "@tanstack/react-router";
-
-import { Copy, LogOut, Play, RefreshCw, Swords, Users, WifiOff } from "lucide-react";
-
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { RefreshCw, Swords, WifiOff } from "lucide-react";
+import { lazy, Suspense, useCallback, useEffect, useState, type ReactNode } from "react";
 
 import { Crest } from "@/components/game/Crest";
-
-import { CLUBS, getLeague, LEAGUES } from "@/game/data/leagues";
-
-import { useOnline } from "@/hooks/useOnline";
-
+import { LeagueField } from "@/components/game/creation-parts";
+import { ScreenHeader, SectionCard } from "@/components/game/screen-parts";
+import { Alert, AlertContent } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button-variants";
+import { EmptyState, SkeletonRows } from "@/components/ui/content-state";
+import { Field } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { NativeSelect } from "@/components/ui/native-select";
+import { officialScore } from "@/features/multiplayer/room-score";
+import { BUNDLED_LEAGUES, CLUBS } from "@/game/data/leagues";
 import { useAuthUserId } from "@/hooks/useAuthUserId";
-import { useT } from "@/i18n/provider";
+import { useOnline } from "@/hooks/useOnline";
+import { featureMessageLanguage, fillMessage } from "@/i18n/feature-messages";
 import { multiplayerAvailabilityMessages } from "@/i18n/multiplayer-availability-messages";
-
+import {
+  multiplayerLobbyMessages,
+  type MultiplayerLobbyText,
+} from "@/i18n/multiplayer-lobby-messages";
+import { useT } from "@/i18n/provider";
 import { getConfiguredSupabaseClient, supabase } from "@/integrations/supabase/client";
-
 import { readMultiplayerRoomQuery } from "@/lib/multiplayer-room-query";
-
-import { isSettlementLeaseExpired } from "@/lib/multiplayer-settlement";
-
-import { RoomChat } from "@/features/multiplayer/RoomChat";
-import type { MultiplayerRoomRecord as Room } from "@/lib/multiplayer.functions";
-
+import type { MultiplayerRoomRecord as Room, RoomActionResult } from "@/lib/multiplayer.functions";
 import { reportSilent } from "@/lib/silent-errors";
 
 const LiveRoom = lazy(() =>
   import("@/features/multiplayer/LiveRoom").then((module) => ({ default: module.LiveRoom })),
+);
+const WaitingRoom = lazy(() =>
+  import("@/features/multiplayer/WaitingRoom").then((module) => ({ default: module.WaitingRoom })),
 );
 const MatchmakingPanel = lazy(() =>
   import("@/features/multiplayer/MatchmakingPanel").then((module) => ({
@@ -36,14 +40,35 @@ const MatchmakingPanel = lazy(() =>
   })),
 );
 
+/** What the server answers when it refuses a room, in the player's words. */
+const REFUSALS: Record<string, keyof MultiplayerLobbyText> = {
+  rate_limited: "rateLimited",
+  too_many_rooms: "tooManyRooms",
+  verification_required: "verifyEmail",
+  invalid_club: "invalidClub",
+  room_unavailable: "roomTaken",
+  join_failed: "joinFailed",
+  code_failed: "codeFailed",
+  code_not_found: "codeNotFound",
+};
+
+function reportRoom(phase: string, dedupeKey: string, error: unknown) {
+  reportSilent("multiplayer.operation", error, {
+    classification: "fatal",
+    feature: "rooms",
+    phase,
+    dedupeKey,
+  });
+}
+
 export function MultiplayerPage() {
   const userId = useAuthUserId();
-  const { t } = useT();
+  const text = multiplayerLobbyMessages(useT().lang);
   if (!getConfiguredSupabaseClient()) return <SignedOut canSignIn={false} />;
   if (userId === undefined)
     return (
       <Shell>
-        <p className="text-sm text-muted-foreground">{t("common.loading")}</p>
+        <SkeletonRows label={text.loading} />
       </Shell>
     );
   if (!userId) return <SignedOut canSignIn />;
@@ -54,12 +79,10 @@ function SignedOut({ canSignIn }: { canSignIn: boolean }) {
   const copy = multiplayerAvailabilityMessages(useT().lang);
   return (
     <Shell oneAvailable={canSignIn}>
-      <p className="text-sm text-muted-foreground">
-        {canSignIn ? copy.signIn : copy.signInUnavailable}
-      </p>
+      <p>{canSignIn ? copy.signIn : copy.signInUnavailable}</p>
       <Link
         to={canSignIn ? "/auth" : "/partida-rapida"}
-        className="mt-4 inline-flex min-h-11 items-center rounded-lg bg-primary px-4 py-2 font-display text-sm uppercase tracking-wide text-primary-foreground"
+        className={buttonVariants({ className: "justify-self-start" })}
       >
         {canSignIn ? copy.signInAction : copy.quickMatchAction}
       </Link>
@@ -67,46 +90,25 @@ function SignedOut({ canSignIn }: { canSignIn: boolean }) {
   );
 }
 
+/** Where an action was asked for; its refusal is shown in the same place. */
+type Place = "create" | "code" | "rooms";
+
 function MultiplayerAccount({ userId }: { userId: string }) {
-  const { t } = useT();
+  const { t, lang } = useT();
+  const text = multiplayerLobbyMessages(lang);
   const online = useOnline();
   const [room, setRoom] = useState<Room | null>(null);
-  const [open, setOpen] = useState<Room[]>([]);
-  const [history, setHistory] = useState<Room[]>([]);
-  const [leagueId, setLeagueId] = useState(LEAGUES[0]!.id);
-  const [club, setClub] = useState(LEAGUES[0]!.clubs[0]!.id);
+  const [rooms, setRooms] = useState<{ open: Room[]; history: Room[] } | null>(null);
+  const [roomsFailed, setRoomsFailed] = useState(false);
+  const [leagueId, setLeagueId] = useState(BUNDLED_LEAGUES[0]!.id);
+  const [club, setClub] = useState(BUNDLED_LEAGUES[0]!.clubs[0]!.id);
   const [joinCode, setJoinCode] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  /** The running request: a place, or the id of the room being joined. */
+  const [busy, setBusy] = useState<string | null>(null);
+  const [refusal, setRefusal] = useState<{ place: Place; reason: string } | null>(null);
+  const [leaving, setLeaving] = useState(false);
+  const [leaveError, setLeaveError] = useState<"leaveSettling" | "leaveFailed" | null>(null);
 
-  const [copied, setCopied] = useState(false);
-  const copyTimeout = useRef<number | null>(null);
-  const copyAction = useRef<() => void>(() => undefined);
-  useEffect(() => {
-    let active = true;
-    const code = room?.code;
-    copyAction.current = () => {
-      if (!code) return;
-      void navigator.clipboard
-        ?.writeText(code)
-        .then(() => {
-          if (!active) return;
-          setCopied(true);
-          if (copyTimeout.current !== null) window.clearTimeout(copyTimeout.current);
-          copyTimeout.current = window.setTimeout(() => {
-            setCopied(false);
-            copyTimeout.current = null;
-          }, 2000);
-        })
-        .catch(() => undefined);
-    };
-    return () => {
-      active = false;
-      if (copyTimeout.current !== null) window.clearTimeout(copyTimeout.current);
-      copyTimeout.current = null;
-      copyAction.current = () => undefined;
-    };
-  }, [room?.code]);
   const refresh = useCallback(async () => {
     if (!userId || !online) return;
     try {
@@ -126,31 +128,19 @@ function MultiplayerAccount({ userId }: { userId: string }) {
           .order("created_at", { ascending: false })
           .limit(20),
       ]);
-      const rooms = readMultiplayerRoomQuery(roomsResult);
+      const available = readMultiplayerRoomQuery(roomsResult);
       const mine = readMultiplayerRoomQuery(mineResult);
-      setOpen((rooms ?? []) as unknown as Room[]);
       const list = (mine ?? []) as unknown as Room[];
       const active = list.find((r) => r.status !== "done");
-      setHistory(
-        list.filter((r) => {
-          const state = r.state as { hg?: unknown; ag?: unknown };
-          return (
-            r.server_seeded &&
-            r.status === "done" &&
-            Number.isInteger(state.hg) &&
-            Number.isInteger(state.ag)
-          );
-        }),
-      );
+      setRooms({
+        open: (available ?? []) as unknown as Room[],
+        history: list.filter(officialScore),
+      });
+      setRoomsFailed(false);
       setRoom((cur) => cur ?? active ?? null);
     } catch (error) {
-      reportSilent("multiplayer.operation", error, {
-        classification: "fatal",
-        feature: "rooms",
-        phase: "refresh",
-        dedupeKey: "rooms-refresh",
-      });
-      setError("Não foi possível atualizar as salas agora.");
+      reportRoom("refresh", "rooms-refresh", error);
+      setRoomsFailed(true);
     }
   }, [online, userId]);
 
@@ -158,7 +148,7 @@ function MultiplayerAccount({ userId }: { userId: string }) {
     void refresh();
   }, [refresh]);
 
-  // Atualização em tempo real da sala atual.
+  // The current room follows the server in real time.
   useEffect(() => {
     const roomId = room?.id;
     if (!roomId || !online) return;
@@ -176,13 +166,7 @@ function MultiplayerAccount({ userId }: { userId: string }) {
         const data = readMultiplayerRoomQuery(result);
         if (!disposed && data) setRoom(data as unknown as Room);
       } catch (error) {
-        if (!disposed)
-          reportSilent("multiplayer.operation", error, {
-            classification: "fatal",
-            feature: "rooms",
-            phase: "refresh",
-            dedupeKey: "room-revalidate",
-          });
+        if (!disposed) reportRoom("refresh", "room-revalidate", error);
       } finally {
         inFlight = false;
       }
@@ -197,7 +181,7 @@ function MultiplayerAccount({ userId }: { userId: string }) {
         },
       )
       .subscribe();
-    // Reconexão automática: revalida a sala periodicamente.
+    // A lost connection recovers by itself: the room is read again regularly.
     void revalidateRoom();
     const timer = window.setInterval(() => void revalidateRoom(), 8000);
     return () => {
@@ -225,116 +209,91 @@ function MultiplayerAccount({ userId }: { userId: string }) {
     [online, userId],
   );
 
-  async function createRoom() {
-    if (!userId) return setError("Entre na conta novamente para criar uma sala.");
-    setBusy(true);
-    setError(null);
-    const { createMatchRoom } = await import("@/lib/multiplayer.functions");
-    const result = await createMatchRoom({ data: { hostClub: club } }).catch((error) => {
-      reportSilent("multiplayer.operation", error, {
-        classification: "fatal",
-        feature: "rooms",
-        phase: "create",
-        dedupeKey: "room-create",
-      });
-      return {
-        ok: false as const,
-        reason: "create_failed",
-      };
-    });
-    setBusy(false);
-    if (!result.ok)
-      return setError(
-        result.reason === "rate_limited"
-          ? "Você atingiu o limite de criação de salas desta hora. Aguarde para criar outra."
-          : result.reason === "too_many_rooms"
-            ? "Você já tem três salas ativas. Encerre uma delas antes de criar outra."
-            : result.reason === "verification_required"
-              ? "Confirme o e-mail da sua conta para criar uma sala online."
-              : "Não foi possível criar a sala.",
-      );
-    setRoom(result.room as unknown as Room);
+  /** One request at a time. The room opens only when the server accepts it. */
+  async function attempt(
+    place: Place,
+    request: () => Promise<RoomActionResult>,
+    id: string = place,
+  ) {
+    if (busy) return;
+    setBusy(id);
+    setRefusal(null);
+    const result = await request();
+    setBusy(null);
+    if (result.ok) return setRoom(result.room);
+    setRefusal({ place, reason: result.reason });
+    if (place === "rooms") void refresh();
   }
 
-  async function joinRoom(target: Room) {
-    if (!userId) return setError("Entre na conta novamente para entrar na sala.");
-    setBusy(true);
-    setError(null);
-    const { joinMatchRoom } = await import("@/lib/multiplayer.functions");
-    const result = await joinMatchRoom({
-      data: { roomId: target.id, guestClub: club },
-    }).catch((error) => {
-      reportSilent("multiplayer.operation", error, {
-        classification: "fatal",
-        feature: "rooms",
-        phase: "join",
-        dedupeKey: "room-join",
-      });
-      return { ok: false as const, reason: "room_unavailable" };
+  const createRoom = () =>
+    attempt("create", async () => {
+      try {
+        const { createMatchRoom } = await import("@/lib/multiplayer.functions");
+        return await createMatchRoom({ data: { hostClub: club } });
+      } catch (error) {
+        reportRoom("create", "room-create", error);
+        return { ok: false, reason: "create_failed" };
+      }
     });
-    setBusy(false);
-    if (!result.ok) return setError("Essa sala já foi ocupada ou não está mais disponível.");
-    setRoom(result.room as unknown as Room);
-  }
 
-  async function joinByCode() {
-    const code = joinCode.trim().toUpperCase();
-    if (!code) return;
+  async function joinRoom(roomId: string): Promise<RoomActionResult> {
     try {
-      const result = await supabase
-        .from("match_rooms")
-        .select("*")
-        .eq("code", code)
-        .eq("status", "open")
-        .eq("server_seeded", true)
-        .maybeSingle();
-      const data = readMultiplayerRoomQuery(result);
-      if (!data) return setError("Código não encontrado.");
-      await joinRoom(data as unknown as Room);
+      const { joinMatchRoom } = await import("@/lib/multiplayer.functions");
+      return await joinMatchRoom({ data: { roomId, guestClub: club } });
     } catch (error) {
-      reportSilent("multiplayer.operation", error, {
-        classification: "fatal",
-        feature: "rooms",
-        phase: "join",
-        dedupeKey: "room-lookup",
-      });
-      setError("Não foi possível consultar o código agora.");
+      reportRoom("join", "room-join", error);
+      return { ok: false, reason: "join_failed" };
     }
+  }
+
+  const joinByCode = () =>
+    attempt("code", async () => {
+      try {
+        const result = await supabase
+          .from("match_rooms")
+          .select("*")
+          .eq("code", joinCode.trim().toUpperCase())
+          .eq("status", "open")
+          .eq("server_seeded", true)
+          .maybeSingle();
+        const data = readMultiplayerRoomQuery(result);
+        return data ? await joinRoom(data.id) : { ok: false, reason: "code_not_found" };
+      } catch (error) {
+        reportRoom("join", "room-lookup", error);
+        return { ok: false, reason: "code_failed" };
+      }
+    });
+
+  function closeRoom() {
+    setLeaveError(null);
+    setRoom(null);
+    void refresh();
   }
 
   async function leave() {
-    if (!room) return;
-    const { leaveMatchRoom } = await import("@/lib/multiplayer.functions");
-    const result = await leaveMatchRoom({ data: { roomId: room.id } }).catch((error) => {
-      reportSilent("multiplayer.operation", error, {
-        classification: "fatal",
-        feature: "rooms",
-        phase: "leave",
-        dedupeKey: "room-leave",
-      });
-      return {
-        ok: false as const,
-        reason: "leave_failed",
-      };
-    });
-    if (!result.ok) {
-      setError(
-        result.reason === "settling"
-          ? "O resultado já está sendo confirmado pelo servidor. Aguarde alguns instantes."
-          : "Não foi possível encerrar a sala. Tente novamente.",
-      );
-      return;
+    if (!room || leaving) return;
+    setLeaving(true);
+    setLeaveError(null);
+    let reason: string | null = null;
+    try {
+      const { leaveMatchRoom } = await import("@/lib/multiplayer.functions");
+      const result = await leaveMatchRoom({ data: { roomId: room.id } });
+      if (!result.ok) reason = result.reason;
+    } catch (error) {
+      reportRoom("leave", "room-leave", error);
+      reason = "leave_failed";
     }
-    setRoom(null);
-    void refresh();
+    setLeaving(false);
+    if (reason) setLeaveError(reason === "settling" ? "leaveSettling" : "leaveFailed");
+    else closeRoom();
   }
 
   if (room && room.status === "live" && room.guest_club) {
     return (
       <Suspense
         fallback={
-          <main className="grid h-[100dvh] place-items-center bg-background px-6 text-center">
-            <p role="status" className="text-sm text-muted-foreground">
+          <main className="grid h-dvh place-items-center bg-background px-6 text-center">
+            <p role="status" className="text-muted-foreground">
               {t("common.loading")}
             </p>
           </main>
@@ -345,6 +304,8 @@ function MultiplayerAccount({ userId }: { userId: string }) {
           userId={userId}
           isHost={room.host_id === userId}
           online={online}
+          leaving={leaving}
+          leaveError={leaveError}
           onExit={() => {
             void leave();
           }}
@@ -356,306 +317,233 @@ function MultiplayerAccount({ userId }: { userId: string }) {
   if (!online) {
     return (
       <Shell>
-        <p className="flex items-center gap-2 text-sm text-amber-400">
-          <WifiOff size={16} /> O multiplayer exige internet. Sua carreira e as partidas contra o
-          computador continuam funcionando offline.
-        </p>
-        <Link to="/partida-rapida" className="mt-4 inline-block text-sm text-primary underline">
-          Jogar uma partida rápida
-        </Link>
+        <EmptyState
+          icon={<WifiOff size={32} strokeWidth={1.5} />}
+          title={text.offline}
+          hint={text.offlineHint}
+          action={
+            <Link to="/partida-rapida" className={buttonVariants()}>
+              {multiplayerAvailabilityMessages(lang).quickMatchAction}
+            </Link>
+          }
+        />
       </Shell>
     );
   }
 
-  const league = getLeague(leagueId);
+  if (room)
+    return (
+      <Shell>
+        <Suspense fallback={<SkeletonRows label={text.loading} />}>
+          <WaitingRoom
+            key={`${userId}:${room.id}`}
+            room={room}
+            userId={userId}
+            leaving={leaving}
+            leaveError={leaveError}
+            onRoom={setRoom}
+            onLeave={() => void leave()}
+            onClose={closeRoom}
+          />
+        </Suspense>
+      </Shell>
+    );
+
+  const league = BUNDLED_LEAGUES.find((l) => l.id === leagueId) ?? BUNDLED_LEAGUES[0]!;
+  const picked = league.clubs.find((c) => c.id === club) ?? league.clubs[0]!;
+  const clubName = (id: string | null) => (id && CLUBS[id]?.name) || text.unknownClub;
+  const problem = (place: Place) =>
+    refusal?.place === place ? text[REFUSALS[refusal.reason] ?? "createFailed"] : undefined;
+  const refused = (place: Place) =>
+    problem(place) ? (
+      <Alert variant="destructive" className="mb-4">
+        <AlertContent>{problem(place)}</AlertContent>
+      </Alert>
+    ) : null;
 
   return (
     <Shell>
-      {error ? (
-        <p role="alert" className="mb-3 text-sm text-destructive">
-          {error}
-        </p>
-      ) : null}
-
-      {room ? (
-        <section className="rounded-2xl border border-primary/40 bg-primary/5 p-5">
-          <div className="flex flex-wrap items-center gap-3">
-            <span className="font-display text-xs uppercase tracking-[0.3em] text-muted-foreground">
-              Sala
-            </span>
-            <span className="rounded-lg bg-card px-3 py-1 font-display text-2xl tracking-[0.3em]">
-              {room.code}
-            </span>
-            <button
-              type="button"
-              onClick={() => copyAction.current()}
-              className="flex items-center gap-1 rounded-lg border border-border px-2 py-1 text-xs text-muted-foreground hover:text-foreground"
-            >
-              <Copy size={12} aria-hidden="true" />
-              <span aria-live="polite">{copied ? "Copiado!" : "Copiar código"}</span>
-            </button>
-            <button
-              onClick={() => void leave()}
-              disabled={room.status === "settling" && !isSettlementLeaseExpired(room.updated_at)}
-              className="ml-auto flex items-center gap-1 rounded-lg border border-border px-2 py-1 text-xs text-muted-foreground hover:text-foreground"
-            >
-              <LogOut size={12} />
-              {room.status === "settling" && !isSettlementLeaseExpired(room.updated_at)
-                ? "Confirmando"
-                : "Sair da sala"}
-            </button>
-          </div>
-
-          <div className="mt-5 grid gap-4 sm:grid-cols-2">
-            <SideCard title="Anfitrião" clubId={room.host_club} ready />
-            <SideCard title="Visitante" clubId={room.guest_club} ready={!!room.guest_club} />
-          </div>
-
-          {room.status === "settling" ? (
-            <p className="mt-5 text-sm text-muted-foreground" aria-live="polite">
-              O servidor está confirmando o resultado com o replay oficial. A sala será atualizada
-              automaticamente.
-            </p>
-          ) : room.host_id === userId ? (
-            <button
-              disabled={!room.guest_club || busy || room.status !== "ready"}
-              onClick={async () => {
-                setBusy(true);
-                const { startMatchRoom } = await import("@/lib/multiplayer.functions");
-                const result = await startMatchRoom({ data: { roomId: room.id } }).catch(
-                  (error) => {
-                    reportSilent("multiplayer.operation", error, {
-                      classification: "fatal",
-                      feature: "rooms",
-                      phase: "start",
-                      dedupeKey: "room-start",
-                    });
-                    return {
-                      ok: false as const,
-                      reason: "room_not_ready",
-                    };
-                  },
-                );
-                setBusy(false);
-                if (result.ok) setRoom(result.room as unknown as Room);
-                else setError("A sala não está mais pronta para iniciar.");
-              }}
-              className="mt-5 flex items-center gap-2 rounded-lg bg-primary px-5 py-2.5 font-display text-sm uppercase tracking-wide text-primary-foreground disabled:opacity-40"
-            >
-              <Play size={15} /> Iniciar partida
-            </button>
-          ) : (
-            <p className="mt-5 text-sm text-muted-foreground">
-              Esperando o anfitrião iniciar a partida…
-            </p>
-          )}
-
-          <RoomChat key={`${userId}:${room.id}`} roomId={room.id} userId={userId} />
-        </section>
-      ) : (
-        <>
-          <SectionCard className="rounded-2xl border border-border/60 surface-card p-5">
-            <h2 className="font-display text-sm uppercase tracking-[0.25em] text-muted-foreground">
-              Escolha seu clube
-            </h2>
-            <div className="mt-3 flex flex-wrap gap-2">
-              {LEAGUES.slice(0, 24).map((l) => (
-                <button
-                  key={l.id}
-                  type="button"
-                  aria-pressed={l.id === leagueId}
-                  onClick={() => {
-                    setLeagueId(l.id);
-                    setClub(getLeague(l.id).clubs[0]!.id);
-                  }}
-                  className={`rounded-lg border px-3 py-1.5 text-xs ${
-                    l.id === leagueId
-                      ? "border-primary bg-primary/15"
-                      : "border-border surface-card text-muted-foreground"
-                  }`}
-                >
-                  {l.name}
-                </button>
-              ))}
-            </div>
-            <div className="mt-4 grid max-h-52 gap-1 overflow-y-auto pr-1 sm:grid-cols-2">
+      <SectionCard title={text.clubTitle}>
+        {refused("create")}
+        <div className="grid gap-4 sm:grid-cols-2">
+          <LeagueField
+            label={text.league}
+            leagues={BUNDLED_LEAGUES}
+            value={league.id}
+            onValueChange={(id) => {
+              setLeagueId(id);
+              setClub(BUNDLED_LEAGUES.find((l) => l.id === id)!.clubs[0]!.id);
+            }}
+          />
+          <Field label={text.club}>
+            <NativeSelect value={picked.id} onChange={(event) => setClub(event.target.value)}>
               {league.clubs.map((c) => (
-                <button
-                  key={c.id}
-                  type="button"
-                  aria-pressed={c.id === club}
-                  onClick={() => setClub(c.id)}
-                  className={`flex items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm ${
-                    c.id === club ? "bg-primary/15" : "text-muted-foreground hover:bg-muted/40"
-                  }`}
-                >
-                  <Crest club={CLUBS[c.id]!} size={20} detail="simple" />
+                <option key={c.id} value={c.id}>
                   {c.name}
-                </button>
+                </option>
               ))}
-            </div>
-            <div className="mt-4 flex flex-wrap items-center gap-2">
-              <button
-                onClick={() => void createRoom()}
-                disabled={busy}
-                className="rounded-lg bg-primary px-4 py-2 font-display text-sm uppercase tracking-wide text-primary-foreground disabled:opacity-40"
-              >
-                Criar sala
-              </button>
-              <input
-                aria-label="Código da sala"
-                value={joinCode}
-                onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
-                placeholder="Código"
-                maxLength={8}
-                className="w-32 rounded-lg border border-border bg-background px-3 py-2 text-center font-display tracking-[0.2em]"
-              />
-              <button
-                onClick={() => void joinByCode()}
-                className="rounded-lg border border-border px-4 py-2 text-sm text-muted-foreground hover:text-foreground"
-              >
-                Entrar pelo código
-              </button>
-            </div>
-          </SectionCard>
+            </NativeSelect>
+          </Field>
+        </div>
+        <div className="mt-4 flex flex-wrap items-center gap-4">
+          <Crest club={picked} size={48} />
+          <Button
+            type="button"
+            loading={busy === "create"}
+            disabled={Boolean(busy) && busy !== "create"}
+            onClick={() => void createRoom()}
+          >
+            {text.create}
+          </Button>
+          <p className="text-sm text-muted-foreground">{text.createHint}</p>
+        </div>
+      </SectionCard>
 
-          <Suspense fallback={null}>
-            <MatchmakingPanel clubId={club} online={online} onMatched={openMatchedRoom} />
-          </Suspense>
+      <SectionCard title={text.codeTitle}>
+        <form
+          className="flex flex-wrap items-start gap-3"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void joinByCode();
+          }}
+        >
+          <Field label={text.code} error={problem("code")} className="w-full sm:w-64">
+            <Input
+              value={joinCode}
+              onChange={(event) => setJoinCode(event.target.value.toUpperCase())}
+              maxLength={8}
+              required
+              autoComplete="off"
+              autoCapitalize="characters"
+              spellCheck={false}
+              className="font-mono"
+            />
+          </Field>
+          <Button
+            type="submit"
+            variant="outline"
+            className="w-full sm:mt-6 sm:w-auto"
+            loading={busy === "code"}
+            disabled={Boolean(busy) && busy !== "code"}
+          >
+            {text.enterCode}
+          </Button>
+        </form>
+      </SectionCard>
 
-          <SectionCard className="mt-6 rounded-2xl border border-border/60 surface-card p-5">
-            <div className="flex items-center gap-2">
-              <Users size={16} className="text-muted-foreground" />
-              <h2 className="font-display text-sm uppercase tracking-[0.25em] text-muted-foreground">
-                Salas abertas
-              </h2>
-              <button
-                onClick={() => void refresh()}
-                className="ml-auto flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
-              >
-                <RefreshCw size={12} /> Atualizar
-              </button>
-            </div>
-            {open.length === 0 ? (
-              <p className="mt-3 text-sm text-muted-foreground">
-                Nenhuma sala aberta agora — crie a sua e compartilhe o código.
+      <Suspense fallback={null}>
+        <MatchmakingPanel clubId={picked.id} online={online} onMatched={openMatchedRoom} />
+      </Suspense>
+
+      <SectionCard
+        title={text.rooms}
+        action={
+          <Button type="button" variant="ghost" onClick={() => void refresh()}>
+            <RefreshCw aria-hidden="true" />
+            {text.refresh}
+          </Button>
+        }
+        state={
+          roomsFailed
+            ? { kind: "error", title: text.roomsFailed, hint: text.roomsFailedHint }
+            : !rooms
+              ? { kind: "loading", label: text.loading, rows: 3 }
+              : rooms.open.length === 0 && !problem("rooms")
+                ? { kind: "empty", title: text.empty, hint: text.emptyHint }
+                : undefined
+        }
+      >
+        {refused("rooms")}
+        <ul className="divide-y divide-border">
+          {rooms?.open.map((r) => (
+            <li key={r.id} className="flex items-center gap-3 py-3">
+              {CLUBS[r.host_club] ? (
+                <Crest club={CLUBS[r.host_club]!} size={32} detail="simple" />
+              ) : null}
+              <p className="min-w-0 flex-1">
+                <span className="block truncate font-medium">{clubName(r.host_club)}</span>
+                <span className="font-mono text-sm text-muted-foreground">{r.code}</span>
               </p>
-            ) : (
-              <ul className="mt-3 grid gap-2">
-                {open.map((r) => (
-                  <li
-                    key={r.id}
-                    className="flex items-center gap-3 rounded-lg border border-border/50 bg-background/40 px-3 py-2"
-                  >
-                    <Crest club={CLUBS[r.host_club] ?? CLUBS[club]!} size={22} detail="simple" />
-                    <span className="text-sm">{CLUBS[r.host_club]?.name ?? r.host_club}</span>
-                    <span className="font-display tracking-[0.3em] text-muted-foreground">
-                      {r.code}
-                    </span>
-                    <button
-                      onClick={() => void joinRoom(r)}
-                      className="ml-auto rounded-lg bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground"
-                    >
-                      Entrar
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </SectionCard>
-
-          {history.length > 0 && (
-            <SectionCard className="mt-6 rounded-2xl border border-border/60 surface-card p-5">
-              <h2 className="font-display text-sm uppercase tracking-[0.25em] text-muted-foreground">
-                Histórico de confrontos
-              </h2>
-              <ul className="mt-3 grid gap-1 text-sm">
-                {history.map((r) => {
-                  const s = r.state as { hg?: number; ag?: number };
-                  return (
-                    <li key={r.id} className="flex items-center gap-2 text-muted-foreground">
-                      <span className="font-display tracking-[0.2em]">{r.code}</span>
-                      <span>{CLUBS[r.host_club]?.short ?? "?"}</span>
-                      <span className="text-foreground">
-                        {s.hg ?? "-"} : {s.ag ?? "-"}
-                      </span>
-                      <span>{r.guest_club ? (CLUBS[r.guest_club]?.short ?? "?") : "—"}</span>
-                    </li>
-                  );
+              <Button
+                type="button"
+                variant="outline"
+                aria-label={fillMessage(text.joinRoom, {
+                  code: r.code,
+                  club: clubName(r.host_club),
                 })}
-              </ul>
-            </SectionCard>
-          )}
-        </>
-      )}
+                loading={busy === r.id}
+                disabled={Boolean(busy) && busy !== r.id}
+                onClick={() => void attempt("rooms", () => joinRoom(r.id), r.id)}
+              >
+                {text.join}
+              </Button>
+            </li>
+          ))}
+        </ul>
+      </SectionCard>
+
+      {rooms?.history.length ? (
+        <SectionCard title={text.history}>
+          <ul className="divide-y divide-border">
+            {rooms.history.map((r) => {
+              const score = officialScore(r)!;
+              return (
+                <li key={r.id} className="flex flex-wrap justify-between gap-x-4 gap-y-1 py-3">
+                  <span className="tabular-nums">
+                    {fillMessage(text.result, {
+                      home: clubName(r.host_club),
+                      hg: score.home,
+                      ag: score.away,
+                      away: clubName(r.guest_club),
+                    })}
+                  </span>
+                  <span className="font-mono text-sm text-muted-foreground">{r.code}</span>
+                </li>
+              );
+            })}
+          </ul>
+        </SectionCard>
+      ) : null}
     </Shell>
   );
 }
 
-function Shell({
-  children,
-  oneAvailable = true,
-}: {
-  children: React.ReactNode;
-  oneAvailable?: boolean;
-}) {
-  const copy = multiplayerAvailabilityMessages(useT().lang);
+function Shell({ children, oneAvailable = true }: { children: ReactNode; oneAvailable?: boolean }) {
+  const { lang } = useT();
+  const copy = multiplayerAvailabilityMessages(lang);
   return (
-    <main className="pitch-bg min-h-[100dvh] px-4 py-10">
-      <div className="mx-auto max-w-4xl">
+    <main
+      lang={featureMessageLanguage(lang)}
+      dir="ltr"
+      // Flat cards, as on the other pages outside the career shell.
+      className="min-h-dvh px-4 py-8 [--gradient-surface:none] [--shadow-elegant:none]"
+    >
+      <div className="mx-auto grid max-w-4xl grid-cols-[minmax(0,1fr)] gap-6">
         <ScreenHeader
-          title={
-            <>
-              <Swords className="text-primary" /> {copy.title}
-            </>
-          }
+          icon={<Swords className="text-primary" />}
+          title={copy.title}
+          description={copy.intro}
         />
-        <p className="mt-1 text-sm text-muted-foreground">{copy.intro}</p>
-        <div className="mt-4 grid gap-2 sm:grid-cols-2">
-          <div className="rounded-lg border border-border/60 p-3">
-            <p className="font-medium">{oneAvailable ? copy.oneAvailable : copy.oneUnavailable}</p>
-            <p className="text-xs text-muted-foreground">{copy.oneDescription}</p>
+        <dl className="grid gap-3 text-sm sm:grid-cols-2">
+          <div>
+            <dt className="font-medium">
+              {oneAvailable ? copy.oneAvailable : copy.oneUnavailable}
+            </dt>
+            <dd className="text-muted-foreground">{copy.oneDescription}</dd>
           </div>
-          <div className="rounded-lg border border-border/60 p-3">
-            <p className="font-medium">{copy.twoPending}</p>
-            <p className="text-xs text-muted-foreground">{copy.unavailable}</p>
+          <div>
+            <dt className="font-medium">{copy.twoPending}</dt>
+            <dd className="text-muted-foreground">{copy.unavailable}</dd>
           </div>
-        </div>
-        <div className="mt-6">{children}</div>
-        <Link to="/dashboard" className="mt-6 inline-block text-xs text-muted-foreground underline">
+        </dl>
+        {children}
+        <Link
+          to="/dashboard"
+          className={buttonVariants({ variant: "link", className: "justify-self-start px-0" })}
+        >
           {copy.backToDashboard}
         </Link>
       </div>
     </main>
-  );
-}
-
-function SideCard({
-  title,
-  clubId,
-  ready,
-}: {
-  title: string;
-  clubId: string | null;
-  ready: boolean;
-}) {
-  const c = clubId ? CLUBS[clubId] : undefined;
-  return (
-    <div className="rounded-xl border border-border/50 bg-background/40 p-4">
-      <p className="font-display text-[11px] uppercase tracking-[0.25em] text-muted-foreground">
-        {title}
-      </p>
-      <div className="mt-2 flex items-center gap-3">
-        {c ? <Crest club={c} size={36} detail="full" /> : null}
-        <span className="font-display text-lg">{c?.name ?? "Aguardando jogador…"}</span>
-      </div>
-      <span
-        className={`mt-2 inline-block rounded-full px-2 py-0.5 text-[11px] ${
-          ready ? "bg-emerald-500/15 text-emerald-400" : "bg-muted text-muted-foreground"
-        }`}
-      >
-        {ready ? "Pronto" : "Aguardando"}
-      </span>
-    </div>
   );
 }

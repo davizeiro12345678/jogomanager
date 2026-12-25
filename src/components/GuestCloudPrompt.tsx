@@ -1,37 +1,42 @@
 import { Link } from "@tanstack/react-router";
-import { Cloud, ShieldCheck } from "lucide-react";
+import { Cloud } from "lucide-react";
+import { useId } from "react";
 
+import { buttonVariants } from "@/components/ui/button-variants";
 import { useSignedIn } from "@/hooks/useCareer";
+import { cloudPromptMessages } from "@/i18n/cloud-prompt-messages";
+import { useT } from "@/i18n/context";
+import { featureMessageLanguage } from "@/i18n/feature-messages";
+import { cn } from "@/lib/utils";
 
+/** For a guest, whose career lives only on this device. */
 export function GuestCloudPrompt({ next, compact = false }: { next: string; compact?: boolean }) {
   const signedIn = useSignedIn();
+  const { lang } = useT();
+  const words = cloudPromptMessages(lang);
+  const id = useId();
   if (signedIn !== false) return null;
 
   return (
     <aside
-      className={`border border-primary/30 bg-primary/8 ${compact ? "rounded-lg px-3 py-2.5" : "rounded-xl p-4"}`}
-      aria-label="Salvar carreira na nuvem"
+      aria-labelledby={id}
+      lang={featureMessageLanguage(lang)}
+      dir="ltr"
+      className={cn(
+        "flex flex-col gap-3 rounded-xl border border-primary/30 bg-primary/8 sm:flex-row sm:items-center",
+        compact ? "p-3" : "p-4",
+      )}
     >
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-primary text-primary-foreground">
-          <Cloud size={18} aria-hidden="true" />
-        </span>
-        <div className="min-w-0 flex-1">
-          <p className="font-display text-sm uppercase sm:text-base">Salve sua carreira na nuvem</p>
-          <p className="mt-1 text-xs text-muted-foreground">
-            Entre com Google para continuar em qualquer aparelho e preservar partidas, títulos e
-            compras.
-          </p>
-        </div>
-        <Link
-          to="/auth"
-          search={{ next }}
-          className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-md bg-primary px-4 font-display text-xs uppercase text-primary-foreground"
-        >
-          <ShieldCheck size={15} aria-hidden="true" />
-          Salvar com Google
-        </Link>
+      <Cloud size={24} aria-hidden="true" className="shrink-0 text-primary" />
+      <div className="min-w-0 flex-1 text-sm">
+        <p id={id} className="font-semibold">
+          {words.title}
+        </p>
+        <p className="text-muted-foreground">{words.text}</p>
       </div>
+      <Link to="/auth" search={{ next }} className={cn(buttonVariants(), "shrink-0")}>
+        {words.go}
+      </Link>
     </aside>
   );
 }

@@ -8,9 +8,9 @@ import { fpsCopy } from "@/i18n/fps-copy";
 const EMPTY: FpsSample = { now: 0, avg: 0, worst: 0, low1: 0, seconds: 0 };
 
 function tone(v: number) {
-  if (v >= 50) return "text-emerald-300";
-  if (v >= 30) return "text-amber-300";
-  return "text-rose-300";
+  if (v >= 50) return "text-success";
+  if (v >= 30) return "text-warning";
+  return "text-danger";
 }
 
 /**
@@ -74,22 +74,22 @@ export function FpsPanel({
   }
 
   return (
-    <div className="pointer-events-auto rounded-xl bg-black/55 p-2 text-white shadow-lg ring-1 ring-white/10 backdrop-blur">
+    <div className="pointer-events-auto rounded-xl bg-black/75 p-2 text-white ring-1 ring-white/10">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
-        className="flex w-full items-center gap-2 text-left"
+        className="flex min-h-11 w-full items-center gap-2 text-start"
       >
         <Activity size={13} className="opacity-70" aria-hidden />
         <span className={`tabular font-display text-sm ${tone(sample.now)}`}>
           {sample.now || "--"}
         </span>
-        <span className="text-[11px] uppercase tracking-[0.2em] text-white/50">fps</span>
+        <span className="text-xs text-white/75">fps</span>
       </button>
 
       {open ? (
-        <div className="mt-2 space-y-1 text-[11px] text-white/80">
+        <div className="mt-2 space-y-1 text-xs text-white/85">
           <p role="status" aria-live="polite">
             {copy.average} <strong className={tone(sample.avg)}>{sample.avg || "--"}</strong> ·{" "}
             {copy.worstSecond}{" "}
@@ -97,7 +97,7 @@ export function FpsPanel({
             {copy.onePercentLow}{" "}
             <strong className={tone(sample.low1)}>{sample.low1 || "--"}</strong>
           </p>
-          <p className="text-white/50">
+          <p className="text-white/75">
             {active
               ? source === "rendered"
                 ? copy.renderedWindow(sample.seconds, sample.quality ?? quality)
@@ -108,7 +108,7 @@ export function FpsPanel({
             type="button"
             onClick={() => void copyResult()}
             disabled={!active || !sample.frames}
-            className="mt-1 flex items-center gap-1 rounded-lg bg-white/10 px-2 py-1 text-[11px] hover:bg-white/20"
+            className="mt-1 flex min-h-11 items-center gap-2 rounded-lg bg-white/10 px-3 text-xs hover:bg-white/20"
           >
             {copied ? <Check size={12} aria-hidden /> : <Copy size={12} aria-hidden />}
             {copied ? copy.copied : copy.copyResult}

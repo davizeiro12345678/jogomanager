@@ -6,6 +6,8 @@ import type { SimView } from "@/game/sim-contracts";
 import type { Quality } from "../Stadium3D";
 import { censusRef } from "@/game/scene-census";
 import { GoalNet } from "./GoalNet";
+import { lightNetCords, NET_ALPHA_TEST } from "@/game/goal-net-material";
+import { underStands } from "@/game/stand-shade";
 import { ktx2, onKtx2Ready } from "@/game/textures/ktx2";
 import { goalFrameStrike, loggedFrameStrike, type NetBall } from "@/game/net-dynamics";
 import { presentationBall } from "./stadium-ball";
@@ -51,14 +53,16 @@ function netTexture() {
   return (cachedNetTexture = tex);
 }
 
-function useNetMaterial(repeatX: number, repeatY: number, high = false) {
+function useNetMaterial(repeatX: number, repeatY: number, high: boolean, webgl2: boolean) {
+  // WebGPU ignores the cord shader and keeps the standard cut-out net.
+  const alphaTest = webgl2 ? NET_ALPHA_TEST : 0.36;
   const material = useMemo(() => {
     const source = (high ? ktx2("netMask") : null) ?? netTexture();
     const alpha = source ? source.clone() : null;
     const mat = new THREE.MeshStandardMaterial({
       color: "#f6f9ff",
       emissive: "#dfecfb",
-      emissiveIntensity: high ? 0.045 : 0.028,
+      emissiveIntensity: webgl2 ? 0.015 : high ? 0.045 : 0.028,
       roughness: high ? 0.52 : 0.64,
       metalness: 0,
       transparent: true,
@@ -67,17 +71,21 @@ function useNetMaterial(repeatX: number, repeatY: number, high = false) {
       depthWrite: false,
       opacity: 0.9,
     });
+    if (webgl2) {
+      lightNetCords(mat);
+      underStands(mat);
+    }
     if (alpha) {
       alpha.userData["sourceTexture"] = source;
       alpha.repeat.set(repeatX, repeatY);
       alpha.needsUpdate = true;
       mat.alphaMap = alpha;
-      mat.alphaTest = 0.36;
+      mat.alphaTest = alphaTest;
     } else {
       mat.opacity = 0.2;
     }
     return mat;
-  }, [repeatX, repeatY, high]);
+  }, [repeatX, repeatY, high, webgl2, alphaTest]);
   useEffect(() => {
     if (!high) return undefined;
     const refresh = () => {
@@ -90,7 +98,7 @@ function useNetMaterial(repeatX: number, repeatY: number, high = false) {
       next.repeat.set(repeatX, repeatY);
       next.needsUpdate = true;
       material.alphaMap = next;
-      material.alphaTest = 0.36;
+      material.alphaTest = alphaTest;
       material.opacity = 0.88;
       previous?.dispose();
       if (Boolean(previous) !== Boolean(next) || previous?.channel !== next.channel) {
@@ -99,7 +107,7 @@ function useNetMaterial(repeatX: number, repeatY: number, high = false) {
     };
     refresh();
     return onKtx2Ready(refresh);
-  }, [material, repeatX, repeatY, high]);
+  }, [material, repeatX, repeatY, high, alphaTest]);
   useEffect(
     () => () => {
       // Each net owns its cloned mask; the KTX2/procedural cache retains the source map.
@@ -111,9 +119,19 @@ function useNetMaterial(repeatX: number, repeatY: number, high = false) {
   return material;
 }
 
-export function Goal({ side, quality, sim }: { side: number; quality: Quality; sim: SimView }) {
+export function Goal({
+  side,
+  quality,
+  sim,
+  webgl2 = true,
+}: {
+  side: number;
+  quality: Quality;
+  sim: SimView;
+  webgl2?: boolean;
+}) {
   const x = side * FIELD_X;
-  const netMaterial = useNetMaterial(1, 1, quality === "alta");
+  const netMaterial = useNetMaterial(1, 1, quality === "alta", webgl2);
   const tensionWires = useMemo(
     () =>
       [-3.66, 3.66].map((z) => {
@@ -194,7 +212,11 @@ export function Goal({ side, quality, sim }: { side: number; quality: Quality; s
         />
       </mesh>
       <group ref={frame}>
-        <StaticBatch immutable signature={`goal-frame:${side}:${quality}`}>
+        <StaticBatch
+          immutable
+          signature={`goal-frame:${side}:${quality}`}
+          dress={webgl2 ? underStands : undefined}
+        >
           {[-3.66, 3.66].map((z) => (
             <group key={z}>
               <mesh position={[0, 1.22, z]} castShadow={quality === "alta"}>
@@ -289,6 +311,7 @@ export function CornerFlags({ sim, webgl2 }: { sim: SimView; webgl2: boolean }) 
           .replace("#include <beginnormal_vertex>", normalMotion)
           .replace("#include <begin_vertex>", `#include <begin_vertex>\n${motion}`);
       };
+      underStands(poleMaterial);
     } else {
       poleMaterial.onBeforeCompile = () => {};
     }
@@ -332,7 +355,7 @@ export function CornerFlags({ sim, webgl2 }: { sim: SimView; webgl2: boolean }) 
             diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.88, 0.9, 0.86), checker * 0.72);`,
           );
       };
-    return m;
+    return webgl2 ? underStands(m) : m;
   }, [webgl2, motion, normalMotion]);
   useLayoutEffect(() => {
     cloth.color.set(clubColor);

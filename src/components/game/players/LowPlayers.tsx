@@ -9,6 +9,8 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import type { MutableRefObject } from "react";
 import * as THREE from "three";
+import { OVER_SHADOWS } from "./pitch-casters";
+import { PitchShadows, type PitchLight } from "./pitch-shadows";
 import { softShadowTexture } from "./soft-shadow";
 import {
   bootGrainNormal,
@@ -38,13 +40,18 @@ import {
   lookWithPhysique,
   proportionsFor,
   type PlayerLook,
+  type Proportions,
 } from "@/game/player-model";
-import { LOW_HAIR_FAMILIES, lowHairFamily } from "@/game/player-lod-hair";
+import { LOW_HAIR_FAMILIES, lowHairFamily, type LowHairFamily } from "@/game/player-lod-hair";
+import { follicleTone, MACHINE_CUT } from "@/game/player-sculpt";
 import { createLowPlayerGeometries } from "@/game/player-lod-geometry";
 import { applyLowKitShader, lowKitPattern } from "@/game/player-lod-kit";
 import { LowShortsAnimator } from "@/game/player-lod-shorts";
 import { LowTorsoAnimator } from "@/game/player-lod-torso";
-import { armAlbedo, clothAlbedo, skinAlbedo } from "@/game/player-morphology";
+import { armAlbedo, bootAlbedo, clothAlbedo, skinAlbedo } from "@/game/player-morphology";
+import { applyClothSurface, applySkinSurface, coveredLimb } from "@/game/body-surface";
+import { castLimbs, castTrunk } from "@/game/athlete-capsules";
+import { underStands } from "@/game/stand-shade";
 import {
   appendPlayerInstance,
   capturePlayerPalette,
@@ -92,6 +99,8 @@ type LowPlayersProps = {
   lightPosition?: readonly [number, number, number] | undefined;
   webgl2?: boolean;
   shirtPrints?: boolean;
+  /** Silhouettes on the grass; without it each athlete keeps the round blob. */
+  pitchLight?: PitchLight | undefined;
 };
 const MAX_PLAYERS = 22;
 const SIDES = [1, -1] as const;
@@ -164,6 +173,7 @@ export function LowPlayers({
   lightPosition,
   webgl2 = true,
   shirtPrints = false,
+  pitchLight,
 }: LowPlayersProps) {
   const invalidate = useThree((state) => state.invalidate);
   const refs = useRef<Partial<Record<Batch, THREE.InstancedMesh>>>({});
@@ -248,11 +258,18 @@ export function LowPlayers({
     [compactGeometry, ultraGeometry],
   );
   const shadowTexture = useMemo(softShadowTexture, []);
+  const silhouettes = useMemo(
+    () => (pitchLight ? new PitchShadows(pitchLight, compactGeometry ? 0.5 : 0.75) : null),
+    [pitchLight, compactGeometry],
+  );
+  useEffect(() => () => silhouettes?.dispose(), [silhouettes]);
   const prints = useMemo(
     () => (webgl2 && shirtPrints ? createShirtPrintAtlas() : null),
     [webgl2, shirtPrints],
   );
   useEffect(() => () => prints?.texture.dispose(), [prints]);
+  // The surfaces of the detailed athlete of Alta; Média has plain ones up close too.
+  const surfaces = webgl2 && !compactGeometry;
   const materials = useMemo(() => {
     const useMaps = !simplified && webgl2;
     const shadow = new THREE.MeshBasicMaterial({
@@ -270,7 +287,7 @@ export function LowPlayers({
         ? { normalMap: jerseyWeaveNormal(), normalScale: new THREE.Vector2(0.28, 0.28) }
         : {}),
     });
-    if (webgl2) applyLowKitShader(torso, 0, prints?.texture);
+    if (webgl2) applyLowKitShader(torso, 0, prints?.texture, surfaces);
     const boots = new THREE.MeshStandardMaterial({
       color: "white",
       vertexColors: true,
@@ -287,18 +304,6 @@ export function LowPlayers({
       roughness: 0.84,
       envMapIntensity: 0.48,
     });
-    skin.onBeforeCompile = (shader) => {
-      shader.fragmentShader = shader.fragmentShader.replace(
-        "#include <lights_fragment_end>",
-        `#include <lights_fragment_end>
-        // Warm wrapped subsurface bounce across the terminator + grazing skin scatter.
-        float skinGrazing = pow(max(0.0, 1.0 - abs(dot(normal, normalize(vViewPosition)))), 2.6);
-        float skinBounce = dot(reflectedLight.indirectDiffuse, vec3(0.333));
-        reflectedLight.indirectDiffuse += diffuseColor.rgb * vec3(1.0, 0.42, 0.24)
-          * skinGrazing * min(0.085, 0.022 + skinBounce * 0.14);`,
-      );
-    };
-    skin.customProgramCacheKey = () => "low-skin-broadcast-v7";
     const cloth = new THREE.MeshStandardMaterial({
       color: "white",
       vertexColors: true,
@@ -308,6 +313,14 @@ export function LowPlayers({
         ? { normalMap: shortsPanelNormal(), normalScale: new THREE.Vector2(0.22, 0.22) }
         : {}),
     });
+    // Socks hug the calf and sleeves are too short to hang: cloth, no creases.
+    const knit = cloth.clone();
+    // The same skin and cloth as the detailed athlete: a promotion changes the
+    // sharpness of the body, never its colour.
+    if (surfaces) {
+      applySkinSurface(skin);
+      applyClothSurface(cloth, [0, 0, 0, 1]);
+    }
     const hair = new THREE.MeshStandardMaterial({
       color: "white",
       vertexColors: true,
@@ -318,8 +331,9 @@ export function LowPlayers({
         ? { normalMap: hairStrandNormal(), normalScale: new THREE.Vector2(0.14, 0.22) }
         : {}),
     });
-    return { shadow, torso, boots, skin, cloth, hair };
-  }, [shadowTexture, webgl2, simplified, prints]);
+    for (const material of [torso, boots, skin, cloth, knit, hair]) underStands(material);
+    return { shadow, torso, boots, skin, cloth, knit, hair };
+  }, [shadowTexture, webgl2, simplified, surfaces, prints]);
   const kitSource = useMemo(() => new Float32Array(MAX_PLAYERS * 4), []);
   const kitAttribute = useMemo(() => {
     const attribute = new THREE.InstancedBufferAttribute(new Float32Array(MAX_PLAYERS * 4), 4);
@@ -366,7 +380,7 @@ export function LowPlayers({
       { uLowWet?: { value: number } } | undefined;
     if (uniforms?.uLowWet) uniforms.uLowWet.value = wetAmount;
     materials.torso.roughness = 0.85 - wetAmount * 0.16;
-    materials.cloth.roughness = 0.88 - wetAmount * 0.16;
+    materials.cloth.roughness = materials.knit.roughness = 0.88 - wetAmount * 0.16;
     materials.skin.roughness = 0.86 - wetAmount * 0.12;
     materials.boots.roughness = 0.38 - wetAmount * 0.12;
     materials.shadow.opacity = 0.49 - wetAmount * 0.06;
@@ -401,23 +415,31 @@ export function LowPlayers({
             : awayKit;
       const set = (batch: Batch, i: number, hex: string) =>
         refs.current[batch]?.setColorAt(i, color.set(hex));
+      const limb = (batch: Batch, i: number, hex: string) => {
+        color.set(hex);
+        if (surfaces && hex !== skinColor) coveredLimb(color);
+        refs.current[batch]?.setColorAt(i, color);
+      };
       set("torso", index, clothAlbedo(kit.base));
       color.set(kit.detail);
       kitSource.set([color.r, color.g, color.b, lowKitPattern(kit.pattern)], index * 4);
       set("hips", index, clothAlbedo(kit.shorts));
       set("head", index, skinColor);
       set("neck", index, skinColor);
+      // A machine cut keeps the shadow of its follicles, not a polished dome.
+      const cut = MACHINE_CUT[look.hairStyle];
       for (const family of LOW_HAIR_FAMILIES) set(family, index, look.hairColor);
+      if (cut) refs.current.cropped?.setColorAt(index, follicleTone(look, cut));
       for (let side = 0; side < 2; side++) {
         const i = index * 2 + side;
-        set("arms", i, armAlbedo(look, kit.base));
-        set("forearms", i, armAlbedo(look, kit.base));
-        set("hands", i, look.gloves ? look.gloveColor : skinColor);
+        limb("arms", i, armAlbedo(look, kit.base));
+        limb("forearms", i, armAlbedo(look, kit.base));
+        limb("hands", i, look.gloves ? look.gloveColor : skinColor);
         set("sleeves", i, clothAlbedo(kit.pattern === "sleeves" ? kit.detail : kit.base));
         set("thighs", i, skinColor);
         set("shins", i, skinColor);
         for (const sockBatch of SOCK_BATCHES) set(sockBatch, i, clothAlbedo(kit.socks));
-        set("boots", i, look.bootColor);
+        set("boots", i, bootAlbedo(look.bootColor));
       }
     });
     for (const [name, mesh] of Object.entries(refs.current)) {
@@ -442,6 +464,7 @@ export function LowPlayers({
     kitSource,
     geometries,
     materials,
+    surfaces,
   ]);
   useFrame(({ clock, camera, frameloop }, rawDt) => {
     // A model mounted while paused still needs its first set of matrices.
@@ -458,6 +481,7 @@ export function LowPlayers({
       const mesh = meshes[batch];
       if (mesh) mesh.count = 0;
     }
+    if (silhouettes) silhouettes.used = 0;
     const commit = (batch: Batch, source: number) => {
       const mesh = meshes[batch];
       const palette = palettes.current[batch];
@@ -498,6 +522,7 @@ export function LowPlayers({
       euler,
     } = tmp;
     const joint = placeRotatedInstanceJoint;
+    let seen = true;
     const draw = (
       batch: Batch,
       i: number,
@@ -509,10 +534,12 @@ export function LowPlayers({
       sy: number,
       sz: number,
     ) => {
-      if (sx === 0 || sy === 0 || sz === 0) return;
+      if (!seen || sx === 0 || sy === 0 || sz === 0) return;
       placeScaledInstancePart(part, parent, x, y, z, sx, sy, sz);
       commit(batch, i);
     };
+    const crown = (family: LowHairFamily, i: number, p: Proportions, height: number) =>
+      draw(family, i, tmp.head, 0, 0, 0, p.headW * 2, p.headR * 2 * height, p.headD * 2);
     const keyX = lightPosition?.[0] ?? 52;
     const keyZ = lightPosition?.[2] ?? 68;
     const keyLen = Math.hypot(keyX, keyZ) || 1;
@@ -521,6 +548,20 @@ export function LowPlayers({
     const shadowYaw = Math.atan2(keyX, keyZ);
     const shadowOffsetX = (-keyX / keyLen) * (0.14 + (shadowStretch - 1) * 0.18);
     const shadowOffsetZ = (-keyZ / keyLen) * (0.14 + (shadowStretch - 1) * 0.18);
+    // Without silhouettes: contact under the boots plus an oval away from the key.
+    const blob = (index: number, x: number, z: number, spread: number) => {
+      if (silhouettes) return;
+      position.set(x, 0.017, z);
+      quaternion.setFromEuler(euler.set(-Math.PI / 2, 0, 0, "XYZ"));
+      scale.set(0.45 + spread * 0.14, 0.45 + spread * 0.14, 1);
+      part.compose(position, quaternion, scale);
+      commit("shadow", index);
+      position.set(x + shadowOffsetX, 0.014, z + shadowOffsetZ);
+      quaternion.setFromEuler(euler.set(-Math.PI / 2, 0, shadowYaw, "XYZ"));
+      scale.set(0.36 + spread * 0.1, (0.46 + spread * 0.16) * shadowStretch, 1);
+      part.compose(position, quaternion, scale);
+      commit("shadow", index);
+    };
 
     for (let index = 0; index < Math.min(sim.players.length, MAX_PLAYERS); index++) {
       const player = sim.players[index]!;
@@ -538,25 +579,24 @@ export function LowPlayers({
       const rootZ = goalPresentation?.rootZ ?? player.z;
       // Cull before clip evaluation, contact IK, morphs and matrix uploads.
       // The padded whole-body sphere includes jumps and goal choreography.
-      visibility.bounds.center.set(rootX, 1, rootZ);
-      if (!visibility.frustum.intersectsSphere(visibility.bounds)) {
+      const { bounds } = visibility;
+      bounds.center.set(rootX, 1, rootZ);
+      bounds.radius = 2.2;
+      seen = visibility.frustum.intersectsSphere(bounds);
+      let casts = false;
+      if (!seen && silhouettes) {
+        bounds.copy(silhouettes.bounds);
+        bounds.center.x += rootX;
+        bounds.center.z += rootZ;
+        casts = visibility.frustum.intersectsSphere(bounds);
+      }
+      if (!seen && !casts) {
         poseCache.wasHidden = true;
         continue;
       }
       if (excluded?.has(player.id)) {
         poseCache.wasHidden = true;
-        // Dual-layer contact shadow (1 shared instanced draw): tight under-boot AO
-        // directly beneath the player's soles plus directional key-light cast shadow.
-        position.set(rootX, 0.017, rootZ);
-        quaternion.setFromEuler(euler.set(-Math.PI / 2, 0, 0, "XYZ"));
-        scale.set(0.46, 0.46, 1);
-        part.compose(position, quaternion, scale);
-        commit("shadow", index);
-        position.set(rootX + shadowOffsetX, 0.014, rootZ + shadowOffsetZ);
-        quaternion.setFromEuler(euler.set(-Math.PI / 2, 0, shadowYaw, "XYZ"));
-        scale.set(0.36, 0.46 * shadowStretch, 1);
-        part.compose(position, quaternion, scale);
-        commit("shadow", index);
+        blob(index, rootX, rootZ, 0);
         continue;
       }
 
@@ -581,8 +621,9 @@ export function LowPlayers({
         elapsed < 0.11 &&
         (poseCache.rootX - rootX) ** 2 + (poseCache.rootZ - rootZ) ** 2 < 4;
       const ballDistance = Math.hypot(sim.ball.x - player.x, sim.ball.z - player.z);
+      // Out of frame only the shadow shows, and it reads the same at half the rate.
       const distant =
-        isFar &&
+        (isFar || !seen) &&
         previewAt === undefined &&
         !paused &&
         !goalPresentation &&
@@ -827,7 +868,7 @@ export function LowPlayers({
       );
       draw("hips", index, hips, 0, 0, 0, p.hipW, p.hipH, p.chestD / 0.47);
       const shortsMesh = meshes.hips;
-      if (shortsMesh && shortsMesh.count > 0) {
+      if (seen && shortsMesh && shortsMesh.count > 0) {
         const shortsSlot = shortsMesh.count - 1;
         if (due || shortsSlotOwner.current[shortsSlot] !== index || !shortsMesh.morphTexture) {
           shortsAnimator.update(shortsMesh, shortsSlot, pose, p.hipW, p.hipH, p.chestD / 0.47);
@@ -856,7 +897,7 @@ export function LowPlayers({
         shape.torsoDepth,
       );
       const torsoMesh = meshes.torso;
-      if (torsoMesh && torsoMesh.count > 0) {
+      if (seen && torsoMesh && torsoMesh.count > 0) {
         const torsoSlot = torsoMesh.count - 1;
         if (due || torsoSlotOwner.current[torsoSlot] !== index || !torsoMesh.morphTexture) {
           torsoAnimator.update(
@@ -874,23 +915,15 @@ export function LowPlayers({
       }
       joint(chest, spine, 0, p.spineLen, 0, pose.chest + p.posture, -pose.hipYaw * 0.6);
       joint(neck, chest, 0, p.chestLen, 0, pose.headPitch, pose.headYaw);
+      if (silhouettes) castTrunk(silhouettes, hips, chest, neck, p);
       draw("neck", index, neck, 0, p.neckLen * 0.5, 0, p.neckR * 2, p.neckLen * 1.15, p.neckR * 2);
       joint(head, neck, 0, p.neckLen + p.headR * 0.66, 0);
       draw("head", index, head, 0, 0, 0, p.headW * 2, p.headR * 2, p.headD * 2);
-      const hairHeight = look.hairStyle === "afro" ? 1.13 : look.hairStyle === "buzz" ? 0.96 : 1;
-      if (look.hairStyle !== "bald") {
-        draw(
-          lowHairFamily(look.hairStyle),
-          index,
-          head,
-          0,
-          0,
-          0,
-          p.headW * 2,
-          p.headR * 2 * hairHeight * look.hairVolume,
-          p.headD * 2,
-        );
-      }
+      const family = lowHairFamily(look.hairStyle);
+      // The shell must clear the crown: any lower and the skull shows through.
+      if (look.hairStyle in MACHINE_CUT) crown("cropped", index, p, 0.985);
+      if (family === "crest" || !(look.hairStyle in MACHINE_CUT))
+        crown(family, index, p, (look.hairStyle === "afro" ? 1.13 : 1) * look.hairVolume);
       for (const side of SIDES) {
         const i = index * 2 + (side === 1 ? 0 : 1);
         const left = side === 1;
@@ -969,17 +1002,9 @@ export function LowPlayers({
         draw(selectedSock, i, shin, 0, 0, 0, p.legR * 2, p.shin, p.legR * 2);
         joint(ankle, shin, 0, -p.shin, 0, left ? pose.ankleL : pose.ankleR);
         draw("boots", i, ankle, 0, 0, 0, p.footH * 2, p.footH * 2, p.footLen);
+        if (silhouettes) castLimbs(silhouettes, arm, fore, thigh, shin, ankle, p);
       }
-      position.set(rootX, 0.017, rootZ);
-      quaternion.setFromEuler(euler.set(-Math.PI / 2, 0, 0, "XYZ"));
-      scale.set(0.44 + stanceSpread * 0.14, 0.44 + stanceSpread * 0.14, 1);
-      part.compose(position, quaternion, scale);
-      commit("shadow", index);
-      position.set(rootX + shadowOffsetX, 0.014, rootZ + shadowOffsetZ);
-      quaternion.setFromEuler(euler.set(-Math.PI / 2, 0, shadowYaw, "XYZ"));
-      scale.set(0.36 + stanceSpread * 0.1, (0.46 + stanceSpread * 0.16) * shadowStretch, 1);
-      part.compose(position, quaternion, scale);
-      commit("shadow", index);
+      blob(index, rootX, rootZ, stanceSpread);
     }
     for (const batch of ALL_BATCHES) {
       const mesh = meshes[batch];
@@ -1006,7 +1031,9 @@ export function LowPlayers({
                   ? materials.hair
                   : SKIN_BATCH_SET.has(name)
                     ? materials.skin
-                    : materials.cloth;
+                    : name === "hips"
+                      ? materials.cloth
+                      : materials.knit;
         const maxCount =
           name === "shadow" || !BODY_BATCH_SET.has(name) ? MAX_PLAYERS * 2 : MAX_PLAYERS;
         return (
@@ -1017,10 +1044,11 @@ export function LowPlayers({
             ref={meshRefs[name]}
             args={[geometries[name], material, maxCount]}
             frustumCulled={false}
-            renderOrder={name === "shadow" ? 1 : 0}
+            renderOrder={name === "shadow" ? 1 : OVER_SHADOWS}
           />
         );
       })}
+      {silhouettes ? <primitive object={silhouettes} /> : null}
     </group>
   );
 }

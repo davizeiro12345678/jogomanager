@@ -26,7 +26,7 @@ describe("audit regression guards", () => {
     expect(shell).toContain('id="career-content"');
   });
   it("exposes a single main landmark on the public manager article", () => {
-    expect(managerArticle).toContain('<main className="pitch-bg min-h-dvh px-4 py-14">');
+    expect(managerArticle).toContain('<main className="article-page">');
     expect(managerArticle.split("<main ").length - 1).toBe(1);
     expect(managerArticle.split("</main>").length - 1).toBe(1);
   });

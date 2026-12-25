@@ -18,6 +18,7 @@ import { censusRef } from "@/game/scene-census";
 import { SidelineFlashBatch } from "@/game/sideline-flash-batch";
 import { sidelineFigureParts, type SidelineFigure } from "@/game/sideline-figure";
 import { FIELD_X, FIELD_Z } from "@/game/sim";
+import { underStands } from "@/game/stand-shade";
 import { createStadiumCosmeticRng, DEFAULT_STADIUM_FIXTURE } from "./stadium-cosmetics";
 
 /** Enfileira uma pessoa da beira do campo já orientada e posicionada. */
@@ -68,7 +69,9 @@ function subBoardTexture() {
 }
 
 const skinMaterial = () =>
-  new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, metalness: 0 });
+  underStands(
+    new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, metalness: 0 }),
+  );
 
 export const SidelineLife = memo(function SidelineLife({
   goalPulse,

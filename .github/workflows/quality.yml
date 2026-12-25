@@ -50,6 +50,8 @@ jobs:
         run: python3 -m py_compile infra/vps/catalog/gateway.py infra/vps/catalog/smoke_test.py
       - run: node --test scripts/verify-public-deployment.test.mjs
       - run: node --test scripts/font-loading.test.mjs
+      - run: node --test scripts/design-scale.test.mjs
+      - run: node --test scripts/motion-scale.test.mjs
       - run: node --test scripts/benchmark-edge-ttfb.test.mjs
       - name: Verify comparable physical-GPU frame campaign contracts
         run: node --test scripts/compare-frame-campaigns.test.mjs
@@ -288,6 +290,7 @@ jobs:
           psql postgresql://postgres:postgres@127.0.0.1:54322/postgres -v ON_ERROR_STOP=1 -f drizzle/migrations/0087_starter_checkout_single_active_slot.sql
           psql postgresql://postgres:postgres@127.0.0.1:54322/postgres -v ON_ERROR_STOP=1 -f drizzle/migrations/0088_rls_cached_auth_context.sql
           psql postgresql://postgres:postgres@127.0.0.1:54322/postgres -v ON_ERROR_STOP=1 -f drizzle/migrations/0089_moderation_foreign_key_indexes.sql
+          psql postgresql://postgres:postgres@127.0.0.1:54322/postgres -v ON_ERROR_STOP=1 -f drizzle/migrations/0090_visual_packs_off_sale.sql
           psql postgresql://postgres:postgres@127.0.0.1:54322/postgres -v ON_ERROR_STOP=1 -f tests/sql/cooperative-match-roster-contract.sql
           psql postgresql://postgres:postgres@127.0.0.1:54322/postgres -v ON_ERROR_STOP=1 -f tests/sql/sharded-featured-injury-counts-contract.sql
       - name: Verify cached owner RLS policies on disposable Supabase Postgres

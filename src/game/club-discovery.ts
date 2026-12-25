@@ -26,6 +26,8 @@ export function discoverClubs(
     challenge?: CareerChallenge;
     availableOnly?: boolean;
     scopeSearch?: boolean;
+    /** The country as the page writes it; the catalogue keeps its own spelling. */
+    countryName?: (league: League) => string;
   },
 ): ClubDiscovery[] {
   const query = searchKey(input.query);
@@ -34,7 +36,9 @@ export function discoverClubs(
   const result: ClubDiscovery[] = [];
   for (const league of leagues) {
     if ((!query || input.scopeSearch) && league.id !== input.leagueId) continue;
-    const leagueKey = searchKey(`${league.name} ${league.country}`);
+    const leagueKey = searchKey(
+      `${league.name} ${league.country} ${input.countryName?.(league) ?? ""}`,
+    );
     for (const club of league.clubs) {
       if (seen.has(club.id)) continue;
       const key = `${searchKey(`${club.name} ${club.short}`)} ${leagueKey}`;

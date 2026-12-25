@@ -65,14 +65,14 @@ const FpsHud = memo(function FpsHud({
   useEffect(() => subscribe((sample) => setFps(sample)), [subscribe]);
   if (!fps || fps.measurementKey !== measurementKey) return null;
   return (
-    <div className="pointer-events-none absolute left-2 top-2 rounded-lg bg-black/55 px-2 py-1 font-mono text-[11px] leading-tight text-white/85">
+    <div className="pointer-events-none absolute left-2 top-2 rounded-lg bg-black/55 px-2 py-1 font-mono text-xs leading-tight text-white/85">
       <span className="text-white">{Math.round(fps.fps)} fps</span>
       <span className="ml-2 text-white/60">med {Math.round(fps.avg)}</span>
       <span className="ml-2 text-white/60">p95 {fps.p95FrameMs.toFixed(1)} ms</span>
       <span className="ml-2 text-white/60">1% {Math.round(fps.onePercentLow)}</span>
       <span className="ml-2 text-white/60">{fps.frameMs.toFixed(1)} ms</span>
       <span className="ml-2 uppercase text-white/60">{fps.backend}</span>
-      {scale3dLabel ? <span className="ml-2 text-emerald-300">{scale3dLabel}</span> : null}
+      {scale3dLabel ? <span className="ml-2 text-success">{scale3dLabel}</span> : null}
       <span className="ml-2 text-white/60">{fps.triangles.toLocaleString("pt-BR")} tri</span>
       <span className="ml-2 text-white/60">{fps.drawCalls} draws</span>
       {fps.memoryMb ? <span className="ml-2 text-white/60">{fps.memoryMb} MB</span> : null}

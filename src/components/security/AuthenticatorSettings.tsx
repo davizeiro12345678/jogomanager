@@ -1,23 +1,38 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
+
+import { SectionCard } from "@/components/game/screen-kit";
+import { Button } from "@/components/ui/button";
+import { Field } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import {
+  accountSecurityMessages,
+  type AccountSecurityText,
+} from "@/i18n/account-security-messages";
+import { useT } from "@/i18n/context";
+import { fillMessage } from "@/i18n/feature-messages";
 import { getConfiguredSupabaseClient, supabase } from "@/integrations/supabase/client";
 import { needsMfaChallenge } from "@/lib/mfa-session";
+
+import { AccountNotice } from "./AccountNotice";
 import { MfaChallenge } from "./MfaChallenge";
+import { SixDigitField } from "./SixDigitField";
 
 type Factor = { id: string; friendly_name?: string; status: string };
 type Enrollment = { id: string; qr: string; secret: string };
 
 export function AuthenticatorSettings() {
+  const text = accountSecurityMessages(useT().lang);
   const [factors, setFactors] = useState<Factor[]>([]);
   const [enrollment, setEnrollment] = useState<Enrollment | null>(null);
   const [code, setCode] = useState("");
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
   const [stepUp, setStepUp] = useState(false);
-  const [notice, setNotice] = useState("");
+  const [notice, setNotice] = useState<keyof AccountSecurityText | "">("");
   useEffect(() => {
     const client = getConfiguredSupabaseClient();
     if (!client) {
-      setNotice("Verificação indisponível no momento.");
+      setNotice("err_appLoad");
       return;
     }
     let active = true;
@@ -25,10 +40,10 @@ export function AuthenticatorSettings() {
       .listFactors()
       .then(({ data, error }) => {
         if (active && !error && data) setFactors(data.totp.filter((f) => f.status === "verified"));
-        else if (active) setNotice("Não foi possível consultar os autenticadores.");
+        else if (active) setNotice("err_appLoad");
       })
       .catch(() => {
-        if (active) setNotice("Verificação indisponível. Tente novamente.");
+        if (active) setNotice("err_appLoad");
       });
     return () => {
       active = false;
@@ -52,18 +67,19 @@ export function AuthenticatorSettings() {
       const { data, error } = await supabase.auth.mfa.enroll({
         factorType: "totp",
         issuer: "JogoManager",
+        // Stored with the account, so it is not translated.
         friendlyName: name.trim() || `Autenticador ${crypto.randomUUID().slice(0, 8)}`,
       });
       if (error || !data) throw error;
       setEnrollment({ id: data.id, qr: data.totp.qr_code, secret: data.totp.secret });
-      setNotice("Escaneie o QR no seu aplicativo e confirme o primeiro código.");
     } catch {
-      setNotice("Não foi possível iniciar o cadastro do autenticador.");
+      setNotice("err_appStart");
     } finally {
       setBusy(false);
     }
   };
-  const confirm = async () => {
+  const confirm = async (event: FormEvent) => {
+    event.preventDefault();
     if (busy || !enrollment || !/^\d{6}$/.test(code)) return;
     setBusy(true);
     try {
@@ -78,11 +94,9 @@ export function AuthenticatorSettings() {
       const { data, error: listError } = await supabase.auth.mfa.listFactors();
       if (listError || !data) throw listError;
       setFactors(data.totp.filter((f) => f.status === "verified"));
-      setNotice(
-        "Autenticador confirmado. Cadastre também um dispositivo de reserva e guarde-o em local separado.",
-      );
+      setNotice("ok_app");
     } catch {
-      setNotice("Código não confirmado. Confira o relógio do aplicativo e tente novamente.");
+      setNotice("err_appCode");
     } finally {
       setBusy(false);
     }
@@ -99,109 +113,105 @@ export function AuthenticatorSettings() {
         setEnrollment(null);
         setCode("");
       }
-      setNotice("Autenticador removido.");
+      setNotice("ok_appRemoved");
     } catch {
-      setNotice("Não foi possível remover. Confirme seu segundo fator e tente novamente.");
+      setNotice("err_appRemove");
     } finally {
       setBusy(false);
     }
   };
-  if (stepUp) return <MfaChallenge onVerified={() => setStepUp(false)} />;
+  if (stepUp)
+    return (
+      <SectionCard>
+        <MfaChallenge heading="h2" onVerified={() => setStepUp(false)} />
+      </SectionCard>
+    );
   return (
-    <section className="surface-card mt-5 space-y-3 p-5" aria-labelledby="authenticator-title">
-      <h2 id="authenticator-title" className="font-display text-lg">
-        Aplicativo autenticador
-      </h2>
-      <p className="text-sm text-muted-foreground">
-        Proteja sua conta com códigos do Google Authenticator, Authy ou outro aplicativo compatível,
-        sem depender de SMS.
-      </p>
-      {factors.map((factor) => (
-        <div key={factor.id} className="flex items-center justify-between gap-3">
-          <span>{factor.friendly_name || "Autenticador confirmado"}</span>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => void remove(factor.id)}
-            className="min-h-11 underline"
+    <SectionCard title={text.app}>
+      <div className="grid justify-items-start gap-4">
+        <p className="text-sm text-muted-foreground">{text.appHint}</p>
+        {factors.length > 0 && (
+          <ul className="w-full divide-y divide-border">
+            {factors.map((factor) => {
+              const label = factor.friendly_name || text.appUnnamed;
+              return (
+                <li key={factor.id} className="flex items-center justify-between gap-3">
+                  <span className="min-w-0 break-words">{label}</span>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    disabled={busy}
+                    aria-label={fillMessage(text.appRemoveNamed, { name: label })}
+                    onClick={() => void remove(factor.id)}
+                  >
+                    {text.appRemove}
+                  </Button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+        {!enrollment ? (
+          <>
+            <Field label={text.appDevice} hint={text.appDeviceHint} className="w-full">
+              <Input
+                value={name}
+                maxLength={64}
+                onChange={(event) => setName(event.target.value)}
+              />
+            </Field>
+            <Button
+              type="button"
+              variant="outline"
+              loading={busy}
+              onClick={() => void enroll()}
+              className="whitespace-normal"
+            >
+              {factors.length ? text.appStartMore : text.appStart}
+            </Button>
+          </>
+        ) : (
+          <form
+            onSubmit={(event) => void confirm(event)}
+            className="grid w-full justify-items-start gap-4"
           >
-            Remover autenticador
-          </button>
-        </div>
-      ))}
-      {!enrollment ? (
-        <>
-          <label className="block text-sm">
-            Nome do dispositivo
-            <input
-              className="mt-1 min-h-11 w-full rounded border border-input bg-background px-3"
-              value={name}
-              maxLength={64}
-              onChange={(event) => setName(event.target.value)}
-              placeholder="Meu celular ou dispositivo de reserva"
+            <p role="status">{text.appScan}</p>
+            <img
+              src={
+                enrollment.qr.startsWith("data:image/svg+xml")
+                  ? enrollment.qr
+                  : `data:image/svg+xml;charset=utf-8,${encodeURIComponent(enrollment.qr)}`
+              }
+              width={224}
+              height={224}
+              alt={text.appQr}
+              className="max-w-full rounded-lg bg-white p-2"
             />
-          </label>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => void enroll()}
-            className="min-h-11 rounded bg-primary px-4 text-primary-foreground"
-          >
-            {factors.length ? "Adicionar autenticador de reserva" : "Configurar autenticador"}
-          </button>
-        </>
-      ) : (
-        <>
-          <img
-            src={
-              enrollment.qr.startsWith("data:image/svg+xml")
-                ? enrollment.qr
-                : `data:image/svg+xml;charset=utf-8,${encodeURIComponent(enrollment.qr)}`
-            }
-            width={224}
-            height={224}
-            alt="QR de cadastro do seu autenticador"
-            className="rounded bg-white p-2"
-          />
-          <details>
-            <summary>Configurar com chave manual</summary>
-            <code className="break-all select-all">{enrollment.secret}</code>
-            <p className="text-xs">Guarde esta chave em segurança. Nunca envie a terceiros.</p>
-          </details>
-          <label className="block text-sm">
-            Código do aplicativo
-            <input
-              className="mt-1 min-h-11 w-full rounded border border-input bg-background px-3"
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              maxLength={6}
-              value={code}
-              onChange={(event) => setCode(event.target.value.replace(/\D/g, ""))}
-            />
-          </label>
-          <button
-            type="button"
-            disabled={busy || code.length !== 6}
-            onClick={() => void confirm()}
-            className="min-h-11 rounded bg-primary px-4 text-primary-foreground"
-          >
-            Confirmar autenticador
-          </button>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => void remove(enrollment.id)}
-            className="ml-3 min-h-11 underline"
-          >
-            Cancelar cadastro
-          </button>
-        </>
-      )}
-      {notice && (
-        <p role="status" className="text-sm">
-          {notice}
-        </p>
-      )}
-    </section>
+            <details className="text-sm">
+              <summary className="flex min-h-11 cursor-pointer items-center">
+                {text.appManual}
+              </summary>
+              <code className="break-all select-all">{enrollment.secret}</code>
+              <p className="mt-2 text-muted-foreground">{text.appManualHint}</p>
+            </details>
+            <SixDigitField label={text.mfaCode} value={code} onValue={setCode} />
+            <div className="flex flex-wrap gap-2">
+              <Button type="submit" loading={busy} disabled={code.length !== 6}>
+                {text.appConfirm}
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                disabled={busy}
+                onClick={() => void remove(enrollment.id)}
+              >
+                {text.appCancel}
+              </Button>
+            </div>
+          </form>
+        )}
+        <AccountNotice text={text} name={notice} />
+      </div>
+    </SectionCard>
   );
 }

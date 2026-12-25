@@ -90,7 +90,7 @@ it("localizes the Spanish career report and its advancing state", () => {
   expect(report).toContain("Acta");
   expect(report).toContain("Posesión");
   expect(report).toContain("Volver al centro del club");
-  expect(renderReport({ advancing: true }, "es")).toContain("Procesando…");
+  expect(renderReport({ advancing: true }, "es")).toContain("Guardando el resultado…");
 });
 
 it("gives all postmatch tabs a labelled list and linked panels", () => {

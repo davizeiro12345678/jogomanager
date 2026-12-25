@@ -13,6 +13,8 @@ import {
 import { resolveRuntimeSceneBudget, sceneGeometryBudget } from "@/game/runtime-scene-budget";
 import type { SimView } from "@/game/sim-contracts";
 import { FIELD_X, FIELD_Z } from "@/game/sim-rules";
+import type { SunwardEdge } from "@/game/stadium-structure";
+import { underStands } from "@/game/stand-shade";
 import { ktx2, needsKtx2ProceduralFallback, onKtx2Ready } from "@/game/textures/ktx2";
 import { pitchTextureSelection } from "@/game/textures/pitch-texture-selection";
 import { useResolvedVisual, useVisual } from "@/game/visual-settings";
@@ -213,7 +215,7 @@ export function Pitch({
   mow,
   webgl2,
   lightVector,
-  standRings,
+  sunEdge,
   shadeStrength,
   night = false,
   floodlightGlow = night ? 1 : 0,
@@ -227,7 +229,7 @@ export function Pitch({
   mow: MowPattern;
   webgl2: boolean;
   lightVector: readonly [number, number, number];
-  standRings: number;
+  sunEdge: SunwardEdge;
   shadeStrength: number;
   night?: boolean;
   floodlightGlow?: number;
@@ -268,7 +270,7 @@ export function Pitch({
     lx,
     ly,
     lz,
-    standRings,
+    sunEdge,
     floodlightGlow,
     goalColor,
   });
@@ -278,7 +280,7 @@ export function Pitch({
     lx,
     ly,
     lz,
-    standRings,
+    sunEdge,
     floodlightGlow,
     goalColor,
   };
@@ -308,12 +310,7 @@ export function Pitch({
               tile: NEUTRAL_TURF_TILE,
               fieldHalf: [FIELD_X + 5, FIELD_Z + 5] as const,
               light: [p.lx, p.ly, p.lz] as const,
-              shade: roofPitchShade(
-                [p.lx, p.ly, p.lz],
-                [FIELD_X, FIELD_Z],
-                p.standRings,
-                p.shadeStrength,
-              ),
+              shade: roofPitchShade([p.lx, p.ly, p.lz], p.sunEdge, p.shadeStrength),
             },
           }
         : {}),
@@ -384,6 +381,7 @@ export function Pitch({
       | {
           pitchWearOpacity?: { value: number };
           pitchShadeStrength?: { value: number };
+          pitchShadeTurn?: { value: number };
           pitchShade?: { value: THREE.Vector4 };
           pitchKeyDirection?: { value: THREE.Vector3 };
           pitchFloodlight?: { value: number };
@@ -396,8 +394,9 @@ export function Pitch({
         0,
         0.75,
       );
-    const shade = roofPitchShade([lx, ly, lz], [FIELD_X, FIELD_Z], standRings, shadeStrength);
+    const shade = roofPitchShade([lx, ly, lz], sunEdge, shadeStrength);
     if (uniforms.pitchShadeStrength) uniforms.pitchShadeStrength.value = shade.strength;
+    if (uniforms.pitchShadeTurn) uniforms.pitchShadeTurn.value = shade.turn;
     uniforms.pitchShade?.value.set(shade.edgeX, shade.edgeZ, shade.sideX, shade.sideZ);
     uniforms.pitchKeyDirection?.value.set(lx, ly, lz).normalize();
     if (uniforms.pitchFloodlight) {
@@ -412,14 +411,11 @@ export function Pitch({
     if (goalColor && goalUniforms?.pitchGoalColor) {
       goalUniforms.pitchGoalColor.value.set(goalColor);
     }
-  }, [surface, wearOpacity, shadeStrength, lx, ly, lz, standRings, floodlightGlow, goalColor]);
-  useFrame(() => {
-    const uniforms = surface.userData["pitchUniforms"] as
-      { pitchGoalFlash?: { value: number } } | undefined;
-    if (uniforms?.pitchGoalFlash) {
-      const next = goalPulse ? THREE.MathUtils.clamp(goalPulse.current, 0, 1) : 0;
-      if (uniforms.pitchGoalFlash.value !== next) uniforms.pitchGoalFlash.value = next;
-    }
+  }, [surface, wearOpacity, shadeStrength, lx, ly, lz, sunEdge, floodlightGlow, goalColor]);
+  useFrame(({ clock }) => {
+    const uniforms = pitchSurfaceUniforms(surface);
+    uniforms.pitchTime.value = clock.elapsedTime;
+    uniforms.pitchGoalFlash.value = goalPulse ? THREE.MathUtils.clamp(goalPulse.current, 0, 1) : 0;
   });
   useEffect(() => () => surface.dispose(), [surface]);
 
@@ -501,6 +497,7 @@ export function Pitch({
             #include <opaque_fragment>`,
           );
       };
+      underStands(mat);
     }
     return mat;
   }, [night, webgl2, wet]);
@@ -554,11 +551,10 @@ export function Pitch({
       {quality !== "baixa" && (
         <Sward sim={sim} surface={surface} snow={snow} webgl2={webgl2} wet={wet} night={night} />
       )}
-      {quality !== "baixa" && wet > 0.52 ? (
-        <Puddles wet={wet} webgl2={webgl2} night={night} />
-      ) : null}
-      <Goal side={1} quality={quality} sim={sim} />
-      <Goal side={-1} quality={quality} sim={sim} />
+      {/* WebGL2 floods the worn turf inside the pitch shader. */}
+      {!webgl2 && quality !== "baixa" && wet > 0.52 ? <Puddles wet={wet} night={night} /> : null}
+      <Goal side={1} quality={quality} sim={sim} webgl2={webgl2} />
+      <Goal side={-1} quality={quality} sim={sim} webgl2={webgl2} />
       <CornerFlags sim={sim} webgl2={webgl2} />
     </group>
   );

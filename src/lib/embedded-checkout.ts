@@ -33,6 +33,9 @@ export function checkoutErrorMessage(cause: unknown): string {
     if (/sessão.*expir|checkout.*expir/i.test(message)) {
       return "A sessão de pagamento expirou. Volte à loja para abrir uma nova tentativa.";
     }
+    if (/uma vez por conta/i.test(message)) {
+      return "O Pacote de estreia só pode ser comprado uma vez por conta.";
+    }
     if (/demorou|timeout/i.test(message)) {
       return "O pagamento seguro demorou para responder. Tente novamente.";
     }

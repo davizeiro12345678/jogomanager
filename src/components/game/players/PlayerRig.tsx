@@ -28,7 +28,6 @@ import { useMatchSurface } from "@/game/graphics/surface-context-state";
 import { retainKitTexture } from "@/game/kits";
 import { lookFor, lookWithPhysique, proportionsFor, type LodLevel } from "@/game/player-model";
 import { faceMorphology } from "@/game/player-morphology";
-import { retainRigGeometryPreparation } from "@/game/rig-geometry-worker-client";
 import { type RigJoint } from "@/game/rig-skin";
 import { censusRef } from "@/game/scene-census";
 import { onKtx2Ready } from "@/game/textures/ktx2";
@@ -38,6 +37,7 @@ import { useVisual } from "@/game/visual-settings";
 import { type Quality, type RigProps } from "./player-rig-contract";
 import { usePlayerRigFrame, type PlayerRigBoneRefs } from "./player-rig-frame";
 import { usePlayerRigMeshes } from "./player-rig-meshes";
+import { castRigOnPitch } from "./pitch-casters";
 import { softShadowTexture } from "./soft-shadow";
 export type { Quality } from "./player-rig-contract";
 
@@ -108,11 +108,6 @@ export const PlayerRig = memo(function PlayerRig({
     trimKitTextures(kitBudget(quality).limitBytes);
     return release;
   }, [quality, tex]);
-  // A disabled or unmeasured Rust geometry path remains inert. Once its
-  // full-flow gate is approved this mounts one bounded preparation owner for
-  // the visible rig, with cleanup on every Studio/match exit.
-  useEffect(() => retainRigGeometryPreparation(), []);
-
   // Cor de identificação que contrasta com a camisa.
   const jerseyInk = useMemo(() => {
     const h = kit.base.replace("#", "");
@@ -124,9 +119,8 @@ export const PlayerRig = memo(function PlayerRig({
   }, [kit.base]);
 
   const hi = quality === "alta";
-  // The match keeps its small contact ellipse under each athlete. Full body
-  // shadow-map silhouettes stay in the isolated portrait studio; in broadcast
-  // views they read as broad cool blotches across the pitch.
+  // Only the isolated portrait studio casts through a shadow map. In the match
+  // the whole roster lands on the pitch in one pass (pitch-shadows.ts).
   const shadows = quality === "alta" && portrait && !isCoarsePointer();
   const contactShadow = useMemo(() => (portrait ? softShadowTexture() : null), [portrait]);
   const invalidate = useThree((state) => state.invalidate);
@@ -213,7 +207,7 @@ export const PlayerRig = memo(function PlayerRig({
   }, [skin, player.id, onPrepared]);
 
   // Keep the low batch visible until the new skeleton's programs are ready.
-  const archetypeKey = `${quality}:${hi ? 1 : 0}:${shadows ? 1 : 0}:${portrait ? 1 : 0}:${clothPhysics ? 1 : 0}:${look.gloves ? 1 : 0}:${look.beard !== "none" ? 1 : 0}:${look.hairStyle !== "bald" ? 1 : 0}:${look.captain ? 1 : 0}:${look.wristTape !== "none" ? 1 : 0}:${look.tattoo !== "none" ? 1 : 0}:${look.sleeves === "short" && look.undershirt ? 1 : 0}`;
+  const archetypeKey = `${quality}:${hi ? 1 : 0}:${shadows ? 1 : 0}:${portrait ? 1 : 0}:${clothPhysics ? 1 : 0}:${look.gloves ? 1 : 0}:${look.beard !== "none" ? 1 : 0}:${look.hairStyle !== "bald" && look.hairStyle !== "buzz" ? 1 : 0}:${look.captain ? 1 : 0}:${look.wristTape !== "none" ? 1 : 0}:${look.tattoo !== "none" ? 1 : 0}:${look.sleeves === "short" && look.undershirt ? 1 : 0}`;
   useLayoutEffect(() => {
     const object = root.current;
     if (prepareOnly || !skin || !object) return;
@@ -280,6 +274,11 @@ export const PlayerRig = memo(function PlayerRig({
       release?.();
     };
   }, [skin, mats, portrait, quality, denseGeometry, kit, player.number, player.name, invalidate]);
+
+  useEffect(() => {
+    if (!skin || portrait || prepareOnly) return undefined;
+    return castRigOnPitch(scene, skin.boneOf, P, () => Boolean(root.current?.visible));
+  }, [skin, portrait, prepareOnly, scene, P]);
 
   // Junta -> osso. `createElement` (e não JSX) de propósito: o plugin de
   // desenvolvimento injeta atributos de origem no JSX e o R3F não aceita isso
@@ -375,7 +374,7 @@ export const PlayerRig = memo(function PlayerRig({
       visible={preparedSkin === skin}
       position={[player.x, 0, player.z]}
     >
-      {/* sombra de contato (em partida é desenhada em lote único por LowPlayers) */}
+      {/* sombra de contato do retrato; na partida, a sombra é de LowPlayers */}
       {portrait ? (
         <mesh
           ref={shadowRef}

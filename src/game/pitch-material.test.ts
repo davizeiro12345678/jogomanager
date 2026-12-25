@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import * as THREE from "three";
-import { createPitchSurfaceMaterial } from "./pitch-material";
+import { createPitchSurfaceMaterial, pitchSurfaceUniforms } from "./pitch-material";
 
 it("separates native and merged shader programs even with identical cached maps", () => {
   const texture = new THREE.Texture();
@@ -251,7 +251,7 @@ it("merges the broadcast grass response and soft architectural shade only in Web
   };
   const broadcastSurface = {
     fieldHalf: [57.5, 39] as const,
-    shade: { edgeX: 45, edgeZ: 25, sideX: 1, sideZ: 1, strength: 0.36 },
+    shade: { edgeX: 45, edgeZ: 25, turn: 0, sideX: 1, sideZ: 1, strength: 0.36 },
   };
   const material = createPitchSurfaceMaterial({ ...fallback, broadcastSurface });
   const plain = createPitchSurfaceMaterial(fallback);
@@ -276,12 +276,84 @@ it("merges the broadcast grass response and soft architectural shade only in Web
   expect(shader.fragmentShader).not.toMatch(/(tuft|leaf|turf)\w* = sin\(/);
   // Stripes soften by the metres one pixel covers instead of aliasing.
   expect(shader.fragmentShader).toContain("(0.10 + footprint) * turfMow.z");
+  // The way the leaves lie, seen from the lens and from the lamps, is the only
+  // thing that tells two stripes apart: a baked tone would survive a camera cut.
+  expect(shader.fragmentShader).toContain("-dot(turfLay, view * grazing + pitchKeyDirection.xz");
+  expect(shader.fragmentShader.match(/colour[^;]*turfLay/g)).toBeNull();
   expect(shader.fragmentShader).toContain("outgoingLight *= turfLightField(groundXZ)");
-  expect(shader.fragmentShader).toContain("dot(view, pitchKeyDirection.xz)");
+  // Whatever the sun lights by itself goes dark behind the stands.
+  expect(shader.fragmentShader).toMatch(
+    /dot\(view, pitchKeyDirection\.xz\)[^;]*\* \(1\.0 - turfShade\(xz\)\)/,
+  );
   expect(shader.fragmentShader).toContain("mix(0.6, 0.18, pitchWet)");
   expect(material.transparent).toBe(false);
   expect(material.depthWrite).toBe(true);
   [material, plain, native].forEach((entry) => entry.dispose());
+});
+
+it("floods worn turf and mirrors the lamps inside the pitch program, with no water layer", () => {
+  const rain = createPitchSurfaceMaterial({
+    albedo: null,
+    roughness: null,
+    normal: null,
+    normalScale: new THREE.Vector2(),
+    markings: null,
+    wear: null,
+    wearOpacity: 0,
+    tint: new THREE.Color("white"),
+    wet: 1,
+    high: true,
+    broadcastSurface: {
+      fieldHalf: [57.5, 39],
+      shade: { edgeX: 45, edgeZ: 25, turn: 0, sideX: 1, sideZ: 1, strength: 0.36 },
+    },
+  });
+  const lib = THREE.ShaderLib.physical;
+  const shader = {
+    uniforms: {},
+    vertexShader: lib.vertexShader,
+    fragmentShader: lib.fragmentShader,
+  };
+  rain.onBeforeCompile(
+    shader as Parameters<typeof rain.onBeforeCompile>[0],
+    {} as THREE.WebGLRenderer,
+  );
+  const source = shader.fragmentShader;
+  // The frame loop drives the drops through this very object.
+  expect(shader.uniforms).toHaveProperty("pitchTime", pitchSurfaceUniforms(rain).pitchTime);
+  // Water stands where boots pressed the ground down; a dry pitch has none.
+  // Snow at night reaches 0.37 (matchLook) and must stay below the gate.
+  expect(source).toMatch(/turfPool = pitchWet < 0\.5 \? 0\.0 : smoothstep\([^;]*turfTraffic/);
+  // Leaves only eat into the rim of a pool: no height or clump may open one on
+  // ground that has none, nor dry out its middle.
+  const rim = new Function(
+    "turfPool",
+    "leaf",
+    "clumpTone",
+    `const max = Math.max, clamp = (x, a, b) => Math.min(Math.max(x, a), b);
+    return ${source.match(/turfPool = (clamp\(turfPool \* [^;]+);/)?.[1]};`,
+  ) as (pool: number, leaf: { g: number }, clumpTone: number) => number;
+  for (const g of [0, 0.2, 0.5, 1])
+    for (const clump of [-1, -0.4, 0, 1]) {
+      expect(rim(0, { g }, clump)).toBe(0);
+      expect(rim(1, { g }, clump)).toBe(1);
+    }
+  expect(rim(0.4, { g: 0.8 }, 0.2)).toBeLessThan(rim(0.4, { g: 0.1 }, 0.2));
+  // A pool drowns the leaf relief, so its mirror must win over the thin film.
+  expect(source).toContain("mix(material.clearcoat * 0.25, 1.0, turfPool)");
+  expect(source).toContain("material.clearcoatRoughness = mix(0.5, 0.18, turfPool)");
+  // However strong the sun, its mirror stays well below a white ball.
+  const glare = source.match(
+    /clearcoatSpecularDirect \*= \(1\.0 - turfShade\(groundXZ\)\) \/ \(1\.0 \+ ([\d.]+) \* max/,
+  );
+  expect(1 / Number(glare?.[1])).toBeLessThanOrEqual(0.5);
+  expect(glare?.index).toBeGreaterThan(source.lastIndexOf("RE_Direct("));
+  expect(source).toContain("outgoingLight += turfLamps(groundXZ");
+  // Neither a grazing lens nor a lamp overhead may divide by zero.
+  expect(source).toContain("max(dot(n, v), 0.02)");
+  expect(source).toContain("/ max(masked, 0.001)");
+  expect(rain.transparent).toBe(false);
+  rain.dispose();
 });
 
 it("keeps snow before paint and out of the normal pitch program", () => {
@@ -299,7 +371,7 @@ it("keeps snow before paint and out of the normal pitch program", () => {
     high: true,
     broadcastSurface: {
       fieldHalf: [57.5, 39] as const,
-      shade: { edgeX: 1, edgeZ: 1, sideX: 1, sideZ: 1, strength: 0 },
+      shade: { edgeX: 1, edgeZ: 1, turn: 0, sideX: 1, sideZ: 1, strength: 0 },
     },
   };
   const snow = createPitchSurfaceMaterial({ ...options, snow: true });

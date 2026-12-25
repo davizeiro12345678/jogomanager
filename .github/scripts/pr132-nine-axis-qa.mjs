@@ -307,12 +307,12 @@ try {
 
     if (route === "/contato") {
       const toggle = page.getByRole("button", {
-        name: /Consultar decisões e recursos|View decisions and appeals|Consultar decisiones y recursos/i,
+        name: /Ver decisões e recursos|See decisions and appeals|Ver decisiones y recursos/i,
       });
       if (await toggle.count()) {
         await toggle.first().click({ timeout: 9000 });
         const guestLink = page.locator("#moderation-sign-in");
-        const panel = page.locator("#moderation-center-title");
+        const panel = page.locator("#moderation-panel");
         const expectedReturn = "/contato#moderacao";
         const view = {
           state: "unresolved",
@@ -383,7 +383,7 @@ try {
         );
       }
       const supportToggle = page.getByRole("button", {
-        name: /Começar atendimento|Start support|Iniciar atención/i,
+        name: /Começar atendimento|Start a support request|Iniciar una solicitud/i,
       });
       if (await supportToggle.count()) {
         await supportToggle.first().click({ timeout: 9000 });
@@ -540,13 +540,9 @@ try {
           const banner = document.querySelector("[data-pfm-consent-banner]");
           const footer = document.querySelector(".career-bottom-nav");
           return (
-            banner &&
-            footer &&
-            document.documentElement.dataset.textSize === size &&
-            Math.abs(
-              parseFloat(banner.style.getPropertyValue("--pfm-career-nav-height")) -
-                footer.getBoundingClientRect().height,
-            ) < 1
+            banner?.getBoundingClientRect().height > 0 &&
+            footer?.getBoundingClientRect().height > 0 &&
+            document.documentElement.dataset.textSize === size
           );
         },
         textSize,

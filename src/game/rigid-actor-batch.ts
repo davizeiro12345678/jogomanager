@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
+import { underStands } from "./stand-shade";
 import { applyFinishes, finishSlot, pointAtFinish, type SurfaceFinish } from "./surface-finish";
 
 export interface RigidActorBatch {
@@ -132,7 +133,7 @@ export function batchRigidActors(root: THREE.Group): RigidActorBatch {
       );
     const geometry = mergeGeometries(bucket.parts)!;
     bucket.parts.forEach((part) => part.dispose());
-    const material = bucket.material.clone();
+    const material = underStands(bucket.material.clone());
     material.color.set("white");
     material.vertexColors = true;
     if (mixed) textures.push(applyFinishes(material, bucket.finishes));

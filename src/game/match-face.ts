@@ -55,7 +55,9 @@ export function matchFaceParts(
     parts.push(rigPart(geometry, skinMaterial, { position: [0, 0, -R * 0.004] }));
   };
 
-  const white = new THREE.Color("#d9d4cc");
+  // In the shade of the brow the white of an eye is a grey, never the
+  // brightest thing on the field.
+  const white = new THREE.Color("#a8a099").lerp(skin, 0.25);
   const iris = new THREE.Color(look.eyeColor).multiplyScalar(0.7);
   const dark = new THREE.Color("#0d0806");
   const lash = skin.clone().multiplyScalar(0.2).lerp(dark, 0.45);
@@ -96,7 +98,7 @@ export function matchFaceParts(
             lash.g / Math.max(0.002, skin.g),
             lash.b / Math.max(0.002, skin.b),
           );
-      add(lid, true);
+      add(dim(lid, 0.8), true);
     }
     // A real brow is two pixels tall at match distance: give it more body.
     const brow = eyebrowSurface(P, side, look.seed);
@@ -171,9 +173,19 @@ export function deepenMatchHead(geometry: THREE.BufferGeometry, P: Proportions, 
   return geometry;
 }
 
+function dim(geometry: THREE.BufferGeometry, shade: number) {
+  const color = geometry.getAttribute("color") as THREE.BufferAttribute;
+  for (let i = 0; i < color.array.length; i++) color.array[i]! *= shade;
+  return geometry;
+}
+
 /** Shades the head and draws the face on it, one main-thread step at a time. */
-export const matchFace: MatchFace = function* (head, P, look, skin) {
+export const matchFace: MatchFace = function* (head, P, look, skin, lids, neck) {
   deepenMatchHead(head[0]!.geometry, P, look.seed);
+  // The lids stay lit like a studio portrait and shone inside the dark socket.
+  for (const { geometry } of lids) dim(geometry, 0.7);
+  // The neck stands in the shade of the jaw, and was the palest skin of all.
+  for (const { geometry } of neck) dim(geometry, 0.84);
   yield;
   head.push(...matchFaceParts(P, look, skin));
   yield;

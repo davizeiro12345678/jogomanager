@@ -1,20 +1,13 @@
-export type Tab =
-  | "semana"
-  | "calendario"
-  | "saude"
-  | "atributos"
-  | "selecao"
-  | "contrato"
-  | "noticias"
-  | "historico";
+/** The areas of the player career, in the order they are shown. */
+export const TABS = [
+  "semana",
+  "calendario",
+  "saude",
+  "atributos",
+  "selecao",
+  "contrato",
+  "noticias",
+  "historico",
+] as const;
 
-export const TABS: { id: Tab; label: string }[] = [
-  { id: "semana", label: "Semana" },
-  { id: "calendario", label: "Calendário" },
-  { id: "saude", label: "Saúde" },
-  { id: "atributos", label: "Atributos" },
-  { id: "selecao", label: "Seleção" },
-  { id: "contrato", label: "Contrato e propostas" },
-  { id: "noticias", label: "Notícias" },
-  { id: "historico", label: "Histórico" },
-];
+export type Tab = (typeof TABS)[number];
