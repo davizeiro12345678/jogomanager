@@ -30,7 +30,7 @@ const pt = {
     "O menor pacote serve para experimentar. O maior é o que dá mais moedas por real e compensa para quem joga várias temporadas.",
 
   passTitle: "Passe ou compra única?",
-  pass: "O passe custa {price} por mês e credita {weekly} moedas a cada sete dias, cerca de {monthly} por mês. Também libera relatórios de olheiro sem limite. Você cancela quando quiser.",
+  pass: "O passe custa {price} por mês e deixa resgatar {weekly} moedas na loja a cada sete dias, cerca de {monthly} por mês. A semana sem resgate não acumula. Também libera relatórios de olheiro sem limite. Você cancela quando quiser.",
   compareColumns: "Critério|Passe|Compra única",
   compare:
     "Cobrança|Todo mês, até você cancelar|Uma vez por compra;Moedas|{weekly} a cada sete dias|Todas de uma vez;Relatórios de olheiro|Sem limite|A quantidade do pacote;Até quando vale|Até o fim do período pago|Fica na conta até você usar",
@@ -83,7 +83,7 @@ const messages: FeatureMessages<keyof typeof pt> = {
       "The smallest bundle is for trying it out. The largest gives the most coins for your money and pays off if you play several seasons.",
 
     passTitle: "Pass or single purchase?",
-    pass: "The pass costs {price} a month and credits {weekly} coins every seven days, about {monthly} a month. It also unlocks unlimited scout reports. You cancel whenever you want.",
+    pass: "The pass costs {price} a month and lets you collect {weekly} coins in the store every seven days, about {monthly} a month. A week you do not collect does not add up. It also unlocks unlimited scout reports. You cancel whenever you want.",
     compareColumns: "Criterion|Pass|Single purchase",
     compare:
       "Payment|Every month, until you cancel|Once per purchase;Coins|{weekly} every seven days|All at once;Scout reports|Unlimited|The number in the bundle;How long it lasts|Until the end of the paid period|Stays in the account until you use it",
@@ -135,7 +135,7 @@ const messages: FeatureMessages<keyof typeof pt> = {
       "El paquete más pequeño sirve para probar. El mayor es el que da más monedas por tu dinero y compensa si juegas varias temporadas.",
 
     passTitle: "¿Pase o compra única?",
-    pass: "El pase cuesta {price} al mes y acredita {weekly} monedas cada siete días, cerca de {monthly} al mes. También libera informes de ojeador sin límite. Lo cancelas cuando quieras.",
+    pass: "El pase cuesta {price} al mes y permite recoger {weekly} monedas en la tienda cada siete días, cerca de {monthly} al mes. La semana que no recoges no se acumula. También libera informes de ojeador sin límite. Lo cancelas cuando quieras.",
     compareColumns: "Criterio|Pase|Compra única",
     compare:
       "Cobro|Cada mes, hasta que canceles|Una vez por compra;Monedas|{weekly} cada siete días|Todas de una vez;Informes de ojeador|Sin límite|La cantidad del paquete;Hasta cuándo vale|Hasta el final del período pagado|Queda en la cuenta hasta que lo uses",

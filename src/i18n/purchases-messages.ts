@@ -42,7 +42,7 @@ const pt = {
   refundOf: "Reembolso de {fee} em análise. O que já foi entregue continua na sua conta.",
   noneHere: "Nenhuma compra com essa situação",
   none: "Nenhuma compra ainda",
-  noneHint: "Veja os pacotes e os visuais para o seu clube.",
+  noneHint: "Veja os pacotes da loja.",
   store: "Ver a loja",
 };
 
@@ -89,7 +89,7 @@ const messages: FeatureMessages<keyof typeof pt> = {
     refundOf: "Refund of {fee} under review. What was delivered stays in your account.",
     noneHere: "No purchase in this state",
     none: "No purchases yet",
-    noneHint: "See the bundles and looks for your club.",
+    noneHint: "See the bundles in the store.",
     store: "See the store",
   },
   es: {
@@ -133,7 +133,7 @@ const messages: FeatureMessages<keyof typeof pt> = {
     refundOf: "Reembolso de {fee} en revisión. Lo que ya se entregó sigue en tu cuenta.",
     noneHere: "Ninguna compra en ese estado",
     none: "Ninguna compra todavía",
-    noneHint: "Mira los paquetes y aspectos para tu club.",
+    noneHint: "Mira los paquetes de la tienda.",
     store: "Ver la tienda",
   },
 };

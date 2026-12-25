@@ -34,7 +34,7 @@ export function ChoiceGroup<Value extends string | number>({
 }) {
   const id = useId();
   return (
-    <div role="group" aria-labelledby={id} className={cn("choice", className)}>
+    <div role="group" aria-labelledby={id} className={cn("choice-group", className)}>
       <p id={id} className="choice-label">
         {label}
       </p>

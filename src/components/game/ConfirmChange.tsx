@@ -45,7 +45,6 @@ export function ConfirmChange({
   return (
     <AlertDialog open={life.open} onOpenChange={life.onOpenChange}>
       <AlertDialogContent
-        className="w-[calc(100%-2rem)] rounded-2xl"
         lang={featureMessageLanguage(lang)}
         dir="ltr"
         onCloseAutoFocus={life.onCloseAutoFocus}

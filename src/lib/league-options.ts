@@ -25,20 +25,22 @@ export function isWomensLeague({ id, name }: Pick<League, "id" | "name">): boole
   return WOMENS_IDS.has(id) || WOMENS_NAME.test(name);
 }
 
-// The four home nations have no region code of their own.
-const HOME_NATIONS: Record<string, { pt: string; en: string; es: string }> = {
+// The four home nations have no region code of their own, and the browser calls
+// Hong Kong "Hong Kong SAR China".
+const OWN_NAMES: Record<string, { pt: string; en: string; es: string }> = {
   eng: { pt: "Inglaterra", en: "England", es: "Inglaterra" },
   sct: { pt: "Escócia", en: "Scotland", es: "Escocia" },
   wls: { pt: "País de Gales", en: "Wales", es: "Gales" },
   nir: { pt: "Irlanda do Norte", en: "Northern Ireland", es: "Irlanda del Norte" },
+  hkg: { pt: "Hong Kong", en: "Hong Kong", es: "Hong Kong" },
 };
 // Short names the game uses, which the browser spells differently.
 const GAME_NAMES: Record<string, string> = {
-  holanda: "NL",
-  belarus: "BY",
-  "emirados arabes": "AE",
-  "ilhas faroe": "FO",
-  "rd congo": "CD",
+  NL: "Holanda",
+  BY: "Belarus",
+  AE: "Emirados Árabes",
+  FO: "Ilhas Faroé",
+  CD: "RD Congo",
 };
 const IMPORTED_NAMES: Record<string, string> = {
   "congo dr": "CD",
@@ -47,6 +49,7 @@ const IMPORTED_NAMES: Record<string, string> = {
   "czech republic": "CZ",
   bosnia: "BA",
   macedonia: "MK",
+  turkey: "TR",
   world: "world",
 };
 
@@ -63,7 +66,7 @@ function regionsIn(locale: "pt-BR" | "en", extra: Record<string, string>): Map<s
       const name = names.of(code);
       if (name && !regions.has(countrySearchKey(name))) regions.set(countrySearchKey(name), code);
     }
-  for (const [code, nation] of Object.entries(HOME_NATIONS))
+  for (const [code, nation] of Object.entries(OWN_NAMES))
     regions.set(countrySearchKey(nation[locale === "en" ? "en" : "pt"]), code);
   for (const [name, code] of Object.entries(extra)) regions.set(name, code);
   return regions;
@@ -74,21 +77,24 @@ let imported: Map<string, string> | undefined;
 const readers: Partial<Record<"pt" | "en" | "es", Intl.DisplayNames>> = {};
 
 /**
- * The league's country in the reader's language. The bundled leagues name it in
- * Portuguese and the imported ones in English.
+ * The league's country in the reader's language, with one name for each country:
+ * the bundled leagues call it "México" and the imported ones "Mexico".
  */
 export function leagueCountry({ country }: Pick<League, "country">, lang: Lang): string {
   const language = featureMessageLanguage(lang);
   const key = countrySearchKey(country);
-  bundled ??= regionsIn("pt-BR", GAME_NAMES);
-  let code = bundled.get(key);
-  // Already in the reader's language: no lookup, so server and browser agree.
-  if (code && language === "pt") return country;
-  code ??= (imported ??= regionsIn("en", IMPORTED_NAMES)).get(key);
+  bundled ??= regionsIn(
+    "pt-BR",
+    Object.fromEntries(
+      Object.entries(GAME_NAMES).map(([code, name]) => [countrySearchKey(name), code]),
+    ),
+  );
+  const code = bundled.get(key) ?? (imported ??= regionsIn("en", IMPORTED_NAMES)).get(key);
   if (!code) return country;
   if (code === "world") return MESSAGES[language].world;
-  const nation = HOME_NATIONS[code];
+  const nation = OWN_NAMES[code];
   if (nation) return nation[language];
+  if (language === "pt" && GAME_NAMES[code]) return GAME_NAMES[code];
   readers[language] ??= regionNames(language === "pt" ? "pt-BR" : language);
   return readers[language].of(code) ?? country;
 }

@@ -7,6 +7,7 @@ import { GameShell } from "@/components/game/GameShell";
 import { LedgerEntry } from "@/components/game/LedgerEntry";
 import { EmptyState, SectionCard } from "@/components/game/screen-kit";
 import { Button } from "@/components/ui/button";
+import { ChangingNumber } from "@/components/ui/changing-number";
 import { StatePanel } from "@/components/ui/content-state";
 import { Field } from "@/components/ui/field";
 import { type Tone, toneClass } from "@/components/ui/hud-tone";
@@ -120,7 +121,12 @@ export function ComprasPage() {
               />
               <LedgerEntry
                 label={words.coins}
-                value={data.coins.toLocaleString(locale)}
+                value={
+                  <ChangingNumber
+                    value={data.coins}
+                    format={(value) => value.toLocaleString(locale)}
+                  />
+                }
                 hint={words.coinsHint}
               />
             </div>

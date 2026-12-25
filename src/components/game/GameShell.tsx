@@ -54,6 +54,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
+import { CareerMoments } from "@/components/ui/special-moments";
 import { useActiveTimeTracking } from "@/features/activity/useActiveTimeTracking";
 import { CLUBS } from "@/game/data/leagues";
 import { nextFixture } from "@/game/season";
@@ -125,9 +126,12 @@ const GROUP_KEYS: Record<string, string> = {
 export function GameShell({
   career,
   children,
+  quiet = false,
 }: {
   career: CareerState | null;
   children: ReactNode;
+  /** A scene covers the page: the news waits for its end instead of passing behind it. */
+  quiet?: boolean;
 }) {
   const navigate = useNavigate();
   const pathname = useLocation({ select: (location) => location.pathname });
@@ -159,20 +163,15 @@ export function GameShell({
     setMenuQuery("");
   }, [pathname]);
   useEffect(() => {
-    // The notice precedes the outlet that contains this shell.
-    const previous = shell.current?.closest("#conteudo")?.previousElementSibling;
-    const consentBanner =
-      previous instanceof HTMLElement && previous.hasAttribute("data-pfm-consent-banner")
-        ? previous
-        : null;
     const measure = () => {
-      const footerHeight = `${bottomNav.current?.getBoundingClientRect().height ?? 0}px`;
       shell.current?.style.setProperty(
         "--career-header-height",
         `${header.current?.getBoundingClientRect().height ?? 0}px`,
       );
-      shell.current?.style.setProperty("--career-footer-height", footerHeight);
-      consentBanner?.style.setProperty("--pfm-career-nav-height", footerHeight);
+      shell.current?.style.setProperty(
+        "--career-footer-height",
+        `${bottomNav.current?.getBoundingClientRect().height ?? 0}px`,
+      );
     };
     measure();
     const observer =
@@ -183,7 +182,6 @@ export function GameShell({
     return () => {
       observer?.disconnect();
       window.removeEventListener("resize", measure);
-      consentBanner?.style.removeProperty("--pfm-career-nav-height");
     };
   }, []);
   const [density, setDensity] = useState<"comfortable" | "compact">("comfortable");
@@ -484,6 +482,10 @@ export function GameShell({
         </div>
       </div>
 
+      {/* The season simulator tells its own story; a card per round would cover it. */}
+      {career && !quiet ? (
+        <CareerMoments career={career} told={pathname === "/temporada-automatica"} />
+      ) : null}
       <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
         <SheetContent
           side={dir === "rtl" ? "right" : "left"}

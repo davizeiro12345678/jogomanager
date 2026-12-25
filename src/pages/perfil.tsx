@@ -360,8 +360,8 @@ export function Perfil() {
         ) : null}
 
         <div className={GRID}>
+          <ClubHonoursPanel clubId={career.clubId} className="md:col-span-2" />
           <div {...PORTUGUESE}>
-            <ClubHonoursPanel clubId={career.clubId} className="md:col-span-2" />
             <ActivityRanking career={career} signedIn={signedIn} />
           </div>
           <SidebarAd context="profile" />

@@ -53,6 +53,48 @@ describe("league lists", () => {
     expect(isWomensLeague(imported("Division 1", "France"))).toBe(false);
   });
 
+  it("has a country for every league in every language", () => {
+    for (const lang of ["pt-BR", "en", "es"] as const)
+      for (const item of LEAGUES)
+        expect(leagueCountry(item, lang), `${item.id} ${lang}`).toMatch(/^\p{Lu}/u);
+  });
+
+  it("keeps the names of the bundled countries as the game writes them", () => {
+    for (const item of LEAGUES) expect(leagueCountry(item, "pt-BR")).toBe(item.country);
+  });
+
+  it("gives one name to a country, however the imported catalogue writes it", () => {
+    const bundled = new Set(LEAGUES.map((entry) => entry.country));
+    for (const [catalogue, game] of [
+      ["Mexico", "México"],
+      ["Colombia", "Colômbia"],
+      ["Austria", "Áustria"],
+      ["Australia", "Austrália"],
+      ["Russia", "Rússia"],
+      ["India", "Índia"],
+      ["Canada", "Canadá"],
+      ["Netherlands", "Holanda"],
+      ["Turkey", "Turquia"],
+      ["England", "Inglaterra"],
+      ["USA", "Estados Unidos"],
+      ["South-Korea", "Coreia do Sul"],
+      ["Saudi-Arabia", "Arábia Saudita"],
+      ["Hong-Kong", "Hong Kong"],
+      ["United-Arab-Emirates", "Emirados Árabes"],
+      ["Congo-DR", "RD Congo"],
+      ["Faroe-Islands", "Ilhas Faroé"],
+      ["Belarus", "Belarus"],
+    ] as const) {
+      expect(leagueCountry(imported("Liga", catalogue), "pt-BR"), catalogue).toBe(
+        bundled.has(game) ? game : leagueCountry(imported("Liga", game), "pt-BR"),
+      );
+      for (const lang of ["en", "es"] as const)
+        expect(leagueCountry(imported("Liga", catalogue), lang), `${catalogue} ${lang}`).toBe(
+          leagueCountry(imported("Liga", game), lang),
+        );
+    }
+  });
+
   it("speaks one language at a time", () => {
     expect(leagueCountry(league("eng"), "en")).toBe("England");
     expect(leagueCountry(league("ger"), "es")).toBe("Alemania");

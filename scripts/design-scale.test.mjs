@@ -34,6 +34,11 @@ test("literal measures and colours in a stylesheet are found where they are", ()
   assert.equal(scanSource("a.css", css)[1].line, 3);
 });
 
+test("a property written after a nested block is read too", () => {
+  const css = ".a { &:hover { color: var(--primary); } padding: 13px; }";
+  assert.deepEqual(kinds("a.css", css), ["space:13px"]);
+});
+
 test("steps, fluid layout values, hairlines and black or white shade are accepted", () => {
   const css = `/* 13px in a comment */
 .a { font-size: var(--text-sm); margin: 0 auto; gap: 1px; padding: max(var(--space-4), 3vw); }

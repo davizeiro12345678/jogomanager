@@ -38,8 +38,11 @@ export function ProdutosGuide() {
   const words = catalogMessages(lang);
   const bundle = productMessages(lang);
   const locale = featureMessageLanguage(lang);
-  const pass = PACK_BY_KEY["season_pass"]!;
   const { data: products = [] } = useStoreCatalog();
+  const livePass = products.find((product) => product.key === "season_pass");
+  const pass = livePass
+    ? { cents: salePrice(livePass).cents, currency: livePass.currency }
+    : { cents: PACK_BY_KEY["season_pass"]!.priceCents, currency: "brl" };
   const rows = products.map((product) => {
     const annual = product.key === "season_pass_annual";
     const value = careerValue(product.kind, parseOfferContents(product.contents), { annual });
@@ -56,6 +59,12 @@ export function ProdutosGuide() {
       coins: product.kind === "coins",
     };
   });
+  const coinRows = rows.filter((row) => row.coins);
+  const largest = coinRows.reduce((a, b) => (b.total > a.total ? b : a), coinRows[0]!);
+  /** The note praises the largest bundle, so it is there only while that is true. */
+  const largestPaysMost =
+    coinRows.length > 1 &&
+    coinRows.every((row) => row === largest || row.perReal < largest.perReal);
   const list = (text: string) => text.split("|").map((line) => <li key={line}>{line}</li>);
   const head = (columns: string) => (
     <thead>
@@ -93,19 +102,17 @@ export function ProdutosGuide() {
             <table>
               {head(words.columns)}
               <tbody>
-                {rows
-                  .filter((row) => row.coins)
-                  .map(({ key, name, price, total, perReal }) => (
-                    <tr key={key}>
-                      <th scope="row">{name}</th>
-                      <td>{price}</td>
-                      <td>{total.toLocaleString(locale)}</td>
-                      <td>{perReal}</td>
-                    </tr>
-                  ))}
+                {coinRows.map(({ key, name, price, total, perReal }) => (
+                  <tr key={key}>
+                    <th scope="row">{name}</th>
+                    <td>{price}</td>
+                    <td>{total.toLocaleString(locale)}</td>
+                    <td>{perReal}</td>
+                  </tr>
+                ))}
               </tbody>
             </table>
-            <p>{words.worthNote}</p>
+            {largestPaysMost ? <p>{words.worthNote}</p> : null}
           </>
         ) : null}
       </section>
@@ -139,7 +146,7 @@ export function ProdutosGuide() {
         <h3>{words.passTitle}</h3>
         <p>
           {fillMessage(words.pass, {
-            price: formatPrice(pass.priceCents, pass.currency, locale),
+            price: formatPrice(pass.cents, pass.currency, locale),
             weekly: SEASON_PASS_WEEKLY_COINS,
             monthly: (SEASON_PASS_WEEKLY_COINS * 4).toLocaleString(locale),
           })}

@@ -2,8 +2,8 @@ import { ChevronDown } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import { ChoiceGroup } from "@/components/game/ChoiceGroup";
+import { LeagueOptions } from "@/components/game/creation-parts";
 import { GameShell } from "@/components/game/GameShell";
-import { leagueLabel } from "@/components/game/league-label";
 import { NoCareer, SectionCard } from "@/components/game/screen-kit";
 import { DevelopmentServicesCard } from "@/components/game/services/DevelopmentServicesCard";
 import { TrainingBoostCard } from "@/components/game/TrainingBoostCard";
@@ -278,11 +278,8 @@ function Friendly({ career, update, locked }: PartProps) {
                 setRival("");
               }}
             >
-              {LEAGUES.map((l) => (
-                <option key={l.id} value={l.id}>
-                  {leagueLabel(l, locale)}
-                </option>
-              ))}
+              {/* A copy: catalogue leagues join LEAGUES while the page is open. */}
+              <LeagueOptions leagues={[...LEAGUES]} />
             </NativeSelect>
           </Field>
           <Field label={words.rival}>

@@ -199,7 +199,7 @@ export function CoachCareerPage() {
   const weekKey = `${career.clubId}-${career.season}-${career.round}`;
 
   return (
-    <GameShell career={career}>
+    <GameShell career={career} quiet={Boolean(scene)}>
       {onStage ? (
         <Cutscene
           scene={onStage}
@@ -256,36 +256,34 @@ export function CoachCareerPage() {
         </nav>
         {trouble ? <div className="my-4">{trouble}</div> : null}
         {refused === "desk" ? notKept : null}
-        {/* These panels are still written in Portuguese only. */}
-        <div lang="pt-BR" className="contents">
-          <CoachDecisionDesk
-            key={weekKey}
-            career={career}
-            busy={locked}
-            onCommit={(next) => {
-              if (keep(next, "desk")) track("decisao_bastidor_confirmada");
-            }}
-          />
-          <CoachWeekPlanner
-            key={weekKey}
-            career={career}
-            busy={locked}
-            error={weekFailed ? text.weekFailed : ""}
-            onRun={run}
-          />
-          <CoachClubOverview career={career} squad={squad} />
-          <CoachLeagueTable career={career} />
-          <section
-            id="coach-story"
-            className="coach-office-band"
-            aria-label={text.story}
-            inert={locked || undefined}
-          >
-            {refused === "story" ? notKept : null}
-            <CareerWorldPanel career={career} update={(next) => keep(next, "story")} />
-          </section>
-          <CoachResults career={career} />
-        </div>
+        {/* Two neighbours with one key would leave last week's desk on the page. */}
+        <CoachDecisionDesk
+          key={`desk-${weekKey}`}
+          career={career}
+          busy={locked}
+          onCommit={(next) => {
+            if (keep(next, "desk")) track("decisao_bastidor_confirmada");
+          }}
+        />
+        <CoachWeekPlanner
+          key={`week-${weekKey}`}
+          career={career}
+          busy={locked}
+          error={weekFailed ? text.weekFailed : ""}
+          onRun={run}
+        />
+        <CoachClubOverview career={career} squad={squad} />
+        <CoachLeagueTable career={career} />
+        <section
+          id="coach-story"
+          className="coach-office-band"
+          aria-label={text.story}
+          inert={locked || undefined}
+        >
+          {refused === "story" ? notKept : null}
+          <CareerWorldPanel career={career} update={(next) => keep(next, "story")} />
+        </section>
+        <CoachResults career={career} />
         {gallery ? (
           <SectionCard id="coach-scenes" className="mt-4 p-4">
             <h2 className="font-display text-xl">{text.gallery}</h2>

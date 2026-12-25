@@ -13,6 +13,7 @@ import {
   goalMoments,
   type Moment,
   type MomentSource,
+  noteTold,
 } from "./special-moment-rules";
 
 const names = { club: (id: string) => `clube ${id}`, league: (id: string) => `liga ${id}` };
@@ -180,6 +181,25 @@ describe("claimMoment", () => {
     expect(claim(1006, moment("win", "win:5"))).toBe("win:5");
     expect(claim(1006, moment("win", "win:5"))).toBeNull();
     expect(claim(1007, moment("win", "win:5"))).toBeNull();
+  });
+
+  it("does not tell again what a page told by itself, and keeps the title for the next one", () => {
+    const told = (at: number, ...moments: Moment[]) => noteTold(storage, "career:1", at, moments);
+    claim(1005);
+    // One round in the season simulator, won: without the note it would be told twice.
+    told(1006, win(1005));
+    expect(claim(1006, win(1005))).toBeNull();
+    // The next win, played on another page, is news again.
+    expect(claim(1007, win(1006))).toBe("win:1006");
+    told(1008, win(1007), moment("title"));
+    expect(claim(1008, win(1007), moment("title"))).toBe("title");
+    expect(claim(1008, win(1007), moment("title"))).toBeNull();
+  });
+
+  it("opened first by such a page, the story still starts there", () => {
+    noteTold(storage, "career:1", 1005, [win(1004), moment("title")]);
+    expect(claim(1005, win(1004), moment("title"))).toBeNull();
+    expect(claim(1006, win(1005), moment("title"))).toBe("win:1005");
   });
 
   it("shows only the rarest when several arrive together, and drops the others", () => {

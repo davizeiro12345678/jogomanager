@@ -263,14 +263,6 @@
   padding: 0 var(--space-8);
 }
 
-/* The privacy question is a strip in the flow, so the corner controls of this
-   page have nothing to stay clear of. */
-:root:has([data-pfm-consent-banner] + #conteudo > .football-home):not(
-    :has(#pfm-consent-bootstrap)
-  ) {
-  --pfm-consent-height: 0px;
-}
-
 @media (max-width: 960px) {
   .home-nav {
     gap: var(--space-3);

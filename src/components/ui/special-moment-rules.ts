@@ -140,6 +140,22 @@ function readSeen(storage: Pick<Storage, "getItem">): Seen {
 }
 
 /**
+ * For a page that tells the results itself: its wins are noted as told, and a
+ * title or a promotion is still news for the next page.
+ */
+export function noteTold(
+  storage: Pick<Storage, "getItem" | "setItem">,
+  story: string,
+  at: number,
+  moments: readonly Moment[],
+): void {
+  const known = readSeen(storage)[story];
+  // A story that starts, or that went back in time, notes everything it finds.
+  const wins = known && at >= known.at ? moments.filter(({ kind }) => kind === "win") : moments;
+  claimMoment(storage, story, at, wins);
+}
+
+/**
  * The moment to show now, or null. It is noted as seen before it is shown, so a
  * reload in the middle never repeats it.
  *

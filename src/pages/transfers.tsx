@@ -14,6 +14,7 @@ import { StatePanel } from "@/components/ui/content-state";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
+import { useListMotion } from "@/components/ui/use-list-motion";
 import { acceptOffer, rejectOffer } from "@/game/career";
 import { CLUBS } from "@/game/data/leagues";
 import { formatMoney, formatWage, wageBill } from "@/game/economy";
@@ -38,6 +39,7 @@ export function TransfersPage() {
   const locale = featureMessageLanguage(lang);
   const [target, setTarget] = useState<RealTarget | null>(null);
   const [leaving, setLeaving] = useState<CareerChangeRequest | null>(null);
+  const offerRows = useListMotion<HTMLUListElement>();
   // Each deal saves the career; the page stays in place while it lands.
   const career = ready ?? settling;
   if (!career) return <NoCareer loading={isLoading} />;
@@ -71,7 +73,7 @@ export function TransfersPage() {
         <div className="file-stack">
           {offers.length ? (
             <SectionCard title={words.offers}>
-              <ul className="file-rows">
+              <ul ref={offerRows} className="file-rows">
                 {offers.map((o) => {
                   const player = career.players[o.playerId]!;
                   const club = CLUBS[o.clubId]!;

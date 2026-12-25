@@ -9,6 +9,7 @@ import { LedgerEntry } from "@/components/game/LedgerEntry";
 import { RealClubInfo } from "@/components/game/RealClubInfo";
 import { NoCareer, SectionCard } from "@/components/game/screen-kit";
 import { StadiumUpgradePreview } from "@/components/game/services/StadiumUpgradePreview";
+import { ChangingNumber } from "@/components/ui/changing-number";
 import { toneFor } from "@/components/ui/hud-tone";
 import { seasonStanding } from "@/game/career-desk";
 import { CLUBS } from "@/game/data/leagues";
@@ -81,7 +82,12 @@ export function ClubHub() {
           <LedgerEntry
             to="/finances"
             label={words.cash}
-            value={formatMoney(career.finances.budget, 1, locale)}
+            value={
+              <ChangingNumber
+                value={career.finances.budget}
+                format={(value) => formatMoney(value, 1, locale)}
+              />
+            }
             hint={fillMessage(words.wages, { wages: formatWage(wageBill(players), locale) })}
           />
           <LedgerEntry

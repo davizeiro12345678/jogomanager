@@ -90,7 +90,6 @@ export function StorePanel({ next = "/loja", columns = 2 }: { next?: string; col
       ? paymentAnswer(refusal, paymentMessages(lang))
       : panelCopy.paymentsUnavailable;
   const search = useLocation({ select: (location) => location.searchStr });
-  const selectedProduct = new URLSearchParams(search).get("produto");
   const { openCheckout, checkoutElement, isOpen, closeCheckout } = useStripeCheckout();
   const [chosenKey, setChosenKey] = useState<string | null>(null);
 
@@ -120,6 +119,9 @@ export function StorePanel({ next = "/loja", columns = 2 }: { next?: string; col
 
   const subscriptionActive = isSubscriptionActive(useSubscription().data);
   const products = productsQuery.data ?? [];
+  // An old link may name a bundle that is no longer sold: then nothing is marked.
+  const linked = new URLSearchParams(search).get("produto");
+  const selectedProduct = products.some((p) => p.key === linked) ? linked : null;
 
   // The bundle with the most coins for the money, so nobody has to work it out.
   const bestValueKey = products

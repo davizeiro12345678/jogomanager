@@ -155,14 +155,12 @@ it("distinguishes invalid career creation inputs without relying on color", () =
   );
 });
 
-it("keeps first-visit privacy controls clear of the measured mobile navigation", () => {
+it("leaves the first-visit privacy strip in the flow of a career page", () => {
+  // The strip sits above the page and covers nothing, so the career neither
+  // places it nor writes measures on it.
   const gameShell = readFileSync(new URL("./GameShell.tsx", import.meta.url), "utf8");
-  expect(gameShell).toMatch(/consentBanner\?\.style\.setProperty\(\s*"--pfm-career-nav-height"/);
-  expect(gameShell).toMatch(/consentBanner\?\.style\.removeProperty\("--pfm-career-nav-height"\)/);
-  expect(screensCss).toMatch(
-    /\[data-pfm-consent-banner\]:has\(\+\s*#conteudo\s+\.career-shell\)\s*\{[^}]*bottom:[^;]*var\(--pfm-career-nav-height/s,
-  );
-  expect(screensCss).toMatch(
-    /@media\s*\(max-width: 1179px\) and \(max-height: 32rem\)[\s\S]*position:\s*static;/,
-  );
+  expect(gameShell).not.toMatch(/data-pfm-consent-banner|--pfm-career-nav-height/);
+  expect(screensCss).not.toMatch(/data-pfm-consent-banner|--pfm-career-nav-height/);
+  // The bottom menu still reserves its own measured height.
+  expect(gameShell).toMatch(/setProperty\(\s*"--career-footer-height"/);
 });

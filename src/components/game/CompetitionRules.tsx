@@ -1,7 +1,6 @@
 import { ArrowRight, ExternalLink } from "lucide-react";
 import { useState } from "react";
 
-import { leagueCountry } from "@/components/game/league-label";
 import { SectionCard } from "@/components/game/screen-parts";
 import { Field } from "@/components/ui/field";
 import { NativeSelect } from "@/components/ui/native-select";
@@ -19,18 +18,24 @@ import type { CareerState, League } from "@/game/types";
 import { competitionMessages } from "@/i18n/competition-messages";
 import { featureMessageLanguage, fillMessage } from "@/i18n/feature-messages";
 import { placeReason } from "@/i18n/league-table-messages";
+import type { Lang } from "@/i18n/locale-identifiers";
 import { useT } from "@/i18n/provider";
+import { leagueCountry } from "@/lib/league-options";
 import "@/components/game/career-file.css";
 import "@/components/game/competition-interface.css";
 
 /**
  * The top division of each country, which is the first one listed. Built when
  * the screen draws: custom and catalogue leagues join LEAGUES after this module
- * has loaded.
+ * has loaded. The key is the name on the screen, because the catalogue calls
+ * "England" the country the game calls "Inglaterra".
  */
-function topDivisions(open: League): Map<string, League> {
+function topDivisions(open: League, lang: Lang): Map<string, League> {
   const top = new Map<string, League>();
-  for (const l of [...LEAGUES, open]) if (!top.has(l.country)) top.set(l.country, l);
+  for (const l of [...LEAGUES, open]) {
+    const country = leagueCountry(l, lang);
+    if (!top.has(country)) top.set(country, l);
+  }
   return top;
 }
 
@@ -51,7 +56,8 @@ export function CompetitionRules({ career }: { career: CareerState }) {
   const league = getLeague(selected);
   const year = calendarYear(career);
   const rules = countryRegulation(league.country, year);
-  const countries = topDivisions(league);
+  const country = leagueCountry(league, lang);
+  const countries = topDivisions(league, lang);
   const own = league.id === career.leagueId;
   const tiers = pyramidTiers(league.id);
   const tier = tiers?.findIndex((ids) => ids.includes(league.id)) ?? -1;
@@ -120,14 +126,13 @@ export function CompetitionRules({ career }: { career: CareerState }) {
       <div className="file-stack file-pair">
         <Field label={words.country}>
           <NativeSelect
-            value={league.country}
+            value={country}
             onChange={(event) => setSelected(countries.get(event.target.value)?.id ?? league.id)}
           >
-            {[...countries]
-              .map(([country, l]) => [country, leagueCountry(l, locale)] as const)
-              .sort(([, a], [, b]) => a.localeCompare(b, locale))
-              .map(([country, name]) => (
-                <option value={country} key={country}>
+            {[...countries.keys()]
+              .sort((a, b) => a.localeCompare(b, locale))
+              .map((name) => (
+                <option value={name} key={name}>
                   {name}
                 </option>
               ))}
@@ -135,7 +140,7 @@ export function CompetitionRules({ career }: { career: CareerState }) {
         </Field>
         <Field label={words.league}>
           <NativeSelect value={league.id} onChange={(event) => setSelected(event.target.value)}>
-            {LEAGUES.filter((l) => l.country === league.country).map((l) => (
+            {LEAGUES.filter((l) => leagueCountry(l, lang) === country).map((l) => (
               <option value={l.id} key={l.id}>
                 {l.name}
               </option>

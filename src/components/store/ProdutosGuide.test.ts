@@ -85,6 +85,23 @@ describe("shopping guide", () => {
     expect(guide("pt-BR").rows.join(" ")).toContain("8,00");
   });
 
+  it("names one price for the pass, also while it is on sale", () => {
+    shop.products = [{ ...product("season_pass", "pass", 2490, {}), sale_percent_off: 50 }];
+    const { text } = guide("pt-BR");
+    expect(text).toContain("O passe custa R$ 12,45 por mês");
+    expect(text).not.toContain("24,90");
+  });
+
+  it("praises the largest coin bundle only while it really pays the most", () => {
+    const praise = "O maior é o que dá mais moedas por real";
+    expect(guide("pt-BR").text).toContain(praise);
+    shop.products = [
+      ...(shop.products as StoreCatalogProduct[]),
+      product("coins_medium", "coins", 990, { coins: 1500 }),
+    ];
+    expect(guide("pt-BR").text).not.toContain(praise);
+  });
+
   it.each([undefined, []])("writes no number before the shop answers (%s)", (products) => {
     shop.products = products;
     const { text, rows } = guide("pt-BR");

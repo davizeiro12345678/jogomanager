@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { createElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -207,4 +208,15 @@ describe("a change the career refused", () => {
     expect(page.story!.update(played)).toBe(false);
     expect(draw()).toContain("Não deu para guardar");
   });
+});
+
+it("gives each panel that starts over with the week a key of its own", () => {
+  // With one key for two neighbours React keeps last week's desk on the page
+  // and draws the new one below it, one more after every week.
+  const source = readFileSync(new URL("./carreira.tsx", import.meta.url), "utf8");
+  expect(source).not.toContain("key={weekKey}");
+  expect(source.match(/key=\{`(?:desk|week)-\$\{weekKey\}`\}/g)).toEqual([
+    "key={`desk-${weekKey}`}",
+    "key={`week-${weekKey}`}",
+  ]);
 });

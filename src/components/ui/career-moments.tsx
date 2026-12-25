@@ -10,12 +10,20 @@ const names = {
 };
 
 /** The wins, signings, promotions and titles of the career that is open. */
-export default function CareerMoments({ career }: { career: CareerState }) {
+export default function CareerMoments({
+  career,
+  told,
+}: {
+  career: CareerState;
+  /** The page tells its own results: see useSpecialMoment. */
+  told?: boolean;
+}) {
   const story = `career:${career.world?.seed ?? career.managerName}`;
   const { moment, done } = useSpecialMoment(
     story,
     careerWeek(career),
     careerMoments(career, names),
+    told,
   );
   return <SpecialMoment moment={moment} onDone={done} />;
 }

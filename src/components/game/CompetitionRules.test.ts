@@ -104,6 +104,17 @@ describe("competition rules: choosing a country", () => {
     }
   });
 
+  it("lists a country once when the catalogue names it in English", () => {
+    LEAGUES.push(added("db-eng", "England", "🏴"));
+    const { countries, leagues } = open(career("db-eng"));
+    expect(countries.markup.match(/>Inglaterra</g)).toHaveLength(1);
+    expect(countries.markup).not.toContain(">England<");
+    // The league joins the others of the same country, and stays the one open.
+    expect(leagues.value).toBe("db-eng");
+    expect(leagues.markup).toContain('value="eng"');
+    expect(leagues.markup).toContain('value="db-eng"');
+  });
+
   it("keeps the country's own name after a custom cup is added to it", () => {
     LEAGUES.push(added("custom-copa", "Brasil", "🏆"));
     expect(open(career(), "en").countries.markup).toContain(">Brazil<");

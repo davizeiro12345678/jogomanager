@@ -1,4 +1,5 @@
 import { LedgerEntry } from "@/components/game/LedgerEntry";
+import { ChangingNumber } from "@/components/ui/changing-number";
 import { toneFor } from "@/components/ui/hud-tone";
 import type { SeasonStanding } from "@/game/career-desk";
 import { formatMoney, formatWage, wageBill } from "@/game/economy";
@@ -39,7 +40,7 @@ export function SeasonLedger({
       <LedgerEntry
         to="/board"
         label={words.board}
-        value={`${trust}%`}
+        value={<ChangingNumber value={trust} format={(value) => `${value}%`} />}
         tone={toneFor(trust)}
         hint={fillMessage(words.boardHint, {
           fans: Math.round(career.fanApproval),
@@ -49,7 +50,12 @@ export function SeasonLedger({
       <LedgerEntry
         to="/finances"
         label={words.cash}
-        value={formatMoney(career.finances.budget, 1, locale)}
+        value={
+          <ChangingNumber
+            value={career.finances.budget}
+            format={(value) => formatMoney(value, 1, locale)}
+          />
+        }
         hint={fillMessage(words.cashHint, {
           wages: formatWage(wageBill(players), locale),
           sponsor: formatMoney(career.sponsor, 1, locale),

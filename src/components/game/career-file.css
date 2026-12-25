@@ -65,7 +65,7 @@
 }
 
 /* A choice kept at once: cards with a reason, or short words in a row. */
-:not(.file-stack) > .choice + .choice {
+:not(.file-stack) > .choice-group + .choice-group {
   margin-block-start: var(--space-4);
 }
 .career-content .choice-label {
@@ -83,7 +83,7 @@
   flex-wrap: wrap;
   gap: var(--space-2);
 }
-.choice :is(.choice-cards, .choice-row) button {
+.choice-group :is(.choice-cards, .choice-row) button {
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   font-size: var(--text-sm);
@@ -101,7 +101,7 @@
   flex: 1 1 auto;
   padding: var(--space-2) var(--space-4);
 }
-.choice button span {
+.choice-group button span {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -111,26 +111,26 @@
 .choice-row button span {
   justify-content: center;
 }
-.choice button small {
+.choice-group button small {
   color: var(--muted-foreground);
   font-size: var(--text-sm);
 }
-.choice button svg {
+.choice-group button svg {
   flex-shrink: 0;
   color: var(--primary);
 }
-.choice button:not([aria-pressed="true"]) svg {
+.choice-group button:not([aria-pressed="true"]) svg {
   visibility: hidden;
 }
-.choice button:hover {
+.choice-group button:hover {
   border-color: var(--input);
   background: var(--secondary);
 }
-.choice button[aria-pressed="true"] {
+.choice-group button[aria-pressed="true"] {
   border-color: var(--primary);
   background: var(--career-accent-soft);
 }
-.choice button[aria-disabled="true"] {
+.choice-group button[aria-disabled="true"] {
   cursor: default;
 }
 .file-heading {

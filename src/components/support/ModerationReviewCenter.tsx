@@ -178,7 +178,7 @@ export function ModerationReviewCenter() {
 
   const form = { copy, busy, onCancel: () => setOpenForm(null) };
   return (
-    <section {...language} aria-label={copy.title} className="grid gap-6">
+    <section {...language} id="moderation-panel" aria-label={copy.title} className="grid gap-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="min-w-0 flex-1 basis-64 text-sm text-muted-foreground">{copy.description}</p>
         <Button type="button" variant="outline" disabled={busy} onClick={() => void load()}>

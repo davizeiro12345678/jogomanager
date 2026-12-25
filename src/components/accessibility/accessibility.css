@@ -294,15 +294,6 @@ html[data-motion="reduced"] *::after {
   bottom: max(1rem, env(safe-area-inset-bottom));
   z-index: 35;
 }
-@media (min-width: 640px) {
-  .public-reading-controls {
-    /* Placed, not moved: a transform here would hold the fixed panel inside. */
-    bottom: calc(max(1rem, env(safe-area-inset-bottom)) + var(--pfm-consent-height, 0px));
-  }
-  :root:has([data-pfm-consent-banner]):not(:has(#pfm-consent-bootstrap)) {
-    --pfm-consent-height: 9.25rem;
-  }
-}
 @media (prefers-reduced-motion: reduce) {
   .public-reading-controls {
     transition: none;

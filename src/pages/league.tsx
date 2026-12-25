@@ -2,7 +2,6 @@ import { CompetitionRules } from "@/components/game/CompetitionRules";
 import { FixtureRow } from "@/components/game/FixtureRow";
 import { Flag } from "@/components/game/Flag";
 import { GameShell } from "@/components/game/GameShell";
-import { leagueCountry } from "@/components/game/league-label";
 import { LeagueStandings } from "@/components/game/LeagueStandings";
 import { LedgerEntry } from "@/components/game/LedgerEntry";
 import { NoCareer, SectionCard } from "@/components/game/screen-kit";
@@ -16,6 +15,7 @@ import { useCareer } from "@/hooks/useCareer";
 import { competitionMessages } from "@/i18n/competition-messages";
 import { featureMessageLanguage, fillMessage } from "@/i18n/feature-messages";
 import { useT } from "@/i18n/provider";
+import { leagueCountry } from "@/lib/league-options";
 import "@/components/game/career-file.css";
 import "@/components/game/competition-interface.css";
 
@@ -51,7 +51,7 @@ export function LeaguePage() {
             <Flag league={league.id} country={league.country} size={28} /> {league.name}
           </h1>
           <p>
-            {leagueCountry(league, locale)} ·{" "}
+            {leagueCountry(league, lang)} ·{" "}
             {fillMessage(words.leagueNow, {
               season: career.season,
               round: career.round,
