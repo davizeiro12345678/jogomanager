@@ -132,22 +132,6 @@ export function Goal({
 }) {
   const x = side * FIELD_X;
   const netMaterial = useNetMaterial(1, 1, quality === "alta", webgl2);
-  const tensionWires = useMemo(
-    () =>
-      [-3.66, 3.66].map((z) => {
-        const start = new THREE.Vector3(0, 2.44, z);
-        const end = new THREE.Vector3(side * 2.2, 0.05, z + Math.sign(z) * 0.15);
-        const direction = end.clone().sub(start);
-        return {
-          position: start.add(end).multiplyScalar(0.5).toArray() as [number, number, number],
-          quaternion: new THREE.Quaternion()
-            .setFromUnitVectors(new THREE.Vector3(0, 1, 0), direction.clone().normalize())
-            .toArray() as [number, number, number, number],
-          length: direction.length(),
-        };
-      }),
-    [side],
-  );
   const post = <meshStandardMaterial color="#fdfdfd" roughness={0.22} metalness={0.08} />;
   // trave viva: só o toque real no poste/travessão treme a estrutura e pisca
   const frame = useRef<THREE.Group>(null);
@@ -238,12 +222,6 @@ export function Goal({
             <cylinderGeometry args={[0.06, 0.06, 7.32, 16]} />
             {post}
           </mesh>
-          {tensionWires.map((wire, index) => (
-            <mesh key={`tension-${index}`} position={wire.position} quaternion={wire.quaternion}>
-              <cylinderGeometry args={[0.012, 0.012, wire.length, 4]} />
-              {post}
-            </mesh>
-          ))}
           {/* barras traseiras horizontais */}
           <mesh position={[side * 1.9, 0.05, 0]} rotation={[Math.PI / 2, 0, 0]}>
             <cylinderGeometry args={[0.04, 0.04, 7.32, 10]} />
