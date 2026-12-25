@@ -3,7 +3,8 @@ import { Lock } from "lucide-react";
 import { useEffect, useMemo, useRef } from "react";
 
 import { GameShell } from "@/components/game/GameShell";
-import { NoCareer, ScreenHeader, SectionCard, StatStrip } from "@/components/game/screen-kit";
+import { LedgerEntry } from "@/components/game/LedgerEntry";
+import { NoCareer, SectionCard } from "@/components/game/screen-kit";
 import { Progress } from "@/components/ui/progress";
 import { ACHIEVEMENTS, careerMilestones } from "@/game/achievements";
 import { formatMoney } from "@/game/economy";
@@ -12,6 +13,7 @@ import { achievementsMessages, type AchievementsText } from "@/i18n/achievements
 import { featureMessageLanguage, fillMessage } from "@/i18n/feature-messages";
 import { useT } from "@/i18n/provider";
 import { syncAchievements } from "@/lib/achievements.functions";
+import "@/components/game/career-file.css";
 
 const TIERS = ["bronze", "prata", "ouro"] as const;
 const NONE: string[] = [];
@@ -53,14 +55,17 @@ export function ConquistasPage() {
 
   return (
     <GameShell career={career}>
-      <div className="grid gap-4" lang={locale} dir="ltr">
-        <ScreenHeader title={text.title} description={summary} />
-        <Progress
-          value={unlockedIds.length}
-          max={total}
-          aria-label={text.title}
-          valueText={summary}
-        />
+      <div className="file-page" lang={locale} dir="ltr">
+        <header className="file-head">
+          <h1>{text.title}</h1>
+          <p className="mb-4">{summary}</p>
+          <Progress
+            value={unlockedIds.length}
+            max={total}
+            aria-label={text.title}
+            valueText={summary}
+          />
+        </header>
         <SectionCard title={text.tiers}>
           <ul className="grid grid-cols-3 gap-4">
             {TIERS.map((tier) => {
@@ -79,24 +84,22 @@ export function ConquistasPage() {
           </ul>
         </SectionCard>
 
-        <section className="grid gap-3" aria-labelledby="awards-coach">
-          <h2 id="awards-coach" className="font-display text-xl">
-            {text.coach}
-          </h2>
-          <StatStrip
-            stats={[
-              { label: text.clubs, value: String(clubs) },
-              { label: text.seasons, value: String(career.history.length) },
-              { label: text.titles, value: String(career.trophies.length) },
-              {
-                label: text.points,
-                value: points.toLocaleString(locale, { style: "percent" }),
-              },
-            ]}
-          />
+        <section aria-labelledby="awards-coach">
+          <div className="file-heading">
+            <h2 id="awards-coach">{text.coach}</h2>
+          </div>
+          <div className="file-ledger">
+            <LedgerEntry label={text.clubs} value={clubs} />
+            <LedgerEntry label={text.seasons} value={career.history.length} />
+            <LedgerEntry label={text.titles} value={career.trophies.length} />
+            <LedgerEntry
+              label={text.points}
+              value={points.toLocaleString(locale, { style: "percent" })}
+            />
+          </div>
         </section>
 
-        <SectionCard title={text.goals}>
+        <SectionCard title={text.goals} className="mb-4">
           <p className="mb-4 text-sm text-muted-foreground">{text.goalsHint}</p>
           <ul className="grid gap-4 sm:grid-cols-2">
             {careerMilestones(career).map(({ id, value, target, suffix }) => {

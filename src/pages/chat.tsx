@@ -18,8 +18,8 @@ export function ChatPage() {
         className="mx-auto flex w-full max-w-2xl flex-1 flex-col"
       >
         <ScreenHeader title={text.title} description={text.description} />
-        {/* The panel, shared with the match screen, still speaks only Portuguese. */}
-        <SectionCard lang="pt-BR" className="flex min-h-[28rem] flex-1 flex-col">
+        {/* Only the conversation needs the height; the invitation to sign in does not. */}
+        <SectionCard className="flex flex-col has-[[role=log]]:min-h-[28rem] has-[[role=log]]:flex-1">
           <ChatPanel next="/chat" />
         </SectionCard>
       </div>

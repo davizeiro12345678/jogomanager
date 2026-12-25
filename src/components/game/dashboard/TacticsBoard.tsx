@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
+import { ArrowRight } from "lucide-react";
 
-import { HudCard, HudChip } from "@/components/ui/hud";
+import { HudChip } from "@/components/ui/hud";
 import { CLUBS } from "@/game/data/leagues";
 import { FORMATIONS } from "@/game/formations";
 import {
@@ -24,6 +25,7 @@ import { useCareer } from "@/hooks/useCareer";
 import { deskMessages } from "@/i18n/desk-messages";
 import { useT } from "@/i18n/provider";
 
+import { SectionCard } from "../screen-parts";
 import { useElementWidth, useReducedMotion } from "./desk-hooks";
 import { Segment } from "./desk-parts";
 
@@ -319,19 +321,17 @@ export function TacticsBoard({ career }: { career: CareerState }) {
   const ink = inkOn(club.primary);
 
   return (
-    <HudCard
+    <SectionCard
       title={text.board}
-      tone="neutral"
-      interactive={false}
       className="desk-board"
-      badge={<HudChip>{career.tactics.formation}</HudChip>}
       action={
-        <Link
-          to="/tactics"
-          className="inline-flex min-h-11 items-center text-xs font-bold uppercase text-tone"
-        >
-          {text.lineup}
-        </Link>
+        <div className="flex items-center gap-3">
+          <HudChip>{career.tactics.formation}</HudChip>
+          <Link to="/tactics" className="file-card-link">
+            {text.lineup}
+            <ArrowRight size={16} aria-hidden="true" />
+          </Link>
+        </div>
       }
     >
       <p className="desk-lead">{text.boardLead}</p>
@@ -517,7 +517,7 @@ export function TacticsBoard({ career }: { career: CareerState }) {
           <div className="desk-holder">
             {phase === "attack" ? (
               <>
-                <p className="hud-label">{text.ballWith}</p>
+                <p className="text-sm font-semibold">{text.ballWith}</p>
                 <p className="desk-holder-name" aria-live="polite">
                   {owner?.name ?? text.pickPlayers}
                   {owner && <span className="hud-num">{Math.round(owner.ovr)}</span>}
@@ -550,7 +550,7 @@ export function TacticsBoard({ career }: { career: CareerState }) {
               </>
             ) : (
               <>
-                <p className="hud-label">{text.withoutBall}</p>
+                <p className="text-sm font-semibold">{text.withoutBall}</p>
                 <p className="desk-lead">
                   {text.press(text.pressings[plan.pressing]?.toLowerCase() ?? "", metrics.line)}
                 </p>
@@ -611,6 +611,6 @@ export function TacticsBoard({ career }: { career: CareerState }) {
           </div>
         </div>
       </div>
-    </HudCard>
+    </SectionCard>
   );
 }

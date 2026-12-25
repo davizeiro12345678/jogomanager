@@ -21,19 +21,24 @@ import {
 import { MatchLoading } from "@/components/game/MatchLoading";
 import { MatchReport } from "@/components/game/MatchReport";
 import { MatchScoreLine } from "@/features/match/MatchScoreLine";
+import { SkippingNote } from "@/features/match/SkippingNote";
 import { Stadium3D, type CameraMode, type Quality } from "@/components/game/Stadium3D";
 import { detectQuality } from "@/game/device";
+import { eventPlayer, eventTeam } from "@/game/event-player";
 import type { NarrationEvent } from "@/game/narrator";
 import { type RefereeWhistle, refereeWhistlePattern } from "@/game/referee-whistle";
 import { unreadMatchEvents } from "@/game/match-event-cursor";
 import { useMatchNarration } from "@/hooks/useMatchNarration";
+import { useCommentary } from "@/hooks/useSavedText";
 import { NarrationSettings } from "@/components/accessibility/NarrationSettings";
+import { GoalMoments } from "@/components/ui/special-moments";
 import { ShortcutsDialog } from "./ShortcutsDialog";
 import { aiTactics, buildTeamSetup, type Difficulty } from "@/game/quickMatch";
 import { WorkerMatchView } from "@/game/live-match";
 import { createLiveMatchController, type LiveMatchController } from "@/game/simWorkerClient";
 import { safeClub } from "@/game/squad";
 import { CAMERA_OPTIONS } from "@/game/camera-modes";
+import { cameraNames } from "@/i18n/camera-messages";
 import { resetCameraInteraction } from "@/game/camera-interaction";
 import { useT } from "@/i18n/provider";
 import { quickMatchEventCopy } from "@/i18n/quick-match-events";
@@ -98,6 +103,7 @@ export default function QuickLive({
   const sim = useMemo(() => new WorkerMatchView(setups.home, setups.away), [setups]);
 
   const { t, lang } = useT();
+  const tell = useCommentary();
   const [quality] = useState<Quality>(() => {
     // `?q=baixa|media|alta` força o nível gráfico (testes, suporte e aparelhos fracos)
     if (typeof window !== "undefined") {
@@ -112,6 +118,7 @@ export default function QuickLive({
   const [done, setDone] = useState(false);
   const [showEvents, setShowEvents] = useState(false);
   const [showTools, setShowTools] = useState(false);
+  const [skipping, setSkipping] = useState(false);
   const [dialogOpen, setDialogOpen] = useState(false);
   const overlayPausesMatch = showTools || dialogOpen;
   const paused = pausedManually || overlayPausesMatch;
@@ -202,11 +209,13 @@ export default function QuickLive({
           : snap.minute >= 65
             ? "pressure"
             : "routine";
-      n.speak(ev, e.side === "away" ? sim.away.short : sim.home.short, {
+      const player = eventPlayer(e);
+      n.speak(ev, sim[eventTeam(e)].short, {
         minute: e.minute,
         homeGoals: snap.hg,
         awayGoals: snap.ag,
         importance,
+        ...(player ? { player } : {}),
       });
     }
   }, [snap, sim, narratorRef]);
@@ -219,11 +228,16 @@ export default function QuickLive({
       onSnapshot: (view) => setSnap(snapshot(view)),
       onFinished: (view) => {
         setSnap(snapshot(view));
+        setSkipping(false);
         setDone(true);
       },
-      onError: (message) => setRuntimeWarning({ view: sim, message }),
+      onError: (message) => {
+        setSkipping(false);
+        setRuntimeWarning({ view: sim, message });
+      },
     });
     controllerRef.current = controller;
+    setSkipping(false);
     const onVisibility = () => controller.pause(document.hidden || pausedRef.current);
     document.addEventListener("visibilitychange", onVisibility);
     return () => {
@@ -272,6 +286,7 @@ export default function QuickLive({
 
   const skip = useCallback(() => {
     setShowTools(false);
+    setSkipping(true);
     controllerRef.current?.skip();
   }, []);
 
@@ -312,6 +327,15 @@ export default function QuickLive({
       <h1 ref={matchHeading} tabIndex={-1} className="sr-only">
         {t("quick.title")}: {home.name} x {away.name}
       </h1>
+      <SkippingNote skipping={skipping} />
+      <GoalMoments
+        match={`quick:${setups.seed}`}
+        minute={snap.minute}
+        finished={snap.finished}
+        side="home"
+        scorers={sim.scorers}
+        name={home.name}
+      />
 
       <div className="match-quick-score-wrap">
         <div
@@ -331,7 +355,7 @@ export default function QuickLive({
             style={{ backgroundColor: away.primary }}
           >
             <div
-              className="h-full w-full origin-left transition-transform duration-[var(--motion-enter,240ms)]"
+              className="h-full w-full origin-left transition-transform duration-[var(--motion-enter)]"
               style={{
                 transform: `scaleX(${snap.poss[0] / 100})`,
                 backgroundColor: home.primary,
@@ -379,14 +403,15 @@ export default function QuickLive({
           {[...snap.events].reverse().map((event, index) => {
             const team = event.side === "neutral" ? null : event.side === "home" ? home : away;
             const copy = quickMatchEventCopy(lang, event.type);
+            const sentence = tell(event.text);
             return (
               <div
                 key={snap.eventSeq - index}
                 className={`match-quick-event ${event.type === "goal" ? "font-display text-primary" : ""}`}
               >
                 <span className="w-8 shrink-0 tabular-nums text-white/45">{event.minute}'</span>
-                {lang.startsWith("pt") ? (
-                  <span lang="pt-BR">{event.text}</span>
+                {sentence ? (
+                  <span>{sentence}</span>
                 ) : (
                   <details>
                     <summary>
@@ -443,14 +468,13 @@ export default function QuickLive({
         </select>
         <select
           aria-label={t("match.camera")}
-          title={CAMERA_OPTIONS.find((option) => option.id === camera)?.description}
           value={camera}
           onChange={(event) => setCamera(event.target.value as CameraMode)}
           className="match-quick-camera"
         >
           {CAMERA_OPTIONS.map((option) => (
             <option key={option.id} value={option.id}>
-              {option.label}
+              {cameraNames(lang)[option.id]}
             </option>
           ))}
         </select>

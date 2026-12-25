@@ -12,7 +12,15 @@ type MatchReportMessage =
   | "onTarget"
   | "fouls"
   | "noGoals"
-  | "shotLegend"
+  | "penalties"
+  | "goals"
+  | "assists"
+  | "passes"
+  | "tackles"
+  | "saves"
+  | "shot_goal"
+  | "shot_saved"
+  | "shot_off"
   | "backToClub"
   | "advancing";
 
@@ -28,9 +36,17 @@ const messages: FeatureMessages<MatchReportMessage> = {
     onTarget: "No gol",
     fouls: "Faltas",
     noGoals: "Sem gols na partida.",
-    shotLegend: "Verde: gol · amarelo: defendido · cinza: para fora.",
+    penalties: "Pênaltis",
+    goals: "Gols",
+    assists: "Assistências",
+    passes: "Passes",
+    tackles: "Desarmes",
+    saves: "Defesas",
+    shot_goal: "Gol",
+    shot_saved: "Defendido",
+    shot_off: "Para fora",
     backToClub: "Voltar à central",
-    advancing: "Processando…",
+    advancing: "Guardando o resultado…",
   },
   en: {
     title: "Full time",
@@ -43,9 +59,17 @@ const messages: FeatureMessages<MatchReportMessage> = {
     onTarget: "On target",
     fouls: "Fouls",
     noGoals: "No goals scored.",
-    shotLegend: "Green: goal · yellow: saved · grey: off target.",
+    penalties: "Penalties",
+    goals: "Goals",
+    assists: "Assists",
+    passes: "Passes",
+    tackles: "Tackles",
+    saves: "Saves",
+    shot_goal: "Goal",
+    shot_saved: "Saved",
+    shot_off: "Off target",
     backToClub: "Back to the club hub",
-    advancing: "Processing…",
+    advancing: "Saving the result…",
   },
   es: {
     title: "Final del partido",
@@ -58,9 +82,17 @@ const messages: FeatureMessages<MatchReportMessage> = {
     onTarget: "A puerta",
     fouls: "Faltas",
     noGoals: "No hubo goles.",
-    shotLegend: "Verde: gol · amarillo: atajado · gris: fuera.",
+    penalties: "Penales",
+    goals: "Goles",
+    assists: "Asistencias",
+    passes: "Pases",
+    tackles: "Entradas",
+    saves: "Paradas",
+    shot_goal: "Gol",
+    shot_saved: "Atajado",
+    shot_off: "Fuera",
     backToClub: "Volver al centro del club",
-    advancing: "Procesando…",
+    advancing: "Guardando el resultado…",
   },
 };
 

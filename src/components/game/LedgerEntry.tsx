@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 
 import { type Tone, toneClass } from "@/components/ui/hud-tone";
 
-/** One figure on the ruled line: name, number, a word on it, and the detail. */
+/** One figure on the ruled line: name, number, and maybe a word on it and the detail. */
 export function LedgerEntry({
   to,
   label,
@@ -18,7 +18,7 @@ export function LedgerEntry({
   value: ReactNode;
   tone?: Tone | undefined;
   note?: string | undefined;
-  hint: string;
+  hint?: string;
 }) {
   const content = (
     <>
@@ -27,7 +27,7 @@ export function LedgerEntry({
         <span className={tone && !note ? `${toneClass[tone]} text-tone` : undefined}>{value}</span>
         {note ? <small className={tone ? toneClass[tone] : undefined}>{note}</small> : null}
       </span>
-      <span className="file-ledger-hint">{hint}</span>
+      {hint ? <span className="file-ledger-hint">{hint}</span> : null}
     </>
   );
   return to ? (

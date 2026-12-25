@@ -5,6 +5,9 @@ import { onboardingProgress, type OnboardingVisit } from "@/game/onboarding";
 import type { CareerState } from "@/game/types";
 import { buttonVariants } from "@/components/ui/button-variants";
 import { Progress } from "@/components/ui/progress";
+import { featureMessageLanguage, fillMessage } from "@/i18n/feature-messages";
+import { firstStepsMessages } from "@/i18n/first-steps-messages";
+import { useT } from "@/i18n/provider";
 import { readOnboardingVisits } from "@/lib/onboarding-progress";
 import { cn } from "@/lib/utils";
 
@@ -12,6 +15,8 @@ const dismissKey = (clubId: string) => `onboard-done:${clubId}:1`;
 
 /** Step-by-step guide from the chosen club to the first match. */
 export function FirstMatchGuide({ career }: { career: CareerState }) {
+  const { lang } = useT();
+  const words = firstStepsMessages(lang);
   const [visits, setVisits] = useState<Set<OnboardingVisit>>(() => new Set());
   const [dismissed, setDismissed] = useState(true);
 
@@ -41,43 +46,50 @@ export function FirstMatchGuide({ career }: { career: CareerState }) {
   return (
     <section
       aria-labelledby="first-match-guide-title"
+      lang={featureMessageLanguage(lang)}
+      dir="ltr"
       className="mb-8 rounded-xl border border-border bg-card p-4 sm:p-6"
     >
       <div className="flex items-start justify-between gap-3">
         <div>
-          <p className="flex items-center gap-2 font-semibold text-muted-foreground">
-            <Compass size={14} aria-hidden="true" /> Primeiros passos
-          </p>
-          <h2 id="first-match-guide-title" className="mt-1 font-display text-lg text-foreground">
-            Do clube escolhido à primeira partida
+          <h2
+            id="first-match-guide-title"
+            className="flex items-center gap-2 font-display text-lg text-foreground"
+          >
+            <Compass size={20} aria-hidden="true" className="shrink-0 text-primary" />
+            {words.title}
           </h2>
           <p className="text-sm text-muted-foreground">
-            {progress.doneCount} de {progress.steps.length} passos concluídos.
+            {fillMessage(words.done, { n: progress.doneCount, total: progress.steps.length })}
           </p>
         </div>
         <button
           type="button"
           onClick={dismiss}
           className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg text-muted-foreground hover:text-foreground"
-          aria-label="Ocultar guia: já conheço o jogo"
+          aria-label={words.hide}
         >
-          <X size={18} />
+          <X size={20} aria-hidden="true" />
         </button>
       </div>
-      <Progress value={pct} aria-label="Progresso dos primeiros passos" className="mt-3" />
+      <Progress value={pct} aria-label={words.progress} className="mt-3" />
 
       {progress.next ? (
         <div className="mt-4 flex flex-col gap-3 border-y border-border py-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <p className="text-muted-foreground">Próximo passo</p>
-            <p className="font-medium text-foreground">{progress.next.title}</p>
-            <p className="text-sm text-muted-foreground">{progress.next.hint}</p>
+            <p className="text-sm text-muted-foreground">{words.next}</p>
+            <p className="font-medium text-foreground">{words[`title_${progress.next.id}`]}</p>
+            <p className="text-sm text-muted-foreground">
+              {progress.next.id === "lineup"
+                ? fillMessage(words.short, { n: progress.starters })
+                : words[`hint_${progress.next.id}`]}
+            </p>
           </div>
           <Link
             to={progress.next.to}
             className={cn(buttonVariants({ variant: "outline" }), "shrink-0")}
           >
-            {progress.next.cta} <ArrowRight size={16} aria-hidden="true" />
+            {words[`go_${progress.next.id}`]} <ArrowRight size={16} aria-hidden="true" />
           </Link>
         </div>
       ) : null}
@@ -97,14 +109,14 @@ export function FirstMatchGuide({ career }: { career: CareerState }) {
                 }`}
                 aria-hidden="true"
               >
-                {step.done ? <Check size={13} /> : index + 1}
+                {step.done ? <Check size={16} /> : index + 1}
               </span>
               <span
                 className={step.done ? "text-muted-foreground line-through" : "text-foreground"}
               >
-                {step.title}
+                {words[`title_${step.id}`]}
               </span>
-              <span className="sr-only">{step.done ? "(concluído)" : "(pendente)"}</span>
+              <span className="sr-only">{step.done ? words.ready : words.pending}</span>
             </Link>
           </li>
         ))}

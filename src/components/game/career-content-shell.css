@@ -16,80 +16,17 @@
   text-transform: none;
   line-height: 1.4;
 }
-.career-content .stat-strip {
-  gap: var(--space-3);
-}
-.career-content .stat-cell {
-  padding: var(--space-4);
-}
-.career-content .stat-cell dt {
-  color: var(--muted-foreground);
-  font-size: var(--text-sm);
-  letter-spacing: 0;
-  text-transform: none;
-}
-.career-content .stat-cell dd:first-of-type {
-  font-size: var(--text-2xl);
-  letter-spacing: -0.03em;
-}
-.career-content .stat-cell dd + dd {
-  font-size: var(--text-sm);
-  line-height: 1.6;
-  color: var(--muted-foreground);
-  margin-top: var(--space-2);
-}
-.career-content .surface-card dl dd {
-  text-align: end;
-  white-space: nowrap;
-}
-.career-content .hud-card {
-  background: var(--card);
-  background-image: none;
-  border: 1px solid var(--career-line);
-  border-radius: var(--radius-xl);
-  box-shadow: none;
-  backdrop-filter: none;
-}
-.career-content .hud-card::before,
-.career-content .hud-card::after {
-  opacity: 0;
-}
-.career-content .hud-card-interactive:hover {
-  transform: none;
-  border-color: var(--input);
-  background: var(--muted);
-}
-.career-content .hud-card > header {
-  min-height: 54px;
-  gap: var(--space-3);
-  border-bottom: 1px solid var(--border);
-  padding-block: var(--space-4);
-}
-.career-content .hud-label {
-  font-size: var(--text-sm);
-  font-weight: 700;
-  letter-spacing: 0.11em;
-  color: var(--foreground);
-}
-.career-content .hud-card > header a {
-  color: var(--primary);
-  font-size: var(--text-sm);
-}
+/* The same title as .file-head in career-file.css. */
 .career-content .screen-heading {
-  padding-bottom: var(--space-6);
-  margin-bottom: var(--space-6);
-  border-bottom: 1px solid var(--career-line);
-  gap: var(--space-4);
+  padding: 0;
+  margin-block-end: var(--space-6);
+  border: 0;
 }
 .career-content .screen-heading h1 {
-  text-transform: none;
-  font-size: var(--text-3xl);
-  font-weight: 750;
-  letter-spacing: -0.035em;
-  line-height: 1.15;
-}
-.career-content .screen-heading p {
-  line-height: 1.7;
+  margin: 0;
+  font-size: var(--text-4xl);
+  letter-spacing: -0.02em;
+  line-height: 1.1;
 }
 .career-content
   :where(
@@ -154,10 +91,6 @@
 }
 .career-shell[data-density="compact"] .career-content table td {
   padding-block: var(--space-2);
-}
-.career-shell[data-density="compact"] .career-content .hud-card > header {
-  min-height: 46px;
-  padding-block: var(--space-3);
 }
 
 @media (max-width: 1399px) and (min-width: 1180px) {

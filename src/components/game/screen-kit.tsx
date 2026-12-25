@@ -31,7 +31,6 @@ export {
   ScreenHeader,
   ScreenTabs,
   SectionCard,
-  StatStrip,
 } from "@/components/game/screen-parts";
 
 /**

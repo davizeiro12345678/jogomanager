@@ -2,6 +2,7 @@ import { useState } from "react";
 
 import { Crest } from "@/components/game/Crest";
 import { Chips } from "@/components/game/creation-parts";
+import { SavedText } from "@/components/game/SavedText";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/content-state";
 import { CLUBS } from "@/game/data/leagues";
@@ -16,6 +17,7 @@ import type {
   PlayerCareerState,
   TrainingIntensity,
 } from "@/game/player-career/types";
+import { useSavedText } from "@/hooks/useSavedText";
 import { athletePanelMessages } from "@/i18n/athlete-panel-messages";
 import { fillMessage } from "@/i18n/feature-messages";
 import { useT } from "@/i18n/provider";
@@ -32,6 +34,7 @@ export function WeekTab({
   commit: (s: PlayerCareerState) => void;
 }) {
   const text = athletePanelMessages(useT().lang);
+  const read = useSavedText();
   const keeper = state.position === "GOL";
   const areas: AttributeGroup[] = keeper
     ? ["goleiro", "fisico", "mental", "tecnico"]
@@ -122,12 +125,12 @@ export function WeekTab({
           <h2>{text.moments}</h2>
           {moments ? (
             moments.map((moment) => (
-              <div key={moment.id} className="athlete-moment" lang="pt-BR">
+              <div key={moment.id} className="athlete-moment">
                 <p>
-                  <b>{moment.minute}’</b> {moment.prompt}
+                  <b>{moment.minute}’</b> <SavedText>{moment.prompt}</SavedText>
                 </p>
                 <div className="choices">
-                  <div data-cards role="group" aria-label={moment.prompt}>
+                  <div data-cards role="group" aria-label={read?.(moment.prompt) ?? moment.prompt}>
                     {moment.options.map((option) => (
                       <button
                         key={option.id}
@@ -139,7 +142,7 @@ export function WeekTab({
                         }
                       >
                         <span>
-                          {option.label}
+                          <SavedText>{option.label}</SavedText>
                           <small>
                             {fillMessage(text.risk, { n: Math.round(option.risk * 100) })}
                           </small>
@@ -181,9 +184,11 @@ export function WeekTab({
               ]}
             />
             {last.motm ? <p className="athlete-star-line">{text.motm}</p> : null}
-            <ul className="athlete-news" lang="pt-BR">
+            <ul className="athlete-news">
               {last.reasons.map((reason, index) => (
-                <li key={index}>{reason}</li>
+                <li key={index}>
+                  <SavedText>{reason}</SavedText>
+                </li>
               ))}
             </ul>
           </>

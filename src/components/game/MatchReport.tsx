@@ -2,16 +2,27 @@ import { PlayerPortrait } from "./PlayerPortrait";
 import stadium from "@/assets/hero-stadium.jpg?format=webp&w=640&quality=62&as=url";
 import { useMemo, useRef } from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
-import * as Tabs from "@radix-ui/react-tabs";
 
 import { Crest } from "@/components/game/Crest";
 import { GuestCloudPrompt } from "@/components/GuestCloudPrompt";
 import { safeClub } from "@/game/squad";
 import type { MatchRuntime } from "@/game/live-match";
 import { Button } from "@/components/ui/button";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { NativeSponsoredCard } from "@/features/ads/AdZones";
+import { StatRow } from "@/features/match/MatchHud";
+import { MatchMoment } from "@/features/match/MatchMoment";
+import { momentOf } from "@/features/match/types";
 import { useT } from "@/i18n/context";
 import { matchReportMessages } from "@/i18n/match-report-messages";
+
+/** A shape for each end of a shot, so it does not take colour to tell them apart. */
+const SHOT_MARK = {
+  goal: "h-3 w-3 rounded-full bg-primary ring-2 ring-white",
+  saved: "h-3 w-3 rotate-45 bg-warning",
+  off: "h-3 w-3 rounded-full border-2 border-white/75",
+};
+const SHOT_KINDS = ["goal", "saved", "off"] as const;
 
 /** Relatório completo de fim de jogo: notas, melhor em campo, mapa de chutes e súmula. */
 export function MatchReport({
@@ -20,6 +31,7 @@ export function MatchReport({
   awayId,
   mySide,
   advancing,
+  error,
   mode = "career",
   onFinish,
 }: {
@@ -29,6 +41,8 @@ export function MatchReport({
   mySide: "home" | "away";
   onFinish: () => void;
   advancing?: boolean;
+  /** Why the result was not kept; the button then tries again. */
+  error?: string | null;
   mode?: "career" | "quick";
 }) {
   const { dir, lang, t } = useT();
@@ -41,11 +55,6 @@ export function MatchReport({
   const away = safeClub(awayId);
   const playerClub = motm?.side === "away" ? away : home;
   const penalties = sim.shootout ?? [];
-  const penaltiesLabel = lang.startsWith("pt")
-    ? "Pênaltis"
-    : lang.startsWith("es")
-      ? "Penaltis"
-      : "Penalties";
   const [ph, pa] = sim.possessionPct();
   const mine = ratings.filter((r) => r.side === mySide).sort((a, b) => b.rating - a.rating);
 
@@ -61,10 +70,10 @@ export function MatchReport({
         onEscapeKeyDown={(event) => event.preventDefault()}
         onPointerDownOutside={(event) => event.preventDefault()}
         onInteractOutside={(event) => event.preventDefault()}
-        className="absolute inset-0 z-30 flex items-center justify-center bg-background/85 p-3 backdrop-blur"
+        className="absolute inset-0 z-30 flex items-center justify-center bg-background/85 p-3"
       >
         <div className="flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-border/60 bg-card">
-          <div className="min-h-0 overflow-y-auto overscroll-contain px-5 pt-5">
+          <div className="min-h-0 overflow-y-auto overscroll-contain px-6 pt-6">
             <div className="jm-result">
               <img className="jm-result-bg" alt="" src={stadium} />
               <DialogPrimitive.Title asChild>
@@ -83,7 +92,7 @@ export function MatchReport({
                   </strong>
                   {penalties.length > 0 && (
                     <small>
-                      {penaltiesLabel}{" "}
+                      {messages.penalties}{" "}
                       <b dir="ltr">
                         {penalties.filter((k) => k.side === "home" && k.scored).length} –{" "}
                         {penalties.filter((k) => k.side === "away" && k.scored).length}
@@ -118,11 +127,8 @@ export function MatchReport({
               </div>
             ) : null}
 
-            <Tabs.Root defaultValue="resumo" dir={dir}>
-              <Tabs.List
-                aria-label={messages.title}
-                className="mt-4 flex max-w-full gap-1 overflow-x-auto rounded-xl bg-secondary p-1 text-xs"
-              >
+            <Tabs defaultValue="resumo" dir={dir}>
+              <TabsList aria-label={messages.title} className="mt-4 flex w-full">
                 {(
                   [
                     ["resumo", messages.summary],
@@ -131,28 +137,30 @@ export function MatchReport({
                     ["sumula", messages.matchLog],
                   ] as const
                 ).map(([value, label]) => (
-                  <Tabs.Trigger asChild key={value} value={value}>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      className="min-h-11 flex-1 rounded-lg px-2 py-1.5 font-display uppercase tracking-wide text-muted-foreground transition data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:hover:bg-primary data-[state=active]:hover:text-primary-foreground"
-                    >
-                      {label}
-                    </Button>
-                  </Tabs.Trigger>
+                  <TabsTrigger key={value} value={value} className="flex-1 px-2">
+                    {label}
+                  </TabsTrigger>
                 ))}
-              </Tabs.List>
+              </TabsList>
 
-              <Tabs.Content value="resumo" className="mt-4">
+              <TabsContent value="resumo" className="mt-4">
                 <div className="space-y-2">
-                  <Bar label={messages.possession} h={ph} a={pa} suffix="%" />
-                  <Bar label={messages.shots} h={sim.stats.home.shots} a={sim.stats.away.shots} />
-                  <Bar
+                  <StatRow label={messages.possession} h={ph} a={pa} suffix="%" />
+                  <StatRow
+                    label={messages.shots}
+                    h={sim.stats.home.shots}
+                    a={sim.stats.away.shots}
+                  />
+                  <StatRow
                     label={messages.onTarget}
                     h={sim.stats.home.onTarget}
                     a={sim.stats.away.onTarget}
                   />
-                  <Bar label={messages.fouls} h={sim.stats.home.fouls} a={sim.stats.away.fouls} />
+                  <StatRow
+                    label={messages.fouls}
+                    h={sim.stats.home.fouls}
+                    a={sim.stats.away.fouls}
+                  />
                   <ul className="mt-3 space-y-1 text-sm text-muted-foreground">
                     {sim.scorers.map((s, i) => (
                       <li key={i}>
@@ -162,25 +170,34 @@ export function MatchReport({
                     {sim.scorers.length === 0 ? <li>{messages.noGoals}</li> : null}
                   </ul>
                 </div>
-              </Tabs.Content>
+              </TabsContent>
 
-              <Tabs.Content value="notas" className="mt-4">
+              <TabsContent value="notas" className="mt-4">
                 <ul className="divide-y divide-border/50">
                   {mine.map((r) => (
                     <li key={r.pid} className="flex items-center gap-3 py-2 text-sm">
-                      <span className="w-6 text-right font-display text-muted-foreground">
+                      <span className="w-6 text-end tabular-nums text-muted-foreground">
                         {r.number}
                       </span>
-                      <span className="flex-1 truncate">{r.name}</span>
-                      <span className="hidden w-40 gap-2 text-xs text-muted-foreground sm:flex">
-                        <span>{r.goals}G</span>
-                        <span>{r.assists}A</span>
-                        <span>{r.passes}P</span>
-                        <span>{r.tackles}D</span>
-                        {r.pos === "GK" ? <span>{r.saves}S</span> : null}
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate font-semibold">{r.name}</span>
+                        <span className="block text-xs text-muted-foreground">
+                          {(
+                            [
+                              [messages.goals, r.goals],
+                              [messages.assists, r.assists],
+                              [messages.passes, r.passes],
+                              [messages.tackles, r.tackles],
+                              [messages.saves, r.saves],
+                            ] as const
+                          )
+                            .filter(([, count]) => count > 0)
+                            .map(([name, count]) => `${name} ${count}`)
+                            .join(" · ")}
+                        </span>
                       </span>
                       <span
-                        className={`w-11 rounded-md px-1 py-0.5 text-center font-display tabular-nums ${
+                        className={`w-12 rounded-sm px-1 py-1 text-center font-semibold tabular-nums ${
                           r.rating >= 7.5
                             ? "bg-primary/20 text-primary"
                             : r.rating >= 6
@@ -193,43 +210,49 @@ export function MatchReport({
                     </li>
                   ))}
                 </ul>
-              </Tabs.Content>
+              </TabsContent>
 
-              <Tabs.Content value="chutes" className="mt-4">
+              <TabsContent value="chutes" className="mt-4">
                 <div>
-                  <div className="relative mx-auto aspect-[3/2] w-full overflow-hidden rounded-xl border border-border/60 bg-[linear-gradient(180deg,#14472c,#0d3521)]">
-                    <div className="absolute inset-x-3 inset-y-3 rounded border border-white/20" />
+                  <div className="relative mx-auto aspect-[3/2] w-full overflow-hidden rounded-xl border border-border/60 bg-pitch">
+                    <div className="absolute inset-x-3 inset-y-3 rounded-sm border border-white/20" />
                     <div className="absolute inset-y-0 left-1/2 w-px bg-white/20" />
                     {sim.shotMap.map((s, i) => (
                       <span
                         key={i}
                         title={`${s.minute}' ${s.name}`}
-                        className={`absolute h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full ${
-                          s.result === "goal"
-                            ? "bg-primary ring-2 ring-white"
-                            : s.result === "saved"
-                              ? "bg-amber-400"
-                              : "bg-white/40"
-                        }`}
+                        className={`absolute -translate-x-1/2 -translate-y-1/2 ${SHOT_MARK[s.result]}`}
                         style={{ left: `${50 + s.x * 0.9}%`, top: `${50 + s.z * 1.2}%` }}
                       />
                     ))}
                   </div>
-                  <p className="mt-2 text-xs text-muted-foreground">{messages.shotLegend}</p>
+                  <ul className="mt-2 flex flex-wrap gap-4 text-xs text-muted-foreground">
+                    {SHOT_KINDS.map((kind) => (
+                      <li key={kind} className="flex items-center gap-2">
+                        <i aria-hidden="true" className={SHOT_MARK[kind]} />
+                        {messages[`shot_${kind}`]}{" "}
+                        <span className="tabular-nums">
+                          {sim.shotMap.filter((s) => s.result === kind).length}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
                 </div>
-              </Tabs.Content>
+              </TabsContent>
 
-              <Tabs.Content value="sumula" className="mt-4">
-                <ul className="space-y-1 text-sm text-muted-foreground">
+              <TabsContent value="sumula" className="mt-4">
+                <ul className="space-y-2 text-sm text-muted-foreground">
                   {sim.events.map((e, i) => (
-                    <li key={i}>{e.text}</li>
+                    <li key={i}>
+                      <MatchMoment event={momentOf(sim, e)} className="flex items-start gap-2" />
+                    </li>
                   ))}
                 </ul>
-              </Tabs.Content>
-            </Tabs.Root>
+              </TabsContent>
+            </Tabs>
 
             {mode === "career" && (
-              <div className="mt-5">
+              <div className="mt-6">
                 <GuestCloudPrompt next="/club" compact />
               </div>
             )}
@@ -237,53 +260,18 @@ export function MatchReport({
             <NativeSponsoredCard context="postmatch" compact className="mt-3" />
           </div>
 
-          <div className="shrink-0 border-t border-border/60 bg-card px-5 py-3">
-            <Button
-              disabled={advancing}
-              onClick={onFinish}
-              className="w-full rounded-lg bg-primary px-4 py-2.5 font-display text-sm uppercase tracking-widest text-primary-foreground disabled:opacity-50 disabled:cursor-wait"
-            >
+          <div className="shrink-0 border-t border-border/60 bg-card px-6 py-3">
+            {error ? (
+              <p role="alert" className="mb-2 text-sm text-danger">
+                {error}
+              </p>
+            ) : null}
+            <Button loading={advancing ?? false} onClick={onFinish} className="w-full">
               {advancing ? messages.advancing : finishLabel}
             </Button>
           </div>
         </div>
       </DialogPrimitive.Content>
     </DialogPrimitive.Root>
-  );
-}
-
-function Bar({
-  label,
-  h,
-  a,
-  suffix = "",
-}: {
-  label: string;
-  h: number;
-  a: number;
-  suffix?: string;
-}) {
-  const total = Math.max(1, h + a);
-  return (
-    <div>
-      <div className="flex justify-between text-xs text-muted-foreground">
-        <span className="tabular-nums text-foreground">
-          {h}
-          {suffix}
-        </span>
-        <span>{label}</span>
-        <span className="tabular-nums text-foreground">
-          {a}
-          {suffix}
-        </span>
-      </div>
-      <div className="mt-1 flex h-2 overflow-hidden rounded-full bg-secondary">
-        <div className="bg-primary" style={{ width: `${(h / total) * 100}%` }} />
-        <div
-          className="ml-auto bg-muted-foreground/50"
-          style={{ width: `${(a / total) * 100}%` }}
-        />
-      </div>
-    </div>
   );
 }

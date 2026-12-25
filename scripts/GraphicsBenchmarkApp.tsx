@@ -7,6 +7,8 @@ import { benchmarkTeam, type GraphicsFixtureInit } from "./graphics-fixture";
 
 import { CAMERA_OPTIONS, type CameraMode } from "../src/game/camera-modes";
 
+import { cameraNames } from "../src/i18n/camera-messages";
+
 import { WorkerMatchView } from "../src/game/live-match";
 
 import { DEFAULT_VISUAL } from "../src/game/visual-settings";
@@ -160,7 +162,7 @@ export function Benchmark() {
       else delete bridge.render_game_to_text;
     };
   }, [controller, manual, mode, sample]);
-  const selectedCamera = CAMERA_OPTIONS.find((option) => option.id === mode)!;
+  const names = cameraNames("pt-BR");
   return (
     <main style={{ minWidth: 0, maxWidth: "100%" }}>
       {fast && <style>{`html,body{margin:0;overflow:hidden}#metrics{display:none}`}</style>}
@@ -185,11 +187,10 @@ export function Benchmark() {
         >
           {CAMERA_OPTIONS.map((option) => (
             <option key={option.id} value={option.id}>
-              {option.id === "tactical" ? `${option.label} fixa (baseline)` : option.label}
+              {option.id === "tactical" ? `${names.tactical} fixa (baseline)` : names[option.id]}
             </option>
           ))}
         </select>
-        <span title={selectedCamera.description}>{selectedCamera.description}</span>
         <button
           onClick={() => {
             setController(null);

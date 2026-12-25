@@ -27,8 +27,8 @@ export const FINISHED = readdirSync(path.join(ROOT, "scripts/design-scale-finish
     JSON.parse(readFileSync(path.join(ROOT, "scripts/design-scale-finished", name), "utf8")),
   );
 
-/** What the unfinished screens still hold. These numbers may only go down. */
-export const CEILING = { type: 76, radius: 59, space: 290, colour: 196 };
+/** What the files outside the lists still hold: nothing. The whole interface is on the scale. */
+export const CEILING = { type: 0, radius: 0, space: 0, colour: 0 };
 
 const TYPE_REM = new Set([0.75, 0.875, 1, 1.125, 1.25, 1.5, 1.875, 2.25]);
 const LENGTH = /^-?(\d*\.?\d+)(px|rem|em)$/;

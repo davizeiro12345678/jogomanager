@@ -1,13 +1,14 @@
 import { useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
+import { ArrowRight } from "lucide-react";
 
-import { HudCard } from "@/components/ui/hud";
 import { CLUBS } from "@/game/data/leagues";
 import { seasonRace } from "@/game/season-race";
 import type { CareerState } from "@/game/types";
 import { deskMessages } from "@/i18n/desk-messages";
 import { useT } from "@/i18n/provider";
 
+import { SectionCard } from "../screen-parts";
 import { useElementWidth } from "./desk-hooks";
 import "./team-desk.css";
 
@@ -63,9 +64,9 @@ export default function SeasonRaceCard({
 
   if (rounds < 2)
     return (
-      <HudCard title={text.race} tone="neutral" className="desk-race">
+      <SectionCard title={text.race} className="desk-race">
         <p className="desk-lead">{text.raceSoon(career.objective)}</p>
-      </HudCard>
+      </SectionCard>
     );
 
   const path = (positions: number[]) =>
@@ -91,18 +92,14 @@ export default function SeasonRaceCard({
   );
 
   return (
-    <HudCard
+    <SectionCard
       title={text.race}
-      tone="neutral"
-      interactive={false}
       className="desk-race"
       action={
         linked && (
-          <Link
-            to="/league"
-            className="inline-flex min-h-11 items-center whitespace-nowrap text-xs font-bold uppercase text-tone"
-          >
+          <Link to="/league" className="file-card-link">
             {text.table}
+            <ArrowRight size={16} aria-hidden="true" />
           </Link>
         )
       }
@@ -228,6 +225,6 @@ export default function SeasonRaceCard({
           </tbody>
         </table>
       </div>
-    </HudCard>
+    </SectionCard>
   );
 }

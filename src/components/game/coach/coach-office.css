@@ -146,10 +146,11 @@
   cursor: pointer;
   overflow-wrap: anywhere;
 }
-.coach-decision-option :is(strong, span) {
+.coach-decision-option > span,
+.coach-decision-option > span > :is(strong, span) {
   display: block;
 }
-.coach-decision-option span span,
+.coach-decision-option > span > span,
 .coach-decision-footer p {
   color: var(--muted-foreground);
   font-size: var(--text-sm);

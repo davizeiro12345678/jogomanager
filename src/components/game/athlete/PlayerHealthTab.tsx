@@ -1,3 +1,4 @@
+import { SavedText } from "@/components/game/SavedText";
 import { trainingOutlook } from "@/game/player-career/engine";
 import type { PlayerCareerState, TrainingIntensity } from "@/game/player-career/types";
 import { athletePanelMessages } from "@/i18n/athlete-panel-messages";
@@ -15,7 +16,7 @@ export function PlayerHealthTab({ state }: { state: PlayerCareerState }) {
         <h2>{text.recovery}</h2>
         {state.injury ? (
           <p>
-            <span lang="pt-BR">{state.injury.label}</span>.{" "}
+            <SavedText>{state.injury.label}</SavedText>.{" "}
             {fillMessage(text.weeksOut, { n: state.injury.weeksLeft })}
           </p>
         ) : (

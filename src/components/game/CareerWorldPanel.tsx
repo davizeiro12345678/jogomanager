@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 
 import { Cutscene } from "@/components/game/Cutscene";
 import { LedgerEntry } from "@/components/game/LedgerEntry";
+import { SavedText } from "@/components/game/SavedText";
 import { ScreenTabs, SectionCard } from "@/components/game/screen-parts";
 import { Button } from "@/components/ui/button";
 import { toneFor } from "@/components/ui/hud-tone";
@@ -88,8 +89,8 @@ export function CareerWorldPanel({
 
         <div>
           <p className="font-semibold">{words[climate]}</p>
-          <p className="file-note mb-3" lang="pt-BR">
-            {world.fans.lastReaction}
+          <p className="file-note mb-3">
+            <SavedText>{world.fans.lastReaction}</SavedText>
           </p>
           <div className="file-ledger">
             <LedgerEntry
@@ -221,10 +222,11 @@ export function CareerWorldPanel({
                         })}
                         {memory.weight >= 80 ? ` · ${words.strong}` : ""}
                       </small>
-                      {/* Memories are saved in Portuguese. */}
-                      <strong lang="pt-BR">{memory.title}</strong>
-                      <span className="block" lang="pt-BR">
-                        {memory.detail}
+                      <strong>
+                        <SavedText>{memory.title}</SavedText>
+                      </strong>
+                      <span className="block">
+                        <SavedText>{memory.detail}</SavedText>
                       </span>
                     </span>
                   </li>

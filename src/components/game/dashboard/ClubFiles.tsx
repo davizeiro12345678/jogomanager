@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { ArrowRight } from "lucide-react";
 
+import { SavedText } from "@/components/game/SavedText";
 import { SectionCard } from "@/components/game/screen-kit";
 import { HudBar } from "@/components/ui/hud";
 import { type Tone, toneClass, toneFor } from "@/components/ui/hud-tone";
@@ -141,11 +142,15 @@ function NewsFile({ career, words }: { career: CareerState; words: DashboardMess
         news.length ? undefined : { kind: "empty", title: words.noNews, hint: words.noNewsHint }
       }
     >
-      <ul className="file-news" lang="pt-BR">
+      <ul className="file-news">
         {news.map((item) => (
           <li key={item.id}>
-            <h3>{item.title}</h3>
-            <p>{item.body}</p>
+            <h3>
+              <SavedText>{item.title}</SavedText>
+            </h3>
+            <p>
+              <SavedText>{item.body}</SavedText>
+            </p>
           </li>
         ))}
       </ul>

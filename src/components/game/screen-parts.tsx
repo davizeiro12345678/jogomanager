@@ -130,24 +130,6 @@ export function SectionCard({
   );
 }
 
-/** Faixa de estatísticas: até 4 cartões lado a lado, empilhando no celular. */
-export function StatStrip({ stats }: { stats: { label: string; value: string; hint?: string }[] }) {
-  return (
-    <dl className="stat-strip grid grid-cols-2 gap-2 sm:grid-cols-4">
-      {stats.map((stat) => (
-        <div
-          key={stat.label}
-          className="stat-cell surface-card rounded-xl border border-border/70 px-4 py-3"
-        >
-          <dt className="text-xs text-muted-foreground">{stat.label}</dt>
-          <dd className="mt-1 font-mono text-xl font-bold tabular-nums">{stat.value}</dd>
-          {stat.hint ? <dd className="text-xs text-muted-foreground">{stat.hint}</dd> : null}
-        </div>
-      ))}
-    </dl>
-  );
-}
-
 /** Botão principal do jogo. Os estados vêm de Button; aqui só muda o tamanho. */
 export function PrimaryButton({ type = "button", className, ...props }: ButtonProps) {
   return <Button type={type} {...props} className={cn("career-primary-button px-6", className)} />;

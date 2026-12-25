@@ -17,21 +17,33 @@ import { CUTSCENES } from "@/content/cutscenes";
 import { safeClub } from "@/game/squad";
 import type { ManagerLook } from "@/game/types";
 import type { QualityLevel } from "@/game/device";
+import { featureMessageLanguage, fillMessage } from "@/i18n/feature-messages";
+import { useT } from "@/i18n/provider";
+import { sceneGalleryMessages } from "@/i18n/scene-gallery-messages";
 import { CutsceneStage as Cutscene } from "./CutsceneStage";
 import { preloadCinematicStage, useCinematicPreload } from "./cinematic-loading";
+import { useSceneScript } from "./scene-script";
 import "./studio.css";
 
 const look: ManagerLook = { skin: 2, hair: 2, hairColor: "#30231d", beard: 1, outfit: 1 };
 const examples = [
-  { art: "dressing", label: "Vestiário", hint: "Conversas de grupo", icon: Shirt },
-  { art: "press", label: "Coletiva", hint: "Sob os holofotes", icon: Mic2 },
-  { art: "arrival", label: "Chegada", hint: "A recepção da torcida", icon: BusFront },
-  { art: "board", label: "Diretoria", hint: "Decisões nos bastidores", icon: Building2 },
-  { art: "tunnel", label: "Túnel", hint: "Antes de entrar em campo", icon: DoorOpen },
-  { art: "trophy", label: "Taça", hint: "A noite da conquista", icon: Trophy },
-  { art: "training", label: "Treino", hint: "Trabalho com bola", icon: Activity },
-  { art: "gym", label: "Academia", hint: "Preparação e força", icon: Dumbbell },
-  { art: "medical", label: "Departamento médico", hint: "Cuidar de quem joga", icon: HeartPulse },
+  { art: "dressing", icon: Shirt },
+  { art: "press", icon: Mic2 },
+  { art: "arrival", icon: BusFront },
+  { art: "board", icon: Building2 },
+  { art: "tunnel", icon: DoorOpen },
+  { art: "trophy", icon: Trophy },
+  { art: "training", icon: Activity },
+  { art: "gym", icon: Dumbbell },
+  { art: "medical", icon: HeartPulse },
+] as const;
+/** Moments of the staging worth looking at, in seconds. */
+const MOMENTS = [
+  ["at0", 0],
+  ["at1", 1.972],
+  ["at8", 8],
+  ["at13", 13],
+  ["at17", 17],
 ] as const;
 const searchable = (text: string) =>
   text
@@ -41,10 +53,13 @@ const searchable = (text: string) =>
 
 export default function CinematicStudio({ clubId = "fla" }: { clubId?: string }) {
   useCinematicPreload();
+  const { lang } = useT();
+  const words = sceneGalleryMessages(lang);
+  const script = useSceneScript(lang);
   const [scene, setScene] = useState<string | null>(null);
   const [selected, setSelected] = useState("derby-eve-talk");
   const [query, setQuery] = useState("");
-  const [outcome, setOutcome] = useState("");
+  const [tried, setTried] = useState(false);
   const [quality, setQuality] = useState<QualityLevel | "auto">("auto");
   const [previewTime, setPreviewTime] = useState(0);
   const [autoPlay, setAutoPlay] = useState(true);
@@ -52,47 +67,52 @@ export default function CinematicStudio({ clubId = "fla" }: { clubId?: string })
   const [reduceMotion, setReduceMotion] = useState(false);
   const [startPaused, setStartPaused] = useState(false);
   const club = safeClub(clubId);
-  const scenes = useMemo(() => Object.values(CUTSCENES), []);
+  const scenes = useMemo(
+    () =>
+      Object.values(CUTSCENES).map((item) => ({
+        ...item,
+        title: script?.say(`#${item.id}`, item.title) ?? item.title,
+      })),
+    [script],
+  );
   const filtered = useMemo(
     () => scenes.filter((item) => searchable(item.title).includes(searchable(query))),
     [scenes, query],
   );
-  const selectedScene = CUTSCENES[selected];
+  const selectedScene = scenes.find((item) => item.id === selected);
   const open = (id: string) => {
-    setOutcome("");
+    setTried(false);
     setScene(id);
   };
   return (
-    <section className="studio-card" aria-label="Prévia das cenas cinematográficas">
+    <section
+      className="studio-card"
+      aria-label={words.gallery}
+      lang={featureMessageLanguage(lang)}
+      dir="ltr"
+    >
       <div className="cinema-intro">
         <div className="mr-auto">
           <p className="studio-kicker flex items-center gap-2">
             <Clapperboard size={16} />
-            Cinema da carreira
+            {words.kicker}
           </p>
-          <h2>
-            O futebol também acontece
-            <br />
-            fora das quatro linhas.
-          </h2>
-          <p className="studio-hint">
-            Explore os ambientes, os exercícios, os olhares e os diálogos em uma cena 3D. Suas
-            escolhas aqui ficam apenas na prévia.
-          </p>
+          <h2 className="max-w-[18em] text-balance">{words.title}</h2>
+          <p className="studio-hint">{words.intro}</p>
         </div>
-        <span className="studio-height">{scenes.length} cenas para explorar</span>
+        <span className="studio-height">{fillMessage(words.total, { n: scenes.length })}</span>
       </div>
       <div className="studio-toolbar cinema-toolbar">
-        <label className="min-w-0 flex-1 basis-48 text-xs text-slate-400">
+        <label className="min-w-0 flex-1 basis-48 text-xs text-muted-foreground">
           <span className="flex items-center gap-2">
             <Search size={14} />
-            Buscar cena
+            {words.search}
           </span>
           <input
             type="search"
             className="studio-input"
-            aria-label="Buscar cena"
-            placeholder="Clássico, contratação, título…"
+            aria-label={words.search}
+            placeholder={words.searchExample}
             value={query}
             onChange={(e) => {
               const value = e.target.value;
@@ -104,10 +124,10 @@ export default function CinematicStudio({ clubId = "fla" }: { clubId?: string })
             }}
           />
         </label>
-        <label className="min-w-0 flex-1 basis-60 text-xs text-slate-400">
-          Cena cinematográfica
+        <label className="min-w-0 flex-1 basis-60 text-xs text-muted-foreground">
+          {words.scene}
           <select
-            aria-label="Cena cinematográfica"
+            aria-label={words.scene}
             className="studio-select"
             value={selected}
             disabled={filtered.length === 0}
@@ -129,18 +149,24 @@ export default function CinematicStudio({ clubId = "fla" }: { clubId?: string })
           onClick={() => open(selected)}
         >
           <Play size={16} />
-          Ver cena
+          {words.watch}
         </button>
       </div>
       <p className="studio-hint px-4 pt-3" role="status">
         {filtered.length === 0
-          ? "Nenhuma cena encontrada. Experimente outra palavra."
+          ? words.none
           : query
-            ? filtered.length + " cenas encontradas"
-            : selectedScene?.title + " · " + selectedScene?.lines.length + " falas"}
+            ? filtered.length === 1
+              ? words.foundOne
+              : fillMessage(words.found, { n: filtered.length })
+            : selectedScene &&
+              fillMessage(words.lines, {
+                title: selectedScene.title,
+                n: selectedScene.lines.length,
+              })}
       </p>
-      <div className="cinema-library" aria-label="Ambientes do cinema">
-        {examples.map(({ art, label, hint, icon: Icon }) => (
+      <div className="cinema-library" role="group" aria-label={words.places}>
+        {examples.map(({ art, icon: Icon }) => (
           <button
             type="button"
             key={art}
@@ -160,13 +186,13 @@ export default function CinematicStudio({ clubId = "fla" }: { clubId?: string })
             }}
           >
             <Icon size={24} />
-            <strong>{label}</strong>
-            <span>{hint}</span>
+            <strong>{words[art]}</strong>
+            <span>{words[`${art}Hint`]}</span>
           </button>
         ))}
       </div>
       <details className="cinema-config">
-        <summary>Ajustes de exibição e encenação</summary>
+        <summary>{words.settings}</summary>
         <div className="studio-fields">
           <label className="flex items-center gap-2">
             <input
@@ -174,7 +200,7 @@ export default function CinematicStudio({ clubId = "fla" }: { clubId?: string })
               checked={autoPlay}
               onChange={(e) => setAutoPlay(e.target.checked)}
             />
-            Reprodução automática
+            {words.autoPlay}
           </label>
           <label className="flex items-center gap-2">
             <input
@@ -182,7 +208,7 @@ export default function CinematicStudio({ clubId = "fla" }: { clubId?: string })
               checked={narration}
               onChange={(e) => setNarration(e.target.checked)}
             />
-            Ouvir diálogos
+            {words.narration}
           </label>
           <label className="flex items-center gap-2">
             <input
@@ -190,35 +216,36 @@ export default function CinematicStudio({ clubId = "fla" }: { clubId?: string })
               checked={reduceMotion}
               onChange={(e) => setReduceMotion(e.target.checked)}
             />
-            Reduzir movimento
+            {words.reduceMotion}
           </label>
           <label>
-            Qualidade
+            {words.quality}
             <select
-              aria-label="Qualidade do cinema"
+              aria-label={words.qualityLabel}
               value={quality}
               onChange={(e) => setQuality(e.target.value as QualityLevel | "auto")}
               className="studio-select"
             >
-              <option value="auto">Qualidade automática</option>
-              <option value="alta">Mais detalhes</option>
-              <option value="media">Equilibrada</option>
-              <option value="baixa">Mais leve</option>
+              {(["auto", "alta", "media", "baixa"] as const).map((level) => (
+                <option key={level} value={level}>
+                  {words[level]}
+                </option>
+              ))}
             </select>
           </label>
           <label>
-            Momento da encenação
+            {words.moment}
             <select
-              aria-label="Momento da encenação"
+              aria-label={words.moment}
               value={previewTime}
               onChange={(e) => setPreviewTime(Number(e.target.value))}
               className="studio-select"
             >
-              <option value={0}>Início da encenação</option>
-              <option value={1.972}>Contato do chute · 1,97 s</option>
-              <option value={8}>Olhares e pés · 8 s</option>
-              <option value={13}>Posturas e braços · 13 s</option>
-              <option value={17}>Levantar do banco · 17 s</option>
+              {MOMENTS.map(([name, time]) => (
+                <option key={name} value={time}>
+                  {words[name]}
+                </option>
+              ))}
             </select>
           </label>
           <label className="flex items-center gap-2">
@@ -227,13 +254,13 @@ export default function CinematicStudio({ clubId = "fla" }: { clubId?: string })
               checked={startPaused}
               onChange={(e) => setStartPaused(e.target.checked)}
             />
-            Pausar ao abrir
+            {words.startPaused}
           </label>
         </div>
       </details>
-      {outcome && (
+      {tried && (
         <p role="status" className="studio-footer">
-          {outcome}
+          {words.tried}
         </p>
       )}
       {scene && (
@@ -244,14 +271,14 @@ export default function CinematicStudio({ clubId = "fla" }: { clubId?: string })
           accent={club.primary}
           accent2={club.secondary}
           club={club}
-          managerName="Treinador"
+          managerName={words.coach}
           renderQuality={quality}
           previewTime={previewTime}
           startPaused={startPaused}
           autoPlay={autoPlay}
           narrate={narration}
           reduceMotion={reduceMotion}
-          onEffect={() => setOutcome("Resposta experimentada. A prévia não altera sua carreira.")}
+          onEffect={() => setTried(true)}
           onDone={() => setScene(null)}
         />
       )}

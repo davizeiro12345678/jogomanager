@@ -476,15 +476,6 @@ html[data-contrast="high"] {
       inset 0 1px rgb(255 255 255 / 0.045),
       0 16px 32px -26px rgb(0 0 0 / 0.6);
   }
-  .stat-cell {
-    border-block-start: 2px solid color-mix(in oklab, var(--color-primary) 45%, var(--color-border));
-  }
-  .stat-cell dd:first-of-type {
-    font-family: var(--font-mono);
-    font-size: clamp(1.2rem, 1rem + 0.6vw, 1.7rem);
-    line-height: 1.4;
-    letter-spacing: -0.03em;
-  }
 }
 
 @utility tabular {
@@ -551,8 +542,7 @@ html[data-contrast="high"] {
 }
 
 @media (max-width: 47.99rem) {
-  .glass-panel,
-  .hud-card {
+  .glass-panel {
     backdrop-filter: blur(8px) saturate(120%);
   }
 }

@@ -38,6 +38,9 @@ import {
 } from "@/game/camera-interaction";
 import type { SimView } from "@/game/sim-contracts";
 import { FIELD_X, FIELD_Z } from "@/game/sim-rules";
+import { useT } from "@/i18n/context";
+import { fillMessage } from "@/i18n/feature-messages";
+import { matchPanelMessages } from "@/i18n/match-panel-messages";
 
 const W = MINIMAP_W;
 const H = MINIMAP_H;
@@ -205,6 +208,8 @@ function useLiveMinimapCanvas(view: SimView, on: boolean) {
 }
 
 export const LiveMinimap = memo(function LiveMinimap({ view }: { view: SimView }) {
+  const { lang } = useT();
+  const words = matchPanelMessages(lang);
   const [on, setOn] = useState(true);
   const interaction = useSyncExternalStore(
     subscribeCameraInteraction,
@@ -249,51 +254,53 @@ export const LiveMinimap = memo(function LiveMinimap({ view }: { view: SimView }
   const hasOffset = !isCameraInteractionUntouched(interaction, now);
 
   return on ? (
-    <div className="overflow-hidden rounded-xl border border-white/12 bg-black/70 shadow-2xl shadow-black/50 backdrop-blur-xl">
+    <div className="match-radar overflow-hidden rounded-xl border">
       <canvas
         ref={ref}
         width={W}
         height={H}
         onClick={handleCanvasClick}
         onDoubleClick={() => resetCameraInteraction()}
-        title="Clique num atleta para travar a câmera ou no campo para espiar"
-        aria-label="Radar interativo da partida: clique para focar atleta ou espiar zona"
+        title={words.radar}
+        aria-label={words.radar}
         role="img"
         className="block cursor-crosshair"
       />
       {hasOffset ? (
-        <div className="flex items-center justify-between gap-2 border-t border-white/10 bg-sky-500/15 px-2.5 py-1 text-[11px] text-sky-200">
+        <div className="flex items-center justify-between gap-2 border-t border-white/10 bg-info/15 px-3 py-1 text-xs text-info">
           <span className="truncate">
             {focusedPlayer
-              ? `Foco: #${focusedPlayer.number} ${focusedPlayer.name}`
+              ? fillMessage(words.following, {
+                  n: focusedPlayer.number,
+                  name: focusedPlayer.name,
+                })
               : hasPeek
-                ? "Espiando zona"
-                : "Câmera ajustada"}
+                ? words.peeking
+                : words.adjusted}
           </span>
           <button
             type="button"
             onClick={() => resetCameraInteraction()}
-            aria-label="Resetar câmera para o lance"
-            className="inline-flex shrink-0 items-center gap-1 rounded bg-white/10 px-1.5 py-0.5 text-[11px] text-white hover:bg-white/20"
+            className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-lg px-2 text-xs text-white hover:bg-white/10"
           >
-            <RotateCcw size={10} aria-hidden="true" /> Resetar
+            <RotateCcw size={12} aria-hidden="true" /> {words.reset}
           </button>
         </div>
       ) : null}
       <button
         type="button"
         onClick={() => setOn(false)}
-        className="block w-full bg-white/5 py-1 text-center text-[11px] uppercase tracking-widest text-white/55 hover:bg-white/10 hover:text-white/85"
+        className="block min-h-11 w-full text-center text-xs text-white/75 hover:bg-white/10 hover:text-white"
       >
-        Ocultar radar (M)
+        {words.hideRadar}
       </button>
     </div>
   ) : (
     <button
       type="button"
       onClick={() => setOn(true)}
-      aria-label="Mostrar radar da partida"
-      className="rounded-full border border-white/12 bg-black/70 p-2.5 text-white/70 shadow-xl backdrop-blur-xl hover:text-white"
+      aria-label={words.showRadar}
+      className="match-radar grid h-11 w-11 place-items-center rounded-full border text-white/80 hover:text-white"
     >
       <Radar size={18} aria-hidden="true" />
     </button>

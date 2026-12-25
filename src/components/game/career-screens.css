@@ -40,8 +40,7 @@
 .career-shell table tbody tr {
   transition: background-color var(--motion-press) var(--motion-ease);
 }
-.career-content .surface-card,
-.career-content .hud-card {
+.career-content .surface-card {
   box-shadow: 0 1px 0 color-mix(in oklab, var(--foreground) 5%, transparent);
 }
 
@@ -105,9 +104,6 @@
   margin-top: var(--space-3);
   line-height: 1.6;
 }
-.screen-heading + .stat-strip {
-  margin-top: var(--space-4);
-}
 .game-section {
   background: var(--card);
   box-shadow: 0 10px 32px rgb(0 0 0 / 0.08);
@@ -115,19 +111,6 @@
 .game-section > h2 {
   color: var(--foreground);
   line-height: 1.4;
-}
-.stat-cell {
-  position: relative;
-  padding-block: var(--space-4);
-}
-.stat-cell dt {
-  font-size: var(--text-xs);
-  letter-spacing: 0.065em;
-}
-.stat-cell dd:first-of-type {
-  margin-block: var(--space-1) var(--space-1);
-  font-size: var(--text-3xl);
-  line-height: 1.1;
 }
 .screen-empty {
   min-height: 14rem;
@@ -369,15 +352,5 @@ html[data-text-size="xlarge"] .career-content {
   }
   .career-shell .career-nav-item span {
     white-space: normal;
-  }
-}
-
-.stat-strip .stat-cell {
-  min-inline-size: 0;
-  overflow-wrap: anywhere;
-}
-@container career-content (max-width: 19rem) {
-  .stat-strip {
-    grid-template-columns: minmax(0, 1fr);
   }
 }

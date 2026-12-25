@@ -1,10 +1,14 @@
 import type { CutsceneChoice } from "@/content/cutscene-types";
+import { useT } from "@/i18n/context";
+import { cutsceneMessages } from "@/i18n/cutscene-messages";
 
 interface CutsceneDialogueProps {
   speaker?: string | undefined;
   fullText: string;
   visibleText: string;
   choices?: readonly CutsceneChoice[] | undefined;
+  /** The language of the line and of its answers. */
+  textLang?: string;
   selectedChoice: number | null;
   choiceLocked: boolean;
   onAdvance: () => void;
@@ -16,21 +20,22 @@ export function CutsceneDialogue({
   fullText,
   visibleText,
   choices,
+  textLang = "pt-BR",
   selectedChoice,
   choiceLocked,
   onAdvance,
   onChoose,
 }: CutsceneDialogueProps) {
+  const words = cutsceneMessages(useT().lang);
   return (
-    <section className="cutscene-dialogue" aria-label="Diálogo da cena">
+    <section className="cutscene-dialogue" aria-label={words.dialogue}>
       {speaker ? <p className="cutscene-speaker">{speaker}</p> : null}
       <button
         type="button"
         onClick={onAdvance}
-        aria-label={
-          visibleText.length < fullText.length ? "Mostrar fala completa" : "Continuar diálogo"
-        }
-        className="block w-full text-left text-base leading-relaxed text-white sm:text-lg"
+        aria-label={visibleText.length < fullText.length ? words.whole : words.advance}
+        lang={textLang}
+        className="block w-full text-start text-base leading-relaxed text-white sm:text-lg"
       >
         {visibleText}
         {visibleText.length < fullText.length && (
@@ -39,12 +44,12 @@ export function CutsceneDialogue({
           </span>
         )}
       </button>
-      <p className="sr-only" aria-live="polite">
+      <p lang={textLang} className="sr-only" aria-live="polite">
         {speaker ? `${speaker}: ` : ""}
         {fullText}
       </p>
       {choices && (
-        <div className="cutscene-choices" role="group" aria-label="Escolha sua resposta">
+        <div className="cutscene-choices" role="group" aria-label={words.answer}>
           {choices.map((choice, index) => (
             <button
               key={index}
@@ -52,11 +57,12 @@ export function CutsceneDialogue({
               onClick={() => onChoose(index)}
               disabled={choiceLocked}
               aria-pressed={selectedChoice === index}
+              lang={textLang}
               className="cutscene-choice"
             >
               <span className="block font-semibold">{choice.label}</span>
               {choice.hint ? (
-                <span className="mt-1 block text-xs text-white/60">{choice.hint}</span>
+                <span className="mt-1 block text-xs text-white/75">{choice.hint}</span>
               ) : null}
             </button>
           ))}

@@ -58,7 +58,7 @@
 .career-content :where(p) {
   text-wrap: pretty;
 }
-.career-content :is(.surface-card, .hud-card) {
+.career-content .surface-card {
   border-color: var(--career-line);
 }
 .career-content
@@ -208,7 +208,7 @@
   font-size: var(--text-xs);
   line-height: 1.5;
 }
-.career-content :where(label, table th, .hud-card > header) {
+.career-content :where(label, table th) {
   font-size: var(--career-label-size);
   line-height: 1.5;
 }

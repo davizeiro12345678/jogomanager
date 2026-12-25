@@ -1,21 +1,23 @@
+import { useT } from "@/i18n/context";
+import { cutsceneMessages } from "@/i18n/cutscene-messages";
+
 type CutsceneLoadFallbackProps = {
   onIllustrated: () => void;
   onRetry: () => void;
 };
 
 export function CutsceneLoadFallback({ onIllustrated, onRetry }: CutsceneLoadFallbackProps) {
+  const words = cutsceneMessages(useT().lang);
   return (
     <div className="cutscene-load-fallback" role="alert" aria-live="assertive">
-      <strong>A cena 3D não ficou disponível</strong>
-      <span>
-        O diálogo continua seguro na versão ilustrada. Você pode tentar o palco novamente.
-      </span>
+      <strong>{words.failed}</strong>
+      <span>{words.failedHint}</span>
       <div className="cutscene-load-fallback-actions">
         <button type="button" onClick={onIllustrated}>
-          Abrir cena ilustrada
+          {words.illustrated}
         </button>
         <button type="button" onClick={onRetry}>
-          Tentar novamente
+          {words.retry}
         </button>
       </div>
     </div>

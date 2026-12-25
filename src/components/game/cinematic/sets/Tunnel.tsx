@@ -4,7 +4,7 @@ import { cinematicSurface } from "../cinematic-surfaces";
 import { TunnelDust } from "./shared";
 import type { CinematicSetProps } from "./types";
 
-export function Tunnel({ primary, secondary, speaker }: CinematicSetProps) {
+export function Tunnel({ primary, secondary, rival, speaker }: CinematicSetProps) {
   const vista = useCinematicArtwork("stadium", primary, secondary, "tunnel");
   return (
     <group>
@@ -54,7 +54,8 @@ export function Tunnel({ primary, secondary, speaker }: CinematicSetProps) {
           z={1 - Math.floor(i / 2) * 1.7}
           role={i === 0 ? "captain" : undefined}
           pose="stand"
-          color={i % 2 ? primary : secondary}
+          // Our line follows our captain; the other one is the opponent's.
+          color={i % 2 ? (rival ?? secondary) : primary}
           seed={i * 11 + 4}
           acting={i === 0 && speaker === "captain"}
         />

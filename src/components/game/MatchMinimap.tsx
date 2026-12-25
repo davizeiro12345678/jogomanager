@@ -130,7 +130,7 @@ export function MatchPitchFallback({
   const copy = graphicsRecoveryMessages(lang);
   const pitch = useFallbackPitch(view, paused);
   return (
-    <div className="flex h-full w-full flex-col items-center justify-center gap-3 bg-[#0a1420] px-4 text-center text-white">
+    <div className="flex h-full w-full flex-col items-center justify-center gap-3 bg-background px-4 text-center text-white">
       <p role="status" className="text-sm text-white/85">
         {copy.followIn2D}
       </p>

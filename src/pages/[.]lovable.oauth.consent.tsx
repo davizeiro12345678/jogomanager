@@ -78,18 +78,18 @@ export function Consent() {
             {error}
           </p>
         )}
-        <div className="mt-5 flex gap-2">
+        <div className="mt-6 flex gap-2">
           <button
             disabled={busy}
             onClick={() => decide(true)}
-            className="flex-1 rounded-lg bg-primary px-4 py-2.5 font-display text-sm uppercase tracking-widest text-primary-foreground transition hover:brightness-110 disabled:opacity-60"
+            className="flex-1 rounded-lg bg-primary px-4 py-3 font-display text-sm uppercase tracking-widest text-primary-foreground transition hover:brightness-110 disabled:opacity-60"
           >
             Aprovar
           </button>
           <button
             disabled={busy}
             onClick={() => decide(false)}
-            className="flex-1 rounded-lg border border-border px-4 py-2.5 font-display text-sm uppercase tracking-widest text-foreground transition hover:bg-secondary disabled:opacity-60"
+            className="flex-1 rounded-lg border border-border px-4 py-3 font-display text-sm uppercase tracking-widest text-foreground transition hover:bg-secondary disabled:opacity-60"
           >
             Cancelar
           </button>

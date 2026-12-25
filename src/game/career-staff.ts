@@ -7,6 +7,9 @@ import { buildSquad } from "./squad";
 import type { CareerState, ScoutReport } from "./types";
 import { enrichPlayer } from "./career";
 
+/** What the next level costs, in millions. */
+export const staffUpgradeCost = (level: number) => Math.round((level + 1) * 1.2 * 10) / 10;
+
 /** Melhora um membro do staff (custo imediato em M€). */
 export function upgradeStaff(
   state: CareerState,
@@ -16,7 +19,7 @@ export function upgradeStaff(
   const staff = state.staff ?? defaultStaff();
   const level = staff[role];
   if (!Number.isSafeInteger(level) || level < 0 || level >= 5) return state;
-  const cost = Math.round((level + 1) * 1.2 * 10) / 10;
+  const cost = staffUpgradeCost(level);
   const finances = financialChange(state, 0, cost);
   if (!finances || finances.budget < 0) return state;
   return {

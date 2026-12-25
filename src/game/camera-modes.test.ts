@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 
+import { cameraNames } from "@/i18n/camera-messages";
+
 import {
   CAMERA_CYCLE,
   CAMERA_OPTIONS,
@@ -18,8 +20,16 @@ describe("camera mode catalog", () => {
 
     expect(new Set(ids).size).toBe(ids.length);
     expect(ids).toEqual(expect.arrayContaining(["director", "sideline", "skycam"]));
-    expect(cameraOption("director").label).toBe("Diretor");
-    expect(cameraOption("sideline").description).toContain("área técnica");
+    expect(cameraOption("director").category).toBe("transmissao");
+    expect(cameraOption("sideline").category).toBe("imersao");
+  });
+
+  it("gives every camera its own short name in every language", () => {
+    for (const lang of ["pt-BR", "en", "es"] as const) {
+      const names = CAMERA_OPTIONS.map(({ id }) => cameraNames(lang)[id]);
+      expect(new Set(names).size).toBe(CAMERA_OPTIONS.length);
+      expect(names.filter((name) => !name || name.length > 9)).toEqual([]);
+    }
   });
 
   it("cycles every available mode and returns to the opening broadcast camera", () => {

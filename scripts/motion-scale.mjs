@@ -38,7 +38,7 @@ export const FINISHED = readdirSync(path.join(ROOT, "scripts/motion-scale-finish
   );
 
 /** What the unfinished files still hold. These numbers may only go down. */
-export const CEILING = { time: 38, layout: 0 };
+export const CEILING = { time: 18, layout: 0 };
 
 /** A time that somebody would notice: the 0.01ms of a reduced-motion reset is not one. */
 const TIME = /(?<![\w.#]|\w-)(\d*\.?\d+)(ms|s)\b/g;

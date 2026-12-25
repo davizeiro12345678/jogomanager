@@ -1,22 +1,32 @@
+import { Pause, Play, Video } from "lucide-react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+
+import { useDialogLife } from "@/components/game/dialog-life";
+import { GameShell } from "@/components/game/GameShell";
+import { Stadium3D, type CameraMode, type Quality } from "@/components/game/LazyStadium";
+import { RangeField } from "@/components/game/RangeField";
 import {
   EmptyState,
   ErrorPanel,
   PrimaryLink,
-  ScreenHeader,
   SectionCard,
   SkeletonRows,
 } from "@/components/game/screen-kit";
-
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { careerScreenMessages } from "@/i18n/career-screen-messages";
-import { useT } from "@/i18n/provider";
-
-import { GameShell } from "@/components/game/GameShell";
-
-import { Stadium3D, type CameraMode, type Quality } from "@/components/game/LazyStadium";
-
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { Button } from "@/components/ui/button";
+import { Field } from "@/components/ui/field";
+import { NativeSelect } from "@/components/ui/native-select";
+import { useListMotion } from "@/components/ui/use-list-motion";
 import { detectQuality } from "@/game/device";
-
 import {
   canExportVideo,
   deleteReplay,
@@ -25,26 +35,29 @@ import {
   ReplaySim,
   type Replay,
 } from "@/game/replay";
-
 import { useCareer } from "@/hooks/useCareer";
+import { cameraNames } from "@/i18n/camera-messages";
+import { featureMessageLanguage, fillMessage } from "@/i18n/feature-messages";
+import { useT } from "@/i18n/provider";
+import { replayMessages } from "@/i18n/replay-messages";
+import "@/components/game/career-file.css";
 
-const CAMERAS: [CameraMode, string][] = [
-  ["broadcast", "Transmissão"],
-  ["goal", "Atrás do gol"],
-  ["tactical", "Tática"],
-  ["fan", "Torcida"],
-  ["rail", "Rente ao campo"],
-];
+const CAMERAS: CameraMode[] = ["broadcast", "goal", "tactical", "fan", "rail"];
+const SPEEDS = [1, 2, 4];
 
+/** The matches kept on this device: watch one again, or free its room. */
 export function ReplaysPage() {
   const { lang } = useT();
-  const copy = careerScreenMessages(lang);
-  const { career } = useCareer();
+  const words = replayMessages(lang);
+  const locale = featureMessageLanguage(lang);
+  const { career: ready, settling } = useCareer();
+  const career = ready ?? settling;
   const [list, setList] = useState<Replay[] | null>(null);
   const [current, setCurrent] = useState<Replay | null>(null);
-  const [loadError, setLoadError] = useState(false);
-  const [actionError, setActionError] = useState<string | null>(null);
+  const [leaving, setLeaving] = useState<Replay | null>(null);
+  const [failed, setFailed] = useState<"load" | "remove" | null>(null);
   const [refresh, setRefresh] = useState(0);
+  const rows = useListMotion<HTMLUListElement>();
   const lastOpened = useRef<string | null>(null);
   const watchButtons = useRef(new Map<string, HTMLButtonElement>());
   useLayoutEffect(() => {
@@ -58,114 +71,159 @@ export function ReplaysPage() {
 
   useEffect(() => {
     let active = true;
-    setLoadError(false);
+    setFailed(null);
     setList(null);
-    void listReplays()
-      .then((replays) => {
-        if (active) setList(replays);
-      })
-      .catch(() => {
-        if (active) setLoadError(true);
-      });
+    listReplays().then(
+      (replays) => active && setList(replays),
+      () => active && setFailed("load"),
+    );
     return () => {
       active = false;
     };
   }, [refresh]);
 
   const remove = useCallback(async (id: string) => {
-    setActionError(null);
+    setFailed(null);
     try {
       await deleteReplay(id);
-      setList(await listReplays());
-      setCurrent((c) => (c?.id === id ? null : c));
+      setList((kept) => kept?.filter((replay) => replay.id !== id) ?? null);
     } catch {
-      setActionError("Não foi possível apagar o replay neste aparelho.");
+      setFailed("remove");
     }
   }, []);
 
   const body = (
-    <div className="space-y-4">
-      <div>
-        <ScreenHeader title="Galeria de replays" />
-        <p className="text-sm text-muted-foreground">{copy.replayLimit}</p>
-      </div>
+    <div className="file-page" lang={locale} dir="ltr">
+      <header className="file-head">
+        <h1>{words.title}</h1>
+        <p>{words.intro}</p>
+      </header>
 
-      {actionError ? (
-        <p role="alert" className="text-sm text-destructive">
-          {actionError}
+      {failed === "remove" ? (
+        <p role="alert" className="mb-4 text-sm text-destructive">
+          {words.removeFailed}
         </p>
       ) : null}
 
       {current ? (
         <ReplayPlayer replay={current} onClose={() => setCurrent(null)} />
-      ) : loadError ? (
-        <ErrorPanel
-          hint="Não foi possível abrir os replays salvos neste aparelho."
-          onRetry={() => setRefresh((value) => value + 1)}
-        />
+      ) : failed === "load" ? (
+        <ErrorPanel hint={words.loadFailed} onRetry={() => setRefresh((value) => value + 1)} />
       ) : list === null ? (
-        <SkeletonRows />
+        <SkeletonRows label={words.loading} />
       ) : list.length === 0 ? (
         <EmptyState
-          title="Nenhum replay salvo"
-          hint="Termine uma partida da carreira para rever seus lances aqui."
+          title={words.none}
+          hint={words.noneHint}
           action={
             career ? (
-              <PrimaryLink to="/match">{copy.playCareerMatch}</PrimaryLink>
+              <PrimaryLink to="/match">{words.play}</PrimaryLink>
             ) : (
-              <PrimaryLink to="/new">{copy.createCareer}</PrimaryLink>
+              <PrimaryLink to="/new">{words.create}</PrimaryLink>
             )
           }
         />
       ) : (
-        <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {list.map((r) => (
-            <li key={r.id} className="rounded-2xl border border-border/60 surface-card p-4">
-              <p className="font-display text-lg uppercase tracking-wide">{r.title}</p>
-              <p className="text-xs text-muted-foreground">
-                {new Date(r.createdAt).toLocaleString()} · {Math.round(r.frames.length / 4)}s de
-                jogo
-              </p>
-              <div className="mt-3 flex gap-2">
-                <button
+        <SectionCard>
+          <ul ref={rows} className="file-rows">
+            {list.map((replay) => (
+              <li key={replay.id} className="flex-wrap">
+                <span className="min-w-40 flex-1">
+                  <strong>{replay.title}</strong>
+                  <small>
+                    {new Date(replay.createdAt).toLocaleString(locale, {
+                      dateStyle: "medium",
+                      timeStyle: "short",
+                    })}
+                  </small>
+                </span>
+                <Button
                   type="button"
                   ref={(node) => {
-                    if (node) watchButtons.current.set(r.id, node);
-                    else watchButtons.current.delete(r.id);
+                    if (node) watchButtons.current.set(replay.id, node);
+                    else watchButtons.current.delete(replay.id);
                   }}
+                  aria-label={fillMessage(words.watchThis, { title: replay.title })}
                   onClick={() => {
-                    lastOpened.current = r.id;
-                    setCurrent(r);
+                    lastOpened.current = replay.id;
+                    setCurrent(replay);
                   }}
-                  className="rounded-lg bg-primary px-3 py-1.5 font-display text-xs uppercase tracking-wider text-primary-foreground"
                 >
-                  Assistir
-                </button>
-                <button
+                  <Play aria-hidden="true" /> {words.watch}
+                </Button>
+                <Button
                   type="button"
-                  onClick={() => void remove(r.id)}
-                  className="rounded-lg border border-border/60 px-3 py-1.5 font-display text-xs uppercase tracking-wider text-muted-foreground"
+                  variant="ghost"
+                  aria-label={fillMessage(words.removeThis, { title: replay.title })}
+                  onClick={() => setLeaving(replay)}
                 >
-                  Apagar
-                </button>
-              </div>
-            </li>
-          ))}
-        </ul>
+                  {words.remove}
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </SectionCard>
       )}
+      {leaving ? (
+        <RemoveReplay
+          replay={leaving}
+          onConfirm={() => void remove(leaving.id)}
+          onClose={() => setLeaving(null)}
+        />
+      ) : null}
     </div>
   );
 
   return career ? (
     <GameShell career={career}>{body}</GameShell>
   ) : (
-    <main className="pitch-bg min-h-dvh px-4 py-14">
-      <div className="mx-auto max-w-5xl">{body}</div>
+    <main className="pitch-bg min-h-dvh px-4 py-12">
+      <div className="career-content mx-auto max-w-5xl">{body}</div>
     </main>
   );
 }
 
+/** A replay has no copy anywhere else, so it asks once. */
+function RemoveReplay({
+  replay,
+  onConfirm,
+  onClose,
+}: {
+  replay: Replay;
+  onConfirm: () => void;
+  onClose: () => void;
+}) {
+  const { lang } = useT();
+  const words = replayMessages(lang);
+  const life = useDialogLife(onClose);
+  return (
+    <AlertDialog open={life.open} onOpenChange={life.onOpenChange}>
+      <AlertDialogContent
+        lang={featureMessageLanguage(lang)}
+        dir="ltr"
+        onCloseAutoFocus={life.onCloseAutoFocus}
+      >
+        <AlertDialogHeader>
+          <AlertDialogTitle>
+            {fillMessage(words.askRemove, { title: replay.title })}
+          </AlertDialogTitle>
+          <AlertDialogDescription>{words.askRemoveText}</AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>{words.keep}</AlertDialogCancel>
+          <AlertDialogAction onClick={() => life.open && onConfirm()}>
+            {words.yesRemove}
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+}
+
 function ReplayPlayer({ replay, onClose }: { replay: Replay; onClose: () => void }) {
+  const { lang } = useT();
+  const words = replayMessages(lang);
+  const names = cameraNames(lang);
   const sim = useMemo(() => new ReplaySim(replay), [replay]);
   const [camera, setCamera] = useState<CameraMode>("broadcast");
   const [quality] = useState<Quality>(() => detectQuality() as Quality);
@@ -211,7 +269,7 @@ function ReplayPlayer({ replay, onClose }: { replay: Replay; onClose: () => void
     setExportError(null);
     const canvas = wrapRef.current?.querySelector("canvas");
     if (!canvas) {
-      setExportError("O campo ainda não está pronto para gravação de vídeo.");
+      setExportError(words.notReady);
       return;
     }
     try {
@@ -234,28 +292,28 @@ function ReplayPlayer({ replay, onClose }: { replay: Replay; onClose: () => void
     } catch {
       stopRef.current = null;
       setRecording(false);
-      setExportError("Não foi possível exportar o vídeo neste navegador.");
+      setExportError(words.recordFailed);
     }
-  }, [recording, replay.title]);
+  }, [recording, replay.title, words]);
 
-  const dur = sim.duration || 1;
+  const end = sim.duration || 1;
+  const minutes = (seconds: number) => Math.floor(seconds / 60);
 
   return (
-    <SectionCard className="rounded-2xl border border-border/60 surface-card p-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <h2 ref={titleRef} tabIndex={-1} className="font-display text-lg uppercase tracking-wide">
+    <SectionCard>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+        <h2 ref={titleRef} tabIndex={-1} className="screen-section-title">
           {replay.title}
         </h2>
-        <button
-          type="button"
-          onClick={onClose}
-          className="ml-auto rounded-lg border border-border/60 px-3 py-1.5 font-display text-xs uppercase tracking-wider text-muted-foreground"
-        >
-          Voltar
-        </button>
+        <Button type="button" variant="outline" onClick={onClose}>
+          {words.back}
+        </Button>
       </div>
 
-      <div ref={wrapRef} className="mt-3 h-[420px] overflow-hidden rounded-xl">
+      <div
+        ref={wrapRef}
+        className="aspect-square max-h-[70dvh] w-full overflow-hidden rounded-xl sm:aspect-video"
+      >
         <Stadium3D
           sim={sim}
           mode={camera}
@@ -266,14 +324,22 @@ function ReplayPlayer({ replay, onClose }: { replay: Replay; onClose: () => void
         />
       </div>
 
-      {exportError ? (
-        <p role="alert" className="mt-2 text-sm text-destructive">
-          {exportError}
-        </p>
-      ) : null}
+      <div className="mt-4">
+        <RangeField
+          label={words.timeline}
+          value={Math.round(t)}
+          text={fillMessage(words.position, { now: minutes(t), end: minutes(end) })}
+          min={0}
+          max={Math.round(end)}
+          onChange={(position) => {
+            sim.seek(position === Math.round(end) ? end : position);
+            setT(sim.time);
+          }}
+        />
+      </div>
 
-      <div className="mt-3 flex flex-wrap items-center gap-2">
-        <button
+      <div className="mt-2 flex flex-wrap items-center gap-2">
+        <Button
           type="button"
           onClick={() => {
             if (sim.finished) {
@@ -282,61 +348,46 @@ function ReplayPlayer({ replay, onClose }: { replay: Replay; onClose: () => void
             }
             setPlaying((p) => !p);
           }}
-          className="rounded-lg bg-primary px-3 py-1.5 font-display text-xs uppercase tracking-wider text-primary-foreground"
         >
-          {playing ? "Pausar" : "Reproduzir"}
-        </button>
-        {[1, 2, 4].map((s) => (
-          <button
-            key={s}
-            type="button"
-            onClick={() => setSpeed(s)}
-            className={`rounded-lg px-2.5 py-1.5 font-display text-xs uppercase tracking-wider ${
-              speed === s ? "bg-primary/15 text-primary" : "text-muted-foreground"
-            }`}
-          >
-            {s}x
-          </button>
-        ))}
-        <select
-          value={camera}
-          onChange={(e) => setCamera(e.target.value as CameraMode)}
-          className="rounded-lg border border-border/60 bg-background px-2 py-1.5 text-xs"
-          aria-label="Câmera"
-        >
-          {CAMERAS.map(([m, label]) => (
-            <option key={m} value={m}>
-              {label}
-            </option>
+          {playing ? <Pause aria-hidden="true" /> : <Play aria-hidden="true" />}
+          {playing ? words.pause : sim.finished ? words.again : words.resume}
+        </Button>
+        <div role="group" aria-label={words.speed} className="flex gap-1">
+          {SPEEDS.map((s) => (
+            <Button
+              key={s}
+              type="button"
+              variant={speed === s ? "secondary" : "ghost"}
+              aria-pressed={speed === s}
+              onClick={() => setSpeed(s)}
+            >
+              {s}×
+            </Button>
           ))}
-        </select>
+        </div>
+        <Field label={words.camera} hideLabel className="min-w-32">
+          <NativeSelect value={camera} onChange={(e) => setCamera(e.target.value as CameraMode)}>
+            {CAMERAS.map((mode) => (
+              <option key={mode} value={mode}>
+                {names[mode]}
+              </option>
+            ))}
+          </NativeSelect>
+        </Field>
         {canExportVideo() ? (
-          <button
-            type="button"
-            onClick={() => void exportVideo()}
-            className="rounded-lg border border-border/60 px-3 py-1.5 font-display text-xs uppercase tracking-wider"
-          >
-            {recording ? "Encerrar e baixar" : "Gravar vídeo"}
-          </button>
+          <Button type="button" variant="outline" onClick={() => void exportVideo()}>
+            <Video aria-hidden="true" /> {recording ? words.stopRecord : words.record}
+          </Button>
         ) : null}
-        <span className="ml-auto text-xs text-muted-foreground">
-          {Math.floor(t / 60)}' de {Math.floor(dur / 60)}'
-        </span>
       </div>
-
-      <input
-        type="range"
-        min={0}
-        max={Math.round(dur)}
-        value={Math.round(t)}
-        onChange={(e) => {
-          const position = Number(e.target.value);
-          sim.seek(position === Math.round(dur) ? dur : position);
-          setT(sim.time);
-        }}
-        aria-label="Linha do tempo"
-        className="mt-2 w-full"
-      />
+      <p role="status" className="file-note">
+        {recording ? words.recording : null}
+      </p>
+      {exportError ? (
+        <p role="alert" className="mt-2 text-sm text-destructive">
+          {exportError}
+        </p>
+      ) : null}
     </SectionCard>
   );
 }

@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
 
+import { SavedText } from "@/components/game/SavedText";
 import { buttonVariants } from "@/components/ui/button-variants";
 import { CLUBS } from "@/game/data/leagues";
 import { careerTotals } from "@/game/player-career/engine";
@@ -30,10 +31,10 @@ export function HistoryTab({ state }: { state: PlayerCareerState }) {
         <section className="athlete-block">
           <h2>{text.awards}</h2>
           {state.awards.length ? (
-            <ul className="athlete-news" lang="pt-BR">
+            <ul className="athlete-news">
               {state.awards.map((award, index) => (
                 <li key={index} data-tone="good">
-                  {award}
+                  <SavedText>{award}</SavedText>
                 </li>
               ))}
             </ul>

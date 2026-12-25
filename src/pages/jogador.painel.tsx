@@ -9,6 +9,7 @@ import { Bar } from "@/components/game/athlete/PlayerStats";
 import { WeekTab } from "@/components/game/athlete/PlayerWeekTab";
 import { TABS, type Tab } from "@/components/game/athlete/player-tabs";
 import { Crest } from "@/components/game/Crest";
+import { SavedText } from "@/components/game/SavedText";
 import { Alert, AlertContent } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { buttonVariants } from "@/components/ui/button-variants";
@@ -218,7 +219,7 @@ function Panel({
         <Alert variant="warning">
           <HeartPulse aria-hidden="true" />
           <AlertContent>
-            <span lang="pt-BR">{state.injury.label}</span>.{" "}
+            <SavedText>{state.injury.label}</SavedText>.{" "}
             {fillMessage(text.weeksOut, { n: state.injury.weeksLeft })}
           </AlertContent>
         </Alert>
@@ -252,13 +253,13 @@ function Panel({
             {tab === "contrato" && <ContractTab state={state} commit={commit} />}
             {tab === "noticias" &&
               (state.news.length ? (
-                <ul className="athlete-news" lang="pt-BR">
+                <ul className="athlete-news">
                   {state.news.map((item) => (
                     <li key={item.id} data-tone={item.tone}>
                       <span className="athlete-note">
                         {fillMessage(words.season, { season: item.season, week: item.week })}
                       </span>
-                      {item.title}
+                      <SavedText>{item.title}</SavedText>
                     </li>
                   ))}
                 </ul>

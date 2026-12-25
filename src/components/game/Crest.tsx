@@ -142,7 +142,7 @@ export function Crest({
         draggable={false}
         onError={() => setImgFailed(true)}
         alt={club.name}
-        className="shrink-0 rounded-md object-contain drop-shadow-[0_3px_8px_rgba(0,0,0,0.5)]"
+        className="shrink-0 rounded-sm object-contain drop-shadow-[0_3px_8px_rgba(0,0,0,0.5)]"
       />
     );
   }

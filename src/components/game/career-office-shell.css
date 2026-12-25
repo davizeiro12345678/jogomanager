@@ -98,9 +98,9 @@
   color: var(--foreground);
   font-size: var(--text-sm);
   transition:
-    background 140ms,
-    border-color 140ms,
-    color 140ms;
+    background var(--motion-press),
+    border-color var(--motion-press),
+    color var(--motion-press);
 }
 .career-nav-item > svg:first-child {
   opacity: 0.85;

@@ -12,52 +12,6 @@ import { Tone, toneClass } from "@/components/ui/hud-tone";
 import { Progress } from "@/components/ui/progress";
 import { cn } from "@/lib/utils";
 
-/** Cartão de vidro com borda que reage ao desempenho. */
-export function HudCard({
-  title,
-  tone = "neutral",
-  badge,
-  action,
-  className,
-  bodyClassName,
-  interactive = true,
-  children,
-}: {
-  title?: string;
-  tone?: Tone;
-  badge?: React.ReactNode;
-  action?: React.ReactNode;
-  className?: string;
-  bodyClassName?: string;
-  interactive?: boolean;
-  children: React.ReactNode;
-}) {
-  const titleId = title ? `title-${title.toLowerCase().replace(/\s+/g, "-")}` : undefined;
-  return (
-    <section
-      aria-labelledby={titleId}
-      className={cn("hud-card", toneClass[tone], interactive && "hud-card-interactive", className)}
-    >
-      {(title || badge || action) && (
-        <header className="mb-4 flex items-center justify-between gap-3">
-          {title ? (
-            <h2 id={titleId} className="hud-label">
-              {title}
-            </h2>
-          ) : (
-            <span />
-          )}
-          <div className="flex items-center gap-2">
-            {badge}
-            {action}
-          </div>
-        </header>
-      )}
-      <div className={bodyClassName}>{children}</div>
-    </section>
-  );
-}
-
 /** Etiqueta pequena no tom do cartão. */
 export function HudChip({
   children,
