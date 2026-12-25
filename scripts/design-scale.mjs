@@ -28,7 +28,7 @@ export const FINISHED = readdirSync(path.join(ROOT, "scripts/design-scale-finish
   );
 
 /** What the unfinished screens still hold. These numbers may only go down. */
-export const CEILING = { type: 76, radius: 59, space: 291, colour: 196 };
+export const CEILING = { type: 76, radius: 59, space: 290, colour: 196 };
 
 const TYPE_REM = new Set([0.75, 0.875, 1, 1.125, 1.25, 1.5, 1.875, 2.25]);
 const LENGTH = /^-?(\d*\.?\d+)(px|rem|em)$/;
