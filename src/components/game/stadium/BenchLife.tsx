@@ -260,7 +260,7 @@ function Coach({
   );
 }
 
-/** Três reservas trotando em volta de cones atrás do gol. */
+/** Três reservas trotando em volta de cones, entre as placas e o muro atrás do gol. */
 function Warmup({ color, side }: { color: string; side: 1 | -1 }) {
   const refs = useRef<(THREE.Group | null)[]>([]);
   useFrame(({ clock }) => {
@@ -269,9 +269,9 @@ function Warmup({ color, side }: { color: string; side: 1 | -1 }) {
       const g = refs.current[k];
       if (!g) continue;
       const a = t + (k * Math.PI * 2) / 3;
-      g.position.x = side * (FIELD_X + 7.5) + Math.cos(a) * 5.5;
-      g.position.z = Math.sin(a) * 4.2;
-      g.rotation.y = Math.atan2(-Math.sin(a) * 5.5, Math.cos(a) * 4.2) + (side > 0 ? 0 : Math.PI);
+      g.position.x = side * (FIELD_X + 7.15) + Math.cos(a) * 1.3;
+      g.position.z = Math.sin(a) * 6;
+      g.rotation.y = Math.atan2(-Math.sin(a) * 1.3, Math.cos(a) * 6);
       g.position.y = Math.abs(Math.sin(clock.elapsedTime * 8 + k)) * 0.08;
     }
   }, -20);
@@ -310,7 +310,7 @@ function Warmup({ color, side }: { color: string; side: 1 | -1 }) {
       ))}
       {/* cones */}
       {[0, 1, 2, 3].map((k) => (
-        <mesh key={k} position={[side * (FIELD_X + 7.5) - 4 + k * 2.7, 0.15, 5.4]}>
+        <mesh key={k} position={[side * (FIELD_X + 7.15), 0.15, k * 2.8 - 4.2]}>
           <coneGeometry args={[0.16, 0.3, 8]} />
           <meshStandardMaterial color="#ff7a1a" roughness={0.7} />
         </mesh>

@@ -44,7 +44,7 @@ describe("static scene observation budgets", () => {
     );
     expect(dry).toContain('data-batch-immutable="true"');
     expect(wet).toContain('data-batch-immutable="true"');
-    expect(dry).toContain('data-batch-signature="floodlights:noite:alta:0:7"');
-    expect(wet).toContain('data-batch-signature="floodlights:noite:alta:16:7"');
+    expect(dry).toContain('data-batch-signature="floodlights:noite:alta:0:7:total"');
+    expect(wet).toContain('data-batch-signature="floodlights:noite:alta:16:7:total"');
   });
 });

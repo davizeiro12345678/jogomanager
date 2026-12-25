@@ -392,8 +392,6 @@ export function StadiumProps({
   quality: PropsQuality;
   /** The stands are the modelled bowl, not the boxed terraces. */
   modelled?: boolean;
-  /** Unused since the stand draws its own roof; the scene still passes it. */
-  roof?: import("@/game/customStyle").RoofKind;
   homeColor: string;
   awayColor: string;
   sim: SimView;

@@ -14,8 +14,8 @@ import {
 export const GOAL_FX_POOL_CAPACITY = 320;
 
 /**
- * Festa do gol: papel picado colorido caindo sobre o gramado e fumaça de
- * sinalizador subindo atrás do gol, tudo instanciado e disparado pelo pulso.
+ * Festa do gol: papel picado colorido caindo sobre o gramado, instanciado e
+ * disparado pelo pulso. A fumaça sai da própria torcida, em `CrowdReaction`.
  */
 export function GoalFx({
   goalPulse,
@@ -33,7 +33,6 @@ export function GoalFx({
     GOAL_FX_POOL_CAPACITY,
   );
   const ref = useRef<THREE.InstancedMesh>(null);
-  const smoke = useRef<THREE.InstancedMesh>(null);
   const parts = useMemo(
     () =>
       Array.from({ length: GOAL_FX_POOL_CAPACITY }, (_, index) => {
@@ -54,6 +53,7 @@ export function GoalFx({
   );
   const armed = useRef(false);
   const goalBeat = useRef(0);
+  const falling = useRef(false);
   const dummy = useMemo(() => new THREE.Object3D(), []);
   const col = useMemo(() => new THREE.Color(), []);
 
@@ -70,10 +70,8 @@ export function GoalFx({
 
   useEffect(() => {
     const confetti = ref.current;
-    const plumes = smoke.current;
     return () => {
       confetti?.dispose();
-      plumes?.dispose();
     };
   }, []);
 
@@ -82,10 +80,9 @@ export function GoalFx({
     const mesh = ref.current;
     if (!mesh) return;
     mesh.count = count;
-    const active = count > 0 && goalPulse.current > 0.01;
+    // Paper already in the air lands even when the pulse is over.
+    const active = count > 0 && (goalPulse.current > 0.01 || falling.current);
     mesh.visible = active;
-    const sm = smoke.current;
-    if (sm && (!active || goalPulse.current <= 0.05)) sm.visible = false;
     if (!active && !armed.current) return;
 
     if (goalPulse.current > 0.9 && !armed.current) {
@@ -103,9 +100,11 @@ export function GoalFx({
     }
     if (goalPulse.current < 0.2) armed.current = false;
 
+    falling.current = false;
     for (let i = 0; i < count; i++) {
       const p = parts[i]!;
       if (p.y > 0.05) {
+        falling.current = true;
         p.vy -= dt * 2.2;
         p.x += (p.vx + Math.sin(clock.elapsedTime * 2 + i) * 0.4) * dt;
         p.z += (p.vz + Math.cos(clock.elapsedTime * 1.7 + i) * 0.4) * dt;
@@ -119,23 +118,6 @@ export function GoalFx({
       mesh.setMatrixAt(i, dummy.matrix);
     }
     mesh.instanceMatrix.needsUpdate = true;
-
-    if (sm) {
-      const glow = goalPulse.current;
-      sm.visible = glow > 0.05;
-      if (!sm.visible) return;
-      for (let i = 0; i < 12; i++) {
-        const side = i < 6 ? -1 : 1;
-        const t = (clock.elapsedTime * 0.35 + i * 0.17) % 1;
-        dummy.position.set(side * (FIELD_X + 6), 1 + t * 12, (i % 6) * 6 - 15);
-        dummy.rotation.set(0, 0, t * 1.5);
-        dummy.scale.setScalar((2 + t * 9) * glow);
-        dummy.updateMatrix();
-        sm.setMatrixAt(i, dummy.matrix);
-      }
-      sm.instanceMatrix.needsUpdate = true;
-      (sm.material as THREE.MeshBasicMaterial).opacity = 0.16 * glow;
-    }
   });
 
   return (
@@ -148,21 +130,6 @@ export function GoalFx({
       >
         <planeGeometry args={[0.28, 0.16]} />
         <meshBasicMaterial side={THREE.DoubleSide} toneMapped={false} />
-      </instancedMesh>
-      <instancedMesh
-        ref={smoke}
-        visible={false}
-        frustumCulled={false}
-        args={[undefined, undefined, 12]}
-      >
-        <planeGeometry args={[1, 1]} />
-        <meshBasicMaterial
-          color="#ff6a3d"
-          transparent
-          opacity={0}
-          depthWrite={false}
-          blending={THREE.AdditiveBlending}
-        />
       </instancedMesh>
     </group>
   );
