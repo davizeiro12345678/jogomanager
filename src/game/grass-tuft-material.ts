@@ -41,7 +41,7 @@ export function createSwardMaterial(pitch: PitchUniforms, snow = false) {
     envMapIntensity: turfOptics(wet).environment,
     side: THREE.DoubleSide,
   });
-  material.customProgramCacheKey = () => `match-sward-v9:${snow}`;
+  material.customProgramCacheKey = () => `match-sward-v11:${snow}`;
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, pitch, uniforms);
     shader.vertexShader = shader.vertexShader
@@ -65,7 +65,21 @@ export function createSwardMaterial(pitch: PitchUniforms, snow = false) {
           snow ? " * (1.0 - 0.6 * buried)" : "",
         ),
       )
-      .replace("#include <begin_vertex>", "vec3 transformed = leafPosition;");
+      .replace("#include <begin_vertex>", "vec3 transformed = leafPosition;")
+      .replace(
+        "#include <project_vertex>",
+        `#include <project_vertex>
+        // Ambient occlusion reads depth: there every leaf is a tiny wall, and it
+        // blackened them one by one. Beyond arm's length a leaf reports the
+        // ground behind it; close to the lens it still hides the boot it hides.
+        // It stays under the players' shadows, which lie 14 mm up, and keeps a
+        // trace of its height, or leaves behind each other would flicker.
+        float sink = (cameraPosition.y - 0.008) / max(cameraPosition.y - leafPosition.y, 0.01);
+        vec4 behind = projectionMatrix * viewMatrix
+          * vec4(cameraPosition + (leafPosition - cameraPosition) * sink, 1.0);
+        gl_Position.z = mix(gl_Position.z, behind.z / behind.w * gl_Position.w,
+          0.97 * smoothstep(3.5, 7.0, eyeDist));`,
+      );
     shader.fragmentShader = shader.fragmentShader
       .replace(
         "#include <common>",
