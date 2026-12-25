@@ -43,8 +43,29 @@ describe("the career's everyday pages do not wait for the 3D engine", () => {
   // Only what a page needs before it can be read: files it asks for later, such
   // as the player sheet, are not followed. The bundle comparison does not measure
   // these routes, and one stray import here would hold them back by 100 KB.
-  it.each(["pages/dashboard.tsx", "pages/squad.tsx"])("%s", (page) => {
-    expect(chainTo(page, /^(?:three|@react-three\/)/)).toBeNull();
+  it.each([
+    "dashboard",
+    "squad",
+    "tactics",
+    "training",
+    "pre-jogo",
+    "carreira",
+    "league",
+    "cup",
+    "stats",
+    "history",
+    "news",
+    "coletiva",
+    "temporada-automatica",
+    "transfers",
+    "scouting",
+    "finances",
+    "club",
+    "loja",
+    "compras",
+    "produtos",
+  ])("%s", (name) => {
+    expect(chainTo(`pages/${name}.tsx`, /^(?:three|@react-three\/)/)).toBeNull();
   });
 
   it("finds a chain where there is one", () => {

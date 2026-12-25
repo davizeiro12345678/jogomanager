@@ -1,7 +1,6 @@
 /* Office chrome: a steady reading surface, with a single club accent. */
 .career-header {
   background: var(--background);
-  box-shadow: 0 5px 24px #00000024;
 }
 .career-header-inner {
   min-height: 80px;
@@ -202,7 +201,7 @@
 .career-preferences {
   padding: var(--space-4);
   border-radius: var(--radius-xl);
-  box-shadow: 0 20px 64px #0007;
+  box-shadow: 0 20px 64px rgb(0 0 0 / 47%);
 }
 .career-density {
   display: grid;
@@ -214,7 +213,7 @@
   background: var(--background);
 }
 .career-density button {
-  min-height: 40px;
+  min-height: 44px;
   padding: var(--space-2);
   border-radius: var(--radius-sm);
   font-size: var(--text-sm);
@@ -230,11 +229,4 @@
 .career-preferences :where(button, a):focus-visible {
   outline: 2px solid var(--primary);
   outline-offset: 4px;
-}
-
-/* A live match somewhere on the page. */
-.trainer-live-dot {
-  width: 6px;
-  height: 6px;
-  box-shadow: 0 0 0 3px color-mix(in oklab, var(--primary) 13%, transparent);
 }

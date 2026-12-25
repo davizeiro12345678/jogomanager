@@ -1,484 +1,227 @@
-/* Page-local office composition; the match HUD stays unchanged. */
-.coach-office {
-  min-width: 0;
-}
+/* The coach's office: bands ruled by one line, one decision card at the top.
+   Rows, choices and facts come from career-file.css. */
 .coach-office-header {
   display: flex;
-  align-items: center;
   flex-wrap: wrap;
-  gap: 1rem;
+  align-items: center;
+  gap: var(--space-4);
 }
 .coach-office-header > .screen-heading {
   flex: 1;
-  border: 0;
   margin: 0;
   padding: 0;
+  border: 0;
 }
 .coach-office-header > :first-child {
   flex-shrink: 0;
 }
-.coach-office-nav {
-  display: flex;
-  gap: 1.5rem;
-  overflow-x: auto;
-  border-bottom: 1px solid var(--border);
-  margin-top: 1.5rem;
-}
-.coach-office-nav a {
-  flex-shrink: 0;
-  display: inline-flex;
-  align-items: center;
-  min-height: 48px;
-  white-space: nowrap;
-  color: var(--muted-foreground);
-}
-.coach-office-nav a:hover {
-  color: var(--primary);
-}
-.coach-office-band {
-  padding-block: 1.75rem;
-  border-bottom: 1px solid var(--border);
-  scroll-margin-top: calc(var(--career-header-height) + 1.5rem);
-}
-.coach-office h2 {
-  font-size: 1.25rem;
-  font-weight: 650;
-  margin-bottom: 0.5rem;
-  letter-spacing: 0;
-}
 .coach-office :is(h1, h2, h3, button) {
   letter-spacing: 0;
 }
-.coach-action-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0.75rem;
-  margin-block: 1.25rem;
+.coach-office h2 {
+  font-size: var(--text-xl);
 }
-.coach-action-grid .coach-action {
+.coach-office-nav {
   display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  justify-content: start;
-  height: auto;
-  min-height: 150px;
-  white-space: normal;
-  text-align: start;
-  padding: 1rem;
-  border-radius: 8px;
-  gap: 0.5rem;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-block-start: var(--space-6);
 }
-.coach-action > span {
-  font-weight: 400;
-  line-height: 1.5;
+.coach-office-nav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  color: var(--muted-foreground);
+  font-size: var(--text-sm);
 }
-.coach-action .coach-action-title {
-  display: flex;
-  align-items: start;
-  justify-content: space-between;
-  gap: 0.5rem;
-  font-weight: 650;
-}
-.coach-action[aria-pressed="true"] {
-  border-color: var(--primary);
+.coach-office-nav a:hover {
   background: var(--career-accent-soft);
-  box-shadow: inset 3px 0 var(--primary);
+  color: var(--foreground);
 }
-.coach-week-confirm {
+.coach-office-band {
+  padding-block: var(--space-8);
+  border-block-end: 1px solid var(--border);
+  scroll-margin-block-start: calc(var(--career-header-height) + var(--space-6));
+}
+.coach-section-heading {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 1.5rem;
-  padding-block: 1rem;
+  gap: var(--space-2) var(--space-4);
+  margin-block-end: var(--space-2);
 }
-.coach-week-confirm > div {
-  min-width: 0;
-  flex: 1;
+
+/* The week */
+.coach-week-confirm {
+  display: grid;
+  gap: var(--space-4);
+  margin-block-start: var(--space-6);
 }
 .coach-week-confirm > button {
-  white-space: normal;
   height: auto;
-  min-height: 48px;
-  max-width: 100%;
+  white-space: normal;
 }
 .coach-effect-list {
   display: flex;
   flex-wrap: wrap;
-  gap: 1rem;
-  margin-top: 0.75rem;
+  gap: var(--space-2) var(--space-6);
+  margin-block-start: var(--space-3);
 }
 .coach-effect-list > div {
   display: flex;
-  gap: 0.5rem;
+  gap: var(--space-2);
 }
 .coach-effect-list dt {
   color: var(--muted-foreground);
+  font-size: var(--text-sm);
 }
 .coach-effect-list dd {
-  font-weight: 650;
+  font-family: var(--font-mono);
+  font-weight: 700;
 }
-.coach-section-heading {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 0.75rem;
-}
-.coach-section-heading a {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  min-height: 44px;
-  color: var(--primary);
-}
+
+/* The club */
 .coach-meters {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 1.5rem;
-  margin-block: 1rem;
+  gap: var(--space-4) var(--space-6);
+  margin-block: var(--space-4) var(--space-6);
 }
-.coach-meter-label {
-  display: flex;
-  justify-content: space-between;
-  gap: 1rem;
-  font-size: 0.875rem;
-}
-.coach-meter-label small {
-  font-weight: 400;
-  color: var(--muted-foreground);
-}
-.coach-meter meter {
-  display: block;
-  width: 100%;
-  height: 1rem;
-  margin-top: 0.5rem;
-}
-.coach-meter meter::-webkit-meter-bar {
-  background: var(--border);
-  border: 0;
-  border-radius: 4px;
-}
-.coach-meter meter::-webkit-meter-optimum-value {
-  background: currentColor;
-  border-radius: 4px;
-}
-.coach-meter meter::-moz-meter-bar {
-  background: currentColor;
-  border-radius: 4px;
-}
-.coach-club-facts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2rem;
-  margin-top: 1.5rem;
-}
-.coach-club-facts dt {
-  color: var(--muted-foreground);
-}
-.coach-club-facts dd {
-  font-weight: 650;
-}
-.coach-results-filters {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  margin-top: 1rem;
-}
-.coach-results-filters button {
-  min-height: 40px;
-  padding: 0.4rem 0.9rem;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  background: var(--card);
-  color: var(--muted-foreground);
-  font-size: 0.875rem;
-}
-.coach-results-filters button[aria-pressed="true"] {
-  border-color: var(--primary);
-  background: color-mix(in oklab, var(--primary) 12%, var(--card));
-  color: var(--foreground);
-}
-.coach-results-filters button:focus-visible {
-  outline: 2px solid var(--career-focus, var(--ring));
-  outline-offset: 2px;
-}
+
+/* Results */
 .coach-results-summary {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem 1.5rem;
-  margin-top: 1rem;
-  padding: 0.75rem 1rem;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: color-mix(in oklab, var(--muted) 30%, var(--card));
-}
-.coach-results-summary dl {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 1.25rem;
+  gap: var(--space-3) var(--space-8);
+  margin-block: var(--space-4);
 }
 .coach-results-summary dt {
-  font-size: 0.75rem;
   color: var(--muted-foreground);
+  font-size: var(--text-sm);
 }
 .coach-results-summary dd {
-  font-weight: 650;
-}
-.coach-results-form {
-  display: flex;
-  gap: 0.375rem;
-}
-.coach-results-form li {
-  display: grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  font-size: 0.75rem;
+  font-family: var(--font-mono);
   font-weight: 700;
-  background: var(--muted);
-  color: var(--foreground);
 }
-.coach-results-form li[data-result="V"] {
-  background: color-mix(in oklab, var(--career-success) 25%, var(--card));
-  color: var(--career-success);
-}
-.coach-results-form li[data-result="D"] {
-  background: color-mix(in oklab, var(--career-danger) 22%, var(--card));
-  color: var(--career-danger);
-}
-.coach-result-score[data-result="V"] {
-  color: var(--career-success);
-}
-.coach-result-score[data-result="D"] {
-  color: var(--career-danger);
-}
-.coach-results-list {
-  margin-top: 1rem;
-}
-.coach-results-list li {
-  display: flex;
-  gap: 1rem;
-  align-items: center;
-  padding-block: 1rem;
-  border-bottom: 1px solid var(--border);
-}
-.coach-results-list li > div {
-  min-width: 0;
-  flex: 1;
-}
-.coach-results-list li > :first-child {
-  flex-shrink: 0;
-}
-.coach-result-score {
-  font-size: 1.5rem;
-  font-weight: 650;
-  text-align: end;
-  flex-shrink: 0;
-}
-.coach-result-score small {
-  display: block;
-  font-size: 0.875rem;
-  font-weight: 400;
-  color: var(--muted-foreground);
-}
-.coach-empty {
-  padding-block: 2rem;
-  color: var(--muted-foreground);
-}
-@container career-content (max-width: 52rem) {
-  .coach-action-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .coach-meters {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .coach-week-confirm {
-    flex-direction: column;
-    align-items: stretch;
-  }
-}
-@container career-content (max-width: 30rem) {
-  .coach-action-grid,
-  .coach-meters {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .coach-action-grid .coach-action {
-    min-height: 120px;
-  }
-  .coach-office-header > .screen-heading {
-    flex-basis: calc(100% - 80px);
-  }
-  .coach-office-header > button {
-    margin-inline-start: auto;
-  }
-  .coach-results-list li {
-    gap: 0.75rem;
-  }
-}
-@media (forced-colors: active) {
-  .coach-action[aria-pressed="true"] {
-    outline: 2px solid Highlight;
-  }
-}
-
+/* The decision */
 .coach-decisions {
-  margin-block-start: 1rem;
-  padding: clamp(1rem, 3vw, 1.75rem);
+  margin-block-start: var(--space-4);
+  padding: var(--space-4);
   border: 1px solid var(--border);
   border-inline-start: 4px solid var(--primary);
-  border-radius: 0.9rem;
+  border-radius: var(--radius-xl);
   background: var(--card);
 }
-
-.coach-decisions h2,
-.coach-decision-receipt {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.6rem;
-}
-
 .coach-decisions h3 {
-  margin-block: 0.4rem;
-  font-size: clamp(1.1rem, 2.4vw, 1.4rem);
-  font-weight: 650;
+  margin-block: var(--space-1) var(--space-2);
+  font-size: var(--text-lg);
 }
-
 .coach-decision-kicker {
   color: var(--muted-foreground);
-  font-size: 0.85rem;
+  font-size: var(--text-sm);
   font-weight: 600;
 }
-
 .coach-decision-options {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
-  gap: 0.75rem;
+  gap: var(--space-2);
   min-inline-size: 0;
-  margin-block: 1rem;
+  margin-block: var(--space-4);
 }
-
 .coach-decision-options legend {
-  padding-block-end: 0.6rem;
+  padding-block-end: var(--space-2);
   font-weight: 600;
 }
-
 .coach-decision-option {
   display: flex;
   align-items: flex-start;
-  gap: 0.65rem;
-  min-block-size: 3rem;
-  padding: 0.85rem;
+  gap: var(--space-3);
+  min-block-size: 48px;
+  padding: var(--space-3);
   border: 1px solid var(--border);
-  border-radius: 0.65rem;
+  border-radius: var(--radius-lg);
   cursor: pointer;
   overflow-wrap: anywhere;
 }
-
 .coach-decision-option :is(strong, span) {
   display: block;
 }
-
 .coach-decision-option span span,
 .coach-decision-footer p {
   color: var(--muted-foreground);
-  font-size: 0.875rem;
+  font-size: var(--text-sm);
 }
-
 .coach-decision-option input {
-  margin-block-start: 0.2rem;
+  margin-block-start: var(--space-1);
   accent-color: var(--primary);
 }
-
+.coach-decision-option:hover {
+  background: var(--secondary);
+}
 .coach-decision-option:has(:checked) {
   border-color: var(--primary);
   background: var(--career-accent-soft);
 }
-
 .coach-decision-option:focus-within {
   outline: 2px solid var(--career-focus);
   outline-offset: 3px;
 }
-
 .coach-decision-options:disabled .coach-decision-option {
   cursor: default;
 }
-
 .coach-decision-footer {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 1rem;
+  gap: var(--space-4);
 }
-
-.coach-decision-footer button {
-  min-height: 44px;
-  white-space: normal;
+.coach-decision-receipt {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
 }
-
+.coach-decision-receipt svg {
+  flex-shrink: 0;
+  margin-block-start: var(--space-1);
+  color: var(--color-success);
+}
 .coach-decision-receipt strong {
   display: block;
 }
+.coach-decision-review {
+  margin-block-end: var(--space-4);
+  padding-inline: var(--space-3);
+  border-inline-start: 2px solid var(--border);
+}
+.coach-decision-review summary {
+  display: list-item;
+  min-block-size: 44px;
+  padding-block: var(--space-3);
+  cursor: pointer;
+}
 
+@container career-content (min-width: 40rem) {
+  .coach-meters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container career-content (min-width: 52rem) {
+  .coach-meters {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .coach-week-confirm {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+  }
+}
 @media (forced-colors: active) {
   .coach-decision-option:has(:checked),
   .coach-decision-option:focus-within {
     border-color: Highlight;
     outline-color: Highlight;
-  }
-}
-
-.coach-office-nav {
-  flex-wrap: wrap;
-  gap: 0.35rem 0.7rem;
-  padding: 0.35rem 0.15rem 0.55rem;
-  overflow: visible;
-}
-
-.coach-office-nav a {
-  min-height: 44px;
-  max-width: 100%;
-  padding: 0.45rem 0.7rem;
-  border: 1px solid var(--career-line);
-  white-space: normal;
-  border-radius: 0.6rem;
-}
-
-.coach-office-nav a:hover,
-.coach-office-nav a:focus-visible {
-  background: var(--career-accent-soft);
-}
-
-.coach-decision-review {
-  margin-block: 0.5rem 1rem;
-  padding-inline: 0.75rem;
-  border-inline-start: 2px solid var(--career-focus);
-}
-
-.coach-decision-review summary {
-  display: list-item;
-  min-block-size: 44px;
-  padding-block: 0.65rem;
-  cursor: pointer;
-}
-
-.coach-decision-review p:last-child {
-  margin-block-end: 0.75rem;
-}
-
-@container career-content (max-width: 25rem) {
-  .coach-office-nav {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    align-items: stretch;
-    padding-inline: 0;
-  }
-  .coach-office-nav a {
-    font-size: 0.85rem;
-    line-height: 1.3;
-    overflow-wrap: anywhere;
   }
 }

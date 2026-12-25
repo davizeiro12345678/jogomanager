@@ -1,17 +1,16 @@
 import { Link } from "@tanstack/react-router";
 import { TriangleAlert } from "lucide-react";
-import { type CSSProperties, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { Alert, AlertContent } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { buttonVariants } from "@/components/ui/button-variants";
 import { StatePanel } from "@/components/ui/content-state";
 import { matchReadiness, replacementsFor, swapStarter } from "@/game/career-desk";
-import { FORMATIONS } from "@/game/formations";
 import type { CareerState, Player } from "@/game/types";
 import { fillMessage } from "@/i18n/feature-messages";
 import type { SquadMessages } from "@/i18n/squad-messages";
-import { pitchPlaces } from "./pitch-places";
+import { LineupPitch } from "./LineupPitch";
 
 /** Phones list the first five; the player list below reaches everyone. */
 const SHOWN = 8;
@@ -77,61 +76,27 @@ export function LineupEditor({
             </AlertContent>
           </Alert>
         ) : null}
-        <ul
-          className="squad-pitch"
-          aria-label={fillMessage(words.pitch, { formation: career.tactics.formation })}
-        >
-          {pitchPlaces(FORMATIONS[career.tactics.formation]).map((place, index) => {
-            const player = career.players[career.lineup[index] ?? ""];
-            if (!player) return null;
-            const state = out.has(player.id) ? "out" : tired.has(player.id) ? "tired" : "ok";
-            return (
-              <li
-                // The place on the pitch stays; who stands there changes.
-                key={index}
-                style={
-                  {
-                    top: `${place.top}%`,
-                    "--side": place.side,
-                    "--beside": place.beside,
-                    "--below": place.below,
-                  } as CSSProperties
-                }
-              >
-                <button
-                  type="button"
-                  aria-pressed={slot === index}
-                  data-state={state}
-                  onClick={() => {
-                    setSwap(null);
-                    setChosen(index);
-                  }}
-                >
-                  <span className="squad-shirt" aria-hidden="true">
-                    {state === "out" ? (
-                      <TriangleAlert size={18} />
-                    ) : state === "tired" ? (
-                      `${Math.round(player.condition)}%`
-                    ) : (
-                      player.number
-                    )}
-                  </span>
-                  <span className="squad-shirt-name" aria-hidden="true">
-                    {player.name.split(" ").at(-1)}
-                  </span>
-                  <span className="sr-only">
-                    {player.name}
-                    {state === "out"
-                      ? `, ${words.starterOut}`
-                      : state === "tired"
-                        ? `, ${words.starterTired}`
-                        : ""}
-                  </span>
-                </button>
-              </li>
-            );
-          })}
-        </ul>
+        <LineupPitch
+          formation={career.tactics.formation}
+          label={fillMessage(words.pitch, { formation: career.tactics.formation })}
+          starters={career.lineup.map((id) => career.players[id])}
+          pressed={slot}
+          onPress={(index) => {
+            setSwap(null);
+            setChosen(index);
+          }}
+          shirt={(player) =>
+            out.has(player.id)
+              ? { state: "bad", mark: <TriangleAlert size={18} />, note: words.starterOut }
+              : tired.has(player.id)
+                ? {
+                    state: "warn",
+                    mark: `${Math.round(player.condition)}%`,
+                    note: words.starterTired,
+                  }
+                : { state: "ok", mark: player.number, note: "" }
+          }
+        />
       </div>
 
       <div className="squad-options">

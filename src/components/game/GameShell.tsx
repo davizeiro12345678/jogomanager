@@ -63,6 +63,7 @@ import { useCareer, useSignedIn } from "@/hooks/useCareer";
 import { useAuthUserId } from "@/hooks/useAuthUserId";
 import { useServiceWorker } from "@/hooks/useServiceWorker";
 import { careerScreenMessages } from "@/i18n/career-screen-messages";
+import { fillMessage } from "@/i18n/feature-messages";
 import { useT } from "@/i18n/provider";
 import { useDrag } from "@use-gesture/react";
 import { CommandPalette } from "./CommandPalette";
@@ -283,7 +284,7 @@ export function GameShell({
           <Link
             to="/dashboard"
             className="career-brand"
-            aria-label={`${club?.name ?? "Manager 3D"} — painel`}
+            aria-label={`${club?.name ?? "Manager 3D"}, ${t("nav.panel")}`}
           >
             {club && <Crest club={club} size={37} />}
             <div className="min-w-0">
@@ -305,7 +306,9 @@ export function GameShell({
                 ? t(current.key)
                 : pathname === "/pre-jogo" && fixture
                   ? `${CLUBS[fixture.home]?.short} × ${CLUBS[fixture.away]?.short}`
-                  : "Manager 3D"}
+                  : pathname === "/coletiva"
+                    ? screenCopy.press
+                    : "Manager 3D"}
             </strong>
           </nav>
           <div className="career-header-actions">
@@ -324,7 +327,7 @@ export function GameShell({
               variant="ghost"
               size="icon"
               className="career-icon-button career-header-secondary"
-              aria-label="Abrir tutorial da carreira"
+              aria-label={screenCopy.tutorial}
               ref={tutorialTrigger}
               disabled={!career || tutorialOwner === undefined}
               onClick={() => setTutorialOpen(true)}
@@ -343,7 +346,7 @@ export function GameShell({
                 align="end"
                 className="career-preferences w-72 max-w-[calc(100vw-2rem)]"
               >
-                <p className="mb-3 text-sm font-semibold">Preferências e conta</p>
+                <p className="mb-3 text-sm font-semibold">{screenCopy.account}</p>
                 <p className="text-xs text-muted-foreground" id="career-density-label">
                   {t("shell.density")}
                 </p>
@@ -387,7 +390,7 @@ export function GameShell({
                       setSignOutError(null);
                       const { error } = await requestSignOut();
                       if (error) {
-                        setSignOutError(error.message);
+                        setSignOutError(screenCopy.signOutFailed);
                         return;
                       }
                       void navigate({ to: "/" });
@@ -450,11 +453,9 @@ export function GameShell({
               <UserRound size={18} />
             </span>
             <div>
-              <p>{career?.managerName ?? "Seu treinador"}</p>
+              <p>{career?.managerName ?? screenCopy.coach}</p>
               <span>
-                {career
-                  ? `Meta: ${career.objective}º ou melhor`
-                  : "Sua próxima conquista começa aqui"}
+                {career ? fillMessage(screenCopy.goal, { n: career.objective }) : screenCopy.start}
               </span>
             </div>
           </div>
@@ -497,7 +498,7 @@ export function GameShell({
             navigatingFromMenu.current = false;
           }}
         >
-          <SheetTitle className="pe-10 font-display">{t("nav.menu")}</SheetTitle>
+          <SheetTitle className="pe-12 font-display">{t("nav.menu")}</SheetTitle>
           <SheetDescription>{t("nav.menuHint")}</SheetDescription>
           <input
             type="search"
@@ -507,7 +508,7 @@ export function GameShell({
             value={menuQuery}
             onChange={(e) => setMenuQuery(e.target.value)}
           />
-          <nav aria-label={t("nav.openMenu")} className="mt-5">
+          <nav aria-label={t("nav.openMenu")} className="mt-4">
             {matchingTabs.some((tab) => tab.to === "/dashboard") ? overview(true) : null}
             {NAV_GROUPS.filter((group) =>
               matchingTabs.some((tab) => tab.group === group && tab.to !== "/dashboard"),
@@ -555,7 +556,7 @@ export function GameShell({
         <Suspense
           fallback={
             <span role="status" className="sr-only">
-              Abrindo tutorial…
+              {screenCopy.openingTutorial}…
             </span>
           }
         >

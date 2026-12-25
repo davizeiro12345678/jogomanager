@@ -1,0 +1,122 @@
+/* The pitch with the starters, shared by the squad and tactics pages. */
+.squad-pitch {
+  --spread: 40cqi;
+  container-type: inline-size;
+  position: relative;
+  aspect-ratio: 4 / 5;
+  max-width: 34rem;
+  margin-inline: auto;
+  border-radius: var(--radius-lg);
+  /* Halfway line, centre circle and both areas: drawn once, no extra elements. */
+  background:
+    radial-gradient(
+        circle at center,
+        transparent 0 15.6%,
+        var(--color-pitch-line) 15.8% 16.2%,
+        transparent 16.4%
+      )
+      center / 100% 100%,
+    linear-gradient(var(--color-pitch-line), var(--color-pitch-line)) center / 100% 1px,
+    var(--color-pitch);
+  background-repeat: no-repeat;
+}
+.squad-pitch::before,
+.squad-pitch::after {
+  position: absolute;
+  inset-inline: 26%;
+  height: 13%;
+  border: 1px solid var(--color-pitch-line);
+  content: "";
+  pointer-events: none;
+}
+.squad-pitch::before {
+  inset-block-start: 0;
+  border-block-start: 0;
+}
+.squad-pitch::after {
+  inset-block-end: 0;
+  border-block-end: 0;
+}
+.squad-pitch li {
+  position: absolute;
+  left: calc(50% + var(--side) * var(--spread));
+  z-index: 1;
+  transform: translate(-50%, -50%);
+}
+.squad-pitch button {
+  display: grid;
+  justify-items: center;
+  min-width: 56px;
+  min-height: 54px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+.squad-shirt {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background: #fff;
+  color: var(--background);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+/* A name takes the room it has: half the way to the next name on its line, never
+   over the shirt of the man behind and never past the touchline. The numbers
+   come from pitch-places.ts. */
+.squad-shirt-name {
+  max-width: min(
+    5.5rem,
+    var(--beside) * var(--spread) - 2px,
+    2 * var(--below) * var(--spread) - 38px,
+    100cqi - 2 * max(var(--side), -1 * var(--side)) * var(--spread) - 4px
+  );
+  overflow: hidden;
+  padding-inline: var(--space-1);
+  border-radius: var(--radius-sm);
+  background: rgb(0 0 0 / 0.62);
+  color: #fff;
+  font-size: var(--text-xs);
+  line-height: 1.5;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.squad-pitch button:not([aria-pressed="true"]):hover .squad-shirt-name {
+  background: #000;
+}
+.squad-pitch [data-state="warn"] .squad-shirt {
+  background: var(--color-warning);
+  font-size: var(--text-xs);
+  letter-spacing: -0.04em;
+}
+.squad-pitch [data-state="bad"] .squad-shirt {
+  background: var(--color-danger);
+}
+.squad-pitch [aria-pressed="true"] .squad-shirt {
+  outline: 3px solid var(--primary);
+  outline-offset: 2px;
+}
+.squad-pitch [aria-pressed="true"] .squad-shirt-name {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+/* Narrow pitches grow taller, so two lines of shirts never cover each other. */
+@container career-content (max-width: 40rem) {
+  .squad-pitch {
+    aspect-ratio: 5 / 7;
+  }
+}
+@container career-content (max-width: 26rem) {
+  .squad-pitch {
+    --spread: 44cqi;
+  }
+}
+@container career-content (max-width: 22rem) {
+  .squad-pitch {
+    --spread: 46cqi;
+    aspect-ratio: 4 / 7;
+  }
+}

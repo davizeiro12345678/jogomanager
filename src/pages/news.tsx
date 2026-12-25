@@ -1,74 +1,74 @@
+import { useState } from "react";
+
 import { GameShell } from "@/components/game/GameShell";
-
-import {
-  EmptyState,
-  NoCareer,
-  PrimaryLink,
-  ScreenHeader,
-  SectionCard,
-} from "@/components/game/screen-kit";
-
+import { EmptyState, NoCareer, PrimaryLink } from "@/components/game/screen-kit";
+import { Button } from "@/components/ui/button";
+import { type Tone, toneClass } from "@/components/ui/hud-tone";
 import { NativeSponsoredCard } from "@/features/ads/AdZones";
-
-import { useCareer } from "@/hooks/useCareer";
-
 import type { NewsKind } from "@/game/types";
+import { useCareer } from "@/hooks/useCareer";
+import { featureMessageLanguage, fillMessage } from "@/i18n/feature-messages";
+import { useT } from "@/i18n/provider";
+import { recordMessages } from "@/i18n/record-messages";
+import "@/components/game/career-file.css";
+import "@/components/game/record-pages.css";
 
-const KIND_STYLE: Record<NewsKind, { label: string; cls: string }> = {
-  resultado: { label: "Resultado", cls: "bg-primary/20 text-primary" },
-  mercado: { label: "Mercado", cls: "bg-amber-400/20 text-amber-400" },
-  lesao: { label: "Lesão", cls: "bg-destructive/20 text-destructive" },
-  cartao: { label: "Disciplina", cls: "bg-amber-400/20 text-amber-400" },
-  sistema: { label: "Clube", cls: "bg-secondary text-foreground" },
-  premio: { label: "Prêmio", cls: "bg-yellow-500/20 text-yellow-400" },
-  vestiario: { label: "Vestiário", cls: "bg-emerald-400/20 text-emerald-400" },
-  coletiva: { label: "Coletiva", cls: "bg-sky-400/20 text-sky-300" },
-};
+const TONE: Partial<Record<NewsKind, Tone>> = { lesao: "bad", cartao: "warn", premio: "good" };
+const PAGE = 12;
 
+/** The news is written by the game in Portuguese and saved that way. */
 export function NewsPage() {
   const { career, isLoading } = useCareer();
+  const { lang } = useT();
+  const words = recordMessages(lang);
+  const [shown, setShown] = useState(PAGE);
   if (!career) return <NoCareer loading={isLoading} />;
 
   return (
     <GameShell career={career}>
-      <SectionCard className="mx-auto max-w-3xl rounded-2xl border border-border/60 surface-card p-5">
-        <ScreenHeader title="Central de notícias" />
-        {career.news.length === 0 ? (
-          <EmptyState
-            icon="📰"
-            title="Nenhuma notícia ainda"
-            hint="As notícias da sua carreira aparecem aqui a cada rodada."
-            action={<PrimaryLink to="/carreira">Jogar a primeira rodada</PrimaryLink>}
-          />
-        ) : (
-          <ul className="mt-4 space-y-3">
-            {career.news.map((n, index) => {
-              const style = KIND_STYLE[n.kind] ?? KIND_STYLE.sistema;
-              return (
-                <li key={n.id} className="contents">
-                  {index > 0 && index % 4 === 0 ? (
-                    <NativeSponsoredCard context="news" placement="feed" />
-                  ) : null}
-                  <article className="rounded-xl border border-border/40 bg-background/40 p-4">
-                    <div className="flex items-center gap-2">
-                      <span
-                        className={`rounded px-2 py-0.5 text-[11px] font-medium uppercase tracking-wider ${style.cls}`}
-                      >
-                        {style.label}
-                      </span>
-                      <span className="text-xs text-muted-foreground">
-                        Temporada {n.season} · Rodada {n.round}
-                      </span>
-                    </div>
-                    <p className="mt-2 font-medium">{n.title}</p>
-                    <p className="mt-1 text-sm text-muted-foreground">{n.body}</p>
-                  </article>
-                </li>
-              );
-            })}
+      <div className="file-page" lang={featureMessageLanguage(lang)} dir="ltr">
+        <header className="file-head">
+          <h1>{words.news}</h1>
+          <p>{words.newsHint}</p>
+        </header>
+        {career.news.length ? (
+          <ul className="news-list">
+            {career.news.slice(0, shown).map((n, index) => (
+              <li key={n.id}>
+                {index > 0 && index % 4 === 0 ? (
+                  <NativeSponsoredCard context="news" placement="feed" className="mb-4" />
+                ) : null}
+                <article>
+                  <p className="file-note">
+                    <span className={`file-tag ${toneClass[TONE[n.kind] ?? "neutral"]}`}>
+                      {words[n.kind] ?? words.sistema}
+                    </span>{" "}
+                    {fillMessage(words.when, { season: n.season, round: n.round })}
+                  </p>
+                  <h2 lang="pt-BR">{n.title}</h2>
+                  <p lang="pt-BR">{n.body}</p>
+                </article>
+              </li>
+            ))}
           </ul>
+        ) : (
+          <EmptyState
+            title={words.noNews}
+            hint={words.noNewsHint}
+            action={<PrimaryLink to="/carreira">{words.playFirst}</PrimaryLink>}
+          />
         )}
-      </SectionCard>
+        {career.news.length > shown ? (
+          <Button
+            type="button"
+            variant="outline"
+            className="mt-4"
+            onClick={() => setShown(shown + PAGE)}
+          >
+            {words.more}
+          </Button>
+        ) : null}
+      </div>
     </GameShell>
   );
 }

@@ -1,287 +1,210 @@
-import {
-  EmptyState,
-  ErrorPanel,
-  ScreenHeader,
-  SkeletonRows,
-  StatStrip,
-} from "@/components/game/screen-kit";
-
-import { Link } from "@tanstack/react-router";
-
 import { useQuery } from "@tanstack/react-query";
-
+import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-
 import { useEffect, useState } from "react";
 
-import { AlertTriangle, CheckCircle2, Clock } from "lucide-react";
-
 import { GameShell } from "@/components/game/GameShell";
-
-import { useCareer } from "@/hooks/useCareer";
-
-import { useAuthUserId } from "@/hooks/useAuthUserId";
-
-import { getPurchases, type PurchaseRow } from "@/lib/purchases.functions";
-
-import { track } from "@/lib/analytics";
-
-import { Badge } from "@/components/ui/badge";
-
+import { LedgerEntry } from "@/components/game/LedgerEntry";
+import { EmptyState, SectionCard } from "@/components/game/screen-kit";
 import { Button } from "@/components/ui/button";
-
+import { StatePanel } from "@/components/ui/content-state";
+import { Field } from "@/components/ui/field";
+import { type Tone, toneClass } from "@/components/ui/hud-tone";
+import { NativeSelect } from "@/components/ui/native-select";
+import { useAuthUserId } from "@/hooks/useAuthUserId";
+import { useCareer } from "@/hooks/useCareer";
+import { featureMessageLanguage, fillMessage } from "@/i18n/feature-messages";
+import { productName } from "@/i18n/product-messages";
+import { useT } from "@/i18n/provider";
+import { purchasesMessages } from "@/i18n/purchases-messages";
+import { track } from "@/lib/analytics";
 import { withPaymentTimeout } from "@/lib/embedded-checkout";
+import { getPurchases, type PurchaseRow } from "@/lib/purchases.functions";
+import "@/components/game/career-file.css";
 
-const PURCHASE_FILTERS = {
-  all: "Todas",
-  pending: "Em processamento",
-  completed: "Entregues",
-  failed: "Não concluídas",
-  review: "Reembolsos em revisão",
-} as const;
+type Filter = "all" | "pending" | "completed" | "failed" | "review";
+const matches = (purchase: PurchaseRow, filter: Filter) =>
+  filter === "all" ||
+  (filter === "review" ? purchase.paymentReview === "refund_review" : purchase.status === filter);
 
-const PRODUCT_NAMES: Record<string, string> = {
-  coins_starter: "Punhado de moedas",
-  coins_small: "Bolsa de moedas",
-  coins_medium: "Cofre de moedas",
-  coins_large: "Baú de moedas",
-  scout_pack: "Pacote de olheiro",
-  training_pack: "Treino intensivo",
-  theme_pack: "Temas e escudos",
-  celebration_pack: "Pacote de comemorações",
-  stadium_pack: "Pacote de estádio",
-  season_pass_monthly: "Passe de temporada",
-  season_pass: "Passe de temporada",
-};
+/** A payment that has just been made is looked at again by itself; an old one is not. */
+const watched = (purchases: readonly PurchaseRow[] | undefined) =>
+  purchases?.some(
+    (row) => row.status === "pending" && Date.now() - Date.parse(row.createdAt) < 5 * 60_000,
+  ) ?? false;
 
-function money(cents: number): string {
-  return new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(cents / 100);
-}
-
-function when(iso: string): string {
-  return new Date(iso).toLocaleString("pt-BR", {
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-}
-
-function StatusBadge({ status }: { status: string }) {
-  if (status === "completed") {
-    return (
-      <Badge className="gap-1">
-        <CheckCircle2 size={12} /> Entregue
-      </Badge>
-    );
-  }
-  if (status === "pending") {
-    return (
-      <Badge variant="secondary" className="gap-1">
-        <Clock size={12} /> Processando
-      </Badge>
-    );
-  }
-  return (
-    <Badge variant="destructive" className="gap-1">
-      <AlertTriangle size={12} /> Não concluída
-    </Badge>
-  );
-}
-
-function PurchaseLine({ purchase }: { purchase: PurchaseRow }) {
-  return (
-    <li className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border/50 surface-card px-4 py-3">
-      <div className="min-w-0">
-        <p className="font-display text-sm uppercase tracking-wide">
-          {PRODUCT_NAMES[purchase.productKey] ?? purchase.productKey}
-        </p>
-        <p className="text-xs text-muted-foreground">{when(purchase.createdAt)}</p>
-        {purchase.error ? <p className="mt-1 text-xs text-destructive">{purchase.error}</p> : null}
-        {purchase.paymentReview === "refund_review" ? (
-          <p className="mt-2 max-w-lg text-xs text-muted-foreground">
-            Reembolso registrado para revisão
-            {purchase.refundedAmountCents ? `: ${money(purchase.refundedAmountCents)}` : ""}. Os
-            benefícios já entregues permanecem na sua conta.
-          </p>
-        ) : null}
-      </div>
-      <div className="flex items-center gap-3">
-        <span className="font-display text-sm">{money(purchase.amountCents)}</span>
-        <StatusBadge status={purchase.status} />
-      </div>
-    </li>
-  );
-}
-
+/** What was paid, whether it arrived, and what to do when it did not. */
 export function ComprasPage() {
+  const { lang } = useT();
+  const words = purchasesMessages(lang);
+  const locale = featureMessageLanguage(lang);
   const userId = useAuthUserId();
   const signedIn = userId === undefined ? null : userId !== null;
   const { career } = useCareer();
   const fetchPurchases = useServerFn(getPurchases);
-  const [filter, setFilter] = useState<keyof typeof PURCHASE_FILTERS>("all");
+  const [filter, setFilter] = useState<Filter>("all");
 
   const query = useQuery({
     queryKey: ["purchases", userId],
     enabled: signedIn === true,
     queryFn: () => withPaymentTimeout(fetchPurchases()),
     staleTime: 20_000,
-    refetchInterval: ({ state }) =>
-      state.data?.purchases.some(
-        (row) => row.status === "pending" && Date.now() - Date.parse(row.createdAt) < 5 * 60_000,
-      )
-        ? 15_000
-        : false,
+    refetchInterval: ({ state }) => (watched(state.data?.purchases) ? 15_000 : false),
   });
 
   useEffect(() => {
     if (signedIn) track("painel_compras_visto");
   }, [signedIn]);
 
+  const money = (cents: number) =>
+    (cents / 100).toLocaleString(locale, { style: "currency", currency: "BRL" });
+  const when = (iso: string) =>
+    new Date(iso).toLocaleString(locale, { dateStyle: "short", timeStyle: "short" });
+  const status: Record<string, [string, Tone]> = {
+    completed: [words.statusCompleted, "good"],
+    pending: [words.statusPending, "neutral"],
+  };
   const data = query.data;
-  const visible =
-    data?.purchases.filter(
-      (purchase) =>
-        filter === "all" ||
-        (filter === "review"
-          ? purchase.paymentReview === "refund_review"
-          : purchase.status === filter),
-    ) ?? [];
+  const visible = data?.purchases.filter((purchase) => matches(purchase, filter)) ?? [];
 
   return (
     <GameShell career={career}>
-      <div className="mx-auto max-w-3xl px-4 py-6">
-        <ScreenHeader title="Minhas compras" />
-        <p className="mt-1 text-sm text-muted-foreground">
-          Tudo o que você comprou, o que já foi entregue e o que ainda está sendo confirmado.
-        </p>
+      <div className="file-page" lang={locale} dir="ltr">
+        <header className="file-head">
+          <h1>{words.title}</h1>
+          <p>{words.lead}</p>
+        </header>
 
         {signedIn === false ? (
-          <div className="mt-6 rounded-2xl border border-border/60 bg-card/85 p-6 text-center">
-            <p className="text-sm text-muted-foreground">
-              Entre na sua conta para ver o histórico de compras.
-            </p>
-            <Link
-              to="/auth"
-              search={{ next: "/compras" }}
-              className="mt-4 inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 font-display text-sm uppercase tracking-wider text-primary-foreground"
-            >
-              Entrar
-            </Link>
-          </div>
-        ) : query.isLoading || signedIn === null ? (
-          <div className="mt-6">
-            <SkeletonRows rows={4} label="Carregando compras" />
-          </div>
-        ) : query.isError && !data ? (
-          <div className="mt-6">
-            <ErrorPanel
-              hint="Não foi possível carregar suas compras agora."
-              onRetry={() => void query.refetch()}
-            />
-          </div>
+          <EmptyState
+            title={words.signIn}
+            hint={words.signInHint}
+            action={
+              <Button asChild>
+                <Link to="/auth" search={{ next: "/compras" }}>
+                  {words.signInGo}
+                </Link>
+              </Button>
+            }
+          />
+        ) : !data ? (
+          <StatePanel
+            state={
+              query.isError
+                ? {
+                    kind: "error",
+                    title: words.failed,
+                    onRetry: () => void query.refetch(),
+                    retryLabel: words.retry,
+                  }
+                : { kind: "loading", label: words.loading }
+            }
+          />
         ) : (
           <>
-            <div className="mt-6">
-              <StatStrip
-                stats={[
-                  { label: "Total no histórico", value: money(data?.totalSpentCents ?? 0) },
-                  { label: "Compras entregues", value: String(data?.completedCount ?? 0) },
-                  { label: "Pendentes", value: String(data?.pendingCount ?? 0) },
-                  { label: "Saldo de moedas", value: String(data?.coins ?? 0) },
-                ]}
+            <div className="file-ledger">
+              <LedgerEntry
+                label={words.total}
+                value={money(data.totalSpentCents)}
+                hint={words.totalHint}
+              />
+              <LedgerEntry
+                label={words.delivered}
+                value={data.completedCount}
+                hint={words.deliveredHint}
+              />
+              <LedgerEntry
+                label={words.waiting}
+                value={data.pendingCount}
+                hint={watched(data.purchases) ? words.waitingHint : words.waitingIdle}
+              />
+              <LedgerEntry
+                label={words.coins}
+                value={data.coins.toLocaleString(locale)}
+                hint={words.coinsHint}
               />
             </div>
-
-            {data?.seasonPass ? (
-              <p className="mt-4 rounded-xl border border-primary/30 bg-primary/10 px-4 py-3 text-sm">
-                Passe de temporada ativo
-                {data.seasonPassUntil ? (
-                  <>
-                    {" "}
-                    até <time dateTime={data.seasonPassUntil}>{when(data.seasonPassUntil)}</time>
-                  </>
-                ) : null}
-                .
+            {data.seasonPass ? (
+              <p className="mb-4 font-semibold">
+                {data.seasonPassUntil
+                  ? fillMessage(words.passUntil, { date: when(data.seasonPassUntil) })
+                  : words.pass}
               </p>
             ) : null}
 
-            {(data?.pendingCount ?? 0) > 0 && (
-              <p className="mt-4 rounded-xl border border-border/60 surface-card px-4 py-3 text-xs text-muted-foreground">
-                O pagamento ou a entrega ainda está em processamento. Compras recentes são
-                verificadas automaticamente. Você também pode atualizar agora.
-              </p>
-            )}
-
-            <section aria-labelledby="purchase-history-title" className="mt-8">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <h2
-                    id="purchase-history-title"
-                    className="font-display text-sm uppercase tracking-wide"
-                  >
-                    Histórico
-                  </h2>
-                  <p className="text-sm text-muted-foreground">Até 100 compras recentes.</p>
-                </div>
+            <SectionCard
+              title={words.history}
+              action={
                 <Button
                   type="button"
                   variant="outline"
-                  className="min-h-11"
-                  disabled={query.isFetching}
+                  loading={query.isFetching}
                   onClick={() => void query.refetch()}
                 >
-                  {query.isFetching ? "Consultando…" : "Atualizar histórico"}
+                  {words.refresh}
                 </Button>
-              </div>
-              <div className="mt-4 flex flex-wrap items-center gap-3">
-                <label htmlFor="purchase-filter">Filtrar por situação</label>
-                <select
-                  id="purchase-filter"
-                  value={filter}
-                  onChange={(event) =>
-                    setFilter(event.target.value as keyof typeof PURCHASE_FILTERS)
-                  }
-                  className="min-h-11 max-w-full rounded-md border border-input bg-background px-3"
-                >
-                  {Object.entries(PURCHASE_FILTERS).map(([value, label]) => (
-                    <option key={value} value={value}>
-                      {label}
-                    </option>
-                  ))}
-                </select>
-                <p className="text-sm text-muted-foreground" role="status">
-                  {visible.length} {visible.length === 1 ? "compra exibida" : "compras exibidas"}
-                </p>
-              </div>
-              {query.isRefetchError ? (
-                <p role="alert" className="mt-3 text-sm text-destructive">
-                  A atualização falhou. Exibindo a última consulta concluída.
-                </p>
-              ) : null}
-              {visible.length > 0 ? (
-                <ul className="mt-3 flex flex-col gap-2">
-                  {visible.map((p) => (
-                    <PurchaseLine key={p.id} purchase={p} />
-                  ))}
-                </ul>
-              ) : filter !== "all" && data?.purchases.length ? (
-                <p className="mt-3 text-sm text-muted-foreground">
-                  Nenhuma compra com essa situação.
-                </p>
+              }
+            >
+              {data.purchases.length ? (
+                <>
+                  <Field label={words.show} hint={words.historyHint} className="mb-3 max-w-xs">
+                    <NativeSelect
+                      value={filter}
+                      onChange={(event) => setFilter(event.target.value as Filter)}
+                    >
+                      <option value="all">{words.all}</option>
+                      <option value="pending">{words.pending}</option>
+                      <option value="completed">{words.completed}</option>
+                      <option value="failed">{words.failedOnes}</option>
+                      <option value="review">{words.review}</option>
+                    </NativeSelect>
+                  </Field>
+                  <p role="status" className="file-note">
+                    {visible.length
+                      ? fillMessage(words.shown, { n: visible.length })
+                      : words.noneHere}
+                  </p>
+                </>
               ) : (
                 <EmptyState
-                  title="Nenhuma compra neste histórico"
-                  hint="Veja os pacotes e cosméticos disponíveis para seu clube."
+                  title={words.none}
+                  hint={words.noneHint}
                   action={
                     <Button asChild>
-                      <Link to="/loja">Ver a loja</Link>
+                      <Link to="/loja">{words.store}</Link>
                     </Button>
                   }
                 />
               )}
-            </section>
+              {query.isRefetchError ? <p role="alert">{words.stale}</p> : null}
+              <ul className="file-rows">
+                {visible.map((purchase) => {
+                  const [state, tone] = status[purchase.status] ?? [words.statusFailed, "bad"];
+                  return (
+                    <li key={purchase.id}>
+                      <span className="min-w-0 flex-1">
+                        <strong>{productName(purchase.productKey, locale)}</strong>
+                        <small>{when(purchase.createdAt)}</small>
+                        {purchase.error ? <small>{words.problem}</small> : null}
+                        {purchase.paymentReview === "refund_review" ? (
+                          <small>
+                            {purchase.refundedAmountCents
+                              ? fillMessage(words.refundOf, {
+                                  fee: money(purchase.refundedAmountCents),
+                                })
+                              : words.refund}
+                          </small>
+                        ) : null}
+                      </span>
+                      <span className={`file-score ${toneClass[tone]}`}>
+                        <strong>{money(purchase.amountCents)}</strong>
+                        <small>{state}</small>
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+            </SectionCard>
           </>
         )}
       </div>

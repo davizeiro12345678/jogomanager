@@ -3,6 +3,14 @@ import type { Lang } from "./locale-catalog";
 
 const pt = {
   tutorial: "Tutorial da carreira",
+  press: "Coletiva",
+  openingTutorial: "Abrindo o tutorial",
+  stillSaving: "A carreira ainda está sendo salva. Tente de novo em instantes.",
+  account: "Preferências e conta",
+  signOutFailed: "Não foi possível sair da conta agora. Tente de novo.",
+  coach: "Seu treinador",
+  start: "Sua próxima conquista começa aqui",
+  goal: "Meta: {n}º ou melhor",
   loadingCareer: "Carregando sua carreira",
   chooseCareerFile: "Selecionar arquivo de carreira",
   replayLimit:
@@ -22,6 +30,14 @@ const messages: FeatureMessages<keyof typeof pt> = {
   pt,
   en: {
     tutorial: "Career tutorial",
+    press: "Press conference",
+    openingTutorial: "Opening the tutorial",
+    stillSaving: "The career is still being saved. Try again in a moment.",
+    account: "Preferences and account",
+    signOutFailed: "You could not be signed out now. Try again.",
+    coach: "Your manager",
+    start: "Your next achievement starts here",
+    goal: "Target: #{n} or better",
     loadingCareer: "Loading your career",
     chooseCareerFile: "Choose a career file",
     replayLimit:
@@ -38,6 +54,14 @@ const messages: FeatureMessages<keyof typeof pt> = {
   },
   es: {
     tutorial: "Tutorial de la carrera",
+    press: "Rueda de prensa",
+    openingTutorial: "Abriendo el tutorial",
+    stillSaving: "La carrera aún se está guardando. Inténtalo de nuevo en un momento.",
+    account: "Preferencias y cuenta",
+    signOutFailed: "No se pudo cerrar la sesión ahora. Inténtalo de nuevo.",
+    coach: "Tu entrenador",
+    start: "Tu próximo logro empieza aquí",
+    goal: "Meta: {n}.º o mejor",
     loadingCareer: "Cargando tu carrera",
     chooseCareerFile: "Seleccionar archivo de carrera",
     replayLimit:

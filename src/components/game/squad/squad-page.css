@@ -2,19 +2,6 @@
  * The squad file. The pitch is the page's one image and its first control:
  * choose a starter, read who can replace him, change. Measures: design-system.css.
  */
-.squad-head {
-  margin-block-end: var(--space-6);
-}
-.career-content .squad-head h1 {
-  font-size: var(--text-4xl);
-  letter-spacing: -0.02em;
-  line-height: 1.1;
-}
-.career-content .squad-head p {
-  margin-block-start: var(--space-2);
-  color: var(--muted-foreground);
-}
-
 /* Line-up and replacements */
 .squad-lineup {
   display: grid;
@@ -42,110 +29,6 @@
   margin-block: var(--space-1) var(--space-3);
   color: var(--muted-foreground);
 }
-.squad-pitch {
-  --spread: 40cqi;
-  container-type: inline-size;
-  position: relative;
-  aspect-ratio: 4 / 5;
-  max-width: 34rem;
-  margin-inline: auto;
-  border-radius: var(--radius-lg);
-  /* Halfway line, centre circle and both areas: drawn once, no extra elements. */
-  background:
-    radial-gradient(
-        circle at center,
-        transparent 0 15.6%,
-        var(--color-pitch-line) 15.8% 16.2%,
-        transparent 16.4%
-      )
-      center / 100% 100%,
-    linear-gradient(var(--color-pitch-line), var(--color-pitch-line)) center / 100% 1px,
-    var(--color-pitch);
-  background-repeat: no-repeat;
-}
-.squad-pitch::before,
-.squad-pitch::after {
-  position: absolute;
-  inset-inline: 26%;
-  height: 13%;
-  border: 1px solid var(--color-pitch-line);
-  content: "";
-  pointer-events: none;
-}
-.squad-pitch::before {
-  inset-block-start: 0;
-  border-block-start: 0;
-}
-.squad-pitch::after {
-  inset-block-end: 0;
-  border-block-end: 0;
-}
-.squad-pitch li {
-  position: absolute;
-  left: calc(50% + var(--side) * var(--spread));
-  z-index: 1;
-  transform: translate(-50%, -50%);
-}
-.squad-pitch button {
-  display: grid;
-  justify-items: center;
-  min-width: 56px;
-  min-height: 54px;
-  border-radius: var(--radius-sm);
-  cursor: pointer;
-}
-.squad-shirt {
-  display: grid;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  border: 2px solid transparent;
-  border-radius: 999px;
-  background: #fff;
-  color: var(--background);
-  font-family: var(--font-mono);
-  font-size: var(--text-sm);
-  font-weight: 700;
-}
-/* A name takes the room it has: half the way to the next name on its line, never
-   over the shirt of the man behind and never past the touchline. The numbers
-   come from pitch-places.ts. */
-.squad-shirt-name {
-  max-width: min(
-    5.5rem,
-    var(--beside) * var(--spread) - 2px,
-    2 * var(--below) * var(--spread) - 38px,
-    100cqi - 2 * max(var(--side), -1 * var(--side)) * var(--spread) - 4px
-  );
-  overflow: hidden;
-  padding-inline: var(--space-1);
-  border-radius: var(--radius-sm);
-  background: rgb(0 0 0 / 0.62);
-  color: #fff;
-  font-size: var(--text-xs);
-  line-height: 1.5;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.squad-pitch button:not([aria-pressed="true"]):hover .squad-shirt-name {
-  background: #000;
-}
-.squad-pitch [data-state="tired"] .squad-shirt {
-  background: var(--color-warning);
-  font-size: var(--text-xs);
-  letter-spacing: -0.04em;
-}
-.squad-pitch [data-state="out"] .squad-shirt {
-  background: var(--color-danger);
-}
-.squad-pitch [aria-pressed="true"] .squad-shirt {
-  outline: 3px solid var(--primary);
-  outline-offset: 2px;
-}
-.squad-pitch [aria-pressed="true"] .squad-shirt-name {
-  background: var(--primary);
-  color: var(--primary-foreground);
-}
 .squad-notice:focus {
   outline: none;
 }
@@ -171,42 +54,7 @@
   gap: var(--space-2);
 }
 
-/* Players: a ruled table with room, a stack of cards without it */
-.career-content .squad-table.screen-table-wrap {
-  overflow-x: auto;
-  border-radius: 0;
-}
-.career-content .squad-table table {
-  min-width: 0;
-  overflow: visible;
-}
-.career-content .squad-table :is(th, td) {
-  padding: var(--space-2) var(--space-3);
-  border-block-end: 1px solid var(--border);
-  background: transparent;
-  font-size: var(--text-sm);
-  letter-spacing: 0;
-  text-align: start;
-  text-transform: none;
-}
-.career-content .squad-table tbody tr:last-child th {
-  border-block-end: 0;
-}
-.career-content .squad-table thead th {
-  color: var(--muted-foreground);
-  font-family: var(--font-sans);
-  font-size: var(--text-sm);
-  font-weight: 600;
-}
-.career-content .squad-table tbody th {
-  color: var(--foreground);
-  font-family: var(--font-sans);
-  font-weight: 400;
-  white-space: normal;
-}
-.career-content .squad-table td {
-  font-family: var(--font-mono);
-}
+/* Players: the ruled table of career-file.css with room, cards without it */
 .career-content .squad-table td.squad-level {
   font-weight: 700;
 }
@@ -241,20 +89,6 @@
 .career-content .squad-table tbody [data-starting] {
   background: var(--career-accent-soft);
 }
-.squad-tag {
-  display: inline-flex;
-  align-items: center;
-  margin-inline-end: var(--space-1);
-  padding: 0 var(--space-2);
-  border: 1px solid var(--hud-tone);
-  border-radius: var(--radius-sm);
-  color: var(--hud-tone);
-  font-family: var(--font-sans);
-  font-size: var(--text-xs);
-  font-weight: 600;
-  line-height: 1.75;
-  white-space: nowrap;
-}
 .squad-condition {
   display: grid;
   grid-template-columns: minmax(3rem, 1fr) auto;
@@ -283,19 +117,6 @@
   display: grid;
   gap: var(--space-4);
   margin-block-start: var(--space-8);
-}
-.career-content .squad-more > * {
-  border-radius: var(--radius-xl);
-  box-shadow: none;
-}
-.career-content .squad-more .screen-section-title {
-  font-size: var(--text-lg);
-  letter-spacing: 0;
-}
-.career-content .squad-more h3 {
-  font-family: var(--font-sans);
-  font-size: var(--text-base);
-  font-weight: 600;
 }
 .squad-room li {
   display: grid;
@@ -409,23 +230,6 @@
   }
   .squad-show-all {
     display: inline-flex;
-  }
-}
-/* Narrow pitches grow taller, so two lines of shirts never cover each other. */
-@container career-content (max-width: 40rem) {
-  .squad-pitch {
-    aspect-ratio: 5 / 7;
-  }
-}
-@container career-content (max-width: 26rem) {
-  .squad-pitch {
-    --spread: 44cqi;
-  }
-}
-@container career-content (max-width: 22rem) {
-  .squad-pitch {
-    --spread: 46cqi;
-    aspect-ratio: 4 / 7;
   }
 }
 @container career-content (max-width: 40rem) {

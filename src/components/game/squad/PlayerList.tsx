@@ -38,7 +38,7 @@ function Status({ player, words }: { player: Player; words: SquadMessages }) {
       }),
     });
   return tags.map((tag) => (
-    <span key={tag.key} className={`squad-tag ${tag.tone}`}>
+    <span key={tag.key} className={`file-tag ${tag.tone}`}>
       {tag.text}
     </span>
   ));
@@ -151,7 +151,7 @@ export function PlayerList({
       </div>
       <DataTable
         label={words.players}
-        className="squad-table"
+        className="file-table squad-table"
         state={
           rows.length
             ? undefined
@@ -224,7 +224,7 @@ export function PlayerList({
                 {cell(words.colWage, formatWage(player.wage, locale))}
                 <td className="squad-action">
                   {starting ? (
-                    <span className="squad-tag tone-good">{words.starter}</span>
+                    <span className="file-tag tone-good">{words.starter}</span>
                   ) : unavailable ? (
                     <span aria-hidden="true">—</span>
                   ) : (

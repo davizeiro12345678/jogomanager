@@ -7,16 +7,15 @@
   padding: var(--space-4) clamp(18px, 3vw, 44px);
   margin-bottom: var(--space-6);
   overflow: hidden;
+  border: 1px solid var(--border);
   border-radius: var(--radius-2xl);
-  background: #0b151a;
-  color: #fff;
-  border: 1px solid #91afbb35;
-  box-shadow: 0 12px 30px #010a101a;
+  background: var(--card);
+  color: var(--foreground);
 }
 .career-content .jm-cover-large {
   min-height: clamp(310px, 39svh, 480px);
   align-items: flex-end;
-  padding-block: 80px var(--space-8);
+  padding-block: calc(var(--space-16) + var(--space-4)) var(--space-8);
 }
 .jm-cover .jm-cover-image,
 .jm-cover-camera,
@@ -47,8 +46,13 @@
   content: "";
   z-index: -2;
   background:
-    linear-gradient(90deg, #09131bf7 0%, #09131bee 24%, #09131b9e 50%, #09131b12 88%),
-    linear-gradient(0deg, #08161ee8, transparent 70%);
+    linear-gradient(
+      90deg,
+      color-mix(in oklab, var(--background) 96%, transparent) 24%,
+      color-mix(in oklab, var(--background) 62%, transparent) 50%,
+      transparent 88%
+    ),
+    linear-gradient(0deg, color-mix(in oklab, var(--background) 90%, transparent), transparent 70%);
 }
 /* The text sits on the right here, so the shade and the scene swap sides. A
    page still read left to right inside it keeps them where they were. */
@@ -59,18 +63,22 @@
 @media (min-width: 581px) {
   [dir="rtl"] .jm-cover:not([dir="ltr"] *)::before {
     background:
-      linear-gradient(270deg, #09131bf7 0%, #09131bee 24%, #09131b9e 50%, #09131b12 88%),
-      linear-gradient(0deg, #08161ee8, transparent 70%);
+      linear-gradient(
+        270deg,
+        color-mix(in oklab, var(--background) 96%, transparent) 24%,
+        color-mix(in oklab, var(--background) 62%, transparent) 50%,
+        transparent 88%
+      ),
+      linear-gradient(
+        0deg,
+        color-mix(in oklab, var(--background) 90%, transparent),
+        transparent 70%
+      );
   }
 }
 .jm-cover::after {
   content: "";
   z-index: -1;
-  background: radial-gradient(
-    ellipse at 0 0,
-    color-mix(in srgb, var(--team-tone), transparent 61%),
-    transparent 52%
-  );
   border-inline-start: 5px solid var(--team-tone);
 }
 .jm-cover-caption {
@@ -79,9 +87,7 @@
 }
 .jm-compact small {
   font-weight: 750;
-  color: #aceec6;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
+  color: var(--muted-foreground);
   font-size: var(--text-xs);
 }
 .jm-cover-controls {
@@ -92,9 +98,9 @@
   inset-inline-end: 18px;
 }
 .jm-cover-controls button {
-  background: #09121ee0;
-  border: 1px solid #deeeff52;
-  color: white;
+  background: color-mix(in oklab, var(--background) 88%, transparent);
+  border: 1px solid var(--input);
+  color: var(--foreground);
   border-radius: 999px;
   min-height: 44px;
   padding: var(--space-2) var(--space-4);
@@ -108,24 +114,14 @@
 }
 .jm-cover-controls button:hover,
 .jm-cover-controls button:focus-visible {
-  background: #e6fcef;
-  color: #082015;
+  background: var(--foreground);
+  color: var(--background);
 }
 .jm-cover:not(.jm-cover-large) .jm-cover-image {
   object-position: left 62%;
   width: 174%;
   max-width: none;
   opacity: 0.55;
-}
-.jm-cover[data-scene="board"],
-.jm-cover[data-scene="office"],
-.jm-cover[data-scene="press"] {
-  background: linear-gradient(105deg, #171822, #633d24);
-}
-.jm-cover[data-scene="dressing"],
-.jm-cover[data-scene="tactics"],
-.jm-cover[data-scene="training"] {
-  background: linear-gradient(120deg, #102534, #005345);
 }
 .jm-board,
 .jm-insignia,
@@ -136,13 +132,11 @@
   top: 50%;
   inset-inline-end: 21%;
   transform: translateY(-50%);
-  filter: drop-shadow(0 12px 12px #00101380);
 }
 .jm-board {
   width: clamp(185px, 23%, 260px);
   transform: translateY(-50%) perspective(720px) rotateX(33deg) rotateZ(-12deg);
-  box-shadow: 1px 4px 0 #030e1399;
-  border: 1px solid #a3f3d182;
+  border: 1px solid var(--pitch-line);
 }
 .jm-insignia {
   opacity: 0.84;
@@ -155,7 +149,7 @@
   min-height: 44px;
   font-weight: 650;
   font-size: var(--text-sm);
-  color: #c1ffdb;
+  color: var(--primary);
 }
 .jm-cover-shortcut:hover {
   text-decoration: underline;
@@ -169,7 +163,7 @@
   top: 44%;
   font-size: var(--text-3xl);
   font-weight: 400;
-  text-shadow: 0 3px 6px #060f16;
+  text-shadow: 0 3px 6px rgb(0 0 0 / 60%);
 }
 .jm-cover-large:has(.jm-match-badges) .jm-cover-image {
   object-position: left 60%;
@@ -195,13 +189,13 @@
   .jm-match-badges,
   .jm-board,
   .jm-insignia {
-    transition: opacity 0.32s;
+    transition: opacity var(--motion-enter) var(--motion-ease);
   }
   .jm-match-badges > :first-child {
-    animation: jm-intro 0.42s ease-out both;
+    animation: jm-intro var(--motion-enter) var(--motion-ease) both;
   }
   .jm-match-badges > :last-child {
-    animation: jm-intro 0.48s 0.06s ease-out both;
+    animation: jm-intro var(--motion-enter) 60ms var(--motion-ease) both;
   }
 }
 @keyframes jm-intro {
@@ -218,7 +212,7 @@
   display: flex;
   align-items: center;
   gap: var(--space-4);
-  padding-inline-end: 252px;
+  padding-inline-end: calc(var(--space-16) * 4);
   overflow-wrap: anywhere;
 }
 .jm-compact-crests {
@@ -226,10 +220,10 @@
   flex-shrink: 0;
 }
 .jm-compact-crests > * + * {
-  margin-inline-start: -10px;
+  margin-inline-start: calc(var(--space-2) * -1);
 }
 .jm-cover .jm-compact strong i {
-  margin-inline: 0.12em;
+  margin-inline: var(--space-1);
   font-style: normal;
   font-weight: 500;
   opacity: 0.72;
@@ -237,7 +231,7 @@
 .jm-cover .jm-compact strong {
   display: block;
   font-weight: 780;
-  font-size: clamp(1.5rem, 2.3vw, 2.4rem);
+  font-size: var(--text-3xl);
   letter-spacing: -0.035em;
   line-height: 1.12;
   margin-top: var(--space-1);
@@ -267,7 +261,7 @@
   }
   .career-content .jm-cover-large {
     min-height: 0;
-    padding-top: 92px;
+    padding-top: calc(var(--space-16) + var(--space-6));
     padding-bottom: var(--space-4);
   }
   .jm-compact {
@@ -280,7 +274,6 @@
   .jm-compact small {
     display: block;
     font-size: var(--text-xs);
-    letter-spacing: 0.08em;
     line-height: 1.4;
   }
   .jm-cover .jm-compact strong {
@@ -288,7 +281,7 @@
     font-size: var(--text-xl);
   }
   .jm-cover .jm-cover-shortcut {
-    margin-block: -6px -10px;
+    margin-block: calc(var(--space-2) * -1);
     font-size: var(--text-xs);
   }
   /* An icon on inner pages: the label stays available to assistive tech. */
@@ -301,7 +294,12 @@
     display: none;
   }
   .jm-cover-large::before {
-    background: linear-gradient(0deg, #09131b 9%, #09131bde 61%, #09131b24 95%);
+    background: linear-gradient(
+      0deg,
+      var(--background) 9%,
+      color-mix(in oklab, var(--background) 87%, transparent) 61%,
+      transparent 95%
+    );
   }
   .jm-cover-controls {
     gap: var(--space-1);
@@ -313,10 +311,10 @@
 }
 @media (prefers-reduced-motion: no-preference) {
   .jm-cover-camera {
-    transition: opacity 0.45s ease-out;
+    transition: opacity var(--motion-enter) var(--motion-ease);
   }
   .jm-cover-caption {
-    animation: jm-caption 0.18s ease-out both;
+    animation: jm-caption var(--motion-enter) var(--motion-ease) both;
   }
   .jm-cover .jm-cover-image {
     animation: jm-establish 11s cubic-bezier(0.15, 0.5, 0.4, 1) both;

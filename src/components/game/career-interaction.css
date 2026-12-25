@@ -1,9 +1,7 @@
 /* Career interaction and reading system. Respect both OS and app preferences. */
 .career-shell {
-  --career-ease: cubic-bezier(0.2, 0.75, 0.25, 1);
-  --career-focus: #a5e8ff;
-  --career-panel: color-mix(in oklab, var(--card) 94%, var(--foreground));
-  accent-color: var(--career-readable-accent, #8ee4cc);
+  --career-focus: var(--info);
+  accent-color: var(--career-readable-accent, var(--primary));
   line-height: 1.55;
   overflow-wrap: break-word;
 }
@@ -28,9 +26,9 @@
 .career-shell :where(button, a, summary):focus-visible,
 .career-menu-sheet :focus-visible,
 .career-preferences :focus-visible {
-  outline: 3px solid var(--career-focus, #a5e8ff);
+  outline: 3px solid var(--career-focus, var(--info));
   outline-offset: 3px;
-  box-shadow: 0 0 0 6px #08121ce6;
+  box-shadow: 0 0 0 6px var(--background);
 }
 .career-shell :where(input, textarea, select):focus-visible {
   outline: 2px solid var(--career-focus);
@@ -46,18 +44,17 @@
   cursor: progress;
 }
 .career-shell [aria-invalid="true"] {
-  border-color: #ff9b9b;
-  outline-color: #ff9b9b;
+  border-color: var(--danger);
+  outline-color: var(--danger);
 }
 .career-primary-button,
 .career-secondary-button,
 .career-search-button,
 .career-icon-button {
   transition:
-    background 160ms var(--career-ease),
-    border-color 160ms var(--career-ease),
-    transform 160ms var(--career-ease),
-    box-shadow 160ms var(--career-ease);
+    background-color var(--motion-press) var(--motion-ease),
+    border-color var(--motion-press) var(--motion-ease),
+    transform var(--motion-press) var(--motion-ease);
 }
 .career-shell :where(.career-primary-button, .career-secondary-button):active {
   transform: translateY(1px) scale(0.985);
@@ -134,16 +131,6 @@
   overscroll-behavior: contain;
   scrollbar-gutter: stable;
 }
-@keyframes career-panel-in {
-  from {
-    opacity: 0;
-    transform: translateY(6px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
 @media (hover: hover) and (pointer: fine) {
   .career-content table tbody tr:hover {
     background: var(--career-accent-soft);
@@ -166,13 +153,13 @@
 }
 @media (prefers-contrast: more) {
   .career-shell {
-    --border: #849bad;
-    --muted-foreground: #d4e0eb;
+    --border: var(--input);
+    --input: var(--foreground);
+    --muted-foreground: var(--foreground);
   }
 }
 html[data-contrast="high"] .career-shell {
-  --career-focus: #ffff80;
-  --career-panel: var(--muted);
+  --career-focus: var(--warning);
 }
 @media (forced-colors: active) {
   .career-shell :where(a, button, input, select, textarea) {

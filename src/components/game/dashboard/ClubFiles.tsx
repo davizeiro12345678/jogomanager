@@ -141,7 +141,7 @@ function NewsFile({ career, words }: { career: CareerState; words: DashboardMess
         news.length ? undefined : { kind: "empty", title: words.noNews, hint: words.noNewsHint }
       }
     >
-      <ul className="file-news">
+      <ul className="file-news" lang="pt-BR">
         {news.map((item) => (
           <li key={item.id}>
             <h3>{item.title}</h3>

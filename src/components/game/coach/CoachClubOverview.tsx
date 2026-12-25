@@ -1,23 +1,15 @@
 import { Link } from "@tanstack/react-router";
 import { ArrowRight } from "lucide-react";
-import type { summarizeCoachSquad } from "@/game/coach-office";
-import type { CareerState } from "@/game/types";
 
-function CoachMeter({ label, value, tone }: { label: string; value: number; tone: string }) {
-  const score = Math.max(0, Math.min(100, Math.round(value)));
-  return (
-    <div className="coach-meter">
-      <div className="coach-meter-label">
-        <span>{label}</span>
-        <strong>
-          {score}
-          <small>/100</small>
-        </strong>
-      </div>
-      <meter min={0} max={100} value={score} aria-label={label} style={{ color: tone }} />
-    </div>
-  );
-}
+import { HudBar } from "@/components/ui/hud";
+import { toneFor } from "@/components/ui/hud-tone";
+import type { summarizeCoachSquad } from "@/game/coach-office";
+import { formatMoney } from "@/game/economy";
+import type { CareerState } from "@/game/types";
+import { coachMessages } from "@/i18n/coach-messages";
+import { featureMessageLanguage, fillMessage } from "@/i18n/feature-messages";
+import { useT } from "@/i18n/provider";
+import "@/components/game/career-file.css";
 
 export function CoachClubOverview({
   career,
@@ -26,40 +18,45 @@ export function CoachClubOverview({
   career: CareerState;
   squad: ReturnType<typeof summarizeCoachSquad>;
 }) {
+  const { lang } = useT();
+  const words = coachMessages(lang);
+  const bars = [
+    [words.morale, squad.morale],
+    [words.condition, squad.condition],
+    [words.form, squad.form],
+    [words.trust, career.approval],
+    [words.fans, career.fanApproval],
+  ] as const;
   return (
     <section id="coach-club" className="coach-office-band" aria-labelledby="coach-club-title">
       <div className="coach-section-heading">
-        <h2 id="coach-club-title">Situação do clube</h2>
-        <Link to="/board">
-          Diretoria <ArrowRight size={16} />
+        <h2 id="coach-club-title">{words.club}</h2>
+        <Link to="/board" className="file-card-link">
+          {words.board} <ArrowRight size={16} aria-hidden="true" />
         </Link>
       </div>
       <div className="coach-meters">
-        <CoachMeter label="Moral do elenco" value={squad.morale} tone="var(--primary)" />
-        <CoachMeter label="Condição física" value={squad.condition} tone="var(--career-focus)" />
-        <CoachMeter label="Forma recente" value={squad.form} tone="var(--career-warning)" />
-        <CoachMeter label="Diretoria" value={career.approval} tone="var(--career-success)" />
-        <CoachMeter label="Torcida" value={career.fanApproval} tone="var(--primary)" />
-        <CoachMeter
-          label="Pressão · menor é melhor"
+        {bars.map(([label, value]) => (
+          <HudBar key={label} label={label} value={value} tone={toneFor(value)} />
+        ))}
+        <HudBar
+          label={words.pressure}
           value={career.pressure}
-          tone="var(--career-danger)"
+          tone={toneFor(100 - career.pressure)}
         />
       </div>
-      <dl className="coach-club-facts">
+      <dl className="file-facts">
         <div>
-          <dt>Caixa</dt>
-          <dd>€ {career.finances.budget.toFixed(1)}M</dd>
+          <dt>{words.cash}</dt>
+          <dd>{formatMoney(career.finances.budget, 1, featureMessageLanguage(lang))}</dd>
         </div>
         <div>
-          <dt>Objetivo na liga</dt>
-          <dd>{career.objective}º lugar</dd>
+          <dt>{words.goal}</dt>
+          <dd>{fillMessage(words.goalText, { n: career.objective })}</dd>
         </div>
         <div>
-          <dt>Propostas de clubes</dt>
-          <dd>
-            <Link to="/board">{career.jobOffers.length} disponíveis</Link>
-          </dd>
+          <dt>{words.offers}</dt>
+          <dd>{career.jobOffers.length}</dd>
         </div>
       </dl>
     </section>

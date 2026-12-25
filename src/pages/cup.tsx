@@ -1,27 +1,24 @@
-import { DataTable, NoCareer, ScreenHeader, SectionCard } from "@/components/game/screen-kit";
-
-import { Trophy } from "lucide-react";
-
-import { GameShell } from "@/components/game/GameShell";
-
-import { Crest } from "@/components/game/Crest";
-
-import { CLUBS, getLeague } from "@/game/data/leagues";
-
-import { countryRegulation } from "@/game/competition-regulations";
-
 import { CompetitionRules } from "@/components/game/CompetitionRules";
-
-import { groupTable, nextPhaseName, stageName } from "@/game/cup";
-
+import { FixtureRow } from "@/components/game/FixtureRow";
+import { GameShell } from "@/components/game/GameShell";
+import { DataTable, EmptyState, NoCareer, SectionCard } from "@/components/game/screen-kit";
+import { type Tone, toneClass } from "@/components/ui/hud-tone";
+import { countryRegulation } from "@/game/competition-regulations";
+import { groupTable, inGroupStage } from "@/game/cup";
+import { CLUBS, getLeague } from "@/game/data/leagues";
+import type { CupGroup, CupState } from "@/game/types";
 import { useCareer } from "@/hooks/useCareer";
-
-import type { CupState, CupTie } from "@/game/types";
+import { type CompetitionMessages, competitionMessages } from "@/i18n/competition-messages";
+import { featureMessageLanguage, fillMessage } from "@/i18n/feature-messages";
+import { useT } from "@/i18n/provider";
+import "@/components/game/career-file.css";
+import "@/components/game/competition-interface.css";
 
 export function CupPage() {
   const { career, isLoading } = useCareer();
-  if (!career)
-    return <NoCareer loading={isLoading} hint="Comece uma carreira para disputar as copas." />;
+  const { lang } = useT();
+  const words = competitionMessages(lang);
+  if (!career) return <NoCareer loading={isLoading} hint={words.start} />;
   const country = getLeague(career.leagueId).country;
   const confed = countryRegulation(country).confederation;
   const cups = (career.cups ?? []).filter(
@@ -36,155 +33,132 @@ export function CupPage() {
 
   return (
     <GameShell career={career}>
-      <ScreenHeader title="Copas e torneios" />
-      <p className="mt-1 text-sm text-muted-foreground">
-        A posição na liga, os títulos de copa e os torneios regionais definem suas vagas. As
-        competições continuam até a final mesmo após sua eliminação.
-      </p>
-      <CompetitionRules career={career} />
-
-      {cups.length === 0 ? (
-        <p className="mt-6 rounded-2xl border border-border/60 surface-card p-5 text-sm text-muted-foreground">
-          O sorteio das copas acontece assim que a primeira rodada da temporada for disputada.
-        </p>
-      ) : (
-        <div className="mt-4 grid gap-4 lg:grid-cols-2">
-          {cups.map((cup) => (
-            <CupCard key={cup.competitionId ?? cup.id} cup={cup} clubId={career.clubId} />
-          ))}
+      <div className="file-page" lang={featureMessageLanguage(lang)} dir="ltr">
+        <header className="file-head">
+          <h1>{words.cups}</h1>
+          <p>{words.cupsHint}</p>
+        </header>
+        <div className="file-stack">
+          {cups.length ? (
+            <div className="file-stack file-pair items-start">
+              {cups.map((cup) => (
+                <CupCard key={cup.competitionId ?? cup.id} cup={cup} clubId={career.clubId} />
+              ))}
+            </div>
+          ) : (
+            <EmptyState title={words.noCups} hint={words.noCupsHint} />
+          )}
+          <CompetitionRules career={career} />
         </div>
-      )}
+      </div>
     </GameShell>
   );
 }
 
-function CupCard({ cup, clubId }: { cup: CupState; clubId: string }) {
-  const status =
-    cup.entered === false
-      ? "Sem vaga nesta edição"
-      : cup.winner
-        ? cup.winner === clubId
-          ? "Campeão"
-          : `Campeão: ${CLUBS[cup.winner]?.name ?? "—"}`
-        : cup.out
-          ? "Eliminado"
-          : `Próxima fase: ${nextPhaseName(cup)}`;
+function stageName(stage: number, words: CompetitionMessages) {
+  return words.stages.split("|")[stage] ?? fillMessage(words.stageOf, { n: 2 ** (4 - stage) });
+}
 
-  const stages = [...new Set(cup.ties.map((t) => t.round))].sort((a, b) => a - b);
+function statusOf(cup: CupState, clubId: string, words: CompetitionMessages): [Tone, string] {
+  if (cup.entered === false) return ["neutral", words.noPlace];
+  if (cup.winner)
+    return cup.winner === clubId
+      ? ["good", words.champion]
+      : ["neutral", fillMessage(words.championIs, { club: CLUBS[cup.winner]?.name ?? "—" })];
+  if (cup.out) return ["bad", words.knockedOut];
+  const stage = inGroupStage(cup)
+    ? fillMessage(words.groupRound, { n: (cup.groupRound ?? 0) + 1 })
+    : stageName(cup.stage, words);
+  return ["good", fillMessage(words.nextStage, { stage })];
+}
+
+/** The stage being played is open; what is over waits folded, latest first. */
+function CupCard({ cup, clubId }: { cup: CupState; clubId: string }) {
+  const { lang } = useT();
+  const words = competitionMessages(lang);
+  const [tone, status] = statusOf(cup, clubId, words);
+  const stages = [...new Set(cup.ties.map((t) => t.round))].sort((a, b) => b - a);
+  const groups = cup.groups ?? [];
+  const own = groups.filter((g) => groupTable(g).some((r) => r.clubId === clubId));
+  const others = groups.filter((g) => !own.includes(g));
+  const playing = inGroupStage(cup);
 
   return (
-    <SectionCard className="rounded-2xl border border-border/60 surface-card p-5">
-      <div className="flex items-center justify-between gap-3">
-        <h2 className="font-display text-lg uppercase tracking-wide">{cup.name}</h2>
-        <span
-          role="status"
-          className={`rounded-full px-2.5 py-1 text-[11px] uppercase tracking-wider ${
-            cup.entered === false
-              ? "bg-secondary text-muted-foreground"
-              : cup.winner === clubId
-                ? "bg-yellow-500/15 text-yellow-500"
-                : cup.out
-                  ? "bg-destructive/15 text-destructive"
-                  : "bg-primary/15 text-primary"
-          }`}
-        >
-          {cup.winner === clubId ? <Trophy aria-hidden className="mr-1 inline size-3" /> : null}
-          {status}
-        </span>
-      </div>
-      {cup.formatNote && (
-        <p className="mt-3 text-xs leading-relaxed text-muted-foreground">{cup.formatNote}</p>
-      )}
-
-      {cup.groups?.length ? (
-        <div className="mt-4 grid gap-3 sm:grid-cols-2">
-          {cup.groups.map((g) => (
-            <div key={g.label} className="rounded-xl bg-secondary/40 p-3">
-              <p className="text-[11px] uppercase tracking-wider text-muted-foreground">
-                Grupo {g.label}
-              </p>
-              <DataTable label="Dados de cup" className="mt-1.5 w-full text-sm">
-                <caption className="sr-only">Classificação do grupo {g.label}</caption>
-                <thead className="text-[11px] uppercase text-muted-foreground">
-                  <tr>
-                    <th className="text-left font-normal">Clube</th>
-                    <th className="w-8 font-normal">J</th>
-                    <th className="w-8 font-normal">SG</th>
-                    <th className="w-8 font-normal">P</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {groupTable(g).map((r, i) => (
-                    <tr
-                      key={r.clubId}
-                      className={
-                        r.clubId === clubId
-                          ? "bg-primary/10"
-                          : i < 2
-                            ? "text-foreground"
-                            : "text-muted-foreground"
-                      }
-                    >
-                      <td className="truncate py-0.5">
-                        <span className="flex items-center gap-1.5">
-                          <span
-                            aria-hidden
-                            className={`h-3 w-1 rounded-full ${i < 2 ? "bg-primary" : "bg-transparent"}`}
-                          />
-                          {CLUBS[r.clubId]?.short ?? r.clubId}
-                        </span>
-                      </td>
-                      <td className="text-center tabular-nums">{r.p}</td>
-                      <td className="text-center tabular-nums">{r.gf - r.ga}</td>
-                      <td className="text-center font-display tabular-nums">{r.pts}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </DataTable>
-            </div>
-          ))}
-        </div>
+    <SectionCard title={cup.name}>
+      <p>
+        <span className={`file-tag ${toneClass[tone]}`}>{status}</span>
+      </p>
+      {cup.formatNote ? (
+        <p className="file-note mt-3">{words.formatNote || cup.formatNote}</p>
       ) : null}
-
-      <div className="mt-4 space-y-4">
-        {stages.map((s) => (
-          <div key={s}>
-            <p className="text-[11px] uppercase tracking-wider text-muted-foreground">
-              {stageName(s)}
-            </p>
-            <ul className="mt-1.5 space-y-1" role="list" aria-label="Confrontos da fase">
+      {own.map((group) => (
+        <GroupTable key={group.label} group={group} clubId={clubId} />
+      ))}
+      <div className="competition-folds">
+        {stages.map((stage, i) => (
+          <details key={stage} open={i === 0 && !playing}>
+            <summary>{stageName(stage, words)}</summary>
+            <ul className="file-rows">
               {cup.ties
-                .filter((t) => t.round === s)
-                .map((t, i) => (
-                  <TieRow key={`${s}-${i}`} tie={t} clubId={clubId} />
+                .filter((t) => t.round === stage)
+                .map((t) => (
+                  <FixtureRow
+                    key={`${t.home}-${t.away}`}
+                    home={t.home}
+                    away={t.away}
+                    score={t.hg === null ? null : `${t.hg}–${t.ag}`}
+                    mine={t.home === clubId || t.away === clubId}
+                  />
                 ))}
             </ul>
-          </div>
+          </details>
         ))}
+        {others.length ? (
+          <details open={playing && !own.length}>
+            <summary>{words.otherGroups}</summary>
+            {others.map((group) => (
+              <GroupTable key={group.label} group={group} clubId={clubId} />
+            ))}
+          </details>
+        ) : null}
       </div>
     </SectionCard>
   );
 }
 
-function TieRow({ tie, clubId }: { tie: CupTie; clubId: string }) {
-  const home = CLUBS[tie.home];
-  const away = CLUBS[tie.away];
-  const mine = tie.home === clubId || tie.away === clubId;
+function GroupTable({ group, clubId }: { group: CupGroup; clubId: string }) {
+  const words = competitionMessages(useT().lang);
+  const name = fillMessage(words.group, { name: group.label });
   return (
-    <li
-      role="listitem"
-      aria-label={`${home?.name || "A definir"} contra ${away?.name || "A definir"}. Placar: ${tie.hg === null ? "Não realizado" : tie.hg + " a " + tie.ag}`}
-      className={`flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-sm ${
-        mine ? "bg-primary/10 ring-1 ring-primary/30" : "bg-secondary/40"
-      }`}
-    >
-      {home ? <Crest club={home} size={18} detail="simple" /> : null}
-      <span className="min-w-0 flex-1 truncate">{home?.name ?? "A definir"}</span>
-      <span className="font-mono text-xs tabular-nums text-muted-foreground">
-        {tie.hg === null ? "–" : `${tie.hg} x ${tie.ag}`}
-      </span>
-      <span className="min-w-0 flex-1 truncate text-right">{away?.name ?? "A definir"}</span>
-      {away ? <Crest club={away} size={18} detail="simple" /> : null}
-    </li>
+    <div className="standings mt-4">
+      <h3>{name}</h3>
+      <p className="file-note mb-2">{words.through}</p>
+      <DataTable label={name} fit="pin">
+        <thead>
+          <tr>
+            <th scope="col">{words.club}</th>
+            {words.cols.split("|").map((col) => (
+              <th key={col} scope="col">
+                {col}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {groupTable(group).map((r, i) => (
+            <tr key={r.clubId} data-mine={r.clubId === clubId || undefined}>
+              <th scope="row" data-zone={i < 2 ? "acesso" : "none"}>
+                {i + 1}. {CLUBS[r.clubId]?.name ?? r.clubId}
+              </th>
+              <td>{r.p}</td>
+              <td>{r.gf - r.ga}</td>
+              <td>
+                <strong>{r.pts}</strong>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </DataTable>
+    </div>
   );
 }

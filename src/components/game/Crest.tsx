@@ -141,7 +141,7 @@ export function Crest({
         loading="lazy"
         draggable={false}
         onError={() => setImgFailed(true)}
-        alt={`Escudo do ${club.name}`}
+        alt={club.name}
         className="shrink-0 rounded-md object-contain drop-shadow-[0_3px_8px_rgba(0,0,0,0.5)]"
       />
     );
@@ -154,7 +154,7 @@ export function Crest({
         height={size}
         viewBox="0 0 64 64"
         role="img"
-        aria-label={`Escudo do ${club.name}`}
+        aria-label={club.name}
         className="shrink-0"
       >
         <path d={path} fill={club.primary} stroke={club.secondary} strokeWidth="3" />
@@ -181,7 +181,7 @@ export function Crest({
       height={size}
       viewBox="0 0 64 64"
       role="img"
-      aria-label={`Escudo do ${club.name}`}
+      aria-label={club.name}
       className="shrink-0 drop-shadow-[0_3px_8px_rgba(0,0,0,0.5)]"
     >
       <defs>

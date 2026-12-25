@@ -1,0 +1,81 @@
+/* Statistics and the press room. Tables, rows and folds come from career-file.css. */
+.career-content .stats-table :is(thead th:not(:first-child), td) {
+  text-align: end;
+}
+.career-content .stats-table tbody th {
+  min-width: 11rem;
+  height: 44px;
+}
+.stats-table thead button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 44px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.stats-table thead button:hover {
+  color: var(--foreground);
+}
+.stats-table thead svg {
+  visibility: hidden;
+}
+.stats-table [aria-sort] button {
+  color: var(--primary);
+}
+.stats-table [aria-sort] svg {
+  visibility: visible;
+}
+
+/* Two players: the higher figure of each pair is the bright one. */
+.stats-duel {
+  display: grid;
+  gap: var(--space-4);
+  margin-block-start: var(--space-6);
+}
+.stats-duel li {
+  display: grid;
+  grid-template-columns: 2.5rem minmax(0, 1fr) 2.5rem;
+  align-items: center;
+  gap: var(--space-3);
+  color: var(--muted-foreground);
+  font-size: var(--text-sm);
+  text-align: center;
+}
+.stats-duel strong {
+  font-family: var(--font-mono);
+  font-size: var(--text-lg);
+}
+.stats-duel [data-ahead] {
+  color: var(--primary);
+}
+.stats-duel-bars {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-1);
+  margin-block-start: var(--space-1);
+}
+.stats-duel-bars > :first-child {
+  transform: scaleX(-1);
+}
+.career-content .file-pair .file-folds {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* The news reads as one column of short stories. */
+.news-list {
+  display: grid;
+  gap: var(--space-4);
+  max-width: 48rem;
+}
+.news-list article {
+  padding-block-end: var(--space-4);
+  border-block-end: 1px solid var(--border);
+}
+.career-content .news-list h2 {
+  margin-block: var(--space-2) var(--space-1);
+  font-family: var(--font-sans);
+  font-size: var(--text-base);
+  font-weight: 600;
+  letter-spacing: 0;
+}
