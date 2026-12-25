@@ -20,7 +20,7 @@ import { useFrame } from "@react-three/fiber";
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { crowdSceneState, feedCrowd } from "./crowd-reaction-context";
-import { ribbonTexture } from "./textures/tifo";
+import { bannerInk, cardLetters, ribbonTexture } from "./textures/tifo";
 
 /** Metres the lens may travel before the close seats are chosen again. */
 const REPACK_DISTANCE = 1.5;
@@ -136,10 +136,23 @@ export function BowlStands({
   );
   // The match decides how full the ground is; the player's setting scales it.
   const share = Math.min(0.97, occupancy * useVisual().crowdDensity);
-  const blocks = useMemo(
-    () => bowlAttendance(bowlSeats(layout), homeColor, awayColor, share),
-    [layout, homeColor, awayColor, share],
-  );
+  const blocks = useMemo(() => {
+    const rows = Math.min(11, layout.lowerRows);
+    // The block between two aisles behind the goal is 14.9 of these 37 metres.
+    const read = cardLetters(home.short, 54);
+    return bowlAttendance(
+      bowlSeats(layout),
+      homeColor,
+      awayColor,
+      share,
+      read && {
+        ink: bannerInk(homeColor, home.secondary),
+        rows,
+        // The lowest rows stop at the television platform behind the goal.
+        at: (along, row) => read(0.5 + along / 37, (row - 1.5) / (rows - 1)),
+      },
+    );
+  }, [layout, homeColor, awayColor, share, home.short, home.secondary]);
   const shared = useMemo(() => {
     const uniforms = createBowlCrowdUniforms();
     const far = bowlSupporterGeometry("far");

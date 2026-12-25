@@ -11,6 +11,8 @@ const light = (hex: string) => {
 it("keeps the club letters when they can be read on the cloth", () => {
   expect(bannerInk("#101418", "#f5f5f2")).toBe("#f5f5f2");
   expect(bannerInk("#ffffff", "#0b2a6b")).toBe("#0b2a6b");
+  // Black on a mid blue is legal contrast and still unreadable under a roof.
+  expect(bannerInk("#0d8bd9", "#101418")).toBe("#ffffff");
 });
 
 it("never leaves letters that fade into the cloth", () => {

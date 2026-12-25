@@ -161,6 +161,40 @@ describe("seated crowd", () => {
     expect(target.y).toBeGreaterThan(0.7);
   });
 
+  it("holds up the letters of the club behind the home goal, and only there", () => {
+    const asked: [number, number][] = [];
+    const letters = {
+      ink: "#ffffff",
+      rows: 9,
+      at: (along: number, row: number) => {
+        asked.push([along, row]);
+        return along > 0;
+      },
+    };
+    const blocks = bowlAttendance(seats, "#c8102e", "#0a6b3d", 1, letters);
+    expect(asked.length).toBeGreaterThan(300);
+    for (const [along, row] of asked) {
+      expect(Math.abs(along)).toBeLessThan(19);
+      expect(row).toBeLessThan(letters.rows);
+    }
+    // From the pitch, +z of that stand lies on the reader's right.
+    let [left, right] = [0, 0];
+    for (const { shirts, matrices: m, count } of blocks)
+      for (let seat = 0; seat < count; seat++) {
+        const [x, y, z] = [12, 13, 14].map((axis) => m[seat * 16 + axis]!) as [
+          number,
+          number,
+          number,
+        ];
+        const pale = shirts[seat * 3 + 1]! > 0.5 && shirts[seat * 3 + 2]! > 0.5;
+        if (!pale || x < 61 || y > 9 || Math.abs(z) > 18) continue;
+        if (z > 0) right++;
+        else left++;
+      }
+    expect(right).toBeGreaterThan(150);
+    expect(left).toBeLessThan(right / 10);
+  });
+
   it("puts flags above the balcony, not inside it", () => {
     expect(bowlHeightAt(11, 0)).toBe(2);
     expect(bowlHeightAt(11, 9)).toBeGreaterThan(bowlHeightAt(11, 6) + 2);

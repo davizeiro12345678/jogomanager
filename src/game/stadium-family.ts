@@ -10,8 +10,6 @@ export interface StadiumFamilySpec {
   readonly steelColor: string;
   readonly steelRoughness: number;
   readonly steelMetalness: number;
-  readonly wallDay: string;
-  readonly wallNight: string;
   readonly fasciaEmissiveNight: number;
   readonly roofCoverage: "partial" | "full";
 }
@@ -26,8 +24,6 @@ const FAMILIES: Record<StadiumFamilyId, StadiumFamilySpec> = {
     steelColor: "#535d67",
     steelRoughness: 0.56,
     steelMetalness: 0.64,
-    wallDay: "#485058",
-    wallNight: "#2b323b",
     fasciaEmissiveNight: 0.14,
     roofCoverage: "partial",
   },
@@ -40,8 +36,6 @@ const FAMILIES: Record<StadiumFamilyId, StadiumFamilySpec> = {
     steelColor: "#4c5762",
     steelRoughness: 0.52,
     steelMetalness: 0.68,
-    wallDay: "#3f4852",
-    wallNight: "#262e38",
     fasciaEmissiveNight: 0.22,
     roofCoverage: "partial",
   },
@@ -54,8 +48,6 @@ const FAMILIES: Record<StadiumFamilyId, StadiumFamilySpec> = {
     steelColor: "#46515c",
     steelRoughness: 0.48,
     steelMetalness: 0.72,
-    wallDay: "#38414a",
-    wallNight: "#232a33",
     fasciaEmissiveNight: 0.3,
     roofCoverage: "full",
   },
@@ -68,8 +60,6 @@ const FAMILIES: Record<StadiumFamilyId, StadiumFamilySpec> = {
     steelColor: "#434e59",
     steelRoughness: 0.46,
     steelMetalness: 0.74,
-    wallDay: "#333c46",
-    wallNight: "#1f2731",
     fasciaEmissiveNight: 0.34,
     roofCoverage: "full",
   },
@@ -82,8 +72,6 @@ const FAMILIES: Record<StadiumFamilyId, StadiumFamilySpec> = {
     steelColor: "#3e4954",
     steelRoughness: 0.44,
     steelMetalness: 0.76,
-    wallDay: "#2e3741",
-    wallNight: "#1c232d",
     fasciaEmissiveNight: 0.38,
     roofCoverage: "full",
   },

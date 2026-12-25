@@ -41,12 +41,34 @@ function finish(c: HTMLCanvasElement) {
 const _mosaic = new Map<string, THREE.Texture | null>();
 
 /**
- * Mosaico de cartolinas: milhares de quadradinhos formando faixas
- * diagonais nas cores do clube, com falhas (torcedor que não levantou
- * a cartolina) para não parecer impresso.
+ * Letters of a card mosaic: whether the card at these shares of the sheet, from
+ * the left and from its lowest row, belongs to one. `width` is what they may take
+ * of its 140 columns. Null without a canvas.
  */
-export function mosaicTexture(a: string, b: string) {
-  const key = `${a}|${b}`;
+export function cardLetters(text: string, width = 100) {
+  const made = cv(140, 36);
+  if (!made) return null;
+  const { ctx } = made;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  // A heavier cut closes the holes of an R once a person is a whole pixel.
+  ctx.font = "700 42px system-ui, sans-serif";
+  // Each letter keeps its own cell, or a tight F and L read as one.
+  const cell = width / text.length;
+  for (let i = 0; i < text.length; i++)
+    ctx.fillText(text[i]!.toUpperCase(), 70 + (i + 0.5) * cell - width / 2, 22, cell * 0.84);
+  const { data } = ctx.getImageData(0, 0, 140, 36);
+  return (across: number, up: number) =>
+    data[(Math.floor((1 - up) * 36) * 140 + Math.floor(across * 140)) * 4 + 3]! > 100;
+}
+
+/**
+ * Mosaico de cartolinas: milhares de quadradinhos formando a sigla do
+ * clube, com falhas (torcedor que não levantou a cartolina) para não
+ * parecer impresso.
+ */
+export function mosaicTexture(short: string, a: string, b: string) {
+  const key = `${short}|${a}|${b}`;
   const hit = _mosaic.get(key);
   if (hit !== undefined) return hit;
   const made = cv(256, 128);
@@ -55,6 +77,8 @@ export function mosaicTexture(a: string, b: string) {
     return null;
   }
   const { c, ctx } = made;
+  const letters = cardLetters(short);
+  const ink = bannerInk(a, b);
   const rand = rng(0x70f0);
   // Individual 0.5 m-ish cards in a raked tier. The canvas is transparent,
   // so gaps expose real stadium geometry and close-range spectators.
@@ -65,9 +89,8 @@ export function mosaicTexture(a: string, b: string) {
     for (let x = 0; x < 256; x += cardWidth) {
       const r = rand();
       if (r < 0.14) continue; // an empty seat or a supporter not holding a card
-      const band = Math.floor((x + y * 0.85) / 23) % 2 === 0;
-      const col = r < 0.16 ? "#20252b" : r < 0.19 ? "#e8e8e8" : band ? a : b;
-      ctx.fillStyle = col;
+      const inked = letters?.((x + 1.5) / 256, 1 - (y + 3.5) / 128);
+      ctx.fillStyle = r < 0.16 ? "#20252b" : inked ? ink : a;
       ctx.globalAlpha = 0.88 + rand() * 0.12;
       ctx.fillRect(x + 0.3 + (rand() - 0.5) * 0.35, y + 0.65 + (rand() - 0.5) * 0.45, 2.4, 5.7);
     }
@@ -80,7 +103,7 @@ export function mosaicTexture(a: string, b: string) {
 
 /* ------------------------------------------------------------------- faixa */
 
-const light = (color: THREE.Color) => 0.2126 * color.r + 0.7152 * color.g + 0.0722 * color.b;
+export const light = (color: THREE.Color) => 0.2126 * color.r + 0.7152 * color.g + 0.0722 * color.b;
 
 /** Club colours are picked to sit side by side, not to be read on each other:
  * red letters vanish on a green cloth. Then the letters turn white or black. */
@@ -90,8 +113,11 @@ export function bannerInk(cloth: string, letters: string): string {
     const own = light(new THREE.Color(ink));
     return (Math.max(own, ground) + 0.05) / (Math.min(own, ground) + 0.05);
   };
-  if (contrast(letters) >= 4.5) return letters;
-  return contrast("#ffffff") >= contrast("#101418") ? "#ffffff" : "#101418";
+  // Shade and night swallow dark letters: they stay only where white fails.
+  const pale = contrast("#ffffff") >= 3.5;
+  const lighter = light(new THREE.Color(letters)) > ground;
+  if (contrast(letters) >= 4.5 && (lighter || !pale)) return letters;
+  return pale ? "#ffffff" : "#101418";
 }
 
 /** What supporters paint; the first cloth carries the name of the club. */

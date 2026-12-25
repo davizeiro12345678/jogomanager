@@ -15,11 +15,15 @@ it("leaves real gaps between individual tifo cards instead of an opaque wall", (
     restore: () => undefined,
     translate: () => undefined,
     rotate: () => undefined,
+    fillText: () => undefined,
+    getImageData: (_x: number, _y: number, width: number, height: number) => ({
+      data: new Uint8ClampedArray(width * height * 4),
+    }),
   };
   const canvas = { width: 0, height: 0, getContext: () => ctx };
   vi.stubGlobal("document", { createElement: () => canvas });
   try {
-    const tex = mosaicTexture("#f1a808", "#152a57");
+    const tex = mosaicTexture("AZU", "#f1a808", "#152a57");
     expect(tex).not.toBeNull();
     expect(clears).toContainEqual([0, 0, 256, 128]);
     expect(fills.some(([, , width, height]) => width === 256 && height === 128)).toBe(false);

@@ -4,16 +4,18 @@ import { StaticBatch } from "./StaticBatch";
 import { RigidActorBatch } from "./RigidActorBatch";
 import { useDisposable } from "../useDisposable";
 import * as THREE from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { censusRef } from "@/game/scene-census";
 import { FIELD_X, FIELD_Z, type SimView } from "@/game/sim";
-import { pressBox, roofCanopyBoxes } from "@/game/stadium-bowl-layout";
-import { metalAlbedo, metalRoughness, grilleTexture } from "./textures/metal";
+import { sidelineFigureParts } from "@/game/sideline-figure";
+import { bowlLayout, bowlSidePoint, pressBox } from "@/game/stadium-bowl-layout";
+import { metalAlbedo, metalRoughness } from "./textures/metal";
 import { lightGlowTexture } from "./textures/light-glow";
 
 /**
  * Adereços do estádio: o que dá escala e "vida" à arena e que o jogador
  * reconhece de uma transmissão — banco de reservas coberto, túnel iluminado,
- * grades de setor, escadas, câmeras de TV, cabines de imprensa e portões.
+ * câmeras de TV, cabines de imprensa e gruas.
  *
  * Tudo é geometria simples e compartilhada; nada aqui roda por quadro,
  * exceto o leve giro das câmeras de TV acompanhando a bola.
@@ -103,7 +105,7 @@ function Dugout({ x, color }: { x: number; color: string }) {
           castShadow
           receiveShadow
         >
-          <sphereGeometry args={[0.12, 8, 6]} />
+          <sphereGeometry args={[0.12, 6, 4]} />
           <meshStandardMaterial color="#e6e8e4" roughness={0.7} />
         </mesh>
       ))}
@@ -181,81 +183,24 @@ function Tunnel() {
   );
 }
 
-/* ------------------------------------------------------ grades e escadas */
-
-function SectorGrilles({ rings }: { rings: number }) {
-  const tex = useMemo(() => grilleTexture(), []);
-  const mat = useDisposable(() => {
-    const m = new THREE.MeshStandardMaterial({
-      color: "#b9c2cb",
-      roughness: 0.5,
-      metalness: 0.6,
-      transparent: true,
-      alphaTest: 0.35,
-      side: THREE.DoubleSide,
-      forceSinglePass: true,
-    });
-    if (tex) {
-      const t = tex.clone();
-      t.needsUpdate = true;
-      t.repeat.set(8, 1);
-      m.map = t;
-      m.alphaMap = t;
-    }
-    return { material: m, texture: m.map };
-  }, [tex]).material;
-
-  const height = 2.0 + rings * 1.45;
-  return (
-    <group>
-      {/* grade baixa separando o campo da primeira fila */}
-      {[-1, 1].map((z) => (
-        <mesh key={`z${z}`} position={[0, 1.1, z * (FIELD_Z + 7.6)]} material={mat}>
-          <planeGeometry args={[FIELD_X * 2 + 24, 2.2]} />
-        </mesh>
-      ))}
-      {[-1, 1].map((x) => (
-        <mesh
-          key={`x${x}`}
-          position={[x * (FIELD_X + 9.6), 1.1, 0]}
-          rotation={[0, Math.PI / 2, 0]}
-          material={mat}
-        >
-          <planeGeometry args={[FIELD_Z * 2 + 20, 2.2]} />
-        </mesh>
-      ))}
-      {/* corredores: faixas de escada subindo os anéis, a cada setor */}
-      {[-1, 1].map((z) =>
-        [-3, -1.5, 0, 1.5, 3].map((k) => (
-          <mesh
-            key={`s${z}${k}`}
-            position={[k * 18, height / 2 + 1, z * (FIELD_Z + 8.5 + (rings * 1.5) / 2)]}
-            rotation={[z > 0 ? -0.76 : 0.76, 0, 0]}
-          >
-            <boxGeometry args={[1.6, 0.16, Math.max(4, rings * 2.1)]} />
-            <meshStandardMaterial color="#8d949b" roughness={0.85} />
-          </mesh>
-        )),
-      )}
-    </group>
-  );
-}
-
 /* --------------------------------------------------------- câmeras de TV */
 
-function TvCameras({ sim }: { sim: SimView }) {
+/** The platforms the bowl keeps free of seats: x, z and the turn to the pitch. */
+const CAMERA_PLATFORMS = bowlLayout(4)
+  .gaps.filter(({ kind }) => kind === "platform")
+  .map(({ side, at }) => {
+    const { x, z, nx, nz } = bowlSidePoint(side, at);
+    return [x + nx * 0.45, z + nz * 0.45, Math.atan2(-nx, -nz)] as const;
+  });
+
+function TvCameras({ sim, modelled }: { sim: SimView; modelled: boolean }) {
   const refs = useRef<(THREE.Group | null)[]>([]);
-  const spots = useMemo(
-    () =>
-      [
-        [-32, FIELD_Z + 10.5],
-        [0, FIELD_Z + 11.5],
-        [32, FIELD_Z + 10.5],
-        [-(FIELD_X + 12), 0],
-        [FIELD_X + 12, 0],
-      ] as const,
-    [],
-  );
+  const operator = useDisposable(() => {
+    const parts = sidelineFigureParts({ h: 1.74, torso: "#1d2b3a", legs: "#171b20" });
+    const merged = mergeGeometries(parts)!.rotateY(Math.PI);
+    parts.forEach((part) => part.dispose());
+    return merged;
+  }, []);
   useFrame(() => {
     // A cena recebe o mesmo SimView durante a partida; a pose visual é
     // atualizada por snapshot. Consultá-la por frame evita que as câmeras
@@ -263,54 +208,80 @@ function TvCameras({ sim }: { sim: SimView }) {
     const ball = sim.visualBall ?? sim.ball;
     refs.current.forEach((g, i) => {
       if (!g) return;
-      const s = spots[i]!;
-      g.rotation.y = Math.atan2(ball.x - s[0], ball.z - s[1]) + Math.PI;
+      const [x, z, turn] = CAMERA_PLATFORMS[i]!;
+      g.rotation.y = Math.atan2(ball.x - x, ball.z - z) - turn;
     });
   }, -20);
-  return (
-    <group>
-      {spots.map((s, i) => (
-        <group key={i} position={[s[0], 0, s[1]]}>
-          {/* tripé */}
-          {[0, 2.1, 4.2].map((a) => (
-            <mesh
-              key={a}
-              position={[Math.sin(a) * 0.4, 0.8, Math.cos(a) * 0.4]}
-              rotation={[Math.cos(a) * 0.25, 0, -Math.sin(a) * 0.25]}
-            >
-              <cylinderGeometry args={[0.045, 0.045, 1.7, 6]} />
-              <meshStandardMaterial color="#20262c" roughness={0.8} />
-            </mesh>
-          ))}
-          <group
-            ref={(el) => {
-              refs.current[i] = el;
-            }}
-            position={[0, 1.75, 0]}
-          >
-            <Boxes list={[[0, 0, 0, 0.5, 0.42, 1.1]]} color={BLACK} roughness={0.7} />
-            <Boxes list={[[0, 0.3, -0.2, 0.28, 0.2, 0.28]]} color="#e6eef6" roughness={0.7} />
-            <mesh position={[0, 0.02, 0.72]}>
-              <cylinderGeometry args={[0.16, 0.19, 0.5, 12]} />
-              <meshStandardMaterial color="#0b0e11" roughness={0.4} metalness={0.5} />
-            </mesh>
-          </group>
-          {/* operador */}
-          <mesh position={[0, 0.9, -0.75]}>
-            <capsuleGeometry args={[0.24, 0.8, 3, 8]} />
-            <meshStandardMaterial color="#1d2b3a" roughness={0.9} />
-          </mesh>
-          <mesh position={[0, 1.62, -0.75]}>
-            <sphereGeometry args={[0.17, 10, 8]} />
-            <meshStandardMaterial color="#d7a377" roughness={0.75} />
-          </mesh>
-        </group>
+  return CAMERA_PLATFORMS.map(([x, z, turn], i) => (
+    <group key={i} position={[x, 2, z]} rotation={[0, turn, 0]}>
+      {/* tripé */}
+      {[0, 2.1, 4.2].map((a) => (
+        <mesh
+          key={a}
+          position={[Math.sin(a) * 0.4, 0.8, Math.cos(a) * 0.4]}
+          rotation={[-Math.cos(a) * 0.25, 0, Math.sin(a) * 0.25]}
+          receiveShadow
+        >
+          <cylinderGeometry args={[0.045, 0.045, 1.7, 6]} />
+          <meshStandardMaterial color={DARK} roughness={0.8} />
+        </mesh>
       ))}
+      <group
+        ref={(el) => {
+          refs.current[i] = el;
+        }}
+        position={[0, 1.75, 0]}
+      >
+        <Boxes list={[[0, 0, 0, 0.36, 0.38, 0.8]]} color={BLACK} roughness={0.7} />
+        <Boxes list={[[0, 0.27, -0.2, 0.24, 0.17, 0.24]]} color="#5b646d" roughness={0.7} />
+        <mesh position={[0, 0.02, 0.6]} rotation={[Math.PI / 2, 0, 0]} receiveShadow>
+          <cylinderGeometry args={[0.17, 0.13, 0.5, 12]} />
+          <meshStandardMaterial color="#0b0e11" roughness={0.4} metalness={0.5} />
+        </mesh>
+      </group>
+      {/* The operator stands one row up, with an eye to the finder. */}
+      <mesh geometry={operator} position={[0, modelled ? 0.7 : 0, -0.75]} receiveShadow>
+        <meshStandardMaterial vertexColors roughness={0.9} />
+      </mesh>
     </group>
-  );
+  ));
 }
 
 /* -------------------------------------------------- imprensa e camarotes */
+
+/** Seen through a lit window: the lamp above, desks, screens and people at work. */
+function pressRoomView() {
+  if (typeof document === "undefined") return null;
+  const canvas = document.createElement("canvas");
+  canvas.width = 128;
+  canvas.height = 44;
+  const c = canvas.getContext("2d");
+  if (!c) return null;
+  const glow = c.createLinearGradient(0, 0, 0, 44);
+  glow.addColorStop(0, "#ffffff");
+  glow.addColorStop(1, "#4a3a2a");
+  c.fillStyle = glow;
+  c.fillRect(0, 0, 128, 44);
+  c.fillStyle = "#7fa9d8";
+  for (const x of [25, 52, 91]) c.fillRect(x, 28, 10, 8);
+  c.fillStyle = "#0e0b09";
+  c.fillRect(0, 36, 128, 8);
+  c.fillRect(63, 0, 2, 44);
+  for (const [x, y] of [
+    [15, 21],
+    [42, 25],
+    [80, 20],
+    [110, 24],
+  ] as const) {
+    c.beginPath();
+    c.arc(x, y, 3.6, 0, 7);
+    c.ellipse(x, y + 13, 7.5, 9, 0, 0, 7);
+    c.fill();
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
+}
 
 /** Centres of the rooms along the stand. */
 const PRESS_ROOMS = Array.from({ length: 14 }, (_, room) => (room - 6.5) * 5.2);
@@ -325,6 +296,7 @@ function PressBoxes({
   modelled: boolean;
 }) {
   const box = pressBox(rings, modelled);
+  const view = useDisposable(() => (night ? pressRoomView() : null), [night]);
   const glass = useDisposable(
     () =>
       new THREE.MeshStandardMaterial({
@@ -354,7 +326,8 @@ function PressBoxes({
               )}
               color={BLACK}
               emissive={lit ? "#ffcf96" : "#000000"}
-              emissiveIntensity={lit ? 0.32 : 1}
+              emissiveIntensity={lit ? 0.6 : 1}
+              emissiveMap={lit ? view : null}
             />
           ))}
           <mesh
@@ -370,30 +343,12 @@ function PressBoxes({
   );
 }
 
-/* ------------------------------------------------------ portões e placas */
+/* --------------------------------------------------------------- gruas */
 
-function Gates({ rings, color }: { rings: number; color: string }) {
-  const spots = [-48, -24, 0, 24, 48].flatMap((x) =>
-    [-1, 1].map((z) => [x, z * (FIELD_Z + 10 + rings * 1.5)] as const),
-  );
-  return (
-    <>
-      <Boxes list={spots.map(([x, z]): Box => [x, 2.1, z, 5.4, 4.2, 0.5])} color={DARK} />
-      <Boxes
-        list={spots.map(([x, z]): Box => [x, 4.7, z + 0.3, 5.6, 0.9, 0.2])}
-        color={color}
-        emissive={color}
-        emissiveIntensity={0.28}
-        roughness={0.6}
-      />
-    </>
-  );
-}
-
-/** Behind-goal broadcast jibs: immutable, in the dark finishes of the dugouts. */
+/** Behind-goal broadcast jibs, between the boards and the wall of the stand. */
 function BroadcastJibs() {
   return [-1, 1].map((side) => (
-    <group key={side} position={[side * (FIELD_X + 10.2), 0, 15.5]}>
+    <group key={side} position={[side * (FIELD_X + 7.6), 0, 21.5]}>
       <Boxes
         list={[
           [0, 0.14, 0, 1.1, 0.28, 0.9],
@@ -422,39 +377,9 @@ function BroadcastJibs() {
   ));
 }
 
-/** Canopy over the far stand of a ground without a roof all around. */
-function RoofCanopy({ rings, color }: { rings: number; color: string }) {
-  const metal = useMetal("#737e88", 4);
-  const { slab, strip } = roofCanopyBoxes(rings);
-  const length = FIELD_X * 2 + 34;
-
-  return (
-    <group position={[0, slab.y, -slab.z]}>
-      <mesh material={metal}>
-        <boxGeometry args={[length, slab.height, slab.depth]} />
-      </mesh>
-      <mesh position={[0, strip.y - slab.y, slab.z - strip.z]}>
-        <boxGeometry args={[length - 2, strip.height, strip.depth]} />
-        <meshBasicMaterial color={color} toneMapped={false} />
-      </mesh>
-      {[-1, -0.5, 0, 0.5, 1].map((fraction) => (
-        <mesh
-          key={fraction}
-          position={[fraction * (length - 4), -1.45, 1.7]}
-          rotation={[0, 0, -0.18]}
-          material={metal}
-        >
-          <boxGeometry args={[0.16, 2.9, 0.16]} />
-        </mesh>
-      ))}
-    </group>
-  );
-}
-
 /* ------------------------------------------------------------- conjunto */
 
 export function StadiumProps({
-  roof = "total",
   rings,
   quality,
   homeColor,
@@ -467,6 +392,7 @@ export function StadiumProps({
   quality: PropsQuality;
   /** The stands are the modelled bowl, not the boxed terraces. */
   modelled?: boolean;
+  /** Unused since the stand draws its own roof; the scene still passes it. */
   roof?: import("@/game/customStyle").RoofKind;
   homeColor: string;
   awayColor: string;
@@ -476,26 +402,23 @@ export function StadiumProps({
   return (
     <group ref={censusRef("props")}>
       {/*
-        Props imutáveis em lote único: cada mesh de grade, camarote, portão e
-        cobertura era um desenho separado. Com anéis em 11, eram mais de cem
-        chamadas só de cenário. O `TvCameras` fica fora porque gira com a bola.
+        Props imutáveis em lote único: cada mesh de banco, túnel, cabine e grua
+        era um desenho separado. Com anéis em 11, eram mais de cem chamadas só
+        de cenário. O `TvCameras` fica fora porque gira com a bola.
       */}
       <StaticBatch
         immutable
-        signature={`props:${roof}:${rings}:${homeColor}:${awayColor}:${quality}:${night}:${modelled}`}
+        signature={`props:${rings}:${homeColor}:${awayColor}:${quality}:${night}:${modelled}`}
       >
         <Dugout x={-14} color={homeColor} />
         <Dugout x={14} color={awayColor} />
         <Tunnel />
-        {quality !== "baixa" && !modelled && <SectorGrilles rings={rings} />}
         {quality !== "baixa" && <BroadcastJibs />}
         {quality === "alta" && <PressBoxes rings={rings} night={night} modelled={modelled} />}
-        {quality === "alta" && <Gates rings={rings} color={homeColor} />}
-        {quality === "alta" && roof === "parcial" && <RoofCanopy rings={rings} color={homeColor} />}
       </StaticBatch>
       {quality !== "baixa" && (
         <RigidActorBatch signature="tv-cameras">
-          <TvCameras sim={sim} />
+          <TvCameras sim={sim} modelled={modelled} />
         </RigidActorBatch>
       )}
     </group>

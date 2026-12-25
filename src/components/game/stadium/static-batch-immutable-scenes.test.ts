@@ -30,9 +30,9 @@ describe("static scene observation budgets", () => {
     }
   });
   it("commits permanent roof geometry as an immutable batch", () => {
-    const markup = renderToStaticMarkup(createElement(StadiumRoof, { rings: 8 }));
+    const markup = renderToStaticMarkup(createElement(StadiumRoof, { rings: 8, time: "dia" }));
     expect(markup).toContain('data-batch-immutable="true"');
-    expect(markup).toContain('data-batch-signature="roof:8"');
+    expect(markup).toContain('data-batch-signature="roof:8:dia:false"');
   });
 
   it("tracks weather-dependent floodlight appearance in an immutable batch key", () => {

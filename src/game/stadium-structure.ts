@@ -18,7 +18,7 @@ export function stadiumRoofStructure(
   rings: number,
   fieldX: number,
   fieldZ: number,
-  part: "all" | "permanent" | "camera-side" = "all",
+  part: "all" | "permanent" | "camera-side" | "far" = "all",
 ) {
   const pieces: THREE.BufferGeometry[] = [];
   const outer = 9 + rings * 1.5;
@@ -58,15 +58,18 @@ export function stadiumRoofStructure(
     beamTruss(lower, middleTop, 0.12);
     beamTruss(rear, middleBottom, 0.12);
   };
-  for (const sign of [-1, 1]) {
+  // A ground with one covered stand carries its roof over the far side only.
+  const far = part === "far";
+  for (const sign of far ? [-1] : [-1, 1]) {
     for (let i = -5; i <= 5; i++) truss((i * (fieldX * 2 + 20)) / 10, sign, false);
-    for (let i = -3; i <= 3; i++) truss((i * (fieldZ * 2 + 14)) / 6, sign, true);
+    if (!far) for (let i = -3; i <= 3; i++) truss((i * (fieldZ * 2 + 14)) / 6, sign, true);
     beam(
       new THREE.Vector3(-fieldX - 10, roof - 0.6, sign * (fieldZ + outer + front)),
       new THREE.Vector3(fieldX + 10, roof - 0.6, sign * (fieldZ + outer + front)),
       0.14,
       sign === 1,
     );
+    if (far) continue;
     beam(
       new THREE.Vector3(sign * (fieldX + outer + front), roof - 0.6, -fieldZ - 7),
       new THREE.Vector3(sign * (fieldX + outer + front), roof - 0.6, fieldZ + 7),

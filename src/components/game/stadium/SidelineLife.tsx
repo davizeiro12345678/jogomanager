@@ -16,8 +16,10 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 
 import { censusRef } from "@/game/scene-census";
 import { SidelineFlashBatch } from "@/game/sideline-flash-batch";
+import { readChange, type ShirtNumber } from "@/game/sideline-change";
 import { sidelineFigureParts, type SidelineFigure } from "@/game/sideline-figure";
 import { FIELD_X, FIELD_Z } from "@/game/sim";
+import type { SimView } from "@/game/sim-contracts";
 import { createStadiumCosmeticRng, DEFAULT_STADIUM_FIXTURE } from "./stadium-cosmetics";
 
 /** Enfileira uma pessoa da beira do campo já orientada e posicionada. */
@@ -44,36 +46,50 @@ function mergeFigures(geos: THREE.BufferGeometry[]) {
   return merged;
 }
 
-/** Placa de substituição do 4º árbitro (entra 7, sai 10). */
-function subBoardTexture() {
-  if (typeof document === "undefined") return new THREE.Texture();
-  const canvas = document.createElement("canvas");
-  canvas.width = 128;
-  canvas.height = 160;
-  const c = canvas.getContext("2d")!;
-  c.fillStyle = "#101114";
-  c.fillRect(0, 0, 128, 160);
-  c.strokeStyle = "#3a3d42";
-  c.lineWidth = 6;
-  c.strokeRect(4, 4, 120, 152);
-  c.textAlign = "center";
-  c.font = "700 52px sans-serif";
-  c.fillStyle = "#37d67a";
-  c.fillText("7 ▲", 64, 66);
-  c.fillStyle = "#ff5a5a";
-  c.fillText("10 ▼", 64, 130);
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
+/** Placa do 4º árbitro: apagada na cintura, acesa no alto durante uma troca. */
+function subBoard() {
+  const canvas = typeof document === "undefined" ? null : document.createElement("canvas");
+  if (canvas) {
+    canvas.width = 128;
+    canvas.height = 160;
+  }
+  const texture = canvas ? new THREE.CanvasTexture(canvas) : new THREE.Texture();
+  texture.colorSpace = THREE.SRGBColorSpace;
+  const c = canvas?.getContext("2d");
+  const show = (on?: number, off?: number) => {
+    if (!c) return;
+    c.fillStyle = "#101114";
+    c.fillRect(0, 0, 128, 160);
+    c.strokeStyle = "#3a3d42";
+    c.lineWidth = 6;
+    c.strokeRect(4, 4, 120, 152);
+    c.textAlign = "center";
+    c.font = "700 52px sans-serif";
+    c.fillStyle = "#37d67a";
+    if (on !== undefined) c.fillText(`${on} ▲`, 64, 66);
+    c.fillStyle = "#ff5a5a";
+    if (off !== undefined) c.fillText(`${off} ▼`, 64, 130);
+    texture.needsUpdate = true;
+  };
+  show();
+  return { texture, show };
 }
+
+/** Seconds the board stays up, and how high it is held at rest and in a change. */
+const BOARD_SECONDS = 9;
+const BOARD_REST = 1.08;
+const BOARD_RAISED = 2.18;
 
 const skinMaterial = () =>
   new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, metalness: 0 });
 
 export const SidelineLife = memo(function SidelineLife({
+  sim,
   goalPulse,
   fixtureKey = DEFAULT_STADIUM_FIXTURE,
 }: {
+  /** Whose substitutions the fourth official announces. */
+  sim?: SimView;
   goalPulse: React.MutableRefObject<number>;
   fixtureKey?: string;
 }) {
@@ -81,7 +97,8 @@ export const SidelineLife = memo(function SidelineLife({
     const geos: THREE.BufferGeometry[] = [];
     for (const side of [-1, 1]) {
       for (const z of [-4.2, 0, 4.2]) {
-        pushFigure(geos, side * (FIELD_X + 3.6), z, side > 0 ? -Math.PI / 2 : Math.PI / 2, {
+        // Figures are modelled looking at -Z: everybody here watches the match.
+        pushFigure(geos, side * (FIELD_X + 3.6), z, (side * Math.PI) / 2, {
           h: 1.7,
           torso: "#2b3038",
           legs: "#1d2126",
@@ -92,12 +109,12 @@ export const SidelineLife = memo(function SidelineLife({
       }
     }
     const spots: [number, number, number][] = [
-      [FIELD_X + 2.6, FIELD_Z * 0.55, -Math.PI / 2],
-      [-(FIELD_X + 2.6), -FIELD_Z * 0.55, Math.PI / 2],
-      [FIELD_X * 0.5, FIELD_Z + 2.6, Math.PI],
-      [-FIELD_X * 0.5, -(FIELD_Z + 2.6), 0],
-      [-(FIELD_X * 0.55), FIELD_Z + 2.6, Math.PI],
-      [FIELD_X * 0.55, -(FIELD_Z + 2.6), 0],
+      [FIELD_X + 2.6, FIELD_Z * 0.55, Math.PI / 2],
+      [-(FIELD_X + 2.6), -FIELD_Z * 0.55, -Math.PI / 2],
+      [FIELD_X * 0.5, FIELD_Z + 2.6, 0],
+      [-FIELD_X * 0.5, -(FIELD_Z + 2.6), Math.PI],
+      [-(FIELD_X * 0.55), FIELD_Z + 2.6, 0],
+      [FIELD_X * 0.55, -(FIELD_Z + 2.6), Math.PI],
     ];
     for (const [x, z, ry] of spots) {
       pushFigure(geos, x, z, ry, {
@@ -107,7 +124,7 @@ export const SidelineLife = memo(function SidelineLife({
         ...person(geos.length),
       });
     }
-    // anel de seguranças entre o gramado e a arquibancada
+    // Stewards stand between pitch and terrace, and theirs is the crowd to watch.
     for (let i = 0; i < 6; i++) {
       const t = -0.8 + (i / 5) * 1.6;
       pushFigure(geos, t * FIELD_X, FIELD_Z + 4.4, Math.PI, {
@@ -126,7 +143,8 @@ export const SidelineLife = memo(function SidelineLife({
       });
     }
     for (const side of [-1, 1]) {
-      pushFigure(geos, side * (FIELD_X + 6.2), 0, side > 0 ? -Math.PI / 2 : Math.PI / 2, {
+      // Beside the lap of the substitutes who warm up right behind the goal.
+      pushFigure(geos, side * (FIELD_X + 6.2), 9, side > 0 ? -Math.PI / 2 : Math.PI / 2, {
         h: 1.8,
         torso: "#d9691e",
         band: "#dfe5dc",
@@ -135,18 +153,21 @@ export const SidelineLife = memo(function SidelineLife({
       });
     }
     // 4º árbitro com a placa, na altura do meio-campo
-    pushFigure(geos, 2.2, FIELD_Z + 3.1, Math.PI, { h: 1.78, torso: "#14161a", legs: "#14161a" });
+    pushFigure(geos, 2.2, FIELD_Z + 3.1, 0, { h: 1.78, torso: "#14161a", legs: "#14161a" });
     return mergeFigures(geos);
   }, []);
 
-  const board = useMemo(() => subBoardTexture(), []);
+  const board = useMemo(subBoard, []);
+  const boardMesh = useRef<THREE.Mesh>(null);
+  const roster = useRef<ShirtNumber[]>([]);
+  const announced = useRef(0);
   const cloth = useMemo(() => skinMaterial(), []);
   const flashes = useRef<THREE.InstancedMesh>(null);
   useEffect(() => {
     const flashMesh = flashes.current;
     return () => {
       figures.dispose();
-      board.dispose();
+      board.texture.dispose();
       cloth.dispose();
       flashMesh?.dispose();
     };
@@ -170,6 +191,16 @@ export const SidelineLife = memo(function SidelineLife({
     const mesh = flashes.current;
     if (!mesh) return;
     const dt = Math.min(rawDt, 0.05);
+    if (sim && boardMesh.current) {
+      // A replay carries no match log, and its line-up may be an older one.
+      const change = sim.events ? readChange(roster.current, sim.players) : null;
+      if (change) board.show(change.on, change.off);
+      else if (announced.current > 0 && announced.current <= dt) board.show();
+      announced.current = change ? BOARD_SECONDS : Math.max(0, announced.current - dt);
+      const { position } = boardMesh.current;
+      const height = announced.current > 0 ? BOARD_RAISED : BOARD_REST;
+      position.y += (height - position.y) * (1 - Math.exp(-dt * 6));
+    }
     const frenzy = goalPulse.current > 0.4 ? 5 : 1;
     for (let i = 0; i < flashState.length; i++) {
       const f = flashState[i]!;
@@ -188,10 +219,14 @@ export const SidelineLife = memo(function SidelineLife({
   return (
     <group ref={censusRef("props")} name="sideline-life">
       <mesh geometry={figures} material={cloth} />
-      {/* placa de substituição na mão do 4º árbitro */}
-      <mesh position={[2.2, 1.75, FIELD_Z + 2.85]} rotation={[0, Math.PI, 0]}>
+      <mesh
+        ref={boardMesh}
+        userData={{ cinematicDynamic: true }}
+        position={[2.2, BOARD_REST, FIELD_Z + 2.82]}
+        rotation={[0, Math.PI, 0]}
+      >
         <planeGeometry args={[0.52, 0.65]} />
-        <meshBasicMaterial map={board} toneMapped={false} />
+        <meshBasicMaterial map={board.texture} toneMapped={false} />
       </mesh>
       <instancedMesh
         ref={flashes}

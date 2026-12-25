@@ -55,7 +55,8 @@ const DECAY: Record<CrowdMood, number> = {
   idle: 0.6,
   buzz: 0.9,
   chance: 0.55,
-  erupt: 0.22,
+  // Ten seconds on their feet; the kick-off finds them still singing.
+  erupt: 0.1,
   protest: 0.75,
 };
 
@@ -169,88 +170,85 @@ function useReactionTracker(sim: SimView, supporters?: SupporterMatchday) {
   return ref;
 }
 
-/** Sprites de fumaça/foguete: seis no máximo, reciclados por fila. */
+/** Nuvens de fumaça de um gol: todas saem juntas. */
 const PUFFS = 6;
 
+/** Flares of the supporters who scored: coloured smoke that leaves their own rows. */
 function SmokePlumes({
   reaction,
   color,
-  enabled,
+  rival,
+  night,
 }: {
   reaction: React.MutableRefObject<CrowdReactionState>;
   color: string;
-  enabled: boolean;
+  rival: string;
+  night: boolean;
 }) {
-  const group = useRef<THREE.Group>(null);
   const sprites = useRef<(THREE.Sprite | null)[]>([]);
-  const life = useRef<number[]>(new Array(PUFFS).fill(0));
-  const origin = useRef<number[]>(new Array(PUFFS).fill(0));
+  const burst = useRef({ life: 0, home: true });
 
   const texture = useMemo(() => {
     if (typeof document === "undefined") return null;
-    const size = 64;
+    const size = 128;
     const canvas = document.createElement("canvas");
     canvas.width = size;
     canvas.height = size;
     const ctx = canvas.getContext("2d");
     if (!ctx) return null;
-    const grad = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
-    grad.addColorStop(0, "rgba(255,255,255,0.85)");
-    grad.addColorStop(0.5, "rgba(255,255,255,0.28)");
-    grad.addColorStop(1, "rgba(255,255,255,0)");
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, size, size);
+    // Rolls of smoke in a sunflower spiral, the outer ones thinner and darker.
+    for (let roll = 0; roll < 11; roll++) {
+      const x = size / 2 + Math.cos(roll * 2.4) * roll * 3.6;
+      const y = size / 2 + Math.sin(roll * 2.4) * roll * 3.6;
+      const grad = ctx.createRadialGradient(x, y, 0, x, y, 32 - roll);
+      grad.addColorStop(0, `hsla(0,0%,${100 - roll * 4}%,0.5)`);
+      grad.addColorStop(1, "hsla(0,0%,90%,0)");
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, size, size);
+    }
     const tex = new THREE.CanvasTexture(canvas);
     tex.colorSpace = THREE.SRGBColorSpace;
     return tex;
   }, []);
   useEffect(() => () => texture?.dispose(), [texture]);
 
-  useFrame((state, dt) => {
-    if (!enabled) return;
-    const reactionState = reaction.current;
-    // dispara uma leva quando o gol acontece
-    if (
-      reactionState.mood === "erupt" &&
-      reactionState.intensity > 0.85 &&
-      life.current.every((v) => v <= 0)
-    ) {
-      const side = reactionState.side === "home" ? 1 : -1;
-      for (let i = 0; i < PUFFS; i++) {
-        life.current[i] = 1;
-        origin.current[i] = side;
-      }
+  useFrame((_, dt) => {
+    const { mood, intensity, side } = reaction.current;
+    const state = burst.current;
+    if (mood === "erupt" && intensity > 0.85 && state.life <= 0) {
+      state.life = 1;
+      state.home = side === "home";
+      for (const sprite of sprites.current)
+        // Dyed smoke is chalky; a black club's would pass for a hole in the night.
+        sprite?.material.color
+          .set(state.home ? color : rival)
+          .lerp(SMOKE_CHALK, 0.4)
+          .multiplyScalar(night ? 0.55 : 1);
     }
+    state.life = Math.max(0, state.life - dt * 0.13);
     for (let i = 0; i < PUFFS; i++) {
       const sprite = sprites.current[i];
       if (!sprite) continue;
-      const l = life.current[i]!;
-      if (l <= 0) {
-        sprite.visible = false;
-        continue;
-      }
-      const next = Math.max(0, l - dt * 0.22);
-      life.current[i] = next;
-      sprite.visible = true;
-      const age = 1 - next;
-      const side = origin.current[i]!;
-      const spread = (i - (PUFFS - 1) / 2) * 3.4;
-      sprite.position.set(
-        side * (FIELD_X * 0.72) + spread,
-        7 + age * 16,
-        (i % 2 === 0 ? 1 : -1) * FIELD_Z * (0.55 + (i % 3) * 0.12),
-      );
-      const scale = 3 + age * 9;
-      sprite.scale.set(scale, scale, 1);
-      const material = sprite.material as THREE.SpriteMaterial;
-      material.opacity = Math.sin(Math.min(1, age * 1.4) * Math.PI) * 0.5;
+      // One flare after another, each with its own life.
+      const age = (1 - state.life) * 1.5 - i * 0.08;
+      sprite.visible = state.life > 0 && age > 0 && age < 1;
+      if (!sprite.visible) continue;
+      // Behind the home goal, or in the visitors' corner at the other end.
+      const end = state.home ? 1 : -1;
+      const row = (i % 3) * 2.4;
+      const spread = i - (PUFFS - 1) / 2;
+      const z = state.home ? spread * 8 : spread * 2.4 - 27;
+      // It climbs, leans over the pitch and thins out.
+      sprite.position.set(end * (FIELD_X + 11 + row - age * 5), 5 + row + age * 9, z + age * 3);
+      sprite.scale.set(3.4 + age * 9, 4.6 + age * 15, 1);
+      sprite.material.rotation = Math.sin(i * 1.9) * 0.4 + age * 0.3;
+      sprite.material.opacity = Math.sin(Math.sqrt(age) * Math.PI) * 0.62;
     }
-    void state;
   });
 
-  if (!enabled || !texture) return null;
+  if (!texture) return null;
   return (
-    <group ref={group}>
+    <group>
       {Array.from({ length: PUFFS }, (_, i) => (
         <sprite
           key={`puff-${i}`}
@@ -260,20 +258,13 @@ function SmokePlumes({
           visible={false}
           renderOrder={5}
         >
-          <spriteMaterial
-            map={texture}
-            color={color}
-            transparent
-            opacity={0}
-            depthWrite={false}
-            blending={THREE.AdditiveBlending}
-            toneMapped={false}
-          />
+          <spriteMaterial map={texture} transparent opacity={0} depthWrite={false} />
         </sprite>
       ))}
     </group>
   );
 }
+const SMOKE_CHALK = new THREE.Color("#c9ced2");
 
 /**
  * Flashes de celular na arquibancada: um desenho só, e cada ponto acende
@@ -421,7 +412,9 @@ export const CrowdReaction = memo(function CrowdReaction({
             fixtureKey={fixtureKey}
           />
         ) : null}
-        {smoke ? <SmokePlumes reaction={reaction} color={color} enabled /> : null}
+        {smoke ? (
+          <SmokePlumes reaction={reaction} color={color} rival={sim.away.primary} night={night} />
+        ) : null}
       </group>
     </CrowdReactionContext.Provider>
   );

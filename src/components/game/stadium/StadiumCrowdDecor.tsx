@@ -7,7 +7,13 @@ import {
   type CrowdAtlasInput,
 } from "@/game/crowd-atlas";
 import { createStadiumTifoGeometry, stadiumTifoLayout } from "@/game/stadium-tifo-geometry";
-import { standSurface, type StandLight } from "@/game/stadium-stand-light";
+import {
+  aimStandLight,
+  createStandLight,
+  standSurface,
+  type StandLight,
+} from "@/game/stadium-stand-light";
+import type { TimeOfDay, Weather } from "@/game/matchday";
 import type { SimView } from "@/game/sim-contracts";
 import { FIELD_X, FIELD_Z } from "@/game/sim-rules";
 import { awayCorner } from "@/game/bowl-attendance";
@@ -49,7 +55,7 @@ function bannerGeometry(modelled: boolean) {
     const board = width < 5;
     const geometry = new THREE.PlaneGeometry(width, board ? 0.55 : 2.1, modelled ? 24 : 12, 1);
     const { x, z, nx, nz } = bowlSidePoint(side, along);
-    const offset = board ? -0.3 : modelled ? -0.15 : 0.15;
+    const offset = board ? -0.3 : -0.15;
     const height = board ? 3.55 : modelled ? 1.76 : 2.75;
     const position = geometry.getAttribute("position");
     const uv = geometry.getAttribute("uv");
@@ -84,6 +90,7 @@ function bannerGeometry(modelled: boolean) {
  */
 export function Banners({
   name,
+  short,
   color,
   alt,
   rings,
@@ -95,6 +102,8 @@ export function Banners({
   rings: number;
   /** The modelled bowl hangs them on its front wall and holds its own mosaic. */
   modelled?: boolean;
+  /** Letters of the card mosaic. */
+  short: string;
 }) {
   const windTime = useMemo(() => ({ value: 0 }), []);
   const cloths = useMemo(() => {
@@ -143,8 +152,8 @@ transformed.xz += bannerHang.xz * (0.06 * sin(bannerA) + 0.03 * sin(bannerB));`,
   const rail = useMemo(() => bannerGeometry(modelled), [modelled]);
   useEffect(() => () => rail.dispose(), [rail]);
   const mosaic = useMemo(
-    () => (modelled ? null : mosaicTexture(color, alt)),
-    [color, alt, modelled],
+    () => (modelled ? null : mosaicTexture(short, color, alt)),
+    [short, color, alt, modelled],
   );
   const tifo = useMemo(() => stadiumTifoLayout(rings, FIELD_X, FIELD_Z), [rings]);
   const tifoGeometry = useMemo(() => createStadiumTifoGeometry(tifo), [tifo]);
@@ -201,7 +210,7 @@ function crowdBackdropTexture(detail: 1 | 2) {
 }
 
 export function CrowdBackdrop({
-  stepped = false,
+  fine = false,
   homeColor,
   awayColor,
   rings,
@@ -213,14 +222,14 @@ export function CrowdBackdrop({
   homeColor: string;
   awayColor: string;
   rings: number;
-  stepped?: boolean;
+  fine?: boolean;
   occupancy?: number;
   night?: boolean;
 }) {
   // Only the top tier stands close enough to the stands to resolve the extra texels.
-  const detail = stepped ? 2 : 1;
+  const detail = fine ? 2 : 1;
   const texture = useMemo(() => crowdBackdropTexture(detail), [detail]);
-  const geometry = useMemo(() => crowdBackdropRing(rings, stepped), [rings, stepped]);
+  const geometry = useMemo(() => crowdBackdropRing(rings), [rings]);
   const invalidate = useThree((state) => state.invalidate);
   useEffect(() => () => texture?.dispose(), [texture]);
   useEffect(() => {
@@ -344,7 +353,16 @@ export function CrowdFlags({
   count,
   webgl2,
   modelled = false,
+  covered,
+  time,
+  weather,
+  wet,
 }: {
+  /** A roof runs around the whole ground. */
+  covered: boolean;
+  time: TimeOfDay;
+  weather?: Weather | undefined;
+  wet?: number | undefined;
   /** Follow the two tiers of the modelled bowl. */
   modelled?: boolean;
   color: string;
@@ -362,6 +380,9 @@ export function CrowdFlags({
 
   const flags = useMemo(() => {
     const out: { pos: [number, number, number]; rot: number; c: string; s: number }[] = [];
+    // Half of the end the card mosaic takes: one block of the bowl, or the
+    // wide sheet of the boxed stands.
+    const mosaic = modelled ? 0.15 : 0.28;
     for (let i = 0; i < count; i++) {
       const visitor = i % 6 === 5;
       const behind = !visitor && i % 2 === 0;
@@ -370,7 +391,13 @@ export function CrowdFlags({
       let t = ((i * 37) % 100) / 100;
       // Each side waves its own flag in its own part of the ground.
       if (visitor) t *= 0.22;
-      else if (awayCorner(behind ? 0 : 3, t)) t = 1 - t;
+      else {
+        // Nobody waves one in front of the letters of the mosaic, which the
+        // boxed stands hold up at both ends.
+        if (!behind && (high || !modelled))
+          t = 0.5 + Math.sign(t - 0.5) * mosaic + (t - 0.5) * (1 - 2 * mosaic);
+        if (awayCorner(behind ? 0 : 3, t)) t = 1 - t;
+      }
       // Boxed rows share one slope; the balcony of the modelled bowl sits higher.
       const y = modelled ? bowlHeightAt(rings, ring * 1.5) + 1.9 : 3.4 + ring * 1.45;
       const side = high ? 1 : -1;
@@ -400,25 +427,32 @@ export function CrowdFlags({
     plane.setAttribute("flagPattern", new THREE.InstancedBufferAttribute(patterns, 1));
     return plane;
   }, [flags, color, homeAccent, awayAccent]);
+  // In the shade of the same roof as the people around them.
+  const light = useMemo(() => createStandLight(), []);
+  useMemo(
+    () => aimStandLight(light, rings, covered, time, weather, wet, modelled),
+    [light, rings, covered, time, weather, wet, modelled],
+  );
   const material = useMemo(() => {
-    const value = new THREE.MeshStandardMaterial({
+    const value = new THREE.MeshLambertMaterial({
       side: THREE.DoubleSide,
-      roughness: 0.85,
-      metalness: 0,
       // Flags are tinted per instance. Without a colour attribute on the plane,
       // vertexColors multiplied every flag in the stands by black.
       vertexColors: false,
     });
-    value.customProgramCacheKey = () => `crowd-flags-v4:${webgl2 ? "cloth" : "static"}`;
-    if (webgl2)
-      value.onBeforeCompile = (shader) =>
-        applyFlagCloth(shader, {
-          time: uTime.current,
-          wind: uWind.current,
-          cheer: uCheer.current,
-        });
+    if (!webgl2) return value;
+    const lit = standSurface(value, light).onBeforeCompile;
+    value.customProgramCacheKey = () => "crowd-flags-v5";
+    value.onBeforeCompile = (shader, renderer) => {
+      lit(shader, renderer);
+      applyFlagCloth(shader, {
+        time: uTime.current,
+        wind: uWind.current,
+        cheer: uCheer.current,
+      });
+    };
     return value;
-  }, [webgl2]);
+  }, [webgl2, light]);
   useEffect(() => {
     const mesh = ref.current;
     return () => {

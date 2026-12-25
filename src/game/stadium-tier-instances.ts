@@ -43,18 +43,38 @@ export function stadiumTierInstances(rings: number, fieldX: number, fieldZ: numb
       });
     }
   }
+  // The wall behind the last row closes the four corners as well. Without it the
+  // sky showed between the shoulders of the people who stand up there.
+  const wall = 3.3 + count * 1.45;
+  const backX = fieldX + 10.1 + count * 1.5;
+  const backZ = fieldZ + 7.1 + count * 1.5;
+  for (const side of count ? [-1, 1] : [])
+    concrete.push(
+      {
+        position: [0, wall / 2, side * backZ],
+        scale: [backX * 2 + 1.6, wall, 1.6],
+        rotationY: 0,
+      },
+      {
+        position: [side * backX, wall / 2, 0],
+        scale: [1.6, wall, backZ * 2],
+        rotationY: 0,
+      },
+    );
   const rise = 1.45 / STADIUM_STAIR_SUBSTEPS;
   const run = 1.5 / STADIUM_STAIR_SUBSTEPS;
   for (const center of stadiumAisleCenters(fieldX))
     for (const side of [-1, 1])
-      for (let row = 0; row < count; row++)
+      // Steps stand on the tread in front of the riser they climb. Until they moved
+      // there they sat inside the concrete of their own row and nobody saw one.
+      for (let row = 1; row < count; row++)
         for (let tread = 0; tread < STADIUM_STAIR_SUBSTEPS; tread++) {
           const top = 2 + row * 1.45 - 1.45 + (tread + 1) * rise;
           concrete.push({
             position: [
               center,
               top - rise / 2,
-              side * (fieldZ + 7 + row * 1.5 - 0.75 + run / 2 + tread * run),
+              side * (fieldZ + 4.75 + row * 1.5 + run / 2 + tread * run),
             ],
             scale: [STADIUM_AISLE_WIDTH, rise, run + 0.02],
             rotationY: 0,
