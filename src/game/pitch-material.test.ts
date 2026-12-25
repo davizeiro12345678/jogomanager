@@ -2,43 +2,66 @@ import { expect, it } from "vitest";
 import * as THREE from "three";
 import { createPitchSurfaceMaterial, pitchSurfaceUniforms } from "./pitch-material";
 
-it("separates native and merged shader programs even with identical cached maps", () => {
-  const texture = new THREE.Texture();
-  const options = {
-    albedo: texture,
-    roughness: texture,
-    normal: texture,
-    normalScale: new THREE.Vector2(0.4, 0.4),
-    wear: texture,
-    markings: texture,
-    wearOpacity: 0.2,
-    tint: new THREE.Color("white"),
-    wet: 0.9,
-    high: true,
-  };
-  const merged = createPitchSurfaceMaterial({ ...options, mergeLayers: true });
-  const native = createPitchSurfaceMaterial({ ...options, mergeLayers: false });
-  expect(merged.customProgramCacheKey()).not.toBe(native.customProgramCacheKey());
-  expect(native.onBeforeCompile).toBe(THREE.Material.prototype.onBeforeCompile);
-  const source = THREE.ShaderLib.physical;
+type Options = Parameters<typeof createPitchSurfaceMaterial>[0];
+const PLAIN: Options = { wearOpacity: 0, tint: new THREE.Color("white"), wet: 0, high: false };
+const FIELD: NonNullable<Options["broadcastSurface"]> = {
+  fieldHalf: [57.5, 39],
+  shade: { edgeX: 45, edgeZ: 25, sideX: 1, sideZ: 1, strength: 0.36 },
+};
+
+function compile(material: THREE.Material) {
+  const source =
+    material instanceof THREE.MeshPhysicalMaterial
+      ? THREE.ShaderLib.physical
+      : THREE.ShaderLib.standard;
   const shader = {
-    uniforms: { ...source.uniforms },
+    uniforms: {} as Record<string, { value: unknown }>,
     vertexShader: source.vertexShader,
     fragmentShader: source.fragmentShader,
   };
-  merged.onBeforeCompile(
-    shader as Parameters<typeof merged.onBeforeCompile>[0],
+  material.onBeforeCompile(
+    shader as unknown as Parameters<typeof material.onBeforeCompile>[0],
     {} as THREE.WebGLRenderer,
   );
-  expect(shader.fragmentShader).toContain("pitchPaintCoverage");
-  expect(source.fragmentShader).not.toContain("pitchPaintCoverage");
-  const equivalent = createPitchSurfaceMaterial(options);
-  expect(merged.customProgramCacheKey()).toBe(equivalent.customProgramCacheKey());
-  equivalent.dispose();
-  merged.dispose();
-  native.dispose();
-  texture.dispose();
+  return shader;
+}
+
+it("separates the native, the full and the lean pitch programs", () => {
+  const native = createPitchSurfaceMaterial(PLAIN);
+  const full = createPitchSurfaceMaterial({ ...PLAIN, broadcastSurface: FIELD });
+  const lean = createPitchSurfaceMaterial({ ...PLAIN, broadcastSurface: { ...FIELD, lean: true } });
+  const keys = [native, full, lean].map((material) => material.customProgramCacheKey());
+  expect(new Set(keys).size).toBe(3);
+  expect(native.onBeforeCompile).toBe(THREE.Material.prototype.onBeforeCompile);
+  expect(lean.defines).toHaveProperty("TURF_LEAN");
+  expect(lean.defines).toHaveProperty("STANDARD");
+  expect(full.defines).not.toHaveProperty("TURF_LEAN");
+  // The switch is a define, so both programs hold the same text.
+  expect(compile(lean).fragmentShader).toBe(compile(full).fragmentShader);
+  [native, full, lean].forEach((material) => material.dispose());
 });
+
+it("reads one texture for the low preset and spares it the second coat of reflections", () => {
+  const lean = createPitchSurfaceMaterial({
+    ...PLAIN,
+    wet: 0.9,
+    broadcastSurface: { ...FIELD, lean: true },
+  });
+  expect(lean).not.toBeInstanceOf(THREE.MeshPhysicalMaterial);
+  // What the preprocessor leaves of the text that the pitch adds.
+  const added = compile(lean).fragmentShader.replace(
+    /#ifdef TURF_LEAN\n([\s\S]*?)#else[\s\S]*?#endif/g,
+    "$1",
+  );
+  expect(added.match(/texture2D\(turfTile/g)).toHaveLength(1);
+  expect(added).not.toMatch(/texture(?:2D|Lod)\((?:pitchWear|turfAlbedo|pitchMarkings)/);
+  expect(added).toMatch(/turfPool = 0\.0;/);
+  // Paint, mowing and colour are the very ones of the other presets.
+  for (const shared of ["pitchPaint(groundXZ", "turfColour(groundXZ", "turfLamps(groundXZ"])
+    expect(added).toContain(shared);
+  lean.dispose();
+});
+
 it("retains cached pitch maps in one opaque surface and reserves the wet coat for rain", () => {
   const map = new THREE.Texture();
   let disposed = false;
@@ -50,8 +73,6 @@ it("retains cached pitch maps in one opaque surface and reserves the wet coat fo
     roughness: map,
     normal: map,
     normalScale: new THREE.Vector2(0.4, 0.4),
-    wear: map,
-    markings: map,
     wearOpacity: 0.4,
     tint: new THREE.Color("white"),
     wet: 0,
@@ -67,119 +88,44 @@ it("retains cached pitch maps in one opaque surface and reserves the wet coat fo
   expect(dry.transparent).toBe(false);
   expect(dry.depthWrite).toBe(true);
   expect(dry.map).toBe(map);
-  const native = createPitchSurfaceMaterial({ ...options, mergeLayers: false });
-  expect(native.onBeforeCompile).toBe(THREE.Material.prototype.onBeforeCompile);
-  native.dispose();
   dry.dispose();
   rain.dispose();
   expect(disposed).toBe(false);
   map.dispose();
 });
 
-it("keeps dry mowing response and reuses paint coverage across colour, roughness and normal", () => {
-  const texture = new THREE.Texture();
+it("wears the sward by the owner's setting and lays paint over the soil", () => {
   const material = createPitchSurfaceMaterial({
-    albedo: texture,
-    roughness: texture,
-    normal: texture,
-    normalScale: new THREE.Vector2(0.4, 0.4),
-    wear: texture,
-    markings: texture,
-    microRoughness: texture,
+    ...PLAIN,
     wearOpacity: 0.2,
-    tint: new THREE.Color("white"),
-    wet: 0,
-    high: true,
+    broadcastSurface: FIELD,
   });
-  const source = THREE.ShaderLib.standard;
-  const shader = {
-    uniforms: { ...source.uniforms },
-    vertexShader: source.vertexShader,
-    fragmentShader: source.fragmentShader,
-  };
-  material.onBeforeCompile(
-    shader as Parameters<typeof material.onBeforeCompile>[0],
-    {} as THREE.WebGLRenderer,
+  const { fragmentShader, uniforms } = compile(material);
+  const bare = fragmentShader.match(/turfTraffic \* \(([\d.]+) \+ ([\d.]+) \* pitchWearOpacity\)/);
+  // Nobody can turn the wear of the goal mouths off, nor paint a mud bath.
+  const share = (opacity: number) => Number(bare![1]) + Number(bare![2]) * opacity;
+  expect(share(0.08)).toBeLessThan(0.4);
+  expect(share(0.46)).toBeLessThanOrEqual(1.01);
+  expect(share(0.46)).toBeGreaterThan(share(0.08) * 2);
+  expect(uniforms).toHaveProperty("pitchWearOpacity", { value: 0.2 });
+  expect(fragmentShader.match(/pitchPaint\(groundXZ,/g)).toHaveLength(1);
+  expect(fragmentShader.indexOf("float bareGround")).toBeLessThan(
+    fragmentShader.indexOf("vec4 paint"),
   );
-  expect(shader.fragmentShader.match(/texture2D\(pitchMarkings,/g)).toHaveLength(1);
-  expect(shader.fragmentShader.match(/texture2D\(pitchWear,/g)).toHaveLength(1);
-  expect(shader.fragmentShader).toContain("soil.a * pitchWearOpacity");
-  expect(shader.fragmentShader).toContain("pitchPaintCoverage * 0.6");
-  expect(shader.fragmentShader).toContain("material.clearcoat *= mix(0.28, 0.9");
-  expect(shader.fragmentShader).toContain("material.clearcoat *= 1.0 - pitchPaintCoverage * 0.45");
-  expect(shader.uniforms).toHaveProperty("pitchWet", { value: 0 });
-  expect(material.roughnessMap).toBe(texture);
+  expect(fragmentShader).toContain("leafLean *= 1.0 - pitchPaintCoverage * 0.55");
+  expect(fragmentShader).toContain("0.94 - pitchWet * 0.08, pitchPaintCoverage)");
   material.dispose();
-  texture.dispose();
 });
 
-it("uses one fine fibre sample for high-tier diffuse and roughness without tinting painted lines", () => {
-  const texture = new THREE.Texture();
-  const material = createPitchSurfaceMaterial({
-    albedo: texture,
-    roughness: texture,
-    microRoughness: texture,
-    normal: texture,
-    normalScale: new THREE.Vector2(0.42, 0.42),
-    markings: texture,
-    wear: texture,
-    wearOpacity: 0.2,
-    tint: new THREE.Color("white"),
-    wet: 0,
-    high: true,
-  });
-  const source = THREE.ShaderLib.standard;
-  const shader = {
-    uniforms: { ...source.uniforms },
-    vertexShader: source.vertexShader,
-    fragmentShader: source.fragmentShader,
-  };
-  material.onBeforeCompile(
-    shader as Parameters<typeof material.onBeforeCompile>[0],
-    {} as THREE.WebGLRenderer,
-  );
-  expect(shader.fragmentShader.match(/texture2D\(pitchDetailRoughness,/g)).toHaveLength(1);
-  expect(shader.fragmentShader).toContain(
-    "diffuseColor.rgb *= mix(vec3(0.88, 0.91, 0.89), vec3(1.12, 1.09, 1.11), contrastFibre)",
-  );
-  expect(shader.fragmentShader).toContain("roughnessFactor *= mix(0.82, 1.0, contrastFibre)");
-  expect(shader.fragmentShader.indexOf("diffuseColor.rgb *= mix(vec3(0.88")).toBeLessThan(
-    shader.fragmentShader.indexOf("vec4 paint"),
-  );
+it("grows one green for every club without a colour map, tinted by the owner's choice", () => {
+  const tint = new THREE.Color(0.8, 0.8, 0.8);
+  const material = createPitchSurfaceMaterial({ ...PLAIN, tint, broadcastSurface: FIELD });
+  const { fragmentShader, uniforms } = compile(material);
+  expect(material).toHaveProperty("map", null);
+  expect(fragmentShader).toContain("vec3(0.0375, 0.1395, 0.0278) * turfTint");
+  expect((uniforms["turfTint"]!.value as THREE.Color).toArray()).toEqual([0.8, 0.8, 0.8]);
+  expect(uniforms["turfTint"]!.value).not.toBe(tint);
   material.dispose();
-  texture.dispose();
-});
-
-it("fades subpixel turf fibre detail instead of shimmering at broadcast distance", () => {
-  const map = new THREE.Texture();
-  const mat = createPitchSurfaceMaterial({
-    albedo: map,
-    roughness: map,
-    microRoughness: map,
-    normal: map,
-    normalScale: new THREE.Vector2(0.4, 0.4),
-    markings: null,
-    wear: null,
-    wearOpacity: 0.2,
-    tint: new THREE.Color("white"),
-    wet: 0,
-    high: true,
-  });
-  const source = THREE.ShaderLib.standard;
-  const shader = {
-    uniforms: { ...source.uniforms },
-    vertexShader: source.vertexShader,
-    fragmentShader: source.fragmentShader,
-  };
-  mat.onBeforeCompile(
-    shader as Parameters<typeof mat.onBeforeCompile>[0],
-    {} as THREE.WebGLRenderer,
-  );
-  expect(shader.fragmentShader).toContain("fwidth(pitchFibreUv)");
-  expect(shader.fragmentShader).toContain("mix(0.5, pitchFibreSample, pitchFibreVisibility)");
-  expect(shader.fragmentShader.match(/texture2D\(pitchDetailRoughness,/g)).toHaveLength(1);
-  mat.dispose();
-  map.dispose();
 });
 
 it("preserves the requested turf tint when albedo is unavailable", () => {
@@ -190,8 +136,6 @@ it("preserves the requested turf tint when albedo is unavailable", () => {
     roughness: null,
     normal: null,
     normalScale: new THREE.Vector2(0.4, 0.4),
-    markings: null,
-    wear: null,
     wearOpacity: 0,
     tint,
     wet: 0,
@@ -211,12 +155,11 @@ it.each([NaN, Infinity, -Infinity])(
       roughness: map,
       normal: null,
       normalScale: new THREE.Vector2(0.4, 0.4),
-      markings: null,
-      wear: map,
       wearOpacity: invalid,
       tint: new THREE.Color("white"),
       wet: invalid,
       high: true,
+      broadcastSurface: FIELD,
     });
     const source = THREE.ShaderLib.standard;
     const shader = {
@@ -242,8 +185,6 @@ it("merges the broadcast grass response and soft architectural shade only in Web
     roughness: null,
     normal: null,
     normalScale: new THREE.Vector2(),
-    markings: null,
-    wear: null,
     wearOpacity: 0,
     tint: new THREE.Color("white"),
     wet: 0,
@@ -255,9 +196,7 @@ it("merges the broadcast grass response and soft architectural shade only in Web
   };
   const material = createPitchSurfaceMaterial({ ...fallback, broadcastSurface });
   const plain = createPitchSurfaceMaterial(fallback);
-  const native = createPitchSurfaceMaterial({ ...fallback, broadcastSurface, mergeLayers: false });
   expect(material.customProgramCacheKey()).not.toBe(plain.customProgramCacheKey());
-  expect(native.onBeforeCompile).toBe(THREE.Material.prototype.onBeforeCompile);
   const lib = THREE.ShaderLib.physical;
   const shader = {
     uniforms: { ...lib.uniforms },
@@ -288,7 +227,7 @@ it("merges the broadcast grass response and soft architectural shade only in Web
   expect(shader.fragmentShader).toContain("mix(0.6, 0.18, pitchWet)");
   expect(material.transparent).toBe(false);
   expect(material.depthWrite).toBe(true);
-  [material, plain, native].forEach((entry) => entry.dispose());
+  [material, plain].forEach((entry) => entry.dispose());
 });
 
 it("floods worn turf and mirrors the lamps inside the pitch program, with no water layer", () => {
@@ -297,8 +236,6 @@ it("floods worn turf and mirrors the lamps inside the pitch program, with no wat
     roughness: null,
     normal: null,
     normalScale: new THREE.Vector2(),
-    markings: null,
-    wear: null,
     wearOpacity: 0,
     tint: new THREE.Color("white"),
     wet: 1,
@@ -362,8 +299,6 @@ it("keeps snow before paint and out of the normal pitch program", () => {
     albedo: tex,
     normal: null,
     roughness: null,
-    wear: null,
-    markings: tex,
     wearOpacity: 0.1,
     tint: new THREE.Color(),
     wet: 0,

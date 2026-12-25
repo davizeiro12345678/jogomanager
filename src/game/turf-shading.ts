@@ -83,9 +83,12 @@ float pitchPaint(vec2 xz, vec2 dx, vec2 dy, float edge, float ragged) {
   return min(1.0, paint * (1.0 + min(reach, 1.0)));
 }`;
 
-/** Requires `pitchUniforms` (see pitch-material) to be bound. */
+/**
+ * Requires `pitchUniforms` (see pitch-material) to be bound. TURF_LEAN is the
+ * low preset: the same sward without its finest growth and its puddles.
+ */
 export const TURF_SHADING_GLSL = /* glsl */ `
-uniform sampler2D turfAlbedo; uniform vec3 turfTint;
+uniform vec3 turfTint;
 uniform vec4 turfMow; uniform float turfRings;
 uniform vec2 pitchHalf; uniform vec3 pitchKeyDirection;
 uniform vec4 pitchShade; uniform float pitchShadeStrength;
@@ -136,14 +139,17 @@ float turfShade(vec2 xz) {
   return max(roof.x, roof.y) * pitchShadeStrength;
 }
 vec3 turfColour(vec2 xz, vec2 footprint, float ragged) {
-  // The eighth mip keeps the club's authored green and drops its painted bands.
-  vec3 sward = textureLod(turfAlbedo, vec2(0.5 + xz.x / (pitchHalf.x * 2.0),
-    0.5 - xz.y / (pitchHalf.y * 2.0)), 7.0).rgb * turfTint;
+  // The nine authored pitches average this one green, to a hundredth.
+  vec3 sward = vec3(0.0375, 0.1395, 0.0278) * turfTint;
   // Two scales of growth, turned against each other so that no lattice shows.
   // The smaller one fades before a pixel could skip over it.
   turfPatch = turfNoise(xz * 0.13 + 7.3);
-  turfFleck = turfNoise(mat2(0.8, 0.6, -0.6, 0.8) * xz * 1.3)
-    * (1.0 - smoothstep(0.15, 0.6, max(footprint.x, footprint.y)));
+  #ifdef TURF_LEAN
+    turfFleck = 0.0;
+  #else
+    turfFleck = turfNoise(mat2(0.8, 0.6, -0.6, 0.8) * xz * 1.3)
+      * (1.0 - smoothstep(0.15, 0.6, max(footprint.x, footprint.y)));
+  #endif
   // Moisture swells over some sixty metres: too slow for its sines to alias.
   float damp = turfPatch * 0.5 + sin(xz.x * 0.093 + xz.y * 0.041 + 1.7) * sin(xz.y * 0.117 - xz.x * 0.033) * 0.4;
   turfLay = turfMowing(xz, footprint, ragged + turfPatch * 0.09 + turfFleck * 0.07);
@@ -160,8 +166,12 @@ vec3 turfColour(vec2 xz, vec2 footprint, float ragged) {
   // Heavy rain stands where boots have pressed the ground down, never on the
   // open pitch. A merely damp one keeps water in its worst spots only, and
   // melting snow at night none.
-  turfPool = pitchWet < 0.5 ? 0.0 : smoothstep(0.31, 0.53,
-    turfTraffic * 0.56 + turfPatch * 0.26 + turfFleck * 0.13 + (pitchWet - 1.0) * 0.62);
+  #ifdef TURF_LEAN
+    turfPool = 0.0;
+  #else
+    turfPool = pitchWet < 0.5 ? 0.0 : smoothstep(0.31, 0.53,
+      turfTraffic * 0.56 + turfPatch * 0.26 + turfFleck * 0.13 + (pitchWet - 1.0) * 0.62);
+  #endif
   vec2 view = cameraPosition.xz - xz;
   float reach = max(length(view), 0.2);
   view /= reach;
@@ -171,7 +181,8 @@ vec3 turfColour(vec2 xz, vec2 footprint, float ragged) {
   // shaded gaps between them. Nothing else tells two stripes apart.
   float sheen = -dot(turfLay, view * grazing + pitchKeyDirection.xz * 0.7) * mix(1.0, 0.7, pitchWet);
   vec3 colour = sward * vec3(1.06, 0.98, 0.60) * (1.0 + sheen * 0.135 + turfFleck * 0.04);
-  colour *= 1.0 + vec3(0.035, 0.0, 0.04) * sheen;
+  // The shaded side of a leaf is a purer green than its waxy back.
+  colour *= 1.0 + vec3(0.10, 0.0, 0.07) * sheen;
   // Damp ground grows a deeper, bluer green; dry ground pales to straw.
   colour *= 1.0 - vec3(0.13, 0.075, 0.03) * damp;
   // Warm tips glow towards low sunlight.
@@ -277,4 +288,5 @@ export const SNOW_GLSL = "vec3(0.42, 0.485, 0.56)";
  * and dyed the darker stripes orange at sunset. Water brings it back.
  */
 export const TURF_SPECULAR_GLSL = /* glsl */ `#include <lights_physical_fragment>
-  material.specularF90 = mix(0.25, 0.42, pitchWet);`;
+  material.specularF90 = mix(0.25, 0.42, pitchWet);
+  material.specularColorBlended *= mix(0.45, 1.0, pitchWet);`;
