@@ -7,7 +7,6 @@ import { Link } from "@tanstack/react-router";
 import { ArticleQuestions, ArticleTable } from "@/components/article-parts";
 import { FAQ_COUNT } from "@/content/faq";
 import { CHANGELOG } from "@/content/changelog";
-import { STORE_PACKS } from "@/game/store-catalog";
 
 const PILLARS: { title: string; body: string }[] = [
   {
@@ -240,8 +239,8 @@ export function CreatorStory() {
         <h2 id="values">Compromissos com quem joga</h2>
         <ul>
           <li>
-            <strong>Sem vantagem escondida:</strong> itens visuais não mudam o resultado, e o placar
-            do multiplayer é conferido no servidor.
+            <strong>Sem vantagem escondida:</strong> o placar do multiplayer é conferido no
+            servidor.
           </li>
           <li>
             <strong>Progresso respeitado:</strong> a nuvem não deixa um aparelho desatualizado
@@ -279,11 +278,10 @@ export function CreatorStory() {
       <section aria-labelledby="business">
         <h2 id="business">Como o projeto se mantém</h2>
         <p>
-          O jogo continua gratuito. A loja oferece {STORE_PACKS.length} itens opcionais — moedas,
-          olheiros, treino, itens visuais e um passe mensal — que ajudam a manter servidores, dados
-          esportivos e desenvolvimento. Nenhum item muda a simulação de forma escondida, e os itens
-          visuais não alteram o resultado. A explicação completa, com custo por moeda e comparações,
-          está na página de <Link to="/produtos">pacotes</Link>.
+          O jogo continua gratuito. A loja oferece itens opcionais — moedas, olheiros, treino e um
+          passe mensal — que ajudam a manter servidores, dados esportivos e desenvolvimento. Nenhum
+          item muda a simulação de forma escondida. A explicação completa, com custo por moeda e
+          comparações, está na página de <Link to="/produtos">pacotes</Link>.
         </p>
       </section>
 
