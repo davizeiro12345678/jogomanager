@@ -115,8 +115,7 @@ it("keeps the height of the server text when the reader's language arrives", () 
 it("keeps the notice in the flow at every width, ahead of the page", () => {
   const html = renderToStaticMarkup(createElement(ConsentBanner));
   const classes = [...html.matchAll(/class="([^"]*)"/g)].flatMap((m) => (m[1] ?? "").split(" "));
-  // No breakpoint may lift it over the content again, and a positioned strip
-  // would still obey the offsets that career-screens.css keeps for it.
+  // No breakpoint may lift it over the content again.
   expect(classes.filter((name) => /(?:^|:)(?:fixed|absolute|sticky|relative)$/.test(name))).toEqual(
     [],
   );
@@ -127,10 +126,11 @@ it("keeps the notice in the flow at every width, ahead of the page", () => {
   expect(source).not.toMatch(/paddingBottom|--pfm-consent-height/);
 });
 
-it("keeps the first-visit banner above the nested live-match canvas", () => {
+it("gives a live match the window that the notice leaves, never the pitch under it", () => {
   const css = readFileSync(new URL("../game/match-interface.css", import.meta.url), "utf8");
-  expect(css).toMatch(
-    /\[data-pfm-consent-banner\]:has\(\+\s*#conteudo\s+\.quick-match\)\s*\{\s*position:\s*static/,
-  );
+  const about = css.match(/[^{}]*data-pfm-consent-banner[^{}]*\{[^}]*\}/g)?.join("\n") ?? "";
+  expect(about).toContain("height: 100cqh");
+  expect(about).toMatch(/flex-direction: column/);
+  expect(about).not.toMatch(/position:|z-index|inset/);
   expect(css).toMatch(/body:has\(#conteudo \.quick-match\)/);
 });

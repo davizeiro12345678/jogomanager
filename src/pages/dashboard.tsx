@@ -12,6 +12,7 @@ import { useT } from "@/i18n/provider";
 import { Crest } from "@/components/game/Crest";
 
 import { GameShell } from "@/components/game/GameShell";
+import { SavedText } from "@/components/game/SavedText";
 
 import { NoCareer } from "@/components/game/screen-kit";
 import { buttonVariants } from "@/components/ui/button-variants";
@@ -74,8 +75,8 @@ function TrainerDashboard({ career }: { career: CareerState }) {
     hasNextFixture: Boolean(fixture),
     recentResultsCount: career.results.length,
   });
-  // The cover story exists in Portuguese only. Training is a step below it.
-  const story = lang.startsWith("pt") && cover.kind !== "stadium" && cover.kind !== "training";
+  // The match is the title itself, and training is a step below it.
+  const story = cover.kind !== "stadium" && cover.kind !== "training";
 
   useEffect(() => {
     // A saved coach career reopened in a new browser session counts as a return.
@@ -146,7 +147,9 @@ function TrainerDashboard({ career }: { career: CareerState }) {
                   {trophy.name} · {t("shell.season")} {trophy.season}
                 </p>
               ) : story ? (
-                <p className="file-cover-story">{cover.headline}</p>
+                <p className="file-cover-story">
+                  <SavedText>{cover.headline}</SavedText>
+                </p>
               ) : null}
               <div className="file-cover-actions">
                 {fixture ? (
@@ -162,7 +165,7 @@ function TrainerDashboard({ career }: { career: CareerState }) {
                 )}
                 {story && cover.ctaTo !== "/league" ? (
                   <Link to={cover.ctaTo} className="file-cover-link">
-                    {cover.ctaLabel}
+                    <SavedText>{cover.ctaLabel}</SavedText>
                   </Link>
                 ) : null}
                 <Link to="/jogador" className="file-cover-link">

@@ -1,4 +1,6 @@
-import { Check, Monitor, Sparkles, Gauge, Clapperboard, Zap } from "lucide-react";
+import { Check, Clapperboard, Gauge, Monitor, Sparkles, Zap } from "lucide-react";
+
+import { SectionCard } from "@/components/game/screen-kit";
 import {
   activeGraphicsPreset,
   GRAPHICS_PRESETS,
@@ -6,6 +8,8 @@ import {
   type GraphicsPresetId,
 } from "@/game/graphics-presets";
 import { setVisual, useVisual } from "@/game/visual-settings";
+import { graphicsPresetMessages } from "@/i18n/graphics-preset-messages";
+import { useT } from "@/i18n/provider";
 
 const ICONS: Record<GraphicsPresetId, typeof Gauge> = {
   performance: Gauge,
@@ -16,52 +20,45 @@ const ICONS: Record<GraphicsPresetId, typeof Gauge> = {
 };
 
 export function GraphicsPresets() {
-  const visual = useVisual();
-  const active = activeGraphicsPreset(visual);
+  const words = graphicsPresetMessages(useT().lang);
+  const active = activeGraphicsPreset(useVisual());
   return (
-    <section
-      aria-label="Perfis gráficos"
-      className="mt-4 rounded-2xl border border-border/60 surface-card p-5"
-    >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="font-display text-lg uppercase tracking-wide">Escolha o acabamento</h2>
-        <span className="text-xs text-muted-foreground">
-          {active ? "Perfil selecionado" : "Ajustes personalizados"}
-        </span>
-      </div>
-      <p className="mt-1 text-sm text-muted-foreground">
-        Aplique um conjunto de ajustes e refine os detalhes abaixo. A prévia dos atletas usa detalhe
-        alto para comparação.
+    <SectionCard title={words.title}>
+      <p className="text-sm text-muted-foreground">
+        {words.hint} {active ? null : <strong>{words.custom}.</strong>}
       </p>
       <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
-        {GRAPHICS_PRESETS.map((preset) => {
-          const Icon = ICONS[preset.id];
-          const selected = active === preset.id;
+        {GRAPHICS_PRESETS.map(({ id }) => {
+          const Icon = ICONS[id];
+          const selected = active === id;
           return (
             <button
-              key={preset.id}
+              key={id}
               type="button"
               aria-pressed={selected}
-              aria-label={`Perfil ${preset.label}`}
-              onClick={() => setVisual(graphicsPresetPatch(preset.id))}
-              className={`min-h-28 rounded-xl border p-4 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+              onClick={() => setVisual(graphicsPresetPatch(id))}
+              className={`rounded-xl border p-4 text-start text-sm ${
                 selected
                   ? "border-primary bg-primary/10"
-                  : "border-border/70 hover:border-primary/50 hover:bg-secondary/50"
+                  : "border-border hover:border-input hover:bg-secondary"
               }`}
             >
-              <span className="flex items-center gap-2 text-sm font-semibold">
-                <Icon size={18} className={selected ? "text-primary" : "text-muted-foreground"} />
-                {preset.label}
-                {selected ? <Check size={16} className="ml-auto text-primary" aria-hidden /> : null}
+              <span className="flex items-center gap-2 font-semibold">
+                <Icon
+                  size={20}
+                  aria-hidden="true"
+                  className={selected ? "text-primary" : "text-muted-foreground"}
+                />
+                {words[id]}
+                {selected ? (
+                  <Check size={16} className="ms-auto text-primary" aria-hidden="true" />
+                ) : null}
               </span>
-              <span className="mt-2 block text-xs leading-relaxed text-muted-foreground">
-                {preset.detail}
-              </span>
+              <span className="mt-2 block text-muted-foreground">{words[`about_${id}`]}</span>
             </button>
           );
         })}
       </div>
-    </section>
+    </SectionCard>
   );
 }

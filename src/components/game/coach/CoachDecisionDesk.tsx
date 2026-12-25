@@ -1,6 +1,7 @@
 import { CheckCircle2 } from "lucide-react";
 import { useId, useRef, useState } from "react";
 
+import { SavedText } from "@/components/game/SavedText";
 import { Button } from "@/components/ui/button";
 import { applyCoachDecision, coachDecision, coachDecisionId } from "@/game/coach-decisions";
 import type { CareerState } from "@/game/types";
@@ -9,8 +10,8 @@ import { fillMessage } from "@/i18n/feature-messages";
 import { useT } from "@/i18n/provider";
 
 /**
- * The stories of the desk are written in Portuguese and go into the save, so
- * they keep that language, declared, whatever the page around them speaks.
+ * The stories of the desk are written in Portuguese and go into the save as
+ * they are; `SavedText` shows them in the language of the player.
  */
 export function CoachDecisionDesk({
   career,
@@ -49,31 +50,43 @@ export function CoachDecisionDesk({
       {review ? (
         <details className="coach-decision-review">
           <summary>{words.review}</summary>
-          <p lang="pt-BR">
-            <strong>{review.title}</strong>
+          <p>
+            <strong>
+              <SavedText>{review.title}</SavedText>
+            </strong>
           </p>
-          <p lang="pt-BR">{review.detail}</p>
+          <p>
+            <SavedText>{review.detail}</SavedText>
+          </p>
         </details>
       ) : null}
       {latest ? (
-        <p className="coach-decision-receipt" role="status" lang="pt-BR">
+        <p className="coach-decision-receipt" role="status">
           <CheckCircle2 size={18} aria-hidden="true" />
           <span>
-            <strong>{latest.title}</strong>
-            {latest.detail}
+            <strong>
+              <SavedText>{latest.title}</SavedText>
+            </strong>
+            <SavedText>{latest.detail}</SavedText>
           </span>
         </p>
       ) : event ? (
         <>
-          <div lang="pt-BR">
-            <p className="coach-decision-kicker">{event.category}</p>
-            <h3>{event.title}</h3>
-            <p>{event.context}</p>
+          <div>
+            <p className="coach-decision-kicker">
+              <SavedText>{event.category}</SavedText>
+            </p>
+            <h3>
+              <SavedText>{event.title}</SavedText>
+            </h3>
+            <p>
+              <SavedText>{event.context}</SavedText>
+            </p>
           </div>
           <fieldset className="coach-decision-options" disabled={busy}>
             <legend>{words.choose}</legend>
             {event.options.map((option) => (
-              <label className="coach-decision-option" key={option.id} lang="pt-BR">
+              <label className="coach-decision-option" key={option.id}>
                 <input
                   type="radio"
                   name={groupId}
@@ -82,8 +95,12 @@ export function CoachDecisionDesk({
                   onChange={() => setSelected(option.id)}
                 />
                 <span>
-                  <strong>{option.title}</strong>
-                  <span>{option.tradeoff}</span>
+                  <strong>
+                    <SavedText>{option.title}</SavedText>
+                  </strong>
+                  <span>
+                    <SavedText>{option.tradeoff}</SavedText>
+                  </span>
                 </span>
               </label>
             ))}

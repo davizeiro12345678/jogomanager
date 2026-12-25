@@ -241,7 +241,7 @@ const messages: FeatureMessages<keyof typeof pt> = {
     notStarted: "La temporada aún no comenzó",
     round: "Jornada {n}",
     lastRound: "Resultados de la jornada {n}",
-    penalti: "penalti",
+    penalti: "penal",
     gol_contra: "en propia puerta",
     vermelho: "tarjeta roja",
 
@@ -319,7 +319,7 @@ const messages: FeatureMessages<keyof typeof pt> = {
     preliminar: "Previa",
     playoffs: "Tu última eliminatoria",
     tie: "{home} {a}–{b} {away}, vuelta {c}–{d}. Pasó: {winner}.",
-    tiePens: "Se decidió en los penaltis.",
+    tiePens: "Se decidió en los penales.",
     sources: "Criterios, adaptaciones y fuentes",
     breakers:
       "Desempate: {list}. Si todo está igual vale un orden fijo, para que la partida dé siempre el mismo resultado.",

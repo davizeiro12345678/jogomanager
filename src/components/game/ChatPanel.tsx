@@ -3,6 +3,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import * as supabaseClientModule from "@/integrations/supabase/client";
+import { chatPanelMessages } from "@/i18n/chat-panel-messages";
+import { featureMessageLanguage } from "@/i18n/feature-messages";
+import type { Lang } from "@/i18n/locale-catalog";
 import { useT } from "@/i18n/provider";
 import { useSignedIn } from "@/hooks/useCareer";
 import { sendChatMessage } from "@/lib/chat.functions";
@@ -22,30 +25,29 @@ interface ChatMessage {
 
 type ChatConnectionStatus = "connecting" | "connected" | "disconnected";
 
-function chatConnectionMessage(status: ChatConnectionStatus): string {
-  if (status === "connecting") return "Conectando ao chat…";
-  if (status === "disconnected") return "A conexão do chat caiu. Tente reconectar.";
-  return "Chat conectado.";
-}
-
 type ChatSendFailure = {
   ok: false;
   reason: "blocked" | "muted" | "rate_limited" | "invalid_length" | "error";
   message?: string;
+  /** When a mute ends. Null: it does not. */
+  until?: string | null;
 };
 
-function chatSendFailureMessage(result: ChatSendFailure | null): string {
-  if (!result) return "Não foi possível enviar a mensagem.";
-  if (result.reason === "blocked" || result.reason === "muted") {
-    return result.message ?? "Não foi possível enviar a mensagem.";
-  }
-  if (result.reason === "rate_limited") {
-    return "Calma! Você está enviando mensagens rápido demais.";
-  }
-  if (result.reason === "invalid_length") {
-    return "A mensagem precisa ter entre 1 e 500 caracteres.";
-  }
-  return "Não foi possível enviar a mensagem.";
+const FAILURES = {
+  blocked: "blockedText",
+  muted: "muted",
+  rate_limited: "tooFast",
+  invalid_length: "tooLong",
+  error: "sendFailed",
+} as const;
+
+function chatSendFailureMessage(result: ChatSendFailure | null, lang: Lang): string {
+  const words = chatPanelMessages(lang);
+  if (!result) return words.sendFailed;
+  // The server explains the rule, or until when, in Portuguese only.
+  if (result.message && featureMessageLanguage(lang) === "pt") return result.message;
+  if (result.reason === "muted" && result.until === null) return words.banned;
+  return words[FAILURES[result.reason]];
 }
 
 const BLOCKED_KEY = "manager3d.chat.blockedUsers";
@@ -70,16 +72,19 @@ function writeIds(key: string, ids: Set<string>) {
   }
 }
 
-function relativeTime(iso: string): string {
-  const diffMs = Date.now() - new Date(iso).getTime();
-  const sec = Math.max(0, Math.floor(diffMs / 1000));
-  if (sec < 60) return "agora";
-  const min = Math.floor(sec / 60);
-  if (min < 60) return `há ${min} min`;
-  const hr = Math.floor(min / 60);
-  if (hr < 24) return `há ${hr} h`;
-  const day = Math.floor(hr / 24);
-  return `há ${day} d`;
+const UNITS = [
+  ["day", 86_400],
+  ["hour", 3_600],
+  ["minute", 60],
+] as const;
+
+function relativeTime(iso: string, locale: string): string {
+  const seconds = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000);
+  const [unit, size] = UNITS.find(([, length]) => seconds >= length) ?? (["minute", 60] as const);
+  return new Intl.RelativeTimeFormat(locale, { numeric: "auto", style: "short" }).format(
+    -Math.floor(seconds / size),
+    unit,
+  );
 }
 
 /**
@@ -87,7 +92,9 @@ function relativeTime(iso: string): string {
  * partida, numa gaveta. `next` define para onde voltar após o login.
  */
 export function ChatPanel({ next = "/chat" }: { next?: string }) {
-  const { t } = useT();
+  const { t, lang } = useT();
+  const words = chatPanelMessages(lang);
+  const locale = featureMessageLanguage(lang);
   const signedIn = useSignedIn();
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [loading, setLoading] = useState(true);
@@ -104,7 +111,10 @@ export function ChatPanel({ next = "/chat" }: { next?: string }) {
   const [reported, setReported] = useState<Set<string>>(new Set());
   const [reporting, setReporting] = useState<Set<string>>(new Set());
   const reportsInFlight = useRef(new Set<string>());
-  const bottomRef = useRef<HTMLDivElement | null>(null);
+  const logRef = useRef<HTMLDivElement | null>(null);
+  /** Reading what came before: a new message must not pull the list away. */
+  const [behind, setBehind] = useState(false);
+  const atEnd = useRef(true);
 
   useEffect(() => {
     setBlockedUsers(readIds(BLOCKED_KEY));
@@ -191,16 +201,24 @@ export function ChatPanel({ next = "/chat" }: { next?: string }) {
     };
   }, [signedIn, refresh, loadMessages]);
 
-  useEffect(() => {
-    bottomRef.current?.scrollIntoView({
-      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
-    });
-  }, [messages]);
-
+  // Only the list moves. Scrolling an element into view would move the page too.
+  const toEnd = useCallback(() => {
+    const log = logRef.current;
+    if (log) log.scrollTop = log.scrollHeight;
+  }, []);
   const visibleMessages = useMemo(
     () => messages.filter((m) => !blockedUsers.has(m.user_id) && !reported.has(m.id)),
     [messages, blockedUsers, reported],
   );
+  // A message that leaves the list, or one that is hidden, is not a new one.
+  const newest = visibleMessages.at(-1)?.created_at ?? "";
+  const newestSeen = useRef("");
+  useEffect(() => {
+    const arrived = newest > newestSeen.current;
+    if (arrived) newestSeen.current = newest;
+    if (atEnd.current) toEnd();
+    else if (arrived) setBehind(true);
+  }, [visibleMessages, newest, toEnd]);
 
   const send = useCallback(async () => {
     const body = draft.trim();
@@ -208,98 +226,96 @@ export function ChatPanel({ next = "/chat" }: { next?: string }) {
     // O servidor sempre decide e registra a infração; sem isso o bloqueio
     // local impediria a contagem que leva ao silenciamento progressivo.
     setSending(true);
-    setFeedback({ kind: "status", message: "Enviando mensagem…" });
+    setFeedback({ kind: "status", message: words.sending });
     // Envio pelo servidor: a identidade vem do token verificado (não do
     // navegador) e há moderação, silenciamento e limite por minuto.
     const result = await sendChatMessage({ data: { body } }).catch(() => null);
     setSending(false);
     if (!result || !result.ok) {
-      const message = chatSendFailureMessage(result);
+      const message = chatSendFailureMessage(result, lang);
       setFeedback({ kind: "error", message });
       toast.error(message);
       return;
     }
     setDraft("");
-    setFeedback({ kind: "status", message: "Mensagem enviada." });
+    setFeedback({ kind: "status", message: words.sent });
+    atEnd.current = true;
     // O tempo real pode atrasar; recarrega para a própria mensagem aparecer já.
     void loadMessages();
-  }, [draft, sending, loadMessages]);
+  }, [draft, sending, loadMessages, words, lang]);
 
-  const deleteMessage = useCallback(async (id: string) => {
-    const { error } = await supabaseClientModule.supabase
-      .from("chat_messages")
-      .delete()
-      .eq("id", id);
-    if (error) {
-      setFeedback({ kind: "error", message: "Não foi possível apagar a mensagem." });
-      toast.error("Não foi possível apagar a mensagem.");
-      return;
-    }
-    setMessages((prev) => prev.filter((m) => m.id !== id));
-    setFeedback({ kind: "status", message: "Mensagem apagada." });
-  }, []);
+  const deleteMessage = useCallback(
+    async (id: string) => {
+      const { error } = await supabaseClientModule.supabase
+        .from("chat_messages")
+        .delete()
+        .eq("id", id);
+      if (error) {
+        setFeedback({ kind: "error", message: words.removeFailed });
+        toast.error(words.removeFailed);
+        return;
+      }
+      setMessages((prev) => prev.filter((m) => m.id !== id));
+      setFeedback({ kind: "status", message: words.removed });
+    },
+    [words],
+  );
 
-  const reportMessage = useCallback(async (id: string) => {
-    if (reportsInFlight.current.has(id)) return;
-    reportsInFlight.current.add(id);
-    setReporting(new Set(reportsInFlight.current));
-    const result = await submitChatReport({
-      data: {
-        messageId: id,
-        reason: "Mensagem denunciada pelo participante do chat",
-      },
-    }).catch(() => null);
-    reportsInFlight.current.delete(id);
-    setReporting(new Set(reportsInFlight.current));
-    if (!result?.ok) {
-      setFeedback({
-        kind: "error",
-        message: "Não foi possível enviar a denúncia. A mensagem foi preservada; tente novamente.",
+  const reportMessage = useCallback(
+    async (id: string) => {
+      if (reportsInFlight.current.has(id)) return;
+      reportsInFlight.current.add(id);
+      setReporting(new Set(reportsInFlight.current));
+      const result = await submitChatReport({
+        data: {
+          messageId: id,
+          reason: "Mensagem denunciada pelo participante do chat",
+        },
+      }).catch(() => null);
+      reportsInFlight.current.delete(id);
+      setReporting(new Set(reportsInFlight.current));
+      if (!result?.ok) {
+        setFeedback({ kind: "error", message: words.reportFailed });
+        toast.error(words.reportFailed);
+        return;
+      }
+      setReported((prev) => {
+        const nextIds = new Set(prev).add(id);
+        writeIds(REPORTED_KEY, nextIds);
+        return nextIds;
       });
-      toast.error(
-        "Não foi possível enviar a denúncia. A mensagem foi preservada; tente novamente.",
-      );
-      return;
-    }
-    setReported((prev) => {
-      const nextIds = new Set(prev).add(id);
-      writeIds(REPORTED_KEY, nextIds);
-      return nextIds;
-    });
-    setFeedback({ kind: "status", message: "Mensagem denunciada e ocultada para você." });
-    toast.success("Mensagem denunciada e ocultada para você.");
-  }, []);
+      setFeedback({ kind: "status", message: words.reported });
+      toast.success(words.reported);
+    },
+    [words],
+  );
 
-  const blockUser = useCallback((id: string) => {
-    setBlockedUsers((prev) => {
-      const nextIds = new Set(prev).add(id);
-      writeIds(BLOCKED_KEY, nextIds);
-      return nextIds;
-    });
-    setFeedback({
-      kind: "status",
-      message: "Usuário bloqueado. Você não verá mais mensagens dele.",
-    });
-    toast.success("Usuário bloqueado. Você não verá mais mensagens dele.");
-  }, []);
+  const blockUser = useCallback(
+    (id: string) => {
+      setBlockedUsers((prev) => {
+        const nextIds = new Set(prev).add(id);
+        writeIds(BLOCKED_KEY, nextIds);
+        return nextIds;
+      });
+      setFeedback({ kind: "status", message: words.blockedUser });
+      toast.success(words.blockedUser);
+    },
+    [words],
+  );
 
   if (signedIn === null) {
-    return <SkeletonRows rows={3} />;
+    return <SkeletonRows rows={3} label={words.loading} />;
   }
 
   if (!signedIn) {
     return (
-      <div className="rounded-2xl border border-border/60 bg-card/85 p-6 text-center">
-        <p className="text-sm text-muted-foreground">
-          Entre na sua conta para ler e enviar mensagens na sala dos técnicos.
-        </p>
-        <Link
-          to="/auth"
-          search={{ next }}
-          className="mt-4 inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 font-display text-sm uppercase tracking-wider text-primary-foreground"
-        >
-          Entrar para conversar
-        </Link>
+      <div className="px-4 py-6 text-center">
+        <p className="text-sm text-muted-foreground">{words.signInHint}</p>
+        <Button asChild className="mt-4">
+          <Link to="/auth" search={{ next }}>
+            {words.signIn}
+          </Link>
+        </Button>
       </div>
     );
   }
@@ -308,65 +324,66 @@ export function ChatPanel({ next = "/chat" }: { next?: string }) {
     <div className="flex min-h-0 flex-1 flex-col">
       {connectionStatus === "connecting" ? (
         <p role="status" className="mb-2 text-xs text-muted-foreground">
-          {chatConnectionMessage(connectionStatus)}
+          {words[connectionStatus]}
         </p>
       ) : connectionStatus === "disconnected" ? (
         <div
           role="alert"
-          className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-destructive/30 bg-destructive/5 px-3 py-2 text-xs text-muted-foreground"
+          className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-muted-foreground"
         >
-          <span>{chatConnectionMessage(connectionStatus)}</span>
+          <span>{words[connectionStatus]}</span>
           <Button
             type="button"
             variant="ghost"
             onClick={() => setRefresh((value) => value + 1)}
-            className="min-h-11 text-xs text-primary"
+            className="text-primary"
           >
             {t("common.retry")}
           </Button>
         </div>
       ) : (
         <p role="status" className="sr-only">
-          {chatConnectionMessage(connectionStatus)}
+          {words[connectionStatus]}
         </p>
       )}
 
       <div
+        ref={logRef}
         role="log"
+        tabIndex={0}
+        onScroll={({ currentTarget: log }) => {
+          atEnd.current = log.scrollHeight - log.scrollTop - log.clientHeight < 48;
+          if (atEnd.current) setBehind(false);
+        }}
         aria-label={t("nav.chat")}
         aria-live="polite"
         aria-busy={loading}
         className="min-h-0 flex-1 overflow-y-auto rounded-2xl border border-border/60 surface-card p-4"
       >
         {loading ? (
-          <SkeletonRows label="Carregando mensagens" />
+          <SkeletonRows label={words.loading} />
         ) : loadError ? (
-          <ErrorPanel
-            hint="Não foi possível carregar o chat."
-            onRetry={() => setRefresh((value) => value + 1)}
-          />
+          <ErrorPanel hint={words.loadFailed} onRetry={() => setRefresh((value) => value + 1)} />
         ) : visibleMessages.length === 0 ? (
           <EmptyState
-            title={messages.length > 0 ? "Nenhuma mensagem visível" : "A conversa começa aqui"}
-            hint={
-              messages.length > 0
-                ? "As mensagens foram ocultadas pelas suas ações de moderação neste aparelho."
-                : "Escreva uma mensagem para cumprimentar os treinadores."
-            }
+            title={messages.length > 0 ? words.allHidden : words.empty}
+            hint={messages.length > 0 ? words.allHiddenHint : words.emptyHint}
           />
         ) : (
           <ul className="flex flex-col gap-3">
             {visibleMessages.map((m) => (
               <li key={m.id} className="group flex flex-col gap-1">
                 <div className="flex items-baseline justify-between gap-2">
-                  <span className="font-display text-xs uppercase tracking-wide text-primary">
+                  <span className="min-w-0 truncate text-sm font-semibold text-primary">
                     {m.display_name}
                   </span>
-                  <span className="text-[11px] text-muted-foreground">
-                    {relativeTime(m.created_at)}
-                  </span>
+                  <time dateTime={m.created_at} className="shrink-0 text-xs text-muted-foreground">
+                    {relativeTime(m.created_at, locale)}
+                  </time>
                 </div>
-                <p className="break-words text-sm text-foreground">{m.body}</p>
+                <p dir="auto" className="break-words text-sm text-foreground">
+                  {m.body}
+                </p>
                 <div className="flex gap-1">
                   {m.user_id === userId ? (
                     <Button
@@ -375,7 +392,7 @@ export function ChatPanel({ next = "/chat" }: { next?: string }) {
                       onClick={() => void deleteMessage(m.id)}
                       className="min-h-11 text-xs text-destructive"
                     >
-                      Apagar
+                      {words.remove}
                     </Button>
                   ) : (
                     <>
@@ -387,7 +404,7 @@ export function ChatPanel({ next = "/chat" }: { next?: string }) {
                         onClick={() => void reportMessage(m.id)}
                         className="min-h-11 text-xs text-muted-foreground"
                       >
-                        {reporting.has(m.id) ? "Enviando…" : "Denunciar"}
+                        {reporting.has(m.id) ? words.sending : words.report}
                       </Button>
                       <Button
                         type="button"
@@ -395,7 +412,7 @@ export function ChatPanel({ next = "/chat" }: { next?: string }) {
                         onClick={() => blockUser(m.user_id)}
                         className="min-h-11 text-xs text-muted-foreground"
                       >
-                        Bloquear usuário
+                        {words.block}
                       </Button>
                     </>
                   )}
@@ -404,8 +421,20 @@ export function ChatPanel({ next = "/chat" }: { next?: string }) {
             ))}
           </ul>
         )}
-        <div ref={bottomRef} />
       </div>
+      {behind ? (
+        <Button
+          type="button"
+          variant="secondary"
+          className="mt-2 self-center"
+          onClick={() => {
+            toEnd();
+            setBehind(false);
+          }}
+        >
+          {words.toLatest}
+        </Button>
+      ) : null}
 
       <form
         onSubmit={(e) => {
@@ -424,20 +453,20 @@ export function ChatPanel({ next = "/chat" }: { next?: string }) {
               void send();
             }
           }}
-          placeholder="Escreva sua mensagem…"
-          className="min-h-[44px] flex-1 resize-none"
+          placeholder={words.placeholder}
+          className="min-h-11 flex-1 resize-none"
           maxLength={500}
-          aria-label="Mensagem"
+          aria-label={words.message}
         />
         <Button type="submit" disabled={sending || !draft.trim()} aria-busy={sending}>
-          {sending ? "Enviando…" : "Enviar"}
+          {sending ? words.sending : words.send}
         </Button>
       </form>
       {feedback ? (
         <p
           role={feedback.kind === "error" ? "alert" : "status"}
           aria-live={feedback.kind === "error" ? "assertive" : "polite"}
-          className={`mt-2 text-xs ${feedback.kind === "error" ? "text-destructive" : "text-muted-foreground"}`}
+          className={`mt-2 text-sm ${feedback.kind === "error" ? "text-destructive" : "text-muted-foreground"}`}
         >
           {feedback.message}
         </p>
@@ -446,7 +475,4 @@ export function ChatPanel({ next = "/chat" }: { next?: string }) {
   );
 }
 
-Object.assign(ChatPanel, {
-  chatConnectionMessage,
-  chatSendFailureMessage,
-});
+Object.assign(ChatPanel, { chatSendFailureMessage });

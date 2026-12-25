@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { initCareer } from "./career";
+import { migrateCareer } from "./career-migration";
 import { repairCareer } from "./career-repair";
+import { advanceRound } from "./career-round";
 import { careerMatchEligibilityInput, getMatchEligibilityFailure } from "./match-eligibility";
 import { LEAGUES } from "./data/leagues";
 
@@ -12,6 +14,35 @@ describe("repairCareer", () => {
     const r = repairCareer(s);
     expect(r.fixes).toEqual([]);
     expect(r.state).toBe(s);
+  });
+
+  it("não acusa defeito em um save saudável, rodada após rodada", () => {
+    let s = fresh();
+    for (let week = 0; week < 45; week++) {
+      s = advanceRound(s, { hg: week % 3, ag: 1 }, []);
+      // O livro-caixa repete de propósito os ids já aplicados: não é estrago.
+      expect(repairCareer(s).fixes, `temporada ${s.season}, rodada ${s.round}`).toEqual([]);
+    }
+    // O que o jogador via ao abrir o save: uma notícia de conserto sem conserto.
+    const reopened = migrateCareer(JSON.parse(JSON.stringify(s)));
+    expect(reopened.news.filter((item) => item.id.startsWith("repair-"))).toEqual([]);
+  });
+
+  it("ainda corrige e acusa ids financeiros repetidos ou inválidos", () => {
+    const s = advanceRound(fresh(), { hg: 1, ag: 0 }, []);
+    const ids = s.financeAppliedEventIds!;
+    expect(ids.length).toBeGreaterThan(0);
+    const r = repairCareer({ ...s, financeAppliedEventIds: [...ids, ids[0]!, "  "] });
+    expect(r.fixes).toEqual(["IDs de eventos financeiros inválidos corrigidos"]);
+    expect(r.state.financeAppliedEventIds).toEqual(ids);
+  });
+
+  it("completa em silêncio os ids que só o livro-caixa de um save antigo tem", () => {
+    const s = advanceRound(fresh(), { hg: 1, ag: 0 }, []);
+    const { financeAppliedEventIds: _older, ...legacy } = s;
+    const r = repairCareer(legacy);
+    expect(r.fixes).toEqual([]);
+    expect(r.state.financeAppliedEventIds).toEqual(s.financeLedger!.map((entry) => entry.id));
   });
 
   it("preserva titulares temporariamente indisponíveis durante a reparação do save", () => {

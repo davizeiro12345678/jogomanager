@@ -1,6 +1,7 @@
 import { useState } from "react";
 
 import { GameShell } from "@/components/game/GameShell";
+import { SavedText } from "@/components/game/SavedText";
 import { EmptyState, NoCareer, PrimaryLink } from "@/components/game/screen-kit";
 import { Button } from "@/components/ui/button";
 import { type Tone, toneClass } from "@/components/ui/hud-tone";
@@ -16,7 +17,6 @@ import "@/components/game/record-pages.css";
 const TONE: Partial<Record<NewsKind, Tone>> = { lesao: "bad", cartao: "warn", premio: "good" };
 const PAGE = 12;
 
-/** The news is written by the game in Portuguese and saved that way. */
 export function NewsPage() {
   const { career, isLoading } = useCareer();
   const { lang } = useT();
@@ -45,8 +45,12 @@ export function NewsPage() {
                     </span>{" "}
                     {fillMessage(words.when, { season: n.season, round: n.round })}
                   </p>
-                  <h2 lang="pt-BR">{n.title}</h2>
-                  <p lang="pt-BR">{n.body}</p>
+                  <h2>
+                    <SavedText>{n.title}</SavedText>
+                  </h2>
+                  <p>
+                    <SavedText>{n.body}</SavedText>
+                  </p>
                 </article>
               </li>
             ))}

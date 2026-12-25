@@ -1,3 +1,5 @@
+import { useLayoutEffect } from "react";
+
 import { SpecialMoment } from "./special-moment";
 import { goalMoments } from "./special-moment-rules";
 import { useSpecialMoment } from "./use-special-moment";
@@ -10,6 +12,7 @@ export default function GoalMoments({
   side,
   scorers,
   name,
+  onTold,
 }: {
   /** The same match always has the same name, also after a reload. */
   match: string;
@@ -21,6 +24,8 @@ export default function GoalMoments({
   scorers: readonly { minute: number; side: "home" | "away" }[];
   /** The club, or whoever scored the last goal. */
   name: string;
+  /** Which goal the card is telling, before the screen is drawn with it. */
+  onTold?: (goal: number) => void;
 }) {
   const goals = scorers.filter((goal) => goal.side === side);
   const { moment, done } = useSpecialMoment(
@@ -28,5 +33,11 @@ export default function GoalMoments({
     minute,
     goalMoments({ goals, minute, finished, name }),
   );
+  const goal = goals.length;
+  useLayoutEffect(() => {
+    if (moment) onTold?.(goal);
+    // Only a new card tells a goal; the count is the one it was made with.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [moment, onTold]);
   return <SpecialMoment moment={moment} onDone={done} />;
 }

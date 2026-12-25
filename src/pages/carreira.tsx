@@ -25,6 +25,7 @@ import { CoachWeekPlanner } from "@/components/game/coach/CoachWeekPlanner";
 import { CoachLeagueTable } from "@/components/game/coach/CoachLeagueTable";
 import { CoachResults } from "@/components/game/coach/CoachResults";
 import { summarizeCoachSquad } from "@/game/coach-office";
+import { useSceneScript } from "@/components/game/cinematic/scene-script";
 import "@/components/game/coach/coach-office.css";
 
 import { CareerWorldPanel } from "@/components/game/CareerWorldPanel";
@@ -55,6 +56,7 @@ import { useT } from "@/i18n/provider";
 export function CoachCareerPage() {
   const { lang } = useT();
   const text = coachCareerMessages(lang);
+  const script = useSceneScript(lang);
   const { career: ready, settling, saving, status, update, retry, isLoading } = useCareer();
   // While the save of this page lands the career is on hold: everything stays
   // where it is and no control answers.
@@ -303,7 +305,7 @@ export function CoachCareerPage() {
                   className="h-auto justify-start whitespace-normal text-start"
                 >
                   <Sparkles aria-hidden="true" />
-                  <span lang="pt-BR">{s.title}</span>
+                  {script?.say(`#${s.id}`, s.title) ?? s.title}
                 </Button>
               ))}
             </div>

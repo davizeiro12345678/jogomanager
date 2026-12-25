@@ -62,3 +62,5 @@
 - Keep creation step navigation controlled by each creator and style/objective panels presentation-only; validation, save ownership and deterministic outcomes remain in their existing owners.
 - Keep measures and colours on the scale of `src/design-system.css` and give a container its waiting, empty and error states through `ui/content-state.tsx`; `scripts/design-scale.test.mjs` fails when a finished screen leaves the scale or the rest grows.
 - Keep career pages mounted with `ready ?? settling` while their own save lands and hold their controls with `locked`; unmounting them loses filters, focus and the message that confirms the change.
+- A 3D match keeps the career object it began with (`src/features/match/match-session.ts`) and adds the round to the newest save at the end; a background reread of the save must never restart the match, and a refused save keeps the report open with its error.
+- Treat an unreadable replay gallery as an error, never as an empty one: `saveReplay` would write over the stored matches.

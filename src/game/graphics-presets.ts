@@ -18,8 +18,6 @@ type QualityPatch = Pick<VisualSettings, QualityKey>;
 export const GRAPHICS_PRESETS = [
   {
     id: "performance",
-    label: "Fluidez",
-    detail: "Campo leve, menos efeitos e prioridade ao movimento.",
     patch: {
       frameTarget: "auto",
       quality: "baixa",
@@ -37,8 +35,6 @@ export const GRAPHICS_PRESETS = [
   },
   {
     id: "balanced",
-    label: "Equilíbrio",
-    detail: "Boa definição com grama, torcida e efeitos moderados.",
     patch: {
       frameTarget: "auto",
       quality: "media",
@@ -56,8 +52,6 @@ export const GRAPHICS_PRESETS = [
   },
   {
     id: "broadcast",
-    label: "Transmissão",
-    detail: "Atletas detalhados, sombras e acabamento de televisão.",
     patch: {
       frameTarget: "auto",
       quality: "alta",
@@ -75,8 +69,6 @@ export const GRAPHICS_PRESETS = [
   },
   {
     id: "performance120",
-    label: "Desempenho 120",
-    detail: "PC · Meta de 120 FPS. Escala dinâmica de 80% a 100% só no 3D.",
     patch: {
       quality: "alta",
       frameTarget: 120,
@@ -94,8 +86,6 @@ export const GRAPHICS_PRESETS = [
   },
   {
     id: "cinema",
-    label: "Cinema",
-    detail: "Máximo detalhe e resolução maior para aparelhos potentes.",
     patch: {
       frameTarget: "auto",
       quality: "cinema",
@@ -113,8 +103,6 @@ export const GRAPHICS_PRESETS = [
   },
 ] as const satisfies readonly {
   id: string;
-  label: string;
-  detail: string;
   patch: QualityPatch;
 }[];
 

@@ -29,7 +29,8 @@ import * as THREE from "three";
 import type { Cutscene, SceneArt, Speaker } from "@/content/cutscenes";
 import type { LineLight, ShotSize } from "@/game/cutscene-director";
 import type { Cast } from "@/game/cast";
-import type { ManagerLook } from "@/game/types";
+import { colorClash } from "@/game/kits";
+import type { Club, ManagerLook } from "@/game/types";
 import type { CinematicManner } from "@/game/cinematic-actor";
 import type { CinematicVoiceClockRef } from "@/game/cutscene-visemes";
 import { TransitionController } from "@/game/cinematic-camera-transition";
@@ -118,6 +119,7 @@ function Stage({
   beat,
   primary,
   secondary,
+  rival,
   mood,
   quality,
   intensity = 0,
@@ -142,6 +144,7 @@ function Stage({
   beat: number;
   primary: string;
   secondary: string;
+  rival?: string | undefined;
   mood: "good" | "bad" | "neutral";
   quality: QualityLevel;
   intensity?: number;
@@ -202,6 +205,7 @@ function Stage({
       <SelectedSet
         primary={primary}
         secondary={secondary}
+        rival={rival}
         speaker={residentSpeaker}
         festive={festive}
         training={art === "training"}
@@ -356,6 +360,7 @@ export const CinematicStage3D = memo(function CinematicStage3D({
   art,
   primary,
   secondary,
+  rival,
   beat = 0,
   mood = "neutral",
   intensity = 0,
@@ -384,6 +389,7 @@ export const CinematicStage3D = memo(function CinematicStage3D({
   art: SceneArt;
   primary: string;
   secondary: string;
+  rival?: Club | undefined;
   beat?: number;
   mood?: "good" | "bad" | "neutral";
   /** tensão da fala atual (0..1): tremor de mão e aperto de lente */
@@ -607,6 +613,9 @@ export const CinematicStage3D = memo(function CinematicStage3D({
                 beat={beat}
                 primary={primary}
                 secondary={secondary}
+                rival={
+                  rival && (colorClash(primary, rival.primary) ? rival.secondary : rival.primary)
+                }
                 mood={mood}
                 quality={quality}
                 intensity={intensity}

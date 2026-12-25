@@ -6,7 +6,7 @@
  * jogo em 3D depois, além de exportar um vídeo.
  */
 import { get, set } from "idb-keyval";
-import { decodeReplay, encodeReplay, type StoredReplayV3 } from "./replay-codec";
+import { decodeReplay, encodeReplay, REPLAY_FORMAT_V3 } from "./replay-codec";
 import { reportSilent } from "@/lib/silent-errors";
 
 import type { PlayerAction } from "./animation";
@@ -85,8 +85,11 @@ export class ReplayRecorder {
   private meta: ReplayPlayerMeta[] = [];
   private nextAt = 0;
 
-  constructor(private sim: SimView) {
-    this.meta = sim.players.map((p) => ({
+  constructor(private sim: SimView) {}
+
+  /** The live view has no players until its first snapshot arrives. */
+  private nameThePlayers() {
+    this.meta = this.sim.players.map((p) => ({
       id: p.id,
       side: p.side,
       name: p.name,
@@ -99,7 +102,8 @@ export class ReplayRecorder {
   /** Chamar a cada quadro; grava só quando passa o intervalo de amostragem. */
   sample() {
     const sim = this.sim;
-    if (sim.time < this.nextAt) return;
+    if (!this.meta.length) this.nameThePlayers();
+    if (!this.meta.length || sim.time < this.nextAt) return;
     this.nextAt = sim.time + 1 / HZ;
     const p: number[] = [];
     const a: (PlayerAction | null)[] = [];
@@ -357,66 +361,81 @@ function makePlayer(m: ReplayPlayerMeta): SimPlayer {
  * Armazenamento
  * ---------------------------------------------------------------- */
 
+function reportStorage(error: unknown, phase: "read" | "decode" | "write" | "delete") {
+  reportSilent("replay.storage", error, {
+    classification: "degradation",
+    feature: "replay",
+    phase,
+    dedupeKey: `replay-${phase}`,
+  });
+}
+
+/**
+ * The gallery as the device keeps it, still packed. It rejects when it cannot
+ * be read: an unreadable gallery taken for an empty one would be written over.
+ */
+async function storedReplays(): Promise<unknown[]> {
+  const modern = await get<unknown>(KEY);
+  const stored = Array.isArray(modern) ? modern : await get<unknown>(LEGACY_KEY);
+  return Array.isArray(stored) ? stored : [];
+}
+
+const entry = (value: unknown) =>
+  (value ?? {}) as { id?: unknown; version?: unknown; meta?: { length?: number } };
+
+/** Entries of the current format stay packed: opening twenty matches to save one is slow. */
+function packed(stored: unknown[]): unknown[] {
+  return stored.flatMap((value) => {
+    // Matches of the career used to be stored without players, and cannot be opened.
+    if (entry(value).version === REPLAY_FORMAT_V3) return entry(value).meta?.length ? [value] : [];
+    try {
+      return [encodeReplay(decodeReplay(value))];
+    } catch (error) {
+      reportStorage(error, "decode");
+      return [];
+    }
+  });
+}
+
+/** Rejects when the device does not let the gallery be read. */
 export async function listReplays(): Promise<Replay[]> {
   if (typeof window === "undefined") return [];
-  try {
-    const modern = await get<unknown>(KEY);
-    const stored = Array.isArray(modern) ? modern : await get<unknown[]>(LEGACY_KEY);
-    if (!Array.isArray(stored)) return [];
-    return stored.flatMap((value) => {
-      try {
-        return [decodeReplay(value)];
-      } catch (error) {
-        reportSilent("replay.storage", error, {
-          classification: "degradation",
-          feature: "replay",
-          phase: "decode",
-          dedupeKey: "replay-decode",
-        });
-        return [];
-      }
-    });
-  } catch (error) {
-    reportSilent("replay.storage", error, {
-      classification: "degradation",
-      feature: "replay",
-      phase: "read",
-      dedupeKey: "replay-read",
-    });
-    return [];
-  }
+  const stored = await storedReplays().catch((error: unknown) => {
+    reportStorage(error, "read");
+    throw error;
+  });
+  return stored.flatMap((value) => {
+    try {
+      return [decodeReplay(value)];
+    } catch (error) {
+      reportStorage(error, "decode");
+      return [];
+    }
+  });
 }
 
+/** Never rejects: without room for the replay the match goes on as normal. */
 export async function saveReplay(replay: Replay) {
-  if (typeof window === "undefined") return;
+  if (typeof window === "undefined" || !replay.meta.length) return;
   try {
-    const list = await listReplays();
-    const next = [replay, ...list].slice(0, MAX_REPLAYS).map(encodeReplay);
-    await set(KEY, next satisfies StoredReplayV3[]);
+    const earlier = packed(await storedReplays());
+    await set(KEY, [encodeReplay(replay), ...earlier].slice(0, MAX_REPLAYS));
   } catch (error) {
-    reportSilent("replay.storage", error, {
-      classification: "degradation",
-      feature: "replay",
-      phase: "write",
-      dedupeKey: "replay-write",
-    });
-    /* sem espaço: a partida segue normalmente */
+    reportStorage(error, "write");
   }
 }
 
+/** Rejects when the replay is still on the device, so the page can say so. */
 export async function deleteReplay(id: string) {
   if (typeof window === "undefined") return;
   try {
-    const list = await listReplays();
-    await set(KEY, list.filter((r) => r.id !== id).map(encodeReplay));
+    await set(
+      KEY,
+      packed(await storedReplays()).filter((value) => entry(value).id !== id),
+    );
   } catch (error) {
-    reportSilent("replay.storage", error, {
-      classification: "degradation",
-      feature: "replay",
-      phase: "delete",
-      dedupeKey: "replay-delete",
-    });
-    /* falha de quota/cache não impede a partida */
+    reportStorage(error, "delete");
+    throw error;
   }
 }
 

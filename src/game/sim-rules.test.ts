@@ -206,6 +206,12 @@ describe("contexto e relógio", () => {
     expect(clockText("et1", 100 * 60, 2, 4, 1)).toBe("100'");
     expect(clockText("shootout", 0, 0, 0, 0)).toBe("PEN");
   });
+
+  it("termina em 90' sem prorrogação, mesmo com acréscimos longos", () => {
+    expect(clockText("done", 99 * 60, 2, 5, 1)).toBe("90'");
+    expect(clockText("done", 94 * 60, 2, 4, 0)).toBe("90'");
+    expect(clockText("done", 121 * 60, 2, 4, 0)).toBe("120'");
+  });
 });
 
 describe("integração do motor (Ciclo 2)", () => {

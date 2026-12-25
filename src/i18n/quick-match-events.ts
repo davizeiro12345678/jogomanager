@@ -27,12 +27,12 @@ const extraMessages: FeatureMessages<ExtraEvent> = {
   },
   es: {
     offside: "Fuera de juego",
-    penalty: "Penalti",
+    penalty: "Penal",
     freekick: "Tiro libre",
     injury: "Lesión",
     talk: "Charla con el equipo",
     crowd: "Afición",
-    shootout: "Tanda de penaltis",
+    shootout: "Tanda de penales",
   },
 };
 

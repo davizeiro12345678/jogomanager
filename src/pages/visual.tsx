@@ -11,7 +11,7 @@ import { Crest } from "@/components/game/Crest";
 import { GameShell } from "@/components/game/GameShell";
 import { GraphicsPresets } from "@/components/game/GraphicsPresets";
 import { setWebgpuEnabled, webgpuEnabled } from "@/components/game/renderer";
-import { ScreenHeader, SectionCard, SkeletonRows } from "@/components/game/screen-kit";
+import { SectionCard, SkeletonRows } from "@/components/game/screen-kit";
 import type { MowPattern } from "@/components/game/stadium/textures/grass";
 import { Alert, AlertContent } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -33,6 +33,7 @@ import { useCareer } from "@/hooks/useCareer";
 import { featureMessageLanguage, fillMessage } from "@/i18n/feature-messages";
 import { useT } from "@/i18n/provider";
 import { visualSettingsMessages, type VisualSettingsText } from "@/i18n/visual-settings-messages";
+import "@/components/game/career-file.css";
 
 const PlayerStudio = lazy(() => import("@/components/game/players/PlayerStudio"));
 const CinematicStudio = lazy(() => import("@/components/game/cinematic/CinematicStudio"));
@@ -155,228 +156,231 @@ export function VisualPage() {
 
   return (
     <GameShell career={career}>
-      <div className="grid gap-4" lang={featureMessageLanguage(lang)} dir="ltr">
-        <ScreenHeader title={text.title} description={text.intro} />
-        <div>
-          <AskFirst
-            icon={<RotateCcw aria-hidden="true" />}
-            label={text.reset}
-            question={text.resetAsk}
-            yes={text.resetYes}
-            no={text.cancel}
-            onYes={() => {
-              resetVisual();
-              setWasReset(true);
-            }}
-          />
-        </div>
-        {wasReset ? (
-          <Alert variant="success">
-            <CircleCheck aria-hidden="true" />
-            <AlertContent>{text.resetDone}</AlertContent>
-          </Alert>
-        ) : null}
-
-        {/* The studio is taller than the screen: a full screen of wait keeps what
-            comes below from jumping when it arrives. */}
-        <Suspense
-          fallback={
-            <div className="min-h-dvh">
-              <SkeletonRows rows={5} label={text.loadingAthletes} />
-            </div>
-          }
-        >
-          <PlayerStudio clubId={studioClub} />
-        </Suspense>
-        <Suspense fallback={<SkeletonRows rows={5} label={text.loadingScenes} />}>
-          <div lang="pt-BR" className="contents">
-            <CinematicStudio clubId={studioClub} />
+      <div className="file-page" lang={featureMessageLanguage(lang)} dir="ltr">
+        <header className="file-head">
+          <h1>{text.title}</h1>
+          <p>{text.intro}</p>
+        </header>
+        <div className="file-stack">
+          <div>
+            <AskFirst
+              icon={<RotateCcw aria-hidden="true" />}
+              label={text.reset}
+              question={text.resetAsk}
+              yes={text.resetYes}
+              no={text.cancel}
+              onYes={() => {
+                resetVisual();
+                setWasReset(true);
+              }}
+            />
           </div>
-        </Suspense>
-        <div lang="pt-BR" className="contents">
+          {wasReset ? (
+            <Alert variant="success">
+              <CircleCheck aria-hidden="true" />
+              <AlertContent>{text.resetDone}</AlertContent>
+            </Alert>
+          ) : null}
+
+          {/* The studio is taller than the screen: a full screen of wait keeps what
+            comes below from jumping when it arrives. */}
+          <Suspense
+            fallback={
+              <div className="min-h-dvh">
+                <SkeletonRows rows={5} label={text.loadingAthletes} />
+              </div>
+            }
+          >
+            <PlayerStudio clubId={studioClub} />
+          </Suspense>
+          <Suspense fallback={<SkeletonRows rows={5} label={text.loadingScenes} />}>
+            <CinematicStudio clubId={studioClub} />
+          </Suspense>
           <GraphicsPresets />
-        </div>
-        <CeremonyOptions />
+          <CeremonyOptions />
 
-        <div className="grid items-start gap-4 lg:grid-cols-2">
-          <SectionCard title={text.quality}>
-            <div className="grid gap-6">
-              <Chips
-                label={text.level}
-                value={v.quality}
-                onChange={(quality) => change({ quality, frameTarget: "auto" })}
-                options={[auto, ...named("quality", ["baixa", "media", "alta", "cinema"])]}
-              />
-              <Chips
-                label={text.frames}
-                value={String(v.frameTarget)}
-                onChange={changeFrames}
-                options={[
-                  { id: "auto", label: text.auto },
-                  { id: "60", label: text.frames60 },
-                  { id: "120", label: text.frames120 },
-                ]}
-              />
-              <Chips
-                label={text.textures}
-                value={v.textureDetail}
-                onChange={(textureDetail) => change({ textureDetail })}
-                options={named("quality", ["baixa", "media", "alta"])}
-              />
-              <Chips
-                label={text.players}
-                value={v.playerDetail}
-                onChange={(playerDetail) => change({ playerDetail })}
-                options={named("players", ["simples", "padrao", "detalhado"])}
-              />
-              <Chips
-                label={text.shadows}
-                value={v.shadows}
-                onChange={(shadows) => change({ shadows })}
-                options={[auto, ...named("shadows", ["ligadas", "desligadas"])]}
-              />
-              {slider("grassDensity", text.grassDensityHint)}
-              {slider("crowdDensity", text.crowdDensityHint)}
-              {slider(
-                "resolutionScale",
-                v.frameTarget === 120 ? text.resolutionScale120 : text.resolutionScaleHint,
-              )}
-              {slider("particles", text.particlesHint)}
-              <Toggle
-                label={text.postFx}
-                hint={text.postFxHint}
-                checked={v.postFx}
-                onChange={(postFx) => change({ postFx })}
-              />
-              {v.postFx ? slider("postIntensity", text.postIntensityHint) : null}
-              <Toggle
-                label={text.adaptive}
-                hint={text.adaptiveHint}
-                checked={v.adaptive}
-                onChange={(adaptive) => change({ adaptive, frameTarget: "auto" })}
-              />
-              <Toggle
-                label={text.showFps}
-                hint={text.showFpsHint}
-                checked={v.showFps}
-                onChange={(showFps) => change({ showFps })}
-              />
-              <Toggle
-                label={text.gpu}
-                hint={text.gpuHint}
-                checked={gpu}
-                onChange={(on) => {
-                  setWebgpuEnabled(on);
-                  setGpu(on);
-                }}
-              />
-            </div>
-          </SectionCard>
-
-          <SectionCard title={text.world}>
-            <div className="grid gap-6">
-              <Chips
-                label={text.weather}
-                value={v.weather}
-                onChange={(weather) => change({ weather })}
-                options={[auto, ...named("weather", ["seco", "molhado", "chuva", "neve"])]}
-              />
-              <Chips
-                label={text.time}
-                value={v.time}
-                onChange={(time) => change({ time })}
-                options={[auto, ...named("time", ["dia", "entardecer", "noite"])]}
-              />
-              <Slider
-                label={text.wind}
-                output={v.wind === "auto" ? text.auto : percent.format(v.wind)}
-                min={0}
-                max={1}
-                value={v.wind === "auto" ? 0.5 : v.wind}
-                onValueChange={(wind) => change({ wind })}
-                hint={v.wind === "auto" ? text.windAuto : text.windFixed}
-              />
-              {v.wind === "auto" ? null : (
-                <Button
-                  variant="outline"
-                  className="justify-self-start"
-                  onClick={() => change({ wind: "auto" })}
-                >
-                  {text.windReset}
-                </Button>
-              )}
-              <Chips
-                label={text.mow}
-                value={v.mow}
-                onChange={(mow) => change({ mow })}
-                options={[auto, ...named("mow", MOW_PATTERNS)]}
-              />
-              <div
-                aria-hidden="true"
-                className="h-16 rounded-lg border border-border"
-                style={{ backgroundImage: MOW_PREVIEW[v.mow === "auto" ? "stripes" : v.mow] }}
-              />
-              <Slider
-                label={text.grassTint}
-                output={
-                  v.grassTint === 0
-                    ? text.tintNone
-                    : fillMessage(v.grassTint < 0 ? text.tintLighter : text.tintDarker, { n: tint })
-                }
-                min={-1}
-                max={1}
-                value={v.grassTint}
-                onValueChange={(grassTint) => change({ grassTint })}
-              />
-              {slider("grassWear", text.grassWearHint)}
-              <Field label={text.sponsors} hint={text.sponsorsHint}>
-                <Input
-                  key={v.sponsors.join(",")}
-                  defaultValue={v.sponsors.join(", ")}
-                  placeholder="nike.com, spotify.com"
-                  onBlur={(event) => {
-                    const sponsors = event.target.value
-                      .split(",")
-                      .map((site) => site.trim())
-                      .filter(Boolean)
-                      .slice(0, 8);
-                    if (sponsors.join() !== v.sponsors.join()) change({ sponsors });
+          <div className="grid items-start gap-4 lg:grid-cols-2">
+            <SectionCard title={text.quality}>
+              <div className="grid gap-6">
+                <Chips
+                  label={text.level}
+                  value={v.quality}
+                  onChange={(quality) => change({ quality, frameTarget: "auto" })}
+                  options={[auto, ...named("quality", ["baixa", "media", "alta", "cinema"])]}
+                />
+                <Chips
+                  label={text.frames}
+                  value={String(v.frameTarget)}
+                  onChange={changeFrames}
+                  options={[
+                    { id: "auto", label: text.auto },
+                    { id: "60", label: text.frames60 },
+                    { id: "120", label: text.frames120 },
+                  ]}
+                />
+                <Chips
+                  label={text.textures}
+                  value={v.textureDetail}
+                  onChange={(textureDetail) => change({ textureDetail })}
+                  options={named("quality", ["baixa", "media", "alta"])}
+                />
+                <Chips
+                  label={text.players}
+                  value={v.playerDetail}
+                  onChange={(playerDetail) => change({ playerDetail })}
+                  options={named("players", ["simples", "padrao", "detalhado"])}
+                />
+                <Chips
+                  label={text.shadows}
+                  value={v.shadows}
+                  onChange={(shadows) => change({ shadows })}
+                  options={[auto, ...named("shadows", ["ligadas", "desligadas"])]}
+                />
+                {slider("grassDensity", text.grassDensityHint)}
+                {slider("crowdDensity", text.crowdDensityHint)}
+                {slider(
+                  "resolutionScale",
+                  v.frameTarget === 120 ? text.resolutionScale120 : text.resolutionScaleHint,
+                )}
+                {slider("particles", text.particlesHint)}
+                <Toggle
+                  label={text.postFx}
+                  hint={text.postFxHint}
+                  checked={v.postFx}
+                  onChange={(postFx) => change({ postFx })}
+                />
+                {v.postFx ? slider("postIntensity", text.postIntensityHint) : null}
+                <Toggle
+                  label={text.adaptive}
+                  hint={text.adaptiveHint}
+                  checked={v.adaptive}
+                  onChange={(adaptive) => change({ adaptive, frameTarget: "auto" })}
+                />
+                <Toggle
+                  label={text.showFps}
+                  hint={text.showFpsHint}
+                  checked={v.showFps}
+                  onChange={(showFps) => change({ showFps })}
+                />
+                <Toggle
+                  label={text.gpu}
+                  hint={text.gpuHint}
+                  checked={gpu}
+                  onChange={(on) => {
+                    setWebgpuEnabled(on);
+                    setGpu(on);
                   }}
                 />
-              </Field>
-            </div>
-          </SectionCard>
-        </div>
+              </div>
+            </SectionCard>
 
-        {clubs.length ? (
-          <SectionCard title={text.byClub}>
-            <p className="mb-4 text-sm text-muted-foreground">{text.byClubHint}</p>
-            <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-              {clubs.map((club) => (
-                <li key={club.id} className="flex items-end gap-3">
-                  <Crest club={club} size={44} detail="simple" />
-                  <Field label={club.name} className="flex-1">
-                    <NativeSelect
-                      value={v.byClub[club.id]?.mow ?? ""}
-                      onChange={(event) => {
-                        const mow = event.target.value as MowPattern | "";
-                        setClubVisual(club.id, mow ? { mow } : null);
-                        setWasReset(false);
-                      }}
-                    >
-                      <option value="">{text.auto}</option>
-                      {named("mow", MOW_PATTERNS).map(({ id, label }) => (
-                        <option key={id} value={id}>
-                          {label}
-                        </option>
-                      ))}
-                    </NativeSelect>
-                  </Field>
-                </li>
-              ))}
-            </ul>
-          </SectionCard>
-        ) : null}
+            <SectionCard title={text.world}>
+              <div className="grid gap-6">
+                <Chips
+                  label={text.weather}
+                  value={v.weather}
+                  onChange={(weather) => change({ weather })}
+                  options={[auto, ...named("weather", ["seco", "molhado", "chuva", "neve"])]}
+                />
+                <Chips
+                  label={text.time}
+                  value={v.time}
+                  onChange={(time) => change({ time })}
+                  options={[auto, ...named("time", ["dia", "entardecer", "noite"])]}
+                />
+                <Slider
+                  label={text.wind}
+                  output={v.wind === "auto" ? text.auto : percent.format(v.wind)}
+                  min={0}
+                  max={1}
+                  value={v.wind === "auto" ? 0.5 : v.wind}
+                  onValueChange={(wind) => change({ wind })}
+                  hint={v.wind === "auto" ? text.windAuto : text.windFixed}
+                />
+                {v.wind === "auto" ? null : (
+                  <Button
+                    variant="outline"
+                    className="justify-self-start"
+                    onClick={() => change({ wind: "auto" })}
+                  >
+                    {text.windReset}
+                  </Button>
+                )}
+                <Chips
+                  label={text.mow}
+                  value={v.mow}
+                  onChange={(mow) => change({ mow })}
+                  options={[auto, ...named("mow", MOW_PATTERNS)]}
+                />
+                <div
+                  aria-hidden="true"
+                  className="h-16 rounded-lg border border-border"
+                  style={{ backgroundImage: MOW_PREVIEW[v.mow === "auto" ? "stripes" : v.mow] }}
+                />
+                <Slider
+                  label={text.grassTint}
+                  output={
+                    v.grassTint === 0
+                      ? text.tintNone
+                      : fillMessage(v.grassTint < 0 ? text.tintLighter : text.tintDarker, {
+                          n: tint,
+                        })
+                  }
+                  min={-1}
+                  max={1}
+                  value={v.grassTint}
+                  onValueChange={(grassTint) => change({ grassTint })}
+                />
+                {slider("grassWear", text.grassWearHint)}
+                <Field label={text.sponsors} hint={text.sponsorsHint}>
+                  <Input
+                    key={v.sponsors.join(",")}
+                    defaultValue={v.sponsors.join(", ")}
+                    placeholder="nike.com, spotify.com"
+                    onBlur={(event) => {
+                      const sponsors = event.target.value
+                        .split(",")
+                        .map((site) => site.trim())
+                        .filter(Boolean)
+                        .slice(0, 8);
+                      if (sponsors.join() !== v.sponsors.join()) change({ sponsors });
+                    }}
+                  />
+                </Field>
+              </div>
+            </SectionCard>
+          </div>
+
+          {clubs.length ? (
+            <SectionCard title={text.byClub}>
+              <p className="mb-4 text-sm text-muted-foreground">{text.byClubHint}</p>
+              <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                {clubs.map((club) => (
+                  <li key={club.id} className="flex items-end gap-3">
+                    <Crest club={club} size={44} detail="simple" />
+                    <Field label={club.name} className="flex-1">
+                      <NativeSelect
+                        value={v.byClub[club.id]?.mow ?? ""}
+                        onChange={(event) => {
+                          const mow = event.target.value as MowPattern | "";
+                          setClubVisual(club.id, mow ? { mow } : null);
+                          setWasReset(false);
+                        }}
+                      >
+                        <option value="">{text.auto}</option>
+                        {named("mow", MOW_PATTERNS).map(({ id, label }) => (
+                          <option key={id} value={id}>
+                            {label}
+                          </option>
+                        ))}
+                      </NativeSelect>
+                    </Field>
+                  </li>
+                ))}
+              </ul>
+            </SectionCard>
+          ) : null}
+        </div>
       </div>
     </GameShell>
   );

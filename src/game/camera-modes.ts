@@ -8,33 +8,19 @@
  */
 
 export const CAMERA_CATEGORIES = [
-  {
-    id: "transmissao",
-    label: "Transmissão",
-    description: "Planos pensados para acompanhar o jogo com clareza.",
-  },
-  {
-    id: "cinema",
-    label: "Cinema",
-    description: "Enquadramentos de impacto para momentos editoriais.",
-  },
-  {
-    id: "tatica",
-    label: "Tática",
-    description: "Leitura de espaços, linhas e trajetórias da bola.",
-  },
-  {
-    id: "imersao",
-    label: "Imersão",
-    description: "Pontos de vista próximos do campo e da arquibancada.",
-  },
+  { id: "transmissao" },
+  { id: "cinema" },
+  { id: "tatica" },
+  { id: "imersao" },
 ] as const;
 
 export type CameraCategory = (typeof CAMERA_CATEGORIES)[number]["id"];
 
 /**
  * Não trocar ou remover IDs sem uma migração de replays e preferências.
- * Os metadados permitem que qualquer HUD agrupe câmeras sem duplicar regras.
+ * Os metadados permitem que qualquer HUD agrupe câmeras sem duplicar regras;
+ * os nomes e as explicações de cada uma ficam em `src/i18n/camera-messages.ts`
+ * e `src/i18n/broadcast-messages.ts`.
  */
 export interface CameraOption {
   id:
@@ -49,9 +35,6 @@ export interface CameraOption {
     | "behind"
     | "goal"
     | "fan";
-  label: string;
-  shortLabel: string;
-  description: string;
   category: CameraCategory;
   /** O Diretor pode usar esta lente como parte de uma sequência editorial. */
   directorEligible: boolean;
@@ -62,99 +45,66 @@ export interface CameraOption {
 export const CAMERA_OPTIONS = [
   {
     id: "broadcast",
-    label: "TV",
-    shortLabel: "TV",
-    description: "Transmissão automática, aberta e orientada pelo lance.",
     category: "transmissao",
     directorEligible: true,
     cinematicTreatment: false,
   },
   {
     id: "director",
-    label: "Diretor",
-    shortLabel: "Dir.",
-    description: "Cortes cinematográficos com retenção segura entre planos.",
     category: "transmissao",
     directorEligible: true,
     cinematicTreatment: true,
   },
   {
     id: "cinematic",
-    label: "Cinema",
-    shortLabel: "Cinema",
-    description: "Plano de grua artístico com pós-processamento cinematográfico.",
     category: "cinema",
     directorEligible: true,
     cinematicTreatment: true,
   },
   {
     id: "rail",
-    label: "Trilho",
-    shortLabel: "Trilho",
-    description: "Travelling rente à lateral para acompanhar a jogada.",
     category: "cinema",
     directorEligible: true,
     cinematicTreatment: true,
   },
   {
     id: "player",
-    label: "Jogador",
-    shortLabel: "Jogador",
-    description: "Enquadramento fechado dos duelos e do portador da bola.",
     category: "cinema",
     directorEligible: true,
     cinematicTreatment: true,
   },
   {
     id: "goal",
-    label: "Gol",
-    shortLabel: "Gol",
-    description: "Câmera atrás da rede para finalizações e defesas.",
     category: "cinema",
     directorEligible: true,
     cinematicTreatment: true,
   },
   {
     id: "tactical",
-    label: "Tática",
-    shortLabel: "Tática",
-    description: "Leitura ampla das linhas, espaços e formações.",
     category: "tatica",
     directorEligible: false,
     cinematicTreatment: false,
   },
   {
     id: "skycam",
-    label: "Skycam",
-    shortLabel: "Sky",
-    description: "Vista aérea móvel que antecipa a trajetória da bola.",
     category: "tatica",
     directorEligible: true,
     cinematicTreatment: false,
   },
   {
     id: "sideline",
-    label: "Lateral",
-    shortLabel: "Lateral",
-    description: "Câmera baixa da área técnica, junto ao campo.",
     category: "imersao",
     directorEligible: true,
     cinematicTreatment: true,
   },
   {
     id: "behind",
-    label: "Atrás",
-    shortLabel: "Atrás",
-    description: "Segue por trás o jogador que conduz a posse.",
     category: "imersao",
     directorEligible: true,
     cinematicTreatment: false,
   },
   {
     id: "fan",
-    label: "Torcida",
-    shortLabel: "Torcida",
-    description: "Arquibancada viva, com visão de torcedor.",
     category: "imersao",
     directorEligible: true,
     cinematicTreatment: true,

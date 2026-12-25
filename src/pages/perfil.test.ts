@@ -80,7 +80,9 @@ describe("manager profile", () => {
       matchLog: [match(3, 1, 2), match(0, 0), match(1, 2)],
     };
     state.career = career;
-    const figures = [...render(lang).matchAll(/<dd[^>]*>([^<]*)<\/dd>/g)].map(([, n]) => n);
+    const figures = [
+      ...render(lang).matchAll(/class="file-ledger-value"><span[^>]*>([^<]*)<\/span>/g),
+    ].map(([, n]) => n);
     expect(figures).toEqual(["3", "1", "1", "1", "33%", "4", "3", "0"]);
     expect(render(lang)).toContain(hired);
     expect(render(lang)).toContain(achievement);
