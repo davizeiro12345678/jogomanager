@@ -300,7 +300,13 @@ export function StadiumScene({
         webgl2={backend === "webgl2"}
       />
       {/* Marcas localizadas de chute e escorregão em uma única malha. */}
-      <PitchResponse sim={sim} quality={quality} snow={look.weather === "neve"} />
+      <PitchResponse
+        sim={sim}
+        quality={quality}
+        snow={look.weather === "neve"}
+        wet={look.wet}
+        webgl2={backend === "webgl2"}
+      />
       {quality !== "baixa" ? (
         <WeatherParticles
           weather={look.weather}
