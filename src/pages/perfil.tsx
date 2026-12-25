@@ -1,387 +1,362 @@
-import { friendlyError } from "@/lib/friendly-error";
-import { careerScreenMessages } from "@/i18n/career-screen-messages";
-import { useT } from "@/i18n/provider";
-import { ScreenHeader } from "@/components/game/screen-kit";
-
 import { Link } from "@tanstack/react-router";
-
-import { lazy, Suspense, useRef, useState } from "react";
-
 import { Download, Upload } from "lucide-react";
-
-import { Crest } from "@/components/game/Crest";
-
-import { GameShell } from "@/components/game/GameShell";
-
-import { ManagerPortrait } from "@/components/game/ManagerPortrait";
-
-import { GuestCloudPrompt } from "@/components/GuestCloudPrompt";
-
-import { HudBar, HudCard, HudChip, HudStat } from "@/components/ui/hud";
-
-import { achievementById, ACHIEVEMENTS, careerMilestones } from "@/game/achievements";
-
-import { CLUBS } from "@/game/data/leagues";
-
-import { formatMoney } from "@/game/economy";
-
-import { useCareer } from "@/hooks/useCareer";
+import { lazy, Suspense, useRef, useState, type ChangeEvent } from "react";
 
 import { ClubHonoursPanel } from "@/components/game/ClubHeritagePanel";
-
-import { AdMetricsPanel } from "@/features/ads/AdMetricsPanel";
-
-import { SidebarAd } from "@/features/ads/AdZones";
-
-import { exportCareerFile, importCareerFile } from "@/game/contracts/career-transfer";
-
-import { Button } from "@/components/ui/button";
-
-import { ActivityRanking } from "@/features/activity/ActivityRanking";
-
+import { Crest } from "@/components/game/Crest";
+import { GameShell } from "@/components/game/GameShell";
+import { LedgerEntry } from "@/components/game/LedgerEntry";
+import { ManagerPortrait } from "@/components/game/ManagerPortrait";
+import { EmptyState, SectionCard, SkeletonRows } from "@/components/game/screen-kit";
+import { GuestCloudPrompt } from "@/components/GuestCloudPrompt";
 import { PasskeySettings } from "@/components/PasskeySettings";
+import { AccountNotice } from "@/components/security/AccountNotice";
+import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button-variants";
+import { ErrorPanel } from "@/components/ui/content-state";
+import { HudBar } from "@/components/ui/hud";
+import { ActivityRanking } from "@/features/activity/ActivityRanking";
+import { AdMetricsPanel } from "@/features/ads/AdMetricsPanel";
+import { SidebarAd } from "@/features/ads/AdZones";
+import { ACHIEVEMENTS, careerMilestones } from "@/game/achievements";
+import { exportCareerFile, importCareerFile } from "@/game/contracts/career-transfer";
+import { CLUBS } from "@/game/data/leagues";
+import { formatMoney } from "@/game/economy";
+import { DEFAULT_MANAGER_LOOK } from "@/game/manager-profile";
+import type { ManagerSpell } from "@/game/types";
+import { useCareer } from "@/hooks/useCareer";
+import { achievementsMessages, type AchievementsText } from "@/i18n/achievements-messages";
+import { careerScreenMessages } from "@/i18n/career-screen-messages";
+import { featureMessageLanguage, fillMessage } from "@/i18n/feature-messages";
+import { profileMessages, type ProfileText } from "@/i18n/profile-messages";
+import { useT } from "@/i18n/provider";
+import "@/components/game/career-file.css";
 
 const AuthenticatorSettings = lazy(() =>
   import("@/components/security/AuthenticatorSettings").then((m) => ({
     default: m.AuthenticatorSettings,
   })),
 );
-
 const PhoneMFASettings = lazy(() =>
-  import("@/components/security/PhoneMFASettings").then((module) => ({
-    default: module.PhoneMFASettings,
-  })),
+  import("@/components/security/PhoneMFASettings").then((m) => ({ default: m.PhoneMFASettings })),
 );
 const VerifiedPhoneSettings = lazy(() =>
-  import("@/components/security/VerifiedPhoneSettings").then((module) => ({
-    default: module.VerifiedPhoneSettings,
+  import("@/components/security/VerifiedPhoneSettings").then((m) => ({
+    default: m.VerifiedPhoneSettings,
   })),
 );
 
-const FALLBACK_LOOK = {
-  skin: 0,
-  hair: 0,
-  beard: 0,
-  outfit: 0,
-  hairColor: "#2b2118",
+/** The saved career keeps these notes in Portuguese; only what is shown changes. */
+const SPELL_NOTES: Record<string, keyof ProfileText> = {
+  Contratado: "hired",
+  "Saiu do clube": "left",
+  "Pediu demissão": "resigned",
+  Demitido: "sacked",
 };
+
+const GRID = "grid items-start gap-4 md:grid-cols-2 [&>*]:mt-0";
+const LIST = "divide-y divide-border";
+/** How many matches a career keeps (career-round.ts); older ones are dropped. */
+const LOG_LIMIT = 400;
 
 export function Perfil() {
   const { lang } = useT();
-  const { career, update, signedIn } = useCareer();
+  const text = profileMessages(lang);
+  const copy = careerScreenMessages(lang);
+  const feats = achievementsMessages(lang);
+  const { career: ready, settling, update, signedIn, isLoading, status, retry } = useCareer();
+  // Opening a copy saves it: the page stays in place until that save lands.
+  const career = ready ?? settling;
   const importRef = useRef<HTMLInputElement>(null);
-  const [transferStatus, setTransferStatus] = useState("");
+  const [transfer, setTransfer] = useState<keyof ProfileText | "">("");
 
   if (!career)
     return (
-      <main className="flex min-h-dvh items-center justify-center px-6">
-        <div className="surface-card w-full max-w-md p-8 text-center">
-          <ScreenHeader title="Perfil vazio" />
-          <p className="mt-2 text-sm text-muted-foreground">
-            Crie um treinador para começar a somar jogos, títulos e conquistas.
-          </p>
-          <Link
-            to="/new"
-            className="mt-6 inline-grid min-h-[44px] place-items-center rounded-xl bg-primary px-6 font-display text-sm uppercase tracking-wider text-primary-foreground"
-          >
-            Criar treinador
-          </Link>
-        </div>
+      <main
+        className="mx-auto grid min-h-dvh w-full max-w-md content-center gap-2 px-4 py-8"
+        lang={featureMessageLanguage(lang)}
+        dir="ltr"
+      >
+        <h1 className="sr-only">{text.title}</h1>
+        {isLoading ? (
+          <SkeletonRows label={copy.loadingCareer} />
+        ) : (
+          <>
+            {status === "error" || status === "offline" ? (
+              <ErrorPanel
+                title={text.unread}
+                hint={text.unreadHint}
+                retryLabel={text.retry}
+                onRetry={() => void retry()}
+              />
+            ) : (
+              <EmptyState
+                title={text.empty}
+                hint={text.emptyHint}
+                action={
+                  <Link to="/new" className={buttonVariants()}>
+                    {copy.createCareer}
+                  </Link>
+                }
+              />
+            )}
+            <Link to="/" className={buttonVariants({ variant: "ghost" })}>
+              {copy.backToGame}
+            </Link>
+          </>
+        )}
       </main>
     );
 
   const club = CLUBS[career.clubId];
   const manager = career.manager;
   const log = career.matchLog ?? [];
-  const mine = career.results.filter((r) => r.home === career.clubId || r.away === career.clubId);
-  const tally = mine.reduce(
-    (acc, r) => {
-      const home = r.home === career.clubId;
-      const gf = home ? r.hg : r.ag;
-      const ga = home ? r.ag : r.hg;
-      acc.gf += gf;
-      acc.ga += ga;
-      if (gf > ga) acc.w++;
-      else if (gf === ga) acc.d++;
-      else acc.l++;
-      return acc;
-    },
-    { w: 0, d: 0, l: 0, gf: 0, ga: 0 },
-  );
-  const games = tally.w + tally.d + tally.l;
-  const winRate = games ? Math.round((tally.w / games) * 100) : 0;
-  const milestones = careerMilestones(career);
+  const wins = log.filter((match) => match.gf > match.ga).length;
+  const draws = log.filter((match) => match.gf === match.ga).length;
+  const goals = (side: "gf" | "ga") => log.reduce((sum, match) => sum + match[side], 0);
   const unlocked = career.achievements ?? [];
-  const spells = career.managerHistory ?? [];
+  const spells: ManagerSpell[] = career.managerHistory?.length
+    ? career.managerHistory
+    : [{ clubId: career.clubId, from: career.season, to: null, note: "" }];
+
+  const exportCopy = () => {
+    const blob = new Blob([exportCareerFile(career)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = `carreira-${career.managerName.toLowerCase().replace(/[^a-z0-9]+/g, "-")}.pfm3d.json`;
+    anchor.click();
+    URL.revokeObjectURL(url);
+    setTransfer("ok_exported");
+  };
+  const importCopy = async (event: ChangeEvent<HTMLInputElement>) => {
+    const input = event.target;
+    const file = input.files?.[0];
+    if (!file) return;
+    try {
+      const imported = importCareerFile(await file.text());
+      setTransfer(update(imported) ? "ok_imported" : "importBusy");
+    } catch {
+      setTransfer("err_import");
+    } finally {
+      input.value = "";
+    }
+  };
 
   return (
     <GameShell career={career}>
-      <div className="mb-5">
+      <div className="file-page" lang={featureMessageLanguage(lang)} dir="ltr">
         <GuestCloudPrompt next="/perfil" compact />
-      </div>
+        <header className="file-head mt-6 flex flex-wrap items-center gap-4">
+          <ManagerPortrait look={manager?.look ?? DEFAULT_MANAGER_LOOK} size={96} />
+          <div className="min-w-0 flex-1 basis-48">
+            <h1>{career.managerName}</h1>
+            <p>
+              {fillMessage(text.where, {
+                club: club?.name ?? text.noClub,
+                season: career.season,
+                round: career.round,
+              })}
+            </p>
+            {manager ? (
+              <p>{fillMessage(text.about, { age: manager.age, reputation: manager.reputation })}</p>
+            ) : null}
+          </div>
+          {/* On a phone the crest is already in the bar above. */}
+          {club ? (
+            <div className="max-sm:hidden">
+              <Crest club={club} size={64} />
+            </div>
+          ) : null}
+        </header>
 
-      <div className="surface-card flex flex-col items-center gap-5 p-6 sm:flex-row sm:items-end">
-        <ManagerPortrait look={manager?.look ?? FALLBACK_LOOK} size={96} />
-        <div className="min-w-0 flex-1 text-center sm:text-left">
-          <ScreenHeader title={<>{career.managerName}</>} />
-          <p className="mt-1 text-sm text-muted-foreground">
-            {club ? club.name : "Sem clube"} · Temporada {career.season} · Rodada {career.round}
-          </p>
-          <div className="mt-3 flex flex-wrap justify-center gap-2 sm:justify-start">
-            {manager ? <HudChip>{manager.age} anos</HudChip> : null}
-            {manager ? <HudChip>Reputação {manager.reputation}/5</HudChip> : null}
-            <HudChip>{career.trophies.length} troféus</HudChip>
-            <HudChip>{games} jogos</HudChip>
+        {log.length >= LOG_LIMIT ? (
+          <p className="file-note mb-3">{fillMessage(text.lastGames, { n: LOG_LIMIT })}</p>
+        ) : null}
+        <div className="file-ledger">
+          <LedgerEntry label={text.games} value={log.length} />
+          <LedgerEntry label={text.wins} value={wins} />
+          <LedgerEntry label={text.draws} value={draws} />
+          <LedgerEntry label={text.losses} value={log.length - wins - draws} />
+          <LedgerEntry
+            label={text.winRate}
+            value={`${log.length ? Math.round((wins / log.length) * 100) : 0}%`}
+          />
+          <LedgerEntry label={text.goalsFor} value={goals("gf")} />
+          <LedgerEntry label={text.goalsAgainst} value={goals("ga")} />
+          <LedgerEntry label={text.trophies} value={career.trophies.length} />
+        </div>
+
+        <div className="file-stack">
+          <div className={GRID}>
+            <SectionCard title={text.progress}>
+              <ul className="grid gap-3">
+                {careerMilestones(career)
+                  .slice(0, 4)
+                  .map(({ id, value, target }) => (
+                    <li key={id}>
+                      <HudBar
+                        label={fillMessage(text.progressRow, {
+                          label: feats[`m_${id}` as keyof AchievementsText],
+                          value,
+                          target,
+                        })}
+                        value={(value / Math.max(1, target)) * 100}
+                      />
+                    </li>
+                  ))}
+              </ul>
+            </SectionCard>
+
+            <SectionCard title={text.board}>
+              <div className="grid gap-3">
+                <HudBar label={text.approval} value={career.approval} />
+                <HudBar label={text.fans} value={career.fanApproval} />
+                <HudBar
+                  label={text.pressure}
+                  value={career.pressure}
+                  tone={career.pressure > 60 ? "bad" : career.pressure > 35 ? "warn" : "good"}
+                />
+                <p className="text-sm text-muted-foreground">
+                  {fillMessage(text.budget, {
+                    money: formatMoney(career.finances.budget, 1, lang),
+                  })}
+                </p>
+              </div>
+            </SectionCard>
+
+            <SectionCard title={text.clubs}>
+              <ul className={LIST}>
+                {spells.map((spell, index) => {
+                  const managed = CLUBS[spell.clubId];
+                  const note = SPELL_NOTES[spell.note];
+                  return (
+                    <li
+                      key={`${spell.clubId}-${spell.from}-${index}`}
+                      className="flex items-center gap-3 py-3"
+                    >
+                      {managed ? <Crest club={managed} size={32} /> : null}
+                      <div className="min-w-0 flex-1 text-sm">
+                        <p className="font-semibold">{managed?.name ?? spell.clubId}</p>
+                        <p className="text-muted-foreground">
+                          {fillMessage(spell.to ? text.period : text.since, {
+                            from: spell.from,
+                            to: spell.to ?? "",
+                          })}
+                        </p>
+                      </div>
+                      <span className="text-sm text-muted-foreground">
+                        {note ? text[note] : spell.note}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+            </SectionCard>
+
+            <SectionCard
+              title={text.achievements}
+              action={
+                <Link to="/conquistas" className={buttonVariants({ variant: "link" })}>
+                  {fillMessage(text.achievementCount, {
+                    n: unlocked.length,
+                    total: ACHIEVEMENTS.length,
+                  })}
+                </Link>
+              }
+              state={
+                unlocked.length
+                  ? undefined
+                  : { kind: "empty", title: text.noAchievements, hint: text.noAchievementsHint }
+              }
+            >
+              <ul className={LIST}>
+                {unlocked
+                  .slice(-5)
+                  .filter((id) => `a_${id}` in feats)
+                  .map((id) => (
+                    <li key={id} className="py-3 text-sm">
+                      <p className="font-semibold">{feats[`a_${id}` as keyof AchievementsText]}</p>
+                      <p className="text-muted-foreground">
+                        {feats[`a_${id}_how` as keyof AchievementsText]}
+                      </p>
+                    </li>
+                  ))}
+              </ul>
+            </SectionCard>
+
+            <SectionCard
+              title={text.trophies}
+              state={
+                career.trophies.length
+                  ? undefined
+                  : { kind: "empty", title: text.noTrophies, hint: text.noTrophiesHint }
+              }
+            >
+              <ul className={LIST}>
+                {career.trophies.map((trophy, index) => (
+                  <li key={`${trophy.name}-${index}`} className="py-3 text-sm">
+                    {fillMessage(text.trophyRow, { name: trophy.name, season: trophy.season })}
+                  </li>
+                ))}
+              </ul>
+            </SectionCard>
+
+            <SectionCard title={text.copy}>
+              <div className="grid gap-4">
+                <p className="text-sm text-muted-foreground">{text.copyHint}</p>
+                <div className="flex flex-wrap gap-2">
+                  <Button type="button" variant="outline" onClick={exportCopy}>
+                    <Download aria-hidden="true" /> {text.export}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => importRef.current?.click()}
+                  >
+                    <Upload aria-hidden="true" /> {text.import}
+                  </Button>
+                  <input
+                    ref={importRef}
+                    type="file"
+                    accept="application/json,.json"
+                    aria-label={copy.chooseCareerFile}
+                    hidden
+                    onChange={importCopy}
+                  />
+                </div>
+                <AccountNotice text={text} name={transfer} />
+                <p className="text-sm text-muted-foreground">{text.settings}</p>
+                <div className="flex flex-wrap gap-2">
+                  <Link to="/match" className={buttonVariants({ variant: "ghost" })}>
+                    {text.openMatch}
+                  </Link>
+                  <Link to="/visual" className={buttonVariants({ variant: "ghost" })}>
+                    {text.visual}
+                  </Link>
+                </div>
+              </div>
+            </SectionCard>
+          </div>
+
+          {signedIn ? (
+            <div className={GRID}>
+              <PasskeySettings />
+              <Suspense fallback={null}>
+                <AuthenticatorSettings />
+                {import.meta.env.VITE_PHONE_AUTH_ENABLED === "true" && <VerifiedPhoneSettings />}
+                {import.meta.env.VITE_PHONE_MFA_ENABLED === "true" && <PhoneMFASettings />}
+              </Suspense>
+            </div>
+          ) : null}
+
+          <div className={GRID}>
+            <ClubHonoursPanel clubId={career.clubId} className="md:col-span-2" />
+            <ActivityRanking career={career} signedIn={signedIn} />
+            <SidebarAd context="profile" />
+            <AdMetricsPanel />
           </div>
         </div>
-        {club ? <Crest club={club} size={64} /> : null}
-      </div>
-
-      {signedIn && <PasskeySettings />}
-      {signedIn && (
-        <Suspense fallback={null}>
-          <AuthenticatorSettings />
-        </Suspense>
-      )}
-      {signedIn && import.meta.env.VITE_PHONE_AUTH_ENABLED === "true" && (
-        <Suspense fallback={null}>
-          <VerifiedPhoneSettings />
-        </Suspense>
-      )}
-      {signedIn && import.meta.env.VITE_PHONE_MFA_ENABLED === "true" && (
-        <Suspense fallback={null}>
-          <PhoneMFASettings />
-        </Suspense>
-      )}
-
-      <div className="mt-5 grid items-start gap-4 hud-stagger md:grid-cols-2 lg:grid-cols-3">
-        <HudCard title="Números da carreira" tone={winRate >= 50 ? "good" : "neutral"}>
-          <div className="grid grid-cols-3 gap-3">
-            <HudStat label="Vitórias" value={tally.w} tone="good" />
-            <HudStat label="Empates" value={tally.d} />
-            <HudStat label="Derrotas" value={tally.l} tone={tally.l ? "warn" : "good"} />
-          </div>
-          <div className="mt-4">
-            <HudBar label="Aproveitamento em vitórias" value={winRate} />
-          </div>
-          <p className="mt-3 text-xs text-muted-foreground">
-            {tally.gf} gols marcados · {tally.ga} sofridos · {log.length} partidas registradas
-          </p>
-        </HudCard>
-
-        <HudCard
-          title="Progresso"
-          tone="neutral"
-          action={
-            <Link to="/conquistas" className="text-[11px] font-bold uppercase text-tone">
-              Conquistas
-            </Link>
-          }
-        >
-          <ul className="space-y-3">
-            {milestones.slice(0, 4).map((m) => (
-              <li key={m.id}>
-                <HudBar
-                  label={`${m.label} — ${m.value}/${m.target}`}
-                  value={Math.min(100, (m.value / Math.max(1, m.target)) * 100)}
-                />
-              </li>
-            ))}
-          </ul>
-        </HudCard>
-
-        <HudCard title="Diretoria e torcida" tone="neutral">
-          <div className="space-y-3">
-            <HudBar label="Confiança da diretoria" value={career.approval} />
-            <HudBar label="Aprovação da torcida" value={career.fanApproval} />
-            <HudBar
-              label="Pressão"
-              value={career.pressure}
-              tone={career.pressure > 60 ? "bad" : career.pressure > 35 ? "warn" : "good"}
-            />
-          </div>
-          <p className="mt-3 text-xs text-muted-foreground">
-            Caixa atual: {formatMoney(career.finances.budget)}
-          </p>
-        </HudCard>
-
-        <HudCard title="Clubes comandados" tone="neutral" className="md:col-span-2">
-          <ul className="space-y-2">
-            {spells.length === 0 ? (
-              <li className="flex items-center gap-3 rounded-lg border border-border/60 bg-foreground/[0.03] p-2">
-                {club ? <Crest club={club} size={28} /> : null}
-                <span className="min-w-0 flex-1 truncate text-xs font-semibold">
-                  {club?.name ?? "Clube atual"}
-                </span>
-                <span className="hud-num text-[11px] text-muted-foreground">
-                  desde a temporada {career.season}
-                </span>
-              </li>
-            ) : (
-              spells.map((s, i) => {
-                const c = CLUBS[s.clubId];
-                return (
-                  <li
-                    key={`${s.clubId}-${s.from}-${i}`}
-                    className="flex items-center gap-3 rounded-lg border border-border/60 bg-foreground/[0.03] p-2"
-                  >
-                    {c ? <Crest club={c} size={28} /> : null}
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-xs font-semibold">{c?.name ?? s.clubId}</p>
-                      <p className="text-[11px] text-muted-foreground">{s.note}</p>
-                    </div>
-                    <span className="hud-num text-[11px] text-muted-foreground">
-                      {s.from}
-                      {s.to ? `–${s.to}` : "–atual"}
-                    </span>
-                  </li>
-                );
-              })
-            )}
-          </ul>
-        </HudCard>
-
-        <HudCard
-          title="Conquistas"
-          tone={unlocked.length ? "good" : "neutral"}
-          badge={
-            <HudChip>
-              {unlocked.length}/{ACHIEVEMENTS.length}
-            </HudChip>
-          }
-        >
-          <ul className="space-y-2">
-            {unlocked.slice(-5).map((id) => {
-              const a = achievementById(id);
-              if (!a) return null;
-              return (
-                <li
-                  key={id}
-                  className="rounded-lg border border-border/60 bg-foreground/[0.03] p-2"
-                >
-                  <p className="text-xs font-semibold">{a.title}</p>
-                  <p className="text-[11px] text-muted-foreground">{a.description}</p>
-                </li>
-              );
-            })}
-            {unlocked.length === 0 && (
-              <li className="text-sm text-muted-foreground">
-                Nenhuma conquista ainda — dispute a primeira partida.
-              </li>
-            )}
-          </ul>
-        </HudCard>
-
-        <HudCard title="Troféus" tone="neutral" className="md:col-span-2">
-          {career.trophies.length ? (
-            <ul className="flex flex-wrap gap-2">
-              {career.trophies.map((t, i) => (
-                <li key={`${t.name}-${i}`}>
-                  <HudChip>
-                    {t.name} · {t.season}
-                  </HudChip>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="text-sm text-muted-foreground">
-              A sala de troféus ainda está vazia. O primeiro título aparece aqui.
-            </p>
-          )}
-        </HudCard>
-
-        <ClubHonoursPanel clubId={career.clubId} className="md:col-span-2" />
-
-        <SidebarAd context="profile" />
-
-        <AdMetricsPanel />
-
-        <ActivityRanking career={career} signedIn={signedIn} />
-
-        <HudCard title="Preferências" tone="neutral">
-          <p className="text-xs text-muted-foreground">
-            Nível gráfico, narração e legendas são ajustados dentro da partida, no painel de
-            controles — e o jogo guarda a última escolha.
-          </p>
-          <div className="mt-3 flex flex-wrap gap-2">
-            <Link
-              to="/match"
-              className="rounded-lg border border-border px-3 py-1.5 text-xs font-semibold transition-colors hover:border-primary/60"
-            >
-              Abrir partida
-            </Link>
-            <Link
-              to="/visual"
-              className="rounded-lg border border-border px-3 py-1.5 text-xs font-semibold transition-colors hover:border-primary/60"
-            >
-              Estilo visual
-            </Link>
-            <Link
-              to="/dashboard"
-              className="rounded-lg border border-border px-3 py-1.5 text-xs font-semibold transition-colors hover:border-primary/60"
-            >
-              Painel
-            </Link>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                const blob = new Blob([exportCareerFile(career)], { type: "application/json" });
-                const url = URL.createObjectURL(blob);
-                const anchor = document.createElement("a");
-                anchor.href = url;
-                anchor.download = `carreira-${career.managerName.toLowerCase().replace(/[^a-z0-9]+/g, "-")}.pfm3d.json`;
-                anchor.click();
-                URL.revokeObjectURL(url);
-                setTransferStatus("Cópia da carreira exportada.");
-              }}
-            >
-              <Download size={14} /> Exportar carreira
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => importRef.current?.click()}
-            >
-              <Upload size={14} /> Importar carreira
-            </Button>
-            <input
-              ref={importRef}
-              type="file"
-              accept="application/json,.json"
-              aria-label={careerScreenMessages(lang).chooseCareerFile}
-              hidden
-              onChange={async (event) => {
-                const file = event.target.files?.[0];
-                if (!file) return;
-                try {
-                  const imported = importCareerFile(await file.text());
-                  setTransferStatus(
-                    update(imported)
-                      ? "Carreira importada e salva neste aparelho."
-                      : "A carreira atual ainda está sendo salva. Tente importar de novo em instantes.",
-                  );
-                } catch (error) {
-                  setTransferStatus(
-                    friendlyError(
-                      error,
-                      "Não foi possível importar a carreira. Confira se o arquivo é um save do jogo.",
-                    ),
-                  );
-                } finally {
-                  event.target.value = "";
-                }
-              }}
-            />
-          </div>
-          {transferStatus ? (
-            <p role="status" className="mt-3 text-xs text-primary">
-              {transferStatus}
-            </p>
-          ) : null}
-        </HudCard>
       </div>
     </GameShell>
   );

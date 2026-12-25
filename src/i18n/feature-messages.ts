@@ -15,3 +15,10 @@ export function featureMessages<K extends string>(
 ): Readonly<Record<K, string>> {
   return messages[featureMessageLanguage(lang)];
 }
+
+/** Puts values into a message: `fillMessage("{n} pontos", { n: 11 })`. */
+export function fillMessage(message: string, values: Readonly<Record<string, string | number>>) {
+  return message.replace(/\{(\w+)\}/g, (slot, key: string) =>
+    key in values ? String(values[key]) : slot,
+  );
+}

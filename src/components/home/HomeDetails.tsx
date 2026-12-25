@@ -1,33 +1,6 @@
 import { Link } from "@tanstack/react-router";
-import { ArrowRight } from "lucide-react";
 import { HomeSearchGuide } from "./HomeSearchGuide";
 
-const DECISIONS = [
-  {
-    title: "Prepare o elenco",
-    text: "Confira condição física, suspensões e banco antes de escalar. Distribua os minutos para chegar inteiro à próxima rodada.",
-    to: "/guias",
-    cta: "Preparar minha primeira temporada",
-  },
-  {
-    title: "Dê uma identidade ao time",
-    text: "Escolha formação, mentalidade e pressão. Observe o adversário e ajuste o plano durante a partida.",
-    to: "/melhores-formacoes",
-    cta: "Entender as táticas",
-  },
-  {
-    title: "Contrate com um plano",
-    text: "Leia os relatórios dos olheiros e compare posição, potencial, taxa, luvas e salário semanal antes de negociar.",
-    to: "/planejamento-de-elenco",
-    cta: "Planejar scouting e contratações",
-  },
-  {
-    title: "Construa uma carreira",
-    text: "Acompanhe orçamento, metas da diretoria e resultados da temporada. Exporte uma cópia da carreira antes de grandes alterações.",
-    to: "/dicas-de-gestao",
-    cta: "Organizar as finanças",
-  },
-] as const;
 const FAQ = [
   [
     "Preciso criar uma conta para começar?",
@@ -59,50 +32,19 @@ export function HomeDetails() {
   return (
     <>
       <HomeSearchGuide />
-      <section className="mt-14" aria-labelledby="manager-routine">
-        <p className="font-display text-xs uppercase tracking-widest text-primary">
-          Além do placar
-        </p>
-        <h2 id="manager-routine" className="mt-2 font-display text-3xl">
-          Cada rodada começa nas suas decisões
-        </h2>
-        <div className="mt-5 grid gap-4 sm:grid-cols-2">
-          {DECISIONS.map((item) => (
-            <article
-              key={item.title}
-              className="surface-card rounded-xl border border-border/60 p-5"
-            >
-              <h3 className="font-display text-xl">{item.title}</h3>
-              <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{item.text}</p>
-              <Link
-                to={item.to}
-                className="mt-4 inline-flex min-h-11 items-center gap-2 text-sm text-primary"
-              >
-                {item.cta}
-                <ArrowRight size={16} aria-hidden="true" />
-              </Link>
-            </article>
-          ))}
-        </div>
-      </section>
-      <section className="mt-14" aria-labelledby="home-faq">
-        <h2 id="home-faq" className="font-display text-2xl">
-          Antes do primeiro apito
-        </h2>
-        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+      <section className="home-guide" aria-labelledby="home-faq">
+        <h2 id="home-faq">Antes do primeiro apito</h2>
+        <div className="home-faq">
           {FAQ.map(([question, answer]) => (
-            <details key={question} className="surface-card rounded-xl border border-border/60 p-4">
-              <summary className="cursor-pointer font-display text-lg">
-                <h3 className="inline font-display text-lg">{question}</h3>
+            <details key={question}>
+              <summary>
+                <h3>{question}</h3>
               </summary>
-              <p className="mt-3 text-sm leading-relaxed text-muted-foreground">{answer}</p>
+              <p>{answer}</p>
             </details>
           ))}
         </div>
-        <Link
-          to="/perguntas-frequentes"
-          className="mt-4 inline-flex min-h-11 items-center text-sm text-primary"
-        >
+        <Link to="/perguntas-frequentes" className="home-link">
           Ver todas as perguntas →
         </Link>
       </section>

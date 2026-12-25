@@ -1,21 +1,15 @@
-import { useState } from "react";
-
 import { useServerFn } from "@tanstack/react-start";
-
+import { useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
-
+import { featureMessageLanguage, fillMessage } from "@/i18n/feature-messages";
+import { useT } from "@/i18n/provider";
+import { walletMessages } from "@/i18n/wallet-messages";
 import { claimSeasonPassCoins, exchangeCoinsForItem } from "@/lib/wallet-items.functions";
+import { COIN_EXCHANGE, type ExchangeItem, SEASON_PASS_WEEKLY_COINS } from "@/lib/wallet-rules";
 
-import { COIN_EXCHANGE, SEASON_PASS_WEEKLY_COINS, type ExchangeItem } from "@/lib/wallet-rules";
-
-const EXCHANGE_LABEL: Record<ExchangeItem, string> = {
-  scout_report: "1 relatório de olheiro",
-  training_boost: "1 impulso de treino",
-};
-
-/** Lets a signed-in player turn coins into items and claim the pass weekly coins. */
+/** Turns coins into items and collects the pass's weekly coins. One at a time. */
 export function WalletActions({
   coins,
   passActive,
@@ -25,72 +19,74 @@ export function WalletActions({
   passActive: boolean;
   onChanged: () => void;
 }) {
+  const { lang } = useT();
+  const words = walletMessages(lang);
   const exchange = useServerFn(exchangeCoinsForItem);
   const claim = useServerFn(claimSeasonPassCoins);
+  const running = useRef(false);
   const [busy, setBusy] = useState<string | null>(null);
 
-  async function handleExchange(item: ExchangeItem) {
-    if (busy) return;
-    setBusy(item);
+  /** Two quick presses must not spend coins twice. */
+  async function once(name: string, work: () => Promise<void>) {
+    if (running.current) return;
+    running.current = true;
+    setBusy(name);
     try {
-      const result = await exchange({ data: { item } });
-      if (result.ok) {
-        toast.success(`Trocado: ${EXCHANGE_LABEL[item]}.`);
-        onChanged();
-      } else {
-        toast.error(
-          result.reason === "not_enough_coins"
-            ? "Moedas insuficientes para esta troca."
-            : "Não foi possível trocar agora.",
-        );
-      }
+      await work();
     } catch {
-      toast.error("Não foi possível trocar agora.");
+      toast.error(words.failed);
     } finally {
+      running.current = false;
       setBusy(null);
     }
   }
 
-  async function handleClaim() {
-    if (busy) return;
-    setBusy("pass");
-    try {
-      const result = await claim();
+  const trade = (item: ExchangeItem) =>
+    once(item, async () => {
+      const result = await exchange({ data: { item } });
       if (!result.ok) {
-        toast.error("Não foi possível resgatar agora.");
-      } else if (result.claimed) {
-        toast.success(`${SEASON_PASS_WEEKLY_COINS} moedas do passe creditadas.`);
+        toast.error(result.reason === "not_enough_coins" ? words.short : words.failed);
+        return;
+      }
+      toast.success(words.traded);
+      onChanged();
+    });
+
+  const collect = () =>
+    once("pass", async () => {
+      const result = await claim();
+      if (!result.ok) toast.error(words.failed);
+      else if (result.claimed) {
+        toast.success(fillMessage(words.claimed, { n: SEASON_PASS_WEEKLY_COINS }));
         onChanged();
       } else if (result.nextClaimAt) {
-        toast.info(
-          `Próximo resgate em ${new Date(result.nextClaimAt).toLocaleDateString("pt-BR")}.`,
-        );
+        const date = new Date(result.nextClaimAt).toLocaleDateString(featureMessageLanguage(lang));
+        toast.info(fillMessage(words.next, { date }));
       }
-    } catch {
-      toast.error("Não foi possível resgatar agora.");
-    } finally {
-      setBusy(null);
-    }
-  }
+    });
 
   return (
-    <div className="mt-3 flex flex-wrap items-center gap-2">
-      <span className="text-xs text-muted-foreground">Usar moedas:</span>
+    <div className="store-row" role="group" aria-label={words.trade}>
       {(Object.keys(COIN_EXCHANGE) as ExchangeItem[]).map((item) => (
         <Button
           key={item}
           type="button"
-          size="sm"
           variant="outline"
-          disabled={busy !== null || coins < COIN_EXCHANGE[item]}
-          onClick={() => void handleExchange(item)}
+          loading={busy === item}
+          disabled={(busy !== null && busy !== item) || coins < COIN_EXCHANGE[item]}
+          onClick={() => void trade(item)}
         >
-          {EXCHANGE_LABEL[item]} · {COIN_EXCHANGE[item]} moedas
+          {fillMessage(words[item], { n: COIN_EXCHANGE[item] })}
         </Button>
       ))}
       {passActive ? (
-        <Button type="button" size="sm" disabled={busy !== null} onClick={() => void handleClaim()}>
-          Resgatar {SEASON_PASS_WEEKLY_COINS} moedas da semana
+        <Button
+          type="button"
+          loading={busy === "pass"}
+          disabled={busy !== null && busy !== "pass"}
+          onClick={() => void collect()}
+        >
+          {fillMessage(words.claim, { n: SEASON_PASS_WEEKLY_COINS })}
         </Button>
       ) : null}
     </div>

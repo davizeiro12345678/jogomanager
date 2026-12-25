@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 
 import { ArticleShell, Section } from "@/components/ArticleShell";
+import { buttonVariants } from "@/components/ui/button-variants";
 import { MODO_CARREIRA_DE_JOGADOR_PATH as PATH } from "@/lib/public-route-paths";
 
 const FAQ = [
@@ -24,17 +25,11 @@ const FAQ = [
 
 export function PlayerCareerGuide() {
   const actions = (
-    <div className="mt-12 flex flex-wrap gap-3">
-      <Link
-        to="/carreiras"
-        className="rounded-lg bg-primary px-6 py-3 font-display text-sm uppercase tracking-widest text-primary-foreground transition hover:brightness-110"
-      >
+    <div className="article-actions">
+      <Link to="/carreiras" className={buttonVariants({ size: "lg" })}>
         Ver minhas carreiras
       </Link>
-      <Link
-        to="/jogador"
-        className="rounded-lg border border-border px-6 py-3 font-display text-sm uppercase tracking-widest transition hover:bg-secondary"
-      >
+      <Link to="/jogador" className={buttonVariants({ size: "lg", variant: "outline" })}>
         Gerenciar atletas
       </Link>
     </div>
@@ -42,7 +37,6 @@ export function PlayerCareerGuide() {
 
   return (
     <ArticleShell
-      kicker="Carreira individual"
       title="Construa a trajetória de um jogador de futebol"
       intro="Neste modo você acompanha um atleta, em vez de administrar todas as decisões de um clube. Crie identidade e posição, escolha onde começar, planeje o treino semanal e participe dos lances que podem marcar a temporada."
       path={PATH}
@@ -80,20 +74,18 @@ export function PlayerCareerGuide() {
           altura, tipo físico e aparência. A posição afeta os atributos valorizados e os tipos de
           treino e de situação que aparecem durante a carreira.
         </p>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <article className="rounded-xl border border-border/60 p-4">
-            <h3 className="font-display text-base">Posições disponíveis</h3>
-            <p className="mt-2 text-sm text-muted-foreground">
-              Goleiro, zagueiro, lateral, volante, meia, ponta e atacante.
-            </p>
-          </article>
-          <article className="rounded-xl border border-border/60 p-4">
-            <h3 className="font-display text-base">Seu perfil</h3>
-            <p className="mt-2 text-sm text-muted-foreground">
+        <div className="article-grid">
+          <div>
+            <h3>Posições disponíveis</h3>
+            <p>Goleiro, zagueiro, lateral, volante, meia, ponta e atacante.</p>
+          </div>
+          <div>
+            <h3>Seu perfil</h3>
+            <p>
               Personalidade, características físicas e origem compõem o ponto de partida do
               personagem.
             </p>
-          </article>
+          </div>
         </div>
         <p>
           Overall ajuda a resumir o momento, mas não substitui os atributos específicos da posição.
@@ -160,14 +152,8 @@ export function PlayerCareerGuide() {
         </p>
         <p>
           Para entender a continuidade local e a sincronização, leia também o guia de{" "}
-          <Link to="/jogar-offline" className="text-primary underline">
-            jogo offline e salvamento
-          </Link>
-          . Para assumir o comando do clube inteiro, comece pelo{" "}
-          <Link to="/guias" className="text-primary underline">
-            guia de carreira de manager
-          </Link>
-          .
+          <Link to="/jogar-offline">jogo offline e salvamento</Link>. Para assumir o comando do
+          clube inteiro, comece pelo <Link to="/guias">guia de carreira de manager</Link>.
         </p>
       </Section>
     </ArticleShell>

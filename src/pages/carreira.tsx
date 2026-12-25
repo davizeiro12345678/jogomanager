@@ -4,9 +4,9 @@
  * abrem cenas 3D (treino, vestiário, sala de troféus, comissão técnica).
  */
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
-import { Clapperboard, Sparkles } from "lucide-react";
+import { Clapperboard, Sparkles, TriangleAlert } from "lucide-react";
 
 import { GameShell } from "@/components/game/GameShell";
 
@@ -16,13 +16,16 @@ import { Crest } from "@/components/game/Crest";
 
 import { Cutscene } from "@/components/game/Cutscene";
 
+import { Alert, AlertContent } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { ErrorPanel } from "@/components/ui/content-state";
 import { CoachClubOverview } from "@/components/game/coach/CoachClubOverview";
 import { CoachDecisionDesk } from "@/components/game/coach/CoachDecisionDesk";
 import { CoachWeekPlanner } from "@/components/game/coach/CoachWeekPlanner";
 import { CoachLeagueTable } from "@/components/game/coach/CoachLeagueTable";
 import { CoachResults } from "@/components/game/coach/CoachResults";
 import { summarizeCoachSquad } from "@/game/coach-office";
+import { useSceneScript } from "@/components/game/cinematic/scene-script";
 import "@/components/game/coach/coach-office.css";
 
 import { CareerWorldPanel } from "@/components/game/CareerWorldPanel";
@@ -41,28 +44,62 @@ import { worldFor } from "@/game/career-world";
 
 import { useCareer } from "@/hooks/useCareer";
 import { track } from "@/lib/analytics";
+import { canMutateCareer } from "@/lib/career-hydration";
+import type { CareerState } from "@/game/types";
 
-import type { ManagerLook } from "@/game/types";
-
-const DEFAULT_LOOK: ManagerLook = {
-  skin: 2,
-  hair: 1,
-  hairColor: "#2b1d14",
-  beard: 0,
-  outfit: 0,
-};
+import { DEFAULT_MANAGER_LOOK } from "@/game/manager-profile";
+import { SCENE_COLORS } from "@/game/manager-look-options";
+import { coachCareerMessages } from "@/i18n/coach-career-messages";
+import { featureMessageLanguage, fillMessage } from "@/i18n/feature-messages";
+import { useT } from "@/i18n/provider";
 
 export function CoachCareerPage() {
-  const { career, update, isLoading } = useCareer();
+  const { lang } = useT();
+  const text = coachCareerMessages(lang);
+  const script = useSceneScript(lang);
+  const { career: ready, settling, saving, status, update, retry, isLoading } = useCareer();
+  // While the save of this page lands the career is on hold: everything stays
+  // where it is and no control answers.
+  const career = ready ?? settling;
   const [scene, setScene] = useState<string | null>(null);
   const [gallery, setGallery] = useState(false);
   const [preview, setPreview] = useState(false);
   const [busy, setBusy] = useState(false);
   const running = useRef(false);
-  const [weekError, setWeekError] = useState("");
+  const [weekFailed, setWeekFailed] = useState(false);
+  // With an account the career is back before its copy reaches the cloud, and it
+  // is also on screen when the account did not answer. A change is refused then.
+  const held = saving || !ready || !canMutateCareer(status);
+  const locked = busy || held;
+  // The notice stays while the page tries again, with the button that was pressed.
+  const [unread, setUnread] = useState(false);
+  if (status === "error" ? !unread : unread && status !== "loading") setUnread(!unread);
+  /** Where a change was made that the career did not take. */
+  const [refused, setRefused] = useState<"desk" | "story" | null>(null);
+  const keep = (next: CareerState, place: "desk" | "story") => {
+    const kept = update(next);
+    setRefused(kept ? null : place);
+    return kept;
+  };
+  // A scene opens once the week is saved, because its choice is saved too, and
+  // then stays open until it ends. A week that was taken back takes its scene.
+  const [onStage, setOnStage] = useState<string | null>(null);
+  if (scene && scene !== onStage && status === "error") setScene(null);
+  else if (scene !== onStage && !(scene && held)) setOnStage(scene);
+  // The panels of the week start over with each round, and the button that was
+  // pressed goes with them. The keyboard goes on from the same part of the page.
+  const resume = useRef(false);
+  useEffect(() => {
+    if (locked || scene || !resume.current) return;
+    resume.current = false;
+    if (document.activeElement && document.activeElement !== document.body) return;
+    const week = document.getElementById("coach-week");
+    week?.setAttribute("tabindex", "-1");
+    week?.focus({ preventScroll: true });
+  }, [locked, scene]);
 
   const club = career ? CLUBS[career.clubId] : undefined;
-  const look = career?.manager?.look ?? DEFAULT_LOOK;
+  const look = career?.manager?.look ?? DEFAULT_MANAGER_LOOK;
 
   const squad = useMemo(() => (career ? summarizeCoachSquad(career) : null), [career]);
   const clubPlayers = useMemo(() => squad?.players ?? [], [squad]);
@@ -106,29 +143,54 @@ export function CoachCareerPage() {
     };
   }, [captain, choicePlayer, scene, world]);
 
-  if (isLoading)
-    return (
+  const trouble =
+    unread || (!career && status === "offline") ? (
+      <ErrorPanel
+        title={text.unread}
+        hint={status === "loading" ? text.loading : text.unreadHint}
+        retryLabel={text.retry}
+        onRetry={() => {
+          resume.current = true;
+          void retry();
+        }}
+      />
+    ) : null;
+  if (!career || !squad)
+    return trouble || isLoading ? (
       <GameShell career={null}>
-        <SkeletonRows label="Carregando sua carreira" />
+        <div lang={featureMessageLanguage(lang)} dir="ltr">
+          <h1 className="sr-only">{text.title}</h1>
+          {trouble ?? <SkeletonRows label={text.loading} />}
+        </div>
       </GameShell>
+    ) : (
+      <NoCareer />
     );
-  if (!career || !squad) return <NoCareer />;
+  const notKept = (
+    <Alert variant="destructive" className="my-4">
+      <TriangleAlert aria-hidden="true" />
+      <AlertContent lang={featureMessageLanguage(lang)}>{text.notKept}</AlertContent>
+    </Alert>
+  );
 
   async function run(action: WeekActionId) {
-    if (!career || career.sacked || running.current) return;
+    if (!ready || held || ready.sacked || running.current) return;
     running.current = true;
+    resume.current = true;
     setBusy(true);
-    setWeekError("");
+    setWeekFailed(false);
     try {
-      const w = await coachWeekAsync(career, action);
+      const w = await coachWeekAsync(ready, action);
       if (!w) return;
-      update(w.state);
+      if (!update(w.state)) {
+        setWeekFailed(true);
+        return;
+      }
+      setRefused(null);
       setPreview(false);
       if (w.scene && CUTSCENES[w.scene]) setScene(w.scene);
     } catch {
-      setWeekError(
-        "Não foi possível concluir a semana. Sua carreira foi preservada; tente novamente.",
-      );
+      setWeekFailed(true);
     } finally {
       running.current = false;
       setBusy(false);
@@ -139,14 +201,14 @@ export function CoachCareerPage() {
   const weekKey = `${career.clubId}-${career.season}-${career.round}`;
 
   return (
-    <GameShell career={career}>
-      {scene ? (
+    <GameShell career={career} quiet={Boolean(scene)}>
+      {onStage ? (
         <Cutscene
-          scene={scene}
+          scene={onStage}
           look={look}
           cinematic
-          accent={club?.primary ?? "#0a8f3c"}
-          accent2={club?.secondary ?? "#0b1220"}
+          accent={club?.primary ?? SCENE_COLORS[0]}
+          accent2={club?.secondary ?? SCENE_COLORS[1]}
           trophies={career.trophies.length}
           club={club}
           managerName={career.managerName}
@@ -159,89 +221,93 @@ export function CoachCareerPage() {
           onEffect={
             preview
               ? undefined
-              : (effect, reaction) => update(applyChoiceEffect(career, effect, reaction))
+              : (effect, reaction) => void keep(applyChoiceEffect(career, effect, reaction), "desk")
           }
           onDone={() => setScene(null)}
         />
       ) : null}
 
-      <div className="coach-office">
+      <div className="coach-office" lang={featureMessageLanguage(lang)} dir="ltr">
         <header className="coach-office-header">
           {club ? <Crest club={club} size={56} detail="simple" /> : null}
           <ScreenHeader
-            title="Carreira de treinador"
-            description={`Temporada ${career.season} · Rodada ${career.round} · ${club?.name ?? career.clubId}`}
+            title={text.title}
+            description={fillMessage(text.where, {
+              season: career.season,
+              round: career.round,
+              club: club?.name ?? career.clubId,
+            })}
           />
           <Button
             variant="outline"
             aria-expanded={gallery}
             aria-controls="coach-scenes"
-            disabled={busy}
+            disabled={locked}
             onClick={() => setGallery((open) => !open)}
           >
-            <Clapperboard size={16} /> Cenas
+            <Clapperboard aria-hidden="true" /> {text.scenes}
           </Button>
         </header>
-        <nav className="coach-office-nav" aria-label="Áreas da carreira">
-          <a href="#coach-decisions">Decisões</a>
-          <a href="#coach-week">Trabalho da semana</a>
-          <a href="#coach-club">Situação do clube</a>
-          <a href="#coach-table">Classificação</a>
-          <a href="#coach-story">Relações e imprensa</a>
-          <a href="#coach-results">Resultados</a>
+        <nav className="coach-office-nav" aria-label={text.areas}>
+          <a href="#coach-decisions">{text.decisions}</a>
+          <a href="#coach-week">{text.week}</a>
+          <a href="#coach-club">{text.club}</a>
+          <a href="#coach-table">{text.table}</a>
+          <a href="#coach-story">{text.story}</a>
+          <a href="#coach-results">{text.results}</a>
         </nav>
+        {trouble ? <div className="my-4">{trouble}</div> : null}
+        {refused === "desk" ? notKept : null}
+        {/* Two neighbours with one key would leave last week's desk on the page. */}
         <CoachDecisionDesk
-          key={weekKey}
+          key={`desk-${weekKey}`}
           career={career}
-          busy={busy}
+          busy={locked}
           onCommit={(next) => {
-            update(next);
-            track("decisao_bastidor_confirmada");
+            if (keep(next, "desk")) track("decisao_bastidor_confirmada");
           }}
         />
-        <CoachWeekPlanner key={weekKey} career={career} busy={busy} error={weekError} onRun={run} />
+        <CoachWeekPlanner
+          key={`week-${weekKey}`}
+          career={career}
+          busy={locked}
+          error={weekFailed ? text.weekFailed : ""}
+          onRun={run}
+        />
         <CoachClubOverview career={career} squad={squad} />
         <CoachLeagueTable career={career} />
         <section
           id="coach-story"
           className="coach-office-band"
-          aria-label="Relações e imprensa"
-          inert={busy || undefined}
+          aria-label={text.story}
+          inert={locked || undefined}
         >
-          <CareerWorldPanel career={career} update={update} />
+          {refused === "story" ? notKept : null}
+          <CareerWorldPanel career={career} update={(next) => keep(next, "story")} />
         </section>
         <CoachResults career={career} />
         {gallery ? (
-          <SectionCard id="coach-scenes" className="mt-4 p-5">
-            <h2 className="font-display text-lg uppercase tracking-wide">Galeria de cenas</h2>
-            <p className="mt-1 text-xs text-muted-foreground">
-              {seen.size} de {SCENE_LIST.length} cenas vistas nesta carreira. Reassistir não altera
-              o save.
+          <SectionCard id="coach-scenes" className="mt-4 p-4">
+            <h2 className="font-display text-xl">{text.gallery}</h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {fillMessage(text.galleryHint, { seen: seen.size, total: SCENE_LIST.length })}
             </p>
             <div className="mt-3 grid gap-2 sm:grid-cols-3">
-              {SCENE_LIST.map((s) => {
-                const unlocked = seen.has(s.id);
-                return (
-                  <Button
-                    variant="outline"
-                    disabled={busy}
-                    key={s.id}
-                    onClick={() => {
-                      setPreview(true);
-                      setScene(s.id);
-                    }}
-                    className={`h-auto whitespace-normal justify-start rounded-lg border p-3 text-left text-sm transition-colors ${
-                      unlocked
-                        ? "border-primary/40 bg-primary/10 hover:bg-primary/20"
-                        : "border-border/50 text-muted-foreground hover:bg-card"
-                    }`}
-                  >
-                    <span className="flex items-center gap-2">
-                      <Sparkles size={14} /> {s.title}
-                    </span>
-                  </Button>
-                );
-              })}
+              {SCENE_LIST.map((s) => (
+                <Button
+                  variant={seen.has(s.id) ? "outline" : "ghost"}
+                  disabled={locked}
+                  key={s.id}
+                  onClick={() => {
+                    setPreview(true);
+                    setScene(s.id);
+                  }}
+                  className="h-auto justify-start whitespace-normal text-start"
+                >
+                  <Sparkles aria-hidden="true" />
+                  {script?.say(`#${s.id}`, s.title) ?? s.title}
+                </Button>
+              ))}
             </div>
           </SectionCard>
         ) : null}

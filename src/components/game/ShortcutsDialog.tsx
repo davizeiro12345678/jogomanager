@@ -128,15 +128,13 @@ export const ShortcutsDialog = memo(function ShortcutsDialog({
           <div className="space-y-4">
             {groups.map((g) => (
               <div key={g.title}>
-                <h3 className="mb-2 text-[11px] font-bold uppercase tracking-widest text-muted-foreground">
-                  {t(g.title)}
-                </h3>
-                <dl className="space-y-1.5">
+                <h3 className="mb-2 text-sm font-semibold">{t(g.title)}</h3>
+                <dl className="space-y-2">
                   {g.keys.map(([key, what]) => (
                     <div key={key} className="flex items-center justify-between gap-3 text-sm">
                       <dt className="text-muted-foreground">{t(what)}</dt>
                       <dd>
-                        <kbd className="hud-num rounded-md border border-border bg-background/60 px-1.5 py-0.5 text-xs font-bold">
+                        <kbd className="hud-num rounded-sm border border-border bg-background px-2 py-1 text-xs font-bold">
                           {key}
                         </kbd>
                       </dd>

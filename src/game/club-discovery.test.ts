@@ -49,6 +49,19 @@ const leagues: League[] = [
 ];
 const base = { query: "", leagueId: "br", reputation: 3 };
 describe("career club discovery", () => {
+  it("finds a league by the country name the page shows, besides the stored one", () => {
+    const search = (query: string) =>
+      discoverClubs(leagues, {
+        query,
+        leagueId: "br",
+        reputation: 5,
+        countryName: (league) => (league.country === "Brasil" ? "Brazil" : league.country),
+      }).map(({ club }) => club.id);
+    expect(search("brazil")).toEqual(["fla", "sao"]);
+    expect(search("brasil")).toEqual(["fla", "sao"]);
+    expect(search("germany")).toEqual([]);
+  });
+
   it("finds a club outside the currently selected league and keeps its correct league", () => {
     expect(
       discoverClubs(leagues, { ...base, query: "portugal" }).map((r) => [r.club.id, r.league.id]),

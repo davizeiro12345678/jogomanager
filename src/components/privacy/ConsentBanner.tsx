@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
+import { buttonVariants } from "@/components/ui/button-variants";
 import { useT } from "@/i18n/provider";
-import { featureMessages } from "@/i18n/feature-messages";
+import { featureMessageLanguage, featureMessages } from "@/i18n/feature-messages";
 import { readConsent, saveConsent } from "@/lib/consent";
 
 const consentCopy = {
@@ -42,7 +43,6 @@ const consentCopy = {
 export function ConsentBanner() {
   const { lang } = useT();
   const copy = featureMessages(lang, consentCopy);
-  const bannerRef = useRef<HTMLDivElement>(null);
   // First-time visitors receive the question in SSR instead of a new LCP-sized
   // block after hydration. The head bootstrap hides it before first paint when
   // this browser already has a decision; hydration still reads the same store.
@@ -60,55 +60,10 @@ export function ConsentBanner() {
     setReady(true);
     return () => window.removeEventListener("consent-changed", close);
   }, []);
-  // Mobile uses normal document flow before the outlet. On desktop reserve
-  // the actual height of the floating prompt, including text zoom and reflow.
   useEffect(() => {
-    if (typeof document === "undefined") return;
-    const root = document.documentElement;
-    if (!open) {
-      // React has now removed the prompt. The bootstrap is only for the first
-      // paint and must not hide a future prompt after a reset or remount.
-      document.getElementById("pfm-consent-bootstrap")?.remove();
-      root.style.setProperty("--pfm-consent-height", "0px");
-      return;
-    }
-    const banner = bannerRef.current;
-    if (!banner) return;
-    const body = document.body;
-    const previous = body.style.paddingBottom;
-    let baseline: string | null = null;
-    let applied = false;
-    const clearReservation = () => {
-      if (applied) {
-        body.style.paddingBottom = previous;
-        applied = false;
-      }
-      root.style.setProperty("--pfm-consent-height", "0px");
-    };
-    const reserve = () => {
-      if (getComputedStyle(banner).position !== "fixed") {
-        clearReservation();
-        return;
-      }
-      const height = banner.getBoundingClientRect().height;
-      if (height <= 0) {
-        clearReservation();
-        return;
-      }
-      if (baseline === null) baseline = getComputedStyle(body).paddingBottom;
-      body.style.paddingBottom = `calc(${baseline} + ${Math.ceil(height) + 24}px)`;
-      root.style.setProperty("--pfm-consent-height", `${Math.ceil(height + 16)}px`);
-      applied = true;
-    };
-    reserve();
-    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(reserve);
-    observer?.observe(banner);
-    window.addEventListener("resize", reserve);
-    return () => {
-      observer?.disconnect();
-      window.removeEventListener("resize", reserve);
-      clearReservation();
-    };
+    // React has now removed the notice. The bootstrap is only for the first
+    // paint and must not hide a future notice after a reset or remount.
+    if (!open) document.getElementById("pfm-consent-bootstrap")?.remove();
   }, [open]);
   if (!open) return null;
   const choose = (all: boolean) => {
@@ -119,32 +74,47 @@ export function ConsentBanner() {
     }
     setOpen(false);
   };
+  // The server always sends the Portuguese text and the reader's language comes
+  // with hydration. That first text keeps its room underneath the translation:
+  // a sentence one line shorter would pull the whole page up.
+  const translated = featureMessageLanguage(lang) !== "pt";
+  // A strip at the top of every page, in the flow: it pushes the page down
+  // instead of covering part of it, at any width. It has no position at all, so
+  // an offset meant for the old floating notice cannot move it.
   return (
     <div
-      ref={bannerRef}
       data-pfm-consent-banner
-      role="dialog"
+      role="region"
       aria-label={copy.label}
+      lang={featureMessageLanguage(lang)}
+      dir="ltr"
       aria-busy={!ready}
-      className="relative z-40 mx-3 my-3 sm:pointer-events-none sm:fixed sm:inset-x-auto sm:end-4 sm:bottom-4 sm:mx-0 sm:my-0 sm:max-w-sm xl:max-w-md"
+      className="border-b border-border bg-card"
     >
-      <div className="pointer-events-auto rounded-xl border border-border bg-card p-4 shadow-lg">
-        <p className="text-sm text-muted-foreground">
-          {copy.description}{" "}
-          <a href="/privacidade" className="text-primary underline">
-            {copy.more}
-          </a>
-        </p>
-        {storageError && (
-          <p role="alert" className="mt-2 text-xs text-muted-foreground">
-            {copy.storageError}
+      <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 px-4 py-2">
+        <div className="grid text-sm text-muted-foreground">
+          <p className="col-start-1 row-start-1">
+            {copy.description}{" "}
+            <a href="/privacidade" className="text-primary underline underline-offset-4">
+              {copy.more}
+            </a>
           </p>
-        )}
-        <div className="mt-3 flex flex-wrap gap-2">
+          {translated && (
+            <p aria-hidden="true" className="invisible col-start-1 row-start-1">
+              {consentCopy.pt.description} {consentCopy.pt.more}
+            </p>
+          )}
+          {storageError && (
+            <p role="alert" className="mt-1 text-foreground">
+              {copy.storageError}
+            </p>
+          )}
+        </div>
+        <div className="flex flex-wrap gap-2">
           <button
             type="button"
             disabled={!ready}
-            className="inline-flex min-h-11 items-center justify-center rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-wait disabled:opacity-60"
+            className={buttonVariants()}
             onClick={() => choose(true)}
           >
             {copy.accept}
@@ -152,7 +122,7 @@ export function ConsentBanner() {
           <button
             type="button"
             disabled={!ready}
-            className="inline-flex min-h-11 items-center justify-center rounded-md border border-input bg-background px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-wait disabled:opacity-60"
+            className={buttonVariants({ variant: "outline" })}
             onClick={() => choose(false)}
           >
             {copy.essential}

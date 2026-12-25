@@ -1,75 +1,74 @@
 import { Pencil } from "lucide-react";
+
 import { Button } from "@/components/ui/button";
-import { LEAGUES } from "@/game/data/leagues";
+import { getLeague } from "@/game/data/leagues";
+import type { ClubCreationText } from "@/i18n/club-creation-messages";
+import { clubStyleMessages } from "@/i18n/club-style-messages";
+import { featureMessageLanguage, fillMessage } from "@/i18n/feature-messages";
+import { useT } from "@/i18n/provider";
+import { leagueLabel } from "@/lib/league-options";
 import type { MyClub } from "@/lib/myClub";
-import {
-  SHAPE_LABEL,
-  CREST_PATTERN_LABEL,
-  EMBLEM_LABEL,
-  KIT_PATTERN_LABEL,
-} from "@/game/crest-options";
+
+/** Everything chosen, one row per step, each with the way back to it. */
 export function ClubCreationReview({
   club,
-  managerName,
-  personality,
-  reputation,
+  manager,
+  text,
   onEdit,
 }: {
   club: MyClub;
-  managerName: string;
-  personality: string;
-  reputation: number;
+  /** Name, personality and reputation, already in the reader's language. */
+  manager: string;
+  text: ClubCreationText;
   onEdit: (step: number) => void;
 }) {
-  const league = LEAGUES.find((item) => item.id === club.leagueId);
+  const { lang } = useT();
+  const names = clubStyleMessages(lang);
   const rows = [
-    {
-      label: "Treinador e liga",
-      value: `${managerName.trim() || "Técnico"} · ${personality} · reputação ${reputation} · ${league?.name ?? club.leagueId}`,
-      step: 0,
-    },
-    {
-      label: "Identidade",
-      value: `${club.name || "Seu Clube"} · ${club.short} · ${club.city || "Cidade"} · ${club.founded}`,
-      step: 0,
-    },
-    {
-      label: "Escudo",
-      value: `${SHAPE_LABEL[club.crest.shape]} · ${CREST_PATTERN_LABEL[club.crest.pattern]} · ${EMBLEM_LABEL[club.crest.emblem]}`,
-      step: 1,
-    },
-    { label: "Uniforme", value: KIT_PATTERN_LABEL[club.kit.pattern], step: 2 },
-    {
-      label: "Estádio",
-      value: `${club.stadium.name} · ${club.stadium.capacity.toLocaleString("pt-BR")} lugares · ${{ aberto: "Sem cobertura", parcial: "Cobertura parcial", total: "Arena fechada" }[club.stadium.roof]}`,
-      step: 3,
-    },
+    [
+      text.stepClub,
+      club.name,
+      club.short,
+      club.city,
+      club.founded,
+      leagueLabel(getLeague(club.leagueId), lang),
+    ],
+    [
+      text.stepCrest,
+      names[`shape_${club.crest.shape}`],
+      names[`crest_${club.crest.pattern}`],
+      names[`emblem_${club.crest.emblem}`],
+    ],
+    [text.stepKit, names[`kit_${club.kit.pattern}`]],
+    [
+      text.stepHome,
+      club.stadium.name,
+      fillMessage(text.seats, {
+        n: club.stadium.capacity.toLocaleString(featureMessageLanguage(lang)),
+      }),
+      text[`roof_${club.stadium.roof}`],
+      text[`chant_${club.fans.chant}`],
+    ],
+    [text.stepManager, manager],
   ];
   return (
-    <section className="creation-review" aria-labelledby="club-review-title">
-      <h2 id="club-review-title" className="font-display text-lg">
-        Revisão antes de fundar
-      </h2>
-      <dl>
-        {rows.map((row) => (
-          <div key={row.label}>
-            <div>
-              <dt>{row.label}</dt>
-              <dd>{row.value}</dd>
-            </div>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              aria-label={`Editar ${row.label.toLowerCase()}`}
-              title={`Editar ${row.label.toLowerCase()}`}
-              onClick={() => onEdit(row.step)}
-            >
-              <Pencil size={16} />
-            </Button>
+    <dl className="creation-review">
+      {rows.map(([label, ...values], step) => (
+        <div key={label}>
+          <div>
+            <dt>{label}</dt>
+            <dd>{values.filter(Boolean).join(" · ")}</dd>
           </div>
-        ))}
-      </dl>
-    </section>
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label={fillMessage(text.edit, { part: String(label).toLocaleLowerCase(lang) })}
+            onClick={() => onEdit(step)}
+          >
+            <Pencil aria-hidden="true" />
+          </Button>
+        </div>
+      ))}
+    </dl>
   );
 }

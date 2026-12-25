@@ -1,54 +1,51 @@
+import { SavedText } from "@/components/game/SavedText";
 import { trainingOutlook } from "@/game/player-career/engine";
 import type { PlayerCareerState, TrainingIntensity } from "@/game/player-career/types";
+import { athletePanelMessages } from "@/i18n/athlete-panel-messages";
+import { fillMessage } from "@/i18n/feature-messages";
+import { useT } from "@/i18n/provider";
+import { Facts } from "./PlayerStats";
 
-const INTENSITIES: { value: TrainingIntensity; label: string }[] = [
-  { value: "leve", label: "Leve" },
-  { value: "normal", label: "Normal" },
-  { value: "pesado", label: "Pesado" },
-];
+const INTENSITIES: TrainingIntensity[] = ["leve", "normal", "pesado"];
 
 export function PlayerHealthTab({ state }: { state: PlayerCareerState }) {
+  const text = athletePanelMessages(useT().lang);
   return (
-    <div className="grid gap-4">
-      <section className="athlete-card">
-        <h2 className="text-lg font-bold">Condição e recuperação</h2>
-        <p className="athlete-meta mt-2">Energia: {Math.round(state.energy)}%</p>
-        <p className="athlete-meta">Forma: {Math.round(state.form)}%</p>
-        <p className="athlete-meta">Moral: {Math.round(state.morale)}%</p>
+    <>
+      <section className="athlete-block">
+        <h2>{text.recovery}</h2>
         {state.injury ? (
-          <p role="status" className="mt-3">
-            {state.injury.label} · recuperação estimada: {state.injury.weeksLeft} semanas.
+          <p>
+            <SavedText>{state.injury.label}</SavedText>.{" "}
+            {fillMessage(text.weeksOut, { n: state.injury.weeksLeft })}
           </p>
         ) : (
-          <p className="athlete-meta mt-3">Nenhuma lesão ativa.</p>
+          <p>{text.noInjury}</p>
         )}
       </section>
-      <section className="athlete-card">
-        <h2 className="text-lg font-bold">Comparar intensidade do treino</h2>
-        <p className="athlete-meta mt-1">
-          Projeções calculadas pelo motor da carreira, antes da simulação da semana.
-        </p>
-        <div className="grid gap-3 mt-4 sm:grid-cols-3">
+      <section className="athlete-block">
+        <h2>{text.compare}</h2>
+        <p className="athlete-note">{text.compareHint}</p>
+        <div className="athlete-columns">
           {INTENSITIES.map((intensity) => {
-            const outlook = trainingOutlook(state, intensity.value);
+            const outlook = trainingOutlook(state, intensity);
             return (
-              <article className="athlete-moment" key={intensity.value}>
-                <h3 className="font-bold">{intensity.label}</h3>
-                <p className="athlete-meta mt-1">
-                  Energia estimada: {Math.round(outlook.energyAfter)}%
-                </p>
-                <p className="athlete-meta">
-                  Risco de lesão: {(outlook.injuryRisk * 100).toFixed(1)}%
-                </p>
+              <article key={intensity}>
+                <h3>{text[`int_${intensity}`]}</h3>
+                <Facts
+                  rows={[
+                    [
+                      text.energy,
+                      `${Math.round(state.energy)}% → ${Math.round(outlook.energyAfter)}%`,
+                    ],
+                    [text.injury, `${(outlook.injuryRisk * 100).toFixed(1)}%`],
+                  ]}
+                />
               </article>
             );
           })}
         </div>
-        <p className="athlete-meta mt-3">
-          Escolha o treino efetivo na aba Semana. Treinar pesado oferece mais evolução potencial,
-          mas exige atenção à recuperação.
-        </p>
       </section>
-    </div>
+    </>
   );
 }

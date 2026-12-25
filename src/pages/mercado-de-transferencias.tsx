@@ -68,7 +68,6 @@ const FAQ: readonly GuideFaq[] = [
 export function Page() {
   return (
     <ArticleShell
-      kicker="Mercado"
       title="Mercado de transferências: como contratar bem"
       intro="Contratar é a decisão que mais muda uma temporada — e a que mais quebra carreiras. Use critérios de função, custo total e reposição para decidir dentro das condições da sua carreira."
       path={PATH}
@@ -84,25 +83,23 @@ export function Page() {
         </Section>
       ))}
       <Section id="janela" title="Plano de janela em 4 etapas">
-        <ul className="list-disc space-y-2 pl-5">
+        <ul>
           <li>
-            <strong className="text-foreground">Diagnóstico (antes de abrir a janela)</strong>:
-            liste as posições com menos de dois jogadores aptos e os titulares acima de 31 anos. É
-            ali que nasce a lista de compras.
+            <strong>Diagnóstico (antes de abrir a janela)</strong>: liste as posições com menos de
+            dois jogadores aptos e os titulares acima de 31 anos. É ali que nasce a lista de
+            compras.
           </li>
           <li>
-            <strong className="text-foreground">Lista curta</strong>: três alvos por posição, um
-            caro, um médio e um jovem. Se o principal falhar, você não negocia desesperado no último
-            dia.
+            <strong>Lista curta</strong>: três alvos por posição, um caro, um médio e um jovem. Se o
+            principal falhar, você não negocia desesperado no último dia.
           </li>
           <li>
-            <strong className="text-foreground">Venda antes de comprar</strong>: um reserva caro
-            vendido libera salário e verba ao mesmo tempo.
+            <strong>Venda antes de comprar</strong>: um reserva caro vendido libera salário e verba
+            ao mesmo tempo.
           </li>
           <li>
-            <strong className="text-foreground">Reserva de emergência</strong>: dimensione a reserva
-            conforme custos recorrentes, calendário e opções do banco; não use uma fração fixa para
-            todo clube.
+            <strong>Reserva de emergência</strong>: dimensione a reserva conforme custos
+            recorrentes, calendário e opções do banco; não use uma fração fixa para todo clube.
           </li>
         </ul>
       </Section>
@@ -120,15 +117,12 @@ export function Page() {
         </p>
         <p>
           Para verificar quanto o clube consegue assumir, use a projeção do
-          <Link to="/dicas-de-gestao" className="text-primary underline">
-            {" "}
-            guia de temporada e finanças
-          </Link>
-          . A conta é uma ferramenta de planejamento, não uma tabela de preços do jogo.
+          <Link to="/dicas-de-gestao"> guia de temporada e finanças</Link>. A conta é uma ferramenta
+          de planejamento, não uma tabela de preços do jogo.
         </p>
       </Section>
       <Section id="comparacao" title="Compare propostas antes de confirmar">
-        <ol className="list-decimal space-y-2 pl-5">
+        <ol>
           <li>Escreva a função que precisa preencher e qual jogador atual seria substituído.</li>
           <li>Compare ao menos uma alternativa de contratação com a opção de manter o elenco.</li>
           <li>Confira posição, condição, custo recorrente e prazo nos dados disponíveis.</li>
@@ -137,20 +131,13 @@ export function Page() {
         </ol>
         <p>
           Uma oferta recusada não exige aumentar o preço imediatamente. Reveja o limite e retome a
-          lista de alternativas. O{" "}
-          <Link to="/guia-de-scouting" className="text-primary underline">
-            guia de scouting
-          </Link>{" "}
-          ajuda a comparar candidatos; o
-          <Link to="/melhores-formacoes" className="text-primary underline">
-            {" "}
-            guia tático
-          </Link>
-          ajuda a definir a função que o reforço deve cumprir.
+          lista de alternativas. O <Link to="/guia-de-scouting">guia de scouting</Link> ajuda a
+          comparar candidatos; o<Link to="/melhores-formacoes"> guia tático</Link> ajuda a definir a
+          função que o reforço deve cumprir.
         </p>
       </Section>
       <Section id="erros" title="Cinco erros que quebram clubes no mercado">
-        <ul className="list-disc space-y-2 pl-5">
+        <ul>
           <li>
             Contratar pelo overall sem olhar a posição — um meia a mais não resolve a lateral vazia.
           </li>
@@ -163,12 +150,9 @@ export function Page() {
       <Section id="mundo-real" title="O que o mercado real ensina">
         <p>
           Os grandes clubes alternam ciclos: compram jovens promissores, valorizam e vendem no pico
-          para financiar a próxima geração. Nas{" "}
-          <Link to="/tabelas" className="text-primary underline">
-            páginas das ligas
-          </Link>{" "}
-          você encontra o contexto das competições cobertas. Esses resultados pertencem ao futebol
-          real e não garantem a presença, o preço ou a evolução de um atleta na carreira.
+          para financiar a próxima geração. Nas <Link to="/tabelas">páginas das ligas</Link> você
+          encontra o contexto das competições cobertas. Esses resultados pertencem ao futebol real e
+          não garantem a presença, o preço ou a evolução de um atleta na carreira.
         </p>
       </Section>
     </ArticleShell>

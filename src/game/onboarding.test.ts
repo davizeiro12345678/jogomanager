@@ -29,11 +29,9 @@ describe("guided onboarding to the first match", () => {
     const career = fresh();
     const first = career.lineup[0]!;
     career.players[first] = { ...career.players[first]!, injuryWeeks: 2 };
-    const lineup = onboardingProgress(career, new Set(["squad"])).steps.find(
-      (s) => s.id === "lineup",
-    )!;
-    expect(lineup.done).toBe(false);
-    expect(lineup.hint).toContain("Só 10");
+    const progress = onboardingProgress(career, new Set(["squad"]));
+    expect(progress.next?.id).toBe("lineup");
+    expect(progress.starters).toBe(10);
   });
   it("retires itself once the first match is played", () => {
     const career = fresh();

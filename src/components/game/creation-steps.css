@@ -1,138 +1,394 @@
-.creation-steps {
-  margin-block: 1rem;
-  min-width: 0;
+/*
+ * The three creation flows (manager, club, athlete) share one frame: steps on
+ * top, the question of the step, its controls, and one bar with the way back and
+ * the way on. The card beside them is the file being filled in. Measures and
+ * colours: design-system.css.
+ */
+.creation {
+  max-width: 70rem;
+  margin-inline: auto;
+  padding: var(--space-4) var(--space-4) var(--space-12);
 }
-.creation-step-heading {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0.5rem 1rem;
-  margin-bottom: 0.75rem;
-  font-size: 0.875rem;
+.creation-head {
+  display: grid;
+  gap: var(--space-2);
+  margin-block: var(--space-4) var(--space-6);
+}
+.creation-head h1 {
+  font-size: var(--text-3xl);
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+.creation-head p {
+  max-width: 42rem;
   color: var(--muted-foreground);
 }
-.creation-step-heading strong {
-  color: var(--foreground);
-  font-size: 1rem;
+.creation-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  color: var(--primary);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+.creation-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+/* Steps */
+.creation-steps {
+  margin-block-end: var(--space-6);
 }
 .creation-steps ol {
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
+  gap: var(--space-1);
+  margin-block-end: var(--space-2);
 }
 .creation-steps li {
-  flex: 1 1 9rem;
+  flex: 1;
   min-width: 0;
 }
-.creation-step-button {
+.creation-steps button {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
   width: 100%;
-  height: auto;
   min-height: 48px;
-  justify-content: flex-start;
-  text-align: left;
-  white-space: normal;
-  padding: 0.65rem;
-  border: 1px solid var(--border);
+  padding-inline: var(--space-2);
+  border-radius: var(--radius-lg);
   color: var(--muted-foreground);
-  border-radius: 6px;
+  font-size: var(--text-sm);
+  text-align: start;
+  cursor: pointer;
 }
-.creation-step-button[aria-current="step"] {
-  border-color: var(--primary);
-  background: color-mix(in oklab, var(--primary) 10%, var(--card));
+.creation-steps button:disabled {
+  cursor: not-allowed;
+}
+.creation-steps button:not(:disabled):hover {
+  background: var(--secondary);
   color: var(--foreground);
 }
-.creation-step-number {
-  flex: none;
+.creation-steps button[aria-current="step"] {
+  color: var(--foreground);
+}
+.creation-steps button b {
+  min-width: 0;
+  font-weight: 600;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.creation-steps button > span {
   display: grid;
+  flex: none;
   place-items: center;
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  background: var(--muted);
-  color: var(--foreground);
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
 }
-.creation-step-button[aria-current="step"] .creation-step-number {
+.creation-steps button[aria-current="step"] > span {
+  border-color: var(--primary);
   background: var(--primary);
   color: var(--primary-foreground);
 }
-.creation-step-heading:focus-visible {
-  outline: 2px solid var(--ring);
-  outline-offset: 3px;
-}
-.creation-review {
-  border-top: 1px solid var(--border);
-  margin-top: 1rem;
-  padding-top: 1rem;
-}
-.creation-review dl {
+
+/* Frame */
+.creation-layout {
   display: grid;
-  gap: 0;
-}
-.creation-review dl > div {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 0.75rem;
-  padding-block: 0.75rem;
-  border-bottom: 1px solid var(--border);
-}
-.creation-review dt {
-  font-size: 0.75rem;
-  color: var(--muted-foreground);
-}
-.creation-review dd {
-  font-size: 0.875rem;
-  overflow-wrap: anywhere;
-}
-.club-creator-layout {
-  display: grid;
-  gap: 1.5rem;
+  gap: var(--space-6);
   align-items: start;
-  margin-top: 1.5rem;
 }
-.club-creator-fields {
-  display: grid;
-  gap: 1rem;
+.creation-editor {
   min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  background: var(--card);
 }
-.club-creator-actions {
+.creation-step-heading {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-4) var(--space-4) 0;
+}
+.creation-step-heading h2 {
+  width: fit-content;
+  max-width: 100%;
+  font-size: var(--text-2xl);
+  line-height: 1.2;
+  scroll-margin-block-start: var(--space-6);
+}
+.creation-step-heading p {
+  color: var(--muted-foreground);
+  font-size: var(--text-sm);
+}
+.creation-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-6);
+  padding: var(--space-6) var(--space-4);
+}
+.creation-fields[hidden] {
+  display: none;
+}
+.creation-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4) var(--space-6);
+}
+.creation-note {
+  color: var(--muted-foreground);
+  font-size: var(--text-sm);
+}
+/* Always in reach: a long step never hides the way on. */
+.creation-actions {
+  position: sticky;
+  inset-block-end: 0;
+  z-index: 10;
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   justify-content: space-between;
-  gap: 0.75rem;
-  padding-block: 1rem;
-  border-top: 1px solid var(--border);
-}
-.club-creator-actions > button {
-  min-height: 48px;
-  height: auto;
-  white-space: normal;
-}
-.club-creator-preview {
-  min-width: 0;
-  border-top: 3px solid var(--primary);
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-block-start: 1px solid var(--border);
+  border-radius: 0 0 var(--radius-xl) var(--radius-xl);
   background: var(--card);
-  padding: 1rem;
-  border-radius: 6px;
-  text-align: center;
 }
-@media (min-width: 48rem) {
-  .club-creator-layout {
-    grid-template-columns: minmax(0, 1fr) 260px;
-  }
-  .club-creator-preview {
-    position: sticky;
-    top: 1rem;
-  }
+.creation-actions > .creation-next {
+  margin-inline-start: auto;
 }
-@media (max-width: 36rem) {
-  .creation-steps li {
-    flex-basis: calc(50% - 0.5rem);
+.creation-problem {
+  color: var(--danger);
+  font-size: var(--text-sm);
+}
+.creation-actions > :is(.creation-problem, .creation-check) {
+  flex: 1 0 100%;
+}
+.creation-check {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+.creation-check input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  accent-color: var(--primary);
+}
+
+/* The file being filled in: what the choices add up to. */
+.creation-file {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+  padding: var(--space-4);
+  border: 1px solid var(--border);
+  border-block-start: 4px solid var(--file-colour, var(--primary));
+  border-radius: var(--radius-xl);
+  background: var(--card);
+}
+.creation-file h2 {
+  font-size: var(--text-xl);
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.creation-file p,
+.creation-file dd {
+  font-size: var(--text-sm);
+}
+.creation-file dt,
+.creation-file p {
+  color: var(--muted-foreground);
+  font-size: var(--text-sm);
+}
+.creation-file-facts {
+  display: grid;
+}
+.creation-file-facts > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-1) var(--space-3);
+  align-items: center;
+  padding-block: var(--space-2);
+  border-block-start: 1px solid var(--border);
+}
+.creation-file-facts dd {
+  overflow-wrap: anywhere;
+}
+.creation-file-facts > div > dd {
+  text-align: end;
+}
+
+/* One choice out of a few, all of them visible */
+.choices {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.choices > p {
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+.choices > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.choices > div[data-cards] {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+}
+.choice {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid var(--input);
+  border-radius: var(--radius-lg);
+  background: var(--background);
+  color: var(--foreground);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  line-height: 1.3;
+  text-align: start;
+  cursor: pointer;
+}
+.choice small {
+  display: block;
+  margin-block-start: var(--space-1);
+  color: var(--muted-foreground);
+  font-size: var(--text-sm);
+  font-weight: 400;
+}
+.choice:hover {
+  border-color: var(--primary);
+}
+/* Chosen is a double line and a fill, so it does not depend on the colour. */
+.choice[aria-pressed="true"] {
+  border-color: var(--primary);
+  background: color-mix(in oklab, var(--primary) 14%, var(--background));
+  box-shadow: inset 0 0 0 1px var(--primary);
+}
+.choice-color {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 2px solid var(--input);
+  border-radius: 999px;
+  color: #fff;
+  cursor: pointer;
+}
+.choice-color svg {
+  filter: drop-shadow(0 0 2px #000);
+}
+.choice-color[aria-pressed="true"] {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.range-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0 var(--space-3);
+  align-items: baseline;
+  font-size: var(--text-sm);
+}
+.range-field label {
+  font-weight: 500;
+}
+.range-field output {
+  color: var(--muted-foreground);
+  font-variant-numeric: tabular-nums;
+}
+/* Named in full to stay 44px inside the career shell, which sets 32px. */
+.range-field input[type="range"][aria-valuetext] {
+  grid-column: 1 / -1;
+  width: 100%;
+  min-height: 44px;
+  accent-color: var(--primary);
+  cursor: pointer;
+}
+
+.creation-ranges {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: var(--space-2) var(--space-6);
+}
+
+.creation-review > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-3);
+  align-items: center;
+  padding-block: var(--space-2);
+  border-block-start: 1px solid var(--border);
+}
+.creation-review dt {
+  color: var(--muted-foreground);
+  font-size: var(--text-sm);
+}
+.creation-review dd {
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 47.99rem) {
+  .creation-steps li:has(> button[aria-current="step"]) {
+    flex: 1 0 auto;
+    max-width: 60%;
   }
-  .creation-step-button {
-    font-size: 0.75rem;
+  .creation-steps button {
+    justify-content: center;
   }
-  .club-creator-actions > button {
+  .creation-steps button:not([aria-current="step"]) b {
+    display: none;
+  }
+  .creation-actions > .creation-next {
     flex: 1;
+  }
+}
+@media (min-width: 40rem) {
+  .creation {
+    padding-inline: var(--space-6);
+  }
+  .creation-pair {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .creation-step-heading {
+    padding: var(--space-6) var(--space-6) 0;
+  }
+  .creation-fields {
+    padding: var(--space-6);
+  }
+  .creation-actions {
+    padding: var(--space-4) var(--space-6);
+  }
+}
+@media (min-width: 60rem) {
+  .creation-head h1 {
+    font-size: var(--text-4xl);
+  }
+  .creation-layout {
+    grid-template-columns: minmax(0, 1fr) 17rem;
+  }
+  .creation-file {
+    position: sticky;
+    inset-block-start: var(--space-4);
+  }
+}
+@media (forced-colors: active) {
+  .choice[aria-pressed="true"],
+  .choice-color[aria-pressed="true"],
+  .creation-steps button[aria-current="step"] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
   }
 }

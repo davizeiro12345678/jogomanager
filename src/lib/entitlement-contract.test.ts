@@ -181,11 +181,6 @@ describe("VIP entitlement contract", () => {
   it("allows every approved store package kind, including coins, scouting, training and the pass", () => {
     for (const product of [
       {
-        key: "theme_pack",
-        kind: "cosmetic",
-        contents: { coins: 300, scoutReports: 0, trainingBoosts: 0, themes: ["premium_gold"] },
-      },
-      {
         key: "coins_small",
         kind: "coins",
         contents: { coins: 600, scoutReports: 2, trainingBoosts: 0, themes: [] },
@@ -208,6 +203,17 @@ describe("VIP entitlement contract", () => {
     ]) {
       expect(() => assertCheckoutProductAllowed(product)).not.toThrow();
     }
+  });
+
+  it("keeps the visual packs off sale while the game does not apply them", () => {
+    for (const key of ["theme_pack", "celebration_pack", "stadium_pack", "club_kit_pack"])
+      expect(() =>
+        assertCheckoutProductAllowed({
+          key,
+          kind: "cosmetic",
+          contents: { coins: 200, scoutReports: 0, trainingBoosts: 0, themes: ["premium_gold"] },
+        }),
+      ).toThrow(/não está liberado/);
   });
 
   it("blocks unreviewed package kinds and absurd package amounts", () => {

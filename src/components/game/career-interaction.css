@@ -1,14 +1,7 @@
 /* Career interaction and reading system. Respect both OS and app preferences. */
 .career-shell {
-  --career-ease: cubic-bezier(0.2, 0.75, 0.25, 1);
-  --career-focus: #a5e8ff;
-  --career-panel: color-mix(in oklab, var(--card) 94%, var(--foreground));
-  background-image: radial-gradient(
-    ellipse at 85% 0%,
-    var(--career-accent-soft),
-    transparent 48rem
-  );
-  accent-color: var(--career-readable-accent, #8ee4cc);
+  --career-focus: var(--info);
+  accent-color: var(--career-readable-accent, var(--primary));
   line-height: 1.55;
   overflow-wrap: break-word;
 }
@@ -33,9 +26,9 @@
 .career-shell :where(button, a, summary):focus-visible,
 .career-menu-sheet :focus-visible,
 .career-preferences :focus-visible {
-  outline: 3px solid var(--career-focus, #a5e8ff);
+  outline: 3px solid var(--career-focus, var(--info));
   outline-offset: 3px;
-  box-shadow: 0 0 0 6px #08121ce6;
+  box-shadow: 0 0 0 6px var(--background);
 }
 .career-shell :where(input, textarea, select):focus-visible {
   outline: 2px solid var(--career-focus);
@@ -51,20 +44,17 @@
   cursor: progress;
 }
 .career-shell [aria-invalid="true"] {
-  border-color: #ff9b9b;
-  outline-color: #ff9b9b;
+  border-color: var(--danger);
+  outline-color: var(--danger);
 }
 .career-primary-button,
 .career-secondary-button,
 .career-search-button,
-.trainer-quick-actions a,
-.trainer-summary > a,
 .career-icon-button {
   transition:
-    background 160ms var(--career-ease),
-    border-color 160ms var(--career-ease),
-    transform 160ms var(--career-ease),
-    box-shadow 160ms var(--career-ease);
+    background-color var(--motion-press) var(--motion-ease),
+    border-color var(--motion-press) var(--motion-ease),
+    transform var(--motion-press) var(--motion-ease);
 }
 .career-shell :where(.career-primary-button, .career-secondary-button):active {
   transform: translateY(1px) scale(0.985);
@@ -99,59 +89,13 @@
 .career-save-note > span {
   max-width: none;
 }
-.trainer-summary > a,
-.trainer-preparation,
-.trainer-quick-actions a,
-.trainer-club-grid .hud-card,
 .career-content .surface-card {
   background: var(--card);
   border-color: var(--border);
 }
-.trainer-summary strong {
-  color: var(--foreground);
-}
-.trainer-summary > a > span,
-.trainer-summary p,
-.trainer-task p,
-.trainer-preparation-note,
-.trainer-quick-actions small,
 .career-season,
 .career-sidebar-footer span:not(.career-manager-avatar) {
   color: var(--muted-foreground);
-}
-.trainer-match-card {
-  background: linear-gradient(135deg, var(--career-accent-soft), var(--card) 72%);
-  border-color: color-mix(in oklab, var(--primary) 32%, var(--border));
-  box-shadow: 0 16px 40px #00000024;
-}
-.trainer-match-top {
-  padding: 0 0 18px;
-}
-.trainer-match-footer {
-  padding: 18px 0 0;
-}
-.trainer-match-footer > div {
-  flex-wrap: wrap;
-}
-.trainer-match-footer .career-primary-button {
-  min-width: min(100%, 155px);
-}
-.trainer-heading {
-  align-items: flex-start;
-}
-.trainer-task {
-  padding-inline: 8px;
-  border-radius: 8px;
-}
-.trainer-task strong,
-.trainer-quick-actions strong {
-  color: var(--foreground);
-}
-.trainer-task:hover {
-  background: var(--career-panel);
-}
-.trainer-task-icon {
-  border: 1px solid #ffffff12;
 }
 .career-content table {
   width: 100%;
@@ -171,7 +115,7 @@
   background: var(--career-accent-soft);
 }
 .career-content table :where(th, td) {
-  padding-block: 12px;
+  padding-block: var(--space-3);
 }
 .career-content [data-slot="table-container"] {
   overscroll-behavior-inline: contain;
@@ -181,29 +125,13 @@
 .career-content
   :where(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea) {
   min-height: 44px;
-  font-size: 1rem;
+  font-size: var(--text-base);
 }
 .career-menu-sheet {
   overscroll-behavior: contain;
   scrollbar-gutter: stable;
 }
-@keyframes career-panel-in {
-  from {
-    opacity: 0;
-    transform: translateY(6px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
 @media (hover: hover) and (pointer: fine) {
-  .trainer-summary > a:hover,
-  .trainer-quick-actions a:hover {
-    transform: translateY(-2px);
-    border-color: var(--muted-foreground);
-    box-shadow: 0 8px 22px #00000026;
-  }
   .career-content table tbody tr:hover {
     background: var(--career-accent-soft);
   }
@@ -215,67 +143,23 @@
 }
 @media (max-width: 767px) {
   .career-content {
-    padding-inline: 16px;
-  }
-  .trainer-match-card,
-  .trainer-preparation {
-    padding: 20px;
-  }
-  .trainer-summary {
-    gap: 10px;
-  }
-  .trainer-summary > a {
-    min-height: 116px;
-    padding: 16px;
-  }
-  .trainer-heading {
-    gap: 14px;
-    margin-bottom: 22px;
-  }
-  .trainer-league-link {
-    align-self: flex-start;
+    padding-inline: var(--space-4);
   }
 }
 @media (max-width: 479px) {
   .career-content {
-    padding-inline: 12px;
-  }
-  .trainer-match-card,
-  .trainer-preparation {
-    padding: 16px;
-    border-radius: 16px;
-  }
-  .trainer-match-footer .career-primary-button {
-    flex-basis: 100%;
-  }
-  .trainer-match-footer .career-secondary-button {
-    flex: 1;
-  }
-  .trainer-match-teams {
-    gap: 8px;
-    grid-template-columns: minmax(0, 1fr) 38px minmax(0, 1fr);
-  }
-  .trainer-match-vs span {
-    width: 34px;
-    height: 34px;
-  }
-  .trainer-quick-actions a {
-    padding: 12px;
-    gap: 8px;
-  }
-  .trainer-quick-actions small {
-    font-size: 0.8125rem;
+    padding-inline: var(--space-3);
   }
 }
 @media (prefers-contrast: more) {
   .career-shell {
-    --border: #849bad;
-    --muted-foreground: #d4e0eb;
+    --border: var(--input);
+    --input: var(--foreground);
+    --muted-foreground: var(--foreground);
   }
 }
 html[data-contrast="high"] .career-shell {
-  --career-focus: #ffff80;
-  --career-panel: var(--muted);
+  --career-focus: var(--warning);
 }
 @media (forced-colors: active) {
   .career-shell :where(a, button, input, select, textarea) {
@@ -300,26 +184,6 @@ html[data-motion="reduced"] .career-shell * {
 
 /* Container-driven card layout keeps the shell breakpoints small while letting
  * embedded career panels adapt to their actual available width. */
-@container career-content (max-width: 52rem) {
-  .trainer-summary {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .trainer-match-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
-@container career-content (max-width: 36rem) {
-  .trainer-summary > a {
-    min-height: 7.25rem;
-    padding-inline: 0.875rem;
-  }
-
-  .trainer-summary strong {
-    flex-wrap: wrap;
-  }
-}
 
 /* The mobile navigation is fixed and therefore cannot contribute to normal
  * flow. The measured footer variable is the single source of truth for the

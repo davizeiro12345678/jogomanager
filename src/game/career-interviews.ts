@@ -1,4 +1,4 @@
-import type { Cutscene } from "@/content/cutscenes";
+import type { Cutscene, SceneWords } from "@/content/cutscenes";
 import { CLUBS } from "./data/leagues";
 import { detectUnhappy } from "./unhappy";
 import { identityLabels, isDerby, supporterClimate, worldFor } from "./career-world";
@@ -166,7 +166,11 @@ const RESPONSES: Record<PressResponse, { label: string; hint: string }> = {
 
 export function buildCareerInterview(state: CareerState, type: InterviewType): Cutscene | null {
   const context = interviewContexts(state).find((item) => item.type === type);
-  if (!context?.available) return null;
+  return context?.available ? interviewScene(state, context) : null;
+}
+
+export function interviewScene(state: CareerState, context: InterviewContext): Cutscene {
+  const { type } = context;
   const world = worldFor(state),
     labels = identityLabels(state),
     last = state.matchLog?.[0];
@@ -209,6 +213,36 @@ export function buildCareerInterview(state: CareerState, type: InterviewType): C
         memory.kind === "interview" ||
         memory.kind === "title"),
   );
+  const club = CLUBS[state.clubId]?.short ?? "";
+  /** The same text in the other languages, in src/i18n/scenes. */
+  const inOther = (id: string): SceneWords => ({
+    id: `interview.${id}`,
+    values: {
+      season: state.season,
+      round: state.round,
+      coach: state.managerName,
+      club,
+      player: player?.name ?? "",
+      opponent: lastOpponent,
+      ours: last?.gf ?? 0,
+      theirs: last?.ga ?? 0,
+      pressure: Math.round(state.pressure),
+      streak: state.streak,
+      formation: state.tactics.formation,
+    },
+  });
+  const plan =
+    state.tactics.mentality >= 3 ? "high" : state.tactics.mentality <= 1 ? "low" : "even";
+  /** Which wording of an answer was used above. */
+  const answered: Record<PressResponse, string> = {
+    provoke: difficult ? "provoke.hard" : "provoke",
+    protect: player ? "protect.player" : "protect",
+    discipline: player ? "discipline.player" : "discipline",
+    tactical: `tactical.${plan}`,
+    youth: "youth",
+    diplomatic: "diplomatic",
+  };
+  const nameless = ["signing", "unhappy", "renewal"].includes(type) && !player;
   const eventKey = `interview:${state.clubId}:${state.season}:${state.round}`;
   const order: PressResponse[] =
     world.identity.assertiveness >= 68
@@ -225,15 +259,26 @@ export function buildCareerInterview(state: CareerState, type: InterviewType): C
       {
         who: "narrator",
         text: `Temporada ${state.season}, rodada ${state.round}. ${context.reason}${remembered ? ` A imprensa ainda lembra: ${remembered.title.toLowerCase()}.` : ""}`,
+        words: inOther(`${type}.open`),
       },
-      { who: "press", text: questions[type] },
+      {
+        who: "press",
+        text: questions[type],
+        words: inOther(`${type}.ask${nameless ? ".any" : ""}`),
+      },
       {
         who: "manager",
         text: `${state.managerName} decide como responder.`,
+        words: inOther("decide"),
         choices: order.map((response) => ({
           ...RESPONSES[response],
+          words: inOther(response),
           response: [
-            { who: "manager", text: answers[response] },
+            {
+              who: "manager",
+              text: answers[response],
+              words: inOther(`${answered[response]}.said`),
+            },
             {
               who: "press",
               text:
@@ -242,6 +287,13 @@ export function buildCareerInterview(state: CareerState, type: InterviewType): C
                   : response === "protect"
                     ? "Os jogadores ouviram a defesa. Agora todos esperam a resposta da equipe."
                     : "A declaração vai repercutir no clube. Veremos como esse compromisso aparece em campo.",
+              words: inOther(
+                difficult && response === "provoke"
+                  ? "reply.provoke"
+                  : response === "protect"
+                    ? "reply.protect"
+                    : "reply",
+              ),
             },
             {
               who: "narrator",
@@ -249,6 +301,7 @@ export function buildCareerInterview(state: CareerState, type: InterviewType): C
                 response === "provoke" && difficult
                   ? "A entrevista divide opiniões e reforça a cobrança. Esta escolha passa a fazer parte da história do treinador."
                   : "O grupo, a diretoria e a torcida guardam a mensagem. A identidade do treinador começa a refletir suas decisões.",
+              words: inOther(response === "provoke" && difficult ? "end.provoke" : "end"),
             },
           ],
           effect: {

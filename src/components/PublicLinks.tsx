@@ -36,14 +36,15 @@ function relatedPublicPages(path?: string) {
 
 export function PublicLinks({ exclude }: { exclude?: string }) {
   return (
-    <nav aria-label="Leituras relacionadas" className="mt-14 border-t border-border/60 pt-8">
-      <h2 className="font-display text-sm uppercase tracking-[0.3em] text-primary">
-        Continue por aqui
-      </h2>
-      <ul className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-sm text-muted-foreground">
+    <nav aria-label="Leituras relacionadas" className="border-t border-border pt-8">
+      <h2 className="font-display text-2xl leading-tight">Continue por aqui</h2>
+      <ul className="mt-2 grid gap-x-6 sm:grid-cols-2">
         {relatedPublicPages(exclude).map((p) => (
           <li key={p.to}>
-            <Link to={p.to} className="hover:text-primary">
+            <Link
+              to={p.to}
+              className="flex min-h-11 items-center text-sm text-primary underline-offset-4 hover:underline"
+            >
               {p.label}
             </Link>
           </li>

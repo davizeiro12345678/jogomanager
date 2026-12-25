@@ -35,14 +35,14 @@ export class GraphicsBoundary extends Component<
       return (
         <div
           role="alert"
-          className="flex h-full min-h-64 flex-col items-center justify-center gap-3 bg-[#0a1420] px-6 text-center text-white"
+          className="flex h-full min-h-64 flex-col items-center justify-center gap-3 bg-background px-6 text-center text-white"
         >
           <strong className="text-lg">
             {graphicsRecoveryMessages(this.context.lang).unavailable}
           </strong>
           <button
             type="button"
-            className="min-h-11 rounded-lg bg-primary px-5 text-sm font-semibold text-primary-foreground"
+            className="min-h-11 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground"
             onClick={this.retry}
           >
             {this.context.t("common.retry")}

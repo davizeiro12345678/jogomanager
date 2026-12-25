@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { SectionCard } from "@/components/game/screen-kit";
-import { useT } from "@/i18n/provider";
+import { SectionCard } from "@/components/game/screen-parts";
+import { Alert, AlertContent } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
 import { multiplayerMatchmakingMessages } from "@/i18n/multiplayer-matchmaking-messages";
+import { useT } from "@/i18n/provider";
 import type { MatchmakingQueueStatus } from "@/lib/matchmaking.functions";
 
 interface Props {
@@ -13,7 +15,7 @@ interface Props {
 
 /** UI only: the authenticated server owns the queue, opponent and MMR. */
 export function MatchmakingPanel({ clubId, online, onMatched }: Props) {
-  const { lang } = useT();
+  const { t, lang } = useT();
   const copy = multiplayerMatchmakingMessages(lang);
   const [status, setStatus] = useState<MatchmakingQueueStatus | null>(null);
   const [mode, setMode] = useState<"casual" | "ranked">("casual");
@@ -100,70 +102,74 @@ export function MatchmakingPanel({ clubId, online, onMatched }: Props) {
   // supported matchmaking region must be configured before any queue UI shows.
   if (status === null || status.status === "disabled") return null;
 
+  const unavailable = status.status === "unavailable";
+  const progress =
+    status.status === "waiting"
+      ? copy.waiting
+      : status.status === "reserved"
+        ? copy.reserved
+        : status.status === "matched"
+          ? copy.matched
+          : "";
+
   return (
-    <SectionCard className="mt-6 rounded-2xl border border-border/60 surface-card p-5">
-      <h2 className="font-display text-sm uppercase tracking-[0.25em] text-muted-foreground">
-        {copy.title}
-      </h2>
-      <p className="mt-2 text-sm text-muted-foreground">{copy.description}</p>
-      <div className="mt-4 flex flex-wrap items-center gap-3">
-        <label className="flex items-center gap-2 text-sm">
-          <input
-            type="radio"
-            name="matchmaking-mode"
-            value="casual"
-            checked={mode === "casual"}
-            onChange={() => setMode("casual")}
-            disabled={busy || isSearching}
-          />
-          {copy.casual}
-        </label>
-        <label className="flex items-center gap-2 text-sm">
-          <input
-            type="radio"
-            name="matchmaking-mode"
-            value="ranked"
-            checked={mode === "ranked"}
-            onChange={() => setMode("ranked")}
-            disabled={busy || isSearching}
-          />
-          {copy.ranked}
-        </label>
+    <SectionCard title={copy.title}>
+      <p className="text-sm text-muted-foreground">{copy.description}</p>
+      <div className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-3">
+        <fieldset disabled={busy || isSearching} className="flex gap-6">
+          <legend className="sr-only">{copy.mode}</legend>
+          {(["casual", "ranked"] as const).map((option) => (
+            <label key={option} className="flex min-h-11 cursor-pointer items-center gap-2">
+              <input
+                type="radio"
+                name="matchmaking-mode"
+                value={option}
+                checked={mode === option}
+                onChange={() => setMode(option)}
+                className="size-4 accent-primary"
+              />
+              {copy[option]}
+            </label>
+          ))}
+        </fieldset>
         {status.status === "waiting" ? (
-          <button
+          <Button
             type="button"
+            variant="outline"
             onClick={() => void leave()}
-            disabled={!online || busy}
-            className="rounded-lg border border-border px-4 py-2 text-sm disabled:opacity-50"
+            disabled={!online}
+            loading={busy}
           >
             {copy.cancel}
-          </button>
+          </Button>
         ) : (
-          <button
+          <Button
             type="button"
+            variant="outline"
             onClick={() => void join()}
-            disabled={!online || busy || isSearching || status.status !== "not_joined"}
-            className="rounded-lg bg-primary px-4 py-2 text-sm text-primary-foreground disabled:opacity-50"
+            disabled={!online || isSearching || status.status !== "not_joined"}
+            loading={busy}
           >
-            {busy ? copy.joining : copy.join}
-          </button>
+            {copy.join}
+          </Button>
         )}
       </div>
-      <p role="status" aria-live="polite" className="mt-3 text-sm text-muted-foreground">
-        {status.status === "waiting"
-          ? copy.waiting
-          : status.status === "reserved"
-            ? copy.reserved
-            : status.status === "matched"
-              ? copy.matched
-              : status.status === "unavailable" || error
-                ? copy.unavailable
-                : ""}
+      <p
+        role="status"
+        aria-live="polite"
+        className="mt-3 text-sm text-muted-foreground empty:hidden"
+      >
+        {progress}
       </p>
-      {error && status.status !== "unavailable" ? (
-        <p role="alert" className="mt-2 text-sm text-destructive">
-          {copy.error}
-        </p>
+      {unavailable || error ? (
+        <Alert variant={unavailable ? "warning" : "destructive"} className="mt-3 items-center">
+          <AlertContent>{unavailable ? copy.unavailable : copy.error}</AlertContent>
+          {unavailable ? (
+            <Button type="button" variant="outline" lang={lang} onClick={() => void refresh()}>
+              {t("common.retry")}
+            </Button>
+          ) : null}
+        </Alert>
       ) : null}
     </SectionCard>
   );

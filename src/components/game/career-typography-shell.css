@@ -10,8 +10,8 @@
 }
 .career-header-inner {
   flex-wrap: wrap;
-  column-gap: 1rem;
-  row-gap: 0.5rem;
+  column-gap: var(--space-4);
+  row-gap: var(--space-2);
 }
 .career-brand {
   flex: 0 1 13.875rem;
@@ -34,14 +34,13 @@
   height: calc(100dvh - var(--career-header-height));
 }
 .career-nav-item {
-  font-size: 0.9375rem;
+  font-size: var(--text-sm);
 }
 .career-nav-heading {
-  font-size: 0.8125rem;
+  font-size: var(--text-xs);
   letter-spacing: 0.08em;
 }
-.career-nav-item[aria-current="page"] > svg,
-.trainer-eyebrow {
+.career-nav-item[aria-current="page"] > svg {
   color: var(--career-readable-accent);
 }
 .career-bottom-nav {
@@ -49,7 +48,7 @@
   min-height: 4.125rem;
 }
 .career-bottom-nav span {
-  font-size: 0.8125rem;
+  font-size: var(--text-xs);
   white-space: normal;
   line-height: 1.35;
 }
@@ -59,10 +58,7 @@
 .career-content :where(p) {
   text-wrap: pretty;
 }
-.trainer-heading > div > p:last-child {
-  max-inline-size: 68ch;
-}
-.career-content :is(.surface-card, .hud-card) {
+.career-content .surface-card {
   border-color: var(--career-line);
 }
 .career-content
@@ -72,7 +68,7 @@
 .career-shell :focus-visible,
 .career-menu-sheet :focus-visible,
 .career-command-dialog :focus-visible {
-  outline: 3px solid var(--career-readable-accent, #c8f5e0);
+  outline: 3px solid var(--career-readable-accent, var(--primary));
   outline-offset: 3px;
 }
 .career-command-dialog {
@@ -86,43 +82,19 @@
 .career-command-dialog [cmdk-input],
 .career-command-dialog [cmdk-item] {
   min-height: 2.75rem;
-  font-size: 1rem;
+  font-size: var(--text-base);
 }
 .career-command-dialog [cmdk-item][data-selected="true"] {
   box-shadow: inset 3px 0 var(--primary);
-}
-.league-filter-status {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 0.75rem;
-  margin-block: 0.75rem;
-  color: var(--muted-foreground);
-}
-.league-filter-status button {
-  margin-inline-start: auto;
-  padding-inline: 0.75rem;
-  border: 1px solid var(--career-line);
-  border-radius: 0.5rem;
-  color: var(--foreground);
-  font-size: 0.875rem;
-}
-.league-filter-status button:hover {
-  background: var(--secondary);
-}
-.career-table-scroll {
-  overscroll-behavior-inline: contain;
-  scrollbar-color: var(--muted-foreground) var(--card);
-  scrollbar-width: auto;
 }
 @media (max-width: 40rem) {
   /* One row on phones. The bottom bar opens the same menu, search field
    * included, and the guide lives in preferences: pages start ~56px earlier. */
   .career-header-inner {
     flex-wrap: nowrap;
-    gap: 0.25rem;
+    gap: var(--space-1);
     min-height: 3.75rem;
-    padding: 0.5rem 0.75rem;
+    padding: var(--space-2) var(--space-3);
   }
   .career-header .career-menu-trigger,
   .career-header .career-search-button,
@@ -135,13 +107,13 @@
   }
   .career-brand > div > p:first-child {
     max-width: none;
-    font-size: 1rem;
+    font-size: var(--text-base);
     line-height: 1.25;
   }
   .career-season {
     margin-top: 0;
     overflow: hidden;
-    font-size: 0.75rem;
+    font-size: var(--text-xs);
     line-height: 1.35;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -157,8 +129,8 @@
   .career-header-play {
     display: inline-flex;
     flex-shrink: 0;
-    margin-inline-start: 0.25rem;
-    padding-inline: 0.875rem;
+    margin-inline-start: var(--space-1);
+    padding-inline: var(--space-3);
     white-space: nowrap;
   }
   .career-header-play :where(a, span) {
@@ -172,30 +144,24 @@
     display: inline;
   }
   .career-content {
-    padding-inline: 0.875rem;
+    padding-inline: var(--space-3);
   }
   .career-content h1 {
-    font-size: clamp(1.5rem, 6vw, 2.125rem);
+    font-size: var(--text-2xl);
     line-height: 1.25;
     letter-spacing: 0.03em;
     overflow-wrap: break-word;
   }
   .career-bottom-nav {
     inset-inline: 0.5rem;
-    padding: 0.375rem;
+    padding: var(--space-1);
   }
   .career-bottom-nav :where(a, button) {
-    padding-block: 0.35rem;
+    padding-block: var(--space-1);
   }
   .career-menu-sheet {
     width: min(24rem, calc(100vw - 1rem));
-    padding-inline: 1rem;
-  }
-  .trainer-quick-actions {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .trainer-summary > a {
-    padding-inline: 0.875rem;
+    padding-inline: var(--space-4);
   }
   .career-current-page {
     display: none;
@@ -218,7 +184,7 @@
 @media (max-width: 24rem) {
   html:is([data-text-size="large"], [data-text-size="xlarge"]) .career-bottom-nav {
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 0.25rem;
+    gap: var(--space-1);
   }
   html:is([data-text-size="large"], [data-text-size="xlarge"]) .career-bottom-nav > :last-child {
     grid-column: span 2;
@@ -230,7 +196,7 @@
   min-width: 0;
 }
 .career-content :where(input, select, textarea) {
-  font-size: 1rem;
+  font-size: var(--text-base);
   line-height: 1.5;
   border-color: var(--input);
 }
@@ -238,11 +204,15 @@
   font-size: var(--career-body-size);
   line-height: 1.65;
 }
-.career-content :where(label, table th, .hud-card > header, .trainer-task strong) {
+.career-content .hud-chip {
+  font-size: var(--text-xs);
+  line-height: 1.5;
+}
+.career-content :where(label, table th) {
   font-size: var(--career-label-size);
   line-height: 1.5;
 }
-.career-content :where(table td, .trainer-task p, .trainer-match-footer p) {
+.career-content :where(table td) {
   font-size: var(--career-body-size);
   line-height: 1.6;
 }
@@ -255,7 +225,7 @@
 }
 .career-nav-item {
   min-height: 44px;
-  gap: 0.7rem;
+  gap: var(--space-3);
 }
 .career-nav-item span {
   overflow-wrap: anywhere;
@@ -277,22 +247,22 @@
 .career-mobile-search {
   width: 100%;
   min-height: 44px;
-  padding: 0.7rem;
-  margin-block: 1rem;
+  padding: var(--space-3);
+  margin-block: var(--space-4);
   border: 1px solid var(--input);
-  border-radius: 0.65rem;
-  font-size: 1rem;
+  border-radius: var(--radius-lg);
+  font-size: var(--text-base);
   background: var(--background);
   color: var(--foreground);
 }
 .career-menu-empty {
-  padding: 1rem;
+  padding: var(--space-4);
   color: var(--muted-foreground);
-  font-size: 1rem;
+  font-size: var(--text-base);
 }
 html[data-contrast="high"] .career-shell {
-  --background: #080f17;
-  --card: #101c28;
+  --background: #000000;
+  --card: #000000;
   --foreground: #fff;
   --card-foreground: #fff;
   --muted-foreground: var(--foreground);
@@ -304,7 +274,7 @@ html[data-contrast="high"] .career-content :where(.text-muted-foreground, p, lab
   color: var(--foreground);
 }
 html[data-reading-space="true"] .career-nav-item {
-  padding-block: 0.9rem;
+  padding-block: var(--space-4);
 }
 html[data-reading-space="true"] .career-content :where(p, dd, td) {
   line-height: 1.85;

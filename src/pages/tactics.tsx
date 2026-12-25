@@ -1,361 +1,255 @@
+import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 
+import { ChoiceGroup } from "@/components/game/ChoiceGroup";
 import { GameShell } from "@/components/game/GameShell";
-
-import { NoCareer, ScreenHeader } from "@/components/game/screen-kit";
-
-import { HudCard, HudChip, HudStat, SparkBars, Sparkline } from "@/components/ui/hud";
-
-import { FORMATIONS, MENTALITIES, PRESSING, TEMPOS, WIDTHS } from "@/game/formations";
-
+import { LedgerEntry } from "@/components/game/LedgerEntry";
+import { NoCareer } from "@/components/game/screen-kit";
+import { LineupPitch, type Shirt } from "@/components/game/squad/LineupPitch";
 import { pickLineup } from "@/game/career-lineup";
-
-import { useCareer } from "@/hooks/useCareer";
-import { tacticsSyncMessage } from "./tactics-sync";
-
-import type { FormationKey, Player, Tactics } from "@/game/types";
-
+import { FORMATIONS } from "@/game/formations";
 import { playerForDisplay } from "@/game/player-development";
+import type { FormationKey, Player, Position, Tactics } from "@/game/types";
+import { useCareer } from "@/hooks/useCareer";
+import { deskMessages } from "@/i18n/desk-messages";
+import { featureMessageLanguage, fillMessage } from "@/i18n/feature-messages";
+import { useT } from "@/i18n/provider";
+import { squadMessages } from "@/i18n/squad-messages";
+import { placeName, tacticsMessages } from "@/i18n/tactics-messages";
 import { useMarkOnboardingVisit } from "@/lib/onboarding-progress";
+import { tacticsSyncMessage } from "./tactics-sync";
+import "@/components/game/career-file.css";
+import "@/components/game/squad/squad-page.css";
+
+type Plan = Omit<Tactics, "formation">;
 
 const FORMATION_KEYS: FormationKey[] = ["4-3-3", "4-4-2", "3-5-2", "4-2-3-1"];
 
-const PRESETS: { name: string; desc: string; tactics: Omit<Tactics, "formation"> }[] = [
-  {
-    name: "Posse de bola",
-    desc: "Ritmo baixo, campo largo, pressão média.",
-    tactics: { mentality: 2, pressing: 1, width: 2, tempo: 0 },
-  },
-  {
-    name: "Contra-ataque",
-    desc: "Bloco baixo e saída rápida.",
-    tactics: { mentality: 1, pressing: 0, width: 1, tempo: 2 },
-  },
-  {
-    name: "Pressão alta",
-    desc: "Sufoca a saída de bola adversária.",
-    tactics: { mentality: 3, pressing: 2, width: 1, tempo: 2 },
-  },
-  {
-    name: "Tudo ou nada",
-    desc: "Para quando só a vitória serve.",
-    tactics: { mentality: 4, pressing: 2, width: 2, tempo: 2 },
-  },
-];
+const PRESETS = {
+  possession: { mentality: 2, pressing: 1, width: 2, tempo: 0 },
+  counter: { mentality: 1, pressing: 0, width: 1, tempo: 2 },
+  press: { mentality: 3, pressing: 2, width: 1, tempo: 2 },
+  allIn: { mentality: 4, pressing: 2, width: 2, tempo: 2 },
+} as const satisfies Record<string, Plan>;
+type Preset = keyof typeof PRESETS;
+const PRESET_KEYS = Object.keys(PRESETS) as Preset[];
+const PLAN_KEYS = ["mentality", "pressing", "width", "tempo"] as const;
+
+const NEAR: Record<Position, Position[]> = {
+  GK: [],
+  DF: ["MF"],
+  MF: ["DF", "FW"],
+  FW: ["MF"],
+};
 
 /** Quão bem o jogador serve à posição do slot. */
-function fit(player: Player, slotPos: string) {
-  if (player.pos === slotPos) return "ok" as const;
-  const near: Record<string, string[]> = {
-    GK: [],
-    DF: ["MF"],
-    MF: ["DF", "FW"],
-    FW: ["MF"],
-  };
-  return near[slotPos]?.includes(player.pos) ? ("meio" as const) : ("ruim" as const);
+function fit(player: Player, place: Position): Shirt["state"] {
+  if (player.pos === place) return "ok";
+  return NEAR[place].includes(player.pos) ? "warn" : "bad";
 }
 
+/** Who stands where, and how the team plays. Every change is kept at once. */
 export function TacticsPage() {
-  const { career, update, saving, sync, isLoading } = useCareer();
+  const { career: ready, settling, update, saving, sync, isLoading } = useCareer();
+  // Each change saves the career; the page stays in place while it lands.
+  const career = ready ?? settling;
+  const locked = !ready || saving;
+  const { lang } = useT();
+  const words = tacticsMessages(lang);
+  const desk = deskMessages(lang);
+  const locale = featureMessageLanguage(lang);
   const [picked, setPicked] = useState<number | null>(null);
+  const [swap, setSwap] = useState<{ from: number; to: number; ids: string[] } | null>(null);
   useMarkOnboardingVisit(career?.clubId, "tactics");
 
   if (!career) return <NoCareer loading={isLoading} />;
 
-  const t = career.tactics;
-  const slots = FORMATIONS[t.formation];
-  const lineup = career.lineup.map((id) =>
-    career.players[id] ? playerForDisplay(career.players[id]!, career) : undefined,
-  );
+  const plan = career.tactics;
+  const slots = FORMATIONS[plan.formation];
+  const lineup = career.lineup.map((id) => {
+    const player = career.players[id];
+    return player && playerForDisplay(player, career);
+  });
+  const change = (tactics: Partial<Tactics>) =>
+    update({ ...career, tactics: { ...plan, ...tactics } });
 
   function setFormation(formation: FormationKey) {
     if (!career) return;
-    const { lineup: l, bench } = pickLineup(
+    const { lineup: starters, bench } = pickLineup(
       Object.values(career.players).filter((p) => p.clubId === career.clubId),
       formation,
       career,
     );
-    update({ ...career, tactics: { ...career.tactics, formation }, lineup: l, bench });
-  }
-
-  function setSlider(key: "mentality" | "pressing" | "width" | "tempo", value: number) {
-    if (!career) return;
-    update({ ...career, tactics: { ...career.tactics, [key]: value } });
-  }
-
-  function applyPreset(p: (typeof PRESETS)[number]) {
-    if (!career) return;
-    update({ ...career, tactics: { ...career.tactics, ...p.tactics } });
+    setPicked(null);
+    update({ ...career, tactics: { ...plan, formation }, lineup: starters, bench });
   }
 
   /** Troca dois jogadores de posição dentro do onze inicial. */
-  function swapSlots(a: number, b: number) {
-    if (!career || a === b) return;
+  function swapPlaces(from: number, to: number) {
+    setPicked(null);
+    if (!career || locked || from === to) return;
     const next = [...career.lineup];
-    const tmp = next[a]!;
-    next[a] = next[b]!;
-    next[b] = tmp;
-    update({ ...career, lineup: next });
+    [next[from], next[to]] = [next[to]!, next[from]!];
+    if (update({ ...career, lineup: next })) setSwap({ from, to, ids: [next[to], next[from]] });
   }
 
-  function onSlotActivate(i: number) {
-    if (picked === null) setPicked(i);
-    else {
-      swapSlots(picked, i);
-      setPicked(null);
-    }
-  }
-
-  const activePreset = PRESETS.find(
-    (p) =>
-      p.tactics.mentality === t.mentality &&
-      p.tactics.pressing === t.pressing &&
-      p.tactics.width === t.width &&
-      p.tactics.tempo === t.tempo,
+  const preset = PRESET_KEYS.find((key) => PLAN_KEYS.every((k) => PRESETS[key][k] === plan[k]));
+  const fits = lineup.map((player, i) =>
+    player && slots[i] ? fit(player, slots[i].pos) : undefined,
   );
-
-  const outOfPosition = lineup.filter((p, i) => {
-    const slot = slots[i];
-    return p && slot ? fit(p, slot.pos) === "ruim" : false;
-  }).length;
-  const adapted = lineup.filter((p, i) => {
-    const slot = slots[i];
-    return p && slot ? fit(p, slot.pos) === "meio" : false;
-  }).length;
-
-  // força média por setor e OVR de cada titular, para os gráficos
-  const sectors = ["GOL", "DEF", "MEI", "ATA"] as const;
-  const sectorOf = (pos: string) => (pos === "GK" ? 0 : pos === "DF" ? 1 : pos === "MF" ? 2 : 3);
-  const sectorOvr = sectors.map((_, s) => {
-    const inSector = lineup.filter((p, i) => p && slots[i] && sectorOf(slots[i]!.pos) === s);
-    return inSector.length
-      ? Math.round(inSector.reduce((sum, p) => sum + (p?.ovr ?? 0), 0) / inSector.length)
-      : 0;
-  });
-  const lineupOvr = lineup.map((p) => p?.ovr ?? 0);
+  const count = (state: Shirt["state"]) => fits.filter((value) => value === state).length;
+  const choosing = picked === null ? undefined : lineup[picked];
+  // Said only while it is true: a save that fails puts both back.
+  const swapped =
+    swap && career.lineup[swap.to] === swap.ids[0] && career.lineup[swap.from] === swap.ids[1]
+      ? fillMessage(words.swapped, {
+          a: career.players[swap.ids[0] ?? ""]?.name ?? "",
+          b: career.players[swap.ids[1] ?? ""]?.name ?? "",
+        })
+      : "";
+  const levels = { mentality: desk.mentalities, pressing: desk.pressings, width: desk.widths };
+  const tuning = [
+    ["mentality", desk.mentality, levels.mentality],
+    ["pressing", desk.marking, levels.pressing],
+    ["width", desk.width, levels.width],
+    ["tempo", words.tempo, [words.tempo0, words.tempo1, words.tempo2]],
+  ] as const;
 
   return (
     <GameShell career={career}>
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <p className="sr-only">
-            Para trocar jogadores usando o teclado: selecione um jogador com Espaço ou Enter, depois
-            selecione outro para realizar a troca.
+      <div className="file-page" lang={locale} dir="ltr">
+        <header className="file-head">
+          <h1>{words.title}</h1>
+          <p>
+            {plan.formation} · {preset ? words[preset] : words.custom} ·{" "}
+            {desk.mentalities[plan.mentality]}
           </p>
-          <ScreenHeader title="Plano de jogo" />
-          <p className="hud-num mt-1 text-xs uppercase tracking-wider text-muted-foreground">
-            Arraste um jogador sobre outro para trocar — no celular, toque nos dois.
-          </p>
-          <p
-            role="status"
-            aria-live="polite"
-            aria-atomic="true"
-            className="mt-2 text-xs text-muted-foreground"
-          >
-            {tacticsSyncMessage(sync, saving)}
-          </p>
-        </div>
-        <div className="screen-stats">
-          <HudStat label="Formação" value={t.formation} />
-          <HudStat label="Estilo" value={activePreset?.name ?? "Personalizado"} />
-          <HudStat
-            label="Encaixe"
-            value={`${11 - outOfPosition - adapted}/11`}
-            hint={`${adapted} adaptados · ${outOfPosition} fora de posição`}
-            tone={outOfPosition > 1 ? "bad" : outOfPosition || adapted > 2 ? "warn" : "good"}
-          />
-        </div>
-      </div>
+          <p role="status">{tacticsSyncMessage(sync, saving, words)}</p>
+        </header>
 
-      <div className="mt-5 grid items-start gap-4 hud-stagger lg:grid-cols-[1.05fr_1fr]">
-        <HudCard
-          title={`Campo · ${t.formation}`}
-          badge={<HudChip>{MENTALITIES[t.mentality]}</HudChip>}
-        >
-          <div className="relative aspect-[3/4] w-full overflow-hidden rounded-xl border border-border/60 bg-[linear-gradient(180deg,#14472c,#0d3521)]">
-            <div className="absolute inset-x-5 inset-y-4 rounded-md border border-white/20" />
-            <div className="absolute left-1/2 top-1/2 h-24 w-24 -translate-x-1/2 -translate-y-1/2 rounded-full border border-white/20" />
-            <div className="absolute inset-x-0 top-1/2 h-px bg-white/20" />
-            {lineup.map((p, i) => {
-              const slot = slots[i];
-              if (!p || !slot) return null;
-              const f = fit(p, slot.pos);
-              return (
-                <button
-                  key={p.id}
-                  type="button"
-                  draggable
-                  onDragStart={(e) => e.dataTransfer.setData("text/plain", String(i))}
-                  onDragOver={(e) => e.preventDefault()}
-                  onDrop={(e) => {
-                    e.preventDefault();
-                    const from = Number(e.dataTransfer.getData("text/plain"));
-                    if (!Number.isNaN(from)) swapSlots(from, i);
-                    setPicked(null);
-                  }}
-                  onClick={() => onSlotActivate(i)}
-                  aria-label={`${p.name}, ${slot.label}. ${picked === i ? "Selecionado para troca." : "Pressione para selecionar para troca."} `}
-                  aria-pressed={picked === i}
-                  className="absolute flex -translate-x-1/2 -translate-y-1/2 cursor-grab flex-col items-center rounded-md focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary focus-visible:ring-offset-4 focus-visible:ring-offset-background active:cursor-grabbing"
-                  style={{ left: `${50 + slot.z * 40}%`, top: `${50 - slot.x * 42}%` }}
-                >
-                  <span
-                    className={`flex h-10 w-10 items-center justify-center rounded-full font-display text-sm shadow-lg ring-2 transition ${
-                      picked === i ? "scale-110 ring-white" : "ring-transparent"
-                    } ${
-                      f === "ok"
-                        ? "bg-primary text-primary-foreground"
-                        : f === "meio"
-                          ? "bg-amber-400 text-black"
-                          : "bg-destructive text-white"
-                    }`}
-                  >
-                    {p.number}
-                  </span>
-                  <span className="mt-1 max-w-24 truncate rounded bg-black/65 px-1 text-[11px] text-white">
-                    {p.name.split(" ").slice(-1)[0]}
-                  </span>
-                  <span className="text-[11px] uppercase tracking-widest text-white/60">
-                    {slot.label}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-          <p className="mt-3 rounded-lg border-l-2 border-tone bg-foreground/[0.04] p-2 text-[11px] text-muted-foreground">
-            Verde: jogador na posição natural · amarelo: posição adaptada · vermelho: fora de
-            posição (rende menos).
-          </p>
-        </HudCard>
-
-        <div className="space-y-4">
-          <HudCard title="Força por setor" badge={<HudChip>OVR médio</HudChip>}>
-            <SparkBars data={sectorOvr} height={72} />
-            <div className="mt-2 flex justify-between text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-              {sectors.map((s, i) => {
-                const v = sectorOvr[i] ?? 0;
-                return (
-                  <span key={s}>
-                    {s} {v > 0 ? v : "—"}
-                  </span>
-                );
-              })}
-            </div>
-            <div className="mt-4 border-t border-border/40 pt-3">
-              <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                OVR do onze, do goleiro ao ataque
+        <section className="squad-lineup" aria-labelledby="field-title">
+          <div className="squad-lineup-pitch">
+            <div className="squad-lineup-head">
+              <h2 id="field-title">{words.field}</h2>
+              <p role="status">
+                {choosing
+                  ? fillMessage(words.second, { name: choosing.name })
+                  : swapped || words.fieldHint}
               </p>
-              <Sparkline data={lineupOvr} width={260} height={40} className="w-full text-primary" />
             </div>
-          </HudCard>
+            <LineupPitch
+              formation={plan.formation}
+              label={fillMessage(squadMessages(lang).pitch, { formation: plan.formation })}
+              starters={lineup}
+              pressed={picked}
+              locked={locked}
+              onPress={(index) => {
+                if (picked === null) setPicked(index);
+                else swapPlaces(picked, index);
+              }}
+              onDrop={swapPlaces}
+              shirt={(_player, index) => {
+                const state = fits[index] ?? "ok";
+                const place = placeName(slots[index]?.label ?? "", locale);
+                return {
+                  state,
+                  mark: place,
+                  note:
+                    state === "ok"
+                      ? place
+                      : `${place}, ${state === "warn" ? words.isAdapted : words.isWrong}`,
+                };
+              }}
+            />
+            <p className="mt-3 flex flex-wrap gap-1">
+              <span className="file-tag">{fillMessage(words.natural, { n: count("ok") })}</span>
+              <span className="file-tag tone-warn">
+                {fillMessage(words.adapted, { n: count("warn") })}
+              </span>
+              <span className="file-tag tone-bad">
+                {fillMessage(words.wrong, { n: count("bad") })}
+              </span>
+            </p>
+            <Link to="/squad" className="file-card-link">
+              {words.toSquad}
+            </Link>
+          </div>
+          <div className="squad-options">
+            <ChoiceGroup
+              compact
+              label={words.formation}
+              options={FORMATION_KEYS.map((key) => ({ value: key, title: key }))}
+              value={plan.formation}
+              onChange={setFormation}
+              locked={locked}
+            />
+            <ChoiceGroup
+              label={words.style}
+              options={PRESET_KEYS.map((key) => ({
+                value: key,
+                title: words[key],
+                hint: words[`${key}Hint`],
+              }))}
+              value={preset}
+              onChange={(key) => change(PRESETS[key])}
+              locked={locked}
+            />
+          </div>
+        </section>
 
-          <HudCard title="Formação" badge={<HudChip>{t.formation}</HudChip>}>
-            <div className="grid grid-cols-2 gap-2">
-              {FORMATION_KEYS.map((f) => (
-                <button
-                  key={f}
-                  type="button"
-                  onClick={() => setFormation(f)}
-                  aria-pressed={f === t.formation}
-                  className={`min-h-[44px] rounded-lg border px-4 py-3 font-display text-lg transition ${
-                    f === t.formation
-                      ? "border-primary bg-primary/15"
-                      : "border-border hover:bg-secondary"
-                  }`}
-                >
-                  {f}
-                </button>
-              ))}
-            </div>
-          </HudCard>
+        <section aria-labelledby="tuning-title">
+          <div className="file-heading">
+            <h2 id="tuning-title">{words.tuning}</h2>
+          </div>
+          <div className="file-stack file-pair">
+            {tuning.map(([key, label, names]) => (
+              <ChoiceGroup
+                key={key}
+                compact
+                label={label}
+                options={names.map((title, value) => ({ value, title }))}
+                value={plan[key]}
+                onChange={(value) => change({ [key]: value })}
+                locked={locked}
+              />
+            ))}
+          </div>
+        </section>
 
-          <HudCard
-            title="Estilos prontos"
-            badge={activePreset ? <HudChip>{activePreset.name}</HudChip> : null}
-          >
-            <div className="grid gap-2 sm:grid-cols-2">
-              {PRESETS.map((p) => (
-                <button
-                  key={p.name}
-                  type="button"
-                  onClick={() => applyPreset(p)}
-                  aria-pressed={activePreset?.name === p.name}
-                  className={`min-h-[44px] rounded-xl border p-3 text-left transition ${
-                    activePreset?.name === p.name
-                      ? "border-primary bg-primary/15"
-                      : "border-border hover:bg-secondary"
-                  }`}
-                >
-                  <p className="font-display text-sm uppercase tracking-wide">{p.name}</p>
-                  <p className="mt-0.5 text-xs text-muted-foreground">{p.desc}</p>
-                </button>
-              ))}
-            </div>
-          </HudCard>
-
-          <HudCard title="Ajuste fino" bodyClassName="space-y-4">
-            <Option
-              label="Mentalidade"
-              options={MENTALITIES}
-              value={t.mentality}
-              onChange={(v) => setSlider("mentality", v)}
-            />
-            <Option
-              label="Pressão"
-              options={PRESSING}
-              value={t.pressing}
-              onChange={(v) => setSlider("pressing", v)}
-            />
-            <Option
-              label="Largura"
-              options={WIDTHS}
-              value={t.width}
-              onChange={(v) => setSlider("width", v)}
-            />
-            <Option
-              label="Ritmo"
-              options={TEMPOS}
-              value={t.tempo}
-              onChange={(v) => setSlider("tempo", v)}
-            />
-          </HudCard>
+        <div className="file-heading">
+          <h2 id="strength-title">{words.strength}</h2>
+        </div>
+        <div className="file-ledger" role="group" aria-labelledby="strength-title">
+          {(
+            [
+              ["GK", words.gk],
+              ["DF", words.df],
+              ["MF", words.mf],
+              ["FW", words.fw],
+            ] as const
+          ).map(([pos, label]) => {
+            const line = lineup.filter(
+              (player, i): player is Player => !!player && slots[i]?.pos === pos,
+            );
+            const best = line.reduce<Player | undefined>(
+              (top, player) => (top && top.ovr >= player.ovr ? top : player),
+              undefined,
+            );
+            return (
+              <LedgerEntry
+                key={pos}
+                label={label}
+                value={
+                  line.length ? Math.round(line.reduce((n, p) => n + p.ovr, 0) / line.length) : "—"
+                }
+                hint={
+                  best ? fillMessage(words.best, { name: best.name, n: Math.round(best.ovr) }) : ""
+                }
+              />
+            );
+          })}
         </div>
       </div>
     </GameShell>
-  );
-}
-
-function Option({
-  label,
-  options,
-  value,
-  onChange,
-}: {
-  label: string;
-  options: string[];
-  value: number;
-  onChange: (v: number) => void;
-}) {
-  return (
-    <div>
-      <p className="font-display text-xs uppercase tracking-[0.25em] text-muted-foreground">
-        {label}
-      </p>
-      <div className="mt-2 flex flex-wrap gap-2">
-        {options.map((o, i) => (
-          <button
-            key={o}
-            type="button"
-            onClick={() => onChange(i)}
-            aria-pressed={i === value}
-            className={`min-h-[40px] rounded-lg border px-3 py-1.5 text-sm transition ${
-              i === value ? "border-primary bg-primary/15" : "border-border hover:bg-secondary"
-            }`}
-          >
-            {o}
-          </button>
-        ))}
-      </div>
-    </div>
   );
 }

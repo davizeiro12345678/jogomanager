@@ -33,7 +33,11 @@ A football career archive, not a generic analytics dashboard. A save is a story 
 
 ## Owners and implementation
 
-- The global CSS tokens are defined in `src/styles.css`; `@theme inline` is their Tailwind adapter. Do not duplicate a runtime design-token map here.
+- The global CSS tokens are defined in `src/design-system.css`; `@theme` is their Tailwind adapter. Do not duplicate a runtime design-token map here.
+- One scale for every screen: nine text sizes (12 px is the smallest), five radii, eight steps of space and named colours. `scripts/design-scale.mjs` keeps finished screens on it and stops the others from adding new values. To finish a screen, bring its files to zero, list them in a file of `scripts/design-scale-finished/` and lower `CEILING`.
+- One set of times for motion, also in `src/design-system.css`: `--motion-press`, `--motion-enter`, `--motion-exit`, `--motion-moment` and `--motion-ease`. Animate position, scale and opacity only. `scripts/motion-scale.mjs` keeps finished files on them, with its own `scripts/motion-scale-finished/` and `CEILING`.
+- Shared movement: `useListMotion` for lists that gain, lose or reorder rows, `ChangingNumber` for a figure that changes on screen, and `SpecialMoment` for the few events worth stopping for (goal, title, promotion). Do not write another one.
+- Shared components carry every state (normal, focus, pressed, loading, empty, error, disabled): `src/components/ui/{button,field,input,native-select,alert,tabs,dialog,dialog-body,progress,content-state}` and the cards, tables and tabs of `src/components/game/screen-parts.tsx`. See them with `npx vite --config scripts/graphics-vite.config.ts` at `/ui-kit.html`.
 - `src/components/game/athlete.css` owns the player-career cards, creation steps, goals and priority surfaces. `src/components/game/career-create.css` owns the manager creation flow.
 - `src/routes/carreiras.tsx` owns the combined archive; `src/routes/jogador.novo.tsx` owns athlete creation; `src/routes/jogador.painel.tsx` owns the active athlete dashboard.
 

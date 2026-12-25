@@ -1,247 +1,233 @@
-import { Link } from "@tanstack/react-router";
+import { ArrowRight, ExternalLink } from "lucide-react";
 import { useState } from "react";
-import "./competition-interface.css";
-import { ArrowRight, BookOpen, Trophy } from "lucide-react";
-import { CLUBS, LEAGUES, getLeague } from "@/game/data/leagues";
+
+import { SectionCard } from "@/components/game/screen-parts";
+import { Field } from "@/components/ui/field";
+import { NativeSelect } from "@/components/ui/native-select";
 import {
   calendarYear,
   CONTINENTAL_NAMES,
   countryRegulation,
   promotionRule,
-  REGULATION_EDITION,
   REGULATION_SOURCES,
+  SECONDARY_NAMES,
 } from "@/game/competition-regulations";
+import { CLUBS, getLeague, LEAGUES } from "@/game/data/leagues";
 import { pyramidTiers, REGIONAL_LINKS } from "@/game/pyramid";
-import type { CareerState } from "@/game/types";
+import type { CareerState, League } from "@/game/types";
+import { competitionMessages } from "@/i18n/competition-messages";
+import { featureMessageLanguage, fillMessage } from "@/i18n/feature-messages";
+import { placeReason } from "@/i18n/league-table-messages";
+import type { Lang } from "@/i18n/locale-identifiers";
+import { useT } from "@/i18n/provider";
+import { leagueCountry } from "@/lib/league-options";
+import "@/components/game/career-file.css";
+import "@/components/game/competition-interface.css";
 
-export function CompetitionRules({ career }: { career: CareerState }) {
-  const [selectedLeague, setSelectedLeague] = useState<string | null>(null);
-  const league = getLeague(selectedLeague ?? career.leagueId),
-    rules = countryRegulation(league.country, calendarYear(career));
-  const ownLeague = league.id === career.leagueId;
-  const countries = [...new Set(LEAGUES.map((l) => l.country))].sort((a, b) =>
-    a.localeCompare(b, "pt-BR"),
+/**
+ * The top division of each country, which is the first one listed. Built when
+ * the screen draws: custom and catalogue leagues join LEAGUES after this module
+ * has loaded. The key is the name on the screen, because the catalogue calls
+ * "England" the country the game calls "Inglaterra".
+ */
+function topDivisions(open: League, lang: Lang): Map<string, League> {
+  const top = new Map<string, League>();
+  for (const l of [...LEAGUES, open]) {
+    const country = leagueCountry(l, lang);
+    if (!top.has(country)) top.set(country, l);
+  }
+  return top;
+}
+
+function Source({ href, children }: { href: string; children: string }) {
+  return (
+    <a href={href} target="_blank" rel="noreferrer" className="file-card-link">
+      {children} <ExternalLink size={16} aria-hidden="true" />
+    </a>
   );
-  const divisions = LEAGUES.filter((l) => l.country === league.country);
-  const tiers = pyramidTiers(league.id),
-    index = tiers?.findIndex((tier) => tier.includes(league.id)) ?? -1;
+}
+
+/** The rulebook, to consult: places, promotion and where the rules come from. */
+export function CompetitionRules({ career }: { career: CareerState }) {
+  const { lang } = useT();
+  const words = competitionMessages(lang);
+  const locale = featureMessageLanguage(lang);
+  const [selected, setSelected] = useState(career.leagueId);
+  const league = getLeague(selected);
+  const year = calendarYear(career);
+  const rules = countryRegulation(league.country, year);
+  const country = leagueCountry(league, lang);
+  const countries = topDivisions(league, lang);
+  const own = league.id === career.leagueId;
+  const tiers = pyramidTiers(league.id);
+  const tier = tiers?.findIndex((ids) => ids.includes(league.id)) ?? -1;
   const regional = REGIONAL_LINKS[league.id];
-  const upward = index > 0 ? promotionRule(tiers![index - 1]![0]!, calendarYear(career)) : null;
-  const downward =
-    tiers && index >= 0 && index < tiers.length - 1
-      ? promotionRule(tiers[index]![0]!, calendarYear(career))
-      : null;
-  const personal =
-    (ownLeague ? career.qualifications : [])?.filter(
-      (e) => e.clubId === career.clubId && e.season === career.season,
-    ) ?? [];
-  const source = regional?.source ?? upward?.source ?? downward?.source ?? rules.source;
-  const record = career.competitionHistory?.at(-1);
-  const playoffs =
-    (ownLeague ? record?.playoffs : [])?.filter(
-      (p) => p.home === career.clubId || p.away === career.clubId,
-    ) ?? [];
+  const up = tier > 0 ? promotionRule(tiers![tier - 1]![0]!, year) : null;
+  const down =
+    tiers && tier >= 0 && tier < tiers.length - 1 ? promotionRule(tiers[tier]![0]!, year) : null;
+  const earned = (own ? (career.qualifications ?? []) : []).filter(
+    (e) => e.clubId === career.clubId && e.season === career.season,
+  );
+  const ties = (own ? (career.competitionHistory?.at(-1)?.playoffs ?? []) : []).filter(
+    (p) => p.home === career.clubId || p.away === career.clubId,
+  );
+  const source = regional?.source ?? up?.source ?? down?.source ?? rules.source;
+  const { confederation } = rules;
+  const continent = confederation && CONTINENTAL_NAMES[confederation];
+  const places = confederation
+    ? (
+        [
+          [continent, rules.primary],
+          [SECONDARY_NAMES[confederation], rules.secondary],
+        ] as const
+      ).flatMap(([name, n]) => (name && n ? [fillMessage(words.places, { name, n })] : []))
+    : [];
+  // Without direct places, only CONCACAF has another way in: the regional cups.
+  const toContinent = !confederation
+    ? [words.noContinent]
+    : places.length || confederation === "CONCACAF"
+      ? [...places, words[confederation], words.quotas]
+      : [words.suspended];
   const path =
     league.country === "Brasil"
-      ? ["Estadual", "Série D", "Série C", "Série B", "Série A", "Libertadores", "Mundial"]
+      ? [words.state, "Série D", "Série C", "Série B", "Série A", "Libertadores", words.world]
       : [
-          ...(tiers?.map((t) => getLeague(t[0]!).name).reverse() ?? [league.name]),
-          rules.confederation ? CONTINENTAL_NAMES[rules.confederation] : "Continental",
-          "Mundial",
+          ...(tiers?.map((ids) => getLeague(ids[0]!).name).reverse() ?? [league.name]),
+          ...(continent ? [continent] : []),
+          words.world,
         ];
+  const ladder = regional
+    ? [league.id === "x5686" ? words.paulista : words.regional]
+    : tiers
+      ? [
+          up ? fillMessage(words.up, { direct: up.direct }) : words.top,
+          up?.playoff
+            ? fillMessage(words.upPlay, { playoff: up.playoff, candidates: up.candidates })
+            : null,
+          up?.againstUpper && words.upVersus,
+          down
+            ? league.id === "bra3" && year < 2028
+              ? words.serieC
+              : fillMessage(words.down, {
+                  n: down.direct + (down.againstUpper ? 0 : down.playoff),
+                })
+            : words.bottom,
+          down?.againstUpper && words.downVersus,
+          own && career.pyramidSlots && words.custom,
+        ]
+      : [
+          ["Estados Unidos", "Canadá", "Austrália", "México"].includes(league.country)
+            ? words.closed
+            : words.alone,
+        ];
+
   return (
-    <section className="competition-rules surface-card" aria-labelledby="competition-rules-heading">
-      <div className="competition-rules-heading">
-        <div>
-          <span className="career-eyebrow">Caminhos da carreira · edição {REGULATION_EDITION}</span>
-          <h2 id="competition-rules-heading">
-            <BookOpen aria-hidden size={19} /> Regulamento e classificação
-          </h2>
-        </div>
-        <Link to="/cup" className="career-secondary-action">
-          <Trophy aria-hidden size={16} /> Ver copas
-        </Link>
-      </div>
-      <div className="competition-rule-selectors">
-        <label>
-          País
-          <select
-            value={league.country}
-            onChange={(event) =>
-              setSelectedLeague(LEAGUES.find((l) => l.country === event.target.value)!.id)
-            }
+    <SectionCard title={words.rules}>
+      <div className="file-stack file-pair">
+        <Field label={words.country}>
+          <NativeSelect
+            value={country}
+            onChange={(event) => setSelected(countries.get(event.target.value)?.id ?? league.id)}
           >
-            {countries.map((country) => (
-              <option value={country} key={country}>
-                {country}
+            {[...countries.keys()]
+              .sort((a, b) => a.localeCompare(b, locale))
+              .map((name) => (
+                <option value={name} key={name}>
+                  {name}
+                </option>
+              ))}
+          </NativeSelect>
+        </Field>
+        <Field label={words.league}>
+          <NativeSelect value={league.id} onChange={(event) => setSelected(event.target.value)}>
+            {LEAGUES.filter((l) => leagueCountry(l, lang) === country).map((l) => (
+              <option value={l.id} key={l.id}>
+                {l.name}
               </option>
             ))}
-          </select>
-        </label>
-        <label>
-          Campeonato
-          <select value={league.id} onChange={(event) => setSelectedLeague(event.target.value)}>
-            {divisions.map((division) => (
-              <option value={division.id} key={division.id}>
-                {division.name}
-              </option>
-            ))}
-          </select>
-        </label>
+          </NativeSelect>
+        </Field>
       </div>
-      <p className="text-xs text-muted-foreground">
-        {league.clubs.length} clubes no catálogo
-        {league.membershipSeason ? ` · Base ${league.membershipSeason}` : " · Base anterior"}
-        {league.membershipSource && (
-          <>
-            {" "}
-            ·{" "}
-            <a
-              href={league.membershipSource}
-              target="_blank"
-              rel="noreferrer"
-              className="underline"
-            >
-              Composição dos participantes ↗
-            </a>
-          </>
-        )}
+      <p className="file-note mt-3">
+        {fillMessage(words.catalog, {
+          n: league.clubs.length,
+          year: league.membershipSeason ?? words.oldBase,
+        })}
       </p>
-      <ol className="competition-path" aria-label="Caminho entre competições">
+      <ol className="competition-path" aria-label={words.path}>
         {path.map((name, i) => (
-          <li key={`${name}-${i}`}>
-            <span>{name}</span>
-            {i < path.length - 1 && <ArrowRight aria-hidden size={14} />}
+          <li key={i}>
+            {i ? <ArrowRight size={16} aria-hidden="true" /> : null}
+            {name}
           </li>
         ))}
       </ol>
-      <details className="competition-rule-details">
-        <summary>Como funcionam as vagas, acessos e campeonatos deste país</summary>
-        <div className="competition-rule-grid">
-          <div>
-            <h3>{regional ? "Entrada no nacional" : "Acesso e permanência"}</h3>
-            {regional ? (
-              <p>
-                {league.id === "x5686"
-                  ? "Os oito primeiros disputam o mata-mata em ida e volta. O campeão ganha uma vaga na Série D seguinte; campeão e vice entram na Copa do Brasil. A vaga na D passa ao próximo elegível quando o vencedor já estiver na A, B ou C."
-                  : "Os melhores disputam o título estadual. O campeão elegível entra na Série D seguinte; finalistas classificam para a Copa do Brasil. Cotas e fases adaptadas para os estaduais disponíveis."}{" "}
-                Divisões estaduais inferiores não disponíveis no catálogo ainda não têm rebaixamento
-                simulado.
-              </p>
-            ) : tiers ? (
-              <p>
-                {upward
-                  ? `${upward.direct} acesso(s) direto(s) e ${upward.playoff} vaga(s) por disputa entre ${upward.candidates} candidato(s)${upward.againstUpper ? ", com confronto contra a divisão superior" : ""}. `
-                  : "Esta é a primeira divisão nacional. "}
-                {downward
-                  ? league.id === "bra3" && calendarYear(career) < 2028
-                    ? "Dois clubes caem; seis vêm da D, ampliando a Série C para 24 em 2027 e 28 em 2028."
-                    : `${downward.direct + (downward.againstUpper ? 0 : downward.playoff)} rebaixamento(s)${downward.againstUpper ? " e um confronto de permanência" : ""}.`
-                  : "Não há divisão inferior conectada no catálogo."}{" "}
-                {ownLeague && career.pyramidSlots
-                  ? "Seu save usa uma quantidade personalizada de vagas."
-                  : ""}
-              </p>
-            ) : (
-              <p>
-                {["Estados Unidos", "Canadá", "Austrália", "México"].includes(league.country)
-                  ? "Esta competição não tem acesso ou rebaixamento conectado nesta edição."
-                  : "Não há divisão nacional parceira disponível no catálogo. As vagas continentais continuam ligadas à classificação."}
-              </p>
-            )}
-          </div>
-          <div>
-            <h3>Do país para o continente</h3>
-            <p>
-              {rules.confederation
-                ? `${rules.primary} vaga(s) em ${CONTINENTAL_NAMES[rules.confederation]}, incluindo as vagas da copa quando aplicável. ${rules.secondary ? `${rules.secondary} vaga(s) na competição continental secundária. ` : ""}`
-                : "País sem associação continental mapeada. "}
-              {rules.note}
-            </p>
-          </div>
-          <div>
-            <h3>Do continente para o mundo</h3>
-            <p>
-              Campeões dos seis continentes disputam a Intercontinental seguinte; o campeão europeu
-              entra na final. O Mundial segue um ciclo de quatro anos, com títulos e pontos
-              continentais da carreira, limite de dois clubes por país no ranking e exceção para
-              campeões.
-            </p>
-          </div>
-        </div>
-      </details>
-      {personal.length > 0 && (
-        <div className="competition-earned">
-          <h3>Suas vagas nesta temporada</h3>
-          <ul>
-            {personal.map((e) => (
+
+      {earned.length ? (
+        <>
+          <h3 className="mt-6">{words.earned}</h3>
+          <ul className="file-rows">
+            {earned.map((e) => (
               <li key={e.competitionId}>
-                <strong>{e.name}</strong>
-                <span>
-                  {e.phase === "preliminar" ? "Preliminar" : "Principal"} · {e.reason}
+                <strong className="flex-1">{e.name}</strong>
+                <span className="file-note">
+                  {words[e.phase]} · {placeReason(e.reason, lang)}
                 </span>
               </li>
             ))}
           </ul>
-        </div>
-      )}
-      {playoffs.length > 0 && (
-        <details className="competition-sources">
-          <summary>Resultados do seu último mata-mata</summary>
-          <ul>
-            {playoffs.map((p, i) => (
-              <li key={i}>
-                {CLUBS[p.home]?.short} {p.first.hg}–{p.first.ag} {CLUBS[p.away]?.short} · volta{" "}
-                {p.second.hg}–{p.second.ag}. Classificado: {CLUBS[p.winner]?.name}
-                {p.penalties ? " (pênaltis)" : ""}.
-              </li>
+        </>
+      ) : null}
+
+      <div className="competition-folds">
+        {ties.length ? (
+          <details>
+            <summary>{words.playoffs}</summary>
+            {ties.map((p, i) => (
+              <p key={i}>
+                {fillMessage(words.tie, {
+                  home: CLUBS[p.home]?.name ?? "—",
+                  away: CLUBS[p.away]?.name ?? "—",
+                  a: p.first.hg,
+                  b: p.first.ag,
+                  c: p.second.hg,
+                  d: p.second.ag,
+                  winner: CLUBS[p.winner]?.name ?? "—",
+                })}{" "}
+                {p.penalties ? words.tiePens : null}
+              </p>
             ))}
-          </ul>
+          </details>
+        ) : null}
+        <details>
+          <summary>{words.how}</summary>
+          <h3>{regional ? words.entry : words.ladder}</h3>
+          <p>{ladder.filter(Boolean).join(" ")}</p>
+          <h3>{words.continent}</h3>
+          <p>{toContinent.join(" ")}</p>
+          <h3>{words.toWorld}</h3>
+          <p>{words.worldRule}</p>
         </details>
-      )}
-      <details className="competition-sources">
-        <summary>Critérios, adaptações e fontes</summary>
-        <p>
-          Desempate: pontos,{" "}
-          {rules.tieBreakers
-            .map(
-              (c) =>
-                ({
-                  wins: "vitórias",
-                  goalDifference: "saldo de gols",
-                  goalsFor: "gols marcados",
-                  headToHead: "confronto direto",
-                  redCards: "menos expulsões",
-                })[c],
-            )
-            .join(", ")}
-          . Sem dados suficientes para o último critério, o motor usa a identidade do clube para
-          manter o save determinístico.
-        </p>
-        <p>
-          Grupos nacionais, estaduais e copas usam o catálogo existente. Calendários, licenciamento,
-          sorteios oficiais, Apertura/Clausura e fases continentais ainda têm adaptações. As regras
-          são versionadas; anos futuros usam esta edição e o desempenho simulado da carreira. Cotas
-          da Série D usam 96 clubes em 16 grupos de seis, com quatro classificados por grupo. Cotas
-          do Mundial seguem 2025, com sede EUA adaptada; não representam uma confirmação da sede de
-          2029.
-        </p>
-        <div className="competition-source-links">
-          {source && (
-            <a href={source} target="_blank" rel="noreferrer">
-              Regulamento da liga / associação ↗
-            </a>
-          )}
-          {rules.source && rules.source !== source && (
-            <a href={rules.source} target="_blank" rel="noreferrer">
-              Vagas continentais ↗
-            </a>
-          )}
-          <a href={REGULATION_SOURCES.world} target="_blank" rel="noreferrer">
-            Cotas do Mundial ↗
-          </a>
-        </div>
-      </details>
-    </section>
+        <details>
+          <summary>{words.sources}</summary>
+          <p>
+            {fillMessage(words.breakers, {
+              list: rules.tieBreakers.map((c) => words[c]).join(", "),
+            })}
+          </p>
+          <p>{words.adapted}</p>
+          <div className="competition-sources">
+            {league.membershipSource ? (
+              <Source href={league.membershipSource}>{words.members}</Source>
+            ) : null}
+            {source ? <Source href={source}>{words.srcLeague}</Source> : null}
+            {rules.source && rules.source !== source ? (
+              <Source href={rules.source}>{words.srcContinent}</Source>
+            ) : null}
+            <Source href={REGULATION_SOURCES.world}>{words.srcWorld}</Source>
+          </div>
+        </details>
+      </div>
+    </SectionCard>
   );
 }

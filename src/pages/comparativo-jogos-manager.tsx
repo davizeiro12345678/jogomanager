@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 
 import { ArticleShell, Section } from "@/components/ArticleShell";
+import { ArticleTable } from "@/components/article-parts";
 import { COMPARATIVO_JOGOS_MANAGER_PATH as PATH } from "@/lib/public-route-paths";
 
 const CHECKS = [
@@ -58,7 +59,6 @@ const FAQ = [
 export function ComparePage() {
   return (
     <ArticleShell
-      kicker="Guia de escolha"
       title="Como escolher um jogo de manager de futebol"
       intro="Não existe um formato ideal para todo mundo. Compare o tipo de gestão, a apresentação das partidas, os modos disponíveis e as condições de acesso antes de investir tempo em uma temporada. Este guia oferece critérios práticos e descreve o Pro Football Manager 3D com base nos recursos disponíveis no próprio jogo."
       path={PATH}
@@ -91,37 +91,11 @@ export function ComparePage() {
       </Section>
 
       <Section id="criterios" title="Compare seis critérios antes de escolher">
-        <div className="overflow-x-auto rounded-xl border border-border">
-          <table className="w-full text-left text-sm">
-            <caption className="sr-only">
-              Critérios para comparar jogos de manager de futebol
-            </caption>
-            <thead>
-              <tr>
-                <th scope="col" className="p-3">
-                  Critério
-                </th>
-                <th scope="col" className="p-3">
-                  Pergunta para fazer
-                </th>
-                <th scope="col" className="p-3">
-                  O que observar
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {CHECKS.map((item) => (
-                <tr key={item.criterion} className="border-t border-border">
-                  <th scope="row" className="p-3 align-top">
-                    {item.criterion}
-                  </th>
-                  <td className="p-3 align-top">{item.question}</td>
-                  <td className="p-3 align-top text-muted-foreground">{item.why}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <ArticleTable
+          caption="Critérios para comparar jogos de manager de futebol"
+          head={["Critério", "Pergunta para fazer", "O que observar"]}
+          rows={CHECKS.map((item) => [item.criterion, item.question, item.why])}
+        />
         <p>
           Procure respostas nas telas de demonstração, na página oficial e nas regras do jogo. Se
           uma característica não estiver explicada, trate-a como algo a confirmar, não como um
@@ -147,7 +121,7 @@ export function ComparePage() {
       </Section>
 
       <Section id="avaliar" title="Teste antes de começar uma carreira longa">
-        <ol className="list-decimal space-y-2 pl-5">
+        <ol>
           <li>Abra uma partida curta e confira controles, legibilidade e ritmo.</li>
           <li>Observe como escalação, formação e substituições aparecem durante o jogo.</li>
           <li>
@@ -161,15 +135,9 @@ export function ComparePage() {
           </li>
         </ol>
         <p>
-          No Pro Football Manager 3D, uma{" "}
-          <Link to="/partida-rapida" className="text-primary underline">
-            partida rápida
-          </Link>{" "}
-          permite conhecer a apresentação em 3D. Para entender a sequência de decisões, consulte o{" "}
-          <Link to="/guias" className="text-primary underline">
-            guia para começar uma carreira
-          </Link>
-          .
+          No Pro Football Manager 3D, uma <Link to="/partida-rapida">partida rápida</Link> permite
+          conhecer a apresentação em 3D. Para entender a sequência de decisões, consulte o{" "}
+          <Link to="/guias">guia para começar uma carreira</Link>.
         </p>
       </Section>
 
@@ -183,57 +151,44 @@ export function ComparePage() {
         <p>
           A experiência pode ser experimentada em uma partida rápida antes de assumir uma temporada.
           Se o planejamento do elenco for sua prioridade, veja como funcionam os{" "}
-          <Link to="/planejamento-de-elenco" className="text-primary underline">
-            relatórios de scouting, transferências e custos
-          </Link>
-          . Para os detalhes de disponibilidade e sincronização, leia o guia de{" "}
-          <Link to="/jogar-offline" className="text-primary underline">
-            jogo offline
-          </Link>
-          .
+          <Link to="/planejamento-de-elenco">relatórios de scouting, transferências e custos</Link>.
+          Para os detalhes de disponibilidade e sincronização, leia o guia de{" "}
+          <Link to="/jogar-offline">jogo offline</Link>.
         </p>
       </Section>
       <Section id="perfil" title="Qual tipo de jogo de manager combina com você">
-        <ul className="list-disc space-y-2 pl-5">
+        <ul>
           <li>
-            <strong className="text-foreground">Quer profundidade total e tem horas livres</strong>:
-            simuladores de PC pagos e completos, com banco de dados enorme e partidas em 2D/3D
-            simples.
+            <strong>Quer profundidade total e tem horas livres</strong>: simuladores de PC pagos e
+            completos, com banco de dados enorme e partidas em 2D/3D simples.
           </li>
           <li>
-            <strong className="text-foreground">Quer jogar no celular em sessões curtas</strong>:
-            jogos de navegador e apps gratuitos, com partidas rápidas e progresso salvo na nuvem.
+            <strong>Quer jogar no celular em sessões curtas</strong>: jogos de navegador e apps
+            gratuitos, com partidas rápidas e progresso salvo na nuvem.
           </li>
           <li>
-            <strong className="text-foreground">
-              Quer ver o time jogar em 3D sem instalar nada
-            </strong>
-            : é o foco do Pro Football Manager 3D — clubes e elencos reais, carreira completa e
-            partida em 3D no navegador.
+            <strong>Quer ver o time jogar em 3D sem instalar nada</strong>: é o foco do Pro Football
+            Manager 3D — clubes e elencos reais, carreira completa e partida em 3D no navegador.
           </li>
         </ul>
       </Section>
       <Section id="criterios" title="Critérios para comparar de forma justa">
-        <ul className="list-disc space-y-2 pl-5">
+        <ul>
           <li>
-            <strong className="text-foreground">Preço</strong>: grátis, compra única ou assinatura
-            anual.
+            <strong>Preço</strong>: grátis, compra única ou assinatura anual.
           </li>
           <li>
-            <strong className="text-foreground">Plataforma</strong>: PC, console, celular ou
-            navegador; precisa instalar?
+            <strong>Plataforma</strong>: PC, console, celular ou navegador; precisa instalar?
           </li>
           <li>
-            <strong className="text-foreground">Dados</strong>: clubes e jogadores reais ou
-            genéricos, e com que frequência são atualizados.
+            <strong>Dados</strong>: clubes e jogadores reais ou genéricos, e com que frequência são
+            atualizados.
           </li>
           <li>
-            <strong className="text-foreground">Partida</strong>: texto, 2D ou 3D; dá para intervir
-            durante o jogo?
+            <strong>Partida</strong>: texto, 2D ou 3D; dá para intervir durante o jogo?
           </li>
           <li>
-            <strong className="text-foreground">Tempo por temporada</strong>: horas de dedicação até
-            fechar um ano de carreira.
+            <strong>Tempo por temporada</strong>: horas de dedicação até fechar um ano de carreira.
           </li>
         </ul>
       </Section>

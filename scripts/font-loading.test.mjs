@@ -15,21 +15,46 @@ test("initial shared styles discover fonts without a late activation script", ()
   assert.doesNotMatch(root, /fonts\.googleapis\.com|fonts\.gstatic\.com|ENABLE_FONTS/);
 });
 
-test("the same families and weights retain optional system-font fallback", () => {
-  assert.ok(faces.length > 0);
+const field = (face, name) => face.match(new RegExp(name + ":\\s*([^;]+);"))?.[1].trim();
+const downloaded = faces.filter((face) => face.includes("url("));
+const resident = faces.filter((face) => !face.includes("url("));
+
+test("text families keep optional loading and the title family swaps in", () => {
+  assert.ok(downloaded.length > 0);
   const weights = new Map();
-  for (const face of faces) {
-    assert.match(face, /font-display:\s*optional/);
-    const family = face.match(/font-family:\s*'([^']+)'/)[1];
-    const weight = face.match(/font-weight:\s*([^;]+);/)[1];
+  for (const face of downloaded) {
+    const family = field(face, "font-family").replaceAll("'", "");
+    // Body and number fonts must never repaint a page that is being read. The
+    // title font may: its fallback occupies exactly the same space.
+    assert.equal(field(face, "font-display"), family === "Archivo Black" ? "swap" : "optional");
     if (!weights.has(family)) weights.set(family, new Set());
-    weights.get(family).add(weight);
+    weights.get(family).add(field(face, "font-weight"));
   }
   assert.deepEqual([...weights.keys()].sort(), ["Archivo Black", "Hind", "JetBrains Mono"]);
   assert.deepEqual([...weights.get("Hind")].sort(), ["400", "500", "600", "700"]);
   assert.deepEqual([...weights.get("JetBrains Mono")].sort(), ["400", "500", "700"]);
-  assert.deepEqual([...weights.get("Archivo Black")], ["400"]);
+  // The single title file answers every weight, so no fake bold is drawn over it.
+  assert.deepEqual([...weights.get("Archivo Black")], ["400 900"]);
   assert.match(read("../src/design-system.css"), /system-ui/);
+});
+
+test("a swapped title font always has a fallback with the same line box", () => {
+  const names = resident.map((face) => field(face, "font-family").replaceAll("'", ""));
+  assert.deepEqual(names, ["Archivo Black Fallback", "Archivo Black Fallback Bold"]);
+  const boxes = resident.map((face) => {
+    assert.match(face, /src:\s*local\(/);
+    assert.equal(field(face, "font-weight"), "400 900");
+    assert.equal(field(face, "line-gap-override"), "0%");
+    const scale = parseFloat(field(face, "size-adjust") ?? "100") / 100;
+    return ["ascent-override", "descent-override"].map((k) => parseFloat(field(face, k)) * scale);
+  });
+  // Overrides are relative to the scaled size: both must resolve to one box.
+  for (const axis of [0, 1]) assert.ok(Math.abs(boxes[0][axis] - boxes[1][axis]) < 0.1);
+  const stack = read("../src/design-system.css").match(/--font-display:\s*([^;]+);/)[1];
+  assert.deepEqual(
+    [...stack.matchAll(/"([^"]+)"/g)].map((match) => match[1]),
+    ["Archivo Black", ...names],
+  );
 });
 
 test("every declared font is local and matches the unmodified official WOFF2 bytes", () => {

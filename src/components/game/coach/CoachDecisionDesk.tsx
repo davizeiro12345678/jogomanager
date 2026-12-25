@@ -1,9 +1,18 @@
+import { CheckCircle2 } from "lucide-react";
 import { useId, useRef, useState } from "react";
-import { CheckCircle2, ClipboardList } from "lucide-react";
+
+import { SavedText } from "@/components/game/SavedText";
 import { Button } from "@/components/ui/button";
 import { applyCoachDecision, coachDecision, coachDecisionId } from "@/game/coach-decisions";
 import type { CareerState } from "@/game/types";
+import { coachMessages } from "@/i18n/coach-messages";
+import { fillMessage } from "@/i18n/feature-messages";
+import { useT } from "@/i18n/provider";
 
+/**
+ * The stories of the desk are written in Portuguese and go into the save as
+ * they are; `SavedText` shows them in the language of the player.
+ */
 export function CoachDecisionDesk({
   career,
   busy,
@@ -13,6 +22,7 @@ export function CoachDecisionDesk({
   busy: boolean;
   onCommit: (career: CareerState) => void;
 }) {
+  const words = coachMessages(useT().lang);
   const groupId = useId();
   const heading = useRef<HTMLHeadingElement>(null);
   const [selected, setSelected] = useState("");
@@ -22,7 +32,7 @@ export function CoachDecisionDesk({
     ({ id, clubId }) =>
       clubId === career.clubId && id.startsWith("coach-decision:") && id.endsWith(":review"),
   );
-  const activeChoice = event?.options.find(({ id }) => id === selected);
+  const choice = event?.options.find(({ id }) => id === selected);
   return (
     <section
       className="coach-office-band coach-decisions"
@@ -31,34 +41,50 @@ export function CoachDecisionDesk({
     >
       <div className="coach-section-heading">
         <h2 id="coach-decisions-title" ref={heading} tabIndex={-1}>
-          <ClipboardList size={20} aria-hidden="true" /> Mesa de decisões
+          {words.desk}
         </h2>
-        <span className="coach-decision-kicker">Rodada {career.round}</span>
+        <span className="coach-decision-kicker">
+          {fillMessage(words.round, { n: career.round })}
+        </span>
       </div>
       {review ? (
         <details className="coach-decision-review">
-          <summary>Última avaliação da diretoria</summary>
+          <summary>{words.review}</summary>
           <p>
-            <strong>{review.title}</strong> · Rodada {review.round}
+            <strong>
+              <SavedText>{review.title}</SavedText>
+            </strong>
           </p>
-          <p className="text-muted-foreground">{review.detail}</p>
+          <p>
+            <SavedText>{review.detail}</SavedText>
+          </p>
         </details>
       ) : null}
       {latest ? (
         <p className="coach-decision-receipt" role="status">
           <CheckCircle2 size={18} aria-hidden="true" />
           <span>
-            <strong>{latest.title}</strong>
-            {latest.detail}
+            <strong>
+              <SavedText>{latest.title}</SavedText>
+            </strong>
+            <SavedText>{latest.detail}</SavedText>
           </span>
         </p>
       ) : event ? (
         <>
-          <p className="coach-decision-kicker">{event.category}</p>
-          <h3>{event.title}</h3>
-          <p className="text-muted-foreground">{event.context}</p>
+          <div>
+            <p className="coach-decision-kicker">
+              <SavedText>{event.category}</SavedText>
+            </p>
+            <h3>
+              <SavedText>{event.title}</SavedText>
+            </h3>
+            <p>
+              <SavedText>{event.context}</SavedText>
+            </p>
+          </div>
           <fieldset className="coach-decision-options" disabled={busy}>
-            <legend>Escolha como conduzir a situação</legend>
+            <legend>{words.choose}</legend>
             {event.options.map((option) => (
               <label className="coach-decision-option" key={option.id}>
                 <input
@@ -69,37 +95,36 @@ export function CoachDecisionDesk({
                   onChange={() => setSelected(option.id)}
                 />
                 <span>
-                  <strong>{option.title}</strong>
-                  <span>{option.tradeoff}</span>
+                  <strong>
+                    <SavedText>{option.title}</SavedText>
+                  </strong>
+                  <span>
+                    <SavedText>{option.tradeoff}</SavedText>
+                  </span>
                 </span>
               </label>
             ))}
           </fieldset>
           <div className="coach-decision-footer">
-            <p>
-              Você pode avançar sem responder. Se confirmar, a decisão fica no histórico desta
-              rodada.
-            </p>
+            <p>{words.skip}</p>
             <Button
               type="button"
-              disabled={!activeChoice || busy}
+              disabled={!choice || busy}
               onClick={() => {
-                if (!activeChoice) return;
-                const next = applyCoachDecision(career, event.id, activeChoice.id);
+                if (!choice) return;
+                const next = applyCoachDecision(career, event.id, choice.id);
                 if (next !== career) {
                   onCommit(next);
                   heading.current?.focus({ preventScroll: true });
                 }
               }}
             >
-              Confirmar decisão
+              {words.confirm}
             </Button>
           </div>
         </>
       ) : (
-        <p className="text-muted-foreground">
-          A comissão não tem uma decisão urgente nesta rodada.
-        </p>
+        <p className="file-note">{words.quiet}</p>
       )}
     </section>
   );

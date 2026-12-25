@@ -1,6 +1,10 @@
+import { CircleAlert } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { useT } from "@/i18n/context";
+
+import { Alert, AlertContent } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
 import { authRecoveryMessages } from "@/i18n/auth-recovery-messages";
+import { useT } from "@/i18n/context";
 
 type Turnstile = {
   ready: (callback: () => void) => void;
@@ -104,16 +108,17 @@ export function AuthCaptcha({
   }, [siteKey, onToken]);
 
   return (
-    <section aria-label={copy.captchaTitle} className="mt-4 space-y-2">
-      <p className="text-sm">{copy.captchaTitle}</p>
+    <section aria-label={copy.captchaTitle} className="grid gap-2">
+      <p className="text-sm font-medium">{copy.captchaTitle}</p>
       <div ref={container} className="min-h-16 max-w-full" />
       {failed && (
-        <div role="alert" className="text-sm">
-          {copy.captchaUnavailable}
-          <button type="button" className="ml-2 min-h-11 underline" onClick={onRetry}>
+        <Alert variant="destructive">
+          <CircleAlert aria-hidden="true" />
+          <AlertContent>{copy.captchaUnavailable}</AlertContent>
+          <Button type="button" variant="outline" onClick={onRetry}>
             {copy.captchaRetry}
-          </button>
-        </div>
+          </Button>
+        </Alert>
       )}
     </section>
   );

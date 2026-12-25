@@ -18,12 +18,42 @@
  * 2. Register it in @theme inline as --color-<name>: var(--<name>)
  */
 
-@theme inline {
+/*
+ * Measures. Nine type sizes, five radii and eight steps of space cover every
+ * screen; scripts/design-scale.mjs keeps finished screens on them and stops the
+ * others from adding new ones. `static` publishes the values as variables for
+ * the career stylesheets, which are built apart from Tailwind.
+ *
+ *   type    xs 12 · sm 14 · base 16 · lg 18 · xl 20 · 2xl 24 · 3xl 30 · 4xl 36 · display
+ *   radius  sm 6 (tag, field) · lg 10 (control) · xl 14 (card) · 2xl 18 (window) · full
+ *   space   1 4 · 2 8 · 3 12 · 4 16 · 6 24 · 8 32 · 12 48 · 16 64
+ *
+ * Reading text starts at `sm`; `xs` is for labels and never goes below 12px.
+ */
+@theme static {
+  --text-xs: 0.75rem;
+  --text-sm: 0.875rem;
+  --text-base: 1rem;
+  --text-lg: 1.125rem;
+  --text-xl: 1.25rem;
+  --text-2xl: 1.5rem;
+  --text-3xl: 1.875rem;
+  --text-4xl: 2.25rem;
+  /* One headline per page: 36px on a phone, 84px on a desktop. */
+  --text-display: clamp(2.25rem, 1.1rem + 4.6vw, 5.25rem);
+  --text-display--line-height: 0.98;
+}
+
+@theme inline static {
   --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
   --radius-2xl: calc(var(--radius) + 8px);
+}
+
+@theme inline {
+  /* Outside the scale; removed as the remaining screens are migrated. */
+  --radius-md: calc(var(--radius) - 2px);
   --radius-3xl: calc(var(--radius) + 12px);
   --radius-4xl: calc(var(--radius) + 16px);
   --color-background: var(--background);
@@ -42,6 +72,14 @@
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
+  /* State colours for text, icons and lines: 4.5:1 or more on every surface.
+     `destructive` stays the fill of a button that deletes something. */
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-danger: var(--danger);
+  --color-info: var(--info);
+  --color-pitch: var(--pitch);
+  --color-pitch-line: var(--pitch-line);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
@@ -63,6 +101,25 @@
 
 :root {
   --radius: 0.625rem;
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-12: 3rem;
+  --space-16: 4rem;
+  /* Motion explains a change and then gets out of the way: a press answers at
+     once, what arrives takes a little longer and what leaves is quicker. Only a
+     rare big moment (goal, title, signing) may last `moment`, and it can be
+     skipped. `wait` is one beat of a loop that says "still working". Move, scale
+     and fade; never animate a size. scripts/motion-scale.mjs keeps the count. */
+  --motion-press: 150ms;
+  --motion-enter: 240ms;
+  --motion-exit: 160ms;
+  --motion-moment: 900ms;
+  --motion-wait: 1200ms;
+  --motion-ease: cubic-bezier(0.22, 0.61, 0.36, 1);
   --background: oklch(1 0 0);
   --foreground: oklch(0.129 0.042 264.695);
   --card: oklch(1 0 0);
@@ -79,6 +136,12 @@
   --accent-foreground: oklch(0.208 0.042 265.755);
   --destructive: oklch(0.577 0.245 27.325);
   --destructive-foreground: oklch(0.984 0.003 247.858);
+  --success: oklch(0.47 0.13 150);
+  --warning: oklch(0.49 0.11 75);
+  --danger: oklch(0.5 0.2 27);
+  --info: oklch(0.48 0.11 240);
+  --pitch: oklch(0.36 0.075 155);
+  --pitch-line: oklch(1 0 0 / 28%);
   --border: oklch(0.929 0.013 255.508);
   --input: oklch(0.929 0.013 255.508);
   --ring: oklch(0.704 0.04 256.788);
@@ -114,6 +177,10 @@
   --accent-foreground: oklch(0.96 0.012 150);
   --destructive: oklch(0.63 0.22 25);
   --destructive-foreground: oklch(0.98 0.005 150);
+  --success: oklch(0.79 0.19 148);
+  --warning: oklch(0.85 0.14 85);
+  --danger: oklch(0.74 0.16 22);
+  --info: oklch(0.82 0.09 225);
   --border: oklch(0.9 0.05 150 / 14%);
   --input: oklch(0.9 0.05 150 / 18%);
   --ring: oklch(0.79 0.19 148 / 60%);
@@ -144,8 +211,72 @@
     0 0 0 1px oklch(0.79 0.19 148 / 0.28), 0 14px 40px -18px oklch(0.79 0.19 148 / 0.45);
 }
 
+/* The high contrast setting of the game, written on <html>. */
+html[data-contrast="high"] {
+  --background: oklch(0.1 0.008 210);
+  --card: oklch(0.18 0.01 205);
+  --popover: oklch(0.18 0.01 205);
+  --foreground: oklch(1 0 0);
+  --card-foreground: oklch(1 0 0);
+  --muted-foreground: oklch(0.89 0.012 205);
+  --border: oklch(0.64 0.014 205);
+  --input: oklch(0.72 0.014 205);
+  --ring: oklch(0.9 0.15 92);
+  --sidebar-border: oklch(0.64 0.014 205);
+}
+
+/*
+ * One entrance and one exit for windows, menus, tips and panels. The utilities
+ * `animate-in` and `animate-out` keep their names and options (fade-in-0,
+ * zoom-in-95, slide-in-from-top-2…) and take the times of this project.
+ */
+@theme {
+  --default-transition-duration: var(--motion-press);
+  --default-transition-timing-function: var(--motion-ease);
+}
 @theme inline {
-  --font-display: "Archivo Black", system-ui, sans-serif;
+  --animate-in: motion-in var(--motion-enter) var(--motion-ease);
+  --animate-out: motion-out var(--motion-exit) var(--motion-ease) forwards;
+  --animate-tab-mark: tab-mark var(--motion-enter) var(--motion-ease);
+  /* Two names for one entrance: a panel that stays mounted while its content
+     changes only plays it again when the name changes. */
+  --animate-panel: panel var(--motion-enter) var(--motion-ease);
+  --animate-panel-again: panel-again var(--motion-enter) var(--motion-ease);
+  @keyframes motion-in {
+    from {
+      opacity: var(--tw-enter-opacity, 1);
+      transform: translate3d(var(--tw-enter-translate-x, 0), var(--tw-enter-translate-y, 0), 0)
+        scale(var(--tw-enter-scale, 1));
+    }
+  }
+  @keyframes motion-out {
+    to {
+      opacity: var(--tw-exit-opacity, 1);
+      transform: translate3d(var(--tw-exit-translate-x, 0), var(--tw-exit-translate-y, 0), 0)
+        scale(var(--tw-exit-scale, 1));
+    }
+  }
+  @keyframes tab-mark {
+    from {
+      translate: var(--tab-x, 0) var(--tab-y, 0);
+      scale: var(--tab-scale, 1);
+    }
+  }
+  @keyframes panel {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes panel-again {
+    from {
+      opacity: 0;
+    }
+  }
+}
+
+@theme inline {
+  --font-display:
+    "Archivo Black", "Archivo Black Fallback", "Archivo Black Fallback Bold", system-ui, sans-serif;
   --font-sans: "Hind", system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
 }
@@ -230,21 +361,6 @@
   ::-webkit-scrollbar-thumb:hover {
     background: var(--color-muted-foreground);
     background-clip: padding-box;
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    html {
-      scroll-behavior: auto;
-    }
-
-    *,
-    *::before,
-    *::after {
-      animation-duration: 0.001ms !important;
-      animation-iteration-count: 1 !important;
-      transition-duration: 0.001ms !important;
-      scroll-behavior: auto !important;
-    }
   }
 
   h1,
@@ -360,15 +476,6 @@
       inset 0 1px rgb(255 255 255 / 0.045),
       0 16px 32px -26px rgb(0 0 0 / 0.6);
   }
-  .stat-cell {
-    border-block-start: 2px solid color-mix(in oklab, var(--color-primary) 45%, var(--color-border));
-  }
-  .stat-cell dd:first-of-type {
-    font-family: var(--font-mono);
-    font-size: clamp(1.2rem, 1rem + 0.6vw, 1.7rem);
-    line-height: 1.4;
-    letter-spacing: -0.03em;
-  }
 }
 
 @utility tabular {
@@ -414,7 +521,7 @@
 
 @utility ad-corner {
   border-radius: var(--radius-lg);
-  animation: ad-corner-in 280ms ease-out both;
+  animation: ad-corner-in var(--motion-enter) var(--motion-ease) both;
 }
 
 @keyframes ad-corner-in {
@@ -435,8 +542,7 @@
 }
 
 @media (max-width: 47.99rem) {
-  .glass-panel,
-  .hud-card {
+  .glass-panel {
     backdrop-filter: blur(8px) saturate(120%);
   }
 }
@@ -460,19 +566,6 @@
   box-shadow: var(--shadow-glow, none);
 }
 
-/* leve elevação ao passar o mouse em cartões clicáveis */
-@utility hover-lift {
-  transition:
-    transform 200ms ease,
-    box-shadow 200ms ease,
-    border-color 200ms ease;
-  &:hover {
-    transform: translateY(-2px);
-    box-shadow: var(--shadow-elegant, none);
-    border-color: color-mix(in oklab, var(--color-primary) 35%, var(--color-border));
-  }
-}
-
 /* entrada suave do conteúdo ao trocar de tela (respeita reduced motion) */
 @keyframes page-enter {
   from {
@@ -485,17 +578,28 @@
   }
 }
 @utility page-enter {
-  animation: page-enter 260ms cubic-bezier(0.22, 0.61, 0.36, 1) both;
+  animation: page-enter var(--motion-enter) var(--motion-ease) both;
 }
 
-/* A navegação curta aparece como skeleton; sem animação para quem reduz movimento. */
-@media (prefers-reduced-motion: reduce) {
-  [role="status"] .animate-pulse {
-    animation: none;
+/* The mark of the open tab, sliding from the last one (ui/tabs.tsx says from
+   where). It sits behind the labels, so none is covered on the way, and the ink
+   of the new label only changes once the mark is under it. */
+@utility tab-mark {
+  transition: color 0s calc(var(--motion-press) / 2);
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    background: var(--color-primary);
+    transform-origin: 0 0;
+    animation: var(--animate-tab-mark);
   }
 }
 
-/* resposta tátil consistente em tudo que é clicável */
+/* resposta ao toque igual em tudo que é clicável: a cor muda na hora e só o
+   movimento leva tempo */
 @layer base {
   button,
   a,
@@ -504,13 +608,9 @@
   input,
   select,
   textarea {
-    transition:
-      background-color 180ms ease,
-      border-color 180ms ease,
-      color 180ms ease,
-      box-shadow 180ms ease,
-      opacity 180ms ease,
-      transform 140ms ease;
+    transition-property: opacity, transform;
+    transition-duration: var(--motion-press);
+    transition-timing-function: var(--motion-ease);
   }
   button:not(:disabled):active,
   a:active,
@@ -520,6 +620,16 @@
   button:disabled,
   [aria-disabled="true"] {
     cursor: not-allowed;
+  }
+
+  /* What opens inside a `details` fades in where it already is. Closing is
+     immediate: the content is gone before the page closes the gap. */
+  details::details-content {
+    opacity: 0;
+    transition: opacity var(--motion-enter) var(--motion-ease);
+  }
+  details[open]::details-content {
+    opacity: 1;
   }
 }
 

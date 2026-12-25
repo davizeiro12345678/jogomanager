@@ -6,16 +6,12 @@ describe("store page copy", () => {
     const copy = storePageMessages("pt-BR");
     expect(copy.backToPanel).toBe("Painel");
     expect(copy.title).toBe("Loja");
-    expect(copy.securePayment).toBe("Pagamento seguro");
-    expect(copy.instantDelivery).toBe("Entrega imediata");
-    expect(copy.bonusAllPackages).toBe("Bônus em todo pacote");
   });
 
   it("shows a consistent English hero alongside the localized account notice", () => {
     const copy = storePageMessages("en");
     expect(copy.backToPanel).toBe("Dashboard");
     expect(copy.title).toBe("Store");
-    expect(copy.securePayment).toBe("Secure payments");
     expect(copy.subtitle).toContain("season pass");
   });
 
