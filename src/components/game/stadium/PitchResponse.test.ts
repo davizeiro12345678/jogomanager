@@ -150,6 +150,8 @@ describe("sprint-mark GPU lifetime", () => {
     expect(shader.vertexShader).toContain("uTime - aSpawnTime");
     expect(shader.vertexShader).toContain("gl_Position = projectionMatrix * mvPosition");
     expect(shader.fragmentShader).toContain("diffuseColor.a *= sprintFade");
+    // Smaller than a few pixels, drops merge and fade: no speck may pass for the ball.
+    expect(shader.fragmentShader).toContain("* min(1.0, 0.04 / size)");
     // A splash is drawn by its own formula: the scuff texture must not reach it.
     expect(shader.fragmentShader).toMatch(/if \(vSprayKind == 0\.0\) \{\s*#include <map_fragment>/);
     dispose();

@@ -126,7 +126,7 @@ export function createPitchSurfaceMaterial(options: PitchSurfaceOptions) {
   const uniforms = pitchUniforms(options, wet);
   material.userData["pitchUniforms"] = uniforms;
   material.customProgramCacheKey = () =>
-    `match-pitch-layers-v29:${snow}:${broadcast ? lean : "native"}`;
+    `match-pitch-layers-v30:${snow}:${broadcast ? lean : "native"}`;
   if (!broadcast) return material;
   if (lean) material.defines = { ...material.defines, TURF_LEAN: "" };
   material.onBeforeCompile = (shader) => {

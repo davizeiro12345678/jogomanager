@@ -245,7 +245,7 @@ export const PitchResponse = memo(function PitchResponse({
       polygonOffsetFactor: -2,
       polygonOffsetUnits: -2,
     });
-    value.customProgramCacheKey = () => "pitch-sprint-fade-v10";
+    value.customProgramCacheKey = () => "pitch-sprint-fade-v11";
     value.onBeforeCompile = (shader) => {
       shader.uniforms["uTime"] = uTime;
       shader.vertexShader = shader.vertexShader
@@ -308,7 +308,8 @@ export const PitchResponse = memo(function PitchResponse({
             if (vColor.r < 0.1)
               diffuseColor = vec4(0.10, 0.145, 0.19, smoothstep(0.06, 0.17, diffuseColor.a) * 0.6);
           } else if (vSprayKind > 0.0) {
-            // A handful of drops, each on an arc of its own.
+            // A handful of drops, each on an arc of its own. From the gantry they
+            // merge into a speck, which must not pass for the ball.
             float drops = 0.0;
             for (int i = 0; i < 9; i++) {
               vec2 toss = fract(sin((float(i) + vSprayKind) * vec2(12.9898, 78.233)) * 437.585);
@@ -317,7 +318,7 @@ export const PitchResponse = memo(function PitchResponse({
               drops += 1.0 - smoothstep(size * 0.5, size * 1.5, length(vSpray.xy - at));
             }
             diffuseColor = vec4(vColor.r < 2.2 ? vec3(0.62, 0.68, 0.74) : vec3(0.045, 0.034, 0.014),
-              min(drops, 1.0) * (vColor.r < 2.2 ? 0.75 : 0.95));
+              min(drops, 1.0) * (vColor.r < 2.2 ? 0.75 : 0.95) * min(1.0, 0.04 / size));
           } else {
             float puff = length((vSpray.xy + vec2(0.0, 0.42 - 0.22 * vSpray.z)) * vec2(1.0, 1.7));
             diffuseColor = vec4(0.78, 0.82, 0.87, 0.46 * (1.0 - smoothstep(0.05, 0.16 + 0.3 * vSpray.z, puff)));

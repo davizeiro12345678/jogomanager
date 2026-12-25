@@ -286,6 +286,9 @@ it("floods worn turf and mirrors the lamps inside the pitch program, with no wat
   expect(1 / Number(glare?.[1])).toBeLessThanOrEqual(0.5);
   expect(glare?.index).toBeGreaterThan(source.lastIndexOf("RE_Direct("));
   expect(source).toContain("outgoingLight += turfLamps(groundXZ");
+  // The same holds for the lamps at night: this is where the curve levels off.
+  const lamp = source.match(/glare \* ([\d.]+) \/ \(1\.0 \+ glare \* ([\d.]+)\), still\)/);
+  expect(Number(lamp?.[1]) / Number(lamp?.[2])).toBeLessThanOrEqual(0.4);
   // Neither a grazing lens nor a lamp overhead may divide by zero.
   expect(source).toContain("max(dot(n, v), 0.02)");
   expect(source).toContain("/ max(masked, 0.001)");

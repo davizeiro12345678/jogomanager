@@ -215,8 +215,11 @@ float turfSnow(vec2 xz, float edge, float tips, float soft) {
 // into an upright streak below it, stronger the closer the view is to grazing.
 vec3 turfLamps(vec2 xz, vec3 n, float still) {
   if (pitchWet < 0.35 || pitchFloodlight < 0.05) return vec3(0.0);
-  vec3 v = normalize(cameraPosition - vec3(xz.x, 0.0, xz.y));
-  float a2 = mix(0.075, 0.003, still);
+  vec3 v = cameraPosition - vec3(xz.x, 0.0, xz.y);
+  float away = length(v);
+  v /= away;
+  // Ripples too small to see spread the mirror: far puddles gleam, broad and dim.
+  float a2 = mix(0.075, mix(0.003, 0.034, smoothstep(6.0, 40.0, away)), still);
   float nv = max(dot(n, v), 0.02);
   float glare = 0.0;
   for (int i = 0; i < 4; i++) {
@@ -233,7 +236,9 @@ vec3 turfLamps(vec2 xz, vec3 n, float still) {
     float mirror = 0.02 + 0.98 * slant2 * slant2 * slant;
     glare += a2 / (d * d) * nl * mirror / max(masked, 0.001) * 5000.0 / (reach + 1000.0);
   }
-  return vec3(0.88, 0.95, 1.0) * min(glare * mix(0.03, 0.08, still), 1.5) * smoothstep(0.32, 0.82, pitchWet) * pitchFloodlight;
+  // A rack in a puddle levels off well below the white of the ball.
+  glare = mix(min(glare * 0.03, 1.5), glare * 0.08 / (1.0 + glare * 0.25), still);
+  return vec3(0.88, 0.95, 1.0) * glare * smoothstep(0.32, 0.82, pitchWet) * pitchFloodlight;
 }
 // Raindrops on standing water: tilt of the rings that spread in each cell.
 vec2 turfRipples(vec2 p) {
