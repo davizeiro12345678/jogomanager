@@ -115,12 +115,13 @@ void main() {
       vShape = vec3(0.0, life, 0.0);
       seen *= 0.75 * (1.0 - life * life) * (1.0 - smoothstep(12.0, 24.0, reach));
     } else {
-      // One far quad carries three hair-thin streaks: a curtain costs no more.
-      lanes = shell > 40.0 ? 3.0 : 1.0;
-      size = lanes > 1.0 ? vec2(0.75, 1.5) : vec2(pixel * 1.8, 0.16 + shell * (0.010 + 0.012 * chance));
+      // One quad carries several hair-thin streaks, except right at the lens:
+      // single, equally long ones read as scratches on the picture.
+      lanes = shell > 40.0 ? 4.0 : shell > 6.0 ? 2.0 : 1.0;
+      size = shell > 40.0 ? vec2(0.95, 1.45) : lanes > 1.0 ? vec2(0.24, 0.52) : vec2(pixel * 1.6, 0.12 + 0.08 * chance);
       vShape = vec3(lanes, chance * 91.7, size.x / (pixel * lanes));
       axis = mat3(viewMatrix) * -skyFall;
-      seen *= shell < 6.0 ? 0.20 : shell < 20.0 ? 0.22 : 0.15;
+      seen *= shell < 6.0 ? 0.18 : shell < 20.0 ? 0.27 : 0.19;
     }
     // Water throws light forwards: a drop between the lens and a lamp shines.
     float glow = 0.0;
@@ -162,8 +163,8 @@ void main() {
       float lane = (vAt.x * 0.5 + 0.5) * vShape.x;
       vec2 seed = fract(sin((floor(lane) + vShape.y) * vec2(12.9898, 78.233)) * 437.585);
       float aside = abs(fract(lane) - 0.5 - (vShape.x > 1.0 ? (seed.x - 0.5) * 0.8 : 0.0)) * vShape.z * 2.0;
-      float along = vShape.x > 1.0 ? (vAt.y + (seed.y - 0.5) * 1.2) * 2.5 : vAt.y;
-      cover = (1.0 - smoothstep(0.35, 1.6, aside)) * (1.0 - smoothstep(0.1, 1.0, abs(along)));
+      float along = vShape.x > 1.0 ? (vAt.y + (seed.y - 0.5) * 1.1) * (2.0 + 2.2 * fract(seed.x * 7.0)) : vAt.y;
+      cover = (1.0 - smoothstep(0.2, 1.25, aside)) * (1.0 - smoothstep(0.1, 1.0, abs(along)));
     }
   #else
     cover = 1.0 - smoothstep(0.25, 1.0, length(vAt));
