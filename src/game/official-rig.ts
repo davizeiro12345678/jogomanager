@@ -151,7 +151,7 @@ export function buildOfficialRig(
     dark,
   );
   attachEquipment(
-    new THREE.SphereGeometry(0.016, 6, 4).translate(p.headW * 0.99, 0, p.headD * 0.04),
+    new THREE.SphereGeometry(0.016, 6, 4).translate(p.headW * 0.9, -p.headR * 0.1, p.headD * 0.04),
     "face",
     dark,
   );

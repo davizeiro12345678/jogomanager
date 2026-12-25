@@ -199,7 +199,7 @@ it("attaches upgraded SSS skin, Kajiya-Kay hair and crease fabric shader keys at
     pattern: "hoops",
   };
   const set = playerMaterials(look, kit, null, "alta");
-  expect(set.skin.customProgramCacheKey()).toBe("skin-scatter-v15|stands-body");
+  expect(set.skin.customProgramCacheKey()).toBe("skin-scatter-v16|stands-body");
   expect(set.hair.customProgramCacheKey()).toBe("hair-strands-v4|stands-body");
   // Shirt, shorts, socks and boots differ by a uniform, never by a program key.
   for (const cloth of [set.jerseyPlain, set.shorts, set.socks, set.boot])

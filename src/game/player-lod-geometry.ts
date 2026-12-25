@@ -89,13 +89,13 @@ function distantFace(x: number, y: number, z: number): readonly [number, number,
     Math.exp(-(((value - centre) / width) ** 2));
   const front = THREE.MathUtils.smoothstep(z / 0.5, 0.25, 0.7);
   const side = Math.abs(x);
-  const eye = front * bell(side, 0.17, 0.045) * bell(y, 0.075, 0.02);
-  const brow = front * bell(side, 0.18, 0.085) * bell(y, 0.15, 0.018);
-  const socket = front * bell(side, 0.17, 0.1) * bell(y, 0.09, 0.06);
+  const eye = front * bell(side, 0.17, 0.045) * bell(y, 0.022, 0.02);
+  const brow = front * bell(side, 0.18, 0.085) * bell(y, 0.104, 0.018);
+  const socket = front * bell(side, 0.17, 0.1) * bell(y, 0.036, 0.06);
   const nose =
     front *
-    (bell(side, 0.085, 0.035) * bell(y, -0.06, 0.09) + bell(x, 0, 0.08) * bell(y, -0.17, 0.02));
-  const lips = front * bell(x, 0, 0.1) * bell(y, -0.25, 0.026);
+    (bell(side, 0.085, 0.035) * bell(y, -0.11, 0.09) + bell(x, 0, 0.08) * bell(y, -0.23, 0.02));
+  const lips = front * bell(x, 0, 0.1) * bell(y, -0.328, 0.026);
   const under = THREE.MathUtils.smoothstep(-y, 0.38, 0.56);
   const base = 1.03 - socket * 0.26 - nose * 0.2 - under * 0.3;
   const dark = 1 - 0.82 * eye - 0.6 * brow;
@@ -157,11 +157,10 @@ export function createLowPlayerGeometries(
         const front = Math.max(0, z / 0.5);
         if (ultra) return distantFace(x, y, z);
         const socket =
-          front *
-          (Math.exp(-(((Math.abs(x) - 0.16) / 0.1) ** 2 + ((y - 0.05) / 0.09) ** 2)) * 0.18);
+          front * (Math.exp(-(((Math.abs(x) - 0.16) / 0.1) ** 2 + (y / 0.09) ** 2)) * 0.18);
         const underChin = THREE.MathUtils.smoothstep(-y, 0.2, 0.56) * 0.18;
         const cheekFlush =
-          front * Math.exp(-(((Math.abs(x) - 0.18) / 0.14) ** 2 + ((y + 0.08) / 0.12) ** 2)) * 0.05;
+          front * Math.exp(-(((Math.abs(x) - 0.18) / 0.14) ** 2 + ((y + 0.14) / 0.12) ** 2)) * 0.05;
         const base = THREE.MathUtils.clamp(1.02 - socket - underChin, 0.72, 1.04);
         return [base + cheekFlush, base - cheekFlush * 0.25, base - cheekFlush * 0.4];
       },

@@ -12,11 +12,19 @@ export const SHORTS_HEM = 0.58;
 export function footballShorts(
   p: Pick<Proportions, "hipW" | "hipH" | "chestD" | "thigh" | "legR">,
   radial = 16,
-  options?: { waistOnly?: boolean; waistRows?: number; legRows?: number; rolledHem?: boolean },
+  options?: {
+    waistOnly?: boolean;
+    waistRows?: number;
+    legRows?: number;
+    rolledHem?: boolean;
+    /** The seat of long trousers: its openings close inside the trouser legs. */
+    seat?: boolean;
+  },
 ): THREE.BufferGeometry {
   const positions: number[] = [];
   const uvs: number[] = [];
   const openingLeg: number[] = [];
+  const lining: number[] = [];
   const indices: number[] = [];
   const centers = p.hipW * 0.36;
   // The crotch closes between the legs, but its outer contour still has to
@@ -42,7 +50,7 @@ export function footballShorts(
     // Keep a full front/seat panel until the lower rise. Collapsing its centre
     // from the waistband made a deep artificial cleft on both sides. Only
     // depth changes here; branch endpoints and leg skinning stay identical.
-    const depthSplit = THREE.MathUtils.smoothstep(t, 0.7, 1);
+    const depthSplit = THREE.MathUtils.smoothstep(t, 0.52, 1);
     for (let i = 0; i <= radial * 2; i++) {
       const right = i > radial;
       const phase = ((right ? i - radial : i) / radial) * Math.PI * 2;
@@ -58,7 +66,9 @@ export function footballShorts(
       append(
         xWaist + (xLeg - xWaist) * split,
         top + (crotch - top) * t,
-        zWaist + (zLeg - zWaist) * depthSplit,
+        // Half way between one waist and two legs both outlines are out of
+        // phase, and their mean pinched the garment in at the hip.
+        (zWaist + (zLeg - zWaist) * depthSplit) * (1 + 0.5 * depthSplit * (1 - depthSplit)),
         i / (radial * 2),
       );
     }
@@ -77,8 +87,9 @@ export function footballShorts(
       const t = row / legRows;
       const y = crotch + (hem - crotch) * t;
       const center = crotchRadius + (centers - crotchRadius) * t;
-      const width = crotchRadius * (1 - t) + (p.legR * 1.26 + 0.007) * t;
-      const depth = p.legR * (1.34 + t * 0.03) + 0.007;
+      const inset = options?.seat ? 1 - 0.3 * t : 1;
+      const width = (crotchRadius * (1 - t) + (p.legR * 1.26 + 0.007) * t) * inset;
+      const depth = (p.legR * (1.34 + t * 0.15) + 0.007) * inset;
       const turn = THREE.MathUtils.smoothstep(t, 0, 0.55) * openingTurn;
       const fold = Math.sin(Math.PI * t);
       const hemRoll = Math.exp(-(((t - 0.97) / 0.07) ** 2)) * 0.0022;
@@ -89,7 +100,11 @@ export function footballShorts(
         const seam = Math.exp(-(((Math.cos(phase) + 1) / 0.18) ** 2)) * fold * 0.002;
         const tension = Math.cos(phase * 7 + sign * t * 2.5 + 0.45 * Math.sin(phase * 2));
         const drape = (Math.sin(phase * 3 - t * 3) * 0.0024 + (1 + tension) * 0.0014) * fold;
-        const crease = Math.sin(phase * 5 + t * 4) * fold * 0.0025 + hemRoll + panel + seam + drape;
+        // Match shorts are cut wide and swing off the outside of the thigh. As
+        // close to the leg all round they looked like cycling shorts.
+        const flare = options?.seat ? 0 : p.legR * 0.19 * t * Math.max(0, -Math.cos(phase)) ** 1.5;
+        const crease =
+          Math.sin(phase * 5 + t * 4) * fold * 0.0025 + hemRoll + panel + seam + drape + flare;
         append(
           sign * (center - Math.cos(phase) * (width + crease)),
           y,
@@ -106,10 +121,12 @@ export function footballShorts(
       // edge and shows the inside of the cloth when a lifted leg exposes it.
       const rim = previous;
       const center = sign * centers;
+      lining.push(positions.length / 3 + radial + 1);
       const thickness = Math.max(p.legR * 0.026, 0.0016);
       for (const [inset, lift] of [
         [thickness * 0.7, thickness * 0.2],
-        [thickness, p.thigh * 0.18],
+        // The cloth is narrower up there than at its own flared hem.
+        [p.legR * 0.16, p.thigh * 0.18],
       ] as const) {
         const start = positions.length / 3;
         const scale = 1 - inset / (p.legR * 1.37 + 0.007);
@@ -140,7 +157,7 @@ export function footballShorts(
   for (let i = 0; i < attributes.count; i++) {
     const v = attributes.getY(i);
     const waistband = Math.exp(-(((v - 0.96) / 0.028) ** 2)) * 0.1;
-    const hemShade = Math.exp(-(((v - 0.015) / 0.036) ** 2)) * 0.225;
+    const hemShade = options?.seat ? 0 : Math.exp(-(((v - 0.015) / 0.036) ** 2)) * 0.225;
     const lateral = Math.abs(positions[i * 3]!) / (p.hipW * 0.36 + p.legR * 1.16 + 0.007);
     const panel =
       THREE.MathUtils.smoothstep(lateral, 0.89, 0.995) * 0.17 +
@@ -179,5 +196,12 @@ export function footballShorts(
     n.normalize();
     for (const i of list) normal.setXYZ(i, n.x, n.y, n.z);
   }
+  // Daylight comes through the weave, so the inside takes the light that falls
+  // on the outside. Lit from the thigh it covers, it was a black hole.
+  for (const first of lining)
+    for (let i = first; i <= first + radial; i++) {
+      geometry.getAttribute("color").setXYZ(i, 0.8, 0.8, 0.8);
+      normal.setXYZ(i, -normal.getX(i), -normal.getY(i), -normal.getZ(i));
+    }
   return geometry;
 }

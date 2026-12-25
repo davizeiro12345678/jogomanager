@@ -134,10 +134,11 @@ it.each([false, true])("covers the thigh from all angles (compact=%s)", (compact
           const ray = new THREE.Raycaster(new THREE.Vector3(), depth.clone().negate());
           for (let fraction = 0.18; fraction <= 0.45; fraction += 0.03) {
             for (const offset of [-0.65, -0.3, 0, 0.3, 0.65]) {
+              // From outside the far leg of the garment, not from within it.
               ray.ray.origin
                 .set(thighX, thighY - fraction * p.thigh, 0)
                 .addScaledVector(across, offset * p.legR)
-                .addScaledVector(depth, 0.3);
+                .addScaledVector(depth, 0.5);
               const thigh = ray.intersectObject(skin.mesh)[0];
               if (!thigh) continue;
               samples++;

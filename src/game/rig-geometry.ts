@@ -523,20 +523,23 @@ export function anatomicalNail(radius: number, length: number, radial = 16) {
   return geometry;
 }
 
+/** The ring that arm, forearm and long sleeve share, in arm radii. */
+const ELBOW = [0.8, 0.81] as const;
+
 /** Full cloth sleeve with an inset, rounded shoulder cap and the same elbow
  * ellipse as the forearm. The upper opening no longer forms a flat ledge. */
 export function tailoredSleeve(length: number, radius: number, radial: number, side = 1) {
   const geometry = clothSurface(
     anatomicalSection(
       [
-        { y: -length, width: radius * 0.75, depth: radius * 0.78 },
-        { y: -length * 0.84, width: radius * 0.8, depth: radius * 0.84 },
+        { y: -length, width: radius * ELBOW[0], depth: radius * ELBOW[1] },
+        { y: -length * 0.84, width: radius * 0.83, depth: radius * 0.85 },
         { y: -length * 0.55, width: radius * 0.99, depth: radius * 1.06 },
-        { y: -length * 0.24, width: radius * 1.13, depth: radius * 1.12 },
-        { y: -length * 0.1, width: radius * 0.99, depth: radius * 1.03 },
-        { y: -length * 0.02, width: radius * 0.76, depth: radius * 0.84 },
-        { y: length * 0.035, width: radius * 0.45, depth: radius * 0.53 },
-        { y: length * 0.07, width: radius * 0.12, depth: radius * 0.12 },
+        { y: -length * 0.26, width: radius * 1.11, depth: radius * 1.12 },
+        { y: -length * 0.13, width: radius * 0.97, depth: radius * 1.02 },
+        { y: -length * 0.045, width: radius * 0.75, depth: radius * 0.83 },
+        { y: length * 0.02, width: radius * 0.47, depth: radius * 0.54 },
+        { y: length * 0.065, width: radius * 0.12, depth: radius * 0.12 },
       ],
       radial,
       1,
@@ -546,43 +549,55 @@ export function tailoredSleeve(length: number, radius: number, radial: number, s
   );
   // Cloth folds must not separate the elbow seam from the authored forearm.
   const position = geometry.getAttribute("position");
+  const shade = geometry.getAttribute("color");
   for (let i = 0; i < position.count; i++) {
+    // The cloth goes on into the forearm: this end is no hem to darken.
+    if (position.getY(i) < -length * 0.86) shade.setXYZ(i, 1, 1, 1);
     const cap = THREE.MathUtils.smoothstep(position.getY(i) / length, -0.25, 0.07);
     position.setX(i, position.getX(i) - side * radius * 1.55 * cap ** 3);
   }
   for (let i = 0; i <= radial; i++) {
     const angle = (i / radial) * Math.PI * 2;
-    position.setXYZ(i, Math.sin(angle) * radius * 0.75, -length, Math.cos(angle) * radius * 0.78);
+    position.setXYZ(
+      i,
+      Math.sin(angle) * radius * ELBOW[0],
+      -length,
+      Math.cos(angle) * radius * ELBOW[1],
+    );
   }
   refreshSurfaceNormals(geometry);
   // The lower ring joins the authored forearm's radial surface normals.
   const normal = geometry.getAttribute("normal");
   for (let i = 0; i <= radial; i++) {
     const n = new THREE.Vector3(
-      position.getX(i) / (radius * 0.75) ** 2,
+      position.getX(i) / (radius * ELBOW[0]) ** 2,
       0,
-      position.getZ(i) / (radius * 0.78) ** 2,
+      position.getZ(i) / (radius * ELBOW[1]) ** 2,
     ).normalize();
     normal.setXYZ(i, n.x, 0, n.z);
   }
   return geometry;
 }
 
+/** Half width and depth of a short sleeve's opening, in upper-arm radii. */
+export const SLEEVE_CUFF = [1.27, 1.42] as const;
+
 /** A deltoid dome rolls inward into the torso. Its lower cuff retains the
  * existing upper-arm envelope and all parts merge into the same jersey draw. */
 export function shoulderSleeve(length: number, radius: number, radial: number, side = 1) {
   const geometry = anatomicalSection(
     [
-      // Clear the sculpted upper-arm bicep and compression undershirt envelope
-      // cleanly at the cuff while flowing smoothly up into the deltoid cap.
-      { y: -length * 0.48, width: radius * 1.14, depth: radius * 1.27 },
-      { y: -length * 0.3, width: radius * 1.17, depth: radius * 1.25 },
+      // The cuff hangs open around the bicep; the cloth rests on the deltoid
+      // above it and falls straight. A cuff as tight as the shoulder is wide
+      // made a balloon of every sleeve.
+      { y: -length * 0.48, width: radius * SLEEVE_CUFF[0], depth: radius * SLEEVE_CUFF[1] },
+      { y: -length * 0.34, width: radius * 1.23, depth: radius * 1.34 },
       // The deltoid falls away in one curve. Holding full width up to the
       // joint gave every athlete the square corners of shoulder pads.
-      { y: -length * 0.17, width: radius * 1.115, depth: radius * 1.17 },
-      { y: -length * 0.08, width: radius * 0.95, depth: radius * 1.03 },
-      { y: -length * 0.015, width: radius * 0.73, depth: radius * 0.83 },
-      { y: length * 0.03, width: radius * 0.47, depth: radius * 0.56 },
+      { y: -length * 0.2, width: radius * 1.09, depth: radius * 1.17 },
+      { y: -length * 0.11, width: radius * 0.93, depth: radius * 1 },
+      { y: -length * 0.04, width: radius * 0.72, depth: radius * 0.8 },
+      { y: length * 0.018, width: radius * 0.47, depth: radius * 0.54 },
       { y: length * 0.06, width: radius * 0.12, depth: radius * 0.12 },
     ],
     radial,
@@ -710,7 +725,10 @@ const bootWidthFinish = (x: number, z: number, height: number, side: number) => 
   const outer = THREE.MathUtils.clamp((side * x) / (height * 0.65), 0, 1);
   const arch = Math.exp(-(((z + 0.025) / 0.16) ** 2));
   const toe = Math.exp(-(((z - 0.42) / 0.15) ** 2));
-  return 1 - arch * medial * 0.14 + toe * medial * 0.035 - toe * outer * 0.055;
+  // A heel is two thirds as wide as the ball of the foot. The ground envelope is
+  // not, and lofted straight from it the counter looked like a ball from behind.
+  const heel = Math.exp(-(((z + 0.21) / 0.12) ** 2));
+  return 1 - arch * medial * 0.14 + toe * medial * 0.035 - toe * outer * 0.055 - heel * 0.24;
 };
 
 /** Height on the handed upper, used only while constructing its details. */
@@ -732,6 +750,15 @@ export function footballBootUpperY(
   );
 }
 
+/** The heel counter stands on the sole and turns round behind the foot. The
+ * ground envelope ends in one small ring there: lofted as it is, it closed the
+ * upper with a flat disc hanging clear of the plate. */
+const HEEL_COUNTER = [
+  { z: -0.3, width: 0.03, depth: 0.24, centerDepth: 0.38 },
+  { z: -0.293, width: 0.24, depth: 0.32, centerDepth: 0.32 },
+  { z: -0.262, width: 0.43, depth: 0.41, centerDepth: 0.23 },
+] as const;
+
 /** A continuous last with a fitted heel, instep and flattened toe box. */
 export function footballBoot(
   length: number,
@@ -742,12 +769,14 @@ export function footballBoot(
   side: -1 | 1 = 1,
 ) {
   const geometry = anatomicalSection(
-    FOOTBALL_BOOT_PROFILE.map((section) => ({
-      y: section.z * length,
-      width: section.width * height,
-      depth: height * (sole ? 0.045 : section.depth),
-      centerDepth: height * (sole ? 0.64 : section.centerDepth),
-    })),
+    [...(sole ? [FOOTBALL_BOOT_PROFILE[0]] : HEEL_COUNTER), ...FOOTBALL_BOOT_PROFILE.slice(1)].map(
+      (section) => ({
+        y: section.z * length,
+        width: section.width * height,
+        depth: height * (sole ? 0.045 : section.depth),
+        centerDepth: height * (sole ? 0.64 : section.centerDepth),
+      }),
+    ),
     radial,
     1,
     true,
@@ -872,6 +901,93 @@ function smoothRingSeams(geometry: THREE.BufferGeometry, radial: number) {
   }
 }
 
+/**
+ * Muscles of a footballer's limbs as swellings and furrows of one surface:
+ * height, position along the limb, its spread, bearing from the front (positive
+ * towards the other leg) and its spread. Height is a fraction of the limb
+ * radius, bearings are radians. Without them a bare leg was a lit tube.
+ */
+type Muscle = readonly [number, number, number, number, number];
+const BACK = Math.PI;
+const MUSCLES: Record<LimbProfile, readonly Muscle[]> = {
+  thigh: [
+    [0.153, 0.5, 0.24, 0, 0.9],
+    [0.056, 0.5, 0.24, BACK, 0.9],
+    [0.09, 0.45, 0.22, 1.57, 0.6],
+    [0.067, 0.45, 0.22, -1.57, 0.6],
+    [0.137, 0.42, 0.22, -1.05, 0.5],
+    [0.088, 0.77, 0.1, -0.78, 0.36],
+    [0.165, 0.82, 0.08, 0.8, 0.42],
+    [0.103, 0.5, 0.24, 0, 0.36],
+    [-0.091, 0.86, 0.06, 0, 0.3],
+    [-0.062, 0.56, 0.24, 0.5, 0.17],
+    [-0.088, 0.5, 0.3, 1.45, 0.28],
+    [0.117, 0.46, 0.24, BACK - 0.5, 0.42],
+    [0.118, 0.46, 0.24, BACK + 0.5, 0.42],
+    [0.067, 0.89, 0.07, BACK - 0.75, 0.25],
+    [0.069, 0.89, 0.07, BACK + 0.75, 0.25],
+  ],
+  calf: [
+    [0.259, 0.36, 0.18, BACK, 0.9],
+    [0.037, 0.28, 0.15, -0.6, 0.32],
+    [0.016, 0.46, 0.24, 0.02, 0.2],
+    [-0.095, 0.44, 0.22, 0.55, 0.32],
+    [0.079, 0.36, 0.1, BACK - 0.9, 0.46],
+    [0.041, 0.28, 0.09, BACK + 0.9, 0.44],
+    [-0.134, 0.36, 0.14, BACK, 0.24],
+    [0.05, 0.57, 0.09, BACK - 1.2, 0.35],
+    [0.045, 0.56, 0.09, BACK + 1.2, 0.35],
+    [-0.05, 0.8, 0.12, BACK - 0.7, 0.28],
+    [-0.05, 0.8, 0.12, BACK + 0.7, 0.28],
+  ],
+  upperArm: [
+    [0.132, 0.47, 0.2, 0, 0.9],
+    [0.147, 0.45, 0.2, BACK, 0.9],
+    [0.03, 0.28, 0.18, 1.57, 0.6],
+    [0.03, 0.28, 0.18, -1.57, 0.6],
+    [0.147, 0.52, 0.18, 0, 0.55],
+    [-0.058, 0.6, 0.2, 1.35, 0.24],
+    [-0.058, 0.6, 0.2, -1.35, 0.24],
+    [0.058, 0.44, 0.18, BACK + 0.5, 0.45],
+    [-0.029, 0.74, 0.1, BACK, 0.4],
+  ],
+  forearm: [
+    [0.065, 0.36, 0.2, 0, 0.9],
+    [0.058, 0.36, 0.2, BACK, 0.9],
+    [0.037, 0.33, 0.18, 1.57, 0.6],
+    [0.04, 0.33, 0.18, -1.57, 0.6],
+    [0.101, 0.17, 0.12, -0.95, 0.5],
+    [0.082, 0.25, 0.15, 0.95, 0.5],
+    [0.072, 0.25, 0.15, BACK + 0.8, 0.45],
+    [-0.063, 0.32, 0.18, 0.05, 0.25],
+    [-0.042, 0.4, 0.2, BACK, 0.22],
+  ],
+};
+/** The knee belongs to both segments: position counts from the joint itself, so
+ * the last ring of the thigh and the first of the shin stay the same ring. */
+const KNEE: readonly Muscle[] = [
+  [0.136, 0, 0.08, 0, 0.42],
+  [-0.08, 0.015, 0.05, 0.95, 0.28],
+  [-0.08, 0.015, 0.05, -0.95, 0.28],
+  [0.07, 0.13, 0.05, 0, 0.26],
+  [-0.072, 0, 0.09, BACK, 0.45],
+];
+
+/** How far the muscles lift the surface, and how deep the furrows are there. */
+function muscleRelief(muscles: readonly Muscle[], u: number, bearing: number) {
+  let relief = 0,
+    furrow = 0;
+  for (const [height, at, along, towards, around] of muscles) {
+    if (Math.abs(u - at) > along * 2.4) continue;
+    const turn = Math.abs(bearing - towards) % (Math.PI * 2);
+    const apart = Math.min(turn, Math.PI * 2 - turn);
+    const part = height * Math.exp(-(((u - at) / along) ** 2) - (apart / around) ** 2);
+    relief += part;
+    furrow += Math.min(0, part);
+  }
+  return [relief, furrow] as const;
+}
+
 /** Shared tapered anatomy for both skinned and instanced players. The pivot
  * is at the proximal joint and the segment extends down to -length.
  * Skinned ends share blended rings. Rigid instances need rounded, overlapping
@@ -891,10 +1007,10 @@ export function anatomicalLimb(
       [0.24, 1.1, 1.02],
       [0.55, 0.98, 1.06],
       [0.84, 0.79, 0.82],
-      [1, 0.75, 0.78],
+      [1, ...ELBOW],
     ],
     forearm: [
-      [0, 0.75, 0.78],
+      [0, ...ELBOW],
       [0.2, 0.846, 0.84],
       [0.46, 0.775, 0.733],
       [0.8, 0.59, 0.51],
@@ -962,107 +1078,46 @@ export function anatomicalLimb(
         (kind === "calf" && front < 0 ? upperJoint * 0.032 : 0) +
         (kind === "forearm" && front > 0 ? upperJoint * 0.028 : 0));
     complexion.set([1 - crease, 1 - warmth - crease, 1 - warmth * 1.35 - crease], i * 3);
-    const bulge =
-      kind === "upperArm"
-        ? (front > 0 ? 0.12 : 0.095) * Math.exp(-(((u - 0.46) / 0.24) ** 2))
-        : kind === "thigh"
-          ? (front > 0 ? 0.135 : 0.075) * Math.exp(-(((u - 0.5) / 0.3) ** 2))
-          : kind === "calf"
-            ? (front > 0 ? 0.0 : 0.21) * Math.exp(-(((u - 0.31) / 0.2) ** 2))
-            : 0.068 * Math.exp(-(((u - 0.31) / 0.28) ** 2));
-    const angular = Math.abs(z) / Math.max(radius * 0.1, Math.hypot(x, z));
-    position.setZ(i, z + front * radius * bulge * envelope * angular);
-    // Athletic tibia stays straight anteriorly while twin gastrocnemius heads
-    // bulge posteriorly and taper cleanly into the Achilles tendon & ankle.
-    const lateral = Math.abs(x) / Math.max(radius * 0.1, Math.hypot(x, z));
-    if (kind === "calf") {
-      const shin = Math.exp(-(((u - 0.58) / 0.3) ** 2)) * (1 - lateral) ** 3;
-      const heads = Math.exp(-(((u - 0.3) / 0.17) ** 2)) * lateral * (1 - lateral) * 4;
-      const soleus = Math.exp(-(((u - 0.55) / 0.2) ** 2)) * lateral * (1 - lateral) * 4;
-      const posteriorShift = -radius * 0.065 * envelope * Math.exp(-(((u - 0.32) / 0.22) ** 2));
-      position.setZ(
-        i,
-        position.getZ(i) +
-          posteriorShift +
-          radius * envelope * (front > 0 ? shin * 0.024 : -heads * 0.068 - soleus * 0.022) +
-          (front > 0
-            ? radius *
-              0.068 *
-              Math.sqrt(Math.max(0, Math.sin(Math.PI * THREE.MathUtils.clamp(u, 0, 1)))) *
-              Math.exp(-(((u - 0.075) / 0.11) ** 2)) *
-              angular ** 2
-            : 0),
-      );
-    } else if (kind === "forearm") {
-      position.setX(i, x * (1 + envelope * lateral * 0.078 * Math.exp(-(((u - 0.27) / 0.2) ** 2))));
-    } else if (kind === "thigh" && front > 0) {
-      const teardrop = Math.exp(-(((u - 0.79) / 0.12) ** 2)) * lateral;
-      const rectus = Math.exp(-(((u - 0.48) / 0.26) ** 2)) * (1 - lateral) ** 2;
-      const separation = Math.exp(-(((lateral - 0.56) / 0.11) ** 2) - ((u - 0.58) / 0.27) ** 2);
-      const quadricepsTendon =
-        Math.exp(-((x / Math.max(radius * 0.1, radius * 0.36)) ** 2) - ((u - 0.9) / 0.1) ** 2) *
-        angular;
-      position.setZ(
-        i,
-        position.getZ(i) +
-          radius *
-            envelope *
-            angular *
-            (teardrop * 0.112 + rectus * 0.062 + quadricepsTendon * 0.02 - separation * 0.038),
-      );
-    } else if (kind === "upperArm") {
-      const deltoid = Math.exp(-(((u - 0.2) / 0.17) ** 2));
-      const flexor = Math.exp(-(((u - 0.55) / 0.235) ** 2));
-      const extensor = Math.exp(-(((u - 0.44) / 0.26) ** 2));
-      position.setX(i, x * (1 + envelope * lateral * deltoid * 0.078));
-      position.setZ(
-        i,
-        position.getZ(i) *
-          (1 + envelope * angular * (front > 0 ? flexor * 0.085 : extensor * 0.056)),
-      );
-    }
-    // Medial quadriceps/calf heads and the forearm flexors mirror across the
-    // body. Their envelope vanishes at both joints, preserving bind seams.
-    const medial = THREE.MathUtils.clamp((-x * side) / radius, -1, 1);
-    if (kind !== "upperArm") {
-      const landmark = kind === "thigh" ? 0.72 : kind === "calf" ? 0.32 : 0.3;
-      const relief = Math.exp(-(((u - landmark) / 0.21) ** 2));
-      const reliefStrength = kind === "thigh" ? 0.045 : kind === "calf" ? 0.035 : 0.035;
-      position.setZ(
-        i,
-        position.getZ(i) +
-          radius *
-            reliefStrength *
-            envelope *
-            relief *
-            medial *
-            angular *
-            (kind === "calf" ? -1 : 1),
-      );
-    }
-    // Quadriceps sweep widens the athletic thigh; calves keep a lean athletic front silhouette.
-    if (kind === "thigh" || kind === "calf")
-      position.setX(
-        i,
-        position.getX(i) *
-          (1 +
-            envelope *
-              (kind === "thigh" ? 0.068 : 0.015) *
-              Math.exp(-(((u - (kind === "thigh" ? 0.43 : 0.33)) / 0.23) ** 2))),
-      );
+    const around = Math.hypot(x, z);
+    if (around < radius * 0.1) continue;
+    const bearing = Math.atan2(-x * side, z);
+    const [muscle, dip] = muscleRelief(MUSCLES[kind], u, bearing);
+    const [knee, hollow] =
+      kind === "thigh" || kind === "calf"
+        ? muscleRelief(KNEE, kind === "thigh" ? u - 1 : u, bearing)
+        : [0, 0];
+    // Nothing of a muscle reaches the joints: both segments end on one ring.
+    const ends =
+      THREE.MathUtils.smoothstep(u, 0, 0.12) * (1 - THREE.MathUtils.smoothstep(u, 0.93, 1));
+    const swell = 1 + ((muscle * ends + knee) * radius) / around;
+    // The Achilles tendon turns back into the heel. A leg that came straight
+    // down into the boot left the counter behind it like a slipper.
+    const tendon =
+      kind === "calf" && front < 0
+        ? (radius * 0.36 * z * THREE.MathUtils.smoothstep(u, 0.84, 1.03)) / around
+        : 0;
+    position.setXYZ(i, x * swell, position.getY(i), z * swell + tendon);
+    // A furrow holds shade that no lamp of the stadium reaches.
+    const shade = 1 + (dip * ends + hollow) * 1.5;
+    for (let c = 0; c < 3; c++) complexion[i * 3 + c]! *= shade;
   }
   geometry.setAttribute("color", new THREE.BufferAttribute(complexion, 3));
   refreshSurfaceNormals(geometry);
   smoothRingSeams(geometry, radial);
   if (rigidEnds) return geometry;
-  // Matching ellipse, weights and radial normals on both sides of a joint.
+  // Both segments of a joint end on this ring. Its normals come from the ring
+  // alone: taken from the faces on either side, they drew a line across it.
   const normals = geometry.getAttribute("normal");
   const rows = geometry.getAttribute("position").count / (radial + 1);
   for (const row of [0, rows - 1])
-    for (let side = 0; side <= radial; side++) {
-      const i = row * (radial + 1) + side;
-      const n = new THREE.Vector3(normals.getX(i), 0, normals.getZ(i)).normalize();
-      normals.setXYZ(i, n.x, n.y, n.z);
+    for (let step = 0; step <= radial; step++) {
+      const from = row * (radial + 1);
+      const next = from + ((step + 1) % radial),
+        last = from + ((step + radial - 1) % radial);
+      const x = position.getZ(last) - position.getZ(next),
+        z = position.getX(next) - position.getX(last);
+      const size = Math.hypot(x, z);
+      normals.setXYZ(from + step, x / size, 0, z / size);
     }
   return geometry;
 }
@@ -1213,6 +1268,45 @@ export function fittedLimbCover(
   ]);
   refreshSurfaceNormals(cover);
   return cover;
+}
+
+/** Straight cloth trousers: they hang from the seat, clear the knee and break
+ * on the shoe. Cut from the limb itself they showed every muscle, like tights. */
+export function trouserLeg(
+  kind: "thigh" | "calf",
+  length: number,
+  radius: number,
+  radial: number,
+): THREE.BufferGeometry {
+  const rings =
+    kind === "thigh"
+      ? [
+          [1.03, 1, 1.05],
+          [0.7, 1.1, 1.15],
+          [0.42, 1.22, 1.24],
+          // Its open end starts inside the seat.
+          [0.2, 1.2, 1.22],
+          [0, 0.98, 1],
+        ]
+      : [
+          [1.02, 0.86, 1.04],
+          [0.75, 0.86, 1.01],
+          [0.35, 0.95, 1.06],
+          [0, 1, 1.05],
+        ];
+  return clothSurface(
+    anatomicalSection(
+      rings.map(([u, width, depth]) => ({
+        y: -length * u!,
+        width: radius * width!,
+        depth: radius * depth!,
+      })),
+      radial,
+      1,
+      false,
+    ),
+    0.0016,
+  );
 }
 
 /** Continuous skin under the cuff, inset only where the garment covers it. */

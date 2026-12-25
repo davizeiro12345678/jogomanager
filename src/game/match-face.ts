@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import type { PlayerLook, Proportions } from "./player-model";
-import { faceMorphology, skinAlbedo } from "./player-morphology";
+import { FACE, faceMorphology, irisTone, skinAlbedo } from "./player-morphology";
 import {
   eyebrowSurface,
   eyelidSurface,
@@ -58,14 +58,14 @@ export function matchFaceParts(
   // In the shade of the brow the white of an eye is a grey, never the
   // brightest thing on the field.
   const white = new THREE.Color("#a8a099").lerp(skin, 0.25);
-  const iris = new THREE.Color(look.eyeColor).multiplyScalar(0.7);
+  const iris = new THREE.Color(irisTone(look)).multiplyScalar(0.7);
   const dark = new THREE.Color("#0d0806");
   const lash = skin.clone().multiplyScalar(0.2).lerp(dark, 0.45);
   const hair = new THREE.Color(look.hairColor).lerp(dark, 0.35);
   for (const side of [-1, 1] as const) {
     add(paint(eyePatch(P, side, look.seed), (_u, _v, target) => target.copy(white), true));
     const x = side * P.headW * morphology.eyeSpacing;
-    const y = R * (0.14 + side * morphology.eyeAsymmetry);
+    const y = R * (FACE.eye + side * morphology.eyeAsymmetry);
     const disc = new THREE.RingGeometry(0, R * 0.062, 14, 3);
     const position = disc.getAttribute("position");
     const radial = disc.getAttribute("uv");
@@ -103,7 +103,7 @@ export function matchFaceParts(
     // A real brow is two pixels tall at match distance: give it more body.
     const brow = eyebrowSurface(P, side, look.seed);
     const row = brow.getAttribute("position");
-    const middle = R * (0.3 + side * morphology.browAsymmetry);
+    const middle = R * (FACE.brow - 0.01 + side * morphology.browAsymmetry);
     for (let i = 0; i < row.count; i++) {
       const y = middle + (row.getY(i) - middle) * 1.6;
       row.setY(i, y);
@@ -156,10 +156,11 @@ export function deepenMatchHead(geometry: THREE.BufferGeometry, P: Proportions, 
     const x = Math.abs(position.getX(i)) / P.headW;
     const y = position.getY(i) / P.headR;
     const front = THREE.MathUtils.smoothstep(position.getZ(i) / P.headD, 0.1, 0.6);
-    const socket = bell(x, face.eyeSpacing, 0.2) * bell(y, 0.19, 0.1);
-    const nose = bell(x, 0.2, 0.07) * bell(y, -0.12, 0.2) + bell(x, 0, 0.16) * bell(y, -0.36, 0.05);
-    const lip = bell(x, 0, 0.24) * bell(y, -0.6, 0.05);
-    const cheek = bell(x, 0.72, 0.16) * bell(y, -0.34, 0.24);
+    const socket = bell(x, face.eyeSpacing, 0.2) * bell(y, FACE.eye + 0.05, 0.09);
+    const nose =
+      bell(x, 0.2, 0.07) * bell(y, -0.22, 0.2) + bell(x, 0, 0.16) * bell(y, -0.47, 0.045);
+    const lip = bell(x, 0, 0.24) * bell(y, -0.78, 0.05);
+    const cheek = bell(x, 0.66, 0.15) * bell(y, -0.45, 0.22);
     const under = THREE.MathUtils.smoothstep(-y, 0.82, 1.1);
     const shade =
       1 - front * (socket * 0.34 + nose * 0.22 + lip * 0.16 + cheek * 0.12) - under * 0.36;

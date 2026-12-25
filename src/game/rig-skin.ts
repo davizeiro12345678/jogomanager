@@ -30,6 +30,7 @@ import { handBoneSpecs, FINGER_LENGTHS, type HandJoint } from "./player-hands";
 import { CORRECTIVE_DRIVERS, type CorrectiveJoint, type TwistJoint } from "./rig-correctives";
 import type { PlayerMaterials } from "./player-materials";
 import type { Proportions } from "./player-model";
+import { FACE } from "./player-morphology";
 import { eyelidPivot } from "./player-sculpt";
 import { retainSharedDetailMaterials } from "./rig-materials";
 
@@ -149,8 +150,16 @@ function jointSpecs(P: Proportions, handRadius: number, seed: number): JointSpec
     // conjugado — os dois olhos sempre juntos, como no olho real)
     { joint: "eyes", parent: "face", offset: [0, 0, 0] },
     { joint: "jaw", parent: "face", offset: [0, -P.headR * 0.18, -P.headD * 0.26] },
-    { joint: "browL", parent: "face", offset: [P.headW * 0.36, P.headR * 0.31, P.headD * 0.86] },
-    { joint: "browR", parent: "face", offset: [-P.headW * 0.36, P.headR * 0.31, P.headD * 0.86] },
+    {
+      joint: "browL",
+      parent: "face",
+      offset: [P.headW * 0.36, P.headR * FACE.brow, P.headD * 0.86],
+    },
+    {
+      joint: "browR",
+      parent: "face",
+      offset: [-P.headW * 0.36, P.headR * FACE.brow, P.headD * 0.86],
+    },
     {
       joint: "eyelidUpperL",
       parent: "face",
@@ -606,7 +615,7 @@ function addSkinning(
           1 - THREE.MathUtils.smoothstep(positions.getY(i), -p.footH * 0.1, p.footH * 0.24),
         );
     }
-    if (part === "hips" && !ctx.trousers) {
+    if (part === "hips") {
       const x = positions.getX(i);
       const y = positions.getY(i);
       // The top stays at the waist; each opening follows its femur. The
@@ -696,13 +705,13 @@ function addSkinning(
       // The sculpted chin and fitted beard share the animated jaw. No
       // duplicate chin mesh protrudes when the athlete breathes or shouts.
       const jawBlend =
-        (1 - THREE.MathUtils.smoothstep(positions.getY(i), -p.headR * 0.8, -p.headR * 0.4)) *
+        (1 - THREE.MathUtils.smoothstep(positions.getY(i), -p.headR * 0.95, -p.headR * 0.56)) *
         THREE.MathUtils.smoothstep(positions.getZ(i), -p.headD * 0.32, p.headD * 0.36);
       skinIndex[i * 4 + 1] = indexOf.jaw;
       skinWeight[i * 4] = 1 - jawBlend;
       skinWeight[i * 4 + 1] = jawBlend;
     }
-    if (part === "face" && positions.getY(i) > p.headR * 0.268) {
+    if (part === "face" && positions.getY(i) > p.headR * (FACE.eye + 0.088)) {
       // Only the separate eyebrow curves occupy this upper-face band. Their
       // pivots allow effort and celebration without moving the eye sockets.
       skinIndex[i * 4] = positions.getX(i) > 0 ? indexOf.browL : indexOf.browR;

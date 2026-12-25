@@ -290,7 +290,7 @@ describe("rig body", () => {
       );
     expect(vertices(high, "thumbL")).toBeGreaterThan(vertices(low, "thumbL"));
     expect(vertices(high, "hips")).toBeGreaterThan(vertices(low, "hips"));
-    // A close-up-only nail and two short outseams are deliberately tiny. Keep
+    // A close-up-only nail and a finer waistband are deliberately tiny. Keep
     // their high-quality surplus bounded, so future visual polish cannot turn
     // a shared articulated joint into a hidden LOD triangle regression.
     expect(vertices(high, "thumbL") - vertices(low, "thumbL")).toBeLessThanOrEqual(24);
