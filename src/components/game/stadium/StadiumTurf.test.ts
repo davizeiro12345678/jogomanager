@@ -35,7 +35,7 @@ it("keeps procedural turf detail through preset promotion and releases it at the
     PlaneGeometry,
   });
   const root = createRoot(new EventTarget());
-  const sim = { home: { clubId: "test-home" } } as SimView;
+  const sim = { home: { clubId: "test-home" }, minute: () => 0 } as unknown as SimView;
   const presentation = { lightVector: [52, 47, 68] as const, standRings: 5, shadeStrength: 0.36 };
   const pitches = (quality: "baixa" | "media", second = false) =>
     createElement(
@@ -117,7 +117,7 @@ it.each([
       const store = root.render(
         createElement(Pitch, {
           quality: "media",
-          sim: { home: { clubId: "test-home" } } as SimView,
+          sim: { home: { clubId: "test-home" }, minute: () => 0 } as unknown as SimView,
           wet: 1,
           mow: "stripes",
           webgl2,

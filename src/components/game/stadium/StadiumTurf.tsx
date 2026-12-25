@@ -320,6 +320,7 @@ export function Pitch({
   useFrame(({ clock }) => {
     const uniforms = pitchSurfaceUniforms(surface);
     uniforms.pitchTime.value = clock.elapsedTime;
+    uniforms.pitchPlayed.value = THREE.MathUtils.clamp(sim.minute() / 90, 0, 1);
     uniforms.pitchGoalFlash.value = goalPulse ? THREE.MathUtils.clamp(goalPulse.current, 0, 1) : 0;
   });
   useEffect(() => () => surface.dispose(), [surface]);

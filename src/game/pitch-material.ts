@@ -57,6 +57,9 @@ function pitchUniforms(options: PitchSurfaceOptions, wet: number) {
     },
     pitchPaintColor: { value: new THREE.Color(options.snow ? "#ff9c32" : "#d7ddd2") },
     pitchWet: { value: wet },
+    /** 0 at kick-off, 1 at the final whistle: boots open the sward, tread the
+     * snow thin and spread the puddles as the match goes on. */
+    pitchPlayed: { value: 0 },
     /** Seconds; only the rings of the raindrops in puddles read it. */
     pitchTime: { value: 0 },
     pitchFloodlight: {
@@ -177,7 +180,7 @@ function compileBroadcastSurface(shader: PitchShader, snow: boolean) {
         diffuseColor.rgb *= mix(vec3(0.94, 0.99, 1.06), vec3(1.06, 1.01, 0.90), leaf.r);
         // Traffic opens the sward from the gaps between leaves and between
         // clumps, never as an even stain. The club decides how far.
-        float bareGround = min(1.0, turfTraffic * (0.22 + 1.7 * pitchWearOpacity)
+        float bareGround = min(1.0, turfTraffic * (0.22 + 1.7 * pitchWearOpacity) * (0.75 + 0.5 * pitchPlayed)
           * (1.0 - smoothstep(0.24, 0.66,
             leaf.g + clumpTone * 0.24 - turfFleck * 0.16 - (turfTraffic - 0.5) * 0.34)));
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.128, 0.104, 0.052), bareGround * 0.85);
@@ -195,7 +198,7 @@ function compileBroadcastSurface(shader: PitchShader, snow: boolean) {
             ? `
         // Leaf tips break the crust. Its rim is thin and lets the ground
         // through in blue; the grass beside it lies in its shade.
-        float snowSoft = 0.09 + 0.3 * max(mowFootprint.x, mowFootprint.y);
+        float snowSoft = 0.13 + 0.3 * max(mowFootprint.x, mowFootprint.y);
         float snowCover = turfSnow(groundXZ, lineEdge,
           (leaf.g - 0.45) * 0.5 + clumpTone * 0.42, snowSoft);
         float snowRim = 4.0 * snowCover * (1.0 - snowCover);

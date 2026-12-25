@@ -93,6 +93,7 @@ uniform vec4 turfMow; uniform float turfRings;
 uniform vec2 pitchHalf; uniform vec3 pitchKeyDirection;
 uniform vec4 pitchShade; uniform float pitchShadeStrength;
 uniform float pitchWet; uniform float pitchFloodlight; uniform float pitchTime;
+uniform float pitchPlayed;
 float turfHash(vec2 p) {
   vec3 q = fract(p.xyx * vec3(0.1031, 0.1030, 0.0973));
   q += dot(q, q.yzx + 33.33);
@@ -162,7 +163,7 @@ vec3 turfColour(vec2 xz, vec2 footprint, float ragged) {
   float centre = 1.0 - smoothstep(0.4, 5.5, length(xz) + turfPatch);
   float run = 1.0 - smoothstep(0.15, 0.85, abs(q.y - field.y - 1.0));
   // Wear comes in patches a stride wide, never as an even stain.
-  turfTraffic = clamp(max(max(mouth, spots * 0.6), max(centre * 0.26, run * 0.4)) * (1.0 + turfFleck * 0.7), 0.0, 1.0);
+  turfTraffic = clamp(max(max(mouth, spots * 0.44), max(centre * 0.26, run * 0.4)) * (1.0 + turfFleck * 0.7), 0.0, 1.0);
   // Heavy rain stands where boots have pressed the ground down, never on the
   // open pitch. A merely damp one keeps water in its worst spots only, and
   // melting snow at night none.
@@ -170,7 +171,7 @@ vec3 turfColour(vec2 xz, vec2 footprint, float ragged) {
     turfPool = 0.0;
   #else
     turfPool = pitchWet < 0.5 ? 0.0 : smoothstep(0.31, 0.53,
-      turfTraffic * 0.56 + turfPatch * 0.26 + turfFleck * 0.13 + (pitchWet - 1.0) * 0.62);
+      turfTraffic * (0.50 + 0.14 * pitchPlayed) + turfPatch * 0.26 + turfFleck * 0.13 + (pitchWet - 1.0) * 0.62);
   #endif
   vec2 view = cameraPosition.xz - xz;
   float reach = max(length(view), 0.2);
@@ -197,17 +198,17 @@ vec3 turfColour(vec2 xz, vec2 footprint, float ragged) {
 // Share of the ground under snow, after turfColour. edge = pitchLineEdge here,
 // tips = how far leaves and clumps stand out, soft = half the width of the rim.
 float turfSnow(vec2 xz, float edge, float tips, float soft) {
-  // Boots break the snow into short marks along the run of play. The middle of
-  // the pitch is trodden thin; the corners stay white.
-  float runs = max(turfNoise(vec2(xz.x * 0.17 + turfPatch * 0.3, xz.y * 1.55 + turfPatch) + 11.0),
-    turfNoise(vec2(xz.x * 0.26 - xz.y * 0.17, xz.y * 1.20 + xz.x * 0.21) + 31.0));
+  // Snow lies in drifts of every size, and boots scatter it into smaller ones.
+  // The middle of the pitch is trodden thin; the corners stay white.
+  float drift = turfNoise(mat2(0.6, -0.8, 0.8, 0.6) * xz * 0.43 + 11.0);
+  float steps = turfNoise(vec2(xz.x * 0.75, xz.y * 1.35) + drift * 0.8 + 31.0);
   float play = 1.0 - smoothstep(0.1, 1.05, length(xz / pitchHalf * vec2(0.8, 1.0)));
   // The ground staff sweep a strip along every line.
   float swept = 1.0 - smoothstep(0.14, 0.37 + soft, edge + turfFleck * 0.09);
-  float depth = 0.40 + turfPatch * 0.32 + turfFleck * 0.22
-    - turfTraffic * 0.7 - play * 0.24 - smoothstep(0.15, 0.7, runs) * (0.16 + 0.4 * play) - swept;
-  // Trodden marks keep a frosted veil: bare green stripes would compete with
-  // the players. Only the swept strips are clean, for the orange paint.
+  float depth = 0.46 + turfPatch * 0.22 + drift * 0.24 + turfFleck * 0.20
+    + steps * (0.10 + 0.20 * play) - turfTraffic * 0.7 - play * (0.34 + 0.22 * pitchPlayed) - swept;
+  // Trodden ground keeps a frosted veil: bare green would compete with the
+  // players. Only the swept strips are clean, for the orange paint.
   return mix(0.22 * (1.0 - swept), 1.0, smoothstep(-soft, soft, depth - tips));
 }
 // The four corner racks mirrored by water: still = 0 for the film over the
