@@ -121,24 +121,25 @@ export function footballShorts(
       // edge and shows the inside of the cloth when a lifted leg exposes it.
       const rim = previous;
       const center = sign * centers;
-      lining.push(positions.length / 3 + radial + 1);
+      lining.push(positions.length / 3);
       const thickness = Math.max(p.legR * 0.026, 0.0016);
-      for (const [inset, lift] of [
-        [thickness * 0.7, thickness * 0.2],
-        // The cloth is narrower up there than at its own flared hem.
-        [p.legR * 0.16, p.thigh * 0.18],
+      for (const [inset, lift, reach] of [
+        [thickness * 0.7, thickness * 0.2, Infinity],
+        // The cloth is narrower up there than at its own flared hem, and behind
+        // the thigh it ends close to the skin: through a wider gap a lifted leg
+        // showed the pitch behind the player.
+        [p.legR * 0.16, p.thigh * 0.18, (p.legR * 1.31) / Math.cos(angleStep / 2)],
       ] as const) {
         const start = positions.length / 3;
-        const scale = 1 - inset / (p.legR * 1.37 + 0.007);
         for (let i = 0; i <= radial; i++) {
           const vertex = rim + i;
-          append(
-            center + (positions[vertex * 3]! - center) * scale,
-            hem + lift,
-            positions[vertex * 3 + 2]! * scale,
-            uvs[vertex * 2]!,
-            sign,
+          const across = positions[vertex * 3]! - center;
+          const forward = positions[vertex * 3 + 2]!;
+          const scale = Math.min(
+            1 - inset / (p.legR * 1.37 + 0.007),
+            forward < 0 ? reach / Math.hypot(across, forward) : 1,
           );
+          append(center + across * scale, hem + lift, forward * scale, uvs[vertex * 2]!, sign);
         }
         stitch(previous, start, radial);
         previous = start;
@@ -209,7 +210,7 @@ export function footballShorts(
   // the weave. Lit from the thigh it covers, or from the other one, it was a
   // black hole.
   for (const first of lining)
-    for (let i = first; i <= first + radial; i++) {
+    for (let i = first; i < first + 2 * (radial + 1); i++) {
       geometry.getAttribute("color").setXYZ(i, 0.85, 0.85, 0.85);
       n.set(-normal.getX(i) * 0.35, -1, -normal.getZ(i) * 0.35).normalize();
       normal.setXYZ(i, n.x, n.y, n.z);
