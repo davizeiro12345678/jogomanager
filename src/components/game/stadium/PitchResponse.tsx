@@ -19,20 +19,143 @@ import { useRuntimeSceneBudget } from "@/components/game/runtime-budget-context"
 import { censusRef } from "@/game/scene-census";
 import type { SimView } from "@/game/sim-contracts";
 import { createPitchContactSampler } from "./pitch-contact";
+import { presentationBall } from "./stadium-ball";
 import { createStadiumCosmeticRng, stadiumFixtureKey } from "./stadium-cosmetics";
 
 const MAX_MARKS = 64;
 
-interface Mark {
-  x: number;
-  z: number;
-  /** rotação no plano do chão */
-  angle: number;
-  /** comprimento (rastro) e largura */
-  length: number;
-  width: number;
-  /** tom: mais escuro = terra solta */
-  dark: number;
+/** Red of an instance colour that no mark on the ground can have. */
+const WATER = 2;
+const CLODS = 2.3;
+const POWDER = 3;
+/** Share of a boot mark that closes per second. */
+const FADE = 0.28;
+
+/**
+ * Two rings of marks in one instanced mesh: scuffs that stay until the final
+ * whistle, then what runners leave behind for a moment. Allocates nothing once
+ * built, and uploads only the instances written since the last flush. Ranges
+ * are never cleared here: the renderer does it after an upload, and a hidden
+ * mesh still owes one.
+ */
+function createMarkRings(geometry: THREE.BufferGeometry, capacity: number, webgl2: boolean) {
+  const dummy = new THREE.Object3D();
+  const color = new THREE.Color();
+  const spawn = geometry.getAttribute("aSpawnTime") as THREE.InstancedBufferAttribute;
+  const total = capacity * 2;
+  let scuffs = 0;
+  let live = 0;
+  let steps = 0;
+  let lastStep = -Infinity;
+  let first = total;
+  let last = -1;
+
+  const put = (mesh: THREE.InstancedMesh, index: number) => {
+    dummy.updateMatrix();
+    mesh.setMatrixAt(index, dummy.matrix);
+    mesh.setColorAt(index, color);
+    first = Math.min(first, index);
+    last = Math.max(last, index);
+  };
+  const putStep = (mesh: THREE.InstancedMesh, now: number) => {
+    const index = capacity + steps;
+    steps = (steps + 1) % capacity;
+    lastStep = now;
+    put(mesh, index);
+    spawn.setX(index, now);
+    spawn.addUpdateRange(index, 1);
+    spawn.needsUpdate = true;
+  };
+  const upload = (attribute: THREE.InstancedBufferAttribute, from: number, count: number) => {
+    attribute.addUpdateRange(from * attribute.itemSize, count * attribute.itemSize);
+    attribute.needsUpdate = true;
+  };
+
+  return {
+    /** Hiding the mesh is not enough: the next mark raises the count again and
+     * would expose every stale instance. */
+    clear(mesh: THREE.InstancedMesh | null) {
+      scuffs = live = steps = 0;
+      lastStep = -Infinity;
+      if (total <= 0) return;
+      (spawn.array as Float32Array).fill(-1);
+      spawn.addUpdateRange(0, total);
+      spawn.needsUpdate = true;
+      if (!mesh) return;
+      mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      mesh.instanceColor ??= new THREE.InstancedBufferAttribute(new Float32Array(total * 3), 3);
+      mesh.instanceColor.setUsage(THREE.DynamicDrawUsage);
+      dummy.position.set(0, -1, 0);
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.setScalar(0);
+      color.setRGB(1, 1, 1);
+      for (let i = 0; i < total; i++) put(mesh, i);
+      this.flush(mesh, 0);
+    },
+    /** dark: lower = more loose soil. */
+    scuff(
+      mesh: THREE.InstancedMesh,
+      x: number,
+      z: number,
+      angle: number,
+      length: number,
+      width: number,
+      dark: number,
+    ) {
+      dummy.position.set(x, 0.015 + scuffs * 0.00002, z);
+      dummy.rotation.set(-Math.PI / 2, 0, angle);
+      dummy.scale.set(length, width, 1);
+      color.setRGB(dark, dark * 0.96, dark * 0.9);
+      put(mesh, scuffs);
+      scuffs = (scuffs + 1) % capacity;
+      live = Math.min(capacity, live + 1);
+    },
+    /** The mark of a running boot or of the ball, closed again within seconds. */
+    step(
+      mesh: THREE.InstancedMesh,
+      now: number,
+      x: number,
+      z: number,
+      yaw: number,
+      width: number,
+      length: number,
+      snow: boolean,
+    ) {
+      dummy.position.set(x, 0.012, z);
+      dummy.rotation.set(-Math.PI / 2, 0, yaw);
+      dummy.scale.set(width, length, 1);
+      if (snow) color.setRGB(0.09, 0.18, 0.11);
+      else color.setRGB(0.18, 0.34, 0.2);
+      putStep(mesh, now);
+    },
+    /** Water, turf or powder thrown up; the shader reads kind, seed and size.
+     * Native WebGPU ignores that shader and would stand a stained card up. */
+    splash(
+      mesh: THREE.InstancedMesh,
+      now: number,
+      x: number,
+      z: number,
+      size: number,
+      kind: number,
+    ) {
+      if (!webgl2) return;
+      dummy.position.set(x, 0.012, z);
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.setScalar(1);
+      color.setRGB(kind, (steps * 0.618 + now) % 1, size);
+      putStep(mesh, now);
+    },
+    flush(mesh: THREE.InstancedMesh, now: number) {
+      // Marks age on the GPU: a frame without a new one uploads nothing.
+      mesh.count = now - lastStep < 1 / FADE ? total : live;
+      mesh.visible = mesh.count > 0;
+      if (last < first) return;
+      upload(mesh.instanceMatrix, first, last - first + 1);
+      if (mesh.instanceColor) upload(mesh.instanceColor, first, last - first + 1);
+      first = total;
+      last = -1;
+    },
+  };
 }
 
 /** Textura de arranhão: um borrão com borda irregular, sem simetria. */
@@ -78,20 +201,20 @@ export const PitchResponse = memo(function PitchResponse({
   quality,
   enabled = true,
   snow = false,
+  wet = 0,
+  webgl2 = true,
 }: {
   sim: SimView;
   quality: "alta" | "media" | "baixa";
   enabled?: boolean;
   snow?: boolean;
+  wet?: number;
+  webgl2?: boolean;
 }) {
   const budget = useRuntimeSceneBudget();
   const meshRef = useRef<THREE.InstancedMesh>(null);
-  const cursor = useRef(0);
-  const live = useRef(0);
   const sampler = useRef<ReturnType<typeof createPitchContactSampler> | null>(null);
   const fixtureKey = stadiumFixtureKey(sim.home.clubId, sim.away.clubId);
-  const dummy = useMemo(() => new THREE.Object3D(), []);
-  const color = useMemo(() => new THREE.Color(), []);
 
   const texture = useMemo(() => scuffTexture(), []);
   useEffect(() => () => texture?.dispose(), [texture]);
@@ -99,8 +222,7 @@ export const PitchResponse = memo(function PitchResponse({
   const qualityCapacity =
     quality === "baixa" ? 0 : quality === "media" ? Math.round(MAX_MARKS * 0.5) : MAX_MARKS;
   const capacity = Math.round(qualityCapacity * (budget.stage >= 6 ? 0.5 : 1));
-  const sprintCapacity = capacity;
-  const totalCapacity = capacity + sprintCapacity;
+  const totalCapacity = capacity * 2;
 
   const uTime = useMemo(() => ({ value: 0 }), []);
   const geometry = useMemo(() => {
@@ -123,77 +245,106 @@ export const PitchResponse = memo(function PitchResponse({
       polygonOffsetFactor: -2,
       polygonOffsetUnits: -2,
     });
-    value.customProgramCacheKey = () => "pitch-sprint-fade-v6";
+    value.customProgramCacheKey = () => "pitch-sprint-fade-v10";
     value.onBeforeCompile = (shader) => {
       shader.uniforms["uTime"] = uTime;
       shader.vertexShader = shader.vertexShader
         .replace(
           "#include <common>",
-          "#include <common>\nuniform float uTime; attribute float aSpawnTime; varying float sprintFade;",
+          "#include <common>\nuniform float uTime; attribute float aSpawnTime; varying float sprintFade; varying vec3 vSpray; flat varying float vSprayKind;",
         )
         .replace(
           "#include <begin_vertex>",
           `#include <begin_vertex>
-          sprintFade = aSpawnTime < 0.0 ? 1.0 : clamp(1.0 - (uTime - aSpawnTime) * 0.28, 0.0, 1.0);
-          transformed.xy *= sqrt(sprintFade);`,
+          sprintFade = aSpawnTime < 0.0 ? 1.0 : clamp(1.0 - (uTime - aSpawnTime) * ${FADE}, 0.0, 1.0);
+          transformed.xy *= sqrt(sprintFade);
+          vSpray = vec3(0.0);
+          vSprayKind = 0.0;
+          #ifdef USE_INSTANCING_COLOR
+          if (instanceColor.r > 1.5) {
+            // Kicked up by a boot or by the ball, and gone in half a second.
+            float age = min((uTime - aSpawnTime) * 2.2, 1.0);
+            sprintFade = 1.0 - age * age;
+            vSpray = vec3(position.xy, age);
+            vSprayKind = (instanceColor.g + 0.01) * (instanceColor.r > 2.5 ? -97.0 : 97.0);
+          }
+          #endif`,
+        )
+        .replace(
+          "#include <project_vertex>",
+          `#include <project_vertex>
+          #ifdef USE_INSTANCING_COLOR
+          if (vSprayKind != 0.0) {
+            // The quad leaves the ground and stands up in front of the lens.
+            vec3 foot = (modelMatrix * instanceMatrix[3]).xyz;
+            foot += vec3(viewMatrix[0].x, viewMatrix[1].x, viewMatrix[2].x) * position.x * instanceColor.b;
+            foot.y += (position.y + 0.5) * instanceColor.b * 0.7;
+            mvPosition = viewMatrix * vec4(foot, 1.0);
+            gl_Position = projectionMatrix * mvPosition;
+          }
+          #endif`,
         );
       shader.fragmentShader = shader.fragmentShader
-        .replace("#include <common>", "#include <common>\nvarying float sprintFade;")
+        .replace(
+          "#include <common>",
+          `#include <common>
+          varying float sprintFade; varying vec3 vSpray; flat varying float vSprayKind;
+          #ifndef USE_COLOR
+            #define vColor vec3(1.0)
+          #endif`,
+        )
+        .replace(
+          "#include <map_fragment>",
+          `if (vSprayKind == 0.0) {
+            #include <map_fragment>
+          }`,
+        )
         .replace(
           "#include <color_fragment>",
-          "#include <color_fragment>\ndiffuseColor.a *= sprintFade;",
+          `float size = max(0.028, fwidth(vSpray.x) * 0.8);
+          if (vSprayKind == 0.0) {
+            #include <color_fragment>
+            // Pressed snow keeps the rim of the boot: a blur would read as dirt.
+            if (vColor.r < 0.1)
+              diffuseColor = vec4(0.10, 0.145, 0.19, smoothstep(0.06, 0.17, diffuseColor.a) * 0.6);
+          } else if (vSprayKind > 0.0) {
+            // A handful of drops, each on an arc of its own.
+            float drops = 0.0;
+            for (int i = 0; i < 9; i++) {
+              vec2 toss = fract(sin((float(i) + vSprayKind) * vec2(12.9898, 78.233)) * 437.585);
+              vec2 at = vec2((toss.x - 0.5) * 0.9 * vSpray.z,
+                (0.6 + 3.0 * toss.y) * vSpray.z * (1.0 - vSpray.z) - 0.46);
+              drops += 1.0 - smoothstep(size * 0.5, size * 1.5, length(vSpray.xy - at));
+            }
+            diffuseColor = vec4(vColor.r < 2.2 ? vec3(0.62, 0.68, 0.74) : vec3(0.045, 0.034, 0.014),
+              min(drops, 1.0) * (vColor.r < 2.2 ? 0.75 : 0.95));
+          } else {
+            float puff = length((vSpray.xy + vec2(0.0, 0.42 - 0.22 * vSpray.z)) * vec2(1.0, 1.7));
+            diffuseColor = vec4(0.78, 0.82, 0.87, 0.46 * (1.0 - smoothstep(0.05, 0.16 + 0.3 * vSpray.z, puff)));
+          }
+          diffuseColor.a *= sprintFade;`,
         );
     };
     return value;
   }, [texture, uTime]);
   useEffect(() => () => geometry.dispose(), [geometry]);
   useEffect(() => () => material.dispose(), [material]);
-  const lastSprintSpawn = useRef(-Infinity);
-  const sprintNext = useRef(0);
+  const rings = useMemo(
+    () => createMarkRings(geometry, capacity, webgl2),
+    [geometry, capacity, webgl2],
+  );
   const sprintTimer = useRef(0);
+  const beat = useRef(0);
   const lastSlideIds = useRef(new Set<string>());
   const lastSimTime = useRef(sim.time);
 
-  // Used on mount and on every time jump. Hiding the mesh is not enough: the
-  // next mark raises the count again and would expose every stale instance.
+  // Used on mount and on every time jump.
   const clearMarks = useCallback(() => {
-    cursor.current = 0;
-    live.current = 0;
-    sprintNext.current = 0;
-    sprintTimer.current = 0;
-    lastSprintSpawn.current = -Infinity;
+    sprintTimer.current = beat.current = 0;
     lastSlideIds.current.clear();
-    const spawnAttr = geometry.getAttribute("aSpawnTime") as THREE.InstancedBufferAttribute;
-    (spawnAttr.array as Float32Array).fill(-1);
-    spawnAttr.clearUpdateRanges();
-    spawnAttr.needsUpdate = true;
     sampler.current = createPitchContactSampler();
-    const mesh = meshRef.current;
-    if (!mesh || totalCapacity <= 0) return;
-    mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    mesh.instanceColor ??= new THREE.InstancedBufferAttribute(
-      new Float32Array(totalCapacity * 3),
-      3,
-    );
-    mesh.instanceColor.setUsage(THREE.DynamicDrawUsage);
-    dummy.position.set(0, -1, 0);
-    dummy.rotation.set(0, 0, 0);
-    dummy.scale.setScalar(0);
-    dummy.updateMatrix();
-    color.setRGB(1, 1, 1);
-    for (let i = 0; i < totalCapacity; i++) {
-      mesh.setMatrixAt(i, dummy.matrix);
-      mesh.setColorAt(i, color);
-    }
-    mesh.instanceMatrix.clearUpdateRanges();
-    mesh.instanceMatrix.addUpdateRange(0, totalCapacity * 16);
-    mesh.instanceMatrix.needsUpdate = true;
-    mesh.instanceColor.clearUpdateRanges();
-    mesh.instanceColor.addUpdateRange(0, totalCapacity * 3);
-    mesh.instanceColor.needsUpdate = true;
-    mesh.count = 0;
-    mesh.visible = false;
-  }, [totalCapacity, dummy, color, geometry]);
+    rings.clear(meshRef.current);
+  }, [rings]);
 
   useLayoutEffect(() => {
     clearMarks();
@@ -203,46 +354,18 @@ export const PitchResponse = memo(function PitchResponse({
     };
   }, [clearMarks, enabled, sim]);
 
-  useFrame(({ clock }, rawDt) => {
+  useFrame(({ clock }) => {
     uTime.value = clock.elapsedTime;
     const mesh = meshRef.current;
     if (!enabled || capacity <= 0 || !mesh) return;
     const prevSimTime = lastSimTime.current;
     lastSimTime.current = sim.time;
-    const spawn = geometry.getAttribute("aSpawnTime") as THREE.InstancedBufferAttribute;
     if (sim.time < prevSimTime - 0.4 || Math.abs(sim.time - prevSimTime) > 8.0) {
       clearMarks();
       return;
     }
-    const dt = Math.min(rawDt, 0.05);
-    let minDirty = totalCapacity;
-    let maxDirty = -1;
-    let matrixDirty = false;
-    let colorDirty = false;
-    let spawnDirty = false;
-    spawn.clearUpdateRanges();
-
-    const recordDirty = (index: number, hasColor: boolean) => {
-      if (index < minDirty) minDirty = index;
-      if (index > maxDirty) maxDirty = index;
-      matrixDirty = true;
-      if (hasColor) colorDirty = true;
-    };
-
-    const write = (mark: Mark) => {
-      const index = cursor.current % capacity;
-      cursor.current = (cursor.current + 1) % capacity;
-      live.current = Math.min(capacity, live.current + 1);
-
-      dummy.position.set(mark.x, 0.015 + index * 0.00002, mark.z);
-      dummy.rotation.set(-Math.PI / 2, 0, mark.angle);
-      dummy.scale.set(mark.length, mark.width, 1);
-      dummy.updateMatrix();
-      mesh.setMatrixAt(index, dummy.matrix);
-      color.setRGB(mark.dark, mark.dark * 0.96, mark.dark * 0.9);
-      mesh.setColorAt(index, color);
-      recordDirty(index, true);
-    };
+    const now = clock.elapsedTime;
+    const soaked = webgl2 && wet > 0.5 && !snow;
 
     const contact = sampler.current?.(sim);
     if (contact) {
@@ -253,98 +376,107 @@ export const PitchResponse = memo(function PitchResponse({
         contact.kind,
         contact.sequence,
       );
-
-      // finalização: leque de arranhões apontando para onde a bola foi
-      if (contact.kind === "shot") {
-        if (Number.isFinite(vx) && Number.isFinite(vz)) {
-          const angle = Math.atan2(vz, vx);
-          for (let i = 0; i < 2; i++) {
-            const spread = (i - 0.5) * 0.16;
-            write({
-              x: x + Math.cos(angle + spread) * (0.3 + i * 0.12),
-              z: z + Math.sin(angle + spread) * (0.3 + i * 0.12),
-              angle: -(angle + spread),
-              length: 0.3 + rand() * 0.35,
-              width: 0.1 + rand() * 0.12,
-              dark: 0.32 + rand() * 0.16,
-            });
-          }
+      if (contact.kind === "foul") {
+        for (let i = 0; i < 3; i++)
+          rings.scuff(
+            mesh,
+            x - 0.26 + rand() * 0.52,
+            z - 0.26 + rand() * 0.52,
+            rand() * Math.PI,
+            0.52 + rand() * 0.34,
+            0.16 + rand() * 0.1,
+            0.24 + rand() * 0.12,
+          );
+      } else if (Number.isFinite(vx) && Number.isFinite(vz)) {
+        // finalização: leque de arranhões apontando para onde a bola foi
+        for (let i = 0; i < 2; i++) {
+          const angle = Math.atan2(vz, vx) + (i - 0.5) * 0.16;
+          const reach = 0.3 + i * 0.12;
+          rings.scuff(
+            mesh,
+            x + Math.cos(angle) * reach,
+            z + Math.sin(angle) * reach,
+            -angle,
+            0.3 + rand() * 0.35,
+            0.1 + rand() * 0.12,
+            0.32 + rand() * 0.16,
+          );
         }
-      } else {
-        for (let i = 0; i < 3; i++) {
-          write({
-            x: x - 0.26 + rand() * 0.52,
-            z: z - 0.26 + rand() * 0.52,
-            angle: rand() * Math.PI,
-            length: 0.52 + rand() * 0.34,
-            width: 0.16 + rand() * 0.1,
-            dark: 0.24 + rand() * 0.12,
-          });
-        }
+        // The boot tears a little turf out with the ball.
+        rings.splash(mesh, now, x, z, 0.62, snow ? POWDER : CLODS);
       }
     }
 
-    // Consolidated player sprint marks & slide-tackle divots share the same InstancedMesh batch.
     for (const p of sim.players) {
-      const isSlide = p.action === "slide" || p.action === "tackle";
-      const wasSlide = lastSlideIds.current.has(p.id);
-      if (isSlide && !wasSlide) {
-        lastSlideIds.current.add(p.id);
-        const speed = Math.hypot(p.vx, p.vz);
-        const slideYaw = speed > 0.2 ? -Math.atan2(p.vz, p.vx) : 0;
-        write({
-          x: p.x,
-          z: p.z,
-          angle: slideYaw,
-          length: p.action === "slide" ? 1.15 : 0.65,
-          width: p.action === "slide" ? 0.34 : 0.22,
-          dark: 0.22,
-        });
-      } else if (!isSlide && wasSlide) {
+      const slide = p.action === "slide";
+      if (!slide && p.action !== "tackle") {
         lastSlideIds.current.delete(p.id);
+        continue;
       }
+      if (lastSlideIds.current.has(p.id)) continue;
+      lastSlideIds.current.add(p.id);
+      const yaw = Math.hypot(p.vx, p.vz) > 0.2 ? -Math.atan2(p.vz, p.vx) : 0;
+      rings.scuff(mesh, p.x, p.z, yaw, slide ? 1.15 : 0.65, slide ? 0.34 : 0.22, 0.22);
+      if (slide) rings.splash(mesh, now, p.x, p.z, 0.8, snow ? POWDER : soaked ? WATER : CLODS);
     }
-    sprintTimer.current += dt;
+
+    // Match time: nobody treads on the grass while the match is paused.
+    sprintTimer.current += THREE.MathUtils.clamp(sim.time - prevSimTime, 0, 0.16);
     if (sprintTimer.current > 0.16) {
       sprintTimer.current = 0;
-      for (const p of sim.players) {
-        const sp = Math.hypot(p.vx, p.vz);
-        if (p.sentOff || sp < (snow ? 2.7 : 4.4)) continue;
-        const slot = sprintNext.current % sprintCapacity;
-        sprintNext.current = (sprintNext.current + 1) % sprintCapacity;
-        const index = capacity + slot;
-        const scale = snow ? Math.min(0.78, sp * 0.13) : 0.22 + Math.min(0.36, (sp - 4.4) * 0.13);
-        dummy.position.set(p.x, 0.012, p.z);
-        dummy.rotation.set(-Math.PI / 2, 0, -Math.atan2(p.vx, p.vz));
-        dummy.scale.set(scale * 0.5, scale, 1);
-        dummy.updateMatrix();
-        mesh.setMatrixAt(index, dummy.matrix);
-        if (snow) color.setRGB(0.09, 0.18, 0.11);
-        else color.setRGB(0.18, 0.34, 0.2);
-        mesh.setColorAt(index, color);
-        spawn.setX(index, clock.elapsedTime);
-        spawn.addUpdateRange(index, 1);
-        spawnDirty = true;
-        lastSprintSpawn.current = clock.elapsedTime;
-        recordDirty(index, true);
+      beat.current += 1;
+      const ball = presentationBall(sim);
+      const roll = Math.hypot(ball.vx, ball.vz);
+      if ((soaked || snow) && ball.height < 0.2 && roll > 5)
+        rings.splash(
+          mesh,
+          now,
+          ball.x,
+          ball.z,
+          Math.min(0.62, 0.2 + roll * 0.02),
+          snow ? POWDER : WATER,
+        );
+      // A ball that rolls through snow draws its own path.
+      if (snow && ball.height < 0.2 && roll > 1.5) {
+        const x = ball.x - ball.vx * 0.08;
+        const z = ball.z - ball.vz * 0.08;
+        const yaw = -Math.atan2(ball.vx, ball.vz);
+        rings.step(mesh, now, x, z, yaw, 0.3, 0.2 + roll * 0.2, true);
+      }
+      for (let i = 0; i < sim.players.length; i++) {
+        const p = sim.players[i]!;
+        const pace = Math.hypot(p.vx, p.vz);
+        if (p.sentOff || pace < (snow ? 2.7 : 4.4)) continue;
+        const size = 0.3 + Math.min(0.3, pace * 0.04);
+        // Water closes over a boot mark at once and jumps out of it instead.
+        if (soaked) {
+          rings.splash(mesh, now, p.x, p.z, size, WATER);
+          continue;
+        }
+        // Every other beat is one stride, left boot and right boot in turn: more
+        // marks than that would push each other out before they fade.
+        const stride = (i + beat.current) % 4;
+        if (stride % 2 === 0) {
+          if (snow && stride === 0 && pace > 4.4) rings.splash(mesh, now, p.x, p.z, size, POWDER);
+          continue;
+        }
+        const side = ((stride - 2) * 0.12) / pace;
+        const print = snow
+          ? Math.min(0.6, 0.2 + pace * 0.06)
+          : 0.22 + Math.min(0.36, (pace - 4.4) * 0.13);
+        rings.step(
+          mesh,
+          now,
+          p.x - p.vz * side,
+          p.z + p.vx * side,
+          -Math.atan2(p.vx, p.vz),
+          print * (snow ? 0.36 : 0.5),
+          print,
+          snow,
+        );
       }
     }
-    // Only new contacts/spawns upload buffers. Existing marks age entirely on GPU.
-    if (spawnDirty) spawn.needsUpdate = true;
-    const sprintActive = clock.elapsedTime - lastSprintSpawn.current < 1 / 0.28;
-    mesh.count = sprintActive ? totalCapacity : live.current;
-    mesh.visible = mesh.count > 0;
-    if (matrixDirty && maxDirty >= minDirty) {
-      const span = maxDirty - minDirty + 1;
-      mesh.instanceMatrix.clearUpdateRanges();
-      mesh.instanceMatrix.addUpdateRange(minDirty * 16, span * 16);
-      mesh.instanceMatrix.needsUpdate = true;
-      if (colorDirty && mesh.instanceColor) {
-        mesh.instanceColor.clearUpdateRanges();
-        mesh.instanceColor.addUpdateRange(minDirty * 3, span * 3);
-        mesh.instanceColor.needsUpdate = true;
-      }
-    }
+    rings.flush(mesh, now);
   });
 
   if (!enabled || totalCapacity <= 0 || !texture) return null;
