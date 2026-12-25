@@ -199,7 +199,6 @@ export class AthleteCloth {
         radial[i * 2] = x / r;
         radial[i * 2 + 1] = z / r;
       }
-      const baseNormals = geometry.getAttribute("normal");
       // Normal reconstruction consumes only positions and indices. Reuse one
       // scratch surface instead of cloning UVs, skin weights, colors and
       // existing morph buffers five times for each promoted athlete.
@@ -207,6 +206,10 @@ export class AthleteCloth {
       deformed.setAttribute("position", position.clone());
       if (geometry.index) deformed.setIndex(geometry.index);
       const deformedPosition = deformed.getAttribute("position");
+      // Against the same reconstruction at rest: a normal that was authored, as on
+      // the lining of the shorts, must bend with the cloth and not be replaced.
+      deformed.computeVertexNormals();
+      const rest = deformed.getAttribute("normal").clone();
       for (let target = 0; target < 5; target++) {
         const delta = new Float32Array(position.count * 3);
         for (let i = 0; i < position.count; i++) {
@@ -254,8 +257,7 @@ export class AthleteCloth {
           targetNormal = deformed.getAttribute("normal");
         for (let i = 0; i < position.count; i++)
           for (let c = 0; c < 3; c++)
-            normalDelta[i * 3 + c] =
-              targetNormal.getComponent(i, c) - baseNormals.getComponent(i, c);
+            normalDelta[i * 3 + c] = targetNormal.getComponent(i, c) - rest.getComponent(i, c);
         deltas.push(new THREE.Float32BufferAttribute(delta, 3));
         normals.push(new THREE.Float32BufferAttribute(normalDelta, 3));
       }

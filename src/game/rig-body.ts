@@ -434,7 +434,7 @@ export function* rigBodySteps(ctx: RigBodyContext): BuildSteps<RigBody> {
       cast,
     ),
   );
-  if (hi && !ctx.trousers && wearsShirtLoose(look)) {
+  if (hi && (ctx.trousers || wearsShirtLoose(look))) {
     const hem = looseShirtHem(P, spine[0]!.geometry, hips[0]!.geometry, look.seed);
     const position = hem.getAttribute("position");
     const uv = hem.getAttribute("uv");
@@ -479,6 +479,33 @@ export function* rigBodySteps(ctx: RigBodyContext): BuildSteps<RigBody> {
       [mats.sole, 1, 0.6, 0.006],
     ] as const)
       chest.push(rigPart(collarBand(opening(columns, depth), over), cloth));
+    // One front lies over the other from the lapels to the hanging hem, and two
+    // buttons hold them.
+    const seat = P.hipH * 0.72;
+    const edge = [spine[0]!, spine.at(-1)!].flatMap(({ geometry }, hem) => {
+      const at = geometry.getAttribute("position");
+      return Array.from({ length: at.count }, (_, i) =>
+        new THREE.Vector3().fromBufferAttribute(at, i),
+      ).filter(
+        ({ x, y, z }) =>
+          z > 0 &&
+          Math.abs(x) < 0.003 &&
+          (hem
+            ? y < seat && y > 0.012 - P.hipH * 0.6
+            : y >= seat && y < P.spineLen + P.chestLen * 0.14),
+      );
+    });
+    edge.sort((a, b) => b.y - a.y).forEach((point) => point.setZ(point.z + 0.0015));
+    const front = new THREE.CatmullRomCurve3(edge);
+    spine.push(rigPart(new THREE.TubeGeometry(front, 40, 0.0024, 4), mats.sole));
+    for (const t of [0.12, 0.5])
+      spine.push(
+        rigPart(
+          new THREE.SphereGeometry(0.0095, 8, 5).scale(1, 1, 0.5).translate(0.018, 0, 0.003),
+          mats.sole,
+          { position: front.getPoint(t).toArray() },
+        ),
+      );
   }
   // A numeração já faz parte da textura do uniforme; um disco opaco aqui
   // cobria a camisa e aparecia como círculo branco em jogadores próximos.

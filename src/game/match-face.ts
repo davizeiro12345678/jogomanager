@@ -11,6 +11,7 @@ import {
 } from "./player-sculpt";
 import type { MatchFace } from "./rig-body";
 import { rigPart, type RigPart } from "./rig-geometry";
+import { bodyHairTone } from "./rig-materials";
 
 /**
  * Eyes, brows and mouth for a match athlete, drawn with the head itself.
@@ -61,7 +62,7 @@ export function matchFaceParts(
   const iris = new THREE.Color(irisTone(look)).multiplyScalar(0.7);
   const dark = new THREE.Color("#0d0806");
   const lash = skin.clone().multiplyScalar(0.2).lerp(dark, 0.45);
-  const hair = new THREE.Color(look.hairColor).lerp(dark, 0.35);
+  const hair = bodyHairTone(look.skin, look.hairColor).lerp(dark, 0.35);
   for (const side of [-1, 1] as const) {
     add(paint(eyePatch(P, side, look.seed), (_u, _v, target) => target.copy(white), true));
     const x = side * P.headW * morphology.eyeSpacing;
@@ -100,12 +101,12 @@ export function matchFaceParts(
           );
       add(dim(lid, 0.8), true);
     }
-    // A real brow is two pixels tall at match distance: give it more body.
+    // A real brow is two pixels tall at match distance: give it a little more.
     const brow = eyebrowSurface(P, side, look.seed);
     const row = brow.getAttribute("position");
     const middle = R * (FACE.brow - 0.01 + side * morphology.browAsymmetry);
     for (let i = 0; i < row.count; i++) {
-      const y = middle + (row.getY(i) - middle) * 1.6;
+      const y = middle + (row.getY(i) - middle) * 1.15;
       row.setY(i, y);
       row.setZ(i, faceSurfaceZ(P, row.getX(i), y, look.seed) + R * 0.018);
     }
@@ -137,6 +138,8 @@ export function matchFaceParts(
         THREE.MathUtils.lerp(1, vermilion.b / skin.b, tint) * seam,
       );
     }
+    // Below the seam by a hair, so that all of it hangs on the jaw.
+    if (lower) lip.translate(0, -R * 0.012, 0);
     add(lip, true);
   }
   return parts;

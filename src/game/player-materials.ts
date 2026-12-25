@@ -437,7 +437,7 @@ export function playerMaterials(
           roughness: 0.82 - sweat * 0.12,
           normalMap: pores,
           roughnessMap: skinRough,
-          normalScale: new THREE.Vector2(0.44, 0.44),
+          normalScale: new THREE.Vector2(0.3, 0.3),
           clearcoat: 0.02 + sweat * 0.07,
           clearcoatRoughness: 0.7 - sweat * 0.14,
           // gotas de suor: só o verniz recebe o relevo, a pele continua macia

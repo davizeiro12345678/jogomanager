@@ -1,327 +1,294 @@
 // ============================================================================
 //  BenchLife.tsx
-//  Banco de reservas vivo: casamata com cobertura, reservas sentados que
-//  vibram no gol, treinador andando na área técnica (comemora, desespera,
-//  aponta) e três atletas aquecendo atrás do gol.
+//  Banco de reservas vivo: reservas sentados que vibram no gol, os dois
+//  treinadores andando ao lado do próprio banco (comemoram, desesperam,
+//  apontam) e três atletas de cada time aquecendo atrás do gol.
 //
-//  Custo: estrutura 100% mesclada (2 malhas); bonecos só na qualidade alta e
-//  média (7/4 por lado); aquecimento só na alta. Animações em 3 useFrames.
+//  Custo: tudo vira uma malha só em RigidActorBatch; bonecos só na qualidade
+//  alta e média (7/4 por lado); aquecimento só na alta. Animações em useFrame.
 // ============================================================================
 
 import { useFrame } from "@react-three/fiber";
-import { memo, useMemo, useRef } from "react";
+import { memo, useRef } from "react";
 import type React from "react";
 import * as THREE from "three";
 
 import { censusRef } from "@/game/scene-census";
 import { RigidActorBatch } from "./RigidActorBatch";
+import { shade } from "@/game/player-model";
 import { STAFF_TORSO_DEPTH, STAFF_TORSO_PROFILE } from "@/game/sideline-figure";
 import { FIELD_X, FIELD_Z, type SimView } from "@/game/sim";
 
-/** Peito com ombros, cintura e gola; o achatamento fica na escala da malha. */
-function Jacket({ color, height = 0.68 }: { color: string; height?: number }) {
+type Point = [number, number, number];
+
+const DARK = "#171b22";
+const SHOE = "#0d0f13";
+const BIB = "#c3cf3d";
+const SKINS = ["#c98d63", "#8a5a3b", "#5a3a26", "#e0b08a"];
+
+/** Um segmento do corpo: raio, comprimento reto e cor. */
+function Part({
+  size: [radius, length],
+  color,
+  at = [0, 0, 0],
+  turn = [0, 0, 0],
+}: {
+  size: [number, number];
+  color: string;
+  at?: Point;
+  turn?: Point;
+}) {
   return (
-    <mesh scale={[1, height / 0.68, STAFF_TORSO_DEPTH]}>
-      <latheGeometry args={[STAFF_TORSO_PROFILE, 10]} />
-      <meshStandardMaterial color={color} roughness={0.82} />
+    <mesh position={at} rotation={turn}>
+      <capsuleGeometry args={[radius, length, 2, 7]} />
+      <meshStandardMaterial color={color} roughness={0.85} />
     </mesh>
   );
 }
 
-function Hair({ color = "#1d1613" }: { color?: string }) {
+/** Peito com ombros, cintura e gola, e a cabeça que ele carrega. O quadril fica
+ * na origem, para o tronco inclinar por ele. */
+function Upper({ color, skin, hair = "#1d1613" }: { color: string; skin: string; hair?: string }) {
   return (
-    <mesh scale={[0.96, 1.12, 1.03]} rotation={[-0.28, 0, 0]}>
-      <sphereGeometry args={[0.112, 10, 5, 0, Math.PI * 2, 0, Math.PI / 2]} />
-      <meshStandardMaterial color={color} roughness={0.95} />
-    </mesh>
+    <>
+      <mesh position={[0, 0.32, 0]} scale={[1, 1, STAFF_TORSO_DEPTH]}>
+        <latheGeometry args={[STAFF_TORSO_PROFILE, 10]} />
+        <meshStandardMaterial color={color} roughness={0.85} />
+      </mesh>
+      <Part size={[0.052, 0.06]} color={skin} at={[0, 0.68, 0.01]} />
+      <mesh position={[0, 0.81, 0.02]} scale={[0.9, 1.18, 1]}>
+        <sphereGeometry args={[0.104, 10, 8]} />
+        <meshStandardMaterial color={skin} roughness={0.85} />
+      </mesh>
+      <mesh position={[0, 0.82, 0.015]} scale={[0.94, 1.14, 1.03]} rotation={[-0.28, 0, 0]}>
+        <sphereGeometry args={[0.112, 10, 5, 0, Math.PI * 2, 0, Math.PI / 2]} />
+        <meshStandardMaterial color={hair} roughness={0.85} />
+      </mesh>
+    </>
   );
 }
 
 export type Quality = "alta" | "media" | "baixa";
 
 const BENCH_Z = FIELD_Z + 3.85;
-const TECH_Z = FIELD_Z + 3.1;
+/** Entre os dois bancos, atrás da linha em que o assistente corre. */
+const TECH_Z = FIELD_Z + 2.7;
 /** Hips of a reserve on the dugout seat, whose cushion ends at 0.82 m. */
 const SEATED_Y = 0.86;
+/** Encostado, debruçado nos joelhos ou ereto. */
+const LEANS = [-0.12, 0.4, 0.08];
 
-/** Reserva sentado: tronco, cabeça e pernas dobradas; pula no gol. */
+/** Reserva sentado: uns de agasalho, outros já de colete; pula no gol. */
 const Seated = memo(function Seated({
   x,
-  z,
-  face,
-  shirt,
-  skin,
-  phase,
+  club,
+  index,
   bounce,
 }: {
   x: number;
-  z: number;
-  face: number;
-  shirt: string;
-  skin: string;
-  phase: number;
+  club: string;
+  index: number;
   bounce: React.MutableRefObject<number>;
 }) {
   const g = useRef<THREE.Group>(null);
   const torso = useRef<THREE.Group>(null);
+  const phase = index * 1.7;
+  const lean = LEANS[index % 3]!;
+  const skin = SKINS[(index * 2 + 1 + (index >> 1)) % 4]!;
+  const ready = index % 3 === 1;
+  // Escuro como um agasalho: na cor pura do clube ele sumia no assento.
+  const sleeve = ready ? club : shade(club, -0.52);
   useFrame(({ clock }) => {
     const t = clock.elapsedTime;
-    if (torso.current) torso.current.rotation.x = Math.sin(t * 1.4 + phase) * 0.05 - 0.06;
+    const up = bounce.current > 0.5;
+    if (torso.current)
+      torso.current.rotation.x = up ? -0.1 : lean + Math.sin(t * 0.7 + phase) * 0.035;
     if (g.current) {
-      const jumping = bounce.current > 0.5 ? Math.abs(Math.sin(t * 9 + phase)) * 0.35 : 0;
-      g.current.position.y = SEATED_Y + jumping;
-      g.current.rotation.z = Math.sin(t * 0.9 + phase) * 0.03;
+      g.current.position.y = SEATED_Y + (up ? Math.abs(Math.sin(t * 9 + phase)) * 0.35 : 0);
+      g.current.rotation.y = Math.sin(t * 0.23 + phase) * 0.12;
     }
   }, -20);
   return (
-    <group ref={g} position={[x, SEATED_Y, z]} rotation={[0, face, 0]}>
-      {/* tronco */}
-      <group ref={torso} position={[0, 0.32, 0]}>
-        <Jacket color={shirt} />
-        {/* braços apoiados nas coxas */}
-        {[-1, 1].map((s) => (
-          <group key={s}>
-            <mesh position={[s * 0.215, 0.07, 0.04]} rotation={[-0.35, 0, s * 0.16]}>
-              <capsuleGeometry args={[0.05, 0.2, 2, 6]} />
-              <meshStandardMaterial color={shirt} roughness={0.82} />
-            </mesh>
-            <mesh position={[s * 0.18, -0.15, 0.16]} rotation={[-1.05, 0, s * -0.22]}>
-              <capsuleGeometry args={[0.037, 0.18, 2, 6]} />
-              <meshStandardMaterial color={skin} roughness={0.85} />
-            </mesh>
-          </group>
-        ))}
+    <group ref={g} position={[x, SEATED_Y, -BENCH_Z]}>
+      <group ref={torso}>
+        <Upper color={ready ? BIB : sleeve} skin={skin} />
       </group>
-      {/* cabeça */}
-      <group position={[0, 0.8, 0.02]}>
-        <mesh scale={[0.92, 1.18, 1]}>
-          <sphereGeometry args={[0.104, 10, 8]} />
-          <meshStandardMaterial color={skin} roughness={0.85} />
-        </mesh>
-        <Hair />
-      </group>
-      {/* coxas dobradas + canelas */}
-      {[-0.09, 0.09].map((dx) => (
-        <group key={dx}>
-          <mesh position={[dx, 0.02, 0.26]} rotation={[Math.PI / 2 - 0.15, 0, 0]}>
-            <capsuleGeometry args={[0.06, 0.3, 3, 6]} />
-            <meshStandardMaterial color={skin} roughness={0.85} />
-          </mesh>
-          <mesh position={[dx, -0.19, 0.46]}>
-            <capsuleGeometry args={[0.055, 0.24, 3, 6]} />
-            <meshStandardMaterial color={shirt} roughness={0.85} />
-          </mesh>
+      {[-1, 1].map((s) => (
+        <group key={s}>
+          {/* O braço desce do ombro inclinado até a mão que descansa na coxa. */}
+          <Part
+            size={[0.05, 0.22]}
+            color={sleeve}
+            at={[s * 0.22, 0.4 - Math.max(0, lean) * 0.2, 0.04 + lean * 0.42]}
+            turn={[-0.3 - lean * 0.5, 0, s * 0.14]}
+          />
+          <Part
+            size={[0.038, 0.2]}
+            color={ready ? skin : sleeve}
+            at={[s * 0.185, 0.19, 0.2 + lean * 0.42]}
+            turn={[-1.15, 0, s * -0.25]}
+          />
+          <Part size={[0.036, 0.05]} color={skin} at={[s * 0.15, 0.13, 0.34 + lean * 0.42]} />
+          <Part
+            size={[0.074, 0.3]}
+            color={DARK}
+            at={[s * 0.1, 0.02, 0.25]}
+            turn={[1.5, 0, s * -0.12]}
+          />
+          <Part
+            size={[0.054, 0.26]}
+            color={ready ? club : DARK}
+            at={[s * 0.12, -0.16, 0.45]}
+            turn={[(index % 2) * 0.2 - 0.1, 0, 0]}
+          />
+          <Part
+            size={[0.042, 0.15]}
+            color={SHOE}
+            at={[s * 0.12, -0.315, 0.5]}
+            turn={[1.57, 0, 0]}
+          />
         </group>
       ))}
     </group>
   );
 });
 
-/** Treinador na área técnica: anda, comemora, desespera e aponta. */
-function Coach({
-  sim,
-  side,
-  shirt,
-  goalPulse,
+type Limbs = React.MutableRefObject<(THREE.Group | null)[]>;
+
+/** Braços e pernas presos no ombro e no quadril: dois braços, depois as pernas. */
+function StandingLimbs({
+  limbs,
+  sleeve,
+  hand,
+  leg,
+  sock,
+  bend,
 }: {
-  sim: SimView;
-  side: 1 | -1;
-  shirt: string;
-  goalPulse: React.MutableRefObject<number>;
+  limbs: Limbs;
+  sleeve: string;
+  hand: string;
+  leg: string;
+  sock: string;
+  /** Quanto o cotovelo dobra. */
+  bend: number;
 }) {
+  return [-1, 1].map((s, i) => (
+    <group key={s}>
+      <group ref={(el) => void (limbs.current[i] = el)} position={[s * 0.215, 1.42, 0]}>
+        <Part size={[0.05, 0.2]} color={sleeve} at={[0, -0.13, 0]} turn={[0, 0, s * 0.1]} />
+        <group position={[s * 0.02, -0.27, 0]} rotation={[-bend, 0, 0]}>
+          <Part size={[0.041, 0.2]} color={sleeve} at={[0, -0.12, 0]} />
+          <Part size={[0.036, 0.05]} color={hand} at={[0, -0.28, 0]} />
+        </group>
+      </group>
+      <group ref={(el) => void (limbs.current[i + 2] = el)} position={[s * 0.095, 0.88, 0]}>
+        <Part size={[0.078, 0.32]} color={leg} at={[0, -0.18, 0]} />
+        <Part size={[0.056, 0.32]} color={sock} at={[0, -0.6, -0.01]} />
+        <Part size={[0.042, 0.16]} color={SHOE} at={[0, -0.835, 0.05]} turn={[1.57, 0, 0]} />
+      </group>
+    </group>
+  ));
+}
+
+/** Treinador na área técnica: anda, comemora, desespera e aponta. */
+function Coach({ sim, side, club }: { sim: SimView; side: 1 | -1; club: string }) {
   const g = useRef<THREE.Group>(null);
-  const torso = useRef<THREE.Group>(null);
-  const armR = useRef<THREE.Group>(null);
-  const armL = useRef<THREE.Group>(null);
-  const legL = useRef<THREE.Group>(null);
-  const legR = useRef<THREE.Group>(null);
-  const head = useRef<THREE.Group>(null);
-  const st = useRef({ hg: -1, ag: -1, react: 0, mood: 0 as -1 | 0 | 1, phase: 0 });
-  const skin = "#c98d63";
+  const upper = useRef<THREE.Group>(null);
+  const limbs: Limbs = useRef([]);
+  const st = useRef({ mine: -1, theirs: -1, react: 0, joy: false, phase: side * 1.3 });
+  const coat = side > 0 ? "#1b2027" : shade(club, -0.6);
 
   useFrame(({ clock }, rawDt) => {
     const dt = Math.min(rawDt, 0.05);
     const t = clock.elapsedTime;
-    const mine = side > 0 ? sim.stats.home.goals : sim.stats.away.goals;
-    const theirs = side > 0 ? sim.stats.away.goals : sim.stats.home.goals;
+    const { home, away } = sim.stats;
+    const [mine, theirs] = side > 0 ? [home.goals, away.goals] : [away.goals, home.goals];
     const s = st.current;
-    const base = side > 0 ? s.hg : s.ag;
-    const baseOther = side > 0 ? s.ag : s.hg;
-    if (base < 0) {
-      s.hg = sim.stats.home.goals;
-      s.ag = sim.stats.away.goals;
-    } else if (mine > base) {
+    if (s.mine >= 0 && mine + theirs > s.mine + s.theirs) {
       s.react = 3.2;
-      s.mood = 1;
-      s.hg = sim.stats.home.goals;
-      s.ag = sim.stats.away.goals;
-    } else if (theirs > baseOther) {
-      s.react = 3.2;
-      s.mood = -1;
-      s.hg = sim.stats.home.goals;
-      s.ag = sim.stats.away.goals;
+      s.joy = mine > s.mine;
     }
+    s.mine = mine;
+    s.theirs = theirs;
     s.react = Math.max(0, s.react - dt);
-    if (!g.current) return;
-
-    if (s.react > 0 && s.mood === 1) {
-      // comemora: pula com os braços para o alto
-      g.current.position.y = Math.abs(Math.sin(t * 10)) * 0.3;
-      if (armL.current) armL.current.rotation.x = -2.7;
-      if (armR.current) armR.current.rotation.x = -2.7;
-      if (torso.current) torso.current.rotation.x = -0.12;
-      if (head.current) head.current.position.y = 1.72;
-    } else if (s.react > 0 && s.mood === -1) {
-      // desespera: agacha com as mãos na cabeça
-      g.current.position.y = -0.22;
-      if (armL.current) armL.current.rotation.x = -2.9;
-      if (armR.current) armR.current.rotation.x = -2.9;
-      if (torso.current) torso.current.rotation.x = 0.34;
-      if (head.current) head.current.position.y = 1.66;
-    } else {
-      // anda de um lado para o outro, apontando de vez em quando
-      g.current.position.y = 0;
-      s.phase += dt * 0.5;
-      const px = Math.sin(s.phase) * 3.4;
-      g.current.position.x = px;
-      g.current.rotation.y = (side > 0 ? Math.PI : 0) + Math.cos(s.phase) * 0.5;
-      const swing = Math.sin(t * 7) * 0.5;
-      if (legL.current) legL.current.rotation.x = swing;
-      if (legR.current) legR.current.rotation.x = -swing;
-      const pointing = Math.sin(t * 0.45) > 0.72;
-      if (armR.current)
-        armR.current.rotation.x +=
-          ((pointing ? -1.5 : swing * 0.4) - armR.current.rotation.x) * Math.min(1, dt * 8);
-      if (armL.current) armL.current.rotation.x = -swing * 0.4;
-      if (torso.current) torso.current.rotation.x = 0;
-      if (head.current) head.current.position.y = 1.72;
+    const body = g.current;
+    const [armL, armR, legL, legR] = limbs.current;
+    if (!body || !armL || !armR || !legL || !legR || !upper.current) return;
+    const reacting = s.react > 0;
+    // Pula com os braços para o alto, ou leva as mãos à cabeça.
+    body.position.y = reacting && s.joy ? Math.abs(Math.sin(t * 10)) * 0.3 : 0;
+    upper.current.rotation.x = reacting ? (s.joy ? -0.12 : 0.3) : 0.03;
+    if (reacting) {
+      armL.rotation.x = armR.rotation.x = s.joy ? -2.7 : -2.2;
+      legL.rotation.x = legR.rotation.x = 0;
+      return;
     }
-    void goalPulse;
+    s.phase += dt * 0.5;
+    const pace = Math.cos(s.phase);
+    // Os bancos ficam em x ∓14; cada um anda ao lado do seu.
+    body.position.x = side * -4.4 + Math.sin(s.phase) * 2;
+    body.rotation.y = pace * 1.2;
+    const swing = Math.sin(t * 6) * 0.42 * Math.min(1, Math.abs(pace) * 1.6);
+    legL.rotation.x = swing;
+    legR.rotation.x = -swing;
+    armL.rotation.x = -swing * 0.5;
+    const pointing = Math.sin(t * 0.45 + side) > 0.72;
+    armR.rotation.x += ((pointing ? -1.35 : swing * 0.5) - armR.rotation.x) * Math.min(1, dt * 8);
   }, -20);
 
   return (
-    <group ref={g} position={[0, 0, side * TECH_Z]} rotation={[0, side > 0 ? Math.PI : 0, 0]}>
-      <group ref={torso}>
-        <group position={[0, 1.2, 0]}>
-          <Jacket color="#181c22" height={0.78} />
-        </group>
+    <group ref={g} position={[side * -4.4, 0, -TECH_Z]}>
+      <group ref={upper} position={[0, 0.88, 0]}>
+        <Upper color={coat} skin={SKINS[side > 0 ? 0 : 3]!} hair="#4a4643" />
         {/* cachecol do clube */}
-        <mesh position={[0, 1.36, 0.125]} rotation={[-0.14, 0, 0]}>
-          <boxGeometry args={[0.07, 0.36, 0.03]} />
-          <meshStandardMaterial color={shirt} roughness={0.8} />
+        <mesh position={[0, 0.48, 0.125]} rotation={[-0.14, 0, 0]}>
+          <boxGeometry args={[0.07, 0.34, 0.03]} />
+          <meshStandardMaterial color={club} roughness={0.85} />
         </mesh>
       </group>
-      <group ref={head} position={[0, 1.72, 0]}>
-        <mesh scale={[0.92, 1.18, 1]}>
-          <sphereGeometry args={[0.108, 12, 9]} />
-          <meshStandardMaterial color={skin} roughness={0.85} />
-        </mesh>
-        <Hair color="#4a4643" />
-      </group>
-      <group ref={armL} position={[-0.22, 1.44, 0]}>
-        <mesh position={[0, -0.22, 0]}>
-          <capsuleGeometry args={[0.052, 0.4, 3, 6]} />
-          <meshStandardMaterial color="#1a1e25" roughness={0.75} />
-        </mesh>
-        <mesh position={[0, -0.51, 0]}>
-          <sphereGeometry args={[0.045, 6, 5]} />
-          <meshStandardMaterial color={skin} roughness={0.85} />
-        </mesh>
-      </group>
-      <group ref={armR} position={[0.22, 1.44, 0]}>
-        <mesh position={[0, -0.22, 0]}>
-          <capsuleGeometry args={[0.052, 0.4, 3, 6]} />
-          <meshStandardMaterial color="#1a1e25" roughness={0.75} />
-        </mesh>
-        <mesh position={[0, -0.51, 0]}>
-          <sphereGeometry args={[0.045, 6, 5]} />
-          <meshStandardMaterial color={skin} roughness={0.85} />
-        </mesh>
-      </group>
-      <group ref={legL} position={[-0.1, 0.85, 0]}>
-        <mesh position={[0, -0.4, 0]}>
-          <capsuleGeometry args={[0.074, 0.6, 3, 6]} />
-          <meshStandardMaterial color="#101318" roughness={0.8} />
-        </mesh>
-        <mesh position={[0, -0.79, 0.05]}>
-          <boxGeometry args={[0.1, 0.08, 0.26]} />
-          <meshStandardMaterial color="#0b0d10" roughness={0.6} />
-        </mesh>
-      </group>
-      <group ref={legR} position={[0.1, 0.85, 0]}>
-        <mesh position={[0, -0.4, 0]}>
-          <capsuleGeometry args={[0.074, 0.6, 3, 6]} />
-          <meshStandardMaterial color="#101318" roughness={0.8} />
-        </mesh>
-        <mesh position={[0, -0.79, 0.05]}>
-          <boxGeometry args={[0.1, 0.08, 0.26]} />
-          <meshStandardMaterial color="#0b0d10" roughness={0.6} />
-        </mesh>
-      </group>
+      <StandingLimbs
+        limbs={limbs}
+        sleeve={coat}
+        hand={SKINS[side > 0 ? 0 : 3]!}
+        leg={DARK}
+        sock={DARK}
+        bend={0.25}
+      />
     </group>
   );
 }
 
-/** Três reservas trotando em volta de cones atrás do gol. */
-function Warmup({ color, side }: { color: string; side: 1 | -1 }) {
-  const refs = useRef<(THREE.Group | null)[]>([]);
+/** Um reserva trotando em volta dos cones atrás do gol. */
+function Runner({ club, side, index }: { club: string; side: 1 | -1; index: number }) {
+  const g = useRef<THREE.Group>(null);
+  const limbs: Limbs = useRef([]);
+  const skin = SKINS[(index + 1) % 4]!;
   useFrame(({ clock }) => {
-    const t = clock.elapsedTime * 0.55;
-    for (let k = 0; k < 3; k++) {
-      const g = refs.current[k];
-      if (!g) continue;
-      const a = t + (k * Math.PI * 2) / 3;
-      g.position.x = side * (FIELD_X + 7.5) + Math.cos(a) * 5.5;
-      g.position.z = Math.sin(a) * 4.2;
-      g.rotation.y = Math.atan2(-Math.sin(a) * 5.5, Math.cos(a) * 4.2) + (side > 0 ? 0 : Math.PI);
-      g.position.y = Math.abs(Math.sin(clock.elapsedTime * 8 + k)) * 0.08;
-    }
+    if (!g.current) return;
+    const t = clock.elapsedTime;
+    const a = t * 0.55 + (index * Math.PI * 2) / 3;
+    const stride = t * 8 + index;
+    g.current.position.set(
+      side * (FIELD_X + 7.5) + Math.cos(a) * 5.5,
+      Math.abs(Math.cos(stride)) * 0.05,
+      Math.sin(a) * 4.2,
+    );
+    g.current.rotation.y = Math.atan2(-Math.sin(a) * 5.5, Math.cos(a) * 4.2);
+    limbs.current.forEach((limb, i) => {
+      // Braço e perna do mesmo lado vão em sentidos opostos.
+      if (limb)
+        limb.rotation.x = Math.sin(stride) * (i === 0 || i === 3 ? 1 : -1) * (i < 2 ? 0.7 : 0.6);
+    });
   }, -20);
   return (
-    <group>
-      {[0, 1, 2].map((k) => (
-        <group key={k} ref={(el) => void (refs.current[k] = el)}>
-          <group position={[0, 1.2, 0]}>
-            <Jacket color={color} />
-          </group>
-          <group position={[0, 1.7, 0]}>
-            <mesh scale={[0.92, 1.18, 1]}>
-              <sphereGeometry args={[0.104, 9, 7]} />
-              <meshStandardMaterial color={SKINS[(k + 1) % SKINS.length]!} roughness={0.85} />
-            </mesh>
-            <Hair />
-          </group>
-          {/* trote: braços dobrados e pernas em fases opostas */}
-          {[-1, 1].map((s) => (
-            <group key={s}>
-              <mesh position={[s * 0.225, 1.28, s * 0.05]} rotation={[s * -0.4, 0, s * 0.14]}>
-                <capsuleGeometry args={[0.048, 0.2, 2, 6]} />
-                <meshStandardMaterial color={color} roughness={0.82} />
-              </mesh>
-              <mesh position={[s * 0.21, 1.12, 0.12 + s * 0.06]} rotation={[-1.25, 0, 0]}>
-                <capsuleGeometry args={[0.036, 0.2, 2, 6]} />
-                <meshStandardMaterial color={SKINS[(k + 1) % SKINS.length]!} roughness={0.85} />
-              </mesh>
-              <mesh position={[s * 0.09, 0.46, s * -0.07]} rotation={[s * 0.18, 0, 0]}>
-                <capsuleGeometry args={[0.076, 0.66, 2, 6]} />
-                <meshStandardMaterial color="#14181e" roughness={0.85} />
-              </mesh>
-            </group>
-          ))}
-        </group>
-      ))}
-      {/* cones */}
-      {[0, 1, 2, 3].map((k) => (
-        <mesh key={k} position={[side * (FIELD_X + 7.5) - 4 + k * 2.7, 0.15, 5.4]}>
-          <coneGeometry args={[0.16, 0.3, 8]} />
-          <meshStandardMaterial color="#ff7a1a" roughness={0.7} />
-        </mesh>
-      ))}
+    <group ref={g}>
+      <group position={[0, 0.88, 0]} rotation={[0.1, 0, 0]}>
+        <Upper color={BIB} skin={skin} />
+      </group>
+      <StandingLimbs limbs={limbs} sleeve={club} hand={skin} leg={DARK} sock={club} bend={1.4} />
     </group>
   );
 }
-
-const SKINS = ["#c98d63", "#8a5a3b", "#5a3a26", "#e0b08a"];
 
 export const BenchLife = memo(function BenchLife({
   sim,
@@ -332,58 +299,42 @@ export const BenchLife = memo(function BenchLife({
   quality: Quality;
   goalPulse: React.MutableRefObject<number>;
 }) {
-  const homeColor = sim.home.primary;
-  const awayColor = sim.away.primary;
+  const sides = [
+    [1, sim.home.primary],
+    [-1, sim.away.primary],
+  ] as const;
   const count = quality === "alta" ? 7 : quality === "media" ? 4 : 0;
-  const reserves = useMemo(() => {
-    const list: { dx: number; skin: string; phase: number }[] = [];
-    for (let k = 0; k < 7; k++) {
-      list.push({
-        dx: -3.45 + k * 1.15,
-        skin: SKINS[(k * 2 + 1) % SKINS.length]!,
-        phase: k * 1.7,
-      });
-    }
-    return list;
-  }, []);
 
   return (
     <group ref={censusRef("props")} name="bench-life">
-      <RigidActorBatch signature={`bench:${quality}:${homeColor}:${awayColor}`}>
-        {reserves.slice(0, count).map((r, k) => (
-          <group key={k}>
-            <Seated
-              x={-14 + r.dx}
-              z={-BENCH_Z}
-              face={0}
-              shirt={homeColor}
-              skin={r.skin}
-              phase={r.phase}
-              bounce={goalPulse}
-            />
-            <Seated
-              x={14 - r.dx}
-              z={-BENCH_Z}
-              face={0}
-              shirt={awayColor}
-              skin={SKINS[(k + 2) % SKINS.length]!}
-              phase={r.phase + 1}
-              bounce={goalPulse}
-            />
+      <RigidActorBatch signature={`bench:${quality}:${sides[0][1]}:${sides[1][1]}`}>
+        {sides.map(([side, club]) => (
+          <group key={side}>
+            {Array.from({ length: count }, (_, k) => (
+              <Seated
+                key={k}
+                x={side * (-17.45 + k * 1.15)}
+                club={club}
+                index={side > 0 ? k : k + 2}
+                bounce={goalPulse}
+              />
+            ))}
+            {count > 0 && <Coach sim={sim} side={side} club={club} />}
+            {quality === "alta" && (
+              <>
+                {[0, 1, 2].map((k) => (
+                  <Runner key={k} club={club} side={side} index={k} />
+                ))}
+                {[0, 1, 2, 3].map((k) => (
+                  <mesh key={k} position={[side * (FIELD_X + 7.5) - 4 + k * 2.7, 0.15, 5.4]}>
+                    <coneGeometry args={[0.16, 0.3, 8]} />
+                    <meshStandardMaterial color="#ff7a1a" roughness={0.85} />
+                  </mesh>
+                ))}
+              </>
+            )}
           </group>
         ))}
-        {quality !== "baixa" ? (
-          <>
-            <Coach sim={sim} side={1} shirt={homeColor} goalPulse={goalPulse} />
-            <Coach sim={sim} side={-1} shirt={awayColor} goalPulse={goalPulse} />
-          </>
-        ) : null}
-        {quality === "alta" ? (
-          <>
-            <Warmup color={homeColor} side={1} />
-            <Warmup color={awayColor} side={-1} />
-          </>
-        ) : null}
       </RigidActorBatch>
     </group>
   );

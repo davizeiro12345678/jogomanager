@@ -8,6 +8,7 @@ import { rigPart, type RigPart } from "./rig-geometry";
 import {
   beardMaterial,
   beardAlbedo,
+  bodyHairTone,
   eyeWhiteMaterial,
   goldMaterial,
   headbandMaterial,
@@ -363,6 +364,17 @@ function sampleHeadNormal(
   return target.crossVectors(tangentAngle, tangentHeight).normalize();
 }
 
+/** One where the closed lips hide the skull, zero from their border on. */
+const behindLips = (x: number, y: number, z: number, headR: number, width: number) =>
+  z > 0
+    ? 1 -
+      THREE.MathUtils.smoothstep(
+        (x / (headR * width * 0.92)) ** 2 + ((y / headR - FACE.mouth + 0.005) / 0.062) ** 2,
+        0.35,
+        1,
+      )
+    : 0;
+
 export function sculptedHead(
   P: HeadShape,
   seed = 0,
@@ -461,6 +473,13 @@ export function sculptedHead(
     );
   }
   geometry.setAttribute("color", new THREE.BufferAttribute(complexion, 3));
+  // The lips are surfaces of their own. Behind them the skull steps back, or it
+  // cut through the lower one as soon as the jaw opened.
+  if (detail)
+    for (let i = 0; i < positions.count; i++) {
+      const [px, py, pz] = [positions.getX(i), positions.getY(i), positions.getZ(i)];
+      positions.setZ(i, pz - P.headR * 0.03 * behindLips(px, py, pz, P.headR, face.mouthWidth));
+    }
   for (let a = 0; a < normal.count; a += columns + 1) {
     const b = a + columns;
     const n = new THREE.Vector3(
@@ -485,7 +504,7 @@ export function sculptedHair(
   const f = faceMorphology(look.seed);
   // Coarser shells cut chords through the skull: without extra clearance the
   // parting and the nape sank under the skin and left bald patches.
-  const clearance = detail && (sampling?.columns ?? 96) < 90 ? 0.014 : 0.004;
+  const clearance = (sampling?.columns ?? (detail ? 96 : 18)) < 90 ? 0.014 : 0.004;
   const depthAt = hairlineDepth(f, detail);
   const depths: number[] = [];
   const crests: number[] = [];
@@ -863,7 +882,7 @@ export function lipPatch(P: Proportions, seed: number, lower: boolean) {
     const cupid = 0.018 * Math.exp(-(((Math.abs(t) - 0.28) / 0.17) ** 2));
     const cornerDip = 0.003 * THREE.MathUtils.smoothstep(Math.abs(t), 0.68, 1);
     const fullness = 0.62 + f.lipVolume * 14.5;
-    const lipHeight = (lower ? 0.08 : 0.046 + cupid) * fullness;
+    const lipHeight = (lower ? 0.094 : 0.053 + cupid) * fullness;
     const y =
       P.headR * (seam + (lower ? -1 : 1) * arch * v * lipHeight - (lower ? 1 : -1) * cornerDip * v);
     return new THREE.Vector3(
@@ -887,13 +906,13 @@ export function lipPatch(P: Proportions, seed: number, lower: boolean) {
     const u = uv.getX(i / 3),
       v = uv.getY(i / 3);
     const arch = Math.sin(u * Math.PI) ** 0.65;
-    const pigment = arch * (1 - THREE.MathUtils.smoothstep(v, 0.52, 1));
+    const pigment = arch * (1 - THREE.MathUtils.smoothstep(v, 0.7, 1));
     const seam = (1 - THREE.MathUtils.smoothstep(v, 0, 0.18)) * arch * 0.072;
     // Richer warm vermilion fades cleanly into corners and outer attachment
     // while keeping the outer row (v=1) flush at (1,1,1) with shared skin.
-    color[i] = 1 - pigment * (lower ? 0.08 : 0.14) - seam;
-    color[i + 1] = 1 - pigment * (lower ? 0.36 : 0.44) - seam;
-    color[i + 2] = 1 - pigment * (lower ? 0.32 : 0.38) - seam * 0.72;
+    color[i] = 1 - pigment * (lower ? 0.1 : 0.17) - seam;
+    color[i + 1] = 1 - pigment * (lower ? 0.46 : 0.5) - seam;
+    color[i + 2] = 1 - pigment * (lower ? 0.38 : 0.42) - seam * 0.72;
   }
   geometry.setAttribute("color", new THREE.Float32BufferAttribute(color, 3));
   mapHeadSurfaceUv(geometry, P, seed);
@@ -1095,15 +1114,15 @@ export function eyelidSurface(P: Proportions, side: number, seed: number, upper:
     const v = uv.getY(i);
     // Warm dark lash-line rim on the upper eyelid frames the eye naturally;
     // attached edge (v=1) settles back to (1,1,1) for seamless skull transition.
-    const lash = upper ? (1 - THREE.MathUtils.smoothstep(v, 0, 0.32)) * arch * 0.24 : 0;
+    const lash = upper ? (1 - THREE.MathUtils.smoothstep(v, 0.2, 0.5)) * arch * 0.86 : 0;
     const rim = (1 - THREE.MathUtils.smoothstep(v, 0, 0.75)) * arch * (upper ? 0.16 : 0.12);
     // The lid lies in the shade of the brow. Lit like the cheek, it stared.
     const crease = upper ? gauss(v, 0, 0.6, 0, 0.26, 1) * arch * 0.2 : 0;
     color.set(
       [
-        Math.max(0.62, 1 - rim * 0.45 - lash * 0.85 - crease),
-        Math.max(0.58, 1 - rim - lash - crease * 1.1),
-        Math.max(0.56, 1 - rim * 1.12 - lash * 1.05 - crease * 1.15),
+        Math.max(0.09, 1 - rim * 0.45 - lash - crease),
+        Math.max(0.07, 1 - rim - lash - crease * 1.1),
+        Math.max(0.06, 1 - rim * 1.12 - lash - crease * 1.15),
       ],
       i * 3,
     );
@@ -1144,7 +1163,7 @@ export function eyebrowSurface(P: Proportions, side: number, seed: number) {
     // Natural, straighter athletic male brow: full medial head, restrained arch, clean tail.
     const taper =
       Math.max(0.06, Math.sin(u * Math.PI) ** 0.55) * (1.08 - outer * 0.36 + inner * 0.1);
-    const arch = 0.018 * Math.exp(-(((t + side * 0.16) / 0.62) ** 2));
+    const arch = 0.012 * Math.exp(-(((t + side * 0.16) / 0.62) ** 2));
     const tailDrop = 0.018 * THREE.MathUtils.smoothstep(outer, 0.28, 1);
     const hairRelief = 0.0014 * Math.sin(u * Math.PI * 19 + v * 2.4) * Math.sin(v * Math.PI);
     const y =
@@ -1155,7 +1174,7 @@ export function eyebrowSurface(P: Proportions, side: number, seed: number) {
         arch -
         tailDrop +
         side * (u - 0.5) * 0.012 +
-        (v - 0.5) * 0.05 * taper);
+        (v - 0.5) * 0.074 * taper);
     return [x, y, 0.006 + Math.sin(v * Math.PI) * 0.005 + hairRelief];
   });
 }
@@ -1190,11 +1209,19 @@ const scalpCover = (depth: number) => THREE.MathUtils.smoothstep(depth, -0.05, 0
 /** Follicles under the skin: a shaved head reads as cut hair, not as a bare
  * dome, every haircut starts from a shadow instead of a cut-out edge, and the
  * jaw of a grown man is never one flat colour with his forehead. */
-function shadeFollicles(geometry: THREE.BufferGeometry, P: HeadShape, look: PlayerLook) {
+function shadeFollicles(
+  geometry: THREE.BufferGeometry,
+  P: HeadShape,
+  look: PlayerLook,
+  hi: boolean,
+) {
   const face = faceMorphology(look.seed);
   const skin = new THREE.Color(skinAlbedo(look.skin)).toArray();
   const full = follicleTone(look, 1).toArray();
-  const cut = MACHINE_CUT[look.hairStyle] ?? SCALP_FADE;
+  // A coarse shell of hair sinks into the skull here and there: under it the
+  // scalp is as dark as the hair, or the gaps read as bald patches.
+  const shell = look.hairStyle !== "bald" && look.hairStyle !== "buzz";
+  const cut = shell && !hi ? 1 : (MACHINE_CUT[look.hairStyle] ?? SCALP_FADE);
   const position = geometry.getAttribute("position");
   const uv = geometry.getAttribute("uv");
   const color = geometry.getAttribute("color") as THREE.BufferAttribute;
@@ -1211,11 +1238,19 @@ function shadeFollicles(geometry: THREE.BufferGeometry, P: HeadShape, look: Play
       THREE.MathUtils.smoothstep(front, -0.1, 0.4) *
       (1 - gauss(position.getX(i) / P.headW, y, 0, FACE.mouth, 0.24, 0.05));
     const cover = Math.max(scalp * cut, jaw * razor);
+    // What an open mouth shows between the lips.
+    const inside = hi
+      ? 1 -
+        0.94 *
+          behindLips(position.getX(i), position.getY(i), position.getZ(i), P.headR, face.mouthWidth)
+      : 1;
     for (let c = 0; c < 3; c++)
       color.setComponent(
         i,
         c,
-        color.getComponent(i, c) * (1 - cover + (cover * full[c]!) / Math.max(0.002, skin[c]!)),
+        color.getComponent(i, c) *
+          inside *
+          (1 - cover + (cover * full[c]!) / Math.max(0.002, skin[c]!)),
       );
   }
   return geometry;
@@ -1235,7 +1270,7 @@ export function* sculptedFaceSteps(
     (hi ? (portrait ? { columns: 136, rows: 102 } : { columns: 80, rows: 68 }) : undefined);
   const head: RigPart[] = [
     rigPart(
-      shadeFollicles(sculptedHead(P, look.seed, hi, portrait, headSampling), P, look),
+      shadeFollicles(sculptedHead(P, look.seed, hi, portrait, headSampling), P, look, hi),
       mats.skin,
       undefined,
       true,
@@ -1337,7 +1372,7 @@ export function* sculptedFaceSteps(
     yield;
     const browGeometry = eyebrowSurface(P, side, look.seed);
     const detailMaterial = skinDetail as THREE.MeshStandardMaterial;
-    const browColor = new THREE.Color(look.hairColor);
+    const browColor = bodyHairTone(look.skin, look.hairColor);
     const browSkin = new THREE.Color(skinAlbedo(look.skin));
     const browColors = new Float32Array(browGeometry.getAttribute("position").count * 3);
     const browUv = browGeometry.getAttribute("uv");
@@ -1442,7 +1477,7 @@ export function* sculptedFaceSteps(
             P,
             look,
             hi,
-            hi ? (portrait ? { columns: 96, rows: 72 } : { columns: 72, rows: 32 }) : undefined,
+            hi ? (portrait ? { columns: 96, rows: 72 } : { columns: 72, rows: 32 }) : headSampling,
           ),
           mats.hair,
         ),

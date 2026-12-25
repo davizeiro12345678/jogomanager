@@ -704,8 +704,14 @@ function addSkinning(
     if (part === "head" || part === "hair") {
       // The sculpted chin and fitted beard share the animated jaw. No
       // duplicate chin mesh protrudes when the athlete breathes or shouts.
+      // Below the seam of the lips the skin goes with it at once: easing in, the
+      // lip of the distant face stayed behind and showed as a second one.
+      const height = positions.getY(i) / p.headR;
+      const lip =
+        (1 - THREE.MathUtils.smoothstep(height, FACE.mouth - 0.002, FACE.mouth + 0.012)) *
+        (1 - THREE.MathUtils.smoothstep(Math.abs(positions.getX(i)) / p.headR, 0.3, 0.55));
       const jawBlend =
-        (1 - THREE.MathUtils.smoothstep(positions.getY(i), -p.headR * 0.95, -p.headR * 0.56)) *
+        Math.max(lip, 1 - THREE.MathUtils.smoothstep(height, -0.95, -0.56)) *
         THREE.MathUtils.smoothstep(positions.getZ(i), -p.headD * 0.32, p.headD * 0.36);
       skinIndex[i * 4 + 1] = indexOf.jaw;
       skinWeight[i * 4] = 1 - jawBlend;

@@ -126,6 +126,8 @@ function scatteredLight(soften: string): string {
     /reflectedLight\.directDiffuse ?\+= ?irradiance ?\*/,
     `${soften}
 	vec3 scatter = max(vec3(0.0), (dot(geometryNormal, directLight.direction) + wrap) / (1.0 + wrap));
+	// Red alone reaches the very end, and drew a lipstick line round the neck.
+	scatter.gb = max(scatter.gb, scatter.r * vec2(0.42, 0.32));
 	reflectedLight.directDiffuse += scatter * mix(vec3(1.0), sqrt(scatter), deep) * directLight.color *`,
   );
 }
@@ -139,7 +141,7 @@ export function applyBeardSurface<T extends THREE.Material>(material: T): T {
       scatteredLight("vec3 wrap = vec3(0.3, 0.2, 0.16); float deep = 0.4;"),
     );
   };
-  material.customProgramCacheKey = () => "beard-scatter-v1";
+  material.customProgramCacheKey = () => "beard-scatter-v2";
   return material;
 }
 
@@ -211,7 +213,7 @@ float skinFair(vec3 tone) { return smoothstep(0.04, 0.4, dot(tone, vec3(0.3, 0.6
         + 0.75 * exp(-pow(abs((vSkinSurfaceUv.y - 0.48) / 0.11), 2.0)));
       // Relief too small to see still spreads the light. Without it the sun drew
       // one thin white line down every limb, as on moulded plastic.
-      material.roughness = clamp(material.roughness + vSkinKind.y * ((mottle - 0.5) * 0.3 + blurred * 0.13
+      material.roughness = clamp(material.roughness + vSkinKind.y * ((mottle - 0.8 * grain - 0.5) * 0.3 + blurred * 0.13
         - faceTZone * (0.07 + skinRainWet * 0.16)), 0.4 - skinRainWet * 0.06, 1.0);
       material.roughness = mix(material.roughness, 1.0, stubble);
       #ifdef USE_CLEARCOAT
@@ -220,5 +222,5 @@ float skinFair(vec3 tone) { return smoothstep(0.04, 0.4, dot(tone, vec3(0.3, 0.6
       #endif`,
       );
   };
-  material.customProgramCacheKey = () => "skin-scatter-v16";
+  material.customProgramCacheKey = () => "skin-scatter-v17";
 }

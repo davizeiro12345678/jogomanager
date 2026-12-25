@@ -91,7 +91,7 @@ export function footballShorts(
       const width = (crotchRadius * (1 - t) + (p.legR * 1.26 + 0.007) * t) * inset;
       const depth = (p.legR * (1.34 + t * 0.15) + 0.007) * inset;
       const turn = THREE.MathUtils.smoothstep(t, 0, 0.55) * openingTurn;
-      const fold = Math.sin(Math.PI * t);
+      const fold = options?.seat ? 0 : Math.sin(Math.PI * t);
       const hemRoll = Math.exp(-(((t - 0.97) / 0.07) ** 2)) * 0.0022;
       const start = positions.length / 3;
       for (let i = 0; i <= radial; i++) {
@@ -171,7 +171,10 @@ export function footballShorts(
     const fold = Math.exp(-(((y - crotch - p.hipH * 0.16) / (p.hipH * 0.13)) ** 2)) * 0.12 * behind;
     const angle = Math.atan2(positions[i * 3 + 2]!, Math.abs(positions[i * 3]!) - centers);
     const drape = (0.5 + 0.5 * Math.sin(angle * 6 + v * 5)) * 0.075 * (1 - v);
-    const cloth = Math.max(0.4, 1 - waistband - hemShade - panel - inside - fold - drape);
+    // The legs of long trousers carry on from the seat, so its shade has to end
+    // before they do: two tones drew a ragged W across the thighs.
+    const worn = options?.seat ? THREE.MathUtils.smoothstep(y, crotch * 1.6, crotch * 0.4) : 1;
+    const cloth = Math.max(0.4, 1 - (waistband + hemShade + panel + inside + fold + drape) * worn);
     color.set([cloth, cloth, Math.min(1, cloth * 1.015)], i * 3);
   }
   geometry.setAttribute("color", new THREE.Float32BufferAttribute(color, 3));
@@ -196,12 +199,20 @@ export function footballShorts(
     n.normalize();
     for (const i of list) normal.setXYZ(i, n.x, n.y, n.z);
   }
-  // Daylight comes through the weave, so the inside takes the light that falls
-  // on the outside. Lit from the thigh it covers, it was a black hole.
+  // The seat narrows to end inside the trouser legs; lit as it leans, it was
+  // darker than they are and the crossing showed.
+  if (options?.seat)
+    openingLeg.forEach((leg, i) => {
+      if (leg) normal.setXYZ(i, ...n.set(normal.getX(i), 0, normal.getZ(i)).normalize().toArray());
+    });
+  // Light reaches the inside through the opening of the leg and a little through
+  // the weave. Lit from the thigh it covers, or from the other one, it was a
+  // black hole.
   for (const first of lining)
     for (let i = first; i <= first + radial; i++) {
-      geometry.getAttribute("color").setXYZ(i, 0.8, 0.8, 0.8);
-      normal.setXYZ(i, -normal.getX(i), -normal.getY(i), -normal.getZ(i));
+      geometry.getAttribute("color").setXYZ(i, 0.85, 0.85, 0.85);
+      n.set(-normal.getX(i) * 0.35, -1, -normal.getZ(i) * 0.35).normalize();
+      normal.setXYZ(i, n.x, n.y, n.z);
     }
   return geometry;
 }
