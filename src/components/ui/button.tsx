@@ -40,9 +40,7 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
         aria-disabled={loading || props["aria-disabled"]}
         onClick={loading ? (event) => event.preventDefault() : onClick}
       >
-        {loading ? (
-          <LoaderCircle aria-hidden="true" className="animate-spin motion-reduce:animate-none" />
-        ) : null}
+        {loading ? <LoaderCircle aria-hidden="true" className="animate-spin" /> : null}
         {children}
       </button>
     );

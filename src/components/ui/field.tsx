@@ -58,7 +58,7 @@ export function Field({
           {busy ? (
             <LoaderCircle
               aria-hidden="true"
-              className="size-4 animate-spin text-muted-foreground motion-reduce:animate-none"
+              className="size-4 animate-spin text-muted-foreground"
             />
           ) : null}
         </label>

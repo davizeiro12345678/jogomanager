@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
  * sentence stays in the normal text colour, so meaning never depends on colour.
  */
 const alertVariants = cva(
-  "relative flex w-full flex-wrap items-start gap-3 rounded-lg border border-s-4 bg-card p-4 text-sm text-foreground [&>svg]:mt-1 [&>svg]:size-4 [&>svg]:shrink-0",
+  "relative flex w-full flex-wrap items-start gap-3 rounded-lg border border-s-4 bg-card p-4 text-sm text-foreground animate-in fade-in-0 slide-in-from-top-1 [&>svg]:mt-1 [&>svg]:size-4 [&>svg]:shrink-0",
   {
     variants: {
       variant: {
