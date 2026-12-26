@@ -75,13 +75,15 @@ export function defaultV3(club: { strength: number } | undefined) {
 /**
  * Junta os jogadores cadastrados pelo usuário ao elenco gerado.
  * Cada cadastro entra no lugar do jogador mais fraco da mesma posição
- * (ou simplesmente do mais fraco), mantendo o tamanho do plantel.
+ * (ou do mais fraco de linha), mantendo o tamanho do plantel. Um cadastro nunca
+ * ocupa o lugar de outro.
  */
 export function withCustomPlayers(clubId: string, squad: Player[]): Player[] {
   const custom = customPlayersFor(clubId);
   if (custom.length === 0) return squad;
   const list = [...squad];
   const usedNumbers = new Set(list.map((p) => p.number));
+  const registered = new Set(custom.map((p) => p.id));
 
   custom.forEach((cp) => {
     let num = 2;
@@ -89,9 +91,8 @@ export function withCustomPlayers(clubId: string, squad: Player[]): Player[] {
     usedNumbers.add(num);
     const player = enrichPlayer(toGamePlayer(cp, num));
 
-    const samePos = list.filter((p) => p.pos === cp.pos).sort((a, b) => a.ovr - b.ovr)[0];
-    const weakest = [...list].sort((a, b) => a.ovr - b.ovr)[0];
-    const target = samePos ?? weakest;
+    const generated = list.filter((p) => !registered.has(p.id)).sort((a, b) => a.ovr - b.ovr);
+    const target = generated.find((p) => p.pos === cp.pos) ?? generated.find((p) => p.pos !== "GK");
     const idx = target ? list.findIndex((p) => p.id === target.id) : -1;
     if (idx >= 0) list[idx] = player;
     else list.push(player);

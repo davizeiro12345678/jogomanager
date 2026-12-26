@@ -25,3 +25,20 @@ export function exportLocalData(): Record<string, unknown> {
 export function clearLocalData() {
   gameDataKeys().forEach((key) => window.localStorage.removeItem(key));
 }
+
+/**
+ * Everything the game keeps on this device. The career, its older copies and
+ * what waits to be sent live in the browser's database, not only in the text
+ * storage. False when they could not be deleted.
+ */
+export async function deleteDeviceData(): Promise<boolean> {
+  let emptied = false;
+  try {
+    const { wipeDatabase } = await import("./offline/wipe");
+    emptied = await wipeDatabase();
+  } catch {
+    /* the module did not arrive: the rest is still deleted */
+  }
+  clearLocalData();
+  return emptied;
+}

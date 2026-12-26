@@ -32,6 +32,27 @@ describe("cast", () => {
     expect(castFor("fla", 1, "Davi").manager.name).toBe("Davi");
   });
 
+  it("nunca desenha barba ou cabeça raspada em uma mulher", () => {
+    const women = ["Mariana", "Camila", "Beatriz", "Fernanda", "Patrícia", "Renata"].concat([
+      "Juliana",
+      "Aline",
+      "Larissa",
+      "Vanessa",
+      "Priscila",
+      "Daniela",
+    ]);
+    let seen = 0;
+    for (let season = 1; season <= 60; season++) {
+      for (const { name, look } of Object.values(castFor("fla", season, "Davi"))) {
+        if (!women.some((first) => name.startsWith(`${first} `))) continue;
+        seen++;
+        expect(look.beard, name).toBe(0);
+        expect(look.hair, name).not.toBe(0);
+      }
+    }
+    expect(seen).toBeGreaterThan(20);
+  });
+
   it("é determinístico por clube+temporada", () => {
     const a = castFor("cor", 2, "Davi");
     const b = castFor("cor", 2, "Outro");

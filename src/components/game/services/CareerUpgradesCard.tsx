@@ -1,4 +1,5 @@
 import { GuestSignInButton } from "@/components/store/GuestSignInNotice";
+import { loanNote } from "@/components/game/loan-note";
 import { SectionCard } from "@/components/game/screen-parts";
 import { Button } from "@/components/ui/button";
 import {
@@ -29,10 +30,14 @@ import { useCoinService } from "./useCoinService";
 
 /** Coin investments: youth development, stadium and contracts, charged by the server first. */
 export function CareerUpgradesCard({ career, paid }: { career: CareerState; paid: PaidCareer }) {
-  const words = serviceMessages(useT().lang);
+  const { lang } = useT();
+  const words = serviceMessages(lang);
   const { userId, buy, button } = useCoinService(career, paid, words);
   const young = youthBoostCandidates(career).slice(0, 5);
   const expiring = contractRenewalCandidates(career).slice(0, 5);
+  const borrowed = Object.values(career.players).filter(
+    (p) => p.clubId === career.clubId && p.loan,
+  );
   const price = (service: CareerService) => {
     const { cost, weeklyLimit } = CAREER_SERVICES[service];
     return fillMessage(words.price, { cost, limit: weeklyLimit });
@@ -142,6 +147,9 @@ export function CareerUpgradesCard({ career, paid }: { career: CareerState; paid
             </ServiceRow>
           );
         })}
+        {borrowed.map((p) => (
+          <ServiceRow key={p.id} name={p.name} detail={loanNote(p, lang) ?? ""} />
+        ))}
       </ul>
     </SectionCard>
   );

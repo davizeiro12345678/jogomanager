@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
+import { searchKey } from "@/game/club-discovery";
 import { leagueQualificationPreview } from "@/game/competition-season";
 import { CLUBS } from "@/game/data/leagues";
 import { pyramidZones, REGIONAL_LINKS } from "@/game/pyramid";
@@ -60,10 +61,11 @@ export function LeagueStandings({ career, table }: { career: CareerState; table:
       ? computeTable({ ...career, fixtures: career.fixtures.filter((f) => f.round < lastRound) })
       : [];
   const rows = table.map((row, index) => ({ row, index, zone: zoneOf(row, index) }));
-  const wanted = query.trim().toLocaleLowerCase("pt-BR");
+  const wanted = searchKey(query);
   const visible = rows.filter(
     ({ row, zone }) =>
-      CLUBS[row.clubId]?.name.toLocaleLowerCase("pt-BR").includes(wanted) &&
+      CLUBS[row.clubId] &&
+      searchKey(CLUBS[row.clubId]!.name).includes(wanted) &&
       (filter === "all" || filter === zone || (filter === "mine" && row.clubId === career.clubId)),
   );
   const activeZones = [...new Set(rows.flatMap((r) => r.zone ?? []))];

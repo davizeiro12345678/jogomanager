@@ -2,6 +2,7 @@ import { featureMessages, type FeatureMessages } from "./feature-messages";
 import type { Lang } from "./locale-catalog";
 
 const pt = {
+  title: "Pré-jogo",
   noCareer: "Crie uma carreira para ver o pré-jogo.",
   round: "Rodada {n}",
   against: "{home} contra {away}",
@@ -44,6 +45,7 @@ const pt = {
 const messages: FeatureMessages<keyof typeof pt> = {
   pt,
   en: {
+    title: "Match build-up",
     noCareer: "Create a career to see the build-up to a match.",
     round: "Round {n}",
     against: "{home} against {away}",
@@ -83,6 +85,7 @@ const messages: FeatureMessages<keyof typeof pt> = {
     leftTo: "Left for {club}",
   },
   es: {
+    title: "Previa del partido",
     noCareer: "Crea una carrera para ver la previa del partido.",
     round: "Jornada {n}",
     against: "{home} contra {away}",

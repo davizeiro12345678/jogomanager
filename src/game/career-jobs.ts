@@ -1,4 +1,6 @@
-import { CLUBS } from "./data/leagues";
+import { CLUBS, getLeague } from "./data/leagues";
+import { squadWithout } from "./career-departure";
+import { boardObjective } from "./career-objective";
 import { closeSpell } from "./events";
 import { makeRng } from "./rng";
 import { leagueClubIds } from "./pyramid";
@@ -57,6 +59,7 @@ export function isTransferOfferEligible(state: CareerState, offer: TransferOffer
   return (
     !!player &&
     player.clubId === state.clubId &&
+    !player.loan &&
     Object.values(state.players).filter((p) => p.clubId === state.clubId).length > 16
   );
 }
@@ -89,16 +92,11 @@ export function acceptOffer(state: CareerState, offerId: string): CareerState {
   const player = state.players[offer.playerId]!;
   const finances = financialChange(state, offer.amount, 0);
   if (!finances) return state;
-  const players = { ...state.players };
-  delete players[offer.playerId];
   const club = CLUBS[offer.clubId];
 
   return {
     ...state,
-    players,
-    lineup: state.lineup.filter((id) => id !== offer.playerId),
-    bench: state.bench.filter((id) => id !== offer.playerId),
-    offers: (state.offers ?? []).filter((o) => o.playerId !== offer.playerId),
+    ...squadWithout(state, offer.playerId),
     finances,
     financeLedger: [
       {
@@ -202,6 +200,15 @@ export function takeJob(state: CareerState, jobId: string): CareerState {
     offers: [],
     jobOffers: [],
     sacked: false,
+    // The new club starts at round 1 of the same season: its week, its dressing room
+    // and its friendlies are not the old club's.
+    drillsByRound: {},
+    trainingUpgradeRound: undefined,
+    friendlies: [],
+    promises: [],
+    brokenPromises: [],
+    rejectedOffers: [],
+    pressRound: undefined,
 
     managerHistory: [
       ...history,
@@ -230,16 +237,17 @@ export function resign(state: CareerState): CareerState {
     ? offers
     : (() => {
         const clubId = pickRandomClubId(rnd, state.clubId);
+        const leagueId = CLUBS[clubId]?.league ?? state.leagueId;
         return [
           {
             id: `job-open-${state.season}-${state.round}`,
             clubId,
-            leagueId: CLUBS[clubId]?.league ?? state.leagueId,
+            leagueId,
             season: state.season,
             round: state.round,
             expiresRound: state.round + 99,
             budget: 20,
-            objective: 10,
+            objective: boardObjective(10, getLeague(leagueId).clubs.length),
           },
         ];
       })();

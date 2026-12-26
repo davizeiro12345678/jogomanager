@@ -69,6 +69,8 @@ export interface Player {
   contractYears?: number;
   /** cláusula de rescisão em M€ */
   releaseClause?: number;
+  /** emprestado: o clube dono e a última temporada aqui */
+  loan?: { clubId: string; untilSeason: number };
   /** tipo/descrição da lesão atual */
   injuryType?: string;
   /** jogador insatisfeito com tempo de jogo */
@@ -273,6 +275,8 @@ export interface CareerState {
   developmentSeasonStart?: { season: number; ratings: Record<string, number> } | undefined;
   /** Persistent local career identity, relationships and football memories. */
   world?: import("./career-world-types").CareerWorld;
+  /** The club this career was founded with; it travels in the save to other devices. */
+  createdClub?: import("@/lib/myClub").MyClub;
   version: 3;
   /** One-time roster/catalog migration; never refills players sold afterwards. */
   catalogRevision?: number;
@@ -289,7 +293,7 @@ export interface CareerState {
   /** intensidade do treino: 0 leve, 1 normal, 2 intenso */
   trainingIntensity?: 0 | 1 | 2;
   /** A paid +50% multiplier for this round's tactical training; never stacks. */
-  trainingUpgradeRound?: string;
+  trainingUpgradeRound?: string | undefined;
   /** relatórios compactos de resposta individual aos últimos exercícios */
   trainingReports?: TrainingReport[];
   lineup: string[]; // 11 player ids
@@ -403,7 +407,7 @@ export interface CareerState {
   /** jogadores que tiveram oferta recusada (queriam sair) */
   rejectedOffers?: string[];
   /** última rodada em que deu coletiva (1 por rodada) */
-  pressRound?: number;
+  pressRound?: number | undefined;
 }
 
 /** Promessa de titularidade: X jogos como titular até a rodada-limite. */

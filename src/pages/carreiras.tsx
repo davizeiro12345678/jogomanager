@@ -94,7 +94,7 @@ export function CareersHub() {
                     </div>
                   </div>
                   <Link
-                    to={coach.active ? "/dashboard" : "/carreira"}
+                    to={coach.active ? "/dashboard" : "/board"}
                     className={buttonVariants({ size: "lg" })}
                   >
                     {coach.active ? text.coachContinue : text.coachOffers}

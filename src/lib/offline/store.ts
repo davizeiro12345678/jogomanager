@@ -5,7 +5,7 @@
  * possuem compartimentos independentes no IndexedDB e no espelho local. Saves
  * antigos, que não tinham dono ou geração, nunca são enviados silenciosamente.
  */
-import { clear, del, delMany, get, getMany, set, setMany, update } from "idb-keyval";
+import { del, delMany, get, getMany, set, setMany, update } from "idb-keyval";
 
 import type { CareerState } from "@/game/types";
 
@@ -802,28 +802,6 @@ export async function clearLocalCareer(
     false,
     options,
   );
-}
-
-/** Explicit device-wide reset used only by the existing destructive settings action. */
-export async function wipeEverything() {
-  if (isBrowser()) {
-    try {
-      const keys = Array.from({ length: window.localStorage.length }, (_, index) =>
-        window.localStorage.key(index),
-      );
-      for (const key of keys) {
-        if (key === LEGACY_KEY || key?.startsWith(LOCAL_PREFIX))
-          window.localStorage.removeItem(key);
-      }
-    } catch {
-      /* ignore */
-    }
-  }
-  try {
-    await clear();
-  } catch {
-    /* ignore */
-  }
 }
 
 /* ------------------------------------------------------------------ *

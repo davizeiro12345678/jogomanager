@@ -6,6 +6,7 @@ import { operatingPlanFor } from "./finance-forecast";
 import { buildSquad } from "./squad";
 import type { CareerState, ScoutReport } from "./types";
 import { enrichPlayer } from "./career";
+import { MAX_PREMIUM_SCOUT_REPORTS } from "./transfer-inputs";
 
 /** What the next level costs, in millions. */
 export const staffUpgradeCost = (level: number) => Math.round((level + 1) * 1.2 * 10) / 10;
@@ -49,11 +50,15 @@ export function runScouting(state: CareerState): CareerState {
   const rnd = makeRng(`scout-${state.clubId}-${state.season}-${state.round}`);
   const ids = Object.keys(CLUBS).filter((id) => id !== state.clubId);
   const reports: ScoutReport[] = [];
+  // Reports bought with coins stay; the free ones of the round are replaced.
+  const paid = (state.scoutReports ?? []).filter((report) => !report.id.startsWith("sc-"));
+  const known = new Set(paid.map((report) => report.playerId));
   for (let i = 0; i < 3 + level + investment; i++) {
     const clubId = ids[Math.floor(rnd() * ids.length)]!;
     const squad = buildSquad(clubId).map(enrichPlayer);
     const p = squad[Math.floor(rnd() * squad.length)];
-    if (!p) continue;
+    if (!p || known.has(p.id)) continue;
+    known.add(p.id);
     reports.push({
       id: `sc-${p.id}-${state.season}-${state.round}-${i}`,
       playerId: p.id,
@@ -67,5 +72,5 @@ export function runScouting(state: CareerState): CareerState {
       season: state.season,
     });
   }
-  return { ...state, scoutReports: reports };
+  return { ...state, scoutReports: [...reports, ...paid].slice(0, MAX_PREMIUM_SCOUT_REPORTS) };
 }

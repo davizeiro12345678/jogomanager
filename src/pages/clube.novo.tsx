@@ -17,7 +17,6 @@ import { buttonVariants } from "@/components/ui/button-variants";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { clearClubStyle, setClubStyle } from "@/game/customStyle";
-import { LEAGUES } from "@/game/data/leagues";
 import {
   createManagerProfile,
   DEFAULT_MANAGER_ATTRIBUTES,
@@ -31,6 +30,7 @@ import { managerCreationMessages } from "@/i18n/manager-creation-messages";
 import { useT } from "@/i18n/provider";
 import { exportClubPortrait } from "@/lib/club-portrait-export";
 import { containsProfanity } from "@/lib/moderation";
+import { newCareerLeagues } from "@/lib/new-career-catalog";
 import {
   clearMyClub,
   clubToBeReplaced,
@@ -104,13 +104,17 @@ export function NewClubPage() {
     };
   }, [club, clubName]);
   useEffect(() => () => clearClubStyle(PREVIEW_ID), []);
+  /** What a new career finds: the open one's own club and competitions stay behind. */
+  const leagues = newCareerLeagues();
   /** The club that would lose its place in the chosen league. */
-  const victim = useMemo(() => clubToBeReplaced(club.leagueId), [club.leagueId]);
+  const victim = clubToBeReplaced(club.leagueId, undefined, leagues);
   const blocked = [manager, club.name, club.short].some((value) => containsProfanity(value));
 
   function normalized(): MyClub {
+    // Who leaves the league is decided again: a copy may go to another one.
+    const { replaced: _, ...rest } = club;
     return {
-      ...club,
+      ...rest,
       id: slugifyClubId(club.name || "clube"),
       name: clubName,
       short: (club.short.trim() || clubName.slice(0, 3)).toUpperCase().slice(0, 4),
@@ -175,8 +179,9 @@ export function NewClubPage() {
     const started = await opening.start(({ initCareer, startWorldForNewCareer }) => {
       // The new club lives in the new career's own world; other saves keep theirs.
       startWorldForNewCareer(finalClub.id);
-      writeMyClub(finalClub);
-      return initCareer(finalClub.leagueId, finalClub.id, profile.name, profile);
+      const createdClub = writeMyClub(finalClub);
+      const career = initCareer(finalClub.leagueId, finalClub.id, profile.name, profile);
+      return { ...career, createdClub };
     });
     if (started) void navigate({ to: "/club" });
   }
@@ -339,7 +344,7 @@ export function NewClubPage() {
                 <LeagueField
                   label={text.league}
                   {...(victim ? { hint: fillMessage(text.victim, { club: victim.name }) } : {})}
-                  leagues={LEAGUES}
+                  leagues={leagues}
                   value={club.leagueId}
                   onValueChange={(leagueId) => change({ leagueId })}
                 />

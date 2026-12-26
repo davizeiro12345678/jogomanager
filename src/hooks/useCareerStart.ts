@@ -4,6 +4,7 @@ import type { CareerState } from "@/game/types";
 import { useCareer } from "@/hooks/useCareer";
 import { startCareerAnalyticsId } from "@/lib/career-analytics-id";
 import { canCreateCareer } from "@/lib/career-hydration";
+import { activeWorldId } from "@/lib/world-scope";
 
 /** Why a new career did not start; each screen explains it in its own words. */
 export type CareerStartFailure = "replace" | "create" | "prepare";
@@ -13,11 +14,11 @@ export type CareerStartFailure = "replace" | "create" | "prepare";
  * Only the last press needs them, so the creation screens open without them.
  */
 async function loadOpening() {
-  const [{ initCareer }, { startWorldForNewCareer }] = await Promise.all([
+  const [{ initCareer }, { startWorldForNewCareer, switchWorld }] = await Promise.all([
     import("@/game/career"),
     import("@/lib/world"),
   ]);
-  return { initCareer, startWorldForNewCareer };
+  return { initCareer, startWorldForNewCareer, switchWorld };
 }
 export type CareerOpening = Awaited<ReturnType<typeof loadOpening>>;
 
@@ -32,8 +33,9 @@ const isReplaceRefused = (reason: string) =>
 /**
  * Starts a manager career without ever writing over a saved one by surprise:
  * while there is a career, nothing happens until the person agrees to replace
- * it, and the stored one is deleted first. Otherwise the server would treat the
- * fresh season-1 save as stale and restore the old one.
+ * it. The new one is then put together first, because that can fail, and the
+ * stored one is deleted before the new one is saved: otherwise the server would
+ * treat the fresh season-1 save as stale and restore the old one.
  */
 export function useCareerStart() {
   const { career, retry, status, create, reset, sync } = useCareer();
@@ -60,7 +62,7 @@ export function useCareerStart() {
     settled() &&
     canCreateCareer({ status: live.current.status, hasCareer: career !== null, replace });
 
-  /** `build` runs only when the place for the new career is free. */
+  /** `build` may throw: nothing stored was touched yet, and the old world comes back. */
   async function start(
     build: (opening: CareerOpening) => CareerState,
     warmUp?: () => Promise<unknown>,
@@ -73,21 +75,29 @@ export function useCareerStart() {
       if (mounted.current) setFailure(why);
       return false;
     };
+    let returnToOldWorld = () => {};
     try {
       // Nothing stored is touched before both are here.
       const [opening] = await Promise.all([loadOpening(), warmUp?.()]);
       if (!reachable()) return false;
+      const oldWorld = activeWorldId();
+      returnToOldWorld = () => opening.switchWorld(oldWorld);
+      const next = build(opening);
       if (career && replace) {
         const outcome = await reset();
-        if (!outcome.ok) return fail(isReplaceRefused(outcome.reason) ? "replace" : "prepare");
+        if (!outcome.ok) {
+          returnToOldWorld();
+          return fail(isReplaceRefused(outcome.reason) ? "replace" : "prepare");
+        }
       }
       if (!reachable()) return false;
-      if (!(await create(build(opening)))) return fail("create");
+      if (!(await create(next))) return fail("create");
       startCareerAnalyticsId();
       // The agreement was for the old career; it must not reach the new one.
       if (mounted.current) setReplace(false);
       return true;
     } catch {
+      returnToOldWorld();
       return fail("prepare");
     } finally {
       busy.current = false;

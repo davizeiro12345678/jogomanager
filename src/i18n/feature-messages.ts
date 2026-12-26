@@ -16,6 +16,14 @@ export function featureMessages<K extends string>(
   return messages[featureMessageLanguage(lang)];
 }
 
+/** A number with fixed decimals as the reader writes it: 7,3 in Portuguese and Spanish, 7.3 in English. */
+export function fixedDecimals(value: number, digits: number, lang: Lang) {
+  return value.toLocaleString(featureMessageLanguage(lang), {
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+  });
+}
+
 /** Puts values into a message: `fillMessage("{n} pontos", { n: 11 })`. */
 export function fillMessage(message: string, values: Readonly<Record<string, string | number>>) {
   return message.replace(/\{(\w+)\}/g, (slot, key: string) =>

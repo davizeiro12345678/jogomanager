@@ -20,6 +20,8 @@ export function youthBoostCandidates(career: CareerState) {
     .filter(
       (p) =>
         p.clubId === career.clubId &&
+        // A paid boost on a loaned player would leave with him.
+        !p.loan &&
         p.age <= YOUTH_BOOST_MAX_AGE &&
         (p.potential ?? p.ovr) < POTENTIAL_CAP,
     )
@@ -152,13 +154,15 @@ export function opponentReport(career: CareerState): OpponentReport | null {
 /** Players of the managed club whose contract can still be extended, shortest first. */
 export function contractRenewalCandidates(career: CareerState) {
   return Object.values(career.players)
-    .filter((p) => p.clubId === career.clubId && (p.contractYears ?? 2) < CONTRACT_MAX_YEARS)
+    .filter(
+      (p) => p.clubId === career.clubId && !p.loan && (p.contractYears ?? 2) < CONTRACT_MAX_YEARS,
+    )
     .sort((a, b) => (a.contractYears ?? 2) - (b.contractYears ?? 2) || b.ovr - a.ovr);
 }
 
 export function applyContractRenewal(career: CareerState, playerId: string): CareerState {
   const player = career.players[playerId];
-  if (!player || player.clubId !== career.clubId) return career;
+  if (!player || player.clubId !== career.clubId || player.loan) return career;
   const years = player.contractYears ?? 2;
   if (years >= CONTRACT_MAX_YEARS) return career;
   return {

@@ -19,7 +19,7 @@ export function HomeLeaguePulse({ leagues }: { leagues: LeagueDigest[] }) {
                 <strong>{l.leader}</strong>
                 <small>
                   {l.leaderGap === 0 ? "Empate na ponta" : `${l.leaderGap} pts de vantagem`} ·{" "}
-                  {l.goalsPerGame.toFixed(2)} gols/jogo
+                  {l.goalsPerGame.toFixed(2).replace(".", ",")} gols/jogo
                 </small>
               </span>
               <ChevronRight size={16} aria-hidden="true" />

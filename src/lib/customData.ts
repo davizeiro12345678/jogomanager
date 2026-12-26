@@ -6,7 +6,7 @@
 //  competições próprias — tudo aplicado sobre os dados oficiais do jogo.
 // ============================================================================
 
-import { CLUBS, LEAGUES } from "@/game/data/leagues";
+import { CLUBS, LEAGUES, officialClubs } from "@/game/data/leagues";
 import {
   badges,
   setClubStyle,
@@ -185,8 +185,33 @@ export function removePlayer(id: string) {
   return writeCustom(data);
 }
 
+const POSITIONS: readonly string[] = ["GK", "DF", "MF", "FW"] satisfies Position[];
+const CUSTOM_NUMBERS = [
+  "contractYears",
+  "wage",
+  "value",
+  "number",
+  "potential",
+  "pace",
+  "shooting",
+  "passing",
+  "defending",
+  "physical",
+] as const;
+
+/** The game works out what is missing from the level and the age, never the other way round. */
+function isWholePlayer(p: Partial<CustomPlayer> | null): boolean {
+  return (
+    !!p &&
+    POSITIONS.includes(p.pos ?? "") &&
+    Number.isFinite(p.ovr) &&
+    Number.isFinite(p.age) &&
+    CUSTOM_NUMBERS.every((key) => p[key] === undefined || Number.isFinite(p[key]))
+  );
+}
+
 export function customPlayersFor(clubId: string): CustomPlayer[] {
-  return readCustom().players.filter((p) => p.clubId === clubId);
+  return readCustom().players.filter((p) => p.clubId === clubId && isWholePlayer(p));
 }
 
 /* -------------------------------------------------------------------------- */
@@ -211,13 +236,9 @@ export function removeCompetition(id: string) {
 /*  Escudos enviados pelo usuário                                             */
 /* -------------------------------------------------------------------------- */
 
-/** Retrato do clube oficial antes de qualquer edição, para poder desfazer. */
-type ClubSnapshot = Pick<Club, "name" | "short" | "primary" | "secondary" | "strength">;
-const originals = new Map<string, ClubSnapshot>();
-
 function remember(club: Club) {
-  if (originals.has(club.id)) return;
-  originals.set(club.id, {
+  if (officialClubs.has(club.id)) return;
+  officialClubs.set(club.id, {
     name: club.name,
     short: club.short,
     primary: club.primary,
@@ -228,11 +249,11 @@ function remember(club: Club) {
 
 /** Devolve todos os clubes editados ao estado oficial (troca de campanha). */
 export function revertCustomWorld() {
-  for (const [id, snap] of originals) {
+  for (const [id, snap] of officialClubs) {
     const club = CLUBS[id];
     if (club) Object.assign(club, snap);
   }
-  originals.clear();
+  officialClubs.clear();
   badges.clear();
   for (let i = LEAGUES.length - 1; i >= 0; i--) {
     if (LEAGUES[i]!.id.startsWith("custom-")) LEAGUES.splice(i, 1);
@@ -331,7 +352,7 @@ export function importCustomJson(raw: string): { ok: true } | { ok: false; error
       (c) => isText(c?.id) && typeof c.name === "string" && typeof c.short === "string",
     ) &&
     clean.players.every(
-      (p) => isText(p?.id) && isText(p.clubId) && isText(p.name) && isText(p.pos),
+      (p) => isText(p?.id) && isText(p.clubId) && isText(p.name) && isWholePlayer(p),
     ) &&
     clean.competitions.every((c) => isText(c?.id) && isText(c.name) && Array.isArray(c.clubIds));
   if (!complete) return refuse("incomplete");

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { ChoiceGroup } from "@/components/game/ChoiceGroup";
 import { LeagueOptions } from "@/components/game/creation-parts";
 import { GameShell } from "@/components/game/GameShell";
+import { NoClub } from "@/components/game/NoClub";
 import { NoCareer, SectionCard } from "@/components/game/screen-kit";
 import { DevelopmentServicesCard } from "@/components/game/services/DevelopmentServicesCard";
 import { TrainingBoostCard } from "@/components/game/TrainingBoostCard";
@@ -52,6 +53,13 @@ export function TrainingPage() {
   const words = trainingMessages(lang);
   const locale = featureMessageLanguage(lang);
   if (!career) return <NoCareer loading={isLoading} />;
+  // Everything here trains, plays or pays for a team this coach no longer has.
+  if (career.sacked)
+    return (
+      <GameShell career={career}>
+        <NoClub />
+      </GameShell>
+    );
 
   const done = getDrill(drillDoneThisRound(career) ?? "");
   const players = Object.values(career.players)

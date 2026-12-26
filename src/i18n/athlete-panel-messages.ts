@@ -20,6 +20,8 @@ const pt = {
   chemistry: "Entrosamento",
   weeksOut: "Semanas fora: {n}.",
 
+  saveFailed:
+    "A última semana não foi guardada: falta espaço neste aparelho. Libere espaço antes de fechar a página e jogue mais uma semana.",
   syncPending: "Falta enviar para a sua conta. O progresso está guardado neste aparelho.",
   syncConflict:
     "Há duas versões desta carreira: a deste aparelho e a da sua conta. Nada foi apagado.",
@@ -207,6 +209,8 @@ const messages: FeatureMessages<keyof typeof pt> = {
     chemistry: "Chemistry",
     weeksOut: "Weeks out: {n}.",
 
+    saveFailed:
+      "The last week was not saved: this device is out of space. Free up space before you close the page, then play one more week.",
     syncPending: "Not sent to your account yet. The progress is stored on this device.",
     syncConflict:
       "There are two versions of this career: this device's and your account's. Nothing was erased.",
@@ -388,6 +392,8 @@ const messages: FeatureMessages<keyof typeof pt> = {
     chemistry: "Compenetración",
     weeksOut: "Semanas de baja: {n}.",
 
+    saveFailed:
+      "La última semana no se guardó: falta espacio en este dispositivo. Libera espacio antes de cerrar la página y juega una semana más.",
     syncPending: "Falta enviarlo a tu cuenta. El progreso está guardado en este dispositivo.",
     syncConflict:
       "Hay dos versiones de esta carrera: la de este dispositivo y la de tu cuenta. No se borró nada.",

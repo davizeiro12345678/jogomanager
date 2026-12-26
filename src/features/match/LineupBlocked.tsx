@@ -17,6 +17,9 @@ export function LineupBlocked({
 }) {
   const { lang } = useT();
   const words = lineupBlockedMessages(lang);
+  // The squad page swaps one starter for a reserve; a place left empty, or taken by
+  // someone who cannot hold it, is filled by picking the whole eleven again.
+  const swap = code === "injury" || code === "suspension";
   const out = starters.filter((player) => player.injuryWeeks > 0 || player.suspended);
   return (
     <main
@@ -44,8 +47,11 @@ export function LineupBlocked({
           ))}
         </ul>
       ) : null}
-      <Link to="/squad" className={buttonVariants({ className: "self-start" })}>
-        {words.fix}
+      <Link
+        to={swap ? "/squad" : "/tactics"}
+        className={buttonVariants({ className: "self-start" })}
+      >
+        {swap ? words.fix : words.set}
       </Link>
     </main>
   );

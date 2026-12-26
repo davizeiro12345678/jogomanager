@@ -7,7 +7,7 @@ import { consentMessages, type ConsentText } from "@/i18n/consent-messages";
 import { featureMessageLanguage, fillMessage } from "@/i18n/feature-messages";
 import { useT } from "@/i18n/provider";
 import { readConsent, saveConsent, type ConsentState } from "@/lib/consent";
-import { clearLocalData, exportLocalData } from "@/lib/local-data-controls";
+import { deleteDeviceData, exportLocalData } from "@/lib/local-data-controls";
 
 import { FirebasePushControl } from "./FirebasePushControl";
 
@@ -27,6 +27,8 @@ export function TrustBadges() {
 }
 
 const ROW = "flex items-center justify-between gap-4 py-3";
+/** Left for the page that opens after the deletion, which gives the answer. */
+const REMOVED = "manager3d.device-data-removed";
 
 export function ConsentCenter() {
   const { lang } = useT();
@@ -39,6 +41,15 @@ export function ConsentCenter() {
   const [asking, setAsking] = useState(false);
   const [cookieManagerReady, setCookieManagerReady] = useState(false);
   useEffect(() => setStored(readConsent()), []);
+  useEffect(() => {
+    try {
+      if (!window.sessionStorage.getItem(REMOVED)) return;
+      window.sessionStorage.removeItem(REMOVED);
+      setMessage("removed");
+    } catch {
+      /* no storage: nothing was left to read */
+    }
+  }, []);
   useEffect(() => {
     const checkReady = () => setCookieManagerReady(getCookieManager()?.APIReady === true);
     checkReady();
@@ -68,11 +79,21 @@ export function ConsentCenter() {
     URL.revokeObjectURL(url);
   };
 
-  const remove = () => {
-    clearLocalData();
+  const remove = async () => {
+    const removed = await deleteDeviceData();
     setAsking(false);
-    setStored(readConsent());
-    setMessage("removed");
+    if (!removed) {
+      setStored(readConsent());
+      setMessage("removeFailed");
+      return;
+    }
+    try {
+      window.sessionStorage.setItem(REMOVED, "1");
+    } catch {
+      /* the data is gone all the same; only the answer is lost */
+    }
+    // The open page still has the career in memory and could store it again.
+    window.location.reload();
   };
 
   return (
@@ -130,7 +151,7 @@ export function ConsentCenter() {
         <div role="group" aria-label={text.remove}>
           <p>{text.removeAsk}</p>
           <div className="article-actions">
-            <Button variant="destructive" onClick={remove}>
+            <Button variant="destructive" onClick={() => void remove()}>
               {text.removeYes}
             </Button>
             <Button variant="outline" onClick={() => setAsking(false)}>

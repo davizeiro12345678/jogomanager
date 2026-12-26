@@ -528,6 +528,20 @@ it("bounds silent startup and preserves the selected speed during recovery", asy
   expect(controller.view.time).toBeGreaterThan(0);
 });
 
+it.each([
+  ["while the local match is still being prepared", false],
+  ["of a worker that failed before the result", true],
+])("keeps a skip asked for %s", async (_when, early) => {
+  const { controller, worker } = createController();
+  if (early) controller.skip();
+  worker.onerror?.({ message: "worker failed" } as ErrorEvent);
+  if (!early) controller.skip();
+  // Played at normal speed, a match takes many minutes of these timers.
+  await vi.advanceTimersByTimeAsync(5_000);
+  expect(controller.view.finished).toBe(true);
+  expect(vi.getTimerCount()).toBe(0);
+});
+
 it("clears the startup deadline on disposal", () => {
   const { controller, worker } = createController(false);
   controller.dispose();

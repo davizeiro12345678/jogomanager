@@ -29,6 +29,8 @@ export interface Snap {
   poss: [number, number];
   /** `team` is the short name of the club it happened to, empty for the referee. */
   events: { type: MatchEventLog["type"]; text: string; minute: number; team: string }[];
+  /** Every goal and dismissal so far. */
+  landmarks: Snap["events"];
   finished: boolean;
   danger: number;
   shotPower: number;
@@ -87,6 +89,7 @@ export function snapshot(sim: MatchRuntime): Snap {
     aRed: sim.stats.away.red,
     poss: [ph, pa],
     events: sim.events.slice(-14).map((event) => momentOf(sim, event)),
+    landmarks: (sim.landmarks ?? []).map((event) => momentOf(sim, event)),
     finished: sim.finished,
     danger,
     shotPower,

@@ -198,6 +198,13 @@ export function applyCoachDecision(
     ...(option.id === "targets" ? { followUp: "board-match-target" } : {}),
     ...(event.playerId ? { playerId: event.playerId } : {}),
   });
+  // He was heard: the same player does not ask for the same meeting every week.
+  const heard = event.playerId && (impact.bond ?? 0) > 0 ? next.players[event.playerId] : undefined;
+  if (heard)
+    return {
+      ...next,
+      players: { ...next.players, [event.playerId!]: { ...heard, unhappy: false } },
+    };
   if (!condition) return next;
   const players = { ...next.players };
   for (const player of Object.values(players)) {

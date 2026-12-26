@@ -7,6 +7,7 @@ const pt = {
   atenção: "As contas pedem atenção.",
   crítico: "As contas estão em risco.",
   runway: "No ritmo atual, o caixa dura {n} semanas.",
+  runwayOne: "No ritmo atual, o caixa dura 1 semana.",
   growing: "Uma semana com jogo em casa fecha no positivo.",
 
   cash: "Caixa",
@@ -68,6 +69,7 @@ const messages: FeatureMessages<keyof typeof pt> = {
     atenção: "The books need attention.",
     crítico: "The books are at risk.",
     runway: "At this pace, your cash lasts {n} weeks.",
+    runwayOne: "At this pace, your cash lasts 1 week.",
     growing: "A week with a home match ends in the black.",
 
     cash: "Cash",
@@ -126,6 +128,7 @@ const messages: FeatureMessages<keyof typeof pt> = {
     atenção: "Las cuentas piden atención.",
     crítico: "Las cuentas están en riesgo.",
     runway: "A este ritmo, la caja dura {n} semanas.",
+    runwayOne: "A este ritmo, la caja dura 1 semana.",
     growing: "Una semana con partido en casa cierra en positivo.",
 
     cash: "Caja",

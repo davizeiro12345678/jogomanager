@@ -291,9 +291,12 @@ export function FootballHome() {
             custom[id]?.name ??
             CLUBS[id]?.name ??
             id;
-          const fixture = (save.fixtures ?? []).find(
-            (f) => f.round === save.round && (f.home === save.clubId || f.away === save.clubId),
-          );
+          // A sacked manager has no match to play until he takes another club.
+          const fixture = save.sacked
+            ? undefined
+            : (save.fixtures ?? []).find(
+                (f) => f.round === save.round && (f.home === save.clubId || f.away === save.clubId),
+              );
           setResume({
             club: nameOf(save.clubId),
             season: save.season ?? 1,

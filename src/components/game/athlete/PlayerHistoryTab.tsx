@@ -6,11 +6,13 @@ import { CLUBS } from "@/game/data/leagues";
 import { careerTotals } from "@/game/player-career/engine";
 import type { PlayerCareerState } from "@/game/player-career/types";
 import { athletePanelMessages } from "@/i18n/athlete-panel-messages";
+import { fixedDecimals } from "@/i18n/feature-messages";
 import { useT } from "@/i18n/provider";
 import { Facts } from "./PlayerStats";
 
 export function HistoryTab({ state }: { state: PlayerCareerState }) {
-  const text = athletePanelMessages(useT().lang);
+  const { lang } = useT();
+  const text = athletePanelMessages(lang);
   const totals = careerTotals(state);
   const lines = [...state.history, ...(state.retired ? [] : [state.current])];
   return (
@@ -23,7 +25,7 @@ export function HistoryTab({ state }: { state: PlayerCareerState }) {
               [text.matches, totals.apps],
               [text.goals, totals.goals],
               [text.assists, totals.assists],
-              [text.averageRating, totals.avg ? totals.avg.toFixed(2) : "—"],
+              [text.averageRating, totals.avg ? fixedDecimals(totals.avg, 2, lang) : "—"],
               [text.nationalTeam, `${state.nationalCaps} / ${state.nationalGoals}`],
             ]}
           />
@@ -84,7 +86,7 @@ export function HistoryTab({ state }: { state: PlayerCareerState }) {
                   <td>{line.apps}</td>
                   <td>{line.goals}</td>
                   <td>{line.assists}</td>
-                  <td>{line.apps ? (line.ratingSum / line.apps).toFixed(2) : "—"}</td>
+                  <td>{line.apps ? fixedDecimals(line.ratingSum / line.apps, 2, lang) : "—"}</td>
                 </tr>
               ))}
             </tbody>

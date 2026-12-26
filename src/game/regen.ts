@@ -74,11 +74,12 @@ export function makeYouth(
   index: number,
   season: number,
   rnd: () => number,
+  pos: Position = SHAPE[index % SHAPE.length]!,
+  number = 30 + index,
 ): Player {
   const club = CLUBS[clubId];
   const pool = poolForLeague(club?.league ?? "bra");
   const name = `${pool.first[Math.floor(rnd() * pool.first.length)]} ${pool.last[Math.floor(rnd() * pool.last.length)]}`;
-  const pos = SHAPE[index % SHAPE.length]!;
   const strength = club?.strength ?? 70;
   // ~4% de chance de "joia rara": nível inicial e teto bem acima da base.
   const gem = rnd() < 0.04;
@@ -95,7 +96,7 @@ export function makeYouth(
     name,
     pos,
     age,
-    number: 30 + index,
+    number,
     ovr,
     ...a,
     condition: 92 + Math.floor(rnd() * 8),
@@ -158,12 +159,15 @@ export function applyRegens(
 
   const promoted: Player[] = [];
   const target = Math.max(18, Object.keys(players).length);
-  let i = 0;
-  while (next.size < target && i < 12) {
-    const y = makeYouth(clubId, i, season, rnd);
+  const shirts = new Set([...next.values()].map((p) => p.number));
+  let shirt = 30;
+  for (let i = 0; next.size < target && i < target; i++) {
+    while (shirts.has(shirt)) shirt++;
+    shirts.add(shirt);
+    // Each youth takes the position of a player who stopped; extra places follow the shape.
+    const y = makeYouth(clubId, i, season, rnd, retired[i]?.pos, shirt);
     next.set(y.id, y);
     promoted.push(y);
-    i++;
   }
 
   if (promoted.length) {

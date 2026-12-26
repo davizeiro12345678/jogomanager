@@ -1,3 +1,5 @@
+import { Link } from "@tanstack/react-router";
+import { ArrowRight } from "lucide-react";
 import { useMemo, useState } from "react";
 
 import { ChoiceGroup } from "@/components/game/ChoiceGroup";
@@ -97,7 +99,14 @@ export function CoachWeekPlanner({
           {busy ? words.running : words.advance}
         </Button>
       </div>
-      {career.sacked ? <p role="status">{words.sacked}</p> : null}
+      {career.sacked ? (
+        <p role="status">
+          {words.sacked}{" "}
+          <Link to="/board" className="file-card-link">
+            {words.board} <ArrowRight size={16} aria-hidden="true" />
+          </Link>
+        </p>
+      ) : null}
       {busy ? (
         <p role="status" className="sr-only">
           {words.running}

@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-/** A player, what the service would change, and the button that buys it. */
+/** A player, what the service would change, and the button that buys it, if he can have it. */
 export function ServiceRow({
   name,
   detail,
@@ -8,7 +8,7 @@ export function ServiceRow({
 }: {
   name: string;
   detail: string;
-  children: ReactNode;
+  children?: ReactNode;
 }) {
   return (
     <li>

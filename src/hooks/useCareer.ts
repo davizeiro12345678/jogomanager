@@ -390,9 +390,15 @@ export function useCareer() {
       // Migration is in memory only: rewriting the save here would bump its
       // timestamp and let a stale local copy beat newer cloud progress.
       const repairLocal = async (raw: CareerState) => {
-        const { migrateCareer } = await loadCareerMigration();
+        const [{ migrateCareer }, { openCreatedClub }] = await Promise.all([
+          loadCareerMigration(),
+          import("@/lib/created-club"),
+        ]);
         ensureActive();
-        return migrateCareer(raw);
+        // The pages read the club's name and colours as soon as they have a career.
+        const career = await openCreatedClub(migrateCareer(raw));
+        ensureActive();
+        return career;
       };
       if (!userId)
         return localTombstone

@@ -6,6 +6,9 @@ import { Link, useNavigate } from "@tanstack/react-router";
 const NoCareer = lazy(() =>
   import("@/components/game/screen-kit").then((module) => ({ default: module.NoCareer })),
 );
+const NoClub = lazy(() =>
+  import("@/components/game/NoClub").then((module) => ({ default: module.NoClub })),
+);
 
 import { toast } from "sonner";
 
@@ -51,6 +54,7 @@ import { useCinematicPreload } from "@/components/game/cinematic/cinematic-loadi
 
 import { prefersReducedMotion } from "@/game/device";
 import { ceremonyMode } from "@/game/ceremony-prefs";
+import { unreadMatchEvents } from "@/game/match-event-cursor";
 import { shouldPauseMatch } from "@/game/match-visibility-pause";
 
 import { POSTMATCH_SCENE_IDS, PREMATCH_SCENE_IDS } from "@/content/cutscenes";
@@ -108,6 +112,7 @@ const MatchManagementControls = lazy(() =>
 );
 
 import { careerOnScreen, saveRound } from "@/features/match/match-session";
+import { substitutionChoices } from "@/features/match/substitution-choices";
 import { snapshot, type Snap } from "@/features/match/types";
 
 /** Aparência padrão do treinador nas cenas, quando a carreira não tem uma. */
@@ -202,6 +207,18 @@ export function MatchPage() {
       <Suspense fallback={waiting}>
         <NoCareer hint={words.noCareer} />
       </Suspense>
+    );
+  }
+
+  // Sacked before this match, there is no team to lead. A sack that comes with its
+  // result finds the career it began with, and leaves the report on the screen.
+  if (career.sacked) {
+    return (
+      <main className="flex min-h-dvh flex-col justify-center px-6">
+        <Suspense fallback={<MatchLoading />}>
+          <NoClub />
+        </Suspense>
+      </main>
     );
   }
 
@@ -467,14 +484,14 @@ function LiveMatch({
 
   // Narração: consome eventos novos do simulador e fala via Web Speech API.
   useEffect(() => {
-    narrCursorRef.current = sim.events.length;
+    narrCursorRef.current = sim.eventSeq;
   }, [sim]);
 
   useEffect(() => {
     const n = narratorRef.current;
     if (!n) return;
-    const fresh = sim.events.slice(narrCursorRef.current);
-    narrCursorRef.current = sim.events.length;
+    const fresh = unreadMatchEvents(sim.events, sim.eventSeq, narrCursorRef.current);
+    narrCursorRef.current = Math.max(narrCursorRef.current, sim.eventSeq);
     for (const e of fresh) {
       const ev: NarrationEvent | null =
         e.type === "red"
@@ -725,11 +742,11 @@ function LiveMatch({
   // Substituições ao vivo (até 5)
   // The worker populates and mutates this view after the first render. Derive
   // the roster from each snapshot so an initially empty team cannot stay cached.
-  const onPitch = sim.players.filter((p) => p.side === mySide);
-  const usedIds = new Set(onPitch.map((p) => p.pid));
-  const benchAvailable = career.bench
-    .map((id) => career.players[id]!)
-    .filter((p) => p && !usedIds.has(p.id) && p.injuryWeeks === 0 && !p.suspended);
+  const { onPitch, benchAvailable } = substitutionChoices(
+    sim,
+    mySide,
+    career.bench.map((id) => career.players[id]),
+  );
   const subsUsed = sim.subsUsed[mySide];
 
   async function makeSub(outPid: string, incoming: Player): Promise<boolean> {

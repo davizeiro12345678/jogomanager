@@ -34,3 +34,18 @@ it("names who cannot play, in the player's language, and leads to the squad", ()
   language.lang = "en";
   expect(show()).toContain("injured, back in 3 weeks");
 });
+
+it("leads to the page that can put a missing starter back", () => {
+  language.lang = "pt-BR";
+  const starters = Object.values(initCareer("bra", "fla", "Marina Duarte").players).slice(0, 10);
+  const show = (code: Parameters<typeof LineupBlocked>[0]["code"]) =>
+    renderToStaticMarkup(createElement(LineupBlocked, { code, starters }));
+
+  // The squad page swaps a starter for a reserve; an empty place has nobody to swap.
+  for (const code of ["lineup-count", "goalkeeper", "duplicate-id", "club-mismatch"] as const) {
+    expect(show(code), code).toContain('href="/tactics">Montar a escalação');
+    expect(show(code), code).not.toContain('href="/squad"');
+  }
+  for (const code of ["injury", "suspension"] as const)
+    expect(show(code), code).toContain('href="/squad"');
+});

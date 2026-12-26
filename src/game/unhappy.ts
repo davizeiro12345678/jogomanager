@@ -193,8 +193,15 @@ export function applyTalk(
   if (!p) return state;
   const players = {
     ...state.players,
-    [pid]: { ...p, morale: Math.max(10, Math.min(99, p.morale + result.moraleDelta)) },
+    [pid]: {
+      ...p,
+      morale: Math.max(10, Math.min(99, p.morale + result.moraleDelta)),
+      ...(result.ok ? { unhappy: false } : {}),
+    },
   };
+  // A talk that worked closes the old complaint; one that failed leaves it open.
+  const open = (ids: string[] | undefined) =>
+    result.ok ? (ids ?? []).filter((id) => id !== pid) : (ids ?? []);
   const news: NewsItem[] = [];
   let promises = state.promises ?? [];
   if (action === "prometer" && result.ok) {
@@ -215,7 +222,14 @@ export function applyTalk(
   }
   return recordPlayerConversation(
     state,
-    { ...state, players, promises, news: [...news, ...state.news].slice(0, 60) },
+    {
+      ...state,
+      players,
+      promises,
+      rejectedOffers: open(state.rejectedOffers),
+      brokenPromises: open(state.brokenPromises),
+      news: [...news, ...state.news].slice(0, 60),
+    },
     pid,
     action,
     result.ok,
@@ -225,9 +239,14 @@ export function applyTalk(
 /**
  * Cobra as promessas no fim da rodada: quem foi titular soma; quem estourou o
  * prazo sem os jogos vira "promessa quebrada" (moral despenca e vira notícia).
- * Chamado pelo advanceRound com as atuações da rodada.
+ * Chamado pelo advanceRound com os titulares da rodada. `counts` diz se a rodada
+ * vale para ele: folga, lesão e suspensão empurram o prazo em vez de quebrar a palavra.
  */
-export function settlePromises(state: CareerState, starters: readonly string[]): CareerState {
+export function settlePromises(
+  state: CareerState,
+  starters: readonly string[],
+  counts: (pid: string) => boolean = () => true,
+): CareerState {
   const promises = state.promises ?? [];
   if (!promises.length) return state;
   const players = { ...state.players };
@@ -237,8 +256,13 @@ export function settlePromises(state: CareerState, starters: readonly string[]):
   for (const pr of promises) {
     const p = players[pr.pid];
     if (!p) continue;
+    if (!counts(pr.pid)) {
+      kept.push({ ...pr, untilRound: pr.untilRound + 1 });
+      continue;
+    }
     const starts = pr.starts + (starters.includes(pr.pid) ? 1 : 0);
     if (starts >= pr.target) {
+      broken = broken.filter((id) => id !== pr.pid);
       players[pr.pid] = { ...p, morale: Math.min(99, p.morale + 5) };
       news.push({
         id: `promok-${pr.pid}-${state.round}`,

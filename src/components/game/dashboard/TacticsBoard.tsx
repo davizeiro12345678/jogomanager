@@ -23,7 +23,9 @@ import { FIELD_X, FIELD_Z } from "@/game/sim-rules";
 import type { CareerState, Player } from "@/game/types";
 import { useCareer } from "@/hooks/useCareer";
 import { deskMessages } from "@/i18n/desk-messages";
+import { featureMessageLanguage } from "@/i18n/feature-messages";
 import { useT } from "@/i18n/provider";
+import { placeName } from "@/i18n/tactics-messages";
 
 import { SectionCard } from "../screen-parts";
 import { useElementWidth, useReducedMotion } from "./desk-hooks";
@@ -113,12 +115,16 @@ function markings(view: BoardView): { turf: string; lines: string; bands: string
 const surname = (player: Player) => player.name.split(" ").slice(-1)[0] ?? player.name;
 
 export function TacticsBoard({ career }: { career: CareerState }) {
-  const text = deskMessages(useT().lang);
+  const { lang } = useT();
+  const text = deskMessages(lang);
   const { update, saving, settling } = useCareer();
   // The page keeps showing the old plan until the new one is stored.
   const storing = settling !== null;
   const club = CLUBS[career.clubId]!;
   const slots = FORMATIONS[career.tactics.formation];
+  /** The short name of a place, as the tactics page writes it. */
+  const spot = (index: number) =>
+    placeName(slots[index]?.label ?? "", featureMessageLanguage(lang));
   const lineup = useMemo(
     () => slots.map((_, index) => career.players[career.lineup[index] ?? ""]),
     [career.lineup, career.players, slots],
@@ -350,7 +356,7 @@ export function TacticsBoard({ career }: { career: CareerState }) {
                 moveBall(event);
               }}
               role="group"
-              aria-label={`Campo com a formação ${career.tactics.formation}`}
+              aria-label={text.pitch(career.tactics.formation)}
             >
               <path ref={turf} className="desk-turf" />
               <path ref={bands} className="desk-bands" />
@@ -394,7 +400,7 @@ export function TacticsBoard({ career }: { career: CareerState }) {
                       ? {
                           role: "button",
                           tabIndex: 0,
-                          "aria-label": `Passar para ${player?.name ?? slot.label}, ${slot.label}`,
+                          "aria-label": text.passTo(player.name, spot(index)),
                           onClick: () => passTo(index),
                           onKeyDown: (event: React.KeyboardEvent) => {
                             if (event.key !== "Enter" && event.key !== " ") return;
@@ -407,7 +413,7 @@ export function TacticsBoard({ career }: { career: CareerState }) {
                           {
                             role: "img",
                             tabIndex: -1,
-                            "aria-label": `Com a bola: ${player?.name ?? slot.label}`,
+                            "aria-label": text.onBall(player?.name ?? spot(index)),
                           }
                         : { "aria-hidden": true })}
                   >
@@ -427,7 +433,7 @@ export function TacticsBoard({ career }: { career: CareerState }) {
                     </text>
                     {(listed || !upright) && (
                       <text y={26} className="desk-name">
-                        {player ? surname(player) : slot.label}
+                        {player ? surname(player) : spot(index)}
                       </text>
                     )}
                   </g>
@@ -536,7 +542,7 @@ export function TacticsBoard({ career }: { career: CareerState }) {
                         >
                           <i data-level={option.level} aria-hidden="true" />
                           <span>
-                            <strong>{mate?.name ?? slots[option.index]?.label}</strong>
+                            <strong>{mate?.name ?? spot(option.index)}</strong>
                             <small>
                               {text.passes[option.level]} · {`${option.metres} m`}
                               {option.forward > 6 ? ` ${text.forward}` : ""}

@@ -40,6 +40,9 @@ export function issueYellow(sim: MatchSim, p: SimPlayer) {
 export function sendOff(sim: MatchSim, p: SimPlayer, why: string) {
   if (p.sentOff) return;
   p.sentOff = true;
+  // His match ends here. At least one minute, so a closed count is never zero.
+  p.minutes += Math.max(1, sim.minute() - p.onSince);
+  p.onSince = sim.minute();
   sim.stats[p.side].red++;
   sim.stoppageDebt += 1;
   p.x = Math.sign(p.x || 1) * (FIELD_X + 1);

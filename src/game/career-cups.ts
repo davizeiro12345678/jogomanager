@@ -102,14 +102,16 @@ export function processCups(state: CareerState, round: number, finish = false): 
           },
           `cup-prize-${competitionId}-${state.season}-${cup.stage}`,
         );
-        pushNews({
-          id: newsId,
-          season: state.season,
-          round,
-          kind: "premio",
-          title: `${cup.name}: classificado! (${res.userScore} contra ${opp})`,
-          body: `Avanço garantido — ${stageName(res.cup.stage)} pela frente. Premiação de €${prize}M.`,
-        });
+        // The champion has no next stage: the title news below tells the final.
+        if (res.champion !== state.clubId)
+          pushNews({
+            id: newsId,
+            season: state.season,
+            round,
+            kind: "premio",
+            title: `${cup.name}: classificado! (${res.userScore} contra ${opp})`,
+            body: `Avanço garantido — ${stageName(res.cup.stage)} pela frente. Premiação de €${prize}M.`,
+          });
       } else {
         pushNews({
           id: newsId,

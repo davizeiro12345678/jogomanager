@@ -203,7 +203,9 @@ export function GameShell({
   }
   useServiceWorker();
   const club = career ? CLUBS[career.clubId] : undefined;
-  const fixture = career ? nextFixture(career) : undefined;
+  // Without a club there is no match to play; the way on is the board's offers.
+  const sacked = Boolean(career?.sacked);
+  const fixture = career && !sacked ? nextFixture(career) : undefined;
   const current = TABS.find((tab) => tab.to === pathname);
   const searchText = (value: string) =>
     value.normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase();
@@ -422,6 +424,12 @@ export function GameShell({
                 <span>{t("action.play")}</span>
               </Link>
             )}
+            {sacked && pathname !== "/board" ? (
+              <Link to="/board" className="career-primary-button career-header-play">
+                <Briefcase size={15} aria-hidden="true" />
+                <span>{screenCopy.offers}</span>
+              </Link>
+            ) : null}
           </div>
         </div>
       </header>

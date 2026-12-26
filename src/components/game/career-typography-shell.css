@@ -118,13 +118,16 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+  /* The club name shortens with an ellipsis; the button to play never leaves the screen. */
   .career-header-actions {
-    flex-wrap: nowrap;
+    flex-flow: row nowrap;
+    flex-shrink: 0;
     gap: 0;
   }
   html:is([data-text-size="large"], [data-text-size="xlarge"])
     :is(.career-header-inner, .career-header-actions) {
     flex-wrap: wrap;
+    flex-shrink: 1;
   }
   .career-header-play {
     display: inline-flex;

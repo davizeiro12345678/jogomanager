@@ -35,6 +35,8 @@ export function applyWeeklyDevelopment(
   livePids: Set<string> = new Set(),
   matchPlayed = true,
   evaluatedAt: number | string = Date.now(),
+  /** quem entrou em campo; sem a lista, a escalação e os três primeiros reservas */
+  appeared: ReadonlySet<string> = new Set([...state.lineup, ...state.bench.slice(0, 3)]),
 ): { players: Record<string, Player>; news: NewsItem[]; attrDeltas: AttrDeltas } {
   const rnd = makeRng(seed);
   const news: NewsItem[] = [];
@@ -65,8 +67,9 @@ export function applyWeeklyDevelopment(
     const fitnessRecovery = Math.max(-1.5, Math.min(1.5, (detailed.naturalFitness - 65) * 0.04));
     const resilience = Math.max(0.85, Math.min(1.15, 1 - (detailed.injuryResistance - 65) * 0.006));
 
-    // recuperação de lesão e suspensão cumprida
-    if (q.injuryWeeks > 0) {
+    // recuperação de lesão e suspensão cumprida; a lesão desta partida começa a contar na próxima
+    const hurtNow = livePids.has(id) && (state.players[id]?.injuryWeeks ?? 0) === 0;
+    if (q.injuryWeeks > 0 && !hurtNow) {
       q.injuryWeeks = Math.max(0, q.injuryWeeks - 1);
       if (q.injuryWeeks === 0) {
         news.push({
@@ -131,7 +134,9 @@ export function applyWeeklyDevelopment(
     }
 
     // cartões e lesões da rodada (somente quem jogou; ao vivo já trouxe os dados)
-    const played = state.lineup.includes(id) || state.bench.slice(0, 3).includes(id);
+    const played = appeared.has(id);
+    // Minutes on the pitch are what he had asked for.
+    if (matchPlayed && played) q.unhappy = false;
     const fromLive = livePids.has(id);
     if (matchPlayed && played && !fromLive) {
       if (rnd() < 0.11) {

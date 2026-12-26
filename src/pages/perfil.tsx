@@ -20,6 +20,7 @@ import { AdMetricsPanel } from "@/features/ads/AdMetricsPanel";
 import { SidebarAd } from "@/features/ads/AdZones";
 import { ACHIEVEMENTS, careerMilestones } from "@/game/achievements";
 import { exportCareerFile, importCareerFile } from "@/game/contracts/career-transfer";
+import { openCreatedClub } from "@/lib/created-club";
 import { CLUBS } from "@/game/data/leagues";
 import { formatMoney } from "@/game/economy";
 import { DEFAULT_MANAGER_LOOK } from "@/game/manager-profile";
@@ -134,7 +135,8 @@ export function Perfil() {
     const file = input.files?.[0];
     if (!file) return;
     try {
-      const imported = importCareerFile(await file.text());
+      // A club founded on another device has to exist here before any page draws it.
+      const imported = await openCreatedClub(importCareerFile(await file.text()));
       setTransfer(update(imported) ? "ok_imported" : "importBusy");
     } catch {
       setTransfer("err_import");
@@ -328,9 +330,11 @@ export function Perfil() {
                 <AccountNotice text={text} name={transfer} />
                 <p className="text-sm text-muted-foreground">{text.settings}</p>
                 <div className="flex flex-wrap gap-2">
-                  <Link to="/match" className={buttonVariants({ variant: "ghost" })}>
-                    {text.openMatch}
-                  </Link>
+                  {career.sacked ? null : (
+                    <Link to="/match" className={buttonVariants({ variant: "ghost" })}>
+                      {text.openMatch}
+                    </Link>
+                  )}
                   <Link to="/visual" className={buttonVariants({ variant: "ghost" })}>
                     {text.visual}
                   </Link>

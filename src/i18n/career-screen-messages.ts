@@ -19,6 +19,13 @@ const pt = {
   backToGame: "Voltar ao jogo",
   connectFailed: "Não foi possível conectar",
   connectFailedHint: "Não foi possível concluir a autorização. Tente novamente.",
+  noClub: "Você está sem clube",
+  noClubHint:
+    "Os convites de outros clubes ficam na diretoria. Escolha um para voltar a trabalhar.",
+  seeOffers: "Ver convites",
+  offers: "Convites",
+  onLoan: "Emprestado pelo {club} até o fim da temporada",
+  onLoanSomewhere: "Emprestado até o fim da temporada",
 };
 
 const messages: FeatureMessages<keyof typeof pt> = {
@@ -41,6 +48,12 @@ const messages: FeatureMessages<keyof typeof pt> = {
     backToGame: "Back to the game",
     connectFailed: "Could not connect",
     connectFailedHint: "The authorization could not be completed. Try again.",
+    noClub: "You have no club",
+    noClubHint: "The offers from other clubs are with the board. Choose one to get back to work.",
+    seeOffers: "See offers",
+    offers: "Offers",
+    onLoan: "On loan from {club} until the end of the season",
+    onLoanSomewhere: "On loan until the end of the season",
   },
   es: {
     tutorial: "Tutorial de la carrera",
@@ -60,6 +73,13 @@ const messages: FeatureMessages<keyof typeof pt> = {
     backToGame: "Volver al juego",
     connectFailed: "No se pudo conectar",
     connectFailedHint: "No se pudo completar la autorización. Inténtalo de nuevo.",
+    noClub: "Estás sin club",
+    noClubHint:
+      "Las ofertas de otros clubes están en la directiva. Elige una para volver a trabajar.",
+    seeOffers: "Ver ofertas",
+    offers: "Ofertas",
+    onLoan: "Cedido por {club} hasta el final de la temporada",
+    onLoanSomewhere: "Cedido hasta el final de la temporada",
   },
 };
 

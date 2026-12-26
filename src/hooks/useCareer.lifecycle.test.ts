@@ -356,6 +356,30 @@ describe("useCareer persistence lifecycle", () => {
     expect(harness.pending?.revision).toBe("pending-price");
   });
 
+  it("opens a career founded on another device with its club already in the game", async () => {
+    const { DEFAULT_MY_CLUB } = await import("@/lib/myClub");
+    const { CLUBS } = await import("@/game/data/leagues");
+    const { unloadWorld } = await import("@/lib/world");
+    const stored = new Map<string, string>();
+    vi.stubGlobal("window", {
+      localStorage: {
+        getItem: (key: string) => stored.get(key) ?? null,
+        setItem: (key: string, value: string) => void stored.set(key, value),
+      },
+      addEventListener: () => undefined,
+    });
+    harness.cloud = {
+      ...harness.cloud!,
+      clubId: "my-viajante",
+      createdClub: { ...DEFAULT_MY_CLUB, id: "my-viajante", name: "Viajante", short: "VIA" },
+    };
+    expect(CLUBS["my-viajante"]).toBeUndefined();
+    renderCareer();
+    await harness.query!({ signal: new AbortController().signal });
+    expect(CLUBS["my-viajante"]?.name).toBe("Viajante");
+    unloadWorld();
+  });
+
   it("does not stamp a conflicting outbox with the cloud's newer generation", async () => {
     harness.pending = { state: harness.local!, generation: 2, revision: "old-generation", at: 101 };
     renderCareer();

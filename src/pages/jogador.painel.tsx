@@ -127,6 +127,7 @@ export function AthletePanelPage() {
 function Panel({
   state,
   commit,
+  saveFailed,
   syncError,
   syncConflict,
   resolveWithCloud,
@@ -142,13 +143,15 @@ function Panel({
   const [show3d, setShow3d] = useState(false);
   const [resolved, setResolved] = useState<"cloudUsed" | "cloudFailed" | null>(null);
   // What is still pending comes before the answer to an earlier choice.
-  const syncNotice = syncConflict
+  const accountNotice = syncConflict
     ? resolved === "cloudFailed"
       ? "cloudFailed"
       : "syncConflict"
     : syncError
       ? "syncPending"
       : resolved;
+  // Progress that only the open page has comes before what the account has.
+  const syncNotice = saveFailed && !syncConflict ? "saveFailed" : accountNotice;
   const panel = useRef<HTMLDivElement>(null);
   const club = CLUBS[state.clubId];
   const guide = (
@@ -200,7 +203,7 @@ function Panel({
       </header>
 
       {syncNotice ? (
-        <Alert variant={syncConflict ? "warning" : "default"}>
+        <Alert variant={syncConflict || saveFailed ? "warning" : "default"}>
           <AlertContent>
             <p>{text[syncNotice]}</p>
           </AlertContent>

@@ -115,6 +115,8 @@
   letter-spacing: -0.02em;
 }
 .studio-height {
+  /* On a phone the toolbar is a grid, and a cell would stretch the chip. */
+  justify-self: start;
   padding: var(--space-1) var(--space-2);
   border-radius: var(--radius-sm);
   background: var(--secondary);
@@ -231,6 +233,10 @@
   border-radius: var(--radius-lg);
   color: var(--muted-foreground);
   font-size: var(--text-sm);
+}
+/* The label may wrap; the icon beside it keeps its size. */
+.studio-tabs svg {
+  flex-shrink: 0;
 }
 .studio-tabs button[aria-pressed="true"] {
   color: var(--primary-foreground);
@@ -501,6 +507,9 @@
   }
   .studio-toolbar > .preference-launcher span {
     display: none;
+  }
+  .studio-tabs button {
+    padding-inline: var(--space-2);
   }
 }
 @media (max-width: 24rem) {

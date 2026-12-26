@@ -48,6 +48,64 @@ describe("chat moderation", () => {
       expect(containsProfanity(text)).toBe(true);
   });
 
+  it("leaves alone ordinary words that only contain a blocked term", () => {
+    for (const text of [
+      "O chute foi desviado na zaga",
+      "Convite enviado, entra na sala",
+      "Convites enviados e bolas desviadas",
+      "Foi um alívio, estou aliviado",
+      "Nome abreviado no placar",
+      "O lateral invadia a área toda hora, eles invadiam sempre",
+      "O juiz é notário",
+      "Eu votaria nesse técnico",
+      "Ele retardou o reinício, estão retardando o jogo",
+      "O gol retardatário",
+      "Hoje tem Levadia Tallinn",
+      "El balón fue desviado y el pase enviado",
+    ])
+      expect(moderateMessage(text), text).toBeNull();
+  });
+
+  it("blocks every form of the insults that hide inside ordinary words", () => {
+    for (const text of [
+      "viado",
+      "seus viados",
+      "seuviado",
+      "que viada",
+      "v14d0",
+      "v.i.a.d.o",
+      "viadooo",
+      "sua vadia",
+      "suavadia",
+      "vadias",
+      "otário",
+      "otária",
+      "otárias",
+      "umotario",
+      "retardado",
+      "retardada",
+      "retardados",
+      "seuretardado",
+      "retard",
+      "retards",
+      "retarded",
+    ])
+      expect(containsProfanity(text), text).toBe(true);
+  });
+
+  it("reads a season and a formation as football, not as a phone number", () => {
+    expect(moderateMessage("A temporada 2026-2027 foi boa")).toBeNull();
+    expect(moderateMessage("4-3-3 4-4-2 3-5-2 qual prefere?")).toBeNull();
+    for (const text of [
+      "11 2026-2027",
+      "(11) 2026-2027",
+      "2026-2031",
+      "98-76-54-32",
+      "4-3-3 98765",
+    ])
+      expect(moderateMessage(text), text).toBe("contact");
+  });
+
   it("does not treat goal reactions with extra letters as repeats", () => {
     expect(moderateMessage("gol", ["goool", "boa"])).toBeNull();
     expect(moderateMessage("kkk", ["kkkkk"])).toBeNull();

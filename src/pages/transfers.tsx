@@ -5,6 +5,7 @@ import { useMemo, useState } from "react";
 import { Crest } from "@/components/game/Crest";
 import { type CareerChangeRequest, ConfirmChange } from "@/components/game/ConfirmChange";
 import { GameShell } from "@/components/game/GameShell";
+import { loanNote } from "@/components/game/loan-note";
 import { NegotiationDialog } from "@/components/game/market/NegotiationDialog";
 import { SellPanel } from "@/components/game/market/SellPanel";
 import { RangeField } from "@/components/game/RangeField";
@@ -78,6 +79,7 @@ export function TransfersPage() {
                   const player = career.players[o.playerId]!;
                   const club = CLUBS[o.clubId]!;
                   const values = { player: player.name, club: club.name, fee: money(o.amount) };
+                  const onLoan = loanNote(player, lang);
                   return (
                     <li key={o.id} className="flex-wrap">
                       <Crest club={club} size={32} detail="simple" />
@@ -91,24 +93,27 @@ export function TransfersPage() {
                             n: o.expiresRound,
                           })}
                         </small>
+                        {onLoan ? <small>{onLoan}</small> : null}
                       </span>
                       <span className="flex gap-2">
-                        <Button
-                          type="button"
-                          disabled={locked}
-                          onClick={() =>
-                            setLeaving({
-                              keep: words.keep,
-                              refused: words.refused,
-                              title: fillMessage(words.sureSell, values),
-                              text: fillMessage(words.sureSellText, values),
-                              action: words.sell,
-                              apply: (now) => acceptOffer(now, o.id),
-                            })
-                          }
-                        >
-                          {words.sell}
-                        </Button>
+                        {onLoan ? null : (
+                          <Button
+                            type="button"
+                            disabled={locked}
+                            onClick={() =>
+                              setLeaving({
+                                keep: words.keep,
+                                refused: words.refused,
+                                title: fillMessage(words.sureSell, values),
+                                text: fillMessage(words.sureSellText, values),
+                                action: words.sell,
+                                apply: (now) => acceptOffer(now, o.id),
+                              })
+                            }
+                          >
+                            {words.sell}
+                          </Button>
+                        )}
                         <Button
                           type="button"
                           variant="outline"

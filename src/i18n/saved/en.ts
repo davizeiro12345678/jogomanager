@@ -140,6 +140,8 @@ A diretoria perdeu a paciência com os resultados. Escolha um novo projeto na sa
 {pos} de {age} anos (OVR {o}) vem do {c} por €{f}M, comissão de €{a}M e luvas de €{s}M. Salário de €{w}k/semana.|{pos}, {age} years old (OVR {o}), comes from {c} for €{f}M, with €{a}M for the agent and a €{s}M signing bonus. Wages of €{w}k/week.
 {pos} de {age} anos (OVR {o}) chega por €{f}M vindo da {l}.|{pos}, {age} years old (OVR {o}), arrives for €{f}M from the {l}.
 {p} deixa o clube|{p} leaves the club
+{p} volta ao {c}|{p} returns to {c}
+O empréstimo terminou com a temporada {n}.|The loan ended with season {n}.
 Rescisão amigável com compensação de €{n}M. O elenco agradece os serviços prestados.|Contract ended by agreement, with €{n}M in compensation. The squad thanks him for his service.
 Negócio fechado por €{n}M. O valor entra no caixa do clube.|Deal closed for €{n}M. The money goes into the club's account.
 {p} pendura as chuteiras|{p} hangs up his boots
@@ -286,6 +288,7 @@ Torcida critica a atuação de {p}.|The fans criticise the performance of {p}.
 {p} é convocado para a seleção ({obs}).|{p} is called up by the national team.
 Rumores: {c} de olho em {p}.|Rumours: {p} is being watched by {c}.
 Emprestado: {p} é do {c}!|On loan: {p} joins {c}!
+Fim do empréstimo: {p} volta ao {c}.|End of the loan: {p} returns to {c}.
 Contratado: {p} é do {c}!|Signed: {p} joins {c}!
 Clube aceita melhorar a proposta para {p}.|The club agrees to improve its offer to {p}.
 Negociação esfria: {c} desiste.|Talks go cold: {c} pull out.
@@ -436,7 +439,7 @@ No intervalo, {t} aperta a marcação para recuperar a bola e acelera a circula�
 No intervalo, {t} recua e fecha o meio.|At half-time, {t} drop back and close the middle.
 No intervalo, {t} recua e fecha o meio e abre a linha para fechar as pontas.|At half-time, {t} drop back and close the middle and spread the line to close the wings.
 No intervalo, {t} recua e fecha o meio e joga mais direto para fugir da pressão.|At half-time, {t} drop back and close the middle and play more directly to escape the press.
-No intervalo, {t} recua e fecha o meio e se lança ao ataque.|At half-time, {t} drop back and close the middle and throw themselves forward.
+No intervalo, {t} recua e fecha o meio e se lança ao ataque.|At half-time, {t} close the middle and throw themselves forward.
 No intervalo, {t} recua e fecha o meio e administra a vantagem.|At half-time, {t} drop back and close the middle and manage the lead.
 No intervalo, {t} recua e fecha o meio e aproxima as linhas e pressiona a segunda bola.|At half-time, {t} drop back and close the middle and bring the lines together and press the second ball.
 No intervalo, {t} recua e fecha o meio e acelera a circulação para transformar chances em gols.|At half-time, {t} drop back and close the middle and move the ball faster to turn chances into goals.

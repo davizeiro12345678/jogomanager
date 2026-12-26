@@ -84,6 +84,8 @@ const pt = {
   previous: "Voltar",
   start: "Começar carreira",
   nameMissing: "Escreva o nome do atleta, com pelo menos 2 letras.",
+  notStored:
+    "O atleta não foi guardado: falta espaço neste aparelho. Libere espaço e tente de novo.",
 
   checking: "Verificando o espaço",
   taken: "Este espaço já tem um atleta",
@@ -183,6 +185,8 @@ const messages: FeatureMessages<keyof typeof pt> = {
     previous: "Back",
     start: "Start career",
     nameMissing: "Write the athlete's name, with at least 2 letters.",
+    notStored:
+      "The athlete was not saved: this device is out of space. Free up space and try again.",
 
     checking: "Checking the slot",
     taken: "This slot already has an athlete",
@@ -270,6 +274,8 @@ const messages: FeatureMessages<keyof typeof pt> = {
     previous: "Volver",
     start: "Empezar carrera",
     nameMissing: "Escribe el nombre del atleta, con al menos 2 letras.",
+    notStored:
+      "El atleta no se guardó: falta espacio en este dispositivo. Libera espacio e inténtalo de nuevo.",
 
     checking: "Comprobando el espacio",
     taken: "Este espacio ya tiene un atleta",

@@ -4,6 +4,7 @@ import { safeClub } from "@/game/squad";
 import { useCommentary } from "@/hooks/useSavedText";
 import { matchScreenMessages } from "@/i18n/match-screen-messages";
 import { useT } from "@/i18n/context";
+import { fixedDecimals } from "@/i18n/feature-messages";
 import { MatchMoment } from "./MatchMoment";
 import type { Snap } from "./types";
 
@@ -23,12 +24,13 @@ export function StatRow({
   /** Colour of the card counted here, drawn beside each number. */
   mark?: string;
 }) {
+  const { lang } = useT();
   // Nothing on either side yet is a level match, not one the visitors lead.
   const pct = h + a > 0 ? (h / (h + a)) * 100 : 50;
   const figure = (value: number) => (
     <span className="flex items-center gap-1 font-display tabular-nums text-white">
       {mark ? <i aria-hidden="true" className={`h-3 w-2 rounded-sm ${mark}`} /> : null}
-      {value.toFixed(digits)}
+      {fixedDecimals(value, digits, lang)}
       {suffix}
     </span>
   );
@@ -85,9 +87,8 @@ function useMomentum(snap: Snap) {
 }
 
 /** Linha do tempo com os marcos da partida (gols e cartões). */
-function Timeline({ minute, events }: { minute: number; events: Snap["events"] }) {
+function Timeline({ minute, marks }: { minute: number; marks: Snap["landmarks"] }) {
   const tell = useCommentary();
-  const marks = events.filter((e) => e.type === "goal" || e.type === "red");
   return (
     <div className="relative mx-4 mb-1 mt-1 h-1 rounded-full bg-white/12">
       <div
@@ -227,7 +228,7 @@ export const Scoreboard = memo(function Scoreboard({
         </div>
 
         <div className="hidden sm:block">
-          <Timeline minute={snap.minute} events={snap.events} />
+          <Timeline minute={snap.minute} marks={snap.landmarks} />
         </div>
       </div>
 

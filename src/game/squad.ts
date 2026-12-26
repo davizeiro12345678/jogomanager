@@ -353,8 +353,12 @@ function appendReserves(club: Club, existing: Player[], minimum: number): Player
       const candidate = positionOrder[candidateIndex]!;
       if (targets[candidate] - counts[candidate] > targets[pos] - counts[pos]) pos = candidate;
     }
-    let name = `${pool.first[Math.floor(rnd() * pool.first.length)]} ${pool.last[Math.floor(rnd() * pool.last.length)]}`;
-    if (names.has(name)) name = `${name} ${index}`;
+    const first = pool.first[Math.floor(rnd() * pool.first.length)]!;
+    const lastAt = Math.floor(rnd() * pool.last.length);
+    let name = `${first} ${pool.last[lastAt]}`;
+    // A taken name moves on to the next surname. No new draw: the players after him stay the same.
+    for (let step = 1; names.has(name) && step < pool.last.length; step++)
+      name = `${first} ${pool.last[(lastAt + step) % pool.last.length]}`;
     const d: DraftPlayer = {
       name,
       pos,

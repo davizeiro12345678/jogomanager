@@ -1,4 +1,8 @@
 /* DOM UI reserves the middle of the viewport for the actual scene. */
+/* A scene covers the whole window; the reserved gutter left a dark strip on its right. */
+html:has(> body > .cutscene-screen) {
+  scrollbar-gutter: auto;
+}
 .cutscene-screen {
   --cine-panel: color-mix(in oklab, var(--card) 82%, transparent);
   --cine-line: rgb(255 255 255 / 0.16);

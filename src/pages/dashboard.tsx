@@ -31,6 +31,7 @@ import { MatchReadiness } from "@/components/game/dashboard/MatchReadiness";
 import { SeasonLedger } from "@/components/game/dashboard/SeasonLedger";
 import { NextObjectivesCard } from "@/components/game/NextObjectivesCard";
 import { FirstMatchGuide } from "@/components/game/FirstMatchGuide";
+import { NoClub } from "@/components/game/NoClub";
 import { NearViewport } from "@/components/ui/near-viewport";
 import { careerAnalyticsId, claimCareerReturn } from "@/lib/career-analytics-id";
 import "@/components/game/career-file.css";
@@ -91,6 +92,13 @@ function TrainerDashboard({ career }: { career: CareerState }) {
     // Once per mount of this career's dashboard.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  if (career.sacked)
+    return (
+      <GameShell career={career}>
+        <NoClub />
+      </GameShell>
+    );
 
   return (
     <GameShell career={career}>

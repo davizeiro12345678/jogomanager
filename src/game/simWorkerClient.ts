@@ -279,6 +279,8 @@ export function createLiveMatchController(options: LiveMatchOptions): LiveMatchC
   let latestState: LiveResult | LiveSnapshot | null = null;
   const checkpoints = new Map<number, MatchCheckpoint>();
   let recovering = false;
+  /** Kept so that the local match still skips when the worker that was told to is gone. */
+  let skipAsked = false;
   const initializationAbort = new AbortController();
   const deferredTactics = new Map<Side, Tactics>();
   const pendingCommands = new Set<() => void>();
@@ -330,6 +332,27 @@ export function createLiveMatchController(options: LiveMatchOptions): LiveMatchC
     if (localSkipTimer) clearTimeout(localSkipTimer);
     localTimer = null;
     localSkipTimer = null;
+  };
+
+  const skipLocal = () => {
+    stopLocal();
+    let guard = 0;
+    const finishInChunks = () => {
+      if (!localSim || disposed) return;
+      const end = Math.min(guard + 240, MATCH_SIMULATION_TICK_LIMIT);
+      while (!localSim.finished && guard < end) {
+        localSim.step(MATCH_SIMULATION_STEP, LIVE_MATCH_CLOCK_SCALE);
+        guard++;
+      }
+      if (localSim.finished || guard >= MATCH_SIMULATION_TICK_LIMIT) {
+        sequence += 1;
+        apply(resultMatch(localSim, sequence), "fallback");
+        localSkipTimer = null;
+        return;
+      }
+      localSkipTimer = setTimeout(finishInChunks, 0);
+    };
+    finishInChunks();
   };
 
   const cancelPendingCommands = () => {
@@ -464,7 +487,8 @@ export function createLiveMatchController(options: LiveMatchOptions): LiveMatchC
         );
         if (localSim.finished) stopLocal();
       };
-      if (!localPaused) localTimer = setInterval(localTick, 100);
+      if (skipAsked) skipLocal();
+      else if (!localPaused) localTimer = setInterval(localTick, 100);
     };
     if (latestState !== null) {
       const confirmed = latestState;
@@ -695,26 +719,9 @@ export function createLiveMatchController(options: LiveMatchOptions): LiveMatchC
       return requestBoolean({ type: "substituteLive", side, outPid, incoming, expiresAt });
     },
     skip() {
-      if (localSim) {
-        stopLocal();
-        let guard = 0;
-        const finishInChunks = () => {
-          if (!localSim || disposed) return;
-          const end = Math.min(guard + 240, MATCH_SIMULATION_TICK_LIMIT);
-          while (!localSim.finished && guard < end) {
-            localSim.step(MATCH_SIMULATION_STEP, LIVE_MATCH_CLOCK_SCALE);
-            guard++;
-          }
-          if (localSim.finished || guard >= MATCH_SIMULATION_TICK_LIMIT) {
-            sequence += 1;
-            apply(resultMatch(localSim, sequence), "fallback");
-            localSkipTimer = null;
-            return;
-          }
-          localSkipTimer = setTimeout(finishInChunks, 0);
-        };
-        finishInChunks();
-      } else send({ type: "skipLive" });
+      skipAsked = true;
+      if (localSim) skipLocal();
+      else send({ type: "skipLive" });
     },
     dispose() {
       if (disposed) return;

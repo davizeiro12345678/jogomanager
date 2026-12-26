@@ -5,11 +5,17 @@ import { seasonLength } from "@/game/player-career/engine";
 import { seasonObjectives, type SeasonObjective } from "@/game/player-career/objectives";
 import type { PlayerCareerState } from "@/game/player-career/types";
 import { athletePanelMessages, type AthletePanelText } from "@/i18n/athlete-panel-messages";
-import { fillMessage } from "@/i18n/feature-messages";
+import { fillMessage, fixedDecimals } from "@/i18n/feature-messages";
+import type { Lang } from "@/i18n/locale-catalog";
 import { useT } from "@/i18n/provider";
 
 /** The engine names each target; the words come from the reader's language. */
-function describe(objective: SeasonObjective, state: PlayerCareerState, text: AthletePanelText) {
+function describe(
+  objective: SeasonObjective,
+  state: PlayerCareerState,
+  text: AthletePanelText,
+  lang: Lang,
+) {
   const { id, current, target } = objective;
   if (id === "regularidade") {
     const missing = Math.max(0, 4 - state.current.apps);
@@ -18,7 +24,10 @@ function describe(objective: SeasonObjective, state: PlayerCareerState, text: At
       hint: text.regularidadeHint,
       now: missing
         ? fillMessage(text.regularidadeWait, { n: missing })
-        : fillMessage(text.regularidadeNow, { n: current.toFixed(2), total: target.toFixed(2) }),
+        : fillMessage(text.regularidadeNow, {
+            n: fixedDecimals(current, 2, lang),
+            total: fixedDecimals(target, 2, lang),
+          }),
     };
   }
   const key =
@@ -50,7 +59,7 @@ export function PlayerObjectives({ state }: { state: PlayerCareerState }) {
       </p>
       <ul className="athlete-goals">
         {objectives.map((objective) => {
-          const { title, hint, now } = describe(objective, state, text);
+          const { title, hint, now } = describe(objective, state, text, lang);
           return (
             <li key={objective.id} data-complete={objective.complete}>
               <h3>{title}</h3>

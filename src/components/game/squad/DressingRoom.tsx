@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
+import { loanNote } from "@/components/game/loan-note";
 import { SectionCard } from "@/components/game/screen-kit";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -31,12 +32,20 @@ export function DressingRoom({
   locked: boolean;
   words: SquadMessages;
 }) {
-  const talks = talkMessages(useT().lang);
+  const { lang } = useT();
+  const talks = talkMessages(lang);
   const [result, setResult] = useState<{ pid: string; message: string; ok: boolean } | null>(null);
   const [expanded, setExpanded] = useState(false);
   const grievances = detectUnhappy(career);
   // Seven open complaints used to push the line-up two screens down.
   const visible = expanded ? grievances : grievances.slice(0, 3);
+  // A talk that settles the complaint takes the player's row with it: the answer
+  // then stands above the list, and takes the focus of the button that left.
+  const settled = result !== null && !visible.some((g) => g.pid === result.pid);
+  const answer = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (settled) answer.current?.focus({ preventScroll: true });
+  }, [settled]);
   const promises = career.promises ?? [];
   const world = worldFor(career);
   const talkStamp = `${career.clubId}:${career.season}:${career.round}`;
@@ -65,6 +74,16 @@ export function DressingRoom({
         ) : null
       }
     >
+      {settled ? (
+        <Alert
+          ref={answer}
+          tabIndex={-1}
+          variant={result.ok ? "success" : "warning"}
+          className="mb-3"
+        >
+          {result.message}
+        </Alert>
+      ) : null}
       {grievances.length === 0 ? (
         <>
           <p className="font-semibold">{words.roomCalm}</p>
@@ -78,6 +97,7 @@ export function DressingRoom({
             const bond = world.relationships[g.pid];
             const alreadyTalked = bond?.lastTalk === talkStamp;
             const [reason, why] = complaint(g.reason, talks);
+            const onLoan = loanNote(p, lang);
             return (
               <li key={g.pid}>
                 <p>
@@ -98,11 +118,13 @@ export function DressingRoom({
                   })}
                   {alreadyTalked ? ` · ${words.talked}` : ""}
                 </p>
+                {onLoan ? <p className="text-muted-foreground">{onLoan}</p> : null}
                 {result?.pid === g.pid ? (
                   <Alert variant={result.ok ? "success" : "warning"}>{result.message}</Alert>
                 ) : null}
                 <div className="flex flex-wrap gap-2">
-                  {TALKS.map((a) => (
+                  {/* No offer can come for a borrowed player: there is nothing to negotiate. */}
+                  {TALKS.filter((a) => !onLoan || a !== "liberar").map((a) => (
                     <Button
                       key={a}
                       type="button"

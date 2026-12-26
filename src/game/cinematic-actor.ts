@@ -2,9 +2,15 @@ import type { Pose } from "./animation-core";
 import { emptyPose } from "./animation-core";
 import { gaitCadence, gaitPoseAt, solveLegTarget } from "./gait-kinematics";
 import { clampPoseAnatomy, soleHeightFor } from "./ground-contact";
-import { lookFor, type PlayerLook, type Proportions } from "./player-model";
+import {
+  type BeardStyle,
+  type HairStyle,
+  lookFor,
+  type PlayerLook,
+  type Proportions,
+} from "./player-model";
 import type { ManagerLook } from "./types";
-import { SKIN_TONES } from "./kits";
+import { MANAGER_SKINS } from "./manager-look-options";
 import { cinematicGestureAt, type CinematicCue } from "./cinematic-cue";
 
 export interface CinematicManner {
@@ -34,6 +40,24 @@ export function cinematicIdleAt(time: number, seed: number, seated: boolean) {
   return { kind: active ? kind : "none", weight, phase: Math.max(0, Math.min(1, phase)) };
 }
 
+/** The 3D cut for each option of the manager creator, in the order the creator lists them. */
+const MANAGER_HAIR: readonly HairStyle[] = [
+  "bald", // careca
+  "short", // curto
+  "afro", // volumoso
+  "ponytail", // longo
+  "curly", // ondulado
+  "bun", // coque
+  "medium", // repartido
+];
+const MANAGER_BEARD: readonly BeardStyle[] = [
+  "none", // sem barba
+  "moustache", // bigode
+  "goatee", // curta
+  "full", // completa
+  "stubble", // por fazer
+];
+
 export function cinematicLook(seed: number, identity?: ManagerLook): PlayerLook {
   const look = lookFor(`cinematic-actor-${seed}`, "MF");
   return {
@@ -49,13 +73,10 @@ export function cinematicLook(seed: number, identity?: ManagerLook): PlayerLook 
     sweat: 0.12,
     ...(identity
       ? {
-          skin: SKIN_TONES[identity.skin % SKIN_TONES.length] ?? look.skin,
-          hairStyle:
-            (["bald", "buzz", "short", "medium", "curly", "afro", "bun"] as const)[identity.hair] ??
-            "short",
+          skin: MANAGER_SKINS[identity.skin % MANAGER_SKINS.length] ?? look.skin,
+          hairStyle: MANAGER_HAIR[identity.hair] ?? "short",
           hairColor: identity.hairColor,
-          beard:
-            (["none", "stubble", "goatee", "full", "moustache"] as const)[identity.beard] ?? "none",
+          beard: MANAGER_BEARD[identity.beard] ?? "none",
         }
       : {}),
   };

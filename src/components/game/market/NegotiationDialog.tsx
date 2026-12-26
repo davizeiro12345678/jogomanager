@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { RangeField } from "@/components/game/RangeField";
 import { useDialogLife } from "@/components/game/dialog-life";
@@ -28,6 +28,7 @@ import type { CareerState } from "@/game/types";
 import { featureMessageLanguage, fillMessage } from "@/i18n/feature-messages";
 import { agentOpening, negotiationMessages } from "@/i18n/negotiation-messages";
 import { useT } from "@/i18n/provider";
+import { endTalk, keepTalk, keptTalk } from "./agent-talks";
 
 /** Long enough for a double tap to end, too short to be noticed by who reads the answer. */
 const SIGN_AFTER_MS = 600;
@@ -53,16 +54,23 @@ export function NegotiationDialog({
   const ask = askingPrice(target, career);
   const wanted = wageAsk(target);
 
-  const [fee, setFee] = useState(ask);
+  // Opened again in the same round, the talks go on from where they stopped.
+  const [before] = useState(() => keptTalk(career, target.id));
+  const [fee, setFee] = useState(before?.fee ?? ask);
   const [wage, setWage] = useState(wanted);
   const [loan, setLoan] = useState(false);
-  const [attempt, setAttempt] = useState(0);
-  const [agreed, setAgreed] = useState(false);
+  const [attempt, setAttempt] = useState(before?.attempt ?? 0);
+  const [agreed, setAgreed] = useState(before?.agreed ?? false);
   const agreedAt = useRef(0);
-  const [conv, setConv] = useState(() => agentConversation(target.id));
-  const [log, setLog] = useState(() => [
-    agentOpening(conv.agent, locale, agentOpener(conv.agent, target.name, club)),
-  ]);
+  const [conv, setConv] = useState(() => before?.conv ?? agentConversation(target.id));
+  const [log, setLog] = useState(
+    () =>
+      before?.log ?? [agentOpening(conv.agent, locale, agentOpener(conv.agent, target.name, club))],
+  );
+  // A kept agreement opens with "Sign" in place: the tap that opened it does not count either.
+  useEffect(() => {
+    agreedAt.current = performance.now();
+  }, []);
 
   const agentFee = safeMoney(fee * (conv.agent.feePct / 100));
   const quote = quoteRealSigning(career, target, { fee, wage, loan, agentFee });
@@ -82,16 +90,30 @@ export function NegotiationDialog({
     const ratio = ask > 0 ? fee / ask : 1;
     const seed = `${target.id}-${career.season}-${career.round}-${attempt}`;
     const warned = conv.deadlineGiven;
-    const reply = agentReact(conv, target.name, ratio, ask, seed);
-    setConv({ ...conv });
-    setAttempt(attempt + 1);
+    const heard = { ...conv };
+    const reply = agentReact(heard, target.name, ratio, ask, seed);
+    const answered = (lines: string[], onTable: number, deal: boolean) => {
+      const talk = {
+        conv: heard,
+        attempt: attempt + 1,
+        log: [...lines, ...log],
+        fee: onTable,
+        agreed: deal,
+      };
+      setConv(talk.conv);
+      setAttempt(talk.attempt);
+      setLog(talk.log);
+      setFee(talk.fee);
+      setAgreed(talk.agreed);
+      keepTalk(career, target.id, talk);
+    };
     const kind = reply.walkedAway
       ? "gone"
       : ratio >= 1
         ? "yes"
         : reply.counter === undefined
           ? "insult"
-          : conv.deadlineGiven && !warned
+          : heard.deadlineGiven && !warned
             ? "last"
             : ratio >= 0.8
               ? "close"
@@ -100,7 +122,7 @@ export function NegotiationDialog({
       locale === "pt"
         ? reply.line
         : fillMessage(words[kind], { name: target.name, fee: money(reply.counter ?? ask) });
-    if (reply.walkedAway) return setLog([line, ...log]);
+    if (reply.walkedAway) return answered([line], fee, false);
 
     const answer = negotiate(career, target, fee, attempt);
     // The club may accept less than the agent asked for; the deal closes at his number.
@@ -108,12 +130,9 @@ export function NegotiationDialog({
     const said =
       answer.status === "accepted" && next && next !== fee ? "acceptedAt" : answer.status;
     const told = answer.status === "rejected" ? fee : (next ?? fee);
-    setLog([fillMessage(words[said], { club, fee: money(told) }), line, ...log]);
-    if (answer.status === "accepted") {
-      agreedAt.current = performance.now();
-      setAgreed(true);
-    }
-    if (next) setFee(next);
+    const deal = answer.status === "accepted";
+    if (deal) agreedAt.current = performance.now();
+    answered([fillMessage(words[said], { club, fee: money(told) }), line], next || fee, deal);
   }
 
   function sign() {
@@ -123,8 +142,10 @@ export function NegotiationDialog({
       signRealPlayer(career, target, { fee, wage, loan, agentFee, agentName: conv.agent.name }),
     );
     // Closing would throw away an agreed deal that the career did not record.
-    if (signed) life.close();
-    else setLog([words.notSaved, ...log]);
+    if (signed) {
+      endTalk(target.id);
+      life.close();
+    } else setLog([words.notSaved, ...log]);
   }
 
   return (

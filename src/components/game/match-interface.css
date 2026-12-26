@@ -314,7 +314,7 @@
 }
 /* The full-screen match never scrolls; the reserved gutter left a dark strip
  * down the right edge of the pitch. */
-html:has(main.match-interface) {
+html:has(.match-interface) {
   scrollbar-gutter: auto;
 }
 @media (max-width: 767px) {

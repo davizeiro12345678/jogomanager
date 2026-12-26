@@ -2,6 +2,7 @@ import { ChevronDown } from "lucide-react";
 import { useState } from "react";
 
 import type { CareerChangeRequest } from "@/components/game/ConfirmChange";
+import { loanNote } from "@/components/game/loan-note";
 import { SectionCard } from "@/components/game/screen-parts";
 import { Button } from "@/components/ui/button";
 import { CLUBS } from "@/game/data/leagues";
@@ -45,6 +46,28 @@ export function SellPanel({
       <p className="file-note mb-3">{words.outHint}</p>
       <div className="file-folds">
         {players.slice(0, all ? undefined : SHOWN).map((p) => {
+          const onLoan = loanNote(p, lang);
+          const summary = (
+            <span className="min-w-0 flex-1">
+              <strong>{p.name}</strong>
+              <small>
+                {words[p.pos.toLowerCase() as "gk" | "df" | "mf" | "fw"]} ·{" "}
+                {fillMessage(words.levelN, { n: Math.round(p.ovr) })}
+              </small>
+            </span>
+          );
+          if (onLoan)
+            return (
+              <details key={p.id} name="leave">
+                <summary>
+                  {summary}
+                  <ChevronDown size={18} aria-hidden="true" />
+                </summary>
+                <p className="file-note">
+                  {onLoan} · {words.wage}: {formatWage(p.wage, locale)}
+                </p>
+              </details>
+            );
           const buyer = buyers[Math.abs(p.name.length * 7 + p.number) % buyers.length]!;
           const fee = bidFor(career, p, buyer.id);
           const severance = money(p.value * 0.2);
@@ -52,13 +75,7 @@ export function SellPanel({
           return (
             <details key={p.id} name="leave">
               <summary>
-                <span className="min-w-0 flex-1">
-                  <strong>{p.name}</strong>
-                  <small>
-                    {words[p.pos.toLowerCase() as "gk" | "df" | "mf" | "fw"]} ·{" "}
-                    {fillMessage(words.levelN, { n: Math.round(p.ovr) })}
-                  </small>
-                </span>
+                {summary}
                 <span className="file-note">{money(fee)}</span>
                 <ChevronDown size={18} aria-hidden="true" />
               </summary>

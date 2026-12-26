@@ -2,6 +2,7 @@ import { featureMessages, type FeatureMessages } from "./feature-messages";
 import type { Lang } from "./locale-catalog";
 
 const pt = {
+  home: "Início",
   title: "Replays",
   intro:
     "As últimas 20 partidas da carreira ficam guardadas neste aparelho. Reveja em 3D, troque a câmera e baixe o vídeo.",
@@ -30,6 +31,7 @@ const pt = {
   camera: "Câmera",
   timeline: "Momento da partida",
   position: "{now}' de {end}'",
+  cut: "Gravado só até os {n}'. O resto foi pulado.",
   record: "Gravar vídeo",
   stopRecord: "Parar e baixar",
   recording: "Gravando o que aparece no campo.",
@@ -40,6 +42,7 @@ const pt = {
 const messages: FeatureMessages<keyof typeof pt> = {
   pt,
   en: {
+    home: "Home",
     title: "Replays",
     intro:
       "The last 20 career matches stay on this device. Watch them in 3D, change the camera and download the video.",
@@ -68,6 +71,7 @@ const messages: FeatureMessages<keyof typeof pt> = {
     camera: "Camera",
     timeline: "Moment of the match",
     position: "{now}' of {end}'",
+    cut: "Recorded only up to {n}'. The rest was skipped.",
     record: "Record video",
     stopRecord: "Stop and download",
     recording: "Recording what the pitch shows.",
@@ -75,6 +79,7 @@ const messages: FeatureMessages<keyof typeof pt> = {
     recordFailed: "This browser could not record the video.",
   },
   es: {
+    home: "Inicio",
     title: "Repeticiones",
     intro:
       "Los últimos 20 partidos de la carrera quedan guardados en este dispositivo. Míralos en 3D, cambia la cámara y descarga el video.",
@@ -103,6 +108,7 @@ const messages: FeatureMessages<keyof typeof pt> = {
     camera: "Cámara",
     timeline: "Momento del partido",
     position: "{now}' de {end}'",
+    cut: "Grabado solo hasta el {n}'. El resto se saltó.",
     record: "Grabar video",
     stopRecord: "Parar y descargar",
     recording: "Grabando lo que se ve en el campo.",

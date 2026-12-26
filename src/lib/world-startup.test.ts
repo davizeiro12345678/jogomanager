@@ -35,5 +35,9 @@ it("can retry initialization after a failed custom-world application", async () 
   expect(() => initializeWorld()).toThrow("temporary");
   initializeWorld();
   expect(setup.custom).toHaveBeenCalledTimes(2);
-  expect(setup.club).toHaveBeenCalledTimes(1);
+  // The created club comes first, so the retry puts it in place once more.
+  expect(setup.club).toHaveBeenCalledTimes(2);
+  expect(setup.club.mock.invocationCallOrder[0]!).toBeLessThan(
+    setup.custom.mock.invocationCallOrder[0]!,
+  );
 });

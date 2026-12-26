@@ -84,7 +84,9 @@ export function CinematicActor({
 }) {
   const runtime = useCinematicRuntime();
   const staff = costume === "staff" || Boolean(role && role !== "captain" && role !== "fan");
-  const formal = role === "president" || role === "agent";
+  // The manager wears what the creator showed: a suit, or the club's training top.
+  const formal =
+    role === "president" || role === "agent" || (role === "manager" && runtime.look?.outfit === 0);
   const identity =
     role === "manager" ? runtime.look : role ? runtime.cast?.[role]?.look : undefined;
   const look = useMemo(

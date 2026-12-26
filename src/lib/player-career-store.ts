@@ -1,4 +1,6 @@
 import { migrateAthleteAppearance } from "@/game/player-career/appearance";
+import { realFollowers } from "@/game/player-career/followers";
+import { nicknameFrom } from "@/game/player-career/nickname";
 import type { PlayerCareerState } from "@/game/player-career/types";
 import { localOwnerScope, type LocalOwnerId } from "@/lib/offline/store";
 
@@ -107,6 +109,8 @@ export interface AthleteSyncEntry {
   attempts: number;
   nextAttemptAt: number;
   state?: PlayerCareerState;
+  /** The slot held another athlete, deleted here before the account knew about it. */
+  afterDelete?: true;
 }
 
 export interface AthleteSyncQueue {
@@ -184,7 +188,12 @@ export function hydrateAthlete(value: unknown): PlayerCareerState | null {
   ) {
     return null;
   }
-  return migrateAthleteAppearance(state as PlayerCareerState);
+  const athlete = migrateAthleteAppearance(state as PlayerCareerState);
+  return {
+    ...athlete,
+    nickname: athlete.nickname || nicknameFrom(athlete.name ?? ""),
+    followers: realFollowers(athlete.followers),
+  };
 }
 
 function indexEntryFromEnvelope(envelope: AthleteSaveEnvelope): AthleteSavedIndexEntry {
@@ -560,6 +569,7 @@ function normalizeAthleteSyncEntry(value: unknown): AthleteSyncEntry | null {
     attempts?: unknown;
     nextAttemptAt?: unknown;
     state?: unknown;
+    afterDelete?: unknown;
   };
   if (
     entry.version !== ATHLETE_SYNC_QUEUE_VERSION ||
@@ -600,6 +610,7 @@ function normalizeAthleteSyncEntry(value: unknown): AthleteSyncEntry | null {
     attempts: entry.attempts,
     nextAttemptAt: entry.nextAttemptAt,
     state: { ...state, slot: entry.slot },
+    ...(entry.afterDelete === true ? { afterDelete: true } : {}),
   };
 }
 
@@ -644,6 +655,9 @@ export function enqueueAthleteSync(queue: unknown, candidate: AthleteSyncEntry):
   if (!entry) return current;
   const previous = current.entries.find((value) => value.slot === entry.slot);
   if (previous && !shouldReplaceQueuedEntry(previous, entry)) return current;
+  // One operation per slot is kept, so the save also carries the deletion it replaces.
+  if (entry.operation === "save" && (previous?.operation === "delete" || previous?.afterDelete))
+    entry.afterDelete = true;
   return normalizeAthleteSyncQueue({
     version: ATHLETE_SYNC_QUEUE_VERSION,
     entries: [...current.entries.filter((value) => value.slot !== entry.slot), entry],

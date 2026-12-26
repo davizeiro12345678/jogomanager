@@ -305,8 +305,9 @@ export function rememberWorldEvent(state: CareerState, event: WorldEvent): Caree
     news: [
       {
         id: `world-${event.id}`,
-        season: state.season,
-        round: state.round,
+        // A match is news of the round it was played in, not of the one that follows.
+        season: memory.season,
+        round: memory.round,
         kind:
           event.newsKind ??
           ((event.kind === "result"
@@ -502,7 +503,10 @@ export function recordWorldTransition(before: CareerState, after: CareerState): 
         weight: 60,
       });
   }
-  for (const player of roster)
+  // At the turn of the season players retire or end a loan: that is not a sale the
+  // supporters blame on the manager, and the news already say goodbye.
+  const sold = before.season === after.season ? roster : [];
+  for (const player of sold)
     if (!after.players[player.id] || after.players[player.id]!.clubId !== after.clubId) {
       const idol = roster.slice(0, 3).some((p) => p.id === player.id) || player.apps >= 35;
       next = rememberWorldEvent(next, {
@@ -541,7 +545,11 @@ export function recordWorldTransition(before: CareerState, after: CareerState): 
         pressure: -8,
       });
   for (const promise of before.promises ?? [])
-    if (!(after.promises ?? []).some((p) => p.pid === promise.pid)) {
+    if (
+      // Who left took the promise along: it was neither kept nor broken.
+      after.players[promise.pid]?.clubId === after.clubId &&
+      !(after.promises ?? []).some((p) => p.pid === promise.pid)
+    ) {
       const broken = (after.brokenPromises ?? []).includes(promise.pid);
       next = rememberWorldEvent(next, {
         id: `promise:${before.clubId}:${before.season}:${promise.untilRound}:${promise.pid}`,

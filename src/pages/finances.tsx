@@ -86,6 +86,7 @@ export function FinancesPage() {
   const position =
     computeTable(career).findIndex((row) => row.clubId === career.clubId) + 1 || career.objective;
   const forecast = projectWeeklyFinance(career, { position, won: false, homeGame: true });
+  const weeksLeft = forecast.runwayWeeks === null ? null : Math.floor(forecast.runwayWeeks);
   const plan = operatingPlanFor(career);
   const preset = OPERATING_PLAN_PRESETS.find((option) =>
     Object.entries(option.plan).every(([key, value]) => plan[key as keyof typeof plan] === value),
@@ -109,9 +110,9 @@ export function FinancesPage() {
             <strong className={`${toneClass[RISK_TONE[forecast.risk]!]} text-tone`}>
               {words[forecast.risk]}
             </strong>{" "}
-            {forecast.runwayWeeks === null
+            {weeksLeft === null
               ? words.growing
-              : fillMessage(words.runway, { n: Math.floor(forecast.runwayWeeks) })}
+              : fillMessage(weeksLeft === 1 ? words.runwayOne : words.runway, { n: weeksLeft })}
           </p>
         </header>
 

@@ -8,10 +8,12 @@ import { Field } from "@/components/ui/field";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Progress } from "@/components/ui/progress";
 import { formOf, potentialOf } from "@/game/events";
+import { playerForDisplay } from "@/game/player-development";
 import type { CareerState, Player } from "@/game/types";
+import { detectUnhappy } from "@/game/unhappy";
 import { useCareer } from "@/hooks/useCareer";
 import { AREAS, areaNames } from "@/i18n/attribute-messages";
-import { featureMessageLanguage, fillMessage } from "@/i18n/feature-messages";
+import { featureMessageLanguage, fillMessage, fixedDecimals } from "@/i18n/feature-messages";
 import { useT } from "@/i18n/provider";
 import { recordMessages } from "@/i18n/record-messages";
 import "@/components/game/career-file.css";
@@ -37,7 +39,11 @@ export function StatsPage() {
   const [sort, setSort] = useState<Column>("goals");
   if (!career) return <NoCareer loading={isLoading} />;
   const value = COLUMNS[sort];
-  const players = Object.values(career.players).sort((a, b) => value(b) - value(a));
+  // The same figures as the player's file, and the same complaints as the dressing room.
+  const players = Object.values(career.players)
+    .map((player) => playerForDisplay(player, career))
+    .sort((a, b) => value(b) - value(a));
+  const unhappy = new Set(detectUnhappy(career).map((complaint) => complaint.pid));
 
   return (
     <GameShell career={career}>
@@ -65,7 +71,7 @@ export function StatsPage() {
               <tr key={p.id}>
                 <th scope="row">
                   <strong>{p.name}</strong> <span className="file-note">{p.pos}</span>
-                  {p.unhappy ? (
+                  {unhappy.has(p.id) ? (
                     <span className="file-tag tone-warn ms-2">{words.unhappy}</span>
                   ) : null}
                 </th>
@@ -145,7 +151,8 @@ function Comparison({ players }: { players: Player[] }) {
 }
 
 function MatchByMatch({ career }: { career: CareerState }) {
-  const words = recordMessages(useT().lang);
+  const { lang } = useT();
+  const words = recordMessages(lang);
   const log = (career.matchLog ?? []).slice(0, 20);
   const amount = (n: number, one: string, many: string) =>
     n ? (n === 1 ? one : fillMessage(many, { n })) : null;
@@ -176,7 +183,7 @@ function MatchByMatch({ career }: { career: CareerState }) {
                         career.players[p.pid]?.name ?? "—",
                         amount(p.goals, words.goalOne, words.goalMany),
                         amount(p.assists, words.assistOne, words.assistMany),
-                        fillMessage(words.rating, { n: p.rating.toFixed(1) }),
+                        fillMessage(words.rating, { n: fixedDecimals(p.rating, 1, lang) }),
                       ]
                         .filter(Boolean)
                         .join(" · ")}

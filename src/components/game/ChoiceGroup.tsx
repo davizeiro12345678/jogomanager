@@ -20,6 +20,7 @@ export function ChoiceGroup<Value extends string | number>({
   value,
   onChange,
   locked = false,
+  repeatable = false,
   compact = false,
   className,
 }: {
@@ -28,6 +29,8 @@ export function ChoiceGroup<Value extends string | number>({
   value: Value | undefined;
   onChange: (value: Value) => void;
   locked?: boolean;
+  /** Pressing the current option applies it once more, instead of nothing. */
+  repeatable?: boolean;
   /** Short words side by side instead of a card for each option. */
   compact?: boolean;
   className?: string;
@@ -46,7 +49,7 @@ export function ChoiceGroup<Value extends string | number>({
             aria-pressed={option.value === value}
             aria-disabled={locked || undefined}
             onClick={() => {
-              if (!locked && option.value !== value) onChange(option.value);
+              if (!locked && (repeatable || option.value !== value)) onChange(option.value);
             }}
           >
             <span>

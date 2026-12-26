@@ -116,6 +116,9 @@ function pick(rng: () => number, lines: string[]): string {
   return lines[Math.floor(rng() * lines.length)]!;
 }
 
+/** Agents talk in tenths of a million, and never ask for nothing. */
+const tenths = (value: number) => Math.max(0.1, Math.round(value * 10) / 10);
+
 /**
  * Reação do empresário a uma oferta. `ratio` = oferta/pedido.
  *
@@ -150,7 +153,7 @@ export function agentReact(
   }
   if (ratio >= 0.8) {
     conv.heat = Math.min(5, conv.heat + 1);
-    const counter = Math.round((ask * (0.94 + rng() * 0.04) * 10) / 10);
+    const counter = tenths(ask * (0.94 + rng() * 0.04));
     conv.counterHint = counter;
     return {
       line: pick(rng, [
@@ -166,7 +169,7 @@ export function agentReact(
   if (ratio >= 0.55) {
     conv.heat -= agent.persona === "protetor" ? 2 : 1;
     conv.patienceLeft -= 1;
-    const counter = Math.round((ask * (1 + rng() * 0.06) * 10) / 10);
+    const counter = tenths(ask * (1 + rng() * 0.06));
     if (conv.patienceLeft <= 0 && !conv.deadlineGiven) {
       conv.deadlineGiven = true;
       return {

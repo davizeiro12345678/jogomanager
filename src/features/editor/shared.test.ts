@@ -114,6 +114,11 @@ it("refuses a file that is not a whole copy and keeps what is stored", () => {
     '{"name":"package"}': "notEditor",
     '{"clubs":[]}': "notEditor",
     '{"players":[{"id":"a"}]}': "incomplete",
+    '{"players":[{"id":"a","clubId":"fla","name":"Sem Nível","pos":"FW","age":20}]}': "incomplete",
+    '{"players":[{"id":"a","clubId":"fla","name":"Sem Idade","pos":"FW","ovr":70}]}': "incomplete",
+    '{"players":[{"id":"a","clubId":"fla","name":"X","pos":"ZZ","age":20,"ovr":70}]}': "incomplete",
+    '{"players":[{"id":"a","clubId":"fla","name":"X","pos":"FW","age":20,"ovr":70,"pace":"10"}]}':
+      "incomplete",
     '{"competitions":[{"id":"a","name":"b"}]}': "incomplete",
     '{"clubs":{"fla":{"id":"fla"}}}': "incomplete",
   };
@@ -121,6 +126,12 @@ it("refuses a file that is not a whole copy and keeps what is stored", () => {
     expect(importCustomJson(file), file).toEqual({ ok: false, error });
   expect(readCustom().clubs["fla"]?.name).toBe("Meu Time");
   expect(importCustomJson('{"clubs":{},"players":[],"competitions":[]}')).toEqual({ ok: true });
+});
+
+it("opens a copy whose player has only what the game cannot work out", () => {
+  const player = { id: "a", clubId: "fla", name: "Zé", pos: "FW", age: 20, ovr: 70 };
+  expect(importCustomJson(JSON.stringify({ players: [player] }))).toEqual({ ok: true });
+  expect(readCustom().players).toEqual([player]);
 });
 
 it("keeps typed numbers inside their limits", () => {

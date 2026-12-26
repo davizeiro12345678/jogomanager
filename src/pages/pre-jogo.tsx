@@ -7,6 +7,7 @@ import { Crest } from "@/components/game/Crest";
 import { verdictText } from "@/components/game/dashboard/verdict-text";
 import { FormPips } from "@/components/game/FormPips";
 import { GameShell } from "@/components/game/GameShell";
+import { NoClub } from "@/components/game/NoClub";
 import { RealClubInfo } from "@/components/game/RealClubInfo";
 import type { FormLetter } from "@/components/game/result-words";
 import { EmptyState, NoCareer, SectionCard } from "@/components/game/screen-kit";
@@ -48,11 +49,11 @@ export function PreMatchPage() {
     });
   }, [season]);
   const words = prematchMessages(lang);
-  if (!career) return <NoCareer loading={isLoading} hint={words.noCareer} />;
+  if (!career) return <NoCareer loading={isLoading} hint={words.noCareer} title={words.title} />;
   return (
     <GameShell career={career}>
       <div className="file-page prematch" lang={featureMessageLanguage(lang)} dir="ltr">
-        <PreMatch career={career} words={words} />
+        {career.sacked ? <NoClub /> : <PreMatch career={career} words={words} />}
       </div>
     </GameShell>
   );

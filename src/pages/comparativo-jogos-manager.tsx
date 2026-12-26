@@ -71,6 +71,9 @@ export function ComparePage() {
         { id: "simulacao", title: "Separe visual e profundidade" },
         { id: "avaliar", title: "Teste antes de começar uma carreira" },
         { id: "jogomanager", title: "Onde o Pro Football Manager 3D se encaixa" },
+        { id: "perfil", title: "Qual tipo de jogo combina com você" },
+        { id: "comparar", title: "Compare de forma justa" },
+        { id: "honesto", title: "Onde o Pro Football Manager 3D ainda fica atrás" },
       ]}
       faq={FAQ}
     >
@@ -172,7 +175,7 @@ export function ComparePage() {
           </li>
         </ul>
       </Section>
-      <Section id="criterios" title="Critérios para comparar de forma justa">
+      <Section id="comparar" title="Critérios para comparar de forma justa">
         <ul>
           <li>
             <strong>Preço</strong>: grátis, compra única ou assinatura anual.

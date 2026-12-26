@@ -17,7 +17,7 @@ import {
   type KitStyle,
   type StadiumStyle,
 } from "@/game/customStyle";
-import type { Club } from "@/game/types";
+import type { Club, League } from "@/game/types";
 import { scopedKey } from "@/lib/world-scope";
 import { readMyClub } from "./my-club-storage";
 export { readMyClub } from "./my-club-storage";
@@ -48,10 +48,12 @@ export interface MyClub {
   replaced?: Club;
 }
 
-export function writeMyClub(club: MyClub) {
-  if (typeof window === "undefined") return;
+/** Põe o clube no mundo e o guarda. Devolve o pacote que ficou guardado. */
+export function writeMyClub(club: MyClub): MyClub {
+  if (typeof window === "undefined") return club;
   const applied = registerMyClub(club);
   window.localStorage.setItem(key(), JSON.stringify(applied));
+  return applied;
 }
 
 /** Remove o clube criado e devolve o clube original à liga. */
@@ -63,8 +65,12 @@ export function clearMyClub() {
 }
 
 /** Qual clube perderia a vaga se o usuário fundasse um clube nesta liga. */
-export function clubToBeReplaced(leagueId: string, myId?: string): Club | null {
-  const league = LEAGUES.find((l) => l.id === leagueId);
+export function clubToBeReplaced(
+  leagueId: string,
+  myId?: string,
+  leagues: readonly League[] = LEAGUES,
+): Club | null {
+  const league = leagues.find((l) => l.id === leagueId);
   if (!league || league.clubs.length === 0) return null;
   if (myId) {
     const mine = league.clubs.find((c) => c.id === myId);
@@ -81,25 +87,31 @@ export function clubToBeReplaced(leagueId: string, myId?: string): Club | null {
  * Devolve o pacote com o retrato do clube substituído preenchido.
  */
 export function registerMyClub(my: MyClub): MyClub {
+  // Uma liga do catálogo extra pode chegar depois: o clube já precisa existir,
+  // porque as telas da carreira leem o nome e as cores dele.
   const league = LEAGUES.find((l) => l.id === my.leagueId);
-  if (!league) return my;
 
   const club: Club = {
     id: my.id,
     name: my.name,
     short: my.short,
-    league: league.id,
+    league: my.leagueId,
     primary: my.primary,
     secondary: my.secondary,
     strength: my.strength,
   };
 
   let replaced = my.replaced;
-  const existing = league.clubs.findIndex((c) => c.id === my.id);
-  if (existing >= 0) {
+  const existing = league?.clubs.findIndex((c) => c.id === my.id) ?? -1;
+  if (league && existing >= 0) {
     league.clubs[existing] = club;
-  } else {
-    const victim = replaced ?? clubToBeReplaced(my.leagueId);
+    const back = league.clubs.findIndex((c) => c.id === my.replaced?.id);
+    if (back >= 0) league.clubs.splice(back, 1);
+  } else if (league) {
+    // O clube que saiu só vale nesta liga: um pacote copiado para outra ainda
+    // lembra do antigo, e sem trocar a liga ficaria com um clube a mais.
+    const before = league.clubs.find((c) => c.id === my.replaced?.id);
+    const victim = before ?? clubToBeReplaced(my.leagueId);
     const at = victim ? league.clubs.findIndex((c) => c.id === victim.id) : -1;
     if (victim && at >= 0) {
       replaced = { ...league.clubs[at]! };
@@ -125,14 +137,14 @@ export function registerMyClub(my: MyClub): MyClub {
 /** Desfaz a injeção: tira o clube criado e recoloca o original. */
 export function restoreWorld(my: MyClub) {
   const league = LEAGUES.find((l) => l.id === my.leagueId);
-  if (!league) return;
-  const at = league.clubs.findIndex((c) => c.id === my.id);
-  if (at < 0) return;
-  if (my.replaced) {
-    league.clubs[at] = my.replaced;
-    CLUBS[my.replaced.id] = my.replaced;
-  } else {
-    league.clubs.splice(at, 1);
+  const at = league?.clubs.findIndex((c) => c.id === my.id) ?? -1;
+  if (league && at >= 0) {
+    if (my.replaced) {
+      league.clubs[at] = my.replaced;
+      CLUBS[my.replaced.id] = my.replaced;
+    } else {
+      league.clubs.splice(at, 1);
+    }
   }
   delete CLUBS[my.id];
 }
@@ -206,21 +218,29 @@ export function exportClubPack(club: MyClub): string {
 /** Lê um pacote exportado. Devolve null se o arquivo não for válido. */
 export function importClubPack(text: string): MyClub | null {
   try {
-    const data = JSON.parse(text) as { format?: string; club?: MyClub };
-    if (data.format !== "manager3d.club" || !data.club?.name) return null;
-    const c = data.club;
-    return {
-      ...DEFAULT_MY_CLUB,
-      ...c,
-      id: c.id || slugifyClubId(c.name),
-      crest: { ...DEFAULT_MY_CLUB.crest, ...c.crest },
-      kit: { ...DEFAULT_MY_CLUB.kit, ...c.kit },
-      stadium: { ...DEFAULT_MY_CLUB.stadium, ...c.stadium },
-      fans: { ...DEFAULT_MY_CLUB.fans, ...c.fans },
-    };
+    const data = JSON.parse(text) as { format?: string; club?: unknown };
+    return data.format === "manager3d.club" ? completeMyClub(data.club) : null;
   } catch {
     return null;
   }
+}
+
+/** Um clube que veio de um arquivo ou de um save: completa o que falta, ou null. */
+export function completeMyClub(value: unknown): MyClub | null {
+  const c = value as Partial<MyClub> | null | undefined;
+  if (!c || typeof c.name !== "string" || !c.name) return null;
+  const strength = Number.isFinite(c.strength) ? c.strength! : DEFAULT_MY_CLUB.strength;
+  return {
+    ...DEFAULT_MY_CLUB,
+    ...c,
+    name: c.name,
+    id: typeof c.id === "string" && c.id ? c.id : slugifyClubId(c.name),
+    strength: Math.max(35, Math.min(99, Math.round(strength))),
+    crest: { ...DEFAULT_MY_CLUB.crest, ...c.crest },
+    kit: { ...DEFAULT_MY_CLUB.kit, ...c.kit },
+    stadium: { ...DEFAULT_MY_CLUB.stadium, ...c.stadium },
+    fans: { ...DEFAULT_MY_CLUB.fans, ...c.fans },
+  };
 }
 
 export const DEFAULT_MY_CLUB: Omit<MyClub, "id"> = {

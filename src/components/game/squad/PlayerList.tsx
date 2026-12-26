@@ -9,6 +9,7 @@ import { toneClass, toneFor } from "@/components/ui/hud-tone";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { swapStarter } from "@/game/career-desk";
+import { searchKey } from "@/game/club-discovery";
 import { formatMoney, formatWage } from "@/game/economy";
 import type { CareerState, Player } from "@/game/types";
 import { fillMessage } from "@/i18n/feature-messages";
@@ -81,10 +82,10 @@ export function PlayerList({
   const lineup = career.lineup
     .map((id) => career.players[id])
     .filter((player) => player !== undefined);
-  const wanted = query.trim().toLowerCase();
+  const wanted = searchKey(query);
   const rows = players
     .filter((p) => sector === "ALL" || p.pos === sector)
-    .filter((p) => !wanted || p.name.toLowerCase().includes(wanted))
+    .filter((p) => !wanted || searchKey(p.name).includes(wanted))
     .sort(
       (a, b) =>
         Number(starters.has(b.id)) - Number(starters.has(a.id)) ||

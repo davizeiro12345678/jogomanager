@@ -19,12 +19,11 @@ import type {
 } from "@/game/player-career/types";
 import { useSavedText } from "@/hooks/useSavedText";
 import { athletePanelMessages } from "@/i18n/athlete-panel-messages";
-import { fillMessage } from "@/i18n/feature-messages";
+import { fillMessage, fixedDecimals } from "@/i18n/feature-messages";
 import { useT } from "@/i18n/provider";
 import { Facts } from "./PlayerStats";
 
 const INTENSITIES: TrainingIntensity[] = ["leve", "normal", "pesado"];
-const percent = (risk: number) => (risk * 100).toFixed(1);
 
 export function WeekTab({
   state,
@@ -33,7 +32,8 @@ export function WeekTab({
   state: PlayerCareerState;
   commit: (s: PlayerCareerState) => void;
 }) {
-  const text = athletePanelMessages(useT().lang);
+  const { lang } = useT();
+  const text = athletePanelMessages(lang);
   const read = useSavedText();
   const keeper = state.position === "GOL";
   const areas: AttributeGroup[] = keeper
@@ -108,7 +108,7 @@ export function WeekTab({
                 id,
                 label: text[`int_${id}`],
                 hint: fillMessage(text.injuryRisk, {
-                  n: percent(trainingOutlook(state, id).injuryRisk),
+                  n: fixedDecimals(trainingOutlook(state, id).injuryRisk * 100, 1, lang),
                 }),
               }))}
             />
@@ -177,7 +177,7 @@ export function WeekTab({
             </p>
             <Facts
               rows={[
-                [text.rating, last.rating === null ? "—" : last.rating.toFixed(1)],
+                [text.rating, last.rating === null ? "—" : fixedDecimals(last.rating, 1, lang)],
                 [text[`role_${last.role}`], fillMessage(text.minutes, { n: last.minutes })],
                 [text.goals, last.goals],
                 [text.assists, last.assists],

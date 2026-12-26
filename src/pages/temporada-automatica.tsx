@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import { GameShell } from "@/components/game/GameShell";
 import { MatchResult } from "@/components/game/MatchResult";
 import { resultLetter } from "@/components/game/result-words";
-import { NoCareer, SectionCard } from "@/components/game/screen-kit";
+import { EmptyState, NoCareer, PrimaryLink, SectionCard } from "@/components/game/screen-kit";
 import { Button } from "@/components/ui/button";
 import { achievementById } from "@/game/achievements";
 import type { AutoWeek } from "@/game/autoplay";
@@ -20,6 +20,7 @@ export function AutoSeasonPage() {
   const { career: ready, settling, update, saving, isLoading } = useCareer();
   const { lang } = useT();
   const words = recordMessages(lang);
+  const shared = careerScreenMessages(lang);
   const [weeks, setWeeks] = useState<AutoWeek[]>([]);
   const [running, setRunning] = useState<"week" | "end" | null>(null);
   const [last, setLast] = useState<"week" | "end" | null>(null);
@@ -28,7 +29,7 @@ export function AutoSeasonPage() {
   if (!career) return <NoCareer loading={isLoading} />;
 
   const run = async (what: "week" | "end") => {
-    if (running || !ready) return;
+    if (running || !ready || ready.sacked) return;
     setRunning(what);
     setLast(what);
     try {
@@ -37,7 +38,7 @@ export function AutoSeasonPage() {
       const next = what === "week" ? played[0]?.state : result.state;
       // The summary only shows rounds that the save has accepted.
       if (!played.length || !next) return;
-      if (!update(next)) toast.error(careerScreenMessages(lang).stillSaving);
+      if (!update(next)) toast.error(shared.stillSaving);
       else {
         setWeeks((shown) => [...[...played].reverse(), ...shown].slice(0, 60));
         const before = new Set(ready.achievements);
@@ -71,10 +72,19 @@ export function AutoSeasonPage() {
           <h1>{words.auto}</h1>
           <p>{words.autoHint}</p>
         </header>
-        <div className="mb-6 flex flex-wrap gap-2">
-          <Button {...button("week")} />
-          <Button variant="outline" {...button("end")} />
-        </div>
+        {/* The sack may come in the middle of a run: the weeks played stay below it. */}
+        {career.sacked ? (
+          <EmptyState
+            title={shared.noClub}
+            hint={shared.noClubHint}
+            action={<PrimaryLink to="/board">{shared.seeOffers}</PrimaryLink>}
+          />
+        ) : (
+          <div className="mb-6 flex flex-wrap gap-2">
+            <Button {...button("week")} />
+            <Button variant="outline" {...button("end")} />
+          </div>
+        )}
         <SectionCard
           title={words.summary}
           action={

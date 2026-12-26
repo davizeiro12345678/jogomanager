@@ -1,18 +1,24 @@
 import { Link } from "@tanstack/react-router";
-import { useState } from "react";
+import { TriangleAlert } from "lucide-react";
+import { useRef, useState } from "react";
 
 import { ChoiceGroup } from "@/components/game/ChoiceGroup";
 import { GameShell } from "@/components/game/GameShell";
 import { LedgerEntry } from "@/components/game/LedgerEntry";
 import { NoCareer } from "@/components/game/screen-kit";
 import { LineupPitch, type Shirt } from "@/components/game/squad/LineupPitch";
+import { Alert, AlertContent } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button-variants";
 import { pickLineup } from "@/game/career-lineup";
 import { FORMATIONS } from "@/game/formations";
+import { careerMatchEligibilityInput, getMatchEligibilityFailure } from "@/game/match-eligibility";
 import { playerForDisplay } from "@/game/player-development";
-import type { FormationKey, Player, Position, Tactics } from "@/game/types";
+import type { CareerState, FormationKey, Player, Position, Tactics } from "@/game/types";
 import { useCareer } from "@/hooks/useCareer";
 import { deskMessages } from "@/i18n/desk-messages";
 import { featureMessageLanguage, fillMessage } from "@/i18n/feature-messages";
+import { lineupBlockedMessages } from "@/i18n/lineup-blocked-messages";
 import { useT } from "@/i18n/provider";
 import { squadMessages } from "@/i18n/squad-messages";
 import { placeName, tacticsMessages } from "@/i18n/tactics-messages";
@@ -48,6 +54,21 @@ function fit(player: Player, place: Position): Shirt["state"] {
   return NEAR[place].includes(player.pos) ? "warn" : "bad";
 }
 
+/** The best eleven of the squad for a formation, and its bench. */
+const arranged = (career: CareerState, formation: FormationKey): CareerState => ({
+  ...career,
+  tactics: { ...career.tactics, formation },
+  ...pickLineup(
+    Object.values(career.players).filter((p) => p.clubId === career.clubId),
+    formation,
+    career,
+  ),
+});
+
+/** The rule that keeps this line-up out of a match, if any. */
+const blockedBy = (career: CareerState) =>
+  getMatchEligibilityFailure(careerMatchEligibilityInput(career))?.code;
+
 /** Who stands where, and how the team plays. Every change is kept at once. */
 export function TacticsPage() {
   const { career: ready, settling, update, saving, sync, isLoading } = useCareer();
@@ -58,6 +79,7 @@ export function TacticsPage() {
   const words = tacticsMessages(lang);
   const desk = deskMessages(lang);
   const locale = featureMessageLanguage(lang);
+  const field = useRef<HTMLHeadingElement>(null);
   const [picked, setPicked] = useState<number | null>(null);
   const [swap, setSwap] = useState<{ from: number; to: number; ids: string[] } | null>(null);
   useMarkOnboardingVisit(career?.clubId, "tactics");
@@ -65,6 +87,8 @@ export function TacticsPage() {
   if (!career) return <NoCareer loading={isLoading} />;
 
   const plan = career.tactics;
+  const blocked = blockedBy(career);
+  const canSet = blocked !== undefined && !blockedBy(arranged(career, plan.formation));
   const slots = FORMATIONS[plan.formation];
   const lineup = career.lineup.map((id) => {
     const player = career.players[id];
@@ -74,14 +98,9 @@ export function TacticsPage() {
     update({ ...career, tactics: { ...plan, ...tactics } });
 
   function setFormation(formation: FormationKey) {
-    if (!career) return;
-    const { lineup: starters, bench } = pickLineup(
-      Object.values(career.players).filter((p) => p.clubId === career.clubId),
-      formation,
-      career,
-    );
+    if (!career || locked) return;
     setPicked(null);
-    update({ ...career, tactics: { ...plan, formation }, lineup: starters, bench });
+    update(arranged(career, formation));
   }
 
   /** Troca dois jogadores de posição dentro do onze inicial. */
@@ -127,10 +146,41 @@ export function TacticsPage() {
           <p role="status">{tacticsSyncMessage(sync, saving, words)}</p>
         </header>
 
+        {blocked ? (
+          <Alert variant="warning" className="mb-4">
+            <TriangleAlert aria-hidden="true" />
+            <AlertContent>
+              <p>{lineupBlockedMessages(lang)[blocked]}</p>
+              {canSet ? null : <p className="text-muted-foreground">{words.noneLeft}</p>}
+            </AlertContent>
+            {canSet ? (
+              <Button
+                type="button"
+                size="sm"
+                aria-disabled={locked || undefined}
+                onClick={() => {
+                  if (locked) return;
+                  setFormation(plan.formation);
+                  // The notice leaves with its button: go on from the new line-up.
+                  field.current?.focus({ preventScroll: true });
+                }}
+              >
+                {words.setLineup}
+              </Button>
+            ) : (
+              <Link to="/transfers" className={buttonVariants({ size: "sm" })}>
+                {words.toMarket}
+              </Link>
+            )}
+          </Alert>
+        ) : null}
+
         <section className="squad-lineup" aria-labelledby="field-title">
           <div className="squad-lineup-pitch">
             <div className="squad-lineup-head">
-              <h2 id="field-title">{words.field}</h2>
+              <h2 id="field-title" ref={field} tabIndex={-1}>
+                {words.field}
+              </h2>
               <p role="status">
                 {choosing
                   ? fillMessage(words.second, { name: choosing.name })
@@ -182,6 +232,7 @@ export function TacticsPage() {
               value={plan.formation}
               onChange={setFormation}
               locked={locked}
+              repeatable={blocked !== undefined}
             />
             <ChoiceGroup
               label={words.style}

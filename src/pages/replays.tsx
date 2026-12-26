@@ -1,4 +1,5 @@
-import { Pause, Play, Video } from "lucide-react";
+import { Link } from "@tanstack/react-router";
+import { ArrowLeft, Pause, Play, Video } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { useDialogLife } from "@/components/game/dialog-life";
@@ -23,18 +24,14 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button-variants";
 import { Field } from "@/components/ui/field";
 import { NativeSelect } from "@/components/ui/native-select";
 import { useListMotion } from "@/components/ui/use-list-motion";
 import { detectQuality } from "@/game/device";
-import {
-  canExportVideo,
-  deleteReplay,
-  listReplays,
-  recordCanvas,
-  ReplaySim,
-  type Replay,
-} from "@/game/replay";
+import { deleteReplay, listReplays, type Replay } from "@/game/replay";
+import { canExportVideo, recordCanvas, replayCutAt, ReplaySim } from "@/game/replay-player";
+import { LIVE_MATCH_CLOCK_SCALE } from "@/game/sim-contracts";
 import { useCareer } from "@/hooks/useCareer";
 import { cameraNames } from "@/i18n/camera-messages";
 import { featureMessageLanguage, fillMessage } from "@/i18n/feature-messages";
@@ -136,6 +133,7 @@ export function ReplaysPage() {
                       timeStyle: "short",
                     })}
                   </small>
+                  <CutNote replay={replay} />
                 </span>
                 <Button
                   type="button"
@@ -178,9 +176,23 @@ export function ReplaysPage() {
     <GameShell career={career}>{body}</GameShell>
   ) : (
     <main className="pitch-bg min-h-dvh px-4 py-12">
-      <div className="career-content mx-auto max-w-5xl">{body}</div>
+      <div className="career-content mx-auto max-w-5xl">
+        <Link to="/" className={buttonVariants({ variant: "ghost", size: "sm" })}>
+          <ArrowLeft size={16} aria-hidden="true" />
+          {words.home}
+        </Link>
+        {body}
+      </div>
     </main>
   );
+}
+
+/** The title carries the final score, which a match skipped to the end never shows. */
+function CutNote({ replay }: { replay: Replay }) {
+  const { lang } = useT();
+  const minute = replayCutAt(replay);
+  if (minute === null) return null;
+  return <small>{fillMessage(replayMessages(lang).cut, { n: minute })}</small>;
 }
 
 /** A replay has no copy anywhere else, so it asks once. */
@@ -257,7 +269,8 @@ function ReplayPlayer({ replay, onClose }: { replay: Replay; onClose: () => void
       const dt = Math.min(0.05, (now - (last || now)) / 1000);
       last = now;
       if (!playing) return;
-      sim.step(dt);
+      // The recording runs on the clock of the match, like the live one did.
+      sim.step(dt * LIVE_MATCH_CLOCK_SCALE);
       setT(sim.time);
       if (sim.finished) setPlaying(false);
     }

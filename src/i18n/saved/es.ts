@@ -140,6 +140,8 @@ A diretoria perdeu a paciência com os resultados. Escolha um novo projeto na sa
 {pos} de {age} anos (OVR {o}) vem do {c} por €{f}M, comissão de €{a}M e luvas de €{s}M. Salário de €{w}k/semana.|{pos} de {age} años (OVR {o}) viene de {c} por €{f}M, comisión de €{a}M y prima de €{s}M. Sueldo de €{w}k/semana.
 {pos} de {age} anos (OVR {o}) chega por €{f}M vindo da {l}.|{pos} de {age} años (OVR {o}) llega por €{f}M procedente de {l}.
 {p} deixa o clube|{p} deja el club
+{p} volta ao {c}|{p} vuelve a {c}
+O empréstimo terminou com a temporada {n}.|La cesión terminó con la temporada {n}.
 Rescisão amigável com compensação de €{n}M. O elenco agradece os serviços prestados.|Rescisión de mutuo acuerdo con una compensación de €{n}M. El plantel agradece sus servicios.
 Negócio fechado por €{n}M. O valor entra no caixa do clube.|Trato cerrado por €{n}M. El dinero entra en la caja del club.
 {p} pendura as chuteiras|{p} cuelga los botines
@@ -286,6 +288,7 @@ Torcida critica a atuação de {p}.|La afición critica la actuación de {p}.
 {p} é convocado para a seleção ({obs}).|{p} es convocado a la selección.
 Rumores: {c} de olho em {p}.|Rumores: {p} está en la mira de {c}.
 Emprestado: {p} é do {c}!|A préstamo: ¡{p} es de {c}!
+Fim do empréstimo: {p} volta ao {c}.|Fin de la cesión: {p} vuelve a {c}.
 Contratado: {p} é do {c}!|Fichado: ¡{p} es de {c}!
 Clube aceita melhorar a proposta para {p}.|El club acepta mejorar la oferta para {p}.
 Negociação esfria: {c} desiste.|La negociación se enfría: {c} se retira.
@@ -436,7 +439,7 @@ No intervalo, {t} aperta a marcação para recuperar a bola e acelera a circula�
 No intervalo, {t} recua e fecha o meio.|En el descanso, {t} retrocede y cierra el medio.
 No intervalo, {t} recua e fecha o meio e abre a linha para fechar as pontas.|En el descanso, {t} retrocede y cierra el medio y abre la línea para cerrar las bandas.
 No intervalo, {t} recua e fecha o meio e joga mais direto para fugir da pressão.|En el descanso, {t} retrocede y cierra el medio y juega más directo para escapar de la presión.
-No intervalo, {t} recua e fecha o meio e se lança ao ataque.|En el descanso, {t} retrocede y cierra el medio y se lanza al ataque.
+No intervalo, {t} recua e fecha o meio e se lança ao ataque.|En el descanso, {t} cierra el medio y se lanza al ataque.
 No intervalo, {t} recua e fecha o meio e administra a vantagem.|En el descanso, {t} retrocede y cierra el medio y administra la ventaja.
 No intervalo, {t} recua e fecha o meio e aproxima as linhas e pressiona a segunda bola.|En el descanso, {t} retrocede y cierra el medio y acerca las líneas y presiona la segunda pelota.
 No intervalo, {t} recua e fecha o meio e acelera a circulação para transformar chances em gols.|En el descanso, {t} retrocede y cierra el medio y acelera la circulación para convertir las ocasiones en goles.

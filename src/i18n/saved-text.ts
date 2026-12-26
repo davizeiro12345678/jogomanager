@@ -1,14 +1,41 @@
 import { fillMessage } from "./feature-messages";
 
 /**
- * Older match rules write "explode em a trave". Their sentences are part of the
- * replays, so the contraction is made when they are shown.
+ * Older match rules write "explode em a trave", and send a side back and forward
+ * at once at half-time. Their sentences are part of the replays, so they are put
+ * right when they are shown.
  */
 export const portugueseCommentary = (sentence: string) =>
-  sentence.replace(/ explode em ([ao]) /, " explode n$1 ");
+  sentence
+    .replace(/ explode em ([ao]) /, " explode n$1 ")
+    .replace(/ recua e (fecha o meio e se lança ao ataque\.)$/, " $1");
 
-/** The game saves "€29.8M"; Portuguese and Spanish write "€29,8M", like every other screen. */
-export const commaMoney = (sentence: string) => sentence.replace(/(€\d+)\.(\d+M)/g, "$1,$2");
+const ONE: Record<string, string> = {
+  jogos: "jogo",
+  gols: "gol",
+  assistências: "assistência",
+  partidos: "partido",
+  goles: "gol",
+  asistencias: "asistencia",
+  matches: "match",
+  goals: "goal",
+  assists: "assist",
+};
+/** The game counts "1 assistências" when it fills in a sentence. */
+const countOne = (sentence: string) =>
+  sentence.replace(
+    /(?<![\d.,])1 (jogos|gols|assistências|partidos|goles|asistencias|matches|goals|assists)(?!\p{L})/gu,
+    (_, word: string) => `1 ${ONE[word]}`,
+  );
+
+/**
+ * The game saves "€29.8M" and "nota 7.3"; Portuguese and Spanish write "€29,8M" and
+ * "nota 7,3", like every other screen.
+ */
+export const commaMoney = (sentence: string) =>
+  countOne(sentence)
+    .replace(/(€\d+)\.(\d+M)/g, "$1,$2")
+    .replace(/(nota (?:m[ée]dia )?\d+)\.(\d+)/g, "$1,$2");
 
 /** Null when the sentence is not one the game writes. */
 type Say = (text: string) => string | null;
@@ -74,7 +101,7 @@ export function savedTextReader(lines: string, english = false): Say {
       // Half a translation reads worse than none.
       const parts = text.split(/(?<=[.!?]) /).map(whole);
       const said = parts.includes(null) ? whole(text) : parts.join(" ");
-      known.set(text, said && !english ? commaMoney(said) : said);
+      known.set(text, said && (english ? countOne(said) : commaMoney(said)));
     }
     return known.get(text)!;
   };

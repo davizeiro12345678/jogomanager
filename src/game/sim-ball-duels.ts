@@ -332,7 +332,8 @@ export function resolveShot(
   const dir = sim.attackDir(s.side);
   const goalX = dir * FIELD_X;
   const gk = sim.goalkeeper(s.side === "home" ? "away" : "home");
-  const shooter = sim.players.find((p) => p.id === s.shooter) ?? null;
+  // He may have been replaced while the ball was in the air.
+  const shooter = findAthlete(sim, s.shooter);
   const planeX = goalX - dir * 1.6;
   const crossed =
     dir > 0

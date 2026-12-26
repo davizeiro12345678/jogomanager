@@ -4,11 +4,12 @@ import { CLUBS } from "@/game/data/leagues";
 import { opponentFor, seasonLength } from "@/game/player-career/engine";
 import type { PlayerCareerState } from "@/game/player-career/types";
 import { athletePanelMessages } from "@/i18n/athlete-panel-messages";
-import { fillMessage } from "@/i18n/feature-messages";
+import { fillMessage, fixedDecimals } from "@/i18n/feature-messages";
 import { useT } from "@/i18n/provider";
 
 export function PlayerCalendarTab({ state }: { state: PlayerCareerState }) {
-  const text = athletePanelMessages(useT().lang);
+  const { lang } = useT();
+  const text = athletePanelMessages(lang);
   const left = state.retired ? 0 : Math.max(0, seasonLength(state) - state.week + 1);
   const upcoming = Array.from({ length: Math.min(8, left) }, (_, index) => {
     const week = state.week + index;
@@ -57,8 +58,9 @@ export function PlayerCalendarTab({ state }: { state: PlayerCareerState }) {
                       {fillMessage(text.minutes, { n: match.minutes })}
                     </span>
                     <span className="athlete-note">
-                      {text.rating}: {match.rating?.toFixed(1) ?? "—"} · {text.goals}: {match.goals}{" "}
-                      · {text.assists}: {match.assists}
+                      {text.rating}:{" "}
+                      {match.rating == null ? "—" : fixedDecimals(match.rating, 1, lang)} ·{" "}
+                      {text.goals}: {match.goals} · {text.assists}: {match.assists}
                     </span>
                   </span>
                 </li>

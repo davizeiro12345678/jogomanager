@@ -10,7 +10,11 @@ import { checkSacking, pressureDelta, runWeeklyEvents } from "./events";
 import { settleWeeklyFinance } from "./finance-forecast";
 import { withDevelopmentSeasonStart } from "./player-development";
 import { computeTable } from "./season";
-import type { CareerState, NewsItem } from "./types";
+import type { CareerState, NewsItem, Player } from "./types";
+import { settlePromises } from "./unhappy";
+
+const canPlay = (player: Player | undefined) =>
+  !!player && !player.suspended && !player.injuryWeeks;
 
 function totalRounds(state: CareerState): number {
   return state.fixtures.reduce((m, f) => Math.max(m, f.round), 0);
@@ -51,6 +55,8 @@ export function advanceRound(
     evaluationTime > 8_640_000_000_000_000
   )
     throw new Error("Instante de avaliação da carreira inválido.");
+  // Without a club there is no match to play: the next step is a new job.
+  if (state.sacked) return state;
   state = withDevelopmentSeasonStart(state);
   const round = state.round;
   const played = state.fixtures.find(
@@ -91,13 +97,16 @@ export function advanceRound(
         apps: (p.apps ?? 0) + (perf.played ? 1 : 0),
         goals: (p.goals ?? 0) + perf.goals,
         assists: (p.assists ?? 0) + perf.assists,
-        yellows: (p.yellows ?? 0) + (perf.yellow ?? 0),
+        // Two yellows that became a red are paid with that ban, not counted again.
+        yellows: (p.yellows ?? 0) + (perf.red && (perf.yellow ?? 0) >= 2 ? 0 : (perf.yellow ?? 0)),
         suspended: p.suspended,
         injuryWeeks: Math.max(p.injuryWeeks ?? 0, perf.injuryWeeks ?? 0),
       };
       // vermelho direto suspende; 3 amarelos acumulados também
       if (perf.red) {
         q.suspended = true;
+        // The third yellow in the same match is the same ban, not one more.
+        if (q.yellows >= 3) q.yellows = 0;
         liveNews.push({
           id: `sentoff-${perf.pid}-${round}`,
           season: state.season,
@@ -133,16 +142,24 @@ export function advanceRound(
     squadAfterMatch = nullPrototypeRecord(roster);
   }
 
-  // mecânicas semanais sobre o elenco (quem tem dado ao vivo não entra no sorteio)
-  const livePids = new Set(performances.map((p) => p.pid));
+  // mecânicas semanais sobre o elenco (quem tem dado ao vivo não entra no sorteio).
+  // A simulated week knows who played but not the cards and injuries, which are drawn.
+  const livePids = new Set(
+    performances
+      .filter((p) => (p.yellow ?? p.red ?? p.injuryWeeks) !== undefined)
+      .map((p) => p.pid),
+  );
   const { players, news, attrDeltas } = applyWeeklyDevelopment(
     squadAfterMatch,
     state,
     matchResult ? won : null,
-    `${state.clubId}-${round}-dev`,
+    `${state.clubId}-${state.season}-${round}-dev`,
     livePids,
     matchResult !== null,
     evaluatedAt,
+    performances.length
+      ? new Set(performances.filter((p) => p.played).map((p) => p.pid))
+      : undefined,
   );
   news.unshift(...liveNews);
 
@@ -187,9 +204,13 @@ export function advanceRound(
         ? 0
         : Math.min(-1, (state.streak ?? 0) - 1);
 
+  // A new job in the same season plays the same rounds again.
+  const headlineId = `res-${round}-${state.season}`;
   const headline: NewsItem | null = matchResult
     ? {
-        id: `res-${round}-${state.season}`,
+        id: state.news.some((n) => n.id === headlineId)
+          ? `${headlineId}-${state.clubId}`
+          : headlineId,
         season: state.season,
         round,
         kind: "resultado",
@@ -259,6 +280,13 @@ export function advanceRound(
     ],
     news: [...ev.news, ...next.news].slice(0, 60),
   };
+
+  // promessas de titularidade: só conta a rodada em que ele podia jogar
+  next = settlePromises(
+    next,
+    state.lineup,
+    (pid) => matchResult !== null && canPlay(state.players[pid]),
+  );
 
   // copas: fases intercaladas com o calendário da liga
   next = processCups(next, round);

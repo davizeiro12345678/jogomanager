@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { CUTSCENES } from "@/content/cutscenes";
+import { halfTimePlan } from "@/game/ai-halftime";
 import { advanceRound, initCareer } from "@/game/career";
 import { acceptOffer, resign, takeJob } from "@/game/career-jobs";
 import {
@@ -87,6 +88,12 @@ describe("the words", () => {
       "Copa do Brasil: through! (2x1 against Santos)",
     );
     expect(readers.en("Quartas de final pela frente.")).toBe("Next: Quarter-finals.");
+    expect(readers.en("Fim do empréstimo: Teste volta ao Flamengo.")).toBe(
+      "End of the loan: Teste returns to Flamengo.",
+    );
+    expect(readers.es("Fim do empréstimo: Teste volta ao Flamengo.")).toBe(
+      "Fin de la cesión: Teste vuelve a Flamengo.",
+    );
     expect(readers.es("12': gol (girar e finalizar)")).toBe("12': gol (girar y rematar)");
     expect(readers.en("Flamengo agora comporta 45.000 torcedores.")).toBe(
       "Flamengo now have room for 45,000 fans.",
@@ -106,6 +113,13 @@ describe("the words", () => {
   it("write money with the comma of the language", () => {
     const offer = "Proposta de €29.8M por Rossi. Decida no Mercado.";
     expect(commaMoney(offer)).toContain("€29,8M");
+    const season =
+      "Fim da temporada 1: 12 jogos, 21 gols, 1 assistências, nota média 5.29. Rafa é eleito o melhor em campo (nota 8.2).";
+    expect(commaMoney(season)).toBe(
+      "Fim da temporada 1: 12 jogos, 21 gols, 1 assistência, nota média 5,29. Rafa é eleito o melhor em campo (nota 8,2).",
+    );
+    expect(readers.en(season)).toContain("21 goals, 1 assist, average rating 5.29");
+    expect(readers.es(season)).toContain("21 goles, 1 asistencia, nota media 5,29");
     expect(readers.es(offer)).toContain("€29,8M");
     expect(readers.en(offer)).toContain("€29.8M");
   });
@@ -138,6 +152,28 @@ describe("the words", () => {
       "NA TRAVE! Pedro explode no travessão!",
     );
     expect(portugueseCommentary("Intervalo.")).toBe("Intervalo.");
+  });
+
+  it("never send a side back and forward at once", () => {
+    const tactics = { formation: "4-3-3", mentality: 2, pressing: 1, width: 1, tempo: 1 } as const;
+    const { notes } = halfTimePlan(
+      { goals: 0, shots: 3, possession: 50 },
+      { goals: 1, shots: 8, possession: 50 },
+      tactics,
+      tactics,
+    );
+    // What a match writes is part of its replay, so only the reading changes.
+    const talk = `No intervalo, Flamengo ${notes.join(" e ")}.`;
+    expect(talk).toBe("No intervalo, Flamengo recua e fecha o meio e se lança ao ataque.");
+    expect(portugueseCommentary(talk)).toBe(
+      "No intervalo, Flamengo fecha o meio e se lança ao ataque.",
+    );
+    expect(readers.en(talk)).toBe(
+      "At half-time, Flamengo close the middle and throw themselves forward.",
+    );
+    expect(readers.es(talk)).toBe("En el descanso, Flamengo cierra el medio y se lanza al ataque.");
+    const back = "No intervalo, Flamengo recua e fecha o meio.";
+    expect(portugueseCommentary(back)).toBe(back);
   });
 
   it("never show half a translation", () => {

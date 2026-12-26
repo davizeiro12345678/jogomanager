@@ -7,6 +7,7 @@ import { Crest } from "@/components/game/Crest";
 import { GuestCloudPrompt } from "@/components/GuestCloudPrompt";
 import { safeClub } from "@/game/squad";
 import type { MatchRuntime } from "@/game/live-match";
+import { fullMatchLog } from "@/game/match-landmarks";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { NativeSponsoredCard } from "@/features/ads/AdZones";
@@ -14,6 +15,7 @@ import { StatRow } from "@/features/match/MatchHud";
 import { MatchMoment } from "@/features/match/MatchMoment";
 import { momentOf } from "@/features/match/types";
 import { useT } from "@/i18n/context";
+import { fixedDecimals } from "@/i18n/feature-messages";
 import { matchReportMessages } from "@/i18n/match-report-messages";
 
 /** A shape for each end of a shot, so it does not take colour to tell them apart. */
@@ -56,6 +58,7 @@ export function MatchReport({
   const playerClub = motm?.side === "away" ? away : home;
   const penalties = sim.shootout ?? [];
   const [ph, pa] = sim.possessionPct();
+  const log = fullMatchLog(sim.landmarks ?? [], sim.events, sim.eventSeq ?? sim.events.length);
   const mine = ratings.filter((r) => r.side === mySide).sort((a, b) => b.rating - a.rating);
 
   return (
@@ -123,7 +126,7 @@ export function MatchReport({
                     {playerClub.short} · {motm.pos} · #{motm.number}
                   </p>
                 </div>
-                <strong>{motm.rating.toFixed(1)}</strong>
+                <strong>{fixedDecimals(motm.rating, 1, lang)}</strong>
               </div>
             ) : null}
 
@@ -205,7 +208,7 @@ export function MatchReport({
                               : "bg-destructive/20 text-destructive"
                         }`}
                       >
-                        {r.rating.toFixed(1)}
+                        {fixedDecimals(r.rating, 1, lang)}
                       </span>
                     </li>
                   ))}
@@ -242,7 +245,7 @@ export function MatchReport({
 
               <TabsContent value="sumula" className="mt-4">
                 <ul className="space-y-2 text-sm text-muted-foreground">
-                  {sim.events.map((e, i) => (
+                  {log.map((e, i) => (
                     <li key={i}>
                       <MatchMoment event={momentOf(sim, e)} className="flex items-start gap-2" />
                     </li>

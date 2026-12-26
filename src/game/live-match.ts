@@ -22,6 +22,7 @@ import type {
   MatchRulesRevision,
 } from "./match-execution-contract";
 import type { PackedLiveSnapshot } from "./live-transport";
+import { completeLandmarks, type Landmark, readLandmarks, scorersOf } from "./match-landmarks";
 import {
   applyLivePlayerBuffer,
   createLivePlayerBuffer,
@@ -147,6 +148,8 @@ export interface MatchRuntime extends SimView {
   events: MatchSim["events"];
   shotMap: ShotRecord[];
   scorers: Scorer[];
+  /** Goals and dismissals of the whole match; `events` keeps the last lines only. */
+  landmarks?: readonly Landmark[];
   subsUsed: Record<Side, number>;
   finished: boolean;
   eventSeq?: number;
@@ -514,7 +517,11 @@ export class WorkerMatchView implements MatchRuntime {
   stats: Record<Side, MatchStats>;
   events: MatchSim["events"] = [];
   shotMap: ShotRecord[] = [];
+  /** Complete with the final result; until then, read from the events. */
   scorers: Scorer[] = [];
+  landmarks: readonly Landmark[] = [];
+  /** `pid` of everyone who has been on the pitch: nobody comes back on. */
+  readonly appeared = new Set<string>();
   subsUsed: Record<Side, number> = { home: 0, away: 0 };
   finished = false;
   eventSeq = 0;
@@ -611,6 +618,7 @@ export class WorkerMatchView implements MatchRuntime {
       const players = new Array<SimPlayer>(nextPlayers.length);
       for (let index = 0; index < nextPlayers.length; index += 1) {
         const target = nextPlayers[index]!;
+        this.appeared.add(target.pid);
         let previous: SimPlayer | undefined;
         if (!stagedRestart && target.id !== kickoffTaker) {
           for (let j = 0; j < previousPlayers.length; j += 1) {
@@ -700,6 +708,14 @@ export class WorkerMatchView implements MatchRuntime {
     copyMatchStats(this.stats.home, next.stats.home);
     copyMatchStats(this.stats.away, next.stats.away);
     if (next.events && (!this.hasEventSnapshot || next.eventSeq !== this.eventSeq)) {
+      // The older packet repeats the list it has when an event line was lost.
+      if (next.events !== this.events) {
+        const read = readLandmarks(this.landmarks, next.events, next.eventSeq, this.eventSeq);
+        if (read !== this.landmarks) {
+          this.landmarks = read;
+          this.scorers = scorersOf(read);
+        }
+      }
       this.events = next.events.map((event) => ({ ...event }));
       this.hasEventSnapshot = true;
     }
@@ -710,6 +726,11 @@ export class WorkerMatchView implements MatchRuntime {
     if ("ratings" in next) {
       this.ratings = next.ratings.map((rating) => ({ ...rating }));
       this.scorers = next.scorers.map((item) => ({ ...item }));
+      this.landmarks = completeLandmarks(
+        this.landmarks,
+        this.scorers,
+        (side) => (side === "home" ? this.home : this.away).short,
+      );
       this.shotMap = next.shotMap.map((item) => ({ ...item }));
     }
     return [];

@@ -37,11 +37,21 @@ export {
  * Estado padrão de "sem carreira": navegação do jogo + cartão com explicação
  * e caminho para começar. Substitui os 18 blocos artesanais espalhados.
  */
-export function NoCareer({ hint, loading = false }: { hint?: string; loading?: boolean }) {
+export function NoCareer({
+  hint,
+  loading = false,
+  title,
+}: {
+  hint?: string;
+  loading?: boolean;
+  /** Names a page that has no visible heading of its own while the career is read. */
+  title?: string;
+}) {
   const { t, lang } = useT();
   if (loading) {
     return (
       <GameShell career={null}>
+        {title ? <h1 className="sr-only">{title}</h1> : null}
         <SkeletonRows label={careerScreenMessages(lang).loadingCareer} />
       </GameShell>
     );

@@ -16,7 +16,7 @@ import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { careerCountries } from "@/game/career-countries";
 import { discoverClubs, type CareerChallenge, type ClubDiscovery } from "@/game/club-discovery";
-import { getLeague, LEAGUES } from "@/game/data/leagues";
+import { getLeague } from "@/game/data/leagues";
 import { HAIR_COLORS } from "@/game/manager-look-options";
 import {
   createManagerProfile,
@@ -31,6 +31,7 @@ import { managerCreationMessages } from "@/i18n/manager-creation-messages";
 import { leagueCountry, leagueLabel } from "@/lib/league-options";
 import { pointsLeft } from "@/lib/manager-points";
 import { containsProfanity } from "@/lib/moderation";
+import { newCareerLeagues } from "@/lib/new-career-catalog";
 
 import "@/components/game/career-create.css";
 
@@ -71,7 +72,8 @@ export function NewCareer() {
   const [name, setName] = useState("");
   const nameBlocked = containsProfanity(name);
   const [age, setAge] = useState(38);
-  const [country, setCountry] = useState(LEAGUES[0]!.id);
+  const [catalog, setCatalog] = useState(newCareerLeagues);
+  const [country, setCountry] = useState(catalog[0]!.id);
   const [look, setLook] = useState<ManagerLook>({
     ...DEFAULT_MANAGER_LOOK,
     hairColor: HAIR_COLORS[0]!,
@@ -79,7 +81,7 @@ export function NewCareer() {
   const [personality, setPersonality] = useState<ManagerPersonality>("motivador");
   const [reputation, setReputation] = useState(3);
   const [attrs, setAttrs] = useState<ManagerAttributes>({ ...DEFAULT_MANAGER_ATTRIBUTES });
-  const [leagueId, setLeagueId] = useState(LEAGUES[0]!.id);
+  const [leagueId, setLeagueId] = useState(catalog[0]!.id);
   const [clubQuery, setClubQuery] = useState("");
   const query = useDeferredValue(clubQuery);
   const [challenge, setChallenge] = useState<CareerChallenge>("all");
@@ -92,7 +94,6 @@ export function NewCareer() {
   const hydrating = opening.status === "loading";
   const locked = loading || hydrating;
   useCinematicPreload(loading || scene);
-  const [catalog, setCatalog] = useState(() => [...LEAGUES]);
   useEffect(() => {
     if (step !== 3) return;
     preloadCareerOpening();
@@ -101,7 +102,7 @@ export function NewCareer() {
     // The catalog hydrates the shared league list in place. Give React a new
     // snapshot so memoized discovery depends on the data it actually reads.
     const bump = () => {
-      if (active) setCatalog([...LEAGUES]);
+      if (active) setCatalog(newCareerLeagues());
     };
     void import("@/lib/db-catalog")
       .then(({ CATALOG_EVENT, loadDbCatalog }) => {
@@ -153,6 +154,8 @@ export function NewCareer() {
   }
   async function start() {
     if (!selected || selectionLocked) return;
+    // The step bar can come back here past a name that was changed on the way.
+    if (nameBlocked) return setStep(0);
     const { club, league } = selected;
     // The arrival scene greets the manager by name.
     setName(managerName);

@@ -39,6 +39,19 @@ function makeTies(ids: string[], round: number): CupTie[] {
   return ties;
 }
 
+/**
+ * Winner against the runner-up of the neighbouring group. The two crossings of a pair of
+ * groups sit in opposite halves, so clubs of one group can only meet again in the final.
+ */
+export function crossGroups(places: string[][]): string[] {
+  const rival = (index: number) => (places.length % 2 ? (index + 1) % places.length : index ^ 1);
+  const crossing = (index: number) => [places[index]![0]!, places[rival(index)]![1]!];
+  const indexes = places.map((_, index) => index);
+  return [...indexes.filter((i) => i % 2 === 0), ...indexes.filter((i) => i % 2 === 1)].flatMap(
+    crossing,
+  );
+}
+
 /** O sorteio só inscreve quem obteve uma vaga; os outros continentes continuam a ser simulados. */
 export function createCups(state: CareerState): CupState[] {
   const country = countryOfClub(state.clubId) ?? getLeague(state.leagueId).country;
@@ -439,13 +452,13 @@ function playGroupRound(cup: CupState, state: CareerState): CupResult {
   let ties = cup.ties;
   let out = cup.out;
   if (finished) {
-    const qualified = groups.flatMap((g) =>
+    const places = groups.map((g) =>
       groupTable(g)
         .slice(0, 2)
         .map((r) => r.clubId),
     );
-    out = !qualified.includes(state.clubId);
-    ties = makeTies(qualified, cup.stage);
+    out = !places.flat().includes(state.clubId);
+    ties = makeTies(crossGroups(places), cup.stage);
   }
 
   return {

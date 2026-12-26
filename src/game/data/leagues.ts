@@ -1168,6 +1168,12 @@ export const CLUBS: Record<string, Club> = {
   ...Object.fromEntries(LEAGUES.flatMap((l) => l.clubs).map((c) => [c.id, c])),
 };
 
+/** The clubs as the game ships them, kept while the open world changes them, to put them back. */
+export const officialClubs = new Map<
+  string,
+  Pick<Club, "name" | "short" | "primary" | "secondary" | "strength">
+>();
+
 export function getLeague(id: string): League {
   return LEAGUES.find((l) => l.id === id) ?? LEGACY_LEAGUES.find((l) => l.id === id) ?? LEAGUES[0]!;
 }

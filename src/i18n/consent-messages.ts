@@ -32,6 +32,7 @@ const pt = {
   removeYes: "Sim, apagar",
   cancel: "Cancelar",
   removed: "Dados deste aparelho apagados.",
+  removeFailed: "Não deu para apagar tudo. Feche as outras abas do jogo e tente de novo.",
 
   push: "Avisos neste aparelho",
   pushOn: "Ativar avisos",
@@ -79,6 +80,7 @@ const messages: FeatureMessages<keyof typeof pt> = {
     removeYes: "Yes, delete",
     cancel: "Cancel",
     removed: "Data on this device deleted.",
+    removeFailed: "Not everything could be deleted. Close the game's other tabs and try again.",
 
     push: "Notifications on this device",
     pushOn: "Turn on notifications",
@@ -125,6 +127,8 @@ const messages: FeatureMessages<keyof typeof pt> = {
     removeYes: "Sí, borrar",
     cancel: "Cancelar",
     removed: "Datos de este dispositivo borrados.",
+    removeFailed:
+      "No se pudo borrar todo. Cierra las otras pestañas del juego e inténtalo de nuevo.",
 
     push: "Avisos en este dispositivo",
     pushOn: "Activar avisos",

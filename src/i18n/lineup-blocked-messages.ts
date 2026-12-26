@@ -16,6 +16,7 @@ const pt = {
   injuredOne: "lesionado, volta em 1 semana",
   suspended: "suspenso neste jogo",
   fix: "Ir para o elenco",
+  set: "Montar a escalação",
 };
 
 const messages: FeatureMessages<keyof typeof pt> = {
@@ -34,6 +35,7 @@ const messages: FeatureMessages<keyof typeof pt> = {
     injuredOne: "injured, back in 1 week",
     suspended: "suspended for this match",
     fix: "Go to the squad",
+    set: "Set the line-up",
   },
   es: {
     title: "Hay que arreglar la alineación",
@@ -48,6 +50,7 @@ const messages: FeatureMessages<keyof typeof pt> = {
     injuredOne: "lesionado, vuelve en 1 semana",
     suspended: "suspendido en este partido",
     fix: "Ir al plantel",
+    set: "Armar la alineación",
   },
 };
 

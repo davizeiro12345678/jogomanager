@@ -1,4 +1,5 @@
 import { CLUBS, getLeague, LEAGUES } from "./data/leagues";
+import { boardObjective, objectiveForStrength } from "./career-objective";
 import { valueFor, wageFor } from "./economy";
 import { safeMoney } from "./financial-inputs";
 import { effectivePlayer } from "./player-development";
@@ -65,7 +66,7 @@ function rivalClubs(state: CareerState, rnd: () => number) {
 export function generateOffers(state: CareerState, rnd: () => number): TransferOffer[] {
   const offers: TransferOffer[] = [];
   const squad = Object.values(state.players)
-    .filter((p) => p.clubId === state.clubId)
+    .filter((p) => p.clubId === state.clubId && !p.loan)
     .map((p) => effectivePlayer(p, state))
     .sort((a, b) => b.ovr - a.ovr);
   const targets = squad.slice(0, 8);
@@ -121,7 +122,7 @@ export function generateJobOffers(state: CareerState, rnd: () => number): JobOff
       round: state.round,
       expiresRound: state.round + 4,
       budget: Math.round(club.strength * 1.1 * 10) / 10,
-      objective: Math.max(1, Math.min(15, Math.round((96 - club.strength) / 4))),
+      objective: objectiveForStrength(club.strength, league.clubs.length),
     },
   ];
 }
@@ -235,11 +236,18 @@ export function checkSacking(state: CareerState): CareerState {
   if (state.pressure < 100 || state.sacked) return state;
   const club = CLUBS[state.clubId];
   const rnd = makeRng(`sack-${state.clubId}-${state.season}-${state.round}`);
-  const offers = generateJobOffers({ ...state, approval: 80 }, rnd);
+  // An invitation the news already announced is still open.
+  const pending = (state.jobOffers ?? []).filter(
+    (job) =>
+      job.season === state.season && job.expiresRound >= state.round && job.clubId !== state.clubId,
+  );
+  const offers = generateJobOffers({ ...state, approval: 80 }, rnd).filter(
+    (job) => !pending.some((open) => open.clubId === job.clubId),
+  );
   return {
     ...state,
     sacked: true,
-    jobOffers: offers.length ? offers : freeAgentOffers(state, rnd),
+    jobOffers: [...pending, ...(offers.length ? offers : freeAgentOffers(state, rnd))],
     managerHistory: closeSpell(state, "Demitido"),
     news: [
       {
@@ -256,9 +264,12 @@ export function checkSacking(state: CareerState): CareerState {
   };
 }
 
-function freeAgentOffers(state: CareerState, rnd: () => number): JobOffer[] {
+/** The invitation a manager without a club can always accept, never from the club he left. */
+export function freeAgentOffers(state: CareerState, rnd: () => number): JobOffer[] {
   const league = LEAGUES[Math.floor(rnd() * LEAGUES.length)]!;
-  const weak = [...league.clubs].sort((a, b) => a.strength - b.strength)[0]!;
+  const weak = league.clubs
+    .filter((club) => club.id !== state.clubId)
+    .sort((a, b) => a.strength - b.strength)[0]!;
   return [
     {
       id: `job-free-${weak.id}-${state.season}`,
@@ -268,7 +279,7 @@ function freeAgentOffers(state: CareerState, rnd: () => number): JobOffer[] {
       round: state.round,
       expiresRound: state.round + 99,
       budget: Math.round(weak.strength * 0.8 * 10) / 10,
-      objective: 14,
+      objective: boardObjective(14, league.clubs.length),
     },
   ];
 }

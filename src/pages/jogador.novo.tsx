@@ -19,6 +19,7 @@ import {
   type AthleteAppearanceV1,
 } from "@/game/player-career/appearance";
 import { createAthlete, rngFrom } from "@/game/player-career/engine";
+import { nicknameFrom } from "@/game/player-career/nickname";
 import type {
   Appearance,
   AthletePersonality,
@@ -79,7 +80,7 @@ export function CreateAthletePage() {
       <CreateAthlete
         onCreate={(state) => {
           setCreated(true);
-          commit(state);
+          return commit(state);
         }}
       />
     );
@@ -106,7 +107,8 @@ export function CreateAthletePage() {
   );
 }
 
-function CreateAthlete({ onCreate }: { onCreate: (state: PlayerCareerState) => void }) {
+/** `onCreate` is false when this device could not store the athlete. */
+function CreateAthlete({ onCreate }: { onCreate: (state: PlayerCareerState) => boolean }) {
   const { slot } = Route.useSearch();
   const slotId = slot as 1 | 2 | 3;
   const navigate = useNavigate();
@@ -117,6 +119,7 @@ function CreateAthlete({ onCreate }: { onCreate: (state: PlayerCareerState) => v
   const [step, setStep] = useState(0);
   const [furthest, setFurthest] = useState(0);
   const [nameMissing, setNameMissing] = useState(false);
+  const [notStored, setNotStored] = useState(false);
 
   const [name, setName] = useState("");
   const [nickname, setNickname] = useState("");
@@ -170,7 +173,7 @@ function CreateAthlete({ onCreate }: { onCreate: (state: PlayerCareerState) => v
   const preview = useMemo(
     () => ({
       seed: `preview-${name || "novo"}-${Object.values(look).join("-")}`,
-      nickname: nickname || name.split(" ")[0] || "ATLETA",
+      nickname: nickname.trim() || nicknameFrom(name) || "ATLETA",
       clubId: club?.id ?? "fla",
       position,
       shirtNumber: shirt,
@@ -201,8 +204,7 @@ function CreateAthlete({ onCreate }: { onCreate: (state: PlayerCareerState) => v
     if (name.trim().length < 2) return go(LAST_STEP);
     // Pressed again while the panel loads: only the way there is tried again.
     if (sent.current) return void navigate({ to: "/jogador/painel", search: { slot } });
-    sent.current = true;
-    onCreate(
+    const stored = onCreate(
       createAthlete({
         slot: slotId,
         name,
@@ -221,6 +223,9 @@ function CreateAthlete({ onCreate }: { onCreate: (state: PlayerCareerState) => v
         shirtNumber: shirt,
       }),
     );
+    setNotStored(!stored);
+    if (!stored) return;
+    sent.current = true;
     markCareerCreatedThisSession("player", `slot-${slotId}`);
     void navigate({ to: "/jogador/painel", search: { slot } });
   }
@@ -408,6 +413,11 @@ function CreateAthlete({ onCreate }: { onCreate: (state: PlayerCareerState) => v
             ) : null}
           </div>
           <div className="creation-actions">
+            {notStored ? (
+              <p role="alert" className="creation-problem">
+                {text.notStored}
+              </p>
+            ) : null}
             <Button variant="ghost" disabled={step === 0} onClick={() => setStep(step - 1)}>
               <ArrowLeft aria-hidden="true" />
               {text.previous}
