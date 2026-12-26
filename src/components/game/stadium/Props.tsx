@@ -7,6 +7,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { censusRef } from "@/game/scene-census";
 import { FIELD_X, FIELD_Z, type SimView } from "@/game/sim";
+import { shade } from "@/game/player-model";
 import { sidelineFigureParts } from "@/game/sideline-figure";
 import { bowlLayout, bowlSidePoint, pressBox } from "@/game/stadium-bowl-layout";
 import { metalAlbedo, metalRoughness } from "./textures/metal";
@@ -67,6 +68,8 @@ function Boxes({
 
 const DARK = "#20262c";
 const BLACK = "#101418";
+/** `StaticBatch` only merges glass with an alpha test; this one never cuts a pixel. */
+const MERGED_GLASS = { alphaTest: 0.01, depthWrite: false };
 
 /* ------------------------------------------------------------- reservas */
 
@@ -74,10 +77,7 @@ const BLACK = "#101418";
 const DUGOUT_SEATS = [-4, -3, -2, -1, 0, 1, 2, 3, 4].map((seat) => seat * 1.15);
 const DUGOUT_FRAME: readonly Box[] = [
   [0, 0.25, 0, 11.4, 0.5, 2.4],
-  ...DUGOUT_SEATS.flatMap((x): Box[] => [
-    [x, 0.75, -0.4, 0.74, 0.14, 0.7],
-    [x, 1.15, -0.72, 0.74, 0.8, 0.12],
-  ]),
+  ...DUGOUT_SEATS.map((x): Box => [x, 0.75, -0.4, 0.74, 0.14, 0.7]),
   // Rack of spare balls.
   [6.65, 0.28, 0.2, 1.45, 0.055, 0.42],
   [6.65, 0.64, 0.2, 1.45, 0.055, 0.42],
@@ -89,6 +89,7 @@ const DUGOUT_COLOR: readonly Box[] = [
   [-6.65, 0.43, 0.35, 0.8, 0.86, 0.72],
   ...DUGOUT_SEATS.map((x): Box => [x, 1.67, -0.72, 0.5, 0.26, 0.14]),
 ];
+const DUGOUT_BACKS = DUGOUT_SEATS.map((x): Box => [x, 1.15, -0.72, 0.74, 0.8, 0.12]);
 
 function Dugout({ x, color }: { x: number; color: string }) {
   const metal = useMetal("#9aa2aa", 2);
@@ -96,8 +97,11 @@ function Dugout({ x, color }: { x: number; color: string }) {
     <group position={[x, 0, -(FIELD_Z + 3.5)]}>
       <Boxes list={DUGOUT_FRAME} color={DARK} cast />
       <Boxes list={DUGOUT_COLOR} color={color} cast />
+      {/* Darker: nothing shades them on the lighter tiers, where they glowed. */}
+      <Boxes list={DUGOUT_BACKS} color={shade(color, -0.45)} cast />
       <Boxes list={[[-6.65, 0.88, 0.35, 0.86, 0.1, 0.78]]} color="#e6e8e4" roughness={0.7} cast />
-      <Boxes list={[[0, 1.65, -1.2, 11.4, 2.3, 0.04]]} color={BLACK} />
+      {/* Light enough for the seats and the reserves to stand out against it. */}
+      <Boxes list={[[0, 1.65, -1.2, 11.4, 2.3, 0.04]]} color="#454d55" />
       {[0, 1, 2, 3, 4, 5].map((i) => (
         <mesh
           key={i}
@@ -121,6 +125,7 @@ function Dugout({ x, color }: { x: number; color: string }) {
               color="#5d7480"
               transparent
               opacity={0.16}
+              {...MERGED_GLASS}
               roughness={0.12}
               envMapIntensity={0.5}
               side={THREE.DoubleSide}
@@ -304,6 +309,7 @@ function PressBoxes({
         roughness: 0.1,
         transparent: true,
         opacity: 0.35,
+        ...MERGED_GLASS,
       }),
     [],
   );

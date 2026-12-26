@@ -2,9 +2,12 @@ import * as THREE from "three";
 import type { PitchUniforms } from "./pitch-material";
 import { turfOptics } from "./stadium-visual-calibration";
 import {
-  softenShadowFrustum,
+  TURF_COAT,
+  TURF_COMMON_GLSL,
+  TURF_MATTE_DEFINES,
+  TURF_MATTE_GLSL,
   TURF_SHADING_GLSL,
-  TURF_SHADOW_COVER_GLSL,
+  TURF_SKY_GLSL,
   TURF_SPECULAR_GLSL,
   SNOW_GLSL,
   TURF_TILE_SCALE,
@@ -41,13 +44,15 @@ export function createSwardMaterial(pitch: PitchUniforms, snow = false) {
     envMapIntensity: turfOptics(wet).environment,
     side: THREE.DoubleSide,
   });
-  material.customProgramCacheKey = () => `match-sward-v12:${snow}`;
+  // Lit like the ground they grow from, or they would end in a ring.
+  if (wet < TURF_COAT) material.defines = { ...material.defines, ...TURF_MATTE_DEFINES };
+  material.customProgramCacheKey = () => `match-sward-v13:${snow}`;
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, pitch, uniforms);
     shader.vertexShader = shader.vertexShader
       .replace(
         "#include <common>",
-        `#include <common>
+        `${TURF_COMMON_GLSL}
         // Everything below works in world space: the instance matrix is applied here once.
         #undef USE_INSTANCING
         attribute vec4 blade;
@@ -55,7 +60,7 @@ export function createSwardMaterial(pitch: PitchUniforms, snow = false) {
         uniform vec3 uPlayers[22]; uniform int uPlayerCount;
         uniform vec2 swardReach; uniform float swardPixel; uniform float swardRise;
         uniform vec3 pitchPaintColor; uniform sampler2D turfTile;
-        varying vec4 vLeaf; varying vec2 vGround;
+        varying vec4 vLeaf; varying vec2 vGround; varying vec3 vShade;
         ${TURF_SHADING_GLSL}`,
       )
       .replace(
@@ -83,12 +88,10 @@ export function createSwardMaterial(pitch: PitchUniforms, snow = false) {
     shader.fragmentShader = shader.fragmentShader
       .replace(
         "#include <common>",
-        `#include <common>\nvarying vec4 vLeaf; varying vec2 vGround;\n${TURF_SHADING_GLSL}`,
+        `${TURF_COMMON_GLSL}\nvarying vec4 vLeaf; varying vec2 vGround; varying vec3 vShade;\n${TURF_SHADING_GLSL}`,
       )
-      .replace(
-        "#include <shadowmap_pars_fragment>",
-        `#include <shadowmap_pars_fragment>\n${TURF_SHADOW_COVER_GLSL}`,
-      )
+      .replace("#include <lights_physical_pars_fragment>", TURF_MATTE_GLSL)
+      .replace("#include <lights_fragment_maps>", TURF_SKY_GLSL)
       .replace("#include <map_fragment>", "diffuseColor.rgb = vLeaf.rgb;")
       .replace(
         "#include <normal_fragment_begin>",
@@ -98,12 +101,8 @@ export function createSwardMaterial(pitch: PitchUniforms, snow = false) {
       )
       .replace("#include <lights_physical_fragment>", TURF_SPECULAR_GLSL)
       .replace(
-        "#include <lights_fragment_begin>",
-        softenShadowFrustum(THREE.ShaderChunk.lights_fragment_begin),
-      )
-      .replace(
         "#include <opaque_fragment>",
-        `outgoingLight *= turfLightField(vGround);
+        `outgoingLight *= vShade;
         outgoingLight += turfLamps(vGround, vec3(0.0, 1.0, 0.0), 0.0) * vLeaf.a;
         #include <opaque_fragment>`,
       );
@@ -133,14 +132,18 @@ const SWARD_VERTEX = /* glsl */ `
   vec3 objectNormal = vec3(0.0, 1.0, 0.0);
   vLeaf = vec4(0.0);
   vGround = root;
+  vShade = vec3(1.0);
   if (life > 0.0) {
+    // One root, one light: no need to work it out again for every pixel.
+    vShade = turfLightField(root);
     float chance = fract(blade.z * 7.31);
     vec3 ground = turfColour(root, vec2(pixel), 0.0);
-    ground = mix(ground, vec3(0.128, 0.104, 0.052), turfTraffic * 0.24) * (1.0 - pitchWet * 0.11) * (1.0 - turfPool * 0.45);
+    ground = mix(ground, vec3(0.128, 0.104, 0.052), turfTraffic * (0.10 + 0.14 * pitchPlayed)) * (1.0 - pitchWet * 0.11) * (1.0 - turfPool * 0.45);
     // The ground around the root, blurred to the width of a tuft: without it,
-    // every leaf standing on a pale clump read as a speck of dirt.
-    ground *= 0.36 + 0.80 * textureLod(turfTile, root * ${TURF_TILE_SCALE.toFixed(5)}, 2.0).r
-      + 0.48 * textureLod(turfTile, turfClump(root), 1.0).r;
+    // every leaf standing on a pale clump read as a speck of dirt. One on
+    // average, with the very clumps of the pitch, or leaves would end in a ring.
+    ground *= 0.28 + 0.80 * textureLod(turfTile, root * ${TURF_TILE_SCALE.toFixed(5)}, 2.0).r
+      + 0.64 * textureLod(turfTile, turfClump(root), 1.0).r;
     @SNOW@
     float h2 = t * t;
     float tall = life * (1.0 + 0.24 * turfNoise(root * 1.7)) * (1.0 - 0.42 * turfTraffic) * (1.0 - 0.6 * turfPool)@BURY@;
@@ -163,7 +166,8 @@ const SWARD_VERTEX = /* glsl */ `
     bend += normalize(fromBall + vec2(0.0001)) * nearBall * 0.034 * t;
     float trample = 0.0;
     for (int i = 0; i < 22; i++) {
-      if (i >= uPlayerCount) break;
+      // Past 12 mm a pixel, the 25 mm that a boot presses down is not seen.
+      if (i >= uPlayerCount || pixel > 0.012) break;
       vec2 offset = root - uPlayers[i].xz;
       if (dot(offset, offset) > 0.314) continue;
       float contact = 1.0 - smoothstep(0.12, 0.56, length(offset));

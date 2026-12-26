@@ -17,12 +17,17 @@ float shadeEdge(vec2 past, float turn) {
   return smoothstep(-0.6, 0.6, length(max(past, 0.0)) + min(max(past.x, past.y), 0.0) - turn);
 }`;
 
+/** Light the stands leave on what they shade: the blue of the sky, no sun.
+ * The grass and the sheet of the athletes' shadows both use it, so that the two
+ * shades meet without a seam. */
+export const STAND_TINT = "vec3(0.54, 0.62, 0.74)";
+
 /** One where the sun reaches a point of the world, less inside the shade that the
  * grass draws there, with the tint it draws it in. A tall body leaves the shade
  * head first. */
 export const STAND_SHADE_GLSL = /* glsl */ `${SHADE_EDGE_GLSL}
 uniform vec4 standEdge; uniform vec4 standSun;
-const vec3 standTint = vec3(0.46, 0.56, 0.67);
+const vec3 standTint = ${STAND_TINT};
 float standLight(vec3 p) {
   vec2 past = (p.xz - p.y * standSun.xy) * standEdge.zw - standEdge.xy;
   return 1.0 - shadeEdge(past, standSun.w) * standSun.z;
@@ -30,7 +35,9 @@ float standLight(vec3 p) {
 
 /** The stands are not in the shadow map, so the key light, always the first one,
  * dims by the same edge. What is left of it stands for the bright sky: a player
- * in the shade ends as dark and as blue as the turf around him. With `body`, the
+ * in the shade ends as dark and as blue as the turf around him. Of 4.6 units of
+ * daylight on the ground 2.93 are the key's, which leaves it (STAND_TINT * 4.6 -
+ * 1.67) / 2.93 there, plus 0.05 to set him off from the grass. With `body`, the
  * other limbs of an `AthleteSkeleton` shade the surface as well. */
 export function dimUnderStands(
   shader: Pick<THREE.WebGLProgramParametersWithUniforms, "uniforms" | "fragmentShader">,
@@ -50,7 +57,7 @@ export function dimUnderStands(
       /getDirectionalLightInfo\(.*;/,
       `$&
     directLight.color *= UNROLLED_LOOP_INDEX == 0
-      ? body.y * mix(vec3(0.2, 0.36, 0.52), vec3(1.0), standLight(shadeAt)) : vec3(body.x);`,
+      ? body.y * mix(vec3(0.33, 0.45, 0.64), vec3(1.0), standLight(shadeAt)) : vec3(body.x);`,
     )}`,
     )
     .replace(

@@ -23,12 +23,12 @@ export interface BowlBlock {
 
 /** Everyday clothes in a crowd are dark and dull; white and tan are the few. */
 const EVERYDAY = [
-  "#23272e",
-  "#333c49",
+  "#2b3038",
+  "#3e4959",
   "#4a4f55",
   "#5b6670",
-  "#2c3a4f",
-  "#54483d",
+  "#364761",
+  "#665849",
   "#84898c",
   "#b9b7b0",
 ];
@@ -45,6 +45,13 @@ function cloth(color: THREE.Color, dull: number, light: number) {
     .multiplyScalar(light);
 }
 
+/** Colour of a club as cotton: white cloth never sends back all the light. */
+function dyed(color: string) {
+  const club = new THREE.Color(color);
+  const light = club.r * 0.2126 + club.g * 0.7152 + club.b * 0.0722;
+  return club.multiplyScalar(Math.min(1, 0.62 / Math.max(light, 1e-3)));
+}
+
 /** The visitors' corner: left end of the ground, far from the main camera. */
 export function awayCorner(stand: number, along: number) {
   return stand === 3 ? along < 0.24 : stand === 0 && along < 0.085;
@@ -55,15 +62,13 @@ export function awayCorner(stand: number, along: number) {
  * the club colour spreads in patches; a draw per person looked like confetti.
  */
 export function crowdWardrobe(homeColor: string, awayColor: string) {
-  const home = new THREE.Color(homeColor);
-  const away = new THREE.Color(awayColor);
   const shirts = (club: THREE.Color) => [
-    cloth(club, 0.16, 0.86),
-    cloth(club, 0.2, 0.66),
-    cloth(club, 0.3, 0.5),
-    cloth(club, 0.45, 0.3),
+    cloth(club, 0.12, 0.96),
+    cloth(club, 0.16, 0.85),
+    cloth(club, 0.22, 0.72),
+    cloth(club, 0.32, 0.52),
   ];
-  const clubs = [shirts(home), shirts(away)];
+  const clubs = [shirts(dyed(homeColor)), shirts(dyed(awayColor))];
   // The two freshest shades are this season's shirt, with the print of the kit.
   const printed = new Set(clubs.flatMap((club) => club.slice(0, 2)));
   const everyday = EVERYDAY.map((color) => new THREE.Color(color));
@@ -101,7 +106,7 @@ export function bowlAttendance(
   const home = new THREE.Color(homeColor);
   const { shirtOf, printed } = crowdWardrobe(homeColor, awayColor);
   const skins = SKIN.map((color) => new THREE.Color(color));
-  const card = cloth(home, 0.08, 0.92);
+  const card = cloth(dyed(homeColor), 0.08, 0.92);
   const inked = new THREE.Color(letters?.ink ?? "#ffffff").multiplyScalar(0.86);
   // Sun-worn plastic: darker and greyer than the shirts that fill it.
   const shell = home.clone().multiplyScalar(0.62).lerp(new THREE.Color("#59626b"), 0.34);
@@ -156,7 +161,7 @@ export function bowlAttendance(
     // Card mosaic: the club's letters, held up by the lower tier behind the goal.
     if (stand === 1 && row < (letters?.rows ?? 9) && Math.abs(along - 0.5) < CARD_REACH)
       if (variation.shirt > 0.05) shirt = letters?.at(z, row) ? inked : card;
-    const light = 0.76 + variation.shade * 0.34;
+    const light = 0.84 + variation.shade * 0.28;
     block.shirts.set([shirt.r * light, shirt.g * light, shirt.b * light], slot * 3);
     const taken = bowlSeatTaken(seat, row, stand, share);
     const skin = skins[variation.skin % skins.length]!;

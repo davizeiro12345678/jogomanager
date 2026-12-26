@@ -1,26 +1,43 @@
 import type * as THREE from "three";
 
-/** Only empty holes are cut. A higher test erased the thin cords of a far net. */
-export const NET_ALPHA_TEST = 0.02;
+/** Only empty holes are cut. At 0.02 it also took the haze of the holes between
+ * 40 and 50 mm a pixel, and the net stepped in brightness inside the TV zoom. */
+export const NET_ALPHA_TEST = 0.002;
+
+/** Width of a cord as a share of its cell of 12 cm: 4.9 mm. Thinner, the net gets
+ * lost against the grass; thicker, it veils the boards behind the goal. */
+const CORD = 0.04;
+/** Least light on a cord: white nylon with the sun behind it still glows. */
+const BACKLIGHT = 0.35;
 
 const NET_CORDS = /* glsl */ `
 #ifdef USE_ALPHAMAP
-  // Crisp cords up close; far away, their share of the pixel: a haze, as on
-  // television, that neither sparkles nor disappears.
-  float cord = texture2D(alphaMap, vAlphaMapUv).g;
-  vec2 netStep = fwidth(vAlphaMapUv);
-  diffuseColor.a *= mix(smoothstep(0.2, 0.5, cord), cord * 0.46,
-    smoothstep(0.004, 0.024, max(netStep.x, netStep.y)));
+  // Crisp cords up close; far away, their exact share of the pixel. The panels
+  // carry two UV units per metre, so four cells per unit are 12 cm wide.
+  vec2 mesh = vAlphaMapUv * 4.0;
+  vec2 foot = max(fwidth(vAlphaMapUv) * 4.0, vec2(0.001));
+  vec2 hi = mesh + 0.5 * foot, lo = mesh - 0.5 * foot;
+  vec2 cord = ((floor(hi) - floor(lo)) * ${CORD}
+    + min(fract(hi), ${CORD}) - min(fract(lo), ${CORD})) / foot;
+  // Near one cord per two pixels the grid would crawl: settle on its mean, each
+  // way on its own, so a panel seen at a slant keeps the cords it can show.
+  cord = mix(cord, vec2(${CORD}), smoothstep(0.3, 0.6, foot));
+  diffuseColor.a *= 1.0 - (1.0 - cord.x) * (1.0 - cord.y);
 #endif`;
 
 const NET_ROUND = /* glsl */ `
 #if NUM_DIR_LIGHTS > 0
-  // A cord is round: some of it faces the lamp whichever way the panel hangs.
-  normal = normalize(normal * 0.5 + directionalLights[0].direction * 0.6);
+  // Average light on the visible side of a round cord, whichever way the panel
+  // hangs. It takes the cord as square to the lamp: the most it can receive.
+  vec3 lamp = directionalLights[0].direction;
+  vec3 eye = normalize(vViewPosition);
+  float face = dot(eye, lamp);
+  float lit = max(${BACKLIGHT}, 0.25 + face * (0.39 + 0.145 * face));
+  normal = lamp * lit + normalize(eye - lamp * face + 0.0001) * sqrt(1.0 - lit * lit);
 #endif`;
 
 export function lightNetCords(material: THREE.Material) {
-  material.customProgramCacheKey = () => "goal-net-cords-v2";
+  material.customProgramCacheKey = () => "goal-net-cords-v3";
   material.onBeforeCompile = (shader) => {
     shader.fragmentShader = shader.fragmentShader
       .replace("#include <alphamap_fragment>", NET_CORDS)

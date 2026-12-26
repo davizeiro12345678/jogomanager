@@ -96,8 +96,8 @@ const Seated = memo(function Seated({
   const lean = LEANS[index % 3]!;
   const skin = SKINS[(index * 2 + 1 + (index >> 1)) % 4]!;
   const ready = index % 3 === 1;
-  // Escuro como um agasalho: na cor pura do clube ele sumia no assento.
-  const sleeve = ready ? club : shade(club, -0.52);
+  // Escuro como um agasalho: na cor pura do clube ele sumia no encosto do banco.
+  const sleeve = shade(club, ready ? -0.28 : -0.52);
   useFrame(({ clock }) => {
     const t = clock.elapsedTime;
     const up = bounce.current > 0.5;

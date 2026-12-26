@@ -59,7 +59,7 @@ describe("ultra sward", () => {
   });
 });
 
-it("grows leaves from the tone, the water and the dry specular of their own ground", () => {
+it("grows leaves from the tone, the wear, the water and the dry specular of their own ground", () => {
   const pitch = createPitchSurfaceMaterial({
     albedo: null,
     roughness: null,
@@ -92,6 +92,34 @@ it("grows leaves from the tone, the water and the dry specular of their own grou
   expect(leaf.vertexShader).toContain("textureLod(turfTile");
   for (const { fragmentShader } of programs)
     expect(fragmentShader).toContain("material.specularF90 = mix(0.25, 0.42, pitchWet)");
+  // Neither may ask for the shadow map: the undef has to come before any chunk
+  // that looks for it, in both stages, or their varyings would not match.
+  for (const { vertexShader, fragmentShader } of programs)
+    for (const source of [vertexShader, fragmentShader]) {
+      const at = source.indexOf("#include <common>\n#undef USE_SHADOWMAP\n");
+      expect(at).toBeGreaterThan(-1);
+      expect(source.slice(0, at)).not.toMatch(/shadow/i);
+      expect(source).not.toContain("turfShadowCover");
+    }
+  expect(THREE.ShaderChunk.common).not.toContain("USE_SHADOWMAP");
+  // A leaf carries the very clumps of the ground and is as bright on average:
+  // any other share would draw a ring where the leaves end.
+  const clump = Number(
+    ground.fragmentShader.match(/leafTone \* 0\.62 \+ clumpTone \* ([\d.]+)\)/)![1],
+  );
+  const [least, tile, patch] = leaf.vertexShader
+    .match(
+      /ground \*= ([\d.]+) \+ ([\d.]+) \* textureLod[^;]*?\+ ([\d.]+) \* textureLod\(turfTile, turfClump/,
+    )!
+    .slice(1)
+    .map(Number) as [number, number, number];
+  expect(patch).toBeCloseTo(2 * clump, 9);
+  expect(least + (tile + patch) / 2).toBeCloseTo(1, 9);
+  // Soil shows between them as the match opens it, on both.
+  const soil = leaf.vertexShader.match(
+    /0\.052\), turfTraffic \* \(([\d.]+) \+ ([\d.]+) \* pitchPlayed\)/,
+  )!;
+  expect(Number(soil[1])).toBeLessThan(Number(soil[2]));
   pitch.dispose();
   material.dispose();
 });
@@ -233,4 +261,53 @@ describe("painted lines", () => {
     expect(lineEdge(0.059, 20)).toBeLessThan(0);
     expect(lineEdge(0.061, 20)).toBeGreaterThan(0);
   });
+});
+
+it("lights a leaf like the ground under it, once for the whole leaf", () => {
+  const compiled = (wet: number) => {
+    const pitch = createPitchSurfaceMaterial({
+      albedo: null,
+      roughness: null,
+      normal: null,
+      normalScale: new THREE.Vector2(),
+      wearOpacity: 0,
+      tint: new THREE.Color("white"),
+      wet,
+      high: true,
+      broadcastSurface: {
+        fieldHalf: [57.5, 39],
+        shade: { edgeX: 45, edgeZ: 25, turn: 0, sideX: 1, sideZ: 1, strength: 0.36 },
+      },
+    });
+    const { material } = createSwardMaterial(pitchSurfaceUniforms(pitch));
+    const { vertexShader, fragmentShader } = THREE.ShaderLib.standard;
+    const shader = { uniforms: {}, vertexShader, fragmentShader };
+    material.onBeforeCompile(
+      shader as unknown as Parameters<typeof material.onBeforeCompile>[0],
+      {} as THREE.WebGLRenderer,
+    );
+    const main = (source: string) => source.slice(source.indexOf("void main()"));
+    return {
+      pitch,
+      material,
+      vertex: main(shader.vertexShader),
+      fragment: main(shader.fragmentShader),
+    };
+  };
+  const dry = compiled(0);
+  // Every vertex of a leaf stands on one root, so one answer serves its pixels.
+  expect(dry.vertex).toContain("vShade = turfLightField(root);");
+  expect(dry.fragment).not.toContain("turfLightField(");
+  expect(dry.fragment).toContain("outgoingLight *= vShade;");
+  expect(dry.fragment).toContain("irradiance += iblIrradiance;");
+  const matte = (material: THREE.Material) =>
+    Object.fromEntries(
+      Object.entries(material.defines ?? {}).filter(([name]) => name.startsWith("TURF_")),
+    );
+  expect(matte(dry.material)).toEqual(matte(dry.pitch));
+  expect(matte(dry.material)).toHaveProperty("TURF_MATTE");
+  // Rain keeps its mirror on the leaves as it does on the ground.
+  const rain = compiled(0.8);
+  expect(matte(rain.material)).toEqual({});
+  expect(rain.pitch).toBeInstanceOf(THREE.MeshPhysicalMaterial);
 });

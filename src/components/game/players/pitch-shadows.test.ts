@@ -142,7 +142,28 @@ describe("pitch silhouettes", () => {
     const shadows = new PitchShadows(light, 0.5);
     const joint = new THREE.Matrix4();
     for (let i = 0; i < 400; i++) shadows.capsule(joint, 0, 0.1, joint, 1, 0.1);
-    expect(shadows.used).toBe(326);
+    expect(shadows.used).toBe(332);
+    shadows.dispose();
+  });
+
+  it("has room for both teams, the officials, the ball and the two goals", () => {
+    const shadows = new PitchShadows(light, 0.5);
+    const scene = new THREE.Scene();
+    for (let i = 0; i < 25; i++) castRigOnPitch(scene, skeleton(new THREE.Vector3(i, 0, 0)), p);
+    const at = (x: number) => new THREE.Matrix4().makeTranslation(x, 0, 0);
+    castOnPitch(scene, (out) => out.capsule(at(30), 0, 0.12, at(30), 0, 0.12));
+    for (const side of [-1, 1])
+      castOnPitch(scene, (out) => {
+        const goal = at(side * 52.5);
+        for (const z of [-3.66, 3.66]) out.capsule(goal, 0, 0.06, goal, 2.44, 0.06, 0, 0, z, z);
+        out.capsule(goal, 2.44, 0.06, goal, 2.44, 0.06, 0, 0, -3.66, 3.66);
+      });
+    draw(shadows, scene);
+    const mask = maskOf(shadows);
+    expect(mask.count).toBe(332);
+    // The bar of the second goal came last and was not dropped.
+    const [x, y, z, , , , end] = mask.instanceMatrix.array.slice(331 * 16);
+    [x, y, z, end].forEach((value, i) => expect(value).toBeCloseTo([52.5, 2.44, -3.66, 3.66][i]!));
     shadows.dispose();
   });
 });

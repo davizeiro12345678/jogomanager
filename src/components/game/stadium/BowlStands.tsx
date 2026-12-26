@@ -148,8 +148,9 @@ export function BowlStands({
       read && {
         ink: bannerInk(homeColor, home.secondary),
         rows,
-        // The lowest rows stop at the television platform behind the goal.
-        at: (along, row) => read(0.5 + along / 37, (row - 1.5) / (rows - 1)),
+        // The lowest rows stop at the television platform behind the goal, and
+        // the balcony hides the last one: it used to swallow the bar of an F.
+        at: (along, row) => read(0.5 + along / 37, (row - 1.5) / (rows - 2)),
       },
     );
   }, [layout, homeColor, awayColor, share, home.short, home.secondary]);

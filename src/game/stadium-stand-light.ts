@@ -19,6 +19,10 @@ export function createStandLight() {
     /** Set-back and height of the balcony edge above the lower tier. */
     standBalcony: { value: new THREE.Vector2(1e3, 1e3) },
     standWet: { value: 0 },
+    /** Light on white cloth: from the lamp or sun, the open air and the pitch. */
+    standKey: { value: new THREE.Color(0, 0, 0) },
+    standAir: { value: new THREE.Color(0, 0, 0) },
+    standPitch: { value: new THREE.Color(0, 0, 0) },
   };
 }
 export type StandLight = ReturnType<typeof createStandLight>;
@@ -37,7 +41,8 @@ export function aimStandLight(
 ) {
   const { rows, lowerRows } = bowlLayout(rings);
   const balcony = tiered ? rows[lowerRows] : undefined;
-  const [x, y, z] = matchLighting(time, weather, false).keyPosition;
+  const lighting = matchLighting(time, weather, false);
+  const [x, y, z] = lighting.keyPosition;
   const length = Math.hypot(x, y, z);
   light.standSun.value.set(x / length, y / length, z / length, time === "noite" ? 1 : 0);
   const cloud = weather === "chuva" || weather === "neve";
@@ -51,6 +56,22 @@ export function aimStandLight(
   else light.standBalcony.value.set(1e3, 1e3);
   // Rain is held off by the roof the low tier draws, even if its shade is not.
   light.standWet.value = covered && low ? 0 : wet;
+  const key = light.standKey.value.set(lighting.keyColor);
+  // What `StadiumEnvironment` and the hemisphere give a surface that faces up.
+  const reflected = new THREE.Color(lighting.sky).multiplyScalar(0.34);
+  light.standAir.value
+    .copy(key)
+    .multiplyScalar(lighting.environmentKey * 0.7)
+    .add(reflected)
+    .add(reflected.set(lighting.hemiColor).multiplyScalar(lighting.hemiIntensity / Math.PI))
+    .addScalar(lighting.ambientIntensity / Math.PI);
+  key.multiplyScalar(lighting.keyIntensity / Math.PI);
+  // Light the pitch throws back: no lamp of the scene stands in for it, and it
+  // is all that the rows deep under a roof and the unlit end ever get.
+  const pitch = light.standPitch.value.copy(key);
+  if (weather === "neve") pitch.multiplyScalar(time === "noite" ? 0.23 : 0.41);
+  else pitch.multiply(reflected.setRGB(0.125, 0.16, 0.088));
+  if (low) pitch.multiplyScalar(0.5);
 }
 
 const mast = FLOODLIGHTS[3]!;
@@ -65,6 +86,7 @@ export const STAND_LIGHT_GLSL = `
 uniform vec4 standSun, standRoof;
 uniform vec2 standBalcony;
 uniform float standWet;
+uniform vec3 standKey, standAir, standPitch;
 float standRain;
 float standSky(float back, float up) { return atan(max(up, 0.03), back) * 0.3183; }
 vec2 standLight(vec3 p) {
@@ -83,11 +105,11 @@ vec2 standLight(vec3 p) {
     for (int i = 0; i < 4; i++) {
       vec3 side = vec3(i < 2 ? -1.0 : 1.0, 1.0, i == 1 || i == 3 ? 1.0 : -1.0);
       vec3 ray = p * side - vec3(${glsl(mast.x, mast.aperture[1], mast.z)});
-      float near = inversesqrt(dot(ray, ray));
-      lamps += smoothstep(0.76, 1.0, dot(ray, vec3(${glsl(...beam.toArray())})) * near) * 2000.0 * near * near;
+      float reach = dot(ray, ray);
+      // Many lamps, haze and grass share the spill: near a mast it never blazes.
+      lamps += smoothstep(0.7, 1.0, dot(ray, vec3(${glsl(...beam.toArray())})) * inversesqrt(reach)) * 3600.0 / (reach + 5200.0);
     }
-    // The bright pitch lights the rows from below, deep under the roof as well.
-    return vec2(lamps * smoothstep(0.02, 0.3, sky), 0.4 + 1.0 * sky);
+    return vec2(lamps * smoothstep(0.02, 0.3, sky), 0.55 + 0.9 * sky);
   }
   // The ray to the sun has to leave above the roof edge it meets first, and
   // rows facing the sun need it to come in below their own edge.
@@ -138,7 +160,7 @@ export function standSurface(
   concrete = false,
 ) {
   if (concrete) material.defines = { STAND_CONCRETE: "" };
-  material.customProgramCacheKey = () => "stand-surface-v5";
+  material.customProgramCacheKey = () => "stand-surface-v6";
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, light);
     shader.vertexShader = shader.vertexShader
@@ -165,6 +187,8 @@ diffuseColor.rgb *= 1.0 - 0.45 * standRain;
       .replace(
         "#include <lights_fragment_end>",
         `${STAND_LIGHT_APPLY}
+reflectedLight.indirectDiffuse += standPitch * diffuseColor.rgb *
+  (0.55 - 0.4 * transformNormalByInverseViewMatrix(normal, viewMatrix).y);
 // Water mirrors the sky at a grazing look.
 reflectedLight.indirectDiffuse += irradiance * vStandLight.y * standRain *
   0.12 * pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 3.0);`,

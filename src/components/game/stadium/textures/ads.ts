@@ -27,6 +27,7 @@ function paintLogos(
   domains: string[],
   panel: number,
   h: number,
+  dim: boolean,
 ) {
   const token =
     import.meta.env["VITE_LOGO_DEV_API_KEY"] ||
@@ -48,13 +49,19 @@ function paintLogos(
       const w2 = img.width * ratio;
       const h2 = img.height * ratio;
       ctx.drawImage(img, x + (panel - w2) / 2, (h - h2) / 2, w2, h2);
+      // Alone on every board, a white logo would outshine the ball. The ground and
+      // the picture dim together: many logos bring a white ground of their own.
+      if (dim) {
+        ctx.fillStyle = "#00000050";
+        ctx.fillRect(x + 3, 3, panel - 6, h - 6);
+      }
       tex.needsUpdate = true;
     };
     img.src = `https://img.logo.dev/${encodeURIComponent(clean)}?token=${token}&size=256&format=png`;
   });
 }
 
-function build(primary: string, secondary: string, sponsors: string[]) {
+function build(primary: string, secondary: string, sponsors: string[], dim: boolean) {
   if (typeof document === "undefined") return null;
   const w = 2048;
   const h = 128;
@@ -113,7 +120,7 @@ function build(primary: string, secondary: string, sponsors: string[]) {
   ctx.fillRect(0, h - 3, w * 2, 3);
 
   const tex = new THREE.CanvasTexture(c);
-  if (sponsors.length) paintLogos(ctx, tex, sponsors, panel, h);
+  if (sponsors.length) paintLogos(ctx, tex, sponsors, panel, h, dim);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.ClampToEdgeWrapping;
@@ -124,7 +131,13 @@ function build(primary: string, secondary: string, sponsors: string[]) {
 const cache = new OwnedTextureCache<string>(1);
 export const retainAdTexture = (texture: THREE.Texture | null) => cache.retain(texture);
 
-export function adTexture(primary: string, secondary: string, sponsors: string[] = []) {
-  const key = `${primary}|${secondary}|${sponsors.join(",")}`;
-  return cache.get(key, () => build(primary, secondary, sponsors));
+/** `dim`: the boards show one advert at a time, all along the pitch. */
+export function adTexture(
+  primary: string,
+  secondary: string,
+  sponsors: string[] = [],
+  dim = false,
+) {
+  const key = `${primary}|${secondary}|${sponsors.join(",")}|${dim}`;
+  return cache.get(key, () => build(primary, secondary, sponsors, dim));
 }

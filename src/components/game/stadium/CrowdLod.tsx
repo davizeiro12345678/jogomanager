@@ -385,7 +385,7 @@ export function CrowdLod({
     const materials = [0, 1, 2].map((tier) => {
       const material = crowdLodMaterial(tier, card);
       if (webgl2) {
-        material.customProgramCacheKey = () => `crowd-lod-v13:${tier}`;
+        material.customProgramCacheKey = () => `crowd-lod-v14:${tier}`;
         material.onBeforeCompile = (shader) => {
           Object.assign(shader.uniforms, standLight, uniforms);
           shader.vertexShader = shader.vertexShader
@@ -450,7 +450,10 @@ export function CrowdLod({
                 diffuseColor.rgb = crowdTexel.r * vColor.rgb + crowdTexel.g * crowdFace + crowdTexel.b * crowdDark;
                 // Mipmapped edges carry premultiplied light; undo it before lighting.
                 diffuseColor.rgb /= max(crowdTexel.a, 0.35);
-                diffuseColor.a *= crowdTexel.a;`,
+                // Averaged levels thin the arms out below the cut: give it back.
+                vec2 crowdSize = vec2(textureSize(map, 0));
+                float crowdStep = max(length(dFdx(vMapUv) * crowdSize), length(dFdy(vMapUv) * crowdSize));
+                diffuseColor.a *= crowdTexel.a * clamp(1.0 + 0.22 * log2(max(crowdStep, 1.0)), 1.0, 1.6);`,
               )
               .replace("#include <color_fragment>", "")
               .replace(
@@ -493,12 +496,19 @@ export function CrowdLod({
           shader.vertexShader = shader.vertexShader.replace(
             "#include <color_vertex>",
             `#include <color_vertex>
-           float crowdUp = smoothstep(-0.75, 0.32, position.y);
+           float crowdUp = smoothstep(-0.8, 0.0, position.y);
            vStandLight = standLight(instanceMatrix[3].xyz) * mix(0.3, 1.0, crowdUp);`,
           );
           shader.fragmentShader = shader.fragmentShader
-            .replace("#include <common>", "#include <common>\nvarying vec2 vStandLight;")
-            .replace("#include <lights_fragment_end>", STAND_LIGHT_APPLY);
+            .replace(
+              "#include <common>",
+              "#include <common>\nvarying vec2 vStandLight; uniform vec3 standPitch;",
+            )
+            .replace(
+              "#include <lights_fragment_end>",
+              `${STAND_LIGHT_APPLY}
+              reflectedLight.indirectDiffuse += standPitch * 0.8 * diffuseColor.rgb;`,
+            );
         };
       }
       return material;

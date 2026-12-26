@@ -1,15 +1,15 @@
 import { useEffect, useMemo, type MutableRefObject } from "react";
-import { useFrame } from "@react-three/fiber";
+import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { FIELD_X, FIELD_Z } from "@/game/sim-rules";
-import { LED_MESH_GLSL, ledSlide } from "@/game/stadium-led";
+import { LED_ADVERTS, LED_MESH_GLSL, ledSlide } from "@/game/stadium-led";
 import { useVisual } from "@/game/visual-settings";
 import { crowdSceneState } from "./crowd-reaction-context";
 import { useReducedMotionRef } from "./crowd-reduced-motion";
 import { adTexture, retainAdTexture } from "./textures/ads";
 
-const LED_PROGRAM_KEY = () => "broadcast-led-goool-v8";
+const LED_PROGRAM_KEY = () => "broadcast-led-goool-v9";
 const SIDE = (FIELD_X + 8) * 2;
 const END = (FIELD_Z + 4.9) * 2;
 
@@ -46,13 +46,15 @@ export function AdBoards({
   night?: boolean;
   goalPulse?: MutableRefObject<number> | undefined;
 }) {
+  // WebGPU ignores the LED shader: its ribbon still shows all the adverts at once.
+  const webgl2 = useThree(({ gl }) => (gl as { isWebGLRenderer?: boolean }).isWebGLRenderer);
   const visual = useVisual();
   const key = visual.sponsors.join(",");
   const ring = useMemo(boardRing, []);
   useEffect(() => () => ring.dispose(), [ring]);
   const source = useMemo(
-    () => adTexture(homeColor, awayColor, key ? key.split(",") : []),
-    [homeColor, awayColor, key],
+    () => adTexture(homeColor, awayColor, key ? key.split(",") : [], webgl2),
+    [homeColor, awayColor, key, webgl2],
   );
   useEffect(() => retainAdTexture(source), [source]);
   const ribbon = useMemo(() => {
@@ -116,7 +118,10 @@ export function AdBoards({
       );
       shader.fragmentShader = shader.fragmentShader.replace(
         "#include <emissivemap_fragment>",
-        `#include <emissivemap_fragment>
+        `// Every panel shows the same advert. The ribbon itself has no jump, so its
+      // gradients keep the joints between panels sharp.
+      vec2 ad = vec2(vEmissiveMapUv.x - floor(vLedUv.x * ${LED_ADVERTS}.0) / ${LED_ADVERTS}.0, vEmissiveMapUv.y);
+      totalEmissiveRadiance *= textureGrad(emissiveMap, ad, dFdx(vEmissiveMapUv), dFdy(vEmissiveMapUv)).rgb;
       float goalAmount = smoothstep(0.1, 0.13, ledGoalPulse) * step(0.001, vLedUv.y);
       float goalWave = 0.5 + 0.5 * sin(vLedUv.x * 20.0 - ledTime * 5.0);
       float goalText = ledGoalText(vLedUv);
@@ -160,7 +165,7 @@ export function AdBoards({
         color="#090a0c"
         emissive="#ffffff"
         emissiveMap={ribbon}
-        emissiveIntensity={night ? 1 : 1.5}
+        emissiveIntensity={night ? (webgl2 ? 0.8 : 1) : 1.5}
         roughness={0.42}
         onBeforeCompile={compileLed}
         customProgramCacheKey={LED_PROGRAM_KEY}

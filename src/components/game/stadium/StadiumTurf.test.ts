@@ -4,11 +4,16 @@ import {
   CircleGeometry,
   Group,
   InstancedMesh,
+  MathUtils,
   Mesh,
   MeshBasicMaterial,
   MeshStandardMaterial,
   PlaneGeometry,
+  ShaderLib,
   Texture,
+  Vector3,
+  type WebGLProgramParametersWithUniforms,
+  type WebGLRenderer,
 } from "three";
 import { expect, it, vi } from "vitest";
 import type { SimView } from "@/game/sim-contracts";
@@ -167,6 +172,100 @@ it("draws the field of the low preset again after a lost context and frees every
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
   }
+});
+
+/** The ground around the pitch, as `Pitch` builds it. */
+async function surround(webgl2: boolean, night: boolean) {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  extend({ Group, InstancedMesh, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry });
+  const root = createRoot(new EventTarget());
+  let ground: Mesh<PlaneGeometry, MeshStandardMaterial> | undefined;
+  try {
+    await act(async () => {
+      await root.configure({ gl: fakeRenderer(), frameloop: "never" });
+      const store = root.render(
+        createElement(Pitch, {
+          quality: "media",
+          sim: { home: { clubId: "test-home" }, minute: () => 0 } as unknown as SimView,
+          wet: 0,
+          mow: "stripes",
+          webgl2,
+          night,
+          lightVector: [52, 47, 68],
+          sunEdge: sunwardEdge(5, true),
+          shadeStrength: 0,
+        }),
+      );
+      await vi.waitFor(() => expect(store.getState().scene.children.length).toBeGreaterThan(0));
+      store.getState().scene.traverse((object) => {
+        if (object instanceof Mesh && object.position.y === -0.04) ground = object as typeof ground;
+      });
+    });
+    const { geometry, material } = ground!;
+    const shader = { ...ShaderLib.standard, uniforms: {} };
+    material.onBeforeCompile(
+      shader as unknown as WebGLProgramParametersWithUniforms,
+      {} as WebGLRenderer,
+    );
+    return {
+      corners: geometry.getAttribute("position").count,
+      painted: geometry.hasAttribute("color") && material.vertexColors,
+      tint: new Vector3(material.color.r, material.color.g, material.color.b),
+      source: shader.fragmentShader,
+    };
+  } finally {
+    await act(async () => root.unmount());
+    vi.unstubAllGlobals();
+  }
+}
+
+it.each([false, true])(
+  "lays grass and concrete around the pitch that neither frame it in black nor outshine it (night=%s)",
+  async (night) => {
+    const { corners, painted, tint, source } = await surround(true, night);
+    expect([corners, painted]).toEqual([4, false]);
+    const [grass, concrete, drain] = [...source.matchAll(/vec3\((0\.0\d+), (0\.\d+), (0\.0\d+)\)/g)]
+      .slice(0, 3)
+      .map((found) => new Vector3(...(found.slice(1).map(Number) as [number, number, number])));
+    const luminance = (colour: Vector3) => colour.dot(new Vector3(0.2126, 0.7152, 0.0722));
+    // The sward of turfColour, before the light of the place.
+    const turf = luminance(new Vector3(0.0375 * 1.06, 0.1395 * 0.98, 0.0278 * 0.6));
+    for (const ground of [grass!, concrete!]) {
+      const share = luminance(ground.clone().multiply(tint)) / turf;
+      expect(share).toBeGreaterThan(night ? 0.4 : 0.55);
+      expect(share).toBeLessThan(0.75);
+      expect(luminance(drain!)).toBeLessThan(luminance(ground) / 2);
+    }
+    // Green ends about a metre out: more of it would read as pitch.
+    const numbers = (pattern: RegExp) => source.match(pattern)!.slice(1).map(Number) as number[];
+    const [from, to] = numbers(/smoothstep\(([\d.]+), ([\d.]+), outside\)/);
+    expect(from).toBeGreaterThan(0.7);
+    expect(to).toBeLessThan(1.3);
+    // The grate is a line on it. Walk the strip in the colours it really shows.
+    const [inner, outer, middle] = numbers(
+      /1\.0 - smoothstep\(([\d.]+), ([\d.]+), abs\(outside - ([\d.]+)\)\)/,
+    );
+    const [weight] = numbers(/drainStrip \* ([\d.]+)/);
+    const step = (low: number, high: number, at: number) => MathUtils.smoothstep(at, low, high);
+    const dark = Array.from({ length: 125 }, (_, i) => {
+      const outside = i / 100;
+      const ground = grass!
+        .clone()
+        .lerp(concrete!, step(from!, to!, outside))
+        .multiply(tint);
+      const grate = (1 - step(inner!, outer!, Math.abs(outside - middle!))) * weight!;
+      return luminance(ground.lerp(drain!, grate)) / turf;
+    }).filter((share) => share < (night ? 0.35 : 0.5)).length;
+    expect(dark).toBeGreaterThan(0);
+    expect(dark).toBeLessThan(35);
+  },
+);
+
+it("keeps the colours of the surround in its vertices where no GLSL runs", async () => {
+  const { corners, painted, tint } = await surround(false, false);
+  expect(corners).toBe(17 * 13);
+  expect(painted).toBe(true);
+  expect(tint.x).toBeLessThan(tint.z);
 });
 
 it.each([
