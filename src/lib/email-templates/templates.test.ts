@@ -20,4 +20,18 @@ describe("transactional email templates", () => {
       expect(html, name).toContain("https://jogomanager.com");
     }
   });
+
+  it.each([
+    ["en", "en", "Welcome, Alex!"],
+    ["es", "es", "¡Te damos la bienvenida, Alex!"],
+    // The others read English until their own words exist.
+    ["ar", "en", "Welcome, Alex!"],
+  ] as const)("speaks %s as soon as somebody passes the language", async (lang, shown, title) => {
+    const { component, previewData } = TEMPLATES["welcome"]!;
+    const html = await render(React.createElement(component, { ...previewData, lang } as never));
+    expect(html).toContain(`lang="${shown}"`);
+    expect(html).toContain('dir="ltr"');
+    expect(html).toContain(title);
+    expect(html).not.toContain("Boas-vindas");
+  });
 });

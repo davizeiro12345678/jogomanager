@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { CREATOR } from "@/content/creator";
 
 const aboutSource = readFileSync(new URL("../pages/sobre.tsx", import.meta.url), "utf8");
+const aboutWords = readFileSync(new URL("../i18n/pages/about.ts", import.meta.url), "utf8");
 const managerSource = readFileSync(
   new URL("../pages/jogo-de-manager-de-futebol.tsx", import.meta.url),
   "utf8",
@@ -12,7 +13,7 @@ describe("páginas públicas e identidade do criador", () => {
   it("não carrega o catálogo volumoso na página Sobre", () => {
     expect(aboutSource).not.toContain("@/game/data/leagues");
     expect(aboutSource).not.toContain("BUNDLED_LEAGUES");
-    expect(aboutSource).toContain("Qual modo combina com o seu objetivo?");
+    expect(aboutWords).toContain("Qual modo combina com o seu objetivo?");
   });
 
   it("mostra canais consistentes sem misturar perfil pessoal e convite público", () => {

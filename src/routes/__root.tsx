@@ -11,6 +11,7 @@ import onboardingCss from "../onboarding-styles.css?url";
 
 import { isLightweightCssPath, shouldPreloadArticleHeadingFont } from "@/lib/public-content-routes";
 import { CONSENT_VISIBILITY_SCRIPT } from "@/lib/consent";
+import { LANGUAGE_WAIT_SCRIPT } from "@/i18n/language-wait";
 
 const RootComponent = lazyRouteComponent(() => import("@/components/RootLayout"), "RootComponent");
 
@@ -78,7 +79,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       // Resumo do site para assistentes de IA (padrão llms.txt)
       { rel: "llms", type: "text/plain", href: "/llms.txt" },
     ],
-    scripts: [{ children: CONSENT_VISIBILITY_SCRIPT }],
+    scripts: [{ children: CONSENT_VISIBILITY_SCRIPT }, { children: LANGUAGE_WAIT_SCRIPT }],
   }),
 
   shellComponent: RootShell,

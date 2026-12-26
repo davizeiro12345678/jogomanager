@@ -1,63 +1,51 @@
 import { Link } from "@tanstack/react-router";
 
 import { ArticleTable } from "@/components/article-parts";
+import { useT } from "@/i18n/context";
+import { featureMessageLanguage, fillMessage } from "@/i18n/feature-messages";
+import { usePageMessages } from "@/i18n/page-messages";
+import { leagueInsightsMessages, type LeagueInsightsWords } from "@/i18n/pages/league-insights";
+import { countryIn } from "@/lib/league-countries";
 import type { LeagueDigest } from "@/lib/real-football.functions";
 
+type Tips = LeagueInsightsWords["tips"];
+type Decimal = (n: number) => string;
+
 const pct = (n: number) => `${Math.round(n)}%`;
-const decimal = (n: number) => n.toFixed(2).replace(".", ",");
 
 /** Imported statistics provide context, not causal rules for the simulation. */
-function gestaoAdvice(l: LeagueDigest) {
-  const tips: string[] = [];
-  if (l.homeWinPct >= 46)
-    tips.push(
-      `mandantes vencem ${pct(l.homeWinPct)} dos jogos registrados; compare o mando com a força dos rivais antes de planejar o rodízio`,
-    );
-  else if (l.awayWinPct >= 32)
-    tips.push(
-      `visitantes vencem ${pct(l.awayWinPct)} dos jogos registrados; o mando sozinho não determina a altura da linha defensiva`,
-    );
-  if (l.drawPct >= 28)
-    tips.push(
-      `${pct(l.drawPct)} de empates nos registros; avalie o valor de um ponto conforme a classificação e a meta da sua carreira`,
-    );
-  if (l.goalsPerGame >= 2.9)
-    tips.push(
-      `média de ${decimal(l.goalsPerGame)} gols por jogo; observe criação e proteção defensiva sem atribuir a média a um único perfil de jogador`,
-    );
+function managingAdvice(l: LeagueDigest, tips: Tips, decimal: Decimal) {
+  const said: string[] = [];
+  if (l.homeWinPct >= 46) said.push(fillMessage(tips.home, { n: pct(l.homeWinPct) }));
+  else if (l.awayWinPct >= 32) said.push(fillMessage(tips.away, { n: pct(l.awayWinPct) }));
+  if (l.drawPct >= 28) said.push(fillMessage(tips.draws, { n: pct(l.drawPct) }));
+  if (l.goalsPerGame >= 2.9) said.push(fillMessage(tips.manyGoals, { n: decimal(l.goalsPerGame) }));
   else if (l.goalsPerGame <= 2.4)
-    tips.push(
-      `média de ${decimal(l.goalsPerGame)} gols por jogo; esse dado não mede isoladamente a qualidade da posse ou da finalização`,
-    );
-  if (l.injuries >= 150)
-    tips.push(
-      `${l.injuries} registros de lesão na cobertura disponível; confira período e abrangência antes de comparar ligas ou definir o tamanho do elenco`,
-    );
-  if (!tips.length)
-    tips.push(
-      `${pct(l.homeWinPct)} de vitórias em casa e ${pct(l.drawPct)} de empates na amostra; use os percentuais como contexto para observar seus próximos adversários`,
-    );
-  return tips;
+    said.push(fillMessage(tips.fewGoals, { n: decimal(l.goalsPerGame) }));
+  if (l.injuries >= 150) said.push(fillMessage(tips.injuries, { n: l.injuries }));
+  if (!said.length)
+    said.push(fillMessage(tips.plain, { home: pct(l.homeWinPct), draws: pct(l.drawPct) }));
+  return said;
 }
 
-function scoutingAdvice(l: LeagueDigest) {
-  const tips: string[] = [];
-  tips.push(
-    `${l.bestDefense.team} sofreu ${l.bestDefense.against} gols em ${l.bestDefense.played} jogos nos dados disponíveis; avalie os atletas individualmente, pois o desempenho coletivo não garante a qualidade dos reservas`,
-  );
-  if (l.overPerformer && l.overPerformer.goalsDiff >= 0)
-    tips.push(
-      `${l.overPerformer.team} está em ${l.overPerformer.rank}º com saldo +${l.overPerformer.goalsDiff}; compare adversários e minutos dos candidatos antes de inferir qualidade ou preço`,
+function scoutingAdvice(l: LeagueDigest, tips: Tips) {
+  const said = [
+    fillMessage(tips.defence, {
+      team: l.bestDefense.team,
+      n: l.bestDefense.against,
+      played: l.bestDefense.played,
+    }),
+  ];
+  if (l.overPerformer)
+    said.push(
+      fillMessage(l.overPerformer.goalsDiff >= 0 ? tips.above : tips.below, {
+        team: l.overPerformer.team,
+        rank: l.overPerformer.rank,
+        diff: l.overPerformer.goalsDiff,
+      }),
     );
-  else if (l.overPerformer)
-    tips.push(
-      `${l.overPerformer.team} ocupa o ${l.overPerformer.rank}º lugar com saldo ${l.overPerformer.goalsDiff}; a posição na tabela não confirma disponibilidade nem desconto no mercado`,
-    );
-  if (l.injuries >= 100)
-    tips.push(
-      `com ${l.injuries} lesões registradas, priorize jogadores com histórico físico limpo`,
-    );
-  return tips;
+  if (l.injuries >= 100) said.push(fillMessage(tips.fitness, { n: l.injuries }));
+  return said;
 }
 
 export function LeagueDataInsights({
@@ -67,30 +55,30 @@ export function LeagueDataInsights({
   leagues: LeagueDigest[];
   mode: "gestao" | "scouting";
 }) {
+  const words = usePageMessages(leagueInsightsMessages);
+  const language = featureMessageLanguage(useT().lang);
   if (!leagues.length) return null;
+  const decimal: Decimal = (n) =>
+    n.toLocaleString(language, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const homeAvg = leagues.reduce((n, l) => n + l.homeWinPct, 0) / leagues.length;
   const goalsTop = [...leagues].sort((a, b) => b.goalsPerGame - a.goalsPerGame)[0]!;
   const goalsLow = [...leagues].sort((a, b) => a.goalsPerGame - b.goalsPerGame)[0]!;
   return (
     <section aria-labelledby={`dados-${mode}`}>
-      <h2 id={`dados-${mode}`}>
-        {mode === "gestao"
-          ? "Contexto das ligas reais para estudar a gestão"
-          : "Contexto das ligas reais para observar jogadores"}
-      </h2>
+      <h2 id={`dados-${mode}`}>{mode === "gestao" ? words.managingTitle : words.scoutingTitle}</h2>
       <p>
-        Indicadores importados de {leagues.length} ligas nas temporadas informadas abaixo. A média
-        simples dos percentuais de vitórias dos mandantes é {pct(homeAvg)}; cada liga tem o mesmo
-        peso, independentemente do número de partidas. A maior média de gols nesta amostra é da{" "}
-        {goalsTop.name} ({decimal(goalsTop.goalsPerGame)} gols por jogo) e a menor é da{" "}
-        {goalsLow.name} ({decimal(goalsLow.goalsPerGame)}).{" "}
-        {mode === "gestao"
-          ? "Use esses dados para formular perguntas; sua temporada simulada tem resultados próprios."
-          : "Os indicadores ajudam a organizar observações, mas não confirmam potencial, preço ou disponibilidade no modo carreira."}
+        {fillMessage(mode === "gestao" ? words.managing : words.scouting, {
+          n: leagues.length,
+          home: pct(homeAvg),
+          top: goalsTop.name,
+          topGoals: decimal(goalsTop.goalsPerGame),
+          low: goalsLow.name,
+          lowGoals: decimal(goalsLow.goalsPerGame),
+        })}
       </p>
       <ArticleTable
-        caption="Indicadores reais por liga"
-        head={["Liga", "Gols por jogo", "Vitórias em casa", "Empates", "Vitórias fora", "Líder"]}
+        caption={words.caption}
+        head={words.head}
         rows={leagues.map((l) => [
           <Link
             key={l.slug}
@@ -104,7 +92,7 @@ export function LeagueDataInsights({
           pct(l.homeWinPct),
           pct(l.drawPct),
           pct(l.awayWinPct),
-          `${l.leader} (vantagem de pontos: ${l.leaderGap})`,
+          fillMessage(words.leader, { team: l.leader, gap: l.leaderGap }),
         ])}
       />
       <div className="article-grid">
@@ -112,11 +100,17 @@ export function LeagueDataInsights({
           <div key={l.slug}>
             <h3>{l.name}</h3>
             <p>
-              {l.country}, {l.season}
+              {fillMessage(words.place, {
+                country: countryIn(l.country, language),
+                season: l.season,
+              })}
             </p>
             <ul>
-              {(mode === "gestao" ? gestaoAdvice(l) : scoutingAdvice(l)).map((t) => (
-                <li key={t}>{t[0]!.toUpperCase() + t.slice(1)}.</li>
+              {(mode === "gestao"
+                ? managingAdvice(l, words.tips, decimal)
+                : scoutingAdvice(l, words.tips)
+              ).map((tip) => (
+                <li key={tip}>{tip}</li>
               ))}
             </ul>
           </div>

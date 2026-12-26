@@ -11,6 +11,8 @@ import { EmailChangeEmail } from "@/lib/email-templates/email-change";
 import { ReauthenticationEmail } from "@/lib/email-templates/reauthentication";
 import { validateEmailAddress, validateLovableSendUrl } from "@/lib/email-templates/send-email-url";
 import { getServerEnv } from "@/lib/cloudflare-env.server";
+import { emailMessages } from "@/i18n/email-messages";
+import { fillMessage } from "@/i18n/feature-messages";
 
 // Configuration
 const SITE_NAME = "Pro Football Manager 3D";
@@ -20,6 +22,10 @@ const FROM_DOMAIN = "jogomanager.com";
 const SITE_URL = `https://${ROOT_DOMAIN}`;
 const FROM_ADDRESS = validateEmailAddress(`conta@${FROM_DOMAIN}`, "From");
 const REPLY_TO_ADDRESS = validateEmailAddress(`contato@${FROM_DOMAIN}`, "Reply-To");
+
+// The webhook does not say the reader's language yet; see `email-messages.ts`.
+const words = emailMessages();
+const named = (subject: string) => fillMessage(subject, { site: SITE_NAME });
 
 function validateAuthRecipient(data: { email: unknown }): void {
   validateEmailAddress(data.email, "Recipient");
@@ -45,7 +51,7 @@ export const Route = createFileRoute("/lovable/email/auth/webhook")({
           sendUrl: validateLovableSendUrl(getServerEnv("LOVABLE_SEND_URL", request)),
           emails: {
             signup: {
-              subject: "Confirme seu e-mail no Pro Football Manager 3D",
+              subject: named(words.signup.subject),
               render: (data) => {
                 const recipient = validateEmailAddress(data.email, "Recipient");
                 return React.createElement(SignupEmail, {
@@ -57,7 +63,7 @@ export const Route = createFileRoute("/lovable/email/auth/webhook")({
               },
             },
             invite: {
-              subject: "Você foi convidado para o Pro Football Manager 3D",
+              subject: named(words.invite.subject),
               render: (data) => {
                 validateAuthRecipient(data);
                 return React.createElement(InviteEmail, {
@@ -68,7 +74,7 @@ export const Route = createFileRoute("/lovable/email/auth/webhook")({
               },
             },
             magiclink: {
-              subject: "Seu link de acesso ao Pro Football Manager 3D",
+              subject: named(words.magicLink.subject),
               render: (data) => {
                 validateAuthRecipient(data);
                 return React.createElement(MagicLinkEmail, {
@@ -78,7 +84,7 @@ export const Route = createFileRoute("/lovable/email/auth/webhook")({
               },
             },
             recovery: {
-              subject: "Redefinir sua senha do Pro Football Manager 3D",
+              subject: named(words.recovery.subject),
               render: (data) => {
                 validateAuthRecipient(data);
                 return React.createElement(RecoveryEmail, {
@@ -88,7 +94,7 @@ export const Route = createFileRoute("/lovable/email/auth/webhook")({
               },
             },
             email_change: {
-              subject: "Confirme a troca do seu e-mail",
+              subject: words.emailChange.subject,
               render: (data) => {
                 validateAuthRecipient(data);
                 return React.createElement(EmailChangeEmail, {
@@ -101,7 +107,7 @@ export const Route = createFileRoute("/lovable/email/auth/webhook")({
               },
             },
             reauthentication: {
-              subject: "Seu código de verificação",
+              subject: words.code.subject,
               render: (data) => {
                 validateAuthRecipient(data);
                 return React.createElement(ReauthenticationEmail, { token: data.token ?? "" });

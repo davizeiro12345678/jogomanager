@@ -11,32 +11,37 @@ import {
   Text,
 } from "@react-email/components";
 
+import { emailLanguage, emailMessages } from "@/i18n/email-messages";
+import { fillMessage } from "@/i18n/feature-messages";
+import type { Lang } from "@/i18n/locale-catalog";
+
 interface MagicLinkEmailProps {
+  lang?: Lang;
   siteName: string;
   confirmationUrl: string;
 }
 
-export const MagicLinkEmail = ({ siteName, confirmationUrl }: MagicLinkEmailProps) => (
-  <Html lang="pt-BR" dir="ltr">
-    <Head>
-      <style>{darkModeCss}</style>
-    </Head>
-    <Preview>Seu link de acesso ao {siteName}</Preview>
-    <Body style={main}>
-      <Container style={container}>
-        <Heading style={h1}>Seu link de acesso</Heading>
-        <Text style={text}>
-          Toque no botão abaixo para entrar no {siteName}. O link expira em poucos minutos e só
-          funciona uma vez.
-        </Text>
-        <Button className="dm-btn" style={button} href={confirmationUrl}>
-          Entrar na minha conta
-        </Button>
-        <Text style={footer}>Não pediu este link? Pode ignorar este e-mail com segurança.</Text>
-      </Container>
-    </Body>
-  </Html>
-);
+export const MagicLinkEmail = ({ lang, siteName, confirmationUrl }: MagicLinkEmailProps) => {
+  const { magicLink: words } = emailMessages(lang);
+  return (
+    <Html lang={emailLanguage(lang)} dir="ltr">
+      <Head>
+        <style>{darkModeCss}</style>
+      </Head>
+      <Preview>{fillMessage(words.preview, { site: siteName })}</Preview>
+      <Body style={main}>
+        <Container style={container}>
+          <Heading style={h1}>{words.title}</Heading>
+          <Text style={text}>{fillMessage(words.text, { site: siteName })}</Text>
+          <Button className="dm-btn" style={button} href={confirmationUrl}>
+            {words.button}
+          </Button>
+          <Text style={footer}>{words.note}</Text>
+        </Container>
+      </Body>
+    </Html>
+  );
+};
 
 export default MagicLinkEmail;
 

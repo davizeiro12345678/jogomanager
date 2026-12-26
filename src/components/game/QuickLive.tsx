@@ -41,6 +41,8 @@ import { CAMERA_OPTIONS } from "@/game/camera-modes";
 import { cameraNames } from "@/i18n/camera-messages";
 import { resetCameraInteraction } from "@/game/camera-interaction";
 import { useT } from "@/i18n/provider";
+import { fillMessage } from "@/i18n/feature-messages";
+import { gamePartMessages } from "@/i18n/game-part-messages";
 import { quickMatchEventCopy } from "@/i18n/quick-match-events";
 import type { MatchEventLog } from "@/game/types";
 import "./match-interface.css";
@@ -327,7 +329,11 @@ export default function QuickLive({
         {paused ? t("match.paused") : ""}
       </p>
       <h1 ref={matchHeading} tabIndex={-1} className="sr-only">
-        {t("quick.title")}: {home.name} x {away.name}
+        {fillMessage(gamePartMessages(lang).quickHeading, {
+          title: t("quick.title"),
+          home: home.name,
+          away: away.name,
+        })}
       </h1>
       <SkippingNote skipping={skipping} />
       <GoalMoments

@@ -147,6 +147,11 @@
     ),
     linear-gradient(0deg, var(--background), transparent 30%);
 }
+/* The text sits on the right in a right-to-left page: the empty side of the
+   picture, and the shade, go with it. */
+[dir="rtl"] :is(.home-hero-image, .home-hero-shade):not([dir="ltr"] *) {
+  transform: scaleX(-1);
+}
 .home-hero-content {
   width: min(100%, 80rem);
   margin: auto;

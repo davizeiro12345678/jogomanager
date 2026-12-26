@@ -598,6 +598,24 @@ html[data-contrast="high"] {
   }
 }
 
+/* The words of the language chosen on this device are on their way; see
+   `src/i18n/language-wait.ts`. */
+[data-language-wait] body {
+  visibility: hidden;
+}
+
+/* Right-to-left pages: an arrow that means "forward" or "back" turns around with
+   the text; the drawing of a chart, a pitch or a logo never does. */
+[dir="rtl"]
+  :is(.lucide-arrow-left, .lucide-arrow-right, .lucide-chevron-left, .lucide-chevron-right):not(
+    [dir="ltr"] *
+  ) {
+  scale: -1 1;
+}
+svg text {
+  direction: ltr;
+}
+
 /* resposta ao toque igual em tudo que é clicável: a cor muda na hora e só o
    movimento leva tempo */
 @layer base {

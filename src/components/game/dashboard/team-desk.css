@@ -231,7 +231,7 @@
   min-height: 2.75rem;
   padding: var(--space-1) var(--space-2);
   border-radius: var(--radius);
-  text-align: left;
+  text-align: start;
 }
 .desk-holder li button:hover {
   background: color-mix(in oklch, var(--foreground) 7%, transparent);
@@ -363,11 +363,11 @@
 .desk-race-table :is(th, td) {
   padding: var(--space-2) var(--space-1);
   border-bottom: 1px solid var(--border);
-  text-align: right;
+  text-align: end;
   font-weight: 500;
 }
 .desk-race-table :is(th, td):nth-child(2) {
-  text-align: left;
+  text-align: start;
 }
 .desk-race-table thead th {
   font-size: var(--text-xs);
@@ -552,7 +552,7 @@
 }
 .desk-key span + span,
 .desk-key span:nth-of-type(2) {
-  margin-left: var(--space-3);
+  margin-inline-start: var(--space-3);
 }
 .desk-person-card {
   display: grid;

@@ -236,8 +236,10 @@ export function CareerMasthead({
           )}
           <Link className="jm-cover-shortcut" to={destination}>
             {linkLabel}
-            {teamView ? " · " + career.tactics.formation : ""}
-            <span aria-hidden="true"> →</span>
+            {teamView ? " · " + career.tactics.formation : ""}{" "}
+            <span aria-hidden="true" className="inline-block rtl:-scale-x-100">
+              →
+            </span>
           </Link>
         </div>
         {teamView && slots ? (

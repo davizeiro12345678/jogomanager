@@ -3,6 +3,10 @@ import { Link } from "@tanstack/react-router";
 import { CREATOR } from "@/content/creator";
 import { shareDestinations } from "@/lib/share";
 import { DISCORD_INVITE } from "@/content/community";
+import { fillMessage } from "@/i18n/feature-messages";
+import { usePageMessages } from "@/i18n/page-messages";
+import { footerMessages } from "@/i18n/pages/footer";
+import { richText } from "@/i18n/rich-text";
 
 /**
  * Rodapé de confiança das páginas públicas.
@@ -12,29 +16,18 @@ import { DISCORD_INVITE } from "@/content/community";
  * fontes externas consultadas e botões de compartilhamento.
  */
 
-/** Data da última revisão editorial do conteúdo público. */
+/**
+ * Data da última revisão editorial do conteúdo público. Por extenso ela já vem
+ * escrita em cada idioma: montar a data aqui iniciaria o ICU em toda hidratação.
+ */
 export const CONTENT_UPDATED = "2026-10-23";
-// The editorial timestamp is fixed. Avoid initializing ICU on every hydration
-// and footer rerender; the regression verifies this copy against the ISO date.
-const CONTENT_UPDATED_LABEL = "23 de outubro de 2026";
 
+/** Na ordem de `sourceNames`, no catálogo do rodapé. */
 const SOURCES = [
-  {
-    href: "https://www.theifab.com/laws-of-the-game-documents/",
-    label: "IFAB — Regras do Jogo",
-  },
-  {
-    href: "https://www.cbf.com.br/futebol-brasileiro/tabelas/campeonato-brasileiro/serie-a",
-    label: "CBF — tabela do Brasileirão",
-  },
-  {
-    href: "https://www.thesportsdb.com/",
-    label: "TheSportsDB — escudos e elencos",
-  },
-  {
-    href: "https://www.football-data.org/",
-    label: "football-data.org — tabelas e calendários",
-  },
+  "https://www.theifab.com/laws-of-the-game-documents/",
+  "https://www.cbf.com.br/futebol-brasileiro/tabelas/campeonato-brasileiro/serie-a",
+  "https://www.thesportsdb.com/",
+  "https://www.football-data.org/",
 ];
 
 const linkClass =
@@ -43,74 +36,77 @@ const headingClass = "font-sans text-sm font-semibold text-foreground";
 const external = { target: "_blank", rel: "noopener noreferrer" } as const;
 
 export function SiteFooter({ path = "/" }: { path?: string }) {
+  const words = usePageMessages(footerMessages);
   const url = `https://jogomanager.com${path}`;
 
   return (
     <footer className="border-t border-border pt-8 text-sm text-muted-foreground">
       <div className="grid gap-8 sm:grid-cols-2">
         <section>
-          <h2 className={headingClass}>Quem escreve</h2>
+          <h2 className={headingClass}>{words.writers}</h2>
           <p className="mt-2">
-            Jogo e textos criados por <strong className="text-foreground">{CREATOR.name}</strong>.
-            Revisado em <time dateTime={CONTENT_UPDATED}>{CONTENT_UPDATED_LABEL}</time>.
+            {richText(fillMessage(words.credit, { name: CREATOR.name }), {
+              b: (name) => <strong className="text-foreground">{name}</strong>,
+              time: (date) => <time dateTime={CONTENT_UPDATED}>{date}</time>,
+            })}
           </p>
           <ul className="mt-1">
             <li>
               <Link to="/criador" className={linkClass}>
-                Conheça o criador
+                {words.creator}
               </Link>
             </li>
             <li>
               <a href={CREATOR.youtube} {...external} className={linkClass}>
-                Canal no YouTube: {CREATOR.youtubeLabel}
+                {fillMessage(words.channel, { channel: CREATOR.youtubeLabel })}
               </a>
             </li>
           </ul>
         </section>
 
         <section>
-          <h2 className={headingClass}>Sobre o jogo</h2>
+          <h2 className={headingClass}>{words.about}</h2>
           <ul className="mt-1">
             <li>
               <a href={DISCORD_INVITE} {...external} className={linkClass}>
-                Comunidade no Discord
+                {words.discord}
               </a>
             </li>
             <li>
               <Link to="/sobre" className={linkClass}>
-                Sobre o jogo
+                {words.about}
               </Link>
             </li>
             <li>
               <Link to="/contato" className={linkClass}>
-                Contato e suporte
+                {words.contact}
               </Link>
             </li>
             <li>
               <Link to="/privacidade" className={linkClass}>
-                Política de privacidade
+                {words.privacy}
               </Link>
             </li>
             <li>
               <Link to="/termos" className={linkClass}>
-                Termos de uso
+                {words.terms}
               </Link>
             </li>
           </ul>
         </section>
 
         <section>
-          <h2 className={headingClass}>Fontes consultadas</h2>
+          <h2 className={headingClass}>{words.sources}</h2>
           <ul className="mt-1">
-            {SOURCES.map((s) => (
-              <li key={s.href}>
+            {SOURCES.map((href, i) => (
+              <li key={href}>
                 <a
-                  href={s.href}
+                  href={href}
                   target="_blank"
                   rel="noopener noreferrer nofollow"
                   className={linkClass}
                 >
-                  {s.label}
+                  {words.sourceNames[i]}
                 </a>
               </li>
             ))}
@@ -118,14 +114,14 @@ export function SiteFooter({ path = "/" }: { path?: string }) {
         </section>
 
         <section>
-          <h2 className={headingClass}>Compartilhar</h2>
+          <h2 className={headingClass}>{words.share}</h2>
           <ul className="mt-1 flex flex-wrap gap-x-4">
-            {shareDestinations(url).map((s) => (
+            {shareDestinations(url, words.shareText).map((s) => (
               <li key={s.id}>
                 <a
                   href={s.href}
                   {...external}
-                  aria-label={`Compartilhar no ${s.label}`}
+                  aria-label={fillMessage(words.shareOn, { network: s.label })}
                   className={linkClass}
                 >
                   {s.label}
@@ -134,21 +130,15 @@ export function SiteFooter({ path = "/" }: { path?: string }) {
             ))}
             <li>
               <Link to="/compartilhar" className={linkClass}>
-                Outras formas
+                {words.shareMore}
               </Link>
             </li>
           </ul>
         </section>
       </div>
 
-      <p className="mt-6">
-        Jogo gratuito, sem anúncios e sem obrigação de compra. Compras opcionais são processadas
-        pela Stripe.
-      </p>
-      <p className="mt-2">
-        © {new Date().getFullYear()} Pro Football Manager 3D. Nomes de clubes e jogadores reais são
-        citados apenas como referência esportiva pública.
-      </p>
+      <p className="mt-6">{words.free}</p>
+      <p className="mt-2">{fillMessage(words.names, { year: new Date().getFullYear() })}</p>
     </footer>
   );
 }

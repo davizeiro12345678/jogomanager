@@ -3,6 +3,11 @@ import { Link } from "@tanstack/react-router";
 
 import { getRouteApi } from "@tanstack/react-router";
 import { useState } from "react";
+
+import { appConsentMessages } from "@/i18n/app-consent-messages";
+import { useT } from "@/i18n/context";
+import { fillMessage } from "@/i18n/feature-messages";
+
 const Route = getRouteApi("/.lovable/oauth/consent");
 
 function validateOAuthRedirectUrl(target: string | undefined): string | null {
@@ -31,7 +36,8 @@ export function Consent() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const clientName = details?.client?.name ?? "um aplicativo";
+  const words = appConsentMessages(useT().lang);
+  const app = details?.client?.name ?? words.someApp;
 
   async function decide(approve: boolean) {
     setBusy(true);
@@ -41,7 +47,7 @@ export function Consent() {
       : await supabase.auth.oauth.denyAuthorization(authorization_id);
     if (error) {
       setBusy(false);
-      setError(friendlyError(error, "Não foi possível concluir a autorização. Tente de novo."));
+      setError(friendlyError(error, words.failed));
       return;
     }
     const result = data as { redirect_url?: string; redirect_to?: string } | null;
@@ -49,11 +55,7 @@ export function Consent() {
     const safeTarget = validateOAuthRedirectUrl(target);
     if (!safeTarget) {
       setBusy(false);
-      setError(
-        target
-          ? "O servidor de autorização retornou um redirecionamento inválido."
-          : "O servidor de autorização não retornou um redirecionamento.",
-      );
+      setError(target ? words.badRedirect : words.noRedirect);
       return;
     }
     window.location.href = safeTarget;
@@ -65,14 +67,9 @@ export function Consent() {
         <Link to="/" className="font-display text-xs uppercase tracking-[0.3em] text-primary">
           Manager 3D
         </Link>
-        <h1 className="mt-2 font-display text-2xl">Conectar {clientName} à sua conta</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Isso permite que {clientName} use o Manager 3D como você — ler e atualizar sua carreira de
-          técnico enquanto você estiver conectado.
-        </p>
-        <p className="mt-2 text-xs text-muted-foreground">
-          Isso não ignora as permissões e políticas de dados do jogo.
-        </p>
+        <h1 className="mt-2 font-display text-2xl">{fillMessage(words.title, { app })}</h1>
+        <p className="mt-1 text-sm text-muted-foreground">{fillMessage(words.text, { app })}</p>
+        <p className="mt-2 text-xs text-muted-foreground">{words.limits}</p>
         {error && (
           <p role="alert" className="mt-3 text-sm text-destructive">
             {error}
@@ -84,14 +81,14 @@ export function Consent() {
             onClick={() => decide(true)}
             className="flex-1 rounded-lg bg-primary px-4 py-3 font-display text-sm uppercase tracking-widest text-primary-foreground transition hover:brightness-110 disabled:opacity-60"
           >
-            Aprovar
+            {words.approve}
           </button>
           <button
             disabled={busy}
             onClick={() => decide(false)}
             className="flex-1 rounded-lg border border-border px-4 py-3 font-display text-sm uppercase tracking-widest text-foreground transition hover:bg-secondary disabled:opacity-60"
           >
-            Cancelar
+            {words.cancel}
           </button>
         </div>
       </div>

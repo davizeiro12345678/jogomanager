@@ -5,6 +5,7 @@
 @source "./components/StickyPlayCta.tsx";
 @source "./components/ui/content-state.tsx";
 @source "./components/LeagueExtras.tsx";
+@source "./components/LeagueFailure.tsx";
 @source "./pages/tabelas.index.tsx";
 @source "./pages/tabelas.$slug.tsx";
 @source "./routes/tabelas.$slug.tsx";

@@ -20,7 +20,7 @@ test("offscreen tactics load their component and their styles through the same b
   const home = source(homeFile);
   assert.match(home, /lazy\(\(\) =>\s*import\("\.\/TacticalPreview"\)/);
   assert.match(home, /IntersectionObserver/);
-  assert.match(home, /<DeferredTacticalPreview\s*\/>/);
+  assert.match(home, /<DeferredTacticalPreview words=\{words\.board\} \/>/);
   assert.doesNotMatch(home, /const FORMATIONS\s*=/);
   assert.match(source("src/components/home/TacticalPreview.tsx"), /import "\.\/home-tactics\.css"/);
   assert.match(source(contentStyles), /\.home-tactics-placeholder/);
