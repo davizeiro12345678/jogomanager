@@ -3,7 +3,13 @@ import * as THREE from "three";
 import { BOWL_FRONT, bowlLayout } from "./stadium-bowl-layout";
 import { FIELD_X, FIELD_Z } from "./sim-rules";
 import { stadiumRoofEdge } from "./stadium-structure";
-import { aimStandLight, createStandLight, standSurface } from "./stadium-stand-light";
+import {
+  STAND_LIGHT_GLSL,
+  aimStandLight,
+  createStandLight,
+  standSurface,
+} from "./stadium-stand-light";
+import { FLOODLIGHTS } from "@/components/game/stadium/floodlight-layout";
 
 describe("stand light", () => {
   it("follows the match light and the shape of every ground", () => {
@@ -60,6 +66,52 @@ describe("stand light", () => {
     aimStandLight(light, 4, false, "dia", "seco", 0.8, false, true);
     expect(light.standWet.value).toBe(0.8);
   });
+  it("throws light from the pitch back to the stands at any hour", () => {
+    const light = createStandLight();
+    const glow = ({ r, g, b }: THREE.Color) => r * 0.2126 + g * 0.7152 + b * 0.0722;
+    const { standKey, standAir, standPitch } = light;
+    for (const time of ["dia", "entardecer", "noite"] as const) {
+      aimStandLight(light, 11, true, time);
+      const grass = glow(standPitch.value);
+      expect(grass).toBeGreaterThan(0.1);
+      // A bounce and the open air never outshine the lamp they come from.
+      expect(grass).toBeLessThan(glow(standKey.value) * 0.2);
+      expect(glow(standAir.value)).toBeGreaterThan(grass);
+      expect(standPitch.value.g).toBeGreaterThan(standPitch.value.b);
+      aimStandLight(light, 11, true, time, "neve");
+      expect(glow(standPitch.value) / glow(standKey.value)).toBeGreaterThan(0.2);
+    }
+    aimStandLight(light, 11, true, "dia");
+    const full = glow(standPitch.value);
+    aimStandLight(light, 11, true, "dia", "seco", 0, false, true);
+    expect(glow(standPitch.value)).toBeCloseTo(full / 2, 6);
+  });
+
+  it("spreads the floodlights without a blazing corner or a black end", () => {
+    const [, low, gain, base] = STAND_LIGHT_GLSL.match(
+      /smoothstep\(([\d.]+), 1\.0, dot.*?\* ([\d.]+) \/ \(reach \+ ([\d.]+)\)/,
+    )!.map(Number) as [number, number, number, number];
+    const spill = (x: number, y: number, z: number) =>
+      FLOODLIGHTS.reduce((sum, { x: mx, z: mz, aperture, target }) => {
+        const from = new THREE.Vector3(mx, aperture[1], mz);
+        const beam = new THREE.Vector3(...target).sub(from).normalize();
+        const ray = new THREE.Vector3(x, y, z).sub(from);
+        const edge = THREE.MathUtils.smoothstep(ray.dot(beam) / ray.length(), low, 1);
+        return sum + (edge * gain) / (ray.lengthSq() + base);
+      }, 0);
+    const rows = [
+      spill(0, 8, -48),
+      spill(0, 16, -56),
+      spill(54, 8, -48),
+      spill(58, 14, -50),
+      spill(66, 6, 0),
+      spill(72, 14, 0),
+      spill(-66, 6, 0),
+    ];
+    expect(Math.max(...rows) / Math.min(...rows)).toBeLessThan(6);
+    expect(Math.max(...rows)).toBeLessThan(1);
+  });
+
   it("hangs no balcony over boxed terraces, which are a single slope", () => {
     const light = createStandLight();
     aimStandLight(light, 9, true, "dia", "seco", 0, false);

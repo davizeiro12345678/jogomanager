@@ -12,7 +12,12 @@ import {
   Text,
 } from "@react-email/components";
 
+import { emailLanguage, emailMessages } from "@/i18n/email-messages";
+import type { Lang } from "@/i18n/locale-catalog";
+import { richText } from "@/i18n/rich-text";
+
 interface EmailShellProps {
+  lang?: Lang | undefined;
   preview: string;
   eyebrow?: string;
   title: string;
@@ -22,6 +27,7 @@ interface EmailShellProps {
 }
 
 export function EmailShell({
+  lang,
   preview,
   eyebrow,
   title,
@@ -29,15 +35,16 @@ export function EmailShell({
   footer,
   children,
 }: EmailShellProps) {
+  const words = emailMessages(lang);
   return (
-    <Html lang="pt-BR" dir="ltr">
+    <Html lang={emailLanguage(lang)} dir="ltr">
       <Head />
       <Preview>{preview}</Preview>
       <Body style={body}>
         <Container style={container}>
           <Section style={brandBar}>
             <Text style={brand}>JOGO MANAGER</Text>
-            <Text style={brandCaption}>FUTEBOL, DO SEU JEITO</Text>
+            <Text style={brandCaption}>{words.brandLine}</Text>
           </Section>
           <Section style={content}>
             {eyebrow ? <Text style={eyebrowStyle}>{eyebrow}</Text> : null}
@@ -45,15 +52,15 @@ export function EmailShell({
             {children}
           </Section>
           <Section style={footerSection}>
+            <Text style={footerText}>{footer || words.automatic}</Text>
             <Text style={footerText}>
-              {footer || "Esta é uma mensagem automática da sua conta Jogo Manager."}
-            </Text>
-            <Text style={footerText}>
-              Precisa de ajuda?{" "}
-              <Link href={`${siteUrl}/suporte`} style={footerLink}>
-                Fale com o suporte
-              </Link>
-              .
+              {richText(words.help, {
+                a: (text) => (
+                  <Link href={`${siteUrl}/suporte`} style={footerLink}>
+                    {text}
+                  </Link>
+                ),
+              })}
             </Text>
           </Section>
         </Container>

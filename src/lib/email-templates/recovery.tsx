@@ -11,35 +11,37 @@ import {
   Text,
 } from "@react-email/components";
 
+import { emailLanguage, emailMessages } from "@/i18n/email-messages";
+import { fillMessage } from "@/i18n/feature-messages";
+import type { Lang } from "@/i18n/locale-catalog";
+
 interface RecoveryEmailProps {
+  lang?: Lang;
   siteName: string;
   confirmationUrl: string;
 }
 
-export const RecoveryEmail = ({ siteName, confirmationUrl }: RecoveryEmailProps) => (
-  <Html lang="pt-BR" dir="ltr">
-    <Head>
-      <style>{darkModeCss}</style>
-    </Head>
-    <Preview>Redefina sua senha do {siteName}</Preview>
-    <Body style={main}>
-      <Container style={container}>
-        <Heading style={h1}>Redefinir sua senha</Heading>
-        <Text style={text}>
-          Recebemos um pedido para redefinir a senha da sua conta no {siteName}. Toque no botão
-          abaixo para escolher uma nova senha. O link vale por pouco tempo.
-        </Text>
-        <Button className="dm-btn" style={button} href={confirmationUrl}>
-          Escolher nova senha
-        </Button>
-        <Text style={footer}>
-          Não pediu isso? Ignore este e-mail: sua senha continua a mesma. Nunca pedimos sua senha
-          por e-mail.
-        </Text>
-      </Container>
-    </Body>
-  </Html>
-);
+export const RecoveryEmail = ({ lang, siteName, confirmationUrl }: RecoveryEmailProps) => {
+  const { recovery: words } = emailMessages(lang);
+  return (
+    <Html lang={emailLanguage(lang)} dir="ltr">
+      <Head>
+        <style>{darkModeCss}</style>
+      </Head>
+      <Preview>{fillMessage(words.preview, { site: siteName })}</Preview>
+      <Body style={main}>
+        <Container style={container}>
+          <Heading style={h1}>{words.title}</Heading>
+          <Text style={text}>{fillMessage(words.text, { site: siteName })}</Text>
+          <Button className="dm-btn" style={button} href={confirmationUrl}>
+            {words.button}
+          </Button>
+          <Text style={footer}>{words.note}</Text>
+        </Container>
+      </Body>
+    </Html>
+  );
+};
 
 export default RecoveryEmail;
 

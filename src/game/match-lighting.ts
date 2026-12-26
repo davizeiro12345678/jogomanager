@@ -35,7 +35,7 @@ export function matchLighting(time: TimeOfDay, weather: Weather, low: boolean) {
     // Cloud scatters the sun, so nothing marks the pitch much under it.
     shadowStrength: cloud && !night ? 0.3 : 1,
     // How much of the turf's shade tint the stands lay on the pitch. The tint
-    // keeps half the light; at dusk the sky holds a larger share of the total.
+    // keeps about six tenths of the light; at dusk the sky holds a larger share of the total.
     standShade: night ? 0 : (sunset ? 0.8 : 1) * (cloud ? 0.3 : 1),
     // The sun stands more along the pitch than across it: behind the long stand
     // the same height would leave most of a roofed ground in the shade.

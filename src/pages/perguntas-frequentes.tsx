@@ -9,15 +9,15 @@ import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { FAQ_COUNT, faqGroups, searchFaq } from "@/content/faq";
 import { featureMessageLanguage, fillMessage } from "@/i18n/feature-messages";
-import { useGuideLang } from "@/i18n/guide-lang";
-import guide from "@/i18n/guide-perguntas-frequentes";
+import { useT } from "@/i18n/context";
+import guide from "@/i18n/pages/guide-perguntas-frequentes";
 import { GuideProse } from "@/i18n/guide-text";
-import { useGuide } from "@/i18n/guide-words";
+import { usePageMessages } from "@/i18n/page-messages";
 import { PERGUNTAS_FREQUENTES_PATH as PATH } from "@/lib/public-route-paths";
 
 export function Page() {
-  const words = useGuide(guide);
-  const locale = featureMessageLanguage(useGuideLang());
+  const words = usePageMessages(guide);
+  const locale = featureMessageLanguage(useT().lang);
   const all = useMemo(() => faqGroups(words, locale), [words, locale]);
   const [query, setQuery] = useState("");
   const deferred = useDeferredValue(query);

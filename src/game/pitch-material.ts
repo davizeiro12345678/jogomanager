@@ -5,10 +5,12 @@ import {
   mowUniforms,
   SNOW_GLSL,
   PITCH_PAINT_GLSL,
-  softenShadowFrustum,
+  TURF_COMMON_GLSL,
+  TURF_COAT,
+  TURF_MATTE_DEFINES,
   TURF_MATTE_GLSL,
   TURF_SHADING_GLSL,
-  TURF_SHADOW_COVER_GLSL,
+  TURF_SKY_GLSL,
   TURF_SPECULAR_GLSL,
   TURF_TILE_SCALE,
 } from "./turf-shading";
@@ -95,7 +97,7 @@ function pitchUniforms(options: PitchSurfaceOptions, wet: number) {
   };
 }
 
-/** Soil wear, paint and turf share one opaque, shadow-receiving surface.
+/** Soil wear, paint and turf share one opaque surface.
  * The old two transparent PBR overlays shaded the full pitch again for each
  * layer and produced depth conflicts in close views. Cached maps stay owned
  * by the texture cache; disposing this material never disposes those maps. */
@@ -118,7 +120,7 @@ export function createPitchSurfaceMaterial(options: PitchSurfaceOptions) {
   // The coat reads the environment a second time for every pixel of the pitch:
   // too dear for the low preset, whose sward mirrors the lamps by itself.
   const material =
-    wet > 0.45 && !lean
+    wet > TURF_COAT && !lean
       ? new THREE.MeshPhysicalMaterial({
           ...parameters,
           clearcoat: wet * (high ? 0.22 : 0.18),
@@ -129,12 +131,17 @@ export function createPitchSurfaceMaterial(options: PitchSurfaceOptions) {
   const uniforms = pitchUniforms(options, wet);
   material.userData["pitchUniforms"] = uniforms;
   material.customProgramCacheKey = () =>
-    `match-pitch-layers-v31:${snow}:${broadcast ? lean : "native"}`;
+    `match-pitch-layers-v32:${snow}:${broadcast ? lean : "native"}`;
   if (!broadcast) return material;
   if (lean) material.defines = { ...material.defines, TURF_LEAN: "", TURF_WET: wet.toFixed(4) };
-  // Rain needs the highlights: they are what makes the pitch look wet.
-  if (lean && wet < 0.5)
-    material.defines = { ...material.defines, TURF_MATTE: "", TURF_GLEAM: "0.010" };
+  // Rain needs the highlights: they are what makes the pitch look wet. The full
+  // presets keep them as soon as they lay the coat above.
+  if (wet < (lean ? 0.5 : TURF_COAT))
+    material.defines = {
+      ...material.defines,
+      ...TURF_MATTE_DEFINES,
+      ...(lean ? { TURF_KEEP: "1.0", TURF_GLEAM: "0.010", TURF_GRAZE: "0.0" } : {}),
+    };
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
     compileBroadcastSurface(shader, snow);
@@ -147,12 +154,12 @@ type PitchShader = Parameters<THREE.Material["onBeforeCompile"]>[0];
 /** Two texture reads: the leaf tile at two scales or, when lean, once beside the field. */
 function compileBroadcastSurface(shader: PitchShader, snow: boolean) {
   shader.vertexShader = shader.vertexShader
-    .replace("#include <common>", "#include <common>\nvarying vec2 vPitchUv;")
+    .replace("#include <common>", `${TURF_COMMON_GLSL}\nvarying vec2 vPitchUv;`)
     .replace("#include <uv_vertex>", "#include <uv_vertex>\nvPitchUv = uv;");
   shader.fragmentShader = shader.fragmentShader
     .replace(
       "#include <common>",
-      `#include <common>
+      `${TURF_COMMON_GLSL}
         varying vec2 vPitchUv;
         uniform float pitchWearOpacity; uniform vec3 pitchPaintColor;
         uniform float pitchGoalFlash; uniform vec3 pitchGoalColor;
@@ -161,10 +168,7 @@ function compileBroadcastSurface(shader: PitchShader, snow: boolean) {
         ${PITCH_PAINT_GLSL}`,
     )
     .replace("#include <lights_physical_pars_fragment>", TURF_MATTE_GLSL)
-    .replace(
-      "#include <shadowmap_pars_fragment>",
-      `#include <shadowmap_pars_fragment>\n${TURF_SHADOW_COVER_GLSL}`,
-    )
+    .replace("#include <lights_fragment_maps>", TURF_SKY_GLSL)
     .replace(
       "#include <map_fragment>",
       `
@@ -183,12 +187,13 @@ function compileBroadcastSurface(shader: PitchShader, snow: boolean) {
         vec2 mowFootprint = fwidth(vec2(dot(groundXZ, turfMow.xy),
           dot(groundXZ, vec2(-turfMow.y, turfMow.x))));
         diffuseColor.rgb = turfColour(groundXZ, mowFootprint, leafTone * 0.035);
-        diffuseColor.rgb *= max(0.0, 1.0 + leafTone * 0.62 + clumpTone * 0.24);
+        diffuseColor.rgb *= max(0.0, 1.0 + leafTone * 0.62 + clumpTone * 0.32);
         // Roots stay cool and tips dry out first.
         diffuseColor.rgb *= mix(vec3(0.94, 0.99, 1.06), vec3(1.06, 1.01, 0.90), leaf.r);
         // Traffic opens the sward from the gaps between leaves and between
-        // clumps, never as an even stain. The club decides how far.
-        float bareGround = min(1.0, turfTraffic * (0.22 + 1.7 * pitchWearOpacity) * (0.75 + 0.5 * pitchPlayed)
+        // clumps, never as an even stain. The club decides how far, and the
+        // ground staff hand over a pitch that shows little of it.
+        float bareGround = min(1.0, turfTraffic * (0.22 + 1.7 * pitchWearOpacity) * (0.35 + 0.9 * pitchPlayed)
           * (1.0 - smoothstep(0.24, 0.66,
             leaf.g + clumpTone * 0.24 - turfFleck * 0.16 - (turfTraffic - 0.5) * 0.34)));
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.128, 0.104, 0.052), bareGround * 0.85);
@@ -211,7 +216,9 @@ function compileBroadcastSurface(shader: PitchShader, snow: boolean) {
         float snowSoft = 0.13 + 0.3 * max(mowFootprint.x, mowFootprint.y);
         float snowCover = turfSnow(groundXZ, lineEdge,
           (leaf.g - 0.45) * 0.5 + clumpTone * 0.42, snowSoft);
-        float snowRim = 4.0 * snowCover * (1.0 - snowCover);
+        // Trodden ground keeps a veil of 0.40, which is no rim of anything.
+        float crust = max(0.0, snowCover - 0.40) / 0.60;
+        float snowRim = 4.0 * crust * (1.0 - crust);
         diffuseColor.rgb = mix(diffuseColor.rgb * (1.0 - snowRim * 0.35),
           ${SNOW_GLSL} * (1.0 - pitchFloodlight * 0.3) * (0.96 + clumpTone * 0.12 + turfPatch * 0.05 + turfFleck * 0.04) * (1.0 - snowRim * 0.14),
           snowCover * 0.94);
@@ -236,7 +243,7 @@ function compileBroadcastSurface(shader: PitchShader, snow: boolean) {
       "#include <normal_fragment_maps>",
       `// Leaf tilt plus the roller's lean. World axes need no tangent frame here.
           vec2 leafLean = (leaf.ba - 0.5) * 1.5 + ((clump.ba - 0.5) * TURF_CLUMP_TURN) * 0.55
-            - turfLay * 0.16;
+            - turfLay * 0.10;
           ${snow ? "leafLean *= 1.0 - snowCover * 0.6;" : ""}
           leafLean *= 1.0 - pitchPaintCoverage * 0.55;
           vec2 waterLean = leafLean * 0.12;
@@ -258,7 +265,7 @@ function compileBroadcastSurface(shader: PitchShader, snow: boolean) {
     )
     .replace(
       "#include <lights_fragment_begin>",
-      `${softenShadowFrustum(THREE.ShaderChunk.lights_fragment_begin)}
+      `${THREE.ShaderChunk.lights_fragment_begin}
           #ifdef USE_CLEARCOAT
           // A low sun in a puddle would burn out and swallow the white ball. In
           // the shade of the stands there is no sun to mirror.

@@ -175,6 +175,8 @@ export default function PlayerStudio({
   }, [preview, position, controlledAppearance, hairStyle, beard, physique, heightCm, weightKg]);
   const metadata = getAnnotatedClip(movement.id)?.metadata;
   const height = (appearance.height * 1.8).toLocaleString(featureMessageLanguage(lang), {
+    style: "unit",
+    unit: "meter",
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   });
@@ -194,7 +196,7 @@ export default function PlayerStudio({
           <p className="studio-kicker">{t("studio.kicker")}</p>
           <h2>{t("studio.title")}</h2>
         </div>
-        <span className="studio-height">{height} m</span>
+        <span className="studio-height">{height}</span>
         <label className="studio-framing">
           <Scan size={15} aria-hidden />
           <span className="sr-only">{t("studio.frame")}</span>
@@ -269,7 +271,12 @@ export default function PlayerStudio({
               </Canvas>
             </GraphicsBoundary>
           </div>
-          <div className="studio-keyboard-camera" role="group" aria-label={t("studio.frame")}>
+          <div
+            className="studio-keyboard-camera"
+            dir="ltr"
+            role="group"
+            aria-label={t("studio.frame")}
+          >
             {(
               [
                 ["left", "studio.left", ArrowLeft],

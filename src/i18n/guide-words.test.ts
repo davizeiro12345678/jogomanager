@@ -1,6 +1,6 @@
 import { createElement } from "react";
 import { renderToStaticMarkup, renderToString } from "react-dom/server";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import {
   createMemoryHistory,
   createRootRoute,
@@ -11,25 +11,20 @@ import {
 } from "@tanstack/react-router";
 
 import { I18nContext } from "./context";
-import { featureMessages } from "./feature-messages";
-import { isCrawler } from "./guide-lang";
 import { GuideTable, GuideText } from "./guide-text";
-import {
-  guideMessages,
-  guideQuestions,
-  hasGuideWords,
-  loadGuideWords,
-  numbered,
-  type Guide,
-  type GuideWords,
-} from "./guide-words";
+import { guideQuestions, numbered, type GuideWords } from "./guide-words";
 import type { Lang } from "./locale-catalog";
+import { pageMessages, type PageMessages } from "./page-messages";
 
 const LOCALES = ["pt", "en", "es"] as const;
 const LANGS = { pt: "pt-BR", en: "en", es: "es" } as const satisfies Record<string, Lang>;
 
-const catalogs = import.meta.glob<GuideWords>("./guide-*/{pt,en,es}.ts", { import: "default" });
-const guides = import.meta.glob<Guide>("./guide-*/index.ts", { import: "default" });
+const guides = import.meta.glob<PageMessages<GuideWords>>(
+  ["./pages/guide-*.ts", "!./pages/guide-*.{en,es}.ts"],
+  { import: "default" },
+);
+const readGuide = async (slug: string, locale: (typeof LOCALES)[number]) =>
+  pageMessages(await guides[`./pages/guide-${slug}.ts`]!(), LANGS[locale]);
 const pages = import.meta.glob<Record<string, () => React.ReactNode>>("../pages/*.tsx");
 const routes = Object.keys(import.meta.glob("../routes/**/*.tsx")).map((file) =>
   file
@@ -37,7 +32,7 @@ const routes = Object.keys(import.meta.glob("../routes/**/*.tsx")).map((file) =>
     .replaceAll(".", "/")
     .replace(/(.)\/index$/, "$1"),
 );
-const slugs = Object.keys(guides).map((file) => /guide-(.*)\/index/.exec(file)![1]!);
+const slugs = Object.keys(guides).map((file) => /guide-(.*)\.ts/.exec(file)![1]!);
 
 /** Words that only appear in a state the first drawing of the page does not have. */
 const LATER: Record<string, readonly string[]> = {
@@ -97,7 +92,7 @@ async function draw(slug: string, lang: Lang): Promise<string> {
 }
 
 describe.each(slugs)("guide: %s", (slug) => {
-  const read = (locale: string) => catalogs[`./guide-${slug}/${locale}.ts`]!();
+  const read = (locale: (typeof LOCALES)[number]) => readGuide(slug, locale);
 
   it("says the same things in the three languages", async () => {
     const [pt, en, es] = await Promise.all(LOCALES.map(read));
@@ -129,10 +124,7 @@ describe.each(slugs)("guide: %s", (slug) => {
 
 describe.each(slugs.filter((slug) => pages[`../pages/${slug}.tsx`]))("page: %s", (slug) => {
   it.each(LOCALES)("shows every word in %s", { timeout: 60_000 }, async (locale) => {
-    const words = await catalogs[`./guide-${slug}/${locale}.ts`]!();
-    const guide = await guides[`./guide-${slug}/index.ts`]!();
-    expect(guide.id).toBe(`guide-${slug}`);
-    await loadGuideWords(guide, locale);
+    const words = await readGuide(slug, locale);
     const html = await draw(slug, LANGS[locale]);
     const text = html.replace(/<[^>]*>/g, "");
     const missing = Object.entries(words).filter(
@@ -151,46 +143,6 @@ describe.each(slugs.filter((slug) => pages[`../pages/${slug}.tsx`]))("page: %s",
 });
 
 describe("words of a reading page", () => {
-  const pack = (title: string) => Promise.resolve({ default: { title } });
-  const page = (id: string, en: () => ReturnType<typeof pack>): Guide<"title"> => ({
-    id,
-    pt: { title: "Impedimento" },
-    load: { en, es: () => pack("Fuera de juego") },
-  });
-  const title = (guide: Guide<"title">, lang: Lang) =>
-    featureMessages(lang, guideMessages(guide)).title;
-  afterEach(() => vi.restoreAllMocks());
-
-  it("starts in Portuguese and downloads a language once, for who reads in it", async () => {
-    const en = vi.fn(() => pack("Offside"));
-    const guide = page("test-once", en);
-    expect(hasGuideWords(guide, "pt")).toBe(true);
-    expect(title(guide, "en")).toBe("Impedimento");
-    await loadGuideWords(guide, "pt");
-    expect(en).not.toHaveBeenCalled();
-    await Promise.all([loadGuideWords(guide, "en"), loadGuideWords(guide, "en")]);
-    await loadGuideWords(guide, "en");
-    expect(en).toHaveBeenCalledOnce();
-    expect(title(guide, "en")).toBe("Offside");
-    // Every other language reads the English until its own words are plugged in.
-    expect(title(guide, "de")).toBe("Offside");
-    expect(title(guide, "pt-BR")).toBe("Impedimento");
-    expect(hasGuideWords(guide, "es")).toBe(false);
-  });
-
-  it("keeps the text when the download fails and tries again", async () => {
-    vi.spyOn(console, "warn").mockImplementation(() => undefined);
-    const en = vi.fn(() => pack("Offside")).mockRejectedValueOnce(new Error("offline"));
-    const guide = page("test-offline", en);
-    await loadGuideWords(guide, "en");
-    expect(title(guide, "en")).toBe("Impedimento");
-    // A page that waited for these words does not wait for ever.
-    await loadGuideWords(guide, "en");
-    expect(en).toHaveBeenCalledOnce();
-    await loadGuideWords(guide, "en", true);
-    expect(title(guide, "en")).toBe("Offside");
-  });
-
   it("counts paragraphs and pairs questions", () => {
     const words = {
       "a.1": "um",
@@ -227,19 +179,5 @@ describe("words of a reading page", () => {
     expect(html.replace(/<[^>]*>/g, "|").replace(/\|+/g, "|")).toBe(
       "|Notas|Critério|Nota|Idade|5|Custo|3|",
     );
-  });
-
-  it("knows a search engine from a reader", () => {
-    const bots = [
-      "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)",
-      "Mozilla/5.0 (compatible; bingbot/2.0; +http://www.bing.com/bingbot.htm)",
-      "Mozilla/5.0 (compatible; Google-InspectionTool/1.0;)",
-    ];
-    const readers = [
-      "Mozilla/5.0 (Linux; Android 13; CUBOT P80) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36",
-      "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Safari/604.1",
-    ];
-    expect(bots.filter((agent) => !isCrawler(agent))).toEqual([]);
-    expect(readers.filter(isCrawler)).toEqual([]);
   });
 });

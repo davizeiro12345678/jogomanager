@@ -10,8 +10,9 @@ import { castersOf, OVER_SHADOWS } from "./pitch-casters";
 /** What the shadow needs to know about the match around the athletes. */
 export type PitchLight = Readonly<{ time: TimeOfDay; weather: Weather }>;
 
-/** Twenty-two athletes and three officials of thirteen capsules, and the ball. */
-const CAPSULES = 326;
+/** Twenty-two athletes and three officials of thirteen capsules, the ball, and two
+ * goals of three. */
+const CAPSULES = 332;
 
 /**
  * Each instance is one capsule and each layer one lamp; the last layer is the

@@ -3,6 +3,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import * as THREE from "three";
 import type { SimView } from "@/game/sim-contracts";
+import { standShadeUniforms } from "@/game/stand-shade";
 import { PitchResponse } from "./PitchResponse";
 const observed = vi.hoisted(() => ({
   memos: [] as unknown[],
@@ -249,6 +250,39 @@ describe("what boots and the ball throw up", () => {
     expect(kinds()).toEqual([]);
     expect(mesh.count).toBe(128);
     dispose();
+  });
+
+  it("dims with the shade of the stands wherever its GLSL runs", () => {
+    const keys = [true, false].map((webgl2) => {
+      observed.memos.length = observed.refs.length = 0;
+      observed.layouts.length = observed.frames.length = 0;
+      const { material, dispose } = mount({ wet: 0.55, webgl2 });
+      const { vertexShader, fragmentShader } = THREE.ShaderLib.lambert;
+      const shader = {
+        uniforms: {} as Record<string, unknown>,
+        vertexShader,
+        fragmentShader,
+      };
+      material.onBeforeCompile(
+        shader as unknown as THREE.WebGLProgramParametersWithUniforms,
+        {} as THREE.WebGLRenderer,
+      );
+      const source = shader.fragmentShader;
+      expect(source.split("standLight(shadeAt)")).toHaveLength(webgl2 ? 2 : 1);
+      expect(source.split("float standLight(")).toHaveLength(webgl2 ? 2 : 1);
+      expect(source).toContain("diffuseColor.a *= sprintFade");
+      if (webgl2) {
+        expect(shader.uniforms["standSun"]).toBe(standShadeUniforms.standSun);
+        // A drop stands up by itself: the shade needs the place it stands at.
+        expect(
+          shader.vertexShader.indexOf("mvPosition = viewMatrix * vec4(foot, 1.0)"),
+        ).toBeLessThan(shader.vertexShader.indexOf("vViewPosition = - mvPosition.xyz"));
+      }
+      const key = material.customProgramCacheKey();
+      dispose();
+      return key;
+    });
+    expect(keys[0]).not.toBe(keys[1]);
   });
 
   it("prints one boot per stride, left and right of the runner in turn", () => {

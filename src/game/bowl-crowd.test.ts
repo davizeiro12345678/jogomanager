@@ -2,10 +2,11 @@ import * as THREE from "three";
 import { Frustum, Matrix4, PerspectiveCamera } from "three";
 import { describe, expect, it } from "vitest";
 import { bowlCrowdMaterial, createBowlCrowdUniforms, printCrowdKit } from "./bowl-crowd-material";
-import { bowlAttendance } from "./bowl-attendance";
+import { bowlAttendance, crowdWardrobe } from "./bowl-attendance";
 import { BowlNearSeats } from "./bowl-near-seats";
-import { bowlSupporterGeometry, CHAIR_REGION } from "./bowl-supporter-geometry";
+import { bowlSupporterGeometry, CHAIR_REGION, SUPPORTER_ORIGIN } from "./bowl-supporter-geometry";
 import { bowlHeightAt, bowlLayout, bowlSeats } from "./stadium-bowl-layout";
+import { stadiumChairGeometry } from "./stadium-seat-geometry";
 
 const seats = bowlSeats(bowlLayout(11));
 const attendance = (share: number) => bowlAttendance(seats, "#c8102e", "#0a6b3d", share);
@@ -23,6 +24,10 @@ describe("seated crowd", () => {
       for (const name of ["normal", "color", "crowdLimb"])
         expect(model.getAttribute(name).count).toBe(vertices);
       expect(new Set(region).has(CHAIR_REGION)).toBe(true);
+      // Two faces that share vertices cancel their normals and turn black.
+      const normal = model.getAttribute("normal");
+      for (const i of new Set(model.index!.array))
+        expect(Math.hypot(normal.getX(i), normal.getY(i), normal.getZ(i))).toBeCloseTo(1, 3);
       const essential = model.userData["essentialIndices"] as number;
       expect(essential % 3).toBe(0);
       expect(essential).toBeLessThan(model.index!.count);
@@ -30,6 +35,26 @@ describe("seated crowd", () => {
       const limbs = model.getAttribute("crowdLimb");
       for (let i = 0; i < essential; i++) expect(limbs.getY(model.index!.getX(i))).toBe(0);
     }
+  });
+
+  it("shows the back of a far chair, whose material draws one side", () => {
+    const material = bowlCrowdMaterial(createBowlCrowdUniforms(), false);
+    expect(material.side).toBe(THREE.FrontSide);
+    material.dispose();
+    const chair = stadiumChairGeometry("far");
+    const position = chair.getAttribute("position");
+    const index = chair.index!;
+    const at = (i: number) => new THREE.Vector3().fromBufferAttribute(position, index.getX(i));
+    let [front, back] = [0, 0];
+    for (let i = 0; i < index.count; i += 3) {
+      const [a, b, c] = [at(i), at(i + 1), at(i + 2)];
+      if (Math.min(a.y, b.y, c.y) < 0.4) continue;
+      const area = b.sub(a).cross(c.sub(a));
+      if (area.z > 0) front += area.z;
+      else back -= area.z;
+    }
+    expect(back).toBeGreaterThan(0.1);
+    expect(back).toBeCloseTo(front, 1);
   });
 
   it("seats every chair once, in culled blocks, the same way every time", () => {
@@ -122,7 +147,7 @@ describe("seated crowd", () => {
   });
 
   it("reads the mood of a seat before colour, limbs and lift use it", () => {
-    const { vertexShader, fragmentShader } = THREE.ShaderLib.lambert;
+    const { vertexShader, fragmentShader } = THREE.ShaderLib.basic;
     const material = bowlCrowdMaterial(createBowlCrowdUniforms(), false);
     const shader = {
       uniforms: {},
@@ -135,6 +160,17 @@ describe("seated crowd", () => {
     expect(feel).toBeGreaterThan(0);
     for (const use of ["crowdCheer", "crowdArticulate(", "crowdLift()"])
       expect(main.indexOf(use), use).toBeGreaterThan(feel);
+    // The crowd carries its own light: without these two it would be a flat print.
+    expect(main).toContain("vCrowdLight.rgb = crowdShine(");
+    expect(shader.fragmentShader).toContain("outgoingLight * vCrowdLight.rgb");
+    // Rows of every ground: only the two under the balcony stay seated.
+    const [, room] = main.match(/headroom = step\(([\d.]+), abs\(standBalcony\.y - seat\.y\)\)/)!;
+    for (const rings of [9, 11, 16]) {
+      const { rows, lowerRows } = bowlLayout(rings);
+      const edge = rows[lowerRows]!.y - 1.25;
+      const seated = rows.filter(({ y }) => Math.abs(edge - y - SUPPORTER_ORIGIN) < Number(room));
+      expect(seated).toEqual(rows.slice(lowerRows - 2, lowerRows));
+    }
     material.dispose();
   });
 
@@ -159,6 +195,18 @@ describe("seated crowd", () => {
     // A red band on white, on a crowd dressed in red: the white is what shows.
     printCrowdKit(target, { ...kit, base: "#ffffff", detail: kit.base, pattern: "band" }, kit.base);
     expect(target.y).toBeGreaterThan(0.7);
+  });
+
+  it("dresses no club in cloth brighter than cotton", () => {
+    for (const club of ["#ffffff", "#f7e733", "#c8102e", "#101010"]) {
+      const { shirtOf, printed } = crowdWardrobe(club, "#ffffff");
+      expect(printed.size).toBe(4);
+      for (let seat = 0; seat < 400; seat++) {
+        const { r, g, b } = shirtOf(seat, seat % 12, seat % 4, (seat % 97) / 97);
+        // The seat adds up to 12% of its own.
+        expect(1.12 * (r * 0.2126 + g * 0.7152 + b * 0.0722)).toBeLessThan(0.75);
+      }
+    }
   });
 
   it("holds up the letters of the club behind the home goal, and only there", () => {

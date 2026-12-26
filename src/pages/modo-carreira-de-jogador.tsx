@@ -2,15 +2,16 @@ import { Link } from "@tanstack/react-router";
 
 import { GuideShell, Section } from "@/components/GuideShell";
 import { buttonVariants } from "@/components/ui/button-variants";
-import guide from "@/i18n/guide-modo-carreira-de-jogador";
+import guide from "@/i18n/pages/guide-modo-carreira-de-jogador";
 import { GuideProse } from "@/i18n/guide-text";
-import { numbered, useGuide } from "@/i18n/guide-words";
+import { numbered } from "@/i18n/guide-words";
+import { usePageMessages } from "@/i18n/page-messages";
 import { MODO_CARREIRA_DE_JOGADOR_PATH as PATH } from "@/lib/public-route-paths";
 
 const SECTIONS = ["modo", "criar", "origem", "semana", "temporadas", "arquivo"] as const;
 
 export function PlayerCareerGuide() {
-  const words = useGuide(guide);
+  const words = usePageMessages(guide);
   const profile = numbered(words, "criar.cards", "text");
   const actions = (
     <div className="article-actions">

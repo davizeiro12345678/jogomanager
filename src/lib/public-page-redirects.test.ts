@@ -64,14 +64,17 @@ describe("retired public pages", () => {
   });
 
   it("keeps canonical discovery resources free of retired URLs", () => {
-    const navigation = readFileSync(new URL("./public-pages.ts", import.meta.url), "utf8");
+    const navigation = readFileSync(
+      new URL("../i18n/pages/public-links.ts", import.meta.url),
+      "utf8",
+    );
     const llms = readFileSync(new URL("../../public/llms.txt", import.meta.url), "utf8");
     const indexedPaths = PUBLIC_PAGE_INVENTORY.map(({ path }) => path);
     expect(new Set(indexedPaths).size).toBe(indexedPaths.length);
     for (const [source, target] of Object.entries(PUBLIC_PAGE_REDIRECTS)) {
       expect(indexedPaths).not.toContain(source);
       expect(indexedPaths).toContain(target);
-      expect(navigation).not.toContain(`to: "${source}"`);
+      expect(navigation).not.toContain(`"${source}"`);
       expect(llms).not.toContain(`https://jogomanager.com${source}`);
     }
     for (const match of llms.matchAll(/\]\(https:\/\/jogomanager\.com([^)]*)\)/g)) {

@@ -12,7 +12,13 @@ import {
   Text,
 } from "@react-email/components";
 
+import { emailLanguage, emailMessages } from "@/i18n/email-messages";
+import { fillMessage } from "@/i18n/feature-messages";
+import type { Lang } from "@/i18n/locale-catalog";
+import { richText } from "@/i18n/rich-text";
+
 interface EmailChangeEmailProps {
+  lang?: Lang;
   siteName: string;
   // oldEmail is the user's current address (HookData.OldEmail). For the
   // NEW-recipient half of a secure email_change fanout, `email` equals the
@@ -25,41 +31,43 @@ interface EmailChangeEmailProps {
 }
 
 export const EmailChangeEmail = ({
+  lang,
   siteName,
   oldEmail,
   newEmail,
   confirmationUrl,
-}: EmailChangeEmailProps) => (
-  <Html lang="pt-BR" dir="ltr">
-    <Head>
-      <style>{darkModeCss}</style>
-    </Head>
-    <Preview>Confirme a troca de e-mail no {siteName}</Preview>
-    <Body style={main}>
-      <Container style={container}>
-        <Heading style={h1}>Confirme a troca de e-mail</Heading>
-        <Text style={text}>
-          Você pediu para trocar o e-mail da sua conta no {siteName} de{" "}
-          <Link href={`mailto:${oldEmail}`} style={link}>
-            {oldEmail}
-          </Link>{" "}
-          para{" "}
-          <Link href={`mailto:${newEmail}`} style={link}>
-            {newEmail}
-          </Link>
-          .
-        </Text>
-        <Text style={text}>Toque no botão abaixo para confirmar:</Text>
-        <Button className="dm-btn" style={button} href={confirmationUrl}>
-          Confirmar troca
-        </Button>
-        <Text style={footer}>
-          Não pediu esta troca? Troque sua senha agora para proteger sua conta.
-        </Text>
-      </Container>
-    </Body>
-  </Html>
-);
+}: EmailChangeEmailProps) => {
+  const { emailChange: words } = emailMessages(lang);
+  const address = (email: string) => (
+    <Link href={`mailto:${email}`} style={link}>
+      {email}
+    </Link>
+  );
+  return (
+    <Html lang={emailLanguage(lang)} dir="ltr">
+      <Head>
+        <style>{darkModeCss}</style>
+      </Head>
+      <Preview>{fillMessage(words.preview, { site: siteName })}</Preview>
+      <Body style={main}>
+        <Container style={container}>
+          <Heading style={h1}>{words.title}</Heading>
+          <Text style={text}>
+            {richText(fillMessage(words.text, { site: siteName, old: oldEmail, new: newEmail }), {
+              old: address,
+              new: address,
+            })}
+          </Text>
+          <Text style={text}>{words.confirm}</Text>
+          <Button className="dm-btn" style={button} href={confirmationUrl}>
+            {words.button}
+          </Button>
+          <Text style={footer}>{words.note}</Text>
+        </Container>
+      </Body>
+    </Html>
+  );
+};
 
 export default EmailChangeEmail;
 

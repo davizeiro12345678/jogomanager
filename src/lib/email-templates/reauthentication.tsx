@@ -2,27 +2,31 @@ import * as React from "react";
 
 import { Body, Container, Head, Heading, Html, Preview, Text } from "@react-email/components";
 
+import { emailLanguage, emailMessages } from "@/i18n/email-messages";
+import type { Lang } from "@/i18n/locale-catalog";
+
 interface ReauthenticationEmailProps {
+  lang?: Lang;
   token: string;
 }
 
-export const ReauthenticationEmail = ({ token }: ReauthenticationEmailProps) => (
-  <Html lang="pt-BR" dir="ltr">
-    <Head />
-    <Preview>Seu código de verificação</Preview>
-    <Body style={main}>
-      <Container style={container}>
-        <Heading style={h1}>Confirme que é você</Heading>
-        <Text style={text}>Use o código abaixo para confirmar sua identidade:</Text>
-        <Text style={codeStyle}>{token}</Text>
-        <Text style={footer}>
-          O código expira em poucos minutos. Não pediu? Ignore este e-mail. Nunca compartilhe este
-          código com ninguém.
-        </Text>
-      </Container>
-    </Body>
-  </Html>
-);
+export const ReauthenticationEmail = ({ lang, token }: ReauthenticationEmailProps) => {
+  const { code: words } = emailMessages(lang);
+  return (
+    <Html lang={emailLanguage(lang)} dir="ltr">
+      <Head />
+      <Preview>{words.preview}</Preview>
+      <Body style={main}>
+        <Container style={container}>
+          <Heading style={h1}>{words.title}</Heading>
+          <Text style={text}>{words.text}</Text>
+          <Text style={codeStyle}>{token}</Text>
+          <Text style={footer}>{words.note}</Text>
+        </Container>
+      </Body>
+    </Html>
+  );
+};
 
 export default ReauthenticationEmail;
 

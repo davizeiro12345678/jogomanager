@@ -142,7 +142,7 @@ export function StadiumRoof({
         </mesh>
         <mesh position={[0, height, -(FIELD_Z + middle)]}>
           <boxGeometry args={[longSpan, 0.6, depth]} />
-          <meshStandardMaterial color="#4b5661" roughness={0.75} metalness={0.25} />
+          <meshStandardMaterial color="#39434d" roughness={0.75} metalness={0.25} />
         </mesh>
         {/* forro iluminado por baixo */}
         <mesh
@@ -156,7 +156,7 @@ export function StadiumRoof({
           <group key={`rx${x}`}>
             <mesh position={[x * (FIELD_X + middle), height, 0]}>
               <boxGeometry args={[depth, 0.6, endSpan]} />
-              <meshStandardMaterial color="#4b5661" roughness={0.75} metalness={0.25} />
+              <meshStandardMaterial color="#39434d" roughness={0.75} metalness={0.25} />
             </mesh>
             <mesh
               // Below the long ceiling, which crosses it at the corners.
@@ -182,7 +182,7 @@ export function StadiumRoof({
             <group key={`c${i}`} position={[cx, height, cz]} rotation={[0, rotY, 0]}>
               <mesh>
                 <boxGeometry args={[cornerWidth, 0.65, cornerDepth]} />
-                <meshStandardMaterial color="#4b5661" roughness={0.75} metalness={0.25} />
+                <meshStandardMaterial color="#39434d" roughness={0.75} metalness={0.25} />
               </mesh>
               <mesh
                 position={[0, -0.42, 0]}
@@ -209,7 +209,7 @@ export function StadiumRoof({
         </mesh>
         <mesh position={[0, height, FIELD_Z + middle]}>
           <boxGeometry args={[longSpan, 0.6, depth]} />
-          <meshStandardMaterial color="#4b5661" roughness={0.75} metalness={0.25} />
+          <meshStandardMaterial color="#39434d" roughness={0.75} metalness={0.25} />
         </mesh>
         <mesh
           position={[0, height - 0.42, FIELD_Z + middle]}

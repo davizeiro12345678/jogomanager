@@ -1,13 +1,13 @@
 import { GuideShell, Section } from "@/components/GuideShell";
-import guide from "@/i18n/guide-analise-de-partida-de-futebol";
+import guide from "@/i18n/pages/guide-analise-de-partida-de-futebol";
 import { GuideProse, GuideTable } from "@/i18n/guide-text";
-import { useGuide } from "@/i18n/guide-words";
+import { usePageMessages } from "@/i18n/page-messages";
 import { ANALISE_DE_PARTIDA_DE_FUTEBOL_PATH as PATH } from "@/lib/public-route-paths";
 
 const SECTIONS = ["pergunta", "metricas", "diagnostico", "comparar", "rotina"] as const;
 
 export function MatchAnalysisPage() {
-  const words = useGuide(guide);
+  const words = usePageMessages(guide);
   return (
     <GuideShell words={words} path={PATH} readMinutes={8} level="intermediate" toc={SECTIONS}>
       <Section id="pergunta" title={words["pergunta.title"]}>

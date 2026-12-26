@@ -79,6 +79,7 @@ import {
 const CinematicLens = lazy(() => import("./cinematic/CinematicLens"));
 import { detectQuality, type QualityLevel } from "@/game/device";
 import { useT } from "@/i18n/provider";
+import { sceneFallbackMessages } from "@/i18n/scene-fallback-messages";
 
 type SetKind = CinematicSet;
 
@@ -416,6 +417,7 @@ export const CinematicStage3D = memo(function CinematicStage3D({
   voiceClockRef?: CinematicVoiceClockRef | undefined;
   voicePlayingRef?: { current: boolean } | undefined;
 }) {
+  const words = sceneFallbackMessages(useT().lang);
   const kind = cinematicSetFor(art);
   const webglAvailable = useMemo(() => supportsWebGL(), []);
   const initialQuality = useMemo(() => detectQuality(), []);
@@ -526,7 +528,7 @@ export const CinematicStage3D = memo(function CinematicStage3D({
             onClick={onUnavailable}
             className="absolute inset-0 z-10 bg-background p-8 text-white"
           >
-            A cena 3D não carregou. Abrir cena ilustrada.
+            {words.failed}
           </button>
         }
       >

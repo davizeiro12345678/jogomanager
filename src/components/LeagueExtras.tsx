@@ -2,12 +2,16 @@ import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 
 import { buttonVariants } from "@/components/ui/button-variants";
+import { useLeagueWords } from "@/hooks/useLeagueWords";
+import { useT } from "@/i18n/context";
+import { featureMessageLanguage, fillMessage } from "@/i18n/feature-messages";
+import { richText } from "@/i18n/rich-text";
+import { countryIn } from "@/lib/league-countries";
 import { LEAGUE_LABELS } from "@/lib/league-labels";
 import type { LeagueTable, StandingRow, TopPlayer } from "@/lib/real-football.functions";
 
 /** Data-driven, league-specific sections; every sentence is derived from the real numbers. */
 
-const decimal = (value: number) => value.toFixed(2).replace(".", ",");
 const ppg = (s: StandingRow["home"]) => (s.played ? (s.win * 3 + s.draw) / s.played : 0);
 const rowClass = "flex items-center gap-3 border-t border-border py-3";
 
@@ -41,6 +45,7 @@ function PlayerList({
   players: TopPlayer[];
   metric: "goals" | "assists";
 }) {
+  const { words } = useLeagueWords();
   if (!players.length) return null;
   return (
     <LeagueSection id={id} title={title}>
@@ -61,14 +66,16 @@ function PlayerList({
             <span className="min-w-0 flex-1">
               <strong>{p.name}</strong>
               <span className="block text-sm text-muted-foreground">
-                {[p.team, p.age && `${p.age} anos`, p.nationality].filter(Boolean).join(" · ")}
+                {[p.team, p.age && fillMessage(words.age, { n: p.age }), p.nationality]
+                  .filter(Boolean)
+                  .join(" · ")}
               </span>
             </span>
-            <span className="text-right tabular-nums">
-              <strong>
-                {p[metric]} {metric === "goals" ? "gols" : "assistências"}
-              </strong>
-              <span className="block text-sm text-muted-foreground">{p.apps} jogos</span>
+            <span className="text-end tabular-nums">
+              <strong>{fillMessage(words[metric], { n: p[metric] })}</strong>
+              <span className="block text-sm text-muted-foreground">
+                {fillMessage(words.matches, { n: p.apps })}
+              </span>
             </span>
           </li>
         ))}
@@ -78,26 +85,47 @@ function PlayerList({
 }
 
 export function TopPlayers({ table }: { table: LeagueTable }) {
+  const { words, decimal } = useLeagueWords();
   const [top] = table.scorers;
   const [server] = table.assisters;
   return (
     <>
       {top && (
         <p className="max-w-2xl">
-          O artilheiro é <strong>{top.name}</strong> ({top.team}), com {top.goals} gols em{" "}
-          {top.apps} jogos
-          {top.apps ? `, média de ${decimal(top.goals / top.apps)} por partida` : ""}
-          {top.goals && top.minutes
-            ? ` e um gol a cada ${Math.round(top.minutes / top.goals)} minutos`
-            : ""}
-          .
+          {richText(
+            fillMessage(
+              !top.apps
+                ? words.scorer
+                : top.goals && top.minutes
+                  ? words.scorerMinutes
+                  : words.scorerAverage,
+              {
+                name: top.name,
+                team: top.team,
+                goals: top.goals,
+                apps: top.apps,
+                average: decimal(top.goals / top.apps),
+                minutes: Math.round(top.minutes / top.goals),
+              },
+            ),
+            { b: (name) => <strong>{name}</strong> },
+          )}
           {server &&
-            ` Quem mais dá passes para gol é ${server.name} (${server.team}), com ${server.assists} assistências.`}
+            ` ${fillMessage(words.assister, {
+              name: server.name,
+              team: server.team,
+              n: server.assists,
+            })}`}
         </p>
       )}
-      <PlayerList title="Artilharia" id="artilharia" players={table.scorers} metric="goals" />
       <PlayerList
-        title="Líderes de assistências"
+        title={words.scorersTitle}
+        id="artilharia"
+        players={table.scorers}
+        metric="goals"
+      />
+      <PlayerList
+        title={words.assistersTitle}
         id="assistencias"
         players={table.assisters}
         metric="assists"
@@ -107,6 +135,7 @@ export function TopPlayers({ table }: { table: LeagueTable }) {
 }
 
 export function Prospects({ table }: { table: LeagueTable }) {
+  const { words, decimal } = useLeagueWords();
   const seen = new Set<string>();
   const young = [...table.scorers, ...table.assisters]
     .filter((p) => p.age !== null && p.age <= 23)
@@ -114,22 +143,21 @@ export function Prospects({ table }: { table: LeagueTable }) {
     .slice(0, 6);
   if (!young.length) return null;
   return (
-    <LeagueSection id="promessas" title="Promessas para contratar no modo carreira">
-      <p>
-        Jogadores de até 23 anos que já aparecem entre os melhores da temporada. No jogo, atletas
-        jovens evoluem com treino e minutos em campo. Contratar cedo costuma custar menos do que
-        esperar o preço subir.
-      </p>
+    <LeagueSection id="promessas" title={words.prospectsTitle}>
+      <p>{words.prospects}</p>
       <ul className="grid gap-x-8 sm:grid-cols-2 lg:grid-cols-3">
         {young.map((p) => (
           <li key={p.name} className="border-t border-border py-3">
             <strong>{p.name}</strong>
             <span className="block text-sm text-muted-foreground">
-              {p.age} anos · {p.team}
+              {fillMessage(words.age, { n: p.age! })} · {p.team}
             </span>
             <span className="block text-sm tabular-nums text-muted-foreground">
-              Gols: {p.goals} · Assistências: {p.assists}
-              {p.rating ? ` · Nota: ${decimal(p.rating)}` : ""}
+              {fillMessage(p.rating ? words.prospectRated : words.prospect, {
+                goals: p.goals,
+                assists: p.assists,
+                rating: decimal(p.rating ?? 0),
+              })}
             </span>
           </li>
         ))}
@@ -139,6 +167,7 @@ export function Prospects({ table }: { table: LeagueTable }) {
 }
 
 function VenueList({ title, rows }: { title: string; rows: StandingRow[] }) {
+  const { words, decimal } = useLeagueWords();
   return (
     <div>
       <h3 className="font-sans text-base font-semibold tracking-normal">{title}</h3>
@@ -147,7 +176,10 @@ function VenueList({ title, rows }: { title: string; rows: StandingRow[] }) {
           <li key={r.team.id} className="border-t border-border py-3">
             {r.team.name}
             <span className="block text-sm tabular-nums text-muted-foreground">
-              Pontos por jogo em casa: {decimal(ppg(r.home))} · fora: {decimal(ppg(r.away))}
+              {fillMessage(words.venuePoints, {
+                home: decimal(ppg(r.home)),
+                away: decimal(ppg(r.away)),
+              })}
             </span>
           </li>
         ))}
@@ -157,50 +189,50 @@ function VenueList({ title, rows }: { title: string; rows: StandingRow[] }) {
 }
 
 export function HomeAway({ rows }: { rows: StandingRow[] }) {
+  const { words } = useLeagueWords();
   if (rows.length < 6) return null;
   const byVenue = [...rows].sort((a, b) => ppg(b.home) - ppg(b.away) - (ppg(a.home) - ppg(a.away)));
   return (
-    <LeagueSection id="casa-fora" title="Casa x fora: quem depende do mando">
+    <LeagueSection id="casa-fora" title={words.venueTitle}>
       <div className="grid gap-6 sm:grid-cols-2 sm:gap-8">
-        <VenueList title="Fortes só em casa" rows={byVenue.slice(0, 3)} />
-        <VenueList title="Rendem bem fora" rows={byVenue.slice(-3).reverse()} />
+        <VenueList title={words.strongHome} rows={byVenue.slice(0, 3)} />
+        <VenueList title={words.strongAway} rows={byVenue.slice(-3).reverse()} />
       </div>
-      <p>
-        No jogo, contra um time que depende da própria torcida, feche o meio-campo quando a partida
-        for na casa dele e pressione no campo de ataque quando ele visitar o seu estádio.
-      </p>
+      <p>{words.venueTip}</p>
     </LeagueSection>
   );
 }
 
 // The data source describes the places in English: "Promotion - Champions League (Group Stage: )".
-const ZONE_WORDS: readonly (readonly [RegExp, string])[] = [
-  [/^Promotion - /i, "Vaga: "],
-  [/^Promotion\b/i, "Acesso"],
-  [/^Relegation - /i, "Rebaixamento: "],
-  [/\(Relegation\)/i, "(repescagem contra o rebaixamento)"],
-  [/^Relegation\b/i, "Rebaixamento"],
-  [/Group Stage/i, "fase de grupos"],
-  [/League (?:Phase|Stage)/i, "fase de liga"],
-  [/Qualification|Qualifying(?: Round)?/i, "fase preliminar"],
-  [/Play[ -]?Offs?/i, "mata-mata"],
-  [/\s*\(Promotion\)/i, ""],
-  [/\s*:\s*\)/, ")"],
+// Each part is replaced by the word at the same place of `stakes`, in the catalogue.
+const ZONE_PARTS: readonly RegExp[] = [
+  /^Promotion - /i,
+  /^Promotion\b/i,
+  /^Relegation - /i,
+  /\(Relegation\)/i,
+  /^Relegation\b/i,
+  /Group Stage/i,
+  /League (?:Phase|Stage)/i,
+  /Qualification|Qualifying(?: Round)?/i,
+  /Play[ -]?Offs?/i,
 ];
-const zoneName = (description: string) =>
-  ZONE_WORDS.reduce((text, [word, translation]) => text.replace(word, translation), description);
+const zoneName = (description: string, stakes: readonly string[]) =>
+  ZONE_PARTS.reduce((text, part, at) => text.replace(part, stakes[at]!), description)
+    .replace(/\s*\(Promotion\)/i, "")
+    .replace(/\s*:\s*\)/, ")");
 
 export function Zones({ rows }: { rows: StandingRow[] }) {
+  const { words } = useLeagueWords();
   const zones = new Map<string, string[]>();
   for (const r of rows)
     if (r.description) zones.set(r.description, [...(zones.get(r.description) ?? []), r.team.name]);
   if (!zones.size) return null;
   return (
-    <LeagueSection id="zonas" title="O que está em jogo">
+    <LeagueSection id="zonas" title={words.stakesTitle}>
       <dl>
         {[...zones].map(([description, teams]) => (
           <div key={description} className="border-t border-border py-3">
-            <dt className="font-semibold">{zoneName(description)}</dt>
+            <dt className="font-semibold">{zoneName(description, words.stakes)}</dt>
             <dd className="mt-1 text-muted-foreground">{teams.join(", ")}</dd>
           </div>
         ))}
@@ -209,45 +241,18 @@ export function Zones({ rows }: { rows: StandingRow[] }) {
   );
 }
 
-// Reasons as the data source writes them; one that is not here is shown as it came.
-const ABSENCES: Record<string, string> = {
-  "achilles tendon injury": "Lesão no tendão de Aquiles",
-  "ankle injury": "Lesão no tornozelo",
-  "back injury": "Lesão nas costas",
-  "broken leg": "Fratura na perna",
-  "calf injury": "Lesão na panturrilha",
-  "coach's decision": "Decisão do técnico",
-  concussion: "Concussão",
-  "foot injury": "Lesão no pé",
-  "groin injury": "Lesão na virilha",
-  hamstring: "Lesão na coxa",
-  "hamstring injury": "Lesão na coxa",
-  "hip injury": "Lesão no quadril",
-  illness: "Doença",
-  inactive: "Fora da lista",
-  injury: "Lesão",
-  "knee injury": "Lesão no joelho",
-  knock: "Pancada",
-  "missing fixture": "Fora do jogo",
-  "muscle injury": "Lesão muscular",
-  questionable: "Dúvida",
-  "red card": "Cartão vermelho",
-  "shoulder injury": "Lesão no ombro",
-  suspended: "Suspenso",
-  "thigh injury": "Lesão na coxa",
-  "yellow cards": "Suspenso por cartões amarelos",
-};
-
 export function Injuries({ injuries }: { injuries: LeagueTable["injuries"] }) {
+  const { words } = useLeagueWords();
+  const absences: Record<string, string> = words.absences;
   if (!injuries.length) return null;
   return (
-    <LeagueSection id="desfalques" title="Desfalques recentes">
+    <LeagueSection id="desfalques" title={words.absencesTitle}>
       <ul className="grid gap-x-8 sm:grid-cols-2">
         {injuries.map(({ player, team, reason, type }) => (
           <li key={`${team}-${player}`} className="border-t border-border py-3">
             <strong>{player}</strong>
             <span className="block text-sm text-muted-foreground">
-              {[team, ABSENCES[(reason || type).toLowerCase()] ?? (reason || type)]
+              {[team, absences[(reason || type).toLowerCase()] ?? (reason || type)]
                 .filter(Boolean)
                 .join(" · ")}
             </span>
@@ -259,8 +264,9 @@ export function Injuries({ injuries }: { injuries: LeagueTable["injuries"] }) {
 }
 
 export function Faq({ items }: { items: { q: string; a: string }[] }) {
+  const { words } = useLeagueWords();
   return (
-    <LeagueSection id="faq" title="Perguntas frequentes">
+    <LeagueSection id="faq" title={words.faqTitle}>
       <dl className="max-w-2xl">
         {items.map((f) => (
           <div key={f.q} className="border-t border-border py-3">
@@ -275,25 +281,32 @@ export function Faq({ items }: { items: { q: string; a: string }[] }) {
 
 /** From a tablet up; on a phone the same step is in the bar at the foot of the screen. */
 export function MidCta({ team }: { team?: string | undefined }) {
+  const { words } = useLeagueWords();
   return (
     <aside className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-border bg-card p-4 max-sm:hidden">
       <div>
         <p className="font-display text-lg">
-          {team ? `Consegue fazer melhor que ${team}?` : "Monte seu time nesta liga."}
+          {team ? fillMessage(words.beat, { team }) : words.build}
         </p>
-        <p className="text-sm text-muted-foreground">
-          Grátis, direto no navegador, com elencos reais.
-        </p>
+        <p className="text-sm text-muted-foreground">{words.free}</p>
       </div>
       <Link to="/new" className={buttonVariants({ variant: "outline" })}>
-        Assumir um clube
+        {words.takeOver}
       </Link>
     </aside>
   );
 }
 
 /** The league pages, with the country beside each name. */
-export function LeagueLinks({ except, prefix = "" }: { except?: string; prefix?: string }) {
+export function LeagueLinks({
+  except,
+  label = "{league}",
+}: {
+  except?: string;
+  /** What to write around the name of the league. */
+  label?: string;
+}) {
+  const language = featureMessageLanguage(useT().lang);
   return (
     <ul className="grid gap-x-8 sm:grid-cols-2 lg:grid-cols-3">
       {Object.entries(LEAGUE_LABELS)
@@ -305,11 +318,10 @@ export function LeagueLinks({ except, prefix = "" }: { except?: string; prefix?:
               params={{ slug }}
               className="flex min-h-12 items-center justify-between gap-3 py-2 font-medium text-primary underline-offset-4 hover:underline"
             >
-              <span>
-                {prefix}
-                {league.name}
+              <span>{fillMessage(label, { league: league.name })}</span>
+              <span className="text-sm font-normal text-muted-foreground">
+                {countryIn(league.country, language)}
               </span>
-              <span className="text-sm font-normal text-muted-foreground">{league.country}</span>
             </Link>
           </li>
         ))}
@@ -318,12 +330,13 @@ export function LeagueLinks({ except, prefix = "" }: { except?: string; prefix?:
 }
 
 export function OtherLeagues({ current }: { current: string }) {
+  const { words } = useLeagueWords();
   return (
     <nav aria-labelledby="outras-tabelas">
       <h2 id="outras-tabelas" className="mb-4 font-display text-2xl leading-tight">
-        Outras tabelas
+        {words.otherTables}
       </h2>
-      <LeagueLinks except={current} prefix="Tabela " />
+      <LeagueLinks except={current} label={words.leagueTable} />
     </nav>
   );
 }

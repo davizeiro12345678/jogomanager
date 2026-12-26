@@ -12,7 +12,7 @@ import { SellPanel } from "@/components/game/market/SellPanel";
 import { NoCareer } from "@/components/game/screen-kit";
 import { ChangingNumber } from "@/components/ui/changing-number";
 import { CLUBS } from "@/game/data/leagues";
-import { formatMoney, formatWage, wageBill } from "@/game/economy";
+import { formatMoney, wageBill } from "@/game/economy";
 import { type RealTarget, windowOpen } from "@/game/realMarket";
 import type { CareerState } from "@/game/types";
 import { useCareer } from "@/hooks/useCareer";
@@ -88,7 +88,7 @@ export function TransfersPage() {
             />
             <LedgerEntry
               label={copy.wages}
-              value={formatWage(wageBill(squad), locale)}
+              value={formatMoney(wageBill(squad) / 1000, 1, locale)}
               tone={wageRatio > 1 ? "bad" : undefined}
               hint={fillMessage(copy.wagesHint, { n: Math.round(wageRatio * 100) })}
             />

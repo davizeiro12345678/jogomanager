@@ -2,7 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
-vi.mock("@react-three/fiber", () => ({ useFrame: () => undefined }));
+vi.mock("@react-three/fiber", () => ({ useFrame: () => undefined, useThree: () => ({}) }));
 vi.mock("./textures/light-glow", () => ({ lightGlowTexture: () => null }));
 vi.mock("./StaticBatch", () => ({
   StaticBatch: ({ immutable, signature }: { immutable?: boolean; signature?: string }) =>

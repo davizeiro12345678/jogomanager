@@ -18,6 +18,7 @@ import * as THREE from "three";
 import { useRuntimeSceneBudget } from "@/components/game/runtime-budget-context";
 import { censusRef } from "@/game/scene-census";
 import type { SimView } from "@/game/sim-contracts";
+import { dimUnderStands } from "@/game/stand-shade";
 import { createPitchContactSampler } from "./pitch-contact";
 import { presentationBall } from "./stadium-ball";
 import { createStadiumCosmeticRng, stadiumFixtureKey } from "./stadium-cosmetics";
@@ -245,7 +246,7 @@ export const PitchResponse = memo(function PitchResponse({
       polygonOffsetFactor: -2,
       polygonOffsetUnits: -2,
     });
-    value.customProgramCacheKey = () => "pitch-sprint-fade-v11";
+    value.customProgramCacheKey = () => `pitch-sprint-fade-v12:${webgl2}`;
     value.onBeforeCompile = (shader) => {
       shader.uniforms["uTime"] = uTime;
       shader.vertexShader = shader.vertexShader
@@ -325,9 +326,11 @@ export const PitchResponse = memo(function PitchResponse({
           }
           diffuseColor.a *= sprintFade;`,
         );
+      // On a damp, clear day drops flew sunlit through the shade of the stands.
+      if (webgl2) dimUnderStands(shader);
     };
     return value;
-  }, [texture, uTime]);
+  }, [texture, uTime, webgl2]);
   useEffect(() => () => geometry.dispose(), [geometry]);
   useEffect(() => () => material.dispose(), [material]);
   const rings = useMemo(

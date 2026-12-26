@@ -6,8 +6,8 @@ describe("QuickLive translated accessible title", () => {
     const source = readFileSync(new URL("./QuickLive.tsx", import.meta.url), "utf8");
     const heading = source.match(/<h1\b[^>]*className="sr-only"[^>]*>[\s\S]*?<\/h1>/)?.[0];
     expect(heading).toBeDefined();
-    expect(heading).toContain('{t("quick.title")}');
-    expect(heading).toContain("{home.name} x {away.name}");
+    expect(heading).toContain('title: t("quick.title")');
+    expect(heading).toMatch(/home: home\.name,\s*away: away\.name/);
     expect(heading).not.toContain("Partida rápida:");
   });
 });

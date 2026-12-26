@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import type { MowPattern } from "@/components/game/stadium/textures/grass";
 import { FIELD_X, FIELD_Z } from "./sim-rules";
-import { SHADE_EDGE_GLSL } from "./stand-shade";
+import { SHADE_EDGE_GLSL, STAND_TINT } from "./stand-shade";
 import { TURF_TILE_METRES } from "./turf-tile";
 
 /**
@@ -169,7 +169,7 @@ void turfGround(vec2 xz, vec2 footprint, float ragged) {
   // Boots thin the six-yard box, the spots, the centre and the assistant's run.
   float mouth = 1.0 - smoothstep(0.6, 5.4,
     length(vec2(max(0.0, field.x - 1.4 - q.x), q.y * 0.56)) + turfPatch * 0.8);
-  float spots = 1.0 - smoothstep(0.2, 1.5, length(vec2(q.x - field.x + 11.0, q.y)));
+  float spots = 1.0 - smoothstep(0.15, 0.95, length(vec2(q.x - field.x + 11.0, q.y)));
   float centre = 1.0 - smoothstep(0.4, 5.5, length(xz) + turfPatch);
   float run = 1.0 - smoothstep(0.15, 0.85, abs(q.y - field.y - 1.0));
   // Wear comes in patches a stride wide, never as an even stain.
@@ -189,6 +189,9 @@ vec3 turfColour(vec2 xz, vec2 footprint, float ragged) {
     turfFleck = 0.0;
   #else
     turfGround(xz, footprint, ragged);
+    // The roller presses unevenly, and such places turn over with the lens as
+    // the stripe does. Not in turfGround: a stored texel has no room for it.
+    turfLay *= 1.0 + 0.18 * turfFleck + 0.10 * turfPatch;
     turfPool = pitchWet < 0.5 ? 0.0 : smoothstep(0.31, 0.53,
       turfTraffic * (0.50 + 0.14 * pitchPlayed) + turfPatch * 0.26 + turfFleck * 0.13 + (pitchWet - 1.0) * 0.62);
   #endif
@@ -202,7 +205,10 @@ vec3 turfColour(vec2 xz, vec2 footprint, float ragged) {
   // away from the lens and from the lamps look bright; the others show the
   // shaded gaps between them. Nothing else tells two stripes apart.
   float sheen = -dot(turfLay, view * grazing + pitchKeyDirection.xz * 0.7) * mix(1.0, 0.7, pitchWet);
-  vec3 colour = sward * vec3(1.06, 0.98, 0.60) * (1.0 + sheen * 0.135 + turfFleck * 0.04);
+  // The lean of the surface tells the stripes apart as well. Through a low lens
+  // the two together looked like paint, so the strongest sheen levels off.
+  sheen /= 1.0 + 0.45 * abs(sheen);
+  vec3 colour = sward * vec3(1.06, 0.98, 0.60) * (1.0 + sheen * 0.125 + turfFleck * 0.065);
   // The shaded side of a leaf is a purer green than its waxy back.
   colour *= 1.0 + vec3(0.10, 0.0, 0.07) * sheen;
   // Damp ground grows a deeper, bluer green; dry ground pales to straw.
@@ -214,7 +220,8 @@ vec3 turfColour(vec2 xz, vec2 footprint, float ragged) {
   // Ryegrass is far less saturated than mower dye.
   colour = mix(vec3(dot(colour, vec3(0.2126, 0.7152, 0.0722))) * vec3(1.08, 1.02, 0.74), colour, 0.78);
   colour *= mix(vec3(1.0), vec3(0.66, 0.76, 0.74), pitchWet);
-  return colour * mix(vec3(1.0), vec3(1.22, 0.97, 0.80), turfTraffic * 0.55);
+  // Trodden grass dries to straw, more of it with every minute played.
+  return colour * mix(vec3(1.0), vec3(1.15, 1.01, 0.84), turfTraffic * mix(0.42, 0.72, pitchPlayed));
 }
 // The middle of the pitch is trodden thin; the corners stay white.
 float turfPlay(vec2 xz) {
@@ -241,7 +248,7 @@ float turfSnow(vec2 xz, float edge, float tips, float soft) {
   float depth = 0.46 + drifts + turfFleck * 0.20 - turfTraffic * 0.7 - play * (0.34 + 0.22 * pitchPlayed) - swept;
   // Trodden ground keeps a frosted veil: bare green would compete with the
   // players. Only the swept strips are clean, for the orange paint.
-  return mix(0.22 * (1.0 - swept), 1.0, smoothstep(-soft, soft, depth - tips));
+  return mix(0.40 * (1.0 - swept), 1.0, smoothstep(-soft, soft, depth - tips));
 }
 // The four corner racks mirrored by water: still = 0 for the film over the
 // leaves, 1 for a puddle. Seen low, the half vector alone draws each lamp out
@@ -290,7 +297,7 @@ vec2 turfRipples(vec2 p) {
 }
 // Stand shade, stadium bowl and floodlight pool.
 vec3 turfLightField(vec2 xz) {
-  vec3 light = mix(vec3(1.0), vec3(0.46, 0.56, 0.67), turfShade(xz));
+  vec3 light = mix(vec3(1.0), ${STAND_TINT}, turfShade(xz));
   vec2 bowl = smoothstep(pitchHalf - 6.0, pitchHalf, abs(xz));
   light *= 1.0 - max(bowl.x, bowl.y) * 0.14;
   float pool = 1.0 - smoothstep(0.58, 1.16,
@@ -299,26 +306,17 @@ vec3 turfLightField(vec2 xz) {
 }`;
 
 /**
- * The baked shadow map stops at its light frustum. Without a fade the stand's
- * shadow ended there in a straight, hard diagonal across the grass.
+ * Opens every program of the sward. The stands shade it by formula and athletes,
+ * ball and goals through the sheet of `PitchShadows`, so it leaves out the
+ * shadow map and its five reads a pixel: whatever casts only there is not seen
+ * on the grass. The mesh's own `receiveShadow` would leave all that code in.
  */
-export function softenShadowFrustum(lightsChunk: string): string {
-  return lightsChunk.replace(
-    "directionalLightShadow.shadowIntensity,",
-    "directionalLightShadow.shadowIntensity * turfShadowCover( vDirectionalShadowCoord[ i ] ),",
-  );
-}
-
-export const TURF_SHADOW_COVER_GLSL = /* glsl */ `
-float turfShadowCover(vec4 coord) {
-  vec2 inside = min(coord.xy, 1.0 - coord.xy);
-  return smoothstep(0.0, 0.1, min(inside.x, inside.y));
-}`;
+export const TURF_COMMON_GLSL = "#include <common>\n#undef USE_SHADOWMAP";
 
 export const TURF_TILE_SCALE = 1 / TURF_TILE_METRES;
 
 /** Trodden snow in linear light. */
-export const SNOW_GLSL = "vec3(0.42, 0.485, 0.56)";
+export const SNOW_GLSL = "vec3(0.54, 0.60, 0.665)";
 
 /**
  * Leaves shade each other, so a dry sward has no mirror at grazing angles. The
@@ -331,22 +329,50 @@ export const TURF_SPECULAR_GLSL = /* glsl */ `#include <lights_physical_fragment
 
 /**
  * TURF_MATTE: a dry sward is no mirror, yet each lamp paid for a full highlight
- * on every pixel of the pitch. The low preset keeps only what that highlight
- * came to on average, a trace of the lamp's own white.
+ * on every pixel of the pitch. This keeps what that highlight comes to: a trace
+ * of the lamp's own white (TURF_GLEAM) and, for a low lens that faces the lamp,
+ * a steep rise (TURF_GRAZE). turf-field.test.ts holds both against the engine.
  */
 export const TURF_MATTE_GLSL = /* glsl */ `#include <lights_physical_pars_fragment>
 #ifdef TURF_MATTE
   void turfDirect(const in IncidentLight lamp, const in vec3 at, const in vec3 up, const in vec3 eye,
     const in vec3 coat, const in PhysicalMaterial material, inout ReflectedLight lit) {
-    lit.directDiffuse += saturate(dot(up, lamp.direction)) * lamp.color * BRDF_Lambert(material.diffuseContribution + TURF_GLEAM);
+    float back = max(0.0, -dot(eye, lamp.direction));
+    back *= back;
+    back *= back;
+    lit.directDiffuse += saturate(dot(up, lamp.direction)) * lamp.color
+      * BRDF_Lambert(material.diffuseContribution * TURF_KEEP + TURF_GLEAM + TURF_GRAZE * back * back);
   }
   void turfIndirect(const in vec3 light, const in vec3 at, const in vec3 up, const in vec3 eye,
     const in vec3 coat, const in PhysicalMaterial material, inout ReflectedLight lit) {
-    lit.indirectDiffuse += light * BRDF_Lambert(material.diffuseContribution);
+    lit.indirectDiffuse += light * BRDF_Lambert(material.diffuseContribution * TURF_KEEP);
   }
   #undef RE_Direct
   #define RE_Direct turfDirect
   #undef RE_IndirectDiffuse
   #define RE_IndirectDiffuse turfIndirect
   #undef RE_IndirectSpecular
+#endif`;
+
+/** What the full presets give TURF_MATTE, on the ground and on its leaves alike. */
+export const TURF_MATTE_DEFINES = {
+  TURF_MATTE: "",
+  /** What is left for the colour once the engine has mirrored its share. */
+  TURF_KEEP: "0.96",
+  TURF_GLEAM: "0.009",
+  TURF_GRAZE: "0.27",
+};
+
+/** From this wetness on the full presets lay a coat of water over the pitch. */
+export const TURF_COAT = 0.45;
+
+/**
+ * The engine hands a standard material the light of the sky inside the very
+ * function that TURF_MATTE takes out. This gives it back, with what leaves as
+ * rough as these mirrored of it. The low preset has no sky to read.
+ */
+export const TURF_SKY_GLSL = /* glsl */ `#include <lights_fragment_maps>
+#ifdef TURF_MATTE
+  irradiance += iblIrradiance;
+  reflectedLight.indirectSpecular += iblIrradiance * RECIPROCAL_PI * (0.015 + 0.027 * pow2(1.0 - dotNVms));
 #endif`;

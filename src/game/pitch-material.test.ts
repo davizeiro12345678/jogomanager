@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import * as THREE from "three";
 import { createPitchSurfaceMaterial, pitchSurfaceUniforms } from "./pitch-material";
-import { TURF_MATTE_GLSL } from "./turf-shading";
+import { TURF_MATTE_GLSL, TURF_SKY_GLSL } from "./turf-shading";
 
 type Options = Parameters<typeof createPitchSurfaceMaterial>[0];
 const PLAIN: Options = { wearOpacity: 0, tint: new THREE.Color("white"), wet: 0, high: false };
@@ -81,6 +81,21 @@ it("replaces the highlights of the lamps through switches that the engine still 
   lean.dispose();
 });
 
+it("hands the sky back to a dry pitch between the engine reading it and spending it", () => {
+  const full = createPitchSurfaceMaterial({ ...PLAIN, broadcastSurface: FIELD });
+  expect(full.defines).toHaveProperty("TURF_MATTE");
+  const { fragmentShader } = compile(full);
+  const at = fragmentShader.indexOf(TURF_SKY_GLSL);
+  // `dotNVms` and `irradiance` come from the lamps before it.
+  expect(at).toBeGreaterThan(fragmentShader.lastIndexOf("float dotNVms"));
+  expect(at).toBeGreaterThan(fragmentShader.lastIndexOf("vec3 irradiance = "));
+  expect(at).toBeLessThan(fragmentShader.indexOf("#include <lights_fragment_end>"));
+  const rain = createPitchSurfaceMaterial({ ...PLAIN, wet: 0.9, broadcastSurface: FIELD });
+  expect(rain).toBeInstanceOf(THREE.MeshPhysicalMaterial);
+  expect(rain.defines).not.toHaveProperty("TURF_MATTE");
+  [full, rain].forEach((material) => material.dispose());
+});
+
 it("retains cached pitch maps in one opaque surface and reserves the wet coat for rain", () => {
   const map = new THREE.Texture();
   let disposed = false;
@@ -126,6 +141,13 @@ it("wears the sward by the owner's setting and lays paint over the soil", () => 
   expect(share(0.08)).toBeLessThan(0.4);
   expect(share(0.46)).toBeLessThanOrEqual(1.01);
   expect(share(0.46)).toBeGreaterThan(share(0.08) * 2);
+  // Boots bare it: the first whistle finds a pitch that was just looked after.
+  const played = fragmentShader.match(
+    /pitchWearOpacity\) \* \(([\d.]+) \+ ([\d.]+) \* pitchPlayed\)/,
+  )!;
+  const worn = (minute: number) => Number(played[1]) + (Number(played[2]) * minute) / 90;
+  expect(worn(90)).toBeCloseTo(1.25);
+  expect(worn(0)).toBeLessThan(worn(90) / 3);
   expect(uniforms).toHaveProperty("pitchWearOpacity", { value: 0.2 });
   expect(fragmentShader.match(/pitchPaint\(groundXZ,/g)).toHaveLength(1);
   expect(fragmentShader.indexOf("float bareGround")).toBeLessThan(

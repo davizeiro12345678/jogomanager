@@ -19,6 +19,9 @@ import { safeClub } from "@/game/squad";
 import type { SimPlayer, TeamSetup } from "@/game/sim";
 import { GraphicsBoundary } from "../GraphicsBoundary";
 import { PlayerRig } from "./PlayerRig";
+import { useT } from "@/i18n/context";
+import { fillMessage } from "@/i18n/feature-messages";
+import { gamePartMessages } from "@/i18n/game-part-messages";
 
 interface AthleteHeroData {
   seed: string;
@@ -272,8 +275,12 @@ function PortraitCamera() {
 }
 
 export function AthleteHero3D({ athlete, className }: AthleteHero3DProps) {
+  const words = gamePartMessages(useT().lang);
   return (
-    <div className={className} aria-label={`Modelo 3D de ${athlete.nickname || "atleta"}`}>
+    <div
+      className={className}
+      aria-label={fillMessage(words.athleteModel, { name: athlete.nickname || words.athlete })}
+    >
       <GraphicsBoundary>
         <Canvas
           camera={{ position: [1.5, 1.4, 3.15], fov: 30 }}
@@ -284,9 +291,7 @@ export function AthleteHero3D({ athlete, className }: AthleteHero3DProps) {
             gl.toneMapping = THREE.ACESFilmicToneMapping;
             gl.toneMappingExposure = 0.94;
           }}
-          fallback={
-            <p className="athlete-preview-fallback">Prévia 3D indisponível neste aparelho.</p>
-          }
+          fallback={<p className="athlete-preview-fallback">{words.athleteUnavailable}</p>}
         >
           <PortraitCamera />
           <AthletePortraitScene athlete={athlete} />

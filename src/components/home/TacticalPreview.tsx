@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { fillMessage } from "@/i18n/feature-messages";
+import type { HomeWords } from "@/i18n/pages/home";
 import "./home-tactics.css";
 
 const FORMATIONS = {
@@ -46,11 +48,11 @@ type Formation = keyof typeof FORMATIONS;
 
 /** A lightweight SVG teaches the interaction; the actual 3D engine loads
  * through the game routes only. No league catalogue, simulation or Canvas. */
-export function TacticalPreview() {
+export function TacticalPreview({ words }: { words: HomeWords["board"] }) {
   const [formation, setFormation] = useState<Formation>("4-3-3");
   return (
-    <div className="home-tactics" aria-label="Prévia das formações">
-      <svg viewBox="0 0 240 300" role="img" aria-label={`Onze jogadores na formação ${formation}`}>
+    <div className="home-tactics" aria-label={words.label}>
+      <svg viewBox="0 0 240 300" role="img" aria-label={fillMessage(words.picture, { formation })}>
         <defs>
           <pattern id="home-mow" width="240" height="50" patternUnits="userSpaceOnUse">
             <rect width="240" height="50" fill="var(--pitch)" />
@@ -89,7 +91,7 @@ export function TacticalPreview() {
           </g>
         ))}
       </svg>
-      <div className="home-formation-buttons" role="group" aria-label="Experimentar formação">
+      <div className="home-formation-buttons" role="group" aria-label={words.choose}>
         {(Object.keys(FORMATIONS) as Formation[]).map((f) => (
           <button
             key={f}
@@ -101,7 +103,7 @@ export function TacticalPreview() {
           </button>
         ))}
       </div>
-      <p className="home-tactics-caption">Mude o desenho. Imagine a próxima jogada.</p>
+      <p className="home-tactics-caption">{words.caption}</p>
     </div>
   );
 }

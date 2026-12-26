@@ -1,11 +1,12 @@
 import { GuideShell, Section } from "@/components/GuideShell";
-import guide from "@/i18n/guide-glossario-do-futebol";
+import guide from "@/i18n/pages/guide-glossario-do-futebol";
 import { GuideProse } from "@/i18n/guide-text";
-import { numbered, useGuide } from "@/i18n/guide-words";
+import { numbered } from "@/i18n/guide-words";
+import { usePageMessages } from "@/i18n/page-messages";
 import { GLOSSARIO_DO_FUTEBOL_PATH as PATH } from "@/lib/public-route-paths";
 
 export function GlossaryPage() {
-  const words = useGuide(guide);
+  const words = usePageMessages(guide);
   const meanings = numbered(words, "terms", "means");
   return (
     <GuideShell words={words} path={PATH} readMinutes={13} level="beginner">

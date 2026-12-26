@@ -163,8 +163,9 @@ export function buildArenaArchitecture(
     const concourseZ = side * (FIELD_Z + 7 + midRow * 1.5);
     const concourseX = side * (FIELD_X + 10 + midRow * 1.5);
     if (boxed) {
-      box([FIELD_X * 2 + 28, 0.22, 0.14], [0, concourseY + 0.08, concourseZ - side * 0.78], accent);
-      box([0.14, 0.22, FIELD_Z * 2 + 30], [concourseX - side * 0.78, concourseY + 0.08, 0], accent);
+      // Bare metal: in the club's glowing colour these two crossed the crowd.
+      box([FIELD_X * 2 + 28, 0.22, 0.14], [0, concourseY + 0.08, concourseZ - side * 0.78], metal);
+      box([0.14, 0.22, FIELD_Z * 2 + 30], [concourseX - side * 0.78, concourseY + 0.08, 0], metal);
       for (const span of [-1, 1]) {
         box(
           [FIELD_X - 2, 0.085, 0.085],

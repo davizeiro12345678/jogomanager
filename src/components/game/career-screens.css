@@ -318,9 +318,6 @@ html[data-text-size="xlarge"] .career-content {
   margin-block: var(--space-4);
   font: inherit;
 }
-[dir="rtl"] .career-current-page > svg {
-  transform: scaleX(-1);
-}
 [dir="rtl"] .career-sidebar {
   border-inline-end: 1px solid var(--border);
   border-left: 0;

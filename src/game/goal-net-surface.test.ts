@@ -1,6 +1,6 @@
 import { expect, it, vi } from "vitest";
 import * as THREE from "three";
-import { createGoalNetSurface } from "./goal-net-surface";
+import { createGoalNetSurface, restingNet } from "./goal-net-surface";
 import reference from "./goal-net-reference.json";
 import type { SimView } from "./sim";
 
@@ -177,5 +177,89 @@ it("moves the net once when a live ball is caught, and never before it arrives",
     } finally {
       surface.dispose();
     }
+  }
+});
+
+it("rests out of the picture, and wakes for the lens, the ball and a goal", () => {
+  for (const side of [-1, 1]) {
+    const sim = {
+      stats: { home: { goals: 0 }, away: { goals: 0 } },
+      ball: { x: 0, z: 0, height: 0, vx: 0, vz: 0 },
+    } as unknown as SimView;
+    const update = vi.fn();
+    const net = restingNet(side, { update });
+    const frames = (seconds: number) => {
+      update.mockClear();
+      for (let i = 0; i < seconds * 60; i++) net.tick(sim, 1 / 60, i / 60);
+      return update.mock.calls.length;
+    };
+    // The first step has to be long enough to write the resting shape.
+    net.tick(sim, 1 / 60, 0);
+    expect(update.mock.calls[0]![1]).toBeGreaterThan(1 / 30);
+    frames(2);
+    expect(frames(1)).toBe(0);
+    // One frame late, and never with the whole rest in one step.
+    net.seen();
+    net.tick(sim, 1 / 60, 9);
+    expect(update.mock.calls.map((call) => call[1])).toEqual([0.05]);
+    sim.ball.x = side * 30;
+    expect(frames(1)).toBe(60);
+    sim.ball.x = side * -50;
+    expect(frames(4)).toBeLessThan(100);
+    // Old rules restart from the middle as soon as the ball is in: the cloth
+    // still has to swing, and to hang still before it sleeps.
+    (side > 0 ? sim.stats.home : sim.stats.away).goals++;
+    expect(frames(1)).toBe(60);
+    frames(1);
+    expect(frames(1)).toBe(0);
+  }
+});
+
+it("falls asleep hanging still after a goal nobody saw", () => {
+  const sim = {
+    stats: { home: { goals: 0 }, away: { goals: 0 } },
+    ball: { x: 0, z: 0, height: 1, vx: 0, vz: 0 },
+  } as unknown as SimView;
+  const surface = createGoalNetSurface(1, "alta", sim);
+  const net = restingNet(1, surface);
+  const shape = () =>
+    Float32Array.from((surface.geometry.getAttribute("position") as THREE.BufferAttribute).array);
+  try {
+    for (let i = 0; i < 180; i++) net.tick(sim, 1 / 60, i / 60);
+    const still = shape();
+    sim.stats.home.goals++;
+    let swing = 0;
+    for (let i = 0; i < 180; i++) {
+      net.tick(sim, 1 / 60, 3 + i / 60);
+      const now = shape();
+      if (i < 40) swing = Math.max(swing, ...now.map((value, k) => Math.abs(value - still[k]!)));
+    }
+    expect(swing).toBeGreaterThan(0.05);
+    expect(Math.max(...shape().map((value, k) => Math.abs(value - still[k]!)))).toBeLessThan(0.03);
+  } finally {
+    surface.dispose();
+  }
+});
+
+it("skips the normals nobody reads and moves the cloth all the same", () => {
+  const sim = {
+    stats: { home: { goals: 0 }, away: { goals: 0 } },
+    wind: { x: 0.7, z: -0.4, strength01: 0.4 },
+    ball: { x: 0, z: 0, height: 1, vx: 0, vz: 0 },
+  } as unknown as SimView;
+  const [full, bare] = [0, 1].map(() => createGoalNetSurface(1, "alta", sim));
+  try {
+    for (let frame = 1; frame <= 30; frame++) {
+      full!.update(sim, 1 / 30, frame / 30);
+      bare!.update(sim, 1 / 30, frame / 30, false);
+    }
+    const of = (surface: typeof full, name: string) =>
+      surface!.geometry.getAttribute(name) as THREE.BufferAttribute;
+    expect(of(bare, "position").array).toEqual(of(full, "position").array);
+    expect(of(full, "normal").version).toBeGreaterThan(0);
+    expect(of(bare, "normal").version).toBe(0);
+  } finally {
+    full!.dispose();
+    bare!.dispose();
   }
 });

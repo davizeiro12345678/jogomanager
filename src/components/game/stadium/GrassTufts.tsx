@@ -35,7 +35,8 @@ function createLayer(cell: SwardCell, capacity: number, material: THREE.Material
   mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   // The selector already culled every cell.
   mesh.frustumCulled = false;
-  mesh.receiveShadow = true;
+  // Before the pitch: the ground under a leaf then fails the depth test.
+  mesh.renderOrder = -1;
   mesh.matrixAutoUpdate = false;
   mesh.visible = false;
   mesh.count = 0;

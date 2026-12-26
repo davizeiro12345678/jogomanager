@@ -374,6 +374,10 @@ li:first-child > .home-mode .home-mode-link {
   .home-final-cta .home-button {
     width: 100%;
   }
+  /* The headline size of a phone is one word too wide in English. */
+  .home-final-cta h2 {
+    font-size: var(--text-3xl);
+  }
 }
 
 /* Keep SSR anchors and semantic content in the document, but avoid laying out

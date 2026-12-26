@@ -352,6 +352,9 @@ export function Pitch({
   const apronGeo = useMemo(() => {
     const w = FIELD_X * 2 + 34;
     const h = FIELD_Z * 2 + 30;
+    // GLSL paints the surround by its distance from the turf. Only native
+    // WebGPU still needs the colours in the vertices.
+    if (webgl2) return new THREE.PlaneGeometry(w, h);
     const g = new THREE.PlaneGeometry(w, h, 16, 12);
     const pos = g.getAttribute("position");
     const colors = new Float32Array(pos.count * 3);
@@ -371,18 +374,18 @@ export function Pitch({
     }
     g.setAttribute("color", new THREE.BufferAttribute(colors, 3));
     return g;
-  }, []);
+  }, [webgl2]);
   useEffect(() => () => apronGeo.dispose(), [apronGeo]);
   const apronMat = useMemo(() => {
     const mat = new THREE.MeshStandardMaterial({
-      vertexColors: true,
+      vertexColors: !webgl2,
       roughness: 0.9 - wet * 0.28,
-      color: night ? "#3b4c5c" : "#8f9ca8",
+      color: webgl2 ? (night ? "#c9cfd4" : "#e9ecee") : night ? "#3b4c5c" : "#8f9ca8",
     });
     if (webgl2) {
       const halfFieldX = (FIELD_X + 5).toFixed(2);
       const halfFieldZ = (FIELD_Z + 5).toFixed(2);
-      mat.customProgramCacheKey = () => "stadium-apron-track-v2";
+      mat.customProgramCacheKey = () => "stadium-apron-track-v3";
       mat.onBeforeCompile = (shader) => {
         shader.uniforms["uWetApron"] = { value: wet };
         shader.vertexShader = shader.vertexShader
@@ -401,20 +404,17 @@ export function Pitch({
             float dx = aPos.x - ${halfFieldX};
             float dz = aPos.y - ${halfFieldZ};
             float outside = max(dx, dz);
-            // Drainage grate collar immediately surrounding the pitch turf.
-            float drainStrip = (1.0 - smoothstep(0.15, 0.55, abs(outside - 0.55))) * step(-0.2, outside);
-            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.06, 0.08, 0.1), drainStrip * 0.7);
-            // Subtle synthetic track & warm-up lane lines behind goals and touchlines.
-            float laneA = 1.0 - smoothstep(0.05, 0.16, abs(outside - 2.35));
-            float laneB = 1.0 - smoothstep(0.05, 0.16, abs(outside - 5.15));
-            float endBay = smoothstep(0.0, 1.0, dx) * (1.0 - smoothstep(14.0, 17.5, aPos.y));
-            float dash = step(0.45, fract(vApronXZ.y * 0.45 + vApronXZ.x * 0.45));
-            float trackLines = clamp(laneA * 0.55 + laneB * 0.45 + endBay * dash * (1.0 - smoothstep(0.05, 0.16, abs(dx - 3.7))) * 0.4, 0.0, 1.0);
-            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.42, 0.48, 0.52), trackLines * 0.42);
-            // Fine rubber/concrete grain prevents flat grey slab appearance behind goals.
+            // About a metre of synthetic grass, then washed concrete. Both stay
+            // darker than the turf: neither may pass for more pitch or frame it
+            // in a pale ring.
+            diffuseColor.rgb *= mix(vec3(0.040, 0.100, 0.034), vec3(0.075, 0.079, 0.083),
+              smoothstep(0.92, 1.08, outside));
+            // Drainage grate where the green ends: a wide one framed the pitch in black.
+            float drainStrip = 1.0 - smoothstep(0.08, 0.16, abs(outside - 1.0));
+            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.020, 0.024, 0.028), drainStrip * 0.7);
+            // Grain prevents a flat grey slab behind the goals.
             float grain = sin(vApronXZ.x * 4.3 + sin(vApronXZ.y * 3.1)) * cos(vApronXZ.y * 4.7 - vApronXZ.x * 2.3);
-            float microGrain = sin(vApronXZ.x * 16.0 - vApronXZ.y * 12.0) * cos(vApronXZ.y * 15.0 + vApronXZ.x * 9.0);
-            diffuseColor.rgb *= (0.91 + grain * 0.08 + microGrain * 0.03) * mix(1.0, 0.78, uWetApron);`,
+            diffuseColor.rgb *= (0.94 + grain * 0.08) * mix(1.0, 0.78, uWetApron);`,
           )
           .replace(
             "#include <opaque_fragment>",

@@ -12,38 +12,47 @@ import {
   Text,
 } from "@react-email/components";
 
+import { emailLanguage, emailMessages } from "@/i18n/email-messages";
+import { fillMessage } from "@/i18n/feature-messages";
+import type { Lang } from "@/i18n/locale-catalog";
+import { richText } from "@/i18n/rich-text";
+
 interface InviteEmailProps {
+  lang?: Lang;
   siteName: string;
   siteUrl: string;
   confirmationUrl: string;
 }
 
-export const InviteEmail = ({ siteName, siteUrl, confirmationUrl }: InviteEmailProps) => (
-  <Html lang="pt-BR" dir="ltr">
-    <Head>
-      <style>{darkModeCss}</style>
-    </Head>
-    <Preview>Você foi convidado para o {siteName}</Preview>
-    <Body style={main}>
-      <Container style={container}>
-        <Heading style={h1}>Você foi convidado</Heading>
-        <Text style={text}>
-          Você recebeu um convite para entrar no{" "}
-          <Link href={siteUrl} style={link}>
-            <strong>{siteName}</strong>
-          </Link>
-          . Toque no botão abaixo para aceitar e criar sua conta.
-        </Text>
-        <Button className="dm-btn" style={button} href={confirmationUrl}>
-          Aceitar convite
-        </Button>
-        <Text style={footer}>
-          Não esperava este convite? Pode ignorar este e-mail com segurança.
-        </Text>
-      </Container>
-    </Body>
-  </Html>
-);
+export const InviteEmail = ({ lang, siteName, siteUrl, confirmationUrl }: InviteEmailProps) => {
+  const { invite: words } = emailMessages(lang);
+  return (
+    <Html lang={emailLanguage(lang)} dir="ltr">
+      <Head>
+        <style>{darkModeCss}</style>
+      </Head>
+      <Preview>{fillMessage(words.preview, { site: siteName })}</Preview>
+      <Body style={main}>
+        <Container style={container}>
+          <Heading style={h1}>{words.title}</Heading>
+          <Text style={text}>
+            {richText(fillMessage(words.text, { site: siteName }), {
+              a: (text) => (
+                <Link href={siteUrl} style={link}>
+                  <strong>{text}</strong>
+                </Link>
+              ),
+            })}
+          </Text>
+          <Button className="dm-btn" style={button} href={confirmationUrl}>
+            {words.button}
+          </Button>
+          <Text style={footer}>{words.note}</Text>
+        </Container>
+      </Body>
+    </Html>
+  );
+};
 
 export default InviteEmail;
 

@@ -4,7 +4,7 @@
  */
 import { formatPrice, PACK_BY_KEY } from "@/game/store-catalog";
 import { fillMessage } from "@/i18n/feature-messages";
-import pt from "@/i18n/guide-perguntas-frequentes/pt";
+import guide from "@/i18n/pages/guide-perguntas-frequentes";
 import { guideQuestions, type GuideQuestion, type GuideWords } from "@/i18n/guide-words";
 import {
   COIN_EXCHANGE,
@@ -19,7 +19,7 @@ export interface FaqGroup {
   questions: GuideQuestion[];
 }
 
-type FaqWords = GuideWords<keyof typeof pt>;
+type FaqWords = GuideWords<keyof typeof guide.pt>;
 
 const GROUP_IDS = [
   "comecar",
@@ -54,7 +54,7 @@ export function faqGroups(words: FaqWords, locale: string): FaqGroup[] {
   }));
 }
 
-export const FAQ_GROUPS = faqGroups(pt, "pt-BR");
+export const FAQ_GROUPS = faqGroups(guide.pt, "pt-BR");
 
 export const FAQ_COUNT = FAQ_GROUPS.reduce((total, group) => total + group.questions.length, 0);
 

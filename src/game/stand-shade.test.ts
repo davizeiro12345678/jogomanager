@@ -16,7 +16,13 @@ import {
 } from "./rig-materials";
 import { FIELD_X, FIELD_Z } from "./sim-rules";
 import { sunwardEdge } from "./stadium-structure";
-import { SHADE_EDGE_GLSL, STAND_SHADE_GLSL, standShadeUniforms, underStands } from "./stand-shade";
+import {
+  SHADE_EDGE_GLSL,
+  STAND_SHADE_GLSL,
+  STAND_TINT,
+  standShadeUniforms,
+  underStands,
+} from "./stand-shade";
 import { setStandShade } from "./stand-shade-setup";
 import { TURF_SHADING_GLSL } from "./turf-shading";
 
@@ -102,6 +108,25 @@ describe("shade of the stands on the people below", () => {
   it("shades the ground in the tint of the turf", () => {
     const tint = /const vec3 standTint = (vec3\([^)]*\));/.exec(STAND_SHADE_GLSL)![1]!;
     expect(TURF_SHADING_GLSL).toContain(`mix(vec3(1.0), ${tint},`);
+  });
+
+  it("darkens an athlete by as much as the grass around him", () => {
+    const numbers = (text: string) => text.match(/\d\.\d+/g)!.map(Number);
+    const tint = numbers(STAND_TINT);
+    const key = /mix\((vec3\([^)]*\)), vec3\(1\.0\), standLight/.exec(
+      program(underStands(new THREE.MeshPhysicalMaterial())),
+    )![1]!;
+    // By day the key gives 2.93 of the 4.6 units of light that reach the ground.
+    for (const [channel, left] of numbers(key).entries()) {
+      const same = (tint[channel]! * 4.6 - 1.67) / 2.93;
+      expect(left - same).toBeGreaterThan(0.03);
+      expect(left - same).toBeLessThan(0.06);
+    }
+    // Bluer than the sun, and still dark enough to give the sun its force.
+    const [red, green, blue] = tint as [number, number, number];
+    expect(red).toBeLessThan(green);
+    expect(green).toBeLessThan(blue);
+    expect(red * 0.2126 + green * 0.7152 + blue * 0.0722).toBeLessThan(0.67);
   });
 
   it("follows the light of the match and leaves every other scene alone", () => {

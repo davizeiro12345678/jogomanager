@@ -215,8 +215,11 @@ function Tiers({
   night,
   family,
   light,
+  taken,
 }: {
   light?: StandLight | undefined;
+  /** How much of the printed seats the people of this quality hide. */
+  taken: number;
   rings: number;
   homeColor: string;
   /** Second colour of the club that owns the chairs. */
@@ -280,10 +283,12 @@ function Tiers({
   }, [seatMat, lenZ, light]);
   useEffect(() => {
     if (!seatTexture) return;
-    const seatTint = night && (physical || !light) ? "#9aa9bc" : "#e6eaee";
-    (seatMat as THREE.MeshStandardMaterial).color.set(seatTint);
-    (seatMatSide as THREE.MeshStandardMaterial).color.set(seatTint);
-  }, [seatMat, seatMatSide, seatTexture, night, light, physical]);
+    // People hide the seats of a full stand; bare, they ruled it with red bands.
+    const seatTint = new THREE.Color(night && (physical || !light) ? "#9aa9bc" : "#e6eaee");
+    seatTint.multiplyScalar(1 - taken);
+    (seatMat as THREE.MeshStandardMaterial).color.copy(seatTint);
+    (seatMatSide as THREE.MeshStandardMaterial).color.copy(seatTint);
+  }, [seatMat, seatMatSide, seatTexture, night, light, physical, taken]);
   useEffect(
     () => () => {
       seatMat.map?.dispose();
@@ -517,6 +522,11 @@ function BoxedStands({
         night={night}
         family={family}
         light={light}
+        // The low tier draws so few people that many of these seats are in sight.
+        // Without the stand light nothing gives back what this takes.
+        taken={
+          light ? occupancy * Math.min(1, vis.crowdDensity) * (quality === "baixa" ? 0.2 : 0.4) : 0
+        }
       />
       <CrowdBackdrop
         fine={quality === "alta"}

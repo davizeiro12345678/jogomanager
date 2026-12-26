@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
-import { useFrame } from "@react-three/fiber";
+import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { FIELD_X, FIELD_Z } from "@/game/sim-rules";
 import type { SimView } from "@/game/sim-contracts";
@@ -12,6 +12,7 @@ import { ktx2, onKtx2Ready } from "@/game/textures/ktx2";
 import { goalFrameStrike, loggedFrameStrike, type NetBall } from "@/game/net-dynamics";
 import { presentationBall } from "./stadium-ball";
 import { StaticBatch } from "./StaticBatch";
+import { castOnPitch, OVER_SHADOWS } from "../players/pitch-casters";
 
 let cachedNetTexture: THREE.Texture | null | undefined;
 
@@ -57,8 +58,6 @@ function useNetMaterial(repeatX: number, repeatY: number, high: boolean, webgl2:
   // WebGPU ignores the cord shader and keeps the standard cut-out net.
   const alphaTest = webgl2 ? NET_ALPHA_TEST : 0.36;
   const material = useMemo(() => {
-    const source = (high ? ktx2("netMask") : null) ?? netTexture();
-    const alpha = source ? source.clone() : null;
     const mat = new THREE.MeshStandardMaterial({
       color: "#f6f9ff",
       emissive: "#dfecfb",
@@ -74,7 +73,14 @@ function useNetMaterial(repeatX: number, repeatY: number, high: boolean, webgl2:
     if (webgl2) {
       lightNetCords(mat);
       underStands(mat);
+      // The shader draws the cords: this map stays empty, is never uploaded and
+      // only brings its UVs along. No mask is downloaded or painted either.
+      mat.alphaMap = new THREE.Texture();
+      mat.alphaTest = alphaTest;
+      return mat;
     }
+    const source = (high ? ktx2("netMask") : null) ?? netTexture();
+    const alpha = source ? source.clone() : null;
     if (alpha) {
       alpha.userData["sourceTexture"] = source;
       alpha.repeat.set(repeatX, repeatY);
@@ -87,7 +93,7 @@ function useNetMaterial(repeatX: number, repeatY: number, high: boolean, webgl2:
     return mat;
   }, [repeatX, repeatY, high, webgl2, alphaTest]);
   useEffect(() => {
-    if (!high) return undefined;
+    if (!high || webgl2) return undefined;
     const refresh = () => {
       const source = ktx2("netMask") ?? netTexture();
       if (!source) return;
@@ -107,7 +113,7 @@ function useNetMaterial(repeatX: number, repeatY: number, high: boolean, webgl2:
     };
     refresh();
     return onKtx2Ready(refresh);
-  }, [material, repeatX, repeatY, high, alphaTest]);
+  }, [material, repeatX, repeatY, high, webgl2, alphaTest]);
   useEffect(
     () => () => {
       // Each net owns its cloned mask; the KTX2/procedural cache retains the source map.
@@ -140,6 +146,19 @@ export function Goal({
   const cool = useRef(0);
   const previous = useRef<NetBall>({ x: 0, z: 0, height: 0, vx: 0, vz: 0 });
   const seen = useRef(sim.eventSeq ?? 0);
+  const scene = useThree((state) => state.scene);
+  // Posts and bar join the silhouettes of the athletes: the same tint, one shadow
+  // per floodlight, and the shake of a struck frame.
+  useEffect(
+    () =>
+      castOnPitch(scene, (shadows) => {
+        const at = frame.current?.matrixWorld;
+        if (!at) return;
+        for (const z of [-3.66, 3.66]) shadows.capsule(at, 0, 0.06, at, 2.44, 0.06, 0, 0, z, z);
+        shadows.capsule(at, 2.44, 0.06, at, 2.44, 0.06, 0, 0, -3.66, 3.66);
+      }),
+    [scene],
+  );
   useFrame((_, rawDt) => {
     const g = frame.current;
     const f = flash.current;
@@ -196,6 +215,8 @@ export function Goal({
         />
       </mesh>
       <group ref={frame}>
+        {/* All of it over the shadow sheet, which would cut a dark band across the
+            foot of the posts, and in one order, so that it costs no other batch. */}
         <StaticBatch
           immutable
           signature={`goal-frame:${side}:${quality}`}
@@ -203,14 +224,22 @@ export function Goal({
         >
           {[-3.66, 3.66].map((z) => (
             <group key={z}>
-              <mesh position={[0, 1.22, z]} castShadow={quality === "alta"}>
-                <cylinderGeometry args={[0.06, 0.06, 2.44, 16]} />
+              <mesh
+                position={[0, 1.25, z]}
+                castShadow={quality === "alta"}
+                renderOrder={OVER_SHADOWS}
+              >
+                <cylinderGeometry args={[0.06, 0.06, 2.5, 16]} />
                 {post}
               </mesh>
-              {/* suporte traseiro da rede */}
-              <mesh position={[side * 1.05, 0.62, z]} rotation={[0, 0, side * 0.9]}>
-                <cylinderGeometry args={[0.035, 0.035, 2.2, 8]} />
-                {post}
+              {/* Free-standing pole that holds the back of the net, just outside the
+                  cloth and darker than the frame, which alone has to read as goal. */}
+              <mesh
+                position={[side * 1.95, 1.25, z + Math.sign(z) * 0.06]}
+                renderOrder={OVER_SHADOWS}
+              >
+                <cylinderGeometry args={[0.035, 0.035, 2.5, 8]} />
+                <meshStandardMaterial color="#8d949b" roughness={0.5} />
               </mesh>
             </group>
           ))}
@@ -218,18 +247,23 @@ export function Goal({
             position={[0, 2.44, 0]}
             rotation={[Math.PI / 2, 0, 0]}
             castShadow={quality === "alta"}
+            renderOrder={OVER_SHADOWS}
           >
-            <cylinderGeometry args={[0.06, 0.06, 7.32, 16]} />
+            <cylinderGeometry args={[0.06, 0.06, 7.44, 16]} />
             {post}
           </mesh>
           {/* barras traseiras horizontais */}
-          <mesh position={[side * 1.9, 0.05, 0]} rotation={[Math.PI / 2, 0, 0]}>
+          <mesh
+            position={[side * 1.9, 0.05, 0]}
+            rotation={[Math.PI / 2, 0, 0]}
+            renderOrder={OVER_SHADOWS}
+          >
             <cylinderGeometry args={[0.04, 0.04, 7.32, 10]} />
             {post}
           </mesh>
         </StaticBatch>
         {/* rede: fundo (com barriga), laterais e teto */}
-        <GoalNet side={side} sim={sim} material={netMaterial} quality={quality} />
+        <GoalNet side={side} sim={sim} material={netMaterial} quality={quality} lit={!webgl2} />
       </group>
     </group>
   );

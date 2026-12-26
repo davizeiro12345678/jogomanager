@@ -238,6 +238,46 @@ describe("anonymous SSR edge cache safety", () => {
     expect(storedEditorial?.headers.has("cdn-cache-control")).toBe(false);
   });
 
+  it("keeps one copy per language and never hands one language to another reader", async () => {
+    const values = new Map<string, Response>();
+    const cache = {
+      match: vi.fn(async (key: Request) => values.get(key.url)?.clone()),
+      put: vi.fn(async (key: Request, response: Response) => {
+        values.set(key.url, new Response(await response.text(), { headers: response.headers }));
+      }),
+    };
+    vi.stubGlobal("caches", { default: cache });
+    vi.stubGlobal("HTMLRewriter", TestHtmlRewriter);
+    const fills: Promise<unknown>[] = [];
+    const nonce = "A".repeat(32);
+    const reader = (language?: string) =>
+      createAnonymousEdgeHtmlCache(
+        request("/", { headers: language ? { "accept-language": language } : {} }),
+        { PUBLIC_HTML_EDGE_CACHE_ENABLED: "1" },
+        { waitUntil: (promise: Promise<unknown>) => fills.push(promise) },
+        version,
+      )!;
+    const fill = async (language: string) => {
+      const response = new Response(`<p>${language}</p>`, {
+        headers: { "content-type": "text/html" },
+      });
+      reader(language).store(secureResponse(response, request(), nonce));
+      await Promise.all(fills);
+    };
+    const body = async (language?: string) => (await reader(language).read(nonce))?.text();
+
+    await fill("en-US");
+    expect(await body("en-GB,en;q=0.9")).toBe("<p>en-US</p>");
+    expect(await body("pt-BR")).toBeUndefined();
+    expect(await body()).toBeUndefined();
+
+    await fill("pt-BR");
+    expect(await body()).toBe("<p>pt-BR</p>");
+    expect(await body("en")).toBe("<p>en-US</p>");
+    // The Portuguese copy stays where every release has always kept it.
+    expect([...values.keys()]).toContain(`https://jogomanager.com/__jgm_ssr_cache_v1/${version}/`);
+  });
+
   it("enforces the byte limit on streamed SSR even when Content-Length is absent", async () => {
     const cache = {
       match: vi.fn(async () => undefined),

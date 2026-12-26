@@ -1,8 +1,12 @@
 import { emailStyles } from "@/lib/email-templates/email-styles";
 import { Button, Text } from "@react-email/components";
+import { emailMessages } from "@/i18n/email-messages";
+import { fillMessage } from "@/i18n/feature-messages";
+import type { Lang } from "@/i18n/locale-catalog";
 import { EmailShell } from "./email-shell";
 
 export interface CareerMilestoneEmailProps {
+  lang?: Lang;
   name?: string;
   milestone?: string;
   detail?: string;
@@ -10,32 +14,31 @@ export interface CareerMilestoneEmailProps {
 }
 
 export function CareerMilestoneEmail({
-  name = "Treinador",
-  milestone = "Uma nova conquista",
-  detail = "Seu trabalho está dando resultado.",
+  lang,
+  name = emailMessages(lang).coach,
+  milestone = emailMessages(lang).milestone.milestone,
+  detail = emailMessages(lang).milestone.detail,
   siteUrl = "https://jogomanager.com",
 }: CareerMilestoneEmailProps) {
+  const { milestone: words } = emailMessages(lang);
   return (
     <EmailShell
-      preview={`${milestone} — parabéns pela campanha.`}
-      eyebrow="MARCO DA CARREIRA"
-      title="O trabalho aparece em campo"
+      lang={lang}
+      preview={fillMessage(words.preview, { milestone })}
+      eyebrow={words.eyebrow}
+      title={words.title}
       siteUrl={siteUrl}
     >
-      <Text style={emailStyles.paragraph}>
-        Parabéns, {name}. Você alcançou um marco importante na sua carreira.
-      </Text>
+      <Text style={emailStyles.paragraph}>{fillMessage(words.text, { name })}</Text>
       <Text style={emailStyles.paragraph}>
         <strong>{milestone}</strong>
         <br />
         {detail}
       </Text>
       <Button href={siteUrl} style={emailStyles.button}>
-        Continuar minha carreira
+        {words.button}
       </Button>
-      <Text style={emailStyles.note}>
-        Cada temporada tem uma história. Vamos escrever o próximo capítulo.
-      </Text>
+      <Text style={emailStyles.note}>{words.note}</Text>
     </EmailShell>
   );
 }
