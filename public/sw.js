@@ -7,10 +7,12 @@ const VERSION = "pfm3d-v11";
 const SHELL = `${VERSION}-shell`;
 const ASSETS = `${VERSION}-assets`;
 const SPORTS_IMAGES = `${VERSION}-sports-images`;
+const DICTIONARIES = `${VERSION}-dictionaries`;
 const OFFLINE_URL = "/";
 const MAX_ASSETS = 240;
 const MAX_ASSET_BYTES = 3 * 1024 * 1024;
 const MAX_SPORTS_IMAGES = 400;
+const MAX_DICTIONARIES = 4;
 
 async function trimCache(name, maxEntries) {
   const cache = await caches.open(name);
@@ -123,6 +125,17 @@ function isPublicSportsImage(url) {
   );
 }
 
+/* Palavras de um idioma: src/i18n/dictionaries, um arquivo por idioma. */
+function isDictionary(url) {
+  return /^\/assets\/[\w-]+\.words-[\w-]+\.json$/.test(url.pathname);
+}
+
+/* Dicionários e escudos têm espaço próprio: uma partida longa não os expulsa. */
+function shelfFor(url) {
+  if (isPublicSportsImage(url)) return [SPORTS_IMAGES, MAX_SPORTS_IMAGES];
+  return isDictionary(url) ? [DICTIONARIES, MAX_DICTIONARIES] : [ASSETS, MAX_ASSETS];
+}
+
 async function cacheProgressively(urls) {
   const cache = await caches.open(ASSETS);
   for (const value of urls.slice(0, 24)) {
@@ -233,7 +246,8 @@ self.addEventListener("fetch", (event) => {
 
   if ((sameOrigin && isAsset(url)) || isPublicSportsImage(url)) {
     const sportsImage = isPublicSportsImage(url);
-    const cached = caches.open(sportsImage ? SPORTS_IMAGES : ASSETS).then(async (cache) => {
+    const [shelf, room] = shelfFor(url);
+    const cached = caches.open(shelf).then(async (cache) => {
       const hit = await cache.match(req);
       // Fotos oficiais e arquivos versionados não mudam de conteúdo: evita
       // uma requisição por imagem a cada visita. Demais assets revalidam.
@@ -249,10 +263,7 @@ self.addEventListener("fetch", (event) => {
       const maintenance = network
         .then(async (res) => {
           await putBoundedAsset(cache, req, res);
-          await trimCache(
-            sportsImage ? SPORTS_IMAGES : ASSETS,
-            sportsImage ? MAX_SPORTS_IMAGES : MAX_ASSETS,
-          );
+          await trimCache(shelf, room);
         })
         .catch(() => undefined);
       return {

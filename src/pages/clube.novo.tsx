@@ -6,7 +6,8 @@ import { AskFirst } from "@/components/game/AskFirst";
 import { ClubCreationReview } from "@/components/game/club-creator/ClubCreationReview";
 import { ClubStyleSteps } from "@/components/game/club-creator/ClubStyleSteps";
 import { KitPreview } from "@/components/game/ClubKitPreview";
-import { LeagueField, RangeField } from "@/components/game/creation-parts";
+import { LeagueField } from "@/components/game/creation-parts";
+import { RangeField } from "@/components/game/RangeField";
 import { CreationSteps, StepHeading } from "@/components/game/CreationSteps";
 import { Crest } from "@/components/game/Crest";
 import { ManagerLookFields, ManagerProfileFields } from "@/components/game/ManagerFields";
@@ -350,11 +351,11 @@ export function NewClubPage() {
                 />
                 <RangeField
                   label={text.strength}
-                  output={String(club.strength)}
+                  text={String(club.strength)}
                   min={58}
                   max={84}
                   value={club.strength}
-                  onValueChange={(strength) => change({ strength })}
+                  onChange={(strength) => change({ strength })}
                 />
               </>
             ) : null}
@@ -372,11 +373,11 @@ export function NewClubPage() {
                 </Field>
                 <RangeField
                   label={managerText.age}
-                  output={fillMessage(managerText.years, { n: managerAge })}
+                  text={fillMessage(managerText.years, { n: managerAge })}
                   min={20}
                   max={75}
                   value={managerAge}
-                  onValueChange={setManagerAge}
+                  onChange={setManagerAge}
                 />
                 <ManagerLookFields
                   text={managerText}

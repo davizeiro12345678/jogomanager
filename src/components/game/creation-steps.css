@@ -294,29 +294,6 @@
   outline-offset: 2px;
 }
 
-.range-field {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 0 var(--space-3);
-  align-items: baseline;
-  font-size: var(--text-sm);
-}
-.range-field label {
-  font-weight: 500;
-}
-.range-field output {
-  color: var(--muted-foreground);
-  font-variant-numeric: tabular-nums;
-}
-/* Named in full to stay 44px inside the career shell, which sets 32px. */
-.range-field input[type="range"][aria-valuetext] {
-  grid-column: 1 / -1;
-  width: 100%;
-  min-height: 44px;
-  accent-color: var(--primary);
-  cursor: pointer;
-}
-
 .creation-ranges {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));

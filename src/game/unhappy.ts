@@ -12,6 +12,7 @@
 import { makeRng } from "./rng";
 import { recordPlayerConversation, worldFor } from "./career-world";
 import type { CareerState, NewsItem, Personality, Player } from "./types";
+import { freshNews } from "./club-league";
 
 export type UnhappyReason = "minutos" | "oferta" | "salario" | "moral" | "promessa";
 
@@ -228,7 +229,7 @@ export function applyTalk(
       promises,
       rejectedOffers: open(state.rejectedOffers),
       brokenPromises: open(state.brokenPromises),
-      news: [...news, ...state.news].slice(0, 60),
+      news: [...freshNews(state, news), ...state.news].slice(0, 60),
     },
     pid,
     action,
@@ -294,6 +295,6 @@ export function settlePromises(
     players,
     promises: kept,
     brokenPromises: broken,
-    news: [...news, ...state.news].slice(0, 60),
+    news: [...freshNews(state, news), ...state.news].slice(0, 60),
   };
 }

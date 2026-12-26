@@ -9,51 +9,9 @@
     ],
     "detector": "TypeScript JSX literal heuristic"
   },
-  "candidateCount": 1029,
-  "fileCount": 64,
+  "candidateCount": 905,
+  "fileCount": 57,
   "candidates": [
-    {
-      "file": "src/components/article-parts.tsx",
-      "line": 8,
-      "kind": "jsx-text",
-      "text": "Início"
-    },
-    {
-      "file": "src/components/ArticleShell.tsx",
-      "line": 68,
-      "kind": "jsx-attribute:aria-label",
-      "text": "Índice do guia"
-    },
-    {
-      "file": "src/components/ArticleShell.tsx",
-      "line": 70,
-      "kind": "jsx-text",
-      "text": "Neste guia:"
-    },
-    {
-      "file": "src/components/ArticleShell.tsx",
-      "line": 70,
-      "kind": "jsx-text",
-      "text": "partes"
-    },
-    {
-      "file": "src/components/ArticleShell.tsx",
-      "line": 86,
-      "kind": "jsx-text",
-      "text": "Perguntas frequentes"
-    },
-    {
-      "file": "src/components/ArticleShell.tsx",
-      "line": 93,
-      "kind": "jsx-text",
-      "text": "Começar carreira"
-    },
-    {
-      "file": "src/components/ArticleShell.tsx",
-      "line": 99,
-      "kind": "jsx-text",
-      "text": "Jogar partida rápida"
-    },
     {
       "file": "src/components/CommunityInvite.tsx",
       "line": 25,
@@ -482,7 +440,7 @@
     },
     {
       "file": "src/components/game/QuickLive.tsx",
-      "line": 328,
+      "line": 330,
       "kind": "jsx-text",
       "text": "x"
     },
@@ -632,169 +590,169 @@
     },
     {
       "file": "src/components/home/FootballHome.tsx",
-      "line": 343,
+      "line": 346,
       "kind": "jsx-text",
       "text": "Pro Football Manager 3D: jogo de gestão de futebol."
     },
     {
       "file": "src/components/home/FootballHome.tsx",
-      "line": 344,
+      "line": 347,
       "kind": "jsx-text",
       "text": "SEU CLUBE."
     },
     {
       "file": "src/components/home/FootballHome.tsx",
-      "line": 346,
+      "line": 349,
       "kind": "jsx-text",
       "text": "SUA HISTÓRIA."
     },
     {
       "file": "src/components/home/FootballHome.tsx",
-      "line": 349,
+      "line": 352,
       "kind": "jsx-text",
       "text": "Do primeiro treino ao último apito, você está no comando. Monte o time, viva a temporada e veja suas decisões ganharem vida em 3D."
     },
     {
       "file": "src/components/home/FootballHome.tsx",
-      "line": 359,
+      "line": 362,
       "kind": "jsx-text",
       "text": "Experimentar uma partida"
     },
     {
       "file": "src/components/home/FootballHome.tsx",
-      "line": 363,
+      "line": 366,
       "kind": "jsx-text",
       "text": "Direto no navegador"
     },
     {
       "file": "src/components/home/FootballHome.tsx",
-      "line": 363,
+      "line": 366,
       "kind": "jsx-text",
       "text": "Grátis para começar"
     },
     {
       "file": "src/components/home/FootballHome.tsx",
-      "line": 364,
+      "line": 367,
       "kind": "jsx-text",
       "text": "Sem cadastro inicial"
     },
     {
       "file": "src/components/home/FootballHome.tsx",
-      "line": 366,
+      "line": 369,
       "kind": "jsx-attribute:aria-label",
       "text": "O jogo em números"
     },
     {
       "file": "src/components/home/FootballHome.tsx",
-      "line": 368,
+      "line": 371,
       "kind": "jsx-text",
       "text": "Clubes"
     },
     {
       "file": "src/components/home/FootballHome.tsx",
-      "line": 369,
+      "line": 372,
       "kind": "jsx-text",
       "text": "24 mil+"
     },
     {
       "file": "src/components/home/FootballHome.tsx",
-      "line": 372,
+      "line": 375,
       "kind": "jsx-text",
       "text": "Jogadores reais"
     },
     {
       "file": "src/components/home/FootballHome.tsx",
-      "line": 373,
+      "line": 376,
       "kind": "jsx-text",
       "text": "200 mil"
     },
     {
       "file": "src/components/home/FootballHome.tsx",
-      "line": 376,
+      "line": 379,
       "kind": "jsx-text",
       "text": "Ligas"
     },
     {
       "file": "src/components/home/FootballHome.tsx",
-      "line": 385,
+      "line": 388,
       "kind": "jsx-text",
       "text": "· rodada"
     },
     {
       "file": "src/components/home/FootballHome.tsx",
-      "line": 385,
+      "line": 388,
       "kind": "jsx-text",
       "text": "Temporada"
     },
     {
       "file": "src/components/home/FootballHome.tsx",
-      "line": 394,
+      "line": 397,
       "kind": "jsx-text",
       "text": "Jogar o próximo jogo"
     },
     {
       "file": "src/components/home/FootballHome.tsx",
-      "line": 433,
+      "line": 436,
       "kind": "jsx-text",
       "text": "Começar minha história"
     },
     {
       "file": "src/components/home/FootballHome.tsx",
-      "line": 445,
+      "line": 448,
       "kind": "jsx-attribute:aria-label",
       "text": "Outras formas de jogar"
     },
     {
       "file": "src/components/home/FootballHome.tsx",
-      "line": 446,
+      "line": 449,
       "kind": "jsx-text",
       "text": "Jogue do seu jeito"
     },
     {
       "file": "src/components/home/FootballHome.tsx",
-      "line": 448,
+      "line": 451,
       "kind": "jsx-text",
       "text": "Criar meu próprio clube"
     },
     {
       "file": "src/components/home/FootballHome.tsx",
-      "line": 451,
+      "line": 454,
       "kind": "jsx-text",
       "text": "Jogar offline"
     },
     {
       "file": "src/components/home/FootballHome.tsx",
-      "line": 454,
+      "line": 457,
       "kind": "jsx-text",
       "text": "Ajustar gráficos e câmeras"
     },
     {
       "file": "src/components/home/FootballHome.tsx",
-      "line": 463,
+      "line": 466,
       "kind": "jsx-text",
       "text": "A próxima decisão"
     },
     {
       "file": "src/components/home/FootballHome.tsx",
-      "line": 464,
+      "line": 467,
       "kind": "jsx-text",
       "text": "é sua."
     },
     {
       "file": "src/components/home/FootballHome.tsx",
-      "line": 473,
+      "line": 476,
       "kind": "jsx-text",
       "text": "Você pode começar como convidado."
     },
     {
       "file": "src/components/home/FootballHome.tsx",
-      "line": 475,
+      "line": 478,
       "kind": "jsx-text",
       "text": "Entre na conta"
     },
     {
       "file": "src/components/home/FootballHome.tsx",
-      "line": 475,
+      "line": 478,
       "kind": "jsx-text",
       "text": "quando quiser usar a nuvem."
     },
@@ -1705,440 +1663,254 @@
       "text": "Cancelar"
     },
     {
-      "file": "src/pages/analise-de-partida-de-futebol.tsx",
-      "line": 103,
-      "kind": "jsx-attribute:title",
-      "text": "Comece pela pergunta, não pelo placar"
-    },
-    {
-      "file": "src/pages/analise-de-partida-de-futebol.tsx",
-      "line": 105,
-      "kind": "jsx-text",
-      "text": "Antes de abrir as estatísticas, escolha o que quer entender: por que a equipe criou pouco, por onde sofreu perigo ou se conseguiu levar a bola até o ataque. A pergunta define quais indicadores importam. Sem ela, é fácil destacar o número mais alto e ignorar o problema da partida."
-    },
-    {
-      "file": "src/pages/analise-de-partida-de-futebol.tsx",
-      "line": 112,
-      "kind": "jsx-text",
-      "text": "registre o placar e o adversário, sem usá-los como única medida de desempenho."
-    },
-    {
-      "file": "src/pages/analise-de-partida-de-futebol.tsx",
-      "line": 112,
-      "kind": "jsx-text",
-      "text": "Resultado:"
-    },
-    {
-      "file": "src/pages/analise-de-partida-de-futebol.tsx",
-      "line": 116,
-      "kind": "jsx-text",
-      "text": "compare posse, chutes, chutes no gol, xG e passes completos."
-    },
-    {
-      "file": "src/pages/analise-de-partida-de-futebol.tsx",
-      "line": 116,
-      "kind": "jsx-text",
-      "text": "Processo:"
-    },
-    {
-      "file": "src/pages/analise-de-partida-de-futebol.tsx",
-      "line": 119,
-      "kind": "jsx-text",
-      "text": "Contexto:"
-    },
-    {
-      "file": "src/pages/analise-de-partida-de-futebol.tsx",
-      "line": 119,
-      "kind": "jsx-text",
-      "text": "releia os eventos, a formação, a condição do elenco e os cartões antes de decidir o que mudar."
-    },
-    {
-      "file": "src/pages/analise-de-partida-de-futebol.tsx",
-      "line": 124,
-      "kind": "jsx-text",
-      "text": "O painel de estatísticas pode ser aberto durante a partida. Os números descrevem a simulação do JogoManager; não são dados de rastreamento de uma partida real."
-    },
-    {
-      "file": "src/pages/analise-de-partida-de-futebol.tsx",
-      "line": 129,
-      "kind": "jsx-attribute:title",
-      "text": "O que cada estatística mostra — e o que não mostra"
-    },
-    {
-      "file": "src/pages/analise-de-partida-de-futebol.tsx",
-      "line": 136,
-      "kind": "jsx-text",
-      "text": "Para avaliar a criação, leia chutes, finalizações no gol e xG juntos. Para avaliar a circulação, compare passes completos e o número de oportunidades. Nenhum desses grupos substitui a leitura dos eventos e do momento em que cada lance aconteceu."
-    },
-    {
-      "file": "src/pages/analise-de-partida-de-futebol.tsx",
-      "line": 142,
-      "kind": "jsx-attribute:title",
-      "text": "Passe do sinal para um teste tático"
-    },
-    {
-      "file": "src/pages/analise-de-partida-de-futebol.tsx",
-      "line": 144,
-      "kind": "jsx-text",
-      "text": "Uma estatística útil leva a uma pergunta verificável. A tabela sugere um próximo teste, não uma resposta universal: a mesma equipe pode precisar de outro ajuste contra um adversário ou em uma situação diferente."
-    },
-    {
-      "file": "src/pages/analise-de-partida-de-futebol.tsx",
-      "line": 154,
-      "kind": "jsx-text",
-      "text": "Se a dificuldade estiver no desenho do time, compare as funções de cada esquema no guia de"
-    },
-    {
-      "file": "src/pages/analise-de-partida-de-futebol.tsx",
-      "line": 155,
-      "kind": "jsx-text",
-      "text": ". Se estiver preparando o próximo jogo, siga a"
-    },
-    {
-      "file": "src/pages/analise-de-partida-de-futebol.tsx",
-      "line": 155,
-      "kind": "jsx-text",
-      "text": "táticas e formações"
-    },
-    {
-      "file": "src/pages/analise-de-partida-de-futebol.tsx",
-      "line": 156,
-      "kind": "jsx-text",
-      "text": "rotina de carreira"
-    },
-    {
-      "file": "src/pages/analise-de-partida-de-futebol.tsx",
-      "line": 160,
-      "kind": "jsx-attribute:title",
-      "text": "Compare partidas com contexto"
-    },
-    {
-      "file": "src/pages/analise-de-partida-de-futebol.tsx",
-      "line": 162,
-      "kind": "jsx-text",
-      "text": "Anote formação, mentalidade, pressão, amplitude e ritmo junto dos números que está comparando. Registre também o adversário, o mando e qualquer expulsão ou lesão. Uma partida com dez jogadores ou contra uma equipe mais forte não é uma comparação direta com uma escalação completa contra outro adversário."
-    },
-    {
-      "file": "src/pages/analise-de-partida-de-futebol.tsx",
-      "line": 168,
-      "kind": "jsx-text",
-      "text": "Escolha um indicador que corresponda à pergunta que você quer responder."
-    },
-    {
-      "file": "src/pages/analise-de-partida-de-futebol.tsx",
-      "line": 169,
-      "kind": "jsx-text",
-      "text": "Compare jogos de contexto parecido sempre que possível."
-    },
-    {
-      "file": "src/pages/analise-de-partida-de-futebol.tsx",
-      "line": 170,
-      "kind": "jsx-text",
-      "text": "Mude uma instrução por vez e deixe a formação estável durante o teste."
-    },
-    {
-      "file": "src/pages/analise-de-partida-de-futebol.tsx",
-      "line": 171,
-      "kind": "jsx-text",
-      "text": "Observe se o padrão aparece novamente antes de transformar a exceção em regra."
-    },
-    {
-      "file": "src/pages/analise-de-partida-de-futebol.tsx",
-      "line": 174,
-      "kind": "jsx-text",
-      "text": "xG e posse são úteis como partes de uma leitura, não como notas finais. Uma diferença pequena pode refletir variação da partida; a repetição de um problema em jogos comparáveis dá uma base melhor para revisar seu plano."
-    },
-    {
-      "file": "src/pages/analise-de-partida-de-futebol.tsx",
-      "line": 180,
-      "kind": "jsx-attribute:title",
-      "text": "Leve a análise para a próxima rodada"
-    },
-    {
-      "file": "src/pages/analise-de-partida-de-futebol.tsx",
-      "line": 182,
-      "kind": "jsx-text",
-      "text": "Feche cada revisão com uma frase curta: “Quero testar X porque observei Y; vou comparar Z no próximo jogo”. Por exemplo: “Vou abrir a amplitude porque a equipe teve posse, mas criou poucas oportunidades; vou observar se chegam mais passes ao último terço”. Essa nota ajuda a separar a hipótese do resultado final."
-    },
-    {
-      "file": "src/pages/analise-de-partida-de-futebol.tsx",
-      "line": 188,
-      "kind": "jsx-text",
-      "text": ". Na carreira, depois de cada rodada, confira disponibilidade e banco com o guia de"
-    },
-    {
-      "file": "src/pages/analise-de-partida-de-futebol.tsx",
-      "line": 188,
-      "kind": "jsx-text",
-      "text": "partida rápida"
-    },
-    {
-      "file": "src/pages/analise-de-partida-de-futebol.tsx",
-      "line": 188,
-      "kind": "jsx-text",
-      "text": "Você pode praticar essa leitura em uma"
-    },
-    {
-      "file": "src/pages/analise-de-partida-de-futebol.tsx",
-      "line": 190,
-      "kind": "jsx-text",
-      "text": "gestão entre partidas"
-    },
-    {
-      "file": "src/pages/analise-de-partida-de-futebol.tsx",
-      "line": 88,
-      "kind": "jsx-attribute:title",
-      "text": "Como analisar uma partida pelas estatísticas"
-    },
-    {
       "file": "src/pages/clube.novo.tsx",
-      "line": 313,
+      "line": 319,
       "kind": "jsx-attribute:placeholder",
       "text": "ATL"
     },
     {
       "file": "src/pages/comparativo-jogos-manager.tsx",
-      "line": 100,
+      "line": 103,
       "kind": "jsx-text",
       "text": "Procure respostas nas telas de demonstração, na página oficial e nas regras do jogo. Se uma característica não estiver explicada, trate-a como algo a confirmar, não como um recurso garantido. Isso é especialmente importante para salvamento em nuvem, jogo offline e compras opcionais."
     },
     {
       "file": "src/pages/comparativo-jogos-manager.tsx",
-      "line": 107,
+      "line": 110,
       "kind": "jsx-attribute:title",
       "text": "Separe apresentação visual de profundidade da simulação"
     },
     {
       "file": "src/pages/comparativo-jogos-manager.tsx",
-      "line": 109,
+      "line": 112,
       "kind": "jsx-text",
       "text": "Uma partida em 3D ajuda a acompanhar lances e a reconhecer a formação em campo, mas não responde sozinha se a gestão é profunda. Para isso, examine o que você pode decidir: quem escala, quais instruções táticas existem, como as substituições funcionam e quais dados ajudam a revisar o desempenho depois do apito final."
     },
     {
       "file": "src/pages/comparativo-jogos-manager.tsx",
-      "line": 115,
+      "line": 118,
       "kind": "jsx-text",
       "text": "Faça o mesmo para a carreira. Verifique se calendário, condição dos jogadores, orçamento, contratos e objetivos influenciam suas escolhas. Um ciclo de temporada fica mais legível quando o jogo mostra por que uma decisão importa e permite observar seu efeito nas rodadas seguintes. Compare os sistemas que você realmente usará, em vez de contar recursos pelo nome."
     },
     {
       "file": "src/pages/comparativo-jogos-manager.tsx",
-      "line": 123,
+      "line": 126,
       "kind": "jsx-attribute:title",
       "text": "Teste antes de começar uma carreira longa"
     },
     {
       "file": "src/pages/comparativo-jogos-manager.tsx",
-      "line": 125,
+      "line": 128,
       "kind": "jsx-text",
       "text": "Abra uma partida curta e confira controles, legibilidade e ritmo."
     },
     {
       "file": "src/pages/comparativo-jogos-manager.tsx",
-      "line": 126,
+      "line": 129,
       "kind": "jsx-text",
       "text": "Observe como escalação, formação e substituições aparecem durante o jogo."
     },
     {
       "file": "src/pages/comparativo-jogos-manager.tsx",
-      "line": 128,
+      "line": 131,
       "kind": "jsx-text",
       "text": "Entre em uma carreira e localize calendário, elenco, orçamento e próximo compromisso."
     },
     {
       "file": "src/pages/comparativo-jogos-manager.tsx",
-      "line": 130,
+      "line": 133,
       "kind": "jsx-text",
       "text": "Leia as opções de salvamento, sincronização e funcionamento sem internet."
     },
     {
       "file": "src/pages/comparativo-jogos-manager.tsx",
-      "line": 131,
+      "line": 134,
       "kind": "jsx-text",
       "text": "Consulte a loja e separe os recursos gratuitos das compras opcionais."
     },
     {
       "file": "src/pages/comparativo-jogos-manager.tsx",
-      "line": 133,
+      "line": 136,
       "kind": "jsx-text",
       "text": "Repita o teste no aparelho em que pretende jogar e ajuste a qualidade visual se necessário."
     },
     {
       "file": "src/pages/comparativo-jogos-manager.tsx",
-      "line": 138,
+      "line": 141,
       "kind": "jsx-text",
       "text": "No Pro Football Manager 3D, uma"
     },
     {
       "file": "src/pages/comparativo-jogos-manager.tsx",
-      "line": 138,
+      "line": 141,
       "kind": "jsx-text",
       "text": "partida rápida"
     },
     {
       "file": "src/pages/comparativo-jogos-manager.tsx",
-      "line": 138,
+      "line": 141,
       "kind": "jsx-text",
       "text": "permite conhecer a apresentação em 3D. Para entender a sequência de decisões, consulte o"
     },
     {
       "file": "src/pages/comparativo-jogos-manager.tsx",
-      "line": 140,
+      "line": 143,
       "kind": "jsx-text",
       "text": "guia para começar uma carreira"
     },
     {
       "file": "src/pages/comparativo-jogos-manager.tsx",
-      "line": 144,
+      "line": 147,
       "kind": "jsx-attribute:title",
       "text": "Onde o Pro Football Manager 3D se encaixa"
     },
     {
       "file": "src/pages/comparativo-jogos-manager.tsx",
-      "line": 146,
+      "line": 149,
       "kind": "jsx-text",
       "text": "O Pro Football Manager 3D é um manager de futebol que roda no navegador e oferece carreira, escolhas de escalação e tática, mercado, partidas em 3D e uma opção de jogar offline após os dados necessários estarem disponíveis no aparelho. Alguns recursos que dependem de serviço, como chat, loja, assistente e multiplayer, precisam de conexão."
     },
     {
       "file": "src/pages/comparativo-jogos-manager.tsx",
-      "line": 152,
+      "line": 155,
       "kind": "jsx-text",
       "text": "A experiência pode ser experimentada em uma partida rápida antes de assumir uma temporada. Se o planejamento do elenco for sua prioridade, veja como funcionam os"
     },
     {
       "file": "src/pages/comparativo-jogos-manager.tsx",
-      "line": 154,
+      "line": 157,
       "kind": "jsx-text",
       "text": ". Para os detalhes de disponibilidade e sincronização, leia o guia de"
     },
     {
       "file": "src/pages/comparativo-jogos-manager.tsx",
-      "line": 154,
+      "line": 157,
       "kind": "jsx-text",
       "text": "relatórios de scouting, transferências e custos"
     },
     {
       "file": "src/pages/comparativo-jogos-manager.tsx",
-      "line": 156,
+      "line": 159,
       "kind": "jsx-text",
       "text": "jogo offline"
     },
     {
       "file": "src/pages/comparativo-jogos-manager.tsx",
-      "line": 159,
+      "line": 162,
       "kind": "jsx-attribute:title",
       "text": "Qual tipo de jogo de manager combina com você"
     },
     {
       "file": "src/pages/comparativo-jogos-manager.tsx",
-      "line": 162,
+      "line": 165,
       "kind": "jsx-text",
       "text": ": simuladores de PC pagos e completos, com banco de dados enorme e partidas em 2D/3D simples."
     },
     {
       "file": "src/pages/comparativo-jogos-manager.tsx",
-      "line": 162,
+      "line": 165,
       "kind": "jsx-text",
       "text": "Quer profundidade total e tem horas livres"
     },
     {
       "file": "src/pages/comparativo-jogos-manager.tsx",
-      "line": 166,
+      "line": 169,
       "kind": "jsx-text",
       "text": ": jogos de navegador e apps gratuitos, com partidas rápidas e progresso salvo na nuvem."
     },
     {
       "file": "src/pages/comparativo-jogos-manager.tsx",
-      "line": 166,
+      "line": 169,
       "kind": "jsx-text",
       "text": "Quer jogar no celular em sessões curtas"
     },
     {
       "file": "src/pages/comparativo-jogos-manager.tsx",
-      "line": 170,
+      "line": 173,
       "kind": "jsx-text",
       "text": ": é o foco do Pro Football Manager 3D — clubes e elencos reais, carreira completa e partida em 3D no navegador."
     },
     {
       "file": "src/pages/comparativo-jogos-manager.tsx",
-      "line": 170,
+      "line": 173,
       "kind": "jsx-text",
       "text": "Quer ver o time jogar em 3D sem instalar nada"
     },
     {
       "file": "src/pages/comparativo-jogos-manager.tsx",
-      "line": 175,
+      "line": 178,
       "kind": "jsx-attribute:title",
       "text": "Critérios para comparar de forma justa"
     },
     {
       "file": "src/pages/comparativo-jogos-manager.tsx",
-      "line": 178,
+      "line": 181,
       "kind": "jsx-text",
       "text": ": grátis, compra única ou assinatura anual."
     },
     {
       "file": "src/pages/comparativo-jogos-manager.tsx",
-      "line": 178,
+      "line": 181,
       "kind": "jsx-text",
       "text": "Preço"
     },
     {
       "file": "src/pages/comparativo-jogos-manager.tsx",
-      "line": 181,
+      "line": 184,
       "kind": "jsx-text",
       "text": ": PC, console, celular ou navegador; precisa instalar?"
     },
     {
       "file": "src/pages/comparativo-jogos-manager.tsx",
-      "line": 181,
+      "line": 184,
       "kind": "jsx-text",
       "text": "Plataforma"
     },
     {
       "file": "src/pages/comparativo-jogos-manager.tsx",
-      "line": 184,
+      "line": 187,
       "kind": "jsx-text",
       "text": ": clubes e jogadores reais ou genéricos, e com que frequência são atualizados."
     },
     {
       "file": "src/pages/comparativo-jogos-manager.tsx",
-      "line": 184,
+      "line": 187,
       "kind": "jsx-text",
       "text": "Dados"
     },
     {
       "file": "src/pages/comparativo-jogos-manager.tsx",
-      "line": 188,
+      "line": 191,
       "kind": "jsx-text",
       "text": ": texto, 2D ou 3D; dá para intervir durante o jogo?"
     },
     {
       "file": "src/pages/comparativo-jogos-manager.tsx",
-      "line": 188,
+      "line": 191,
       "kind": "jsx-text",
       "text": "Partida"
     },
     {
       "file": "src/pages/comparativo-jogos-manager.tsx",
-      "line": 191,
+      "line": 194,
       "kind": "jsx-text",
       "text": ": horas de dedicação até fechar um ano de carreira."
     },
     {
       "file": "src/pages/comparativo-jogos-manager.tsx",
-      "line": 191,
+      "line": 194,
       "kind": "jsx-text",
       "text": "Tempo por temporada"
     },
     {
       "file": "src/pages/comparativo-jogos-manager.tsx",
-      "line": 195,
+      "line": 198,
       "kind": "jsx-attribute:title",
       "text": "Onde o Pro Football Manager 3D ainda fica atrás"
     },
     {
       "file": "src/pages/comparativo-jogos-manager.tsx",
-      "line": 197,
+      "line": 200,
       "kind": "jsx-text",
       "text": "Simuladores pagos de PC trazem mais camadas de gestão — staff detalhado, base com dezenas de categorias e negociações longas. Aqui a escolha foi outra: decisões rápidas, partida em 3D e funcionar em qualquer navegador, inclusive em celulares médios. Se você quer gerir cada detalhe por centenas de horas, um simulador de PC tende a servir melhor; se quer começar em segundos e ver o resultado em campo, este é o caminho."
     },
@@ -2150,25 +1922,25 @@
     },
     {
       "file": "src/pages/comparativo-jogos-manager.tsx",
-      "line": 77,
+      "line": 80,
       "kind": "jsx-attribute:title",
       "text": "Defina o que você quer jogar"
     },
     {
       "file": "src/pages/comparativo-jogos-manager.tsx",
-      "line": 79,
+      "line": 82,
       "kind": "jsx-text",
       "text": "Antes de comparar nomes ou imagens, escolha a experiência que procura. Você pode querer uma carreira longa com decisões entre rodadas, partidas rápidas para conhecer as equipes, confronto direto com outra pessoa ou uma competição online. Também vale definir quanto tempo quer dedicar por sessão e se pretende jogar principalmente no computador ou no celular."
     },
     {
       "file": "src/pages/comparativo-jogos-manager.tsx",
-      "line": 86,
+      "line": 89,
       "kind": "jsx-text",
       "text": "Anote duas prioridades e uma condição indispensável. Por exemplo: gerir uma temporada, assistir a partidas em vez de receber apenas o placar e poder continuar sem conexão. Essa lista torna a comparação mais objetiva e ajuda a descartar recursos que parecem atraentes, mas não fazem diferença para o seu jeito de jogar."
     },
     {
       "file": "src/pages/comparativo-jogos-manager.tsx",
-      "line": 93,
+      "line": 96,
       "kind": "jsx-attribute:title",
       "text": "Compare seis critérios antes de escolher"
     },
@@ -2855,138 +2627,6 @@
       "line": 98,
       "kind": "jsx-text",
       "text": "Reavalie semanalmente:"
-    },
-    {
-      "file": "src/pages/glossario-do-futebol.tsx",
-      "line": 103,
-      "kind": "jsx-text",
-      "text": "— mentalidade, ritmo e condição física. Ritmo alto o jogo inteiro cobra o preço depois dos 70 minutos; guarde energia quando estiver ganhando."
-    },
-    {
-      "file": "src/pages/glossario-do-futebol.tsx",
-      "line": 103,
-      "kind": "jsx-text",
-      "text": "Quanto arriscar"
-    },
-    {
-      "file": "src/pages/glossario-do-futebol.tsx",
-      "line": 109,
-      "kind": "jsx-attribute:title",
-      "text": "Termos de gestão que mais pesam na carreira"
-    },
-    {
-      "file": "src/pages/glossario-do-futebol.tsx",
-      "line": 112,
-      "kind": "jsx-text",
-      "text": ": o custo mensal do elenco. Acima de dois terços da receita, qualquer queda em copa vira prejuízo."
-    },
-    {
-      "file": "src/pages/glossario-do-futebol.tsx",
-      "line": 112,
-      "kind": "jsx-text",
-      "text": "Folha salarial"
-    },
-    {
-      "file": "src/pages/glossario-do-futebol.tsx",
-      "line": 116,
-      "kind": "jsx-text",
-      "text": ": quanto o clube pediria hoje por um jogador. Sobe com idade jovem, boas notas e minutos jogados."
-    },
-    {
-      "file": "src/pages/glossario-do-futebol.tsx",
-      "line": 116,
-      "kind": "jsx-text",
-      "text": "Valor de mercado"
-    },
-    {
-      "file": "src/pages/glossario-do-futebol.tsx",
-      "line": 120,
-      "kind": "jsx-text",
-      "text": ": o teto de evolução do atleta. Jovem com potencial alto e pouco jogo é o melhor investimento do mercado."
-    },
-    {
-      "file": "src/pages/glossario-do-futebol.tsx",
-      "line": 120,
-      "kind": "jsx-text",
-      "text": "Potencial"
-    },
-    {
-      "file": "src/pages/glossario-do-futebol.tsx",
-      "line": 124,
-      "kind": "jsx-text",
-      "text": ": confiança do elenco. Sequência de vitórias acelera a evolução; reserva insatisfeito derruba o vestiário."
-    },
-    {
-      "file": "src/pages/glossario-do-futebol.tsx",
-      "line": 124,
-      "kind": "jsx-text",
-      "text": "Moral"
-    },
-    {
-      "file": "src/pages/glossario-do-futebol.tsx",
-      "line": 129,
-      "kind": "jsx-text",
-      "text": "Para ver esses conceitos com números reais, compare as"
-    },
-    {
-      "file": "src/pages/glossario-do-futebol.tsx",
-      "line": 130,
-      "kind": "jsx-text",
-      "text": "e o"
-    },
-    {
-      "file": "src/pages/glossario-do-futebol.tsx",
-      "line": 130,
-      "kind": "jsx-text",
-      "text": "tabelas das ligas"
-    },
-    {
-      "file": "src/pages/glossario-do-futebol.tsx",
-      "line": 131,
-      "kind": "jsx-text",
-      "text": "guia de scouting"
-    },
-    {
-      "file": "src/pages/glossario-do-futebol.tsx",
-      "line": 61,
-      "kind": "jsx-attribute:title",
-      "text": "Glossário do futebol e dos jogos de manager"
-    },
-    {
-      "file": "src/pages/glossario-do-futebol.tsx",
-      "line": 86,
-      "kind": "jsx-attribute:title",
-      "text": "Do termo à decisão: como usar o glossário na partida"
-    },
-    {
-      "file": "src/pages/glossario-do-futebol.tsx",
-      "line": 88,
-      "kind": "jsx-text",
-      "text": "Saber o nome de um conceito só ajuda quando você reconhece a situação em campo. Os termos acima se juntam em três decisões que você toma em quase toda partida:"
-    },
-    {
-      "file": "src/pages/glossario-do-futebol.tsx",
-      "line": 93,
-      "kind": "jsx-text",
-      "text": "— bloco alto, pressão e linha defensiva. Contra zagueiros lentos, bloco alto rouba bolas perto do gol rival; contra atacantes rápidos, recue a linha para não oferecer espaço nas costas."
-    },
-    {
-      "file": "src/pages/glossario-do-futebol.tsx",
-      "line": 93,
-      "kind": "jsx-text",
-      "text": "Onde recuperar a bola"
-    },
-    {
-      "file": "src/pages/glossario-do-futebol.tsx",
-      "line": 98,
-      "kind": "jsx-text",
-      "text": "— passe em profundidade, inversão de jogo e jogo apoiado. Se o adversário fecha o meio, abra o campo com os laterais; se ele sobe a linha, procure a bola longa."
-    },
-    {
-      "file": "src/pages/glossario-do-futebol.tsx",
-      "line": 98,
-      "kind": "jsx-text",
-      "text": "Como progredir"
     },
     {
       "file": "src/pages/guia-de-scouting.tsx",
@@ -4622,13 +4262,13 @@
     },
     {
       "file": "src/pages/match.tsx",
-      "line": 1043,
+      "line": 1064,
       "kind": "jsx-text",
       "text": "x"
     },
     {
       "file": "src/pages/match.tsx",
-      "line": 918,
+      "line": 939,
       "kind": "jsx-text",
       "text": "x"
     },
@@ -5185,274 +4825,16 @@
       "text": "Venda antes de comprar"
     },
     {
-      "file": "src/pages/modo-carreira-de-jogador.tsx",
-      "line": 105,
-      "kind": "jsx-text",
-      "text": "Use o preview da criação para comparar clube, posição e aparência antes de confirmar. Não existe uma origem que garanta titularidade ou prêmios: a carreira avança com condição, atributos, decisões de treino e situações simuladas ao longo das semanas."
-    },
-    {
-      "file": "src/pages/modo-carreira-de-jogador.tsx",
-      "line": 111,
-      "kind": "jsx-attribute:title",
-      "text": "Planeje o treino e decida os lances importantes"
-    },
-    {
-      "file": "src/pages/modo-carreira-de-jogador.tsx",
-      "line": 113,
-      "kind": "jsx-text",
-      "text": "A rotina semanal permite selecionar áreas de treino e uma intensidade leve, normal ou pesada. A intensidade mais alta envolve um risco maior de lesão, então leve em conta a energia do atleta, a posição e o que vem na temporada. Treinar uma área é uma decisão de desenvolvimento, não uma garantia de aumento fixo de overall."
-    },
-    {
-      "file": "src/pages/modo-carreira-de-jogador.tsx",
-      "line": 119,
-      "kind": "jsx-text",
-      "text": "Antes da partida, você pode preparar decisões para momentos importantes. As opções destacam atributos relacionados ao lance e mostram um nível de risco. Escolher a opção mais agressiva pode oferecer uma recompensa diferente, mas também aumenta a chance de não dar certo; uma alternativa segura pode ser adequada quando a prioridade é preservar a jogada."
-    },
-    {
-      "file": "src/pages/modo-carreira-de-jogador.tsx",
-      "line": 126,
-      "kind": "jsx-text",
-      "text": "Depois, confira minutos, função na partida, nota, gols, assistências e o resumo dos lances. Leia esse relatório com o treino e a condição física para decidir o foco da semana seguinte."
-    },
-    {
-      "file": "src/pages/modo-carreira-de-jogador.tsx",
-      "line": 132,
-      "kind": "jsx-attribute:title",
-      "text": "Acompanhe contrato, mudanças de clube e legado"
-    },
-    {
-      "file": "src/pages/modo-carreira-de-jogador.tsx",
-      "line": 134,
-      "kind": "jsx-text",
-      "text": "O painel registra temporada, semana, contrato, desempenho e notícias da trajetória. Com o avanço da carreira podem surgir renovações ou ofertas de outros clubes; examine os termos e a situação do atleta antes de escolher. Lesões também fazem parte do percurso e podem alterar as decisões de treino e participação."
-    },
-    {
-      "file": "src/pages/modo-carreira-de-jogador.tsx",
-      "line": 140,
-      "kind": "jsx-text",
-      "text": "Cada temporada deixa uma linha de histórico com partidas, titularidades, gols, assistências e avaliação. Quando decidir encerrar a trajetória, o painel mantém um resumo do legado para você rever a história construída."
-    },
-    {
-      "file": "src/pages/modo-carreira-de-jogador.tsx",
-      "line": 146,
-      "kind": "jsx-attribute:title",
-      "text": "Guarde trajetórias separadas"
-    },
-    {
-      "file": "src/pages/modo-carreira-de-jogador.tsx",
-      "line": 148,
-      "kind": "jsx-text",
-      "text": "O arquivo de carreiras mantém três espaços de jogador e um save de treinador separado. Você pode voltar à lista de trajetórias para continuar uma história ou começar outra sem substituir os demais atletas. O estado de salvamento indica se a carreira está apenas neste aparelho ou sincronizada com a conta."
-    },
-    {
-      "file": "src/pages/modo-carreira-de-jogador.tsx",
-      "line": 154,
-      "kind": "jsx-text",
-      "text": "Para entender a continuidade local e a sincronização, leia também o guia de"
-    },
-    {
-      "file": "src/pages/modo-carreira-de-jogador.tsx",
-      "line": 155,
-      "kind": "jsx-text",
-      "text": ". Para assumir o comando do clube inteiro, comece pelo"
-    },
-    {
-      "file": "src/pages/modo-carreira-de-jogador.tsx",
-      "line": 155,
-      "kind": "jsx-text",
-      "text": "jogo offline e salvamento"
-    },
-    {
-      "file": "src/pages/modo-carreira-de-jogador.tsx",
-      "line": 156,
-      "kind": "jsx-text",
-      "text": "guia de carreira de manager"
-    },
-    {
-      "file": "src/pages/modo-carreira-de-jogador.tsx",
-      "line": 30,
-      "kind": "jsx-text",
-      "text": "Ver minhas carreiras"
-    },
-    {
-      "file": "src/pages/modo-carreira-de-jogador.tsx",
-      "line": 33,
-      "kind": "jsx-text",
-      "text": "Gerenciar atletas"
-    },
-    {
-      "file": "src/pages/modo-carreira-de-jogador.tsx",
-      "line": 40,
-      "kind": "jsx-attribute:title",
-      "text": "Construa a trajetória de um jogador de futebol"
-    },
-    {
-      "file": "src/pages/modo-carreira-de-jogador.tsx",
-      "line": 57,
-      "kind": "jsx-attribute:title",
-      "text": "Uma trajetória centrada no atleta"
-    },
-    {
-      "file": "src/pages/modo-carreira-de-jogador.tsx",
-      "line": 59,
-      "kind": "jsx-text",
-      "text": "A carreira individual acompanha um personagem de semana em semana: treino, possível participação na partida, desempenho, evolução e mudanças de clube. Você não escolhe a escalação inteira nem controla todos os lances como técnico. Em vez disso, decide a preparação do seu atleta e responde a momentos importantes da partida."
-    },
-    {
-      "file": "src/pages/modo-carreira-de-jogador.tsx",
-      "line": 65,
-      "kind": "jsx-text",
-      "text": "Esse foco muda a pergunta de cada rodada. Em vez de “qual esquema serve ao meu elenco?”, você avalia “qual área devo treinar?”, “estou pronto para jogar?” e “qual opção combina com meus atributos e com o risco do lance?”."
-    },
-    {
-      "file": "src/pages/modo-carreira-de-jogador.tsx",
-      "line": 71,
-      "kind": "jsx-attribute:title",
-      "text": "Crie identidade e escolha uma posição"
-    },
-    {
-      "file": "src/pages/modo-carreira-de-jogador.tsx",
-      "line": 73,
-      "kind": "jsx-text",
-      "text": "Na criação você define nome e apelido, nacionalidade e cidade, número, pé preferido, altura, tipo físico e aparência. A posição afeta os atributos valorizados e os tipos de treino e de situação que aparecem durante a carreira."
-    },
-    {
-      "file": "src/pages/modo-carreira-de-jogador.tsx",
-      "line": 79,
-      "kind": "jsx-text",
-      "text": "Posições disponíveis"
-    },
-    {
-      "file": "src/pages/modo-carreira-de-jogador.tsx",
-      "line": 80,
-      "kind": "jsx-text",
-      "text": "Goleiro, zagueiro, lateral, volante, meia, ponta e atacante."
-    },
-    {
-      "file": "src/pages/modo-carreira-de-jogador.tsx",
-      "line": 83,
-      "kind": "jsx-text",
-      "text": "Seu perfil"
-    },
-    {
-      "file": "src/pages/modo-carreira-de-jogador.tsx",
-      "line": 85,
-      "kind": "jsx-text",
-      "text": "Personalidade, características físicas e origem compõem o ponto de partida do personagem."
-    },
-    {
-      "file": "src/pages/modo-carreira-de-jogador.tsx",
-      "line": 91,
-      "kind": "jsx-text",
-      "text": "Overall ajuda a resumir o momento, mas não substitui os atributos específicos da posição. Ao decidir o que desenvolver, compare as áreas de treino com a função que você quer exercer em campo."
-    },
-    {
-      "file": "src/pages/modo-carreira-de-jogador.tsx",
-      "line": 97,
-      "kind": "jsx-attribute:title",
-      "text": "Escolha a origem e leia as opções de clube"
-    },
-    {
-      "file": "src/pages/modo-carreira-de-jogador.tsx",
-      "line": 99,
-      "kind": "jsx-text",
-      "text": "A origem muda o contexto inicial e a lista de clubes que aparece para a escolha. A base permite selecionar um clube da liga; a peneira oferece uma lista menor de opções; a várzea apresenta outro caminho de entrada. O jogo também altera o ponto de partida do atleta conforme a origem escolhida."
-    },
-    {
       "file": "src/pages/new.tsx",
-      "line": 208,
+      "line": 223,
       "kind": "jsx-text",
       "text": "3D"
     },
     {
       "file": "src/pages/new.tsx",
-      "line": 208,
+      "line": 223,
       "kind": "jsx-text",
       "text": "PRO FOOTBALL MANAGER"
-    },
-    {
-      "file": "src/pages/perguntas-frequentes.tsx",
-      "line": 23,
-      "kind": "jsx-text",
-      "text": "Perguntas frequentes sobre o jogo"
-    },
-    {
-      "file": "src/pages/perguntas-frequentes.tsx",
-      "line": 25,
-      "kind": "jsx-text",
-      "text": "respostas em"
-    },
-    {
-      "file": "src/pages/perguntas-frequentes.tsx",
-      "line": 25,
-      "kind": "jsx-text",
-      "text": "São"
-    },
-    {
-      "file": "src/pages/perguntas-frequentes.tsx",
-      "line": 25,
-      "kind": "jsx-text",
-      "text": "temas: como começar, escolher o clube, acompanhar partidas em 3D, proteger a carreira e resolver problemas. Alguns recursos mudam com a versão e o modo de jogo."
-    },
-    {
-      "file": "src/pages/perguntas-frequentes.tsx",
-      "line": 31,
-      "kind": "jsx-attribute:label",
-      "text": "Buscar nas perguntas"
-    },
-    {
-      "file": "src/pages/perguntas-frequentes.tsx",
-      "line": 38,
-      "kind": "jsx-attribute:placeholder",
-      "text": "Ex.: save, moedas, celular, formação"
-    },
-    {
-      "file": "src/pages/perguntas-frequentes.tsx",
-      "line": 50,
-      "kind": "jsx-attribute:aria-label",
-      "text": "Navegar por assuntos"
-    },
-    {
-      "file": "src/pages/perguntas-frequentes.tsx",
-      "line": 70,
-      "kind": "jsx-text",
-      "text": "Para ir além das respostas rápidas"
-    },
-    {
-      "file": "src/pages/perguntas-frequentes.tsx",
-      "line": 72,
-      "kind": "jsx-text",
-      "text": "Veja exemplos de escalação, scouting e planejamento financeiro. Para sua primeira temporada, siga os passos do guia completo e compare as principais formações."
-    },
-    {
-      "file": "src/pages/perguntas-frequentes.tsx",
-      "line": 77,
-      "kind": "jsx-text",
-      "text": "Guias do treinador"
-    },
-    {
-      "file": "src/pages/perguntas-frequentes.tsx",
-      "line": 80,
-      "kind": "jsx-text",
-      "text": "Táticas e formações"
-    },
-    {
-      "file": "src/pages/perguntas-frequentes.tsx",
-      "line": 83,
-      "kind": "jsx-text",
-      "text": "Salvamento offline"
-    },
-    {
-      "file": "src/pages/perguntas-frequentes.tsx",
-      "line": 86,
-      "kind": "jsx-text",
-      "text": "Contato e suporte"
-    },
-    {
-      "file": "src/pages/perguntas-frequentes.tsx",
-      "line": 93,
-      "kind": "jsx-text",
-      "text": "Começar a jogar"
     },
     {
       "file": "src/pages/planejamento-de-elenco.tsx",
@@ -5699,132 +5081,6 @@
       "line": 63,
       "kind": "jsx-text",
       "text": "Atualizada em"
-    },
-    {
-      "file": "src/pages/regras.tsx",
-      "line": 100,
-      "kind": "jsx-text",
-      "text": "O JogoManager é um jogo de gestão e simulação. Ele simplifica a arbitragem e não usa VAR para rever lances. Uma partida oficial também segue o regulamento da competição, que pode definir detalhes adicionais para substituições, desempates, prorrogação e pênaltis."
-    },
-    {
-      "file": "src/pages/regras.tsx",
-      "line": 105,
-      "kind": "jsx-text",
-      "text": "Para estudar a regra completa, consulte a publicação atual das"
-    },
-    {
-      "file": "src/pages/regras.tsx",
-      "line": 111,
-      "kind": "jsx-text",
-      "text": "Leis do Jogo da IFAB"
-    },
-    {
-      "file": "src/pages/regras.tsx",
-      "line": 113,
-      "kind": "jsx-text",
-      "text": ". A página oficial oferece edições em vários idiomas, incluindo português brasileiro."
-    },
-    {
-      "file": "src/pages/regras.tsx",
-      "line": 41,
-      "kind": "jsx-attribute:title",
-      "text": "1. Tempo de jogo e acréscimos"
-    },
-    {
-      "file": "src/pages/regras.tsx",
-      "line": 43,
-      "kind": "jsx-text",
-      "text": "A partida é dividida em dois tempos com intervalo. O relógio do jogo também pode mostrar acréscimos; por isso, acompanhe o tempo exibido antes de decidir se acelera, pausa ou encerra a partida."
-    },
-    {
-      "file": "src/pages/regras.tsx",
-      "line": 48,
-      "kind": "jsx-attribute:title",
-      "text": "2. Impedimento"
-    },
-    {
-      "file": "src/pages/regras.tsx",
-      "line": 50,
-      "kind": "jsx-text",
-      "text": "A posição de impedimento é avaliada no momento em que um companheiro toca ou joga a bola: estar adiantado, por si só, não basta; o jogador também precisa participar ativamente do lance segundo a regra. A definição completa inclui situações e exceções que não cabem em uma única frase."
-    },
-    {
-      "file": "src/pages/regras.tsx",
-      "line": 56,
-      "kind": "jsx-text",
-      "text": "O simulador registra lances de impedimento a partir do posicionamento e do passe. Use os eventos como leitura do jogo, sem assumir que a simulação cobre cada interpretação de arbitragem prevista nas Leis do Jogo."
-    },
-    {
-      "file": "src/pages/regras.tsx",
-      "line": 61,
-      "kind": "jsx-attribute:title",
-      "text": "3. Faltas e bolas paradas"
-    },
-    {
-      "file": "src/pages/regras.tsx",
-      "line": 63,
-      "kind": "jsx-text",
-      "text": "Contato ilegal, mão na bola e outras infrações podem gerar uma falta e uma bola parada. A decisão concreta depende da situação e da avaliação do árbitro; o simulador representa esse tipo de evento de forma simplificada."
-    },
-    {
-      "file": "src/pages/regras.tsx",
-      "line": 68,
-      "kind": "jsx-text",
-      "text": "Escanteios também aparecem nas estatísticas da partida. Leia o evento e a situação antes de atribuir o resultado a um único atributo do jogador."
-    },
-    {
-      "file": "src/pages/regras.tsx",
-      "line": 72,
-      "kind": "jsx-attribute:title",
-      "text": "4. Cartões e expulsões"
-    },
-    {
-      "file": "src/pages/regras.tsx",
-      "line": 74,
-      "kind": "jsx-text",
-      "text": "O amarelo registra uma advertência; dois amarelos para o mesmo jogador na partida podem resultar em expulsão. A carreira também acompanha cartões acumulados para aplicar as suspensões previstas no próprio jogo."
-    },
-    {
-      "file": "src/pages/regras.tsx",
-      "line": 79,
-      "kind": "jsx-text",
-      "text": "Confira quem recebeu cartão antes de avançar a rodada e prepare uma alternativa para a posição caso o atleta fique suspenso."
-    },
-    {
-      "file": "src/pages/regras.tsx",
-      "line": 7,
-      "kind": "jsx-attribute:title",
-      "text": "Regras do futebol: conceitos básicos e o que a simulação mostra"
-    },
-    {
-      "file": "src/pages/regras.tsx",
-      "line": 83,
-      "kind": "jsx-attribute:title",
-      "text": "5. Pênaltis"
-    },
-    {
-      "file": "src/pages/regras.tsx",
-      "line": 85,
-      "kind": "jsx-text",
-      "text": "Uma infração punível dentro da área pode levar a uma cobrança de pênalti segundo as Leis do Jogo. A simulação inclui cobranças e defesas, mas não cobre todas as circunstâncias e procedimentos possíveis de uma partida oficial."
-    },
-    {
-      "file": "src/pages/regras.tsx",
-      "line": 90,
-      "kind": "jsx-attribute:title",
-      "text": "6. Substituições"
-    },
-    {
-      "file": "src/pages/regras.tsx",
-      "line": 92,
-      "kind": "jsx-text",
-      "text": "A tela da partida permite usar até cinco substituições e mostra quantas ainda restam. Avalie a função do jogador que sai e a posição de quem entra para não deixar uma lacuna na escalação. As regras de substituição em competições oficiais podem depender do regulamento da competição."
-    },
-    {
-      "file": "src/pages/regras.tsx",
-      "line": 98,
-      "kind": "jsx-attribute:title",
-      "text": "A simulação não substitui o regulamento oficial"
     },
     {
       "file": "src/pages/sobre.tsx",
@@ -6152,7 +5408,7 @@
     },
     {
       "file": "src/pages/visual.tsx",
-      "line": 339,
+      "line": 332,
       "kind": "jsx-attribute:placeholder",
       "text": "nike.com, spotify.com"
     },

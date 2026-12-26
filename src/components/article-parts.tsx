@@ -1,11 +1,16 @@
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 
+import { featureMessages } from "@/i18n/feature-messages";
+import { guideHome } from "@/i18n/guide-home-messages";
+import { useGuideLang } from "@/i18n/guide-lang";
+
 /** O caminho de volta, igual em toda página de leitura. */
 export function ArticleHome() {
+  const { home } = featureMessages(useGuideLang(), guideHome);
   return (
     <Link to="/" className="article-home">
-      <span aria-hidden="true">←</span> Início
+      <span aria-hidden="true">←</span> {home}
     </Link>
   );
 }

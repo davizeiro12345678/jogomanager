@@ -2,7 +2,8 @@
  * The manager's look and profile, shared by "new manager" and "found a club".
  * Presentation only: each flow owns the values and their validation.
  */
-import { Chips, RangeField } from "@/components/game/creation-parts";
+import { Chips } from "@/components/game/creation-parts";
+import { RangeField } from "@/components/game/RangeField";
 import { HAIR_COLORS, MANAGER_SKINS } from "@/game/manager-look-options";
 import { MANAGER_PERSONALITIES } from "@/game/manager-profile";
 import type { ManagerAttributes, ManagerLook, ManagerPersonality } from "@/game/types";
@@ -112,17 +113,15 @@ export function ManagerProfileFields({
         }))}
         onChange={onPersonality}
       />
-      <div>
-        <RangeField
-          label={text.reputation}
-          output={fillMessage(text.reputationValue, { n: reputation })}
-          min={1}
-          max={5}
-          value={reputation}
-          onValueChange={onReputation}
-        />
-        <p className="creation-note">{text.reputationHint}</p>
-      </div>
+      <RangeField
+        label={text.reputation}
+        text={fillMessage(text.reputationValue, { n: reputation })}
+        description={text.reputationHint}
+        min={1}
+        max={5}
+        value={reputation}
+        onChange={onReputation}
+      />
       <Chips
         label={text.skills}
         value={preset?.[0] ?? null}
@@ -143,11 +142,11 @@ export function ManagerProfileFields({
           <RangeField
             key={key}
             label={text[key]}
-            output={String(attrs[key])}
+            text={String(attrs[key])}
             min={1}
             max={10}
             value={attrs[key]}
-            onValueChange={(value) => {
+            onChange={(value) => {
               const next = Math.max(1, Math.min(10, value));
               // A point has to be free before it can be spent.
               if (!budget || next - attrs[key] <= left) onAttrs({ ...attrs, [key]: next });

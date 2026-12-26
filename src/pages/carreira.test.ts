@@ -75,9 +75,7 @@ vi.mock("@/components/game/coach/CoachDecisionDesk", () => ({
 vi.mock("@/components/game/coach/CoachWeekPlanner", () => ({
   CoachWeekPlanner: (props: NonNullable<typeof page.week>) => ((page.week = props), null),
 }));
-vi.mock("@/components/game/coach/CoachClubOverview", () => ({ CoachClubOverview: () => null }));
-vi.mock("@/components/game/coach/CoachLeagueTable", () => ({ CoachLeagueTable: () => null }));
-vi.mock("@/components/game/coach/CoachResults", () => ({ CoachResults: () => null }));
+vi.mock("@/components/game/coach/CoachNumbers", () => ({ CoachNumbers: () => null }));
 
 import { CUTSCENES } from "@/content/cutscenes";
 import { CoachCareerPage } from "./carreira";

@@ -4,7 +4,8 @@ import { useEffect, useMemo, useState } from "react";
 import { KitPreview } from "@/components/game/ClubKitPreview";
 import { AskFirst } from "@/components/game/AskFirst";
 import { ClubStyleSteps } from "@/components/game/club-creator/ClubStyleSteps";
-import { Chips, RangeField } from "@/components/game/creation-parts";
+import { Chips } from "@/components/game/creation-parts";
+import { RangeField } from "@/components/game/RangeField";
 import { Crest } from "@/components/game/Crest";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
@@ -240,11 +241,11 @@ function ClubForm({
               </div>
               <RangeField
                 label={text.strength}
-                output={String(strength)}
+                text={String(strength)}
                 min={35}
                 max={99}
                 value={strength}
-                onValueChange={(force) => setForm({ ...form, force })}
+                onChange={(force) => setForm({ ...form, force })}
               />
             </>
           ) : (

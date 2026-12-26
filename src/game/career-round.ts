@@ -12,6 +12,8 @@ import { withDevelopmentSeasonStart } from "./player-development";
 import { computeTable } from "./season";
 import type { CareerState, NewsItem, Player } from "./types";
 import { settlePromises } from "./unhappy";
+import { freshNews } from "./club-league";
+import { pickLineup } from "./career-lineup";
 
 const canPlay = (player: Player | undefined) =>
   !!player && !player.suspended && !player.injuryWeeks;
@@ -38,6 +40,17 @@ export interface MatchPerformance {
   red?: boolean;
   /** semanas de lesão diagnosticadas no lance */
   injuryWeeks?: number;
+}
+
+/**
+ * A starter can leave with no reserve fit to take his place, and the place stayed empty
+ * after they recovered. A complete eleven is the manager's and is never touched.
+ */
+function completeEleven(state: CareerState): CareerState {
+  if (state.lineup.length >= 11) return state;
+  const squad = Object.values(state.players).filter((p) => p.clubId === state.clubId);
+  if (squad.filter((p) => !p.suspended && p.injuryWeeks === 0).length < 11) return state;
+  return { ...state, ...pickLineup(squad, state.tactics.formation, state) };
 }
 
 export function advanceRound(
@@ -265,7 +278,7 @@ export function advanceRound(
     fanApproval: Math.round(fanApproval),
     pressure: Math.round(pressure),
     streak,
-    news: [...(headline ? [headline] : []), ...news, ...state.news].slice(0, 60),
+    news: [...(headline ? [headline] : []), ...freshNews(state, news), ...state.news].slice(0, 60),
   };
 
   // eventos dinâmicos: bastidores, propostas por jogadores, sondagens por você
@@ -294,6 +307,7 @@ export function advanceRound(
   if (next.round > totalRounds(next)) {
     next = endSeason(next);
   }
+  next = completeEleven(next);
 
   next = recordWorldTransition(state, next);
   if (matchResult || next.season !== state.season) next = checkSacking(next);

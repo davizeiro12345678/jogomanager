@@ -37,8 +37,9 @@ function modulePayload(value: LegacyPackModule | unknown): unknown {
 }
 
 /**
- * Load only an already-published legacy pack. Generated packs live outside
- * `public/` and are deliberately not part of this loader's import graph.
+ * Load only an already-published legacy pack, together with the dictionary of
+ * the feature catalogs, so a language arrives in one step. Generated packs live
+ * outside `public/` and are deliberately not part of this loader's import graph.
  */
 export async function loadLocalePack(
   lang: Lang,
@@ -54,7 +55,10 @@ export async function loadLocalePack(
 
   const loader = legacyLoader ?? LEGACY_PACK_LOADERS[`./packs/${lang}.json`];
   if (!loader) throw new Error(`Legacy locale pack ${lang} is unavailable.`);
-  const loaded = await loader();
+  const [loaded] = await Promise.all([
+    loader(),
+    import("./dictionary-loader").then(({ loadDictionary }) => loadDictionary(lang, { signal })),
+  ]);
   throwIfAborted(signal);
   const payload = modulePayload(loaded);
   if (!isLocaleMessagePack(payload)) throw new Error("Locale pack has an invalid message map.");

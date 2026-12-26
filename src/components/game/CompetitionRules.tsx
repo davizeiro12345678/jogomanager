@@ -48,7 +48,14 @@ function Source({ href, children }: { href: string; children: string }) {
 }
 
 /** The rulebook, to consult: places, promotion and where the rules come from. */
-export function CompetitionRules({ career }: { career: CareerState }) {
+export function CompetitionRules({
+  career,
+  bare = false,
+}: {
+  career: CareerState;
+  /** Inside something that already has the title and the edges of a card. */
+  bare?: boolean;
+}) {
   const { lang } = useT();
   const words = competitionMessages(lang);
   const locale = featureMessageLanguage(lang);
@@ -121,8 +128,8 @@ export function CompetitionRules({ career }: { career: CareerState }) {
             : words.alone,
         ];
 
-  return (
-    <SectionCard title={words.rules}>
+  const inside = (
+    <>
       <div className="file-stack file-pair">
         <Field label={words.country}>
           <NativeSelect
@@ -228,6 +235,7 @@ export function CompetitionRules({ career }: { career: CareerState }) {
           </div>
         </details>
       </div>
-    </SectionCard>
+    </>
   );
+  return bare ? inside : <SectionCard title={words.rules}>{inside}</SectionCard>;
 }

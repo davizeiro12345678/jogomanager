@@ -10,6 +10,7 @@ import {
   contractRenewalCandidates,
   youthBoostCandidates,
 } from "@/game/coin-services";
+import { growthCeiling } from "@/game/player-development";
 import type { CareerState } from "@/game/types";
 import type { PaidCareer } from "@/hooks/usePaidCareerChanges";
 import { fillMessage } from "@/i18n/feature-messages";
@@ -56,7 +57,7 @@ export function CareerUpgradesCard({ career, paid }: { career: CareerState; paid
       </p>
       <ul className="file-rows mt-2">
         {young.map((p) => {
-          const from = p.potential ?? p.ovr;
+          const from = Math.round(growthCeiling(p));
           return (
             <ServiceRow
               key={p.id}

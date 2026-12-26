@@ -3,19 +3,17 @@
   position: relative;
   display: flex;
   align-items: center;
-  min-height: 112px;
-  padding: var(--space-4) clamp(18px, 3vw, 44px);
   margin-bottom: var(--space-6);
   overflow: hidden;
   border: 1px solid var(--border);
-  border-radius: var(--radius-2xl);
   background: var(--card);
   color: var(--foreground);
 }
 .career-content .jm-cover-large {
   min-height: clamp(310px, 39svh, 480px);
   align-items: flex-end;
-  padding-block: calc(var(--space-16) + var(--space-4)) var(--space-8);
+  padding: calc(var(--space-16) + var(--space-4)) clamp(18px, 3vw, 44px) var(--space-8);
+  border-radius: var(--radius-2xl);
 }
 .jm-cover .jm-cover-image,
 .jm-cover-camera,
@@ -85,11 +83,6 @@
   width: 100%;
   min-width: 0;
 }
-.jm-compact small {
-  font-weight: 750;
-  color: var(--muted-foreground);
-  font-size: var(--text-xs);
-}
 .jm-cover-controls {
   position: absolute;
   display: flex;
@@ -117,85 +110,176 @@
   background: var(--foreground);
   color: var(--background);
 }
-.jm-cover:not(.jm-cover-large) .jm-cover-image {
-  object-position: left 62%;
-  width: 174%;
-  max-width: none;
-  opacity: 0.55;
-}
-.jm-board,
-.jm-insignia,
 .jm-match-badges {
   position: absolute;
-  pointer-events: none;
   z-index: -1;
-  top: 50%;
-  inset-inline-end: 21%;
-  transform: translateY(-50%);
-}
-.jm-board {
-  width: clamp(185px, 23%, 260px);
-  transform: translateY(-50%) perspective(720px) rotateX(33deg) rotateZ(-12deg);
-  border: 1px solid var(--pitch-line);
-}
-.jm-insignia {
-  opacity: 0.84;
-  transform: translateY(-43%) rotate(12deg);
-}
-.jm-cover .jm-cover-shortcut {
-  display: inline-flex;
-  gap: var(--space-2);
-  align-items: center;
-  min-height: 44px;
-  font-weight: 650;
-  font-size: var(--text-sm);
-  color: var(--primary);
-}
-.jm-cover-shortcut:hover {
-  text-decoration: underline;
-  text-underline-offset: 4px;
-}
-.jm-match-badges {
+  inset-inline-end: 7%;
+  top: 44%;
   display: flex;
   align-items: center;
   gap: var(--space-4);
-  inset-inline-end: 7%;
-  top: 44%;
   font-size: var(--text-3xl);
   font-weight: 400;
   text-shadow: 0 3px 6px rgb(0 0 0 / 60%);
+  transform: translateY(-50%);
+  pointer-events: none;
 }
 .jm-cover-large:has(.jm-match-badges) .jm-cover-image {
   object-position: left 60%;
   width: 160%;
   max-width: none;
 }
-.jm-cover[data-stage="live"] :is(.jm-insignia, .jm-board, .jm-match-badges) {
+.jm-cover[data-stage="live"] .jm-match-badges {
   opacity: 0;
 }
-@media (min-width: 1260px) {
-  .jm-compact > div:nth-child(2) {
-    max-width: 56%;
-  }
-}
 @media (max-width: 1259px) {
-  .jm-insignia,
-  .jm-board,
   .jm-match-badges {
     display: none;
   }
 }
+
+/* The strip of the inner pages: one line, so the title and the decision of the
+   page start higher. At rest it is a flat surface with no photo under it. */
+.career-content .jm-cover-strip {
+  gap: var(--space-2);
+  min-height: 56px;
+  padding-inline: var(--space-4) var(--space-2);
+  border-radius: var(--radius-lg);
+}
+.jm-cover-strip[data-stage="static"]::before {
+  display: none;
+}
+.jm-strip {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.jm-strip-crests {
+  display: flex;
+  flex-shrink: 0;
+  gap: var(--space-1);
+}
+.career-content .jm-strip p {
+  min-width: 0;
+  color: var(--muted-foreground);
+  font-size: var(--text-sm);
+  line-height: 1.3;
+}
+.jm-strip strong {
+  margin-inline-end: var(--space-1);
+  color: var(--foreground);
+  font-size: var(--text-base);
+  font-weight: 700;
+}
+.jm-cover .jm-cover-shortcut {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  min-height: 44px;
+  margin-inline-start: auto;
+  padding-inline: var(--space-2);
+  color: var(--primary);
+  font-size: var(--text-sm);
+  font-weight: 650;
+}
+.jm-cover-shortcut:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.jm-cover-strip .jm-cover-controls {
+  position: static;
+  flex-shrink: 0;
+}
+.jm-cover-strip[data-stage="static"] .jm-cover-controls button {
+  border-color: transparent;
+  background: none;
+  color: var(--muted-foreground);
+  font-weight: 600;
+}
+.jm-cover-strip[data-stage="static"] .jm-cover-controls button:is(:hover, :focus-visible) {
+  background: var(--secondary);
+  color: var(--foreground);
+}
+/* A scene needs height to be seen. The buttons stay where the finger already is
+   and the line goes to the foot of the picture. */
+.career-content .jm-cover-strip:not([data-stage="static"]) {
+  align-items: flex-end;
+  min-height: 16rem;
+  padding-block-end: var(--space-2);
+}
+.jm-cover-strip:not([data-stage="static"]) .jm-cover-controls {
+  align-self: flex-start;
+  padding-block-start: var(--space-1);
+}
+
+@media (max-width: 580px) {
+  .jm-cover-camera {
+    width: 100%;
+    left: 0;
+  }
+  .career-content .jm-cover-large {
+    min-height: 0;
+    padding-top: calc(var(--space-16) + var(--space-6));
+    padding-bottom: var(--space-4);
+  }
+  .jm-cover-large::before {
+    background: linear-gradient(
+      0deg,
+      var(--background) 9%,
+      color-mix(in oklab, var(--background) 87%, transparent) 61%,
+      transparent 95%
+    );
+  }
+  .jm-cover-large .jm-cover-controls {
+    gap: var(--space-1);
+    inset-inline-end: 10px;
+  }
+  .jm-cover-controls button {
+    padding-inline: var(--space-2);
+  }
+  .career-content .jm-cover-strip {
+    gap: 0;
+    min-height: 48px;
+    margin-bottom: var(--space-4);
+    padding-inline: var(--space-3) var(--space-1);
+  }
+  .jm-strip {
+    gap: var(--space-2);
+  }
+  /* An icon on inner pages: the label stays available to assistive tech. */
+  .jm-cover-strip .jm-cover-scene {
+    justify-content: center;
+    width: 44px;
+    padding: 0;
+  }
+  .jm-cover-strip .jm-cover-scene span {
+    display: none;
+  }
+}
+@media (max-width: 360px) {
+  .jm-strip-crests {
+    display: none;
+  }
+}
+/* The page starts closer to the header when this line opens it. */
+.career-content:has(> .jm-cover-strip) {
+  padding-block-start: var(--space-6);
+}
+@media (max-width: 580px) {
+  .career-content:has(> .jm-cover-strip) {
+    padding-block-start: var(--space-4);
+  }
+}
 @media (prefers-reduced-motion: no-preference) {
-  .jm-match-badges,
-  .jm-board,
-  .jm-insignia {
+  .jm-cover-camera,
+  .jm-match-badges {
     transition: opacity var(--motion-enter) var(--motion-ease);
   }
-  .jm-match-badges > :first-child {
+  .jm-match-badges > :is(:first-child, :last-child) {
     animation: jm-intro var(--motion-enter) var(--motion-ease) both;
   }
-  .jm-match-badges > :last-child {
-    animation: jm-intro var(--motion-enter) 60ms var(--motion-ease) both;
+  .jm-cover-large .jm-cover-caption {
+    animation: jm-caption var(--motion-enter) var(--motion-ease) both;
   }
 }
 @keyframes jm-intro {
@@ -208,118 +292,6 @@
     transform: none;
   }
 }
-.jm-compact {
-  display: flex;
-  align-items: center;
-  gap: var(--space-4);
-  padding-inline-end: calc(var(--space-16) * 4);
-  overflow-wrap: anywhere;
-}
-.jm-compact-crests {
-  display: flex;
-  flex-shrink: 0;
-}
-.jm-compact-crests > * + * {
-  margin-inline-start: calc(var(--space-2) * -1);
-}
-.jm-cover .jm-compact strong i {
-  margin-inline: var(--space-1);
-  font-style: normal;
-  font-weight: 500;
-  opacity: 0.72;
-}
-.jm-cover .jm-compact strong {
-  display: block;
-  font-weight: 780;
-  font-size: var(--text-3xl);
-  letter-spacing: -0.035em;
-  line-height: 1.12;
-  margin-top: var(--space-1);
-}
-@media (max-width: 960px) {
-  .career-content .jm-cover:not(.jm-cover-large) {
-    min-height: 80px;
-    padding: var(--space-2) var(--space-3);
-    margin-bottom: var(--space-4);
-  }
-  .jm-compact {
-    padding-inline-end: 0;
-  }
-  .jm-cover:not(.jm-cover-large) .jm-cover-controls {
-    position: relative;
-    inset: auto;
-    flex-shrink: 0;
-  }
-  .jm-cover:not(.jm-cover-large) {
-    gap: var(--space-3);
-  }
-}
-@media (max-width: 580px) {
-  .jm-cover-camera {
-    width: 100%;
-    left: 0;
-  }
-  .career-content .jm-cover-large {
-    min-height: 0;
-    padding-top: calc(var(--space-16) + var(--space-6));
-    padding-bottom: var(--space-4);
-  }
-  .jm-compact {
-    gap: var(--space-3);
-  }
-  .jm-compact-crests > * {
-    width: 34px;
-    height: auto;
-  }
-  .jm-compact small {
-    display: block;
-    font-size: var(--text-xs);
-    line-height: 1.4;
-  }
-  .jm-cover .jm-compact strong {
-    margin-top: var(--space-1);
-    font-size: var(--text-xl);
-  }
-  .jm-cover .jm-cover-shortcut {
-    margin-block: calc(var(--space-2) * -1);
-    font-size: var(--text-xs);
-  }
-  /* An icon on inner pages: the label stays available to assistive tech. */
-  .jm-cover:not(.jm-cover-large) .jm-cover-scene {
-    justify-content: center;
-    width: 44px;
-    padding: 0;
-  }
-  .jm-cover:not(.jm-cover-large) .jm-cover-scene span {
-    display: none;
-  }
-  .jm-cover-large::before {
-    background: linear-gradient(
-      0deg,
-      var(--background) 9%,
-      color-mix(in oklab, var(--background) 87%, transparent) 61%,
-      transparent 95%
-    );
-  }
-  .jm-cover-controls {
-    gap: var(--space-1);
-    inset-inline-end: 10px;
-  }
-  .jm-cover-controls button {
-    padding-inline: var(--space-2);
-  }
-}
-@media (prefers-reduced-motion: no-preference) {
-  .jm-cover-camera {
-    transition: opacity var(--motion-enter) var(--motion-ease);
-  }
-  .jm-cover-caption {
-    animation: jm-caption var(--motion-enter) var(--motion-ease) both;
-  }
-  .jm-cover .jm-cover-image {
-    animation: jm-establish 11s cubic-bezier(0.15, 0.5, 0.4, 1) both;
-  }
-}
 @keyframes jm-caption {
   from {
     opacity: 0;
@@ -328,13 +300,5 @@
   to {
     opacity: 1;
     transform: none;
-  }
-}
-@keyframes jm-establish {
-  from {
-    transform: scale(1.065);
-  }
-  to {
-    transform: scale(1);
   }
 }

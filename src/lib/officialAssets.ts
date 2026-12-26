@@ -15,13 +15,20 @@ let inflight: Promise<void> | null = null;
 const listeners = new Set<() => void>();
 
 export function officialLookEnabled(): boolean {
-  if (typeof localStorage === "undefined") return true;
-  return localStorage.getItem(PREF_KEY) !== "off";
+  // A browser that blocks storage throws even on `typeof localStorage`.
+  try {
+    return localStorage.getItem(PREF_KEY) !== "off";
+  } catch {
+    return true;
+  }
 }
 
 export function setOfficialLook(on: boolean) {
-  if (typeof localStorage === "undefined") return;
-  localStorage.setItem(PREF_KEY, on ? "on" : "off");
+  try {
+    localStorage.setItem(PREF_KEY, on ? "on" : "off");
+  } catch {
+    return;
+  }
   listeners.forEach((l) => l());
 }
 

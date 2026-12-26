@@ -1,4 +1,5 @@
-import { Chips, RangeField } from "@/components/game/creation-parts";
+import { Chips } from "@/components/game/creation-parts";
+import { RangeField } from "@/components/game/RangeField";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { CREST_EMBLEMS, CREST_PATTERNS, CREST_SHAPES, KIT_PATTERNS } from "@/game/crest-options";
@@ -101,14 +102,14 @@ export function ClubStyleSteps({
       </Field>
       <RangeField
         label={text.capacity}
-        output={fillMessage(text.seats, {
+        text={fillMessage(text.seats, {
           n: club.stadium.capacity.toLocaleString(featureMessageLanguage(lang)),
         })}
         min={8000}
         max={90000}
         step={1000}
         value={club.stadium.capacity}
-        onValueChange={(capacity) => setStadium({ capacity })}
+        onChange={(capacity) => setStadium({ capacity })}
       />
       <Chips
         label={text.roof}

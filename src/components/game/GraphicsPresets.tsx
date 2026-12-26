@@ -1,6 +1,5 @@
 import { Check, Clapperboard, Gauge, Monitor, Sparkles, Zap } from "lucide-react";
 
-import { SectionCard } from "@/components/game/screen-kit";
 import {
   activeGraphicsPreset,
   GRAPHICS_PRESETS,
@@ -19,15 +18,19 @@ const ICONS: Record<GraphicsPresetId, typeof Gauge> = {
   cinema: Sparkles,
 };
 
+/** The one choice most people need: a finish that sets everything else. */
 export function GraphicsPresets() {
   const words = graphicsPresetMessages(useT().lang);
   const active = activeGraphicsPreset(useVisual());
   return (
-    <SectionCard title={words.title}>
-      <p className="text-sm text-muted-foreground">
-        {words.hint} {active ? null : <strong>{words.custom}.</strong>}
-      </p>
-      <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+    <section className="file-decision" aria-labelledby="graphics-preset">
+      <div>
+        <h2 id="graphics-preset">{words.title}</h2>
+        <p>
+          {words.hint} {active ? null : <strong>{words.custom}.</strong>}
+        </p>
+      </div>
+      <div className="col-span-full grid gap-2 sm:grid-cols-2 xl:grid-cols-5">
         {GRAPHICS_PRESETS.map(({ id }) => {
           const Icon = ICONS[id];
           const selected = active === id;
@@ -37,7 +40,7 @@ export function GraphicsPresets() {
               type="button"
               aria-pressed={selected}
               onClick={() => setVisual(graphicsPresetPatch(id))}
-              className={`rounded-xl border p-4 text-start text-sm ${
+              className={`rounded-lg border p-3 text-start text-sm ${
                 selected
                   ? "border-primary bg-primary/10"
                   : "border-border hover:border-input hover:bg-secondary"
@@ -54,11 +57,11 @@ export function GraphicsPresets() {
                   <Check size={16} className="ms-auto text-primary" aria-hidden="true" />
                 ) : null}
               </span>
-              <span className="mt-2 block text-muted-foreground">{words[`about_${id}`]}</span>
+              <span className="mt-1 block text-muted-foreground">{words[`about_${id}`]}</span>
             </button>
           );
         })}
       </div>
-    </SectionCard>
+    </section>
   );
 }

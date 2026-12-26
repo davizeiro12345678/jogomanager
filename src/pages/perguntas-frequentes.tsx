@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { useDeferredValue, useState } from "react";
+import { useDeferredValue, useMemo, useState } from "react";
 
 import { ArticleHome, ArticleQuestions } from "@/components/article-parts";
 import { CommunityInvite } from "@/components/CommunityInvite";
@@ -7,49 +7,49 @@ import { PublicLinks } from "@/components/PublicLinks";
 import { buttonVariants } from "@/components/ui/button-variants";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { FAQ_COUNT, FAQ_GROUPS, searchFaq } from "@/content/faq";
+import { FAQ_COUNT, faqGroups, searchFaq } from "@/content/faq";
+import { featureMessageLanguage, fillMessage } from "@/i18n/feature-messages";
+import { useGuideLang } from "@/i18n/guide-lang";
+import guide from "@/i18n/guide-perguntas-frequentes";
+import { GuideProse } from "@/i18n/guide-text";
+import { useGuide } from "@/i18n/guide-words";
 import { PERGUNTAS_FREQUENTES_PATH as PATH } from "@/lib/public-route-paths";
 
 export function Page() {
+  const words = useGuide(guide);
+  const locale = featureMessageLanguage(useGuideLang());
+  const all = useMemo(() => faqGroups(words, locale), [words, locale]);
   const [query, setQuery] = useState("");
   const deferred = useDeferredValue(query);
-  const groups = searchFaq(deferred);
+  const groups = searchFaq(deferred, all);
   const found = groups.reduce((n, g) => n + g.questions.length, 0);
   const searching = deferred.trim() !== "";
+  const answered = found === 0 ? words.none : found === 1 ? words.foundOne : words.found;
   return (
     <main className="article-page">
       <article className="article">
         <ArticleHome />
-        <h1>Perguntas frequentes sobre o jogo</h1>
+        <h1>{words.title}</h1>
         <p className="article-intro">
-          São {FAQ_COUNT} respostas em {FAQ_GROUPS.length} temas: como começar, escolher o clube,
-          acompanhar partidas em 3D, proteger a carreira e resolver problemas. Alguns recursos mudam
-          com a versão e o modo de jogo.
+          {fillMessage(words.intro, { n: FAQ_COUNT, themes: all.length })}
         </p>
 
-        <Field
-          label="Buscar nas perguntas"
-          hint="Digite uma palavra e as respostas aparecem na hora."
-        >
+        <Field label={words.search} hint={words.searchHint}>
           <Input
             type="search"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="Ex.: save, moedas, celular, formação"
+            placeholder={words.searchExample}
           />
         </Field>
         <p role="status" className="article-note">
-          {!searching
-            ? null
-            : found === 0
-              ? "Nenhuma resposta encontrada. Tente outra palavra ou fale com o suporte."
-              : `${found} ${found === 1 ? "resposta encontrada" : "respostas encontradas"}`}
+          {searching ? fillMessage(answered, { n: found }) : null}
         </p>
 
         {searching ? null : (
-          <nav aria-label="Navegar por assuntos">
+          <nav aria-label={words.subjects}>
             <ul>
-              {FAQ_GROUPS.map((group) => (
+              {all.map((group) => (
                 <li key={group.id}>
                   <a href={`#${group.id}`}>{group.title}</a>
                 </li>
@@ -67,30 +67,16 @@ export function Page() {
         ))}
 
         <section>
-          <h2>Para ir além das respostas rápidas</h2>
-          <p>
-            Veja exemplos de escalação, scouting e planejamento financeiro. Para sua primeira
-            temporada, siga os passos do guia completo e compare as principais formações.
-          </p>
+          <h2>{words.moreTitle}</h2>
+          <p>{words.more}</p>
           <ul>
-            <li>
-              <Link to="/guias">Guias do treinador</Link>
-            </li>
-            <li>
-              <Link to="/melhores-formacoes">Táticas e formações</Link>
-            </li>
-            <li>
-              <Link to="/jogar-offline">Salvamento offline</Link>
-            </li>
-            <li>
-              <Link to="/contato">Contato e suporte</Link>
-            </li>
+            <GuideProse words={words} of="links" as="li" />
           </ul>
         </section>
 
         <div className="article-actions">
           <Link to="/new" className={buttonVariants({ size: "lg" })}>
-            Começar a jogar
+            {words.start}
           </Link>
         </div>
       </article>

@@ -13,6 +13,12 @@ export interface VisualMotion {
   forward: number;
   lateral: number;
   turnRate: number;
+  /** Drawn place, and the seconds walked to reach it: 0 when the body jumped. */
+  x: number;
+  z: number;
+  step: number;
+  /** Metres drawn that the stride has not walked yet. */
+  owed: number;
 }
 const caches = new WeakMap<object, Map<string, VisualMotion>>();
 const wrap = (angle: number) => Math.atan2(Math.sin(angle), Math.cos(angle));
@@ -28,6 +34,7 @@ export function visualMotionFor(
   legLength: number,
   time: number,
   trackBall = false,
+  drawn = false,
 ): VisualMotion {
   let players = caches.get(owner);
   if (!players) {
@@ -41,15 +48,30 @@ export function visualMotionFor(
     time = 0;
   }
   const finite = (n: number, fallback = 0) => (Number.isFinite(n) ? n : fallback);
-  const vx = finite(player.vx, previous?.vx ?? 0);
-  const vz = finite(player.vz, previous?.vz ?? 0);
+  let vx = finite(player.vx, previous?.vx ?? 0);
+  let vz = finite(player.vz, previous?.vz ?? 0);
   const px = finite(player.x);
   const pz = finite(player.z);
   const bx = finite(ball.x, px);
   const bz = finite(ball.z, pz);
+  let heading = Math.atan2(vx, vz);
+  const elapsed = previous ? Math.max(0, time - previous.time) : 0;
+  // The Worker's velocity is a packet ahead of the body that is drawn, holds
+  // through a pause and ignores the match speed. The legs follow the drawing.
+  const dx = previous ? px - previous.x : 0;
+  const dz = previous ? pz - previous.z : 0;
+  const travel = Math.hypot(dx, dz);
+  const follow = drawn && elapsed > 0 && elapsed < 0.5 && travel < 0.3 + elapsed * 12;
+  if (previous && follow) {
+    const turning = Math.hypot(vx, vz) > 0.5;
+    const settle = 1 - Math.exp(-elapsed / 0.12);
+    vx = previous.vx + (dx / elapsed - previous.vx) * settle;
+    vz = previous.vz + (dz / elapsed - previous.vz) * settle;
+    if (!turning) heading = Math.atan2(vx, vz);
+  }
   const speed = Math.hypot(vx, vz);
   const desired =
-    speed > 0.5 && !(trackBall && speed < 3.1) ? Math.atan2(vx, vz) : Math.atan2(bx - px, bz - pz);
+    speed > 0.5 && !(trackBall && speed < 3.1) ? heading : Math.atan2(bx - px, bz - pz);
   let state = previous;
   if (!state || time < state.time) {
     state = {
@@ -65,12 +87,15 @@ export function visualMotionFor(
       forward: vx * Math.sin(desired) + vz * Math.cos(desired),
       lateral: vx * Math.cos(desired) - vz * Math.sin(desired),
       turnRate: 0,
+      x: px,
+      z: pz,
+      step: 0,
+      owed: 0,
     };
     players.set(player.id, state);
     return state;
   }
   if (time === state.time) return state;
-  const elapsed = Math.max(0, time - state.time);
   const dt = clamp(elapsed, 0, 0.1);
   const desiredTurn = wrap(desired - state.yaw) * (1 - Math.exp(-(speed > 0.5 ? 13 : 5) * dt));
   // Sprinting athletes need a longer arc than a stationary pivot. Bound the
@@ -96,9 +121,19 @@ export function visualMotionFor(
   state.lateral = vx * Math.cos(state.yaw) - vz * Math.sin(state.yaw);
   // A long frame advances the stride by the full elapsed time. Clamping the
   // animation clock used to slow only the legs whenever rendering stalled.
-  state.phase =
-    (state.phase + elapsed * gaitCadence(speed, legLength, player.stamina) * Math.PI * 2) %
-    (Math.PI * 2);
+  const cadence = gaitCadence(speed, legLength, player.stamina);
+  let strides = elapsed * cadence;
+  if (follow) {
+    // The frame that receives a packet moves less than half of the others.
+    state.owed += travel;
+    const walked = state.owed * (1 - Math.exp(-elapsed / 0.06));
+    state.owed -= walked;
+    strides = Math.min(elapsed * 2.6, (walked * cadence) / Math.max(0.2, speed));
+  } else state.owed = 0;
+  state.phase = (state.phase + strides * Math.PI * 2) % (Math.PI * 2);
+  state.x = px;
+  state.z = pz;
+  state.step = follow ? elapsed : 0;
   state.time = time;
   state.speed = speed;
   state.vx = vx;

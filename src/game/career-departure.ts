@@ -1,6 +1,8 @@
 import { fillVacancy } from "./career-lineup";
 import type { CareerState } from "./types";
 
+export { keepsGoalkeeper } from "./keeps-goalkeeper";
+
 type Squad = Pick<
   CareerState,
   "players" | "lineup" | "bench" | "offers" | "promises" | "rejectedOffers" | "brokenPromises"

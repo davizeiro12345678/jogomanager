@@ -1,3 +1,5 @@
+import type { AddressLanguage, LocalizedPage } from "./localized-pages";
+
 export const SITE_URL = "https://jogomanager.com";
 export const SITE_NAME = "Pro Football Manager 3D";
 /** Names people type to find the site; WebSite.alternateName feeds Google's site name. */
@@ -15,7 +17,7 @@ export const SITE_KEYWORDS = [
   "mercado de transferências",
   "jogo no navegador",
 ];
-/** Home targets brand, Brazilian and international discovery terms. */
+/** Home targets the brand and what Brazilians type; other languages have their own pages. */
 export const HOME_KEYWORDS = [
   "jogomanager",
   "jogo manager",
@@ -38,22 +40,14 @@ export const HOME_KEYWORDS = [
   "carreira de técnico",
   "modo carreira futebol",
   "Brasileirão",
-  "football manager game",
-  "free football manager",
-  "soccer manager game",
-  "free soccer manager online",
-  "football management game",
-  "soccer coach game",
-  "browser football game",
-  "3D football manager",
-  "juego de mánager de fútbol",
-  "juego de entrenador de fútbol gratis",
-  "jeu de manager de football",
-  "fußball manager spiel",
 ];
 const IMAGE_ALT = "jogomanager — escudo 3D e o slogan Da várzea à final, cada decisão é sua";
 
 type Meta = Record<string, string>;
+
+/** Portuguese keeps the original addresses; only the others carry a prefix. */
+export type PageLanguage = "pt-BR" | AddressLanguage;
+const OG_LOCALES: Record<PageLanguage, string> = { "pt-BR": "pt_BR", en: "en_GB", es: "es_ES" };
 
 interface SeoInput {
   title: string;
@@ -65,6 +59,9 @@ interface SeoInput {
   image?: string;
   imageAlt?: string;
   keywords?: readonly string[];
+  language?: PageLanguage;
+  /** Every language the page has, its own included. */
+  versions?: readonly PageLanguage[];
 }
 
 /** Page identities exclude tracking parameters and fragments. */
@@ -78,8 +75,23 @@ function structuredData(value: Record<string, unknown>) {
   return { type: "application/ld+json", children: JSON.stringify(value).replace(/</g, "\\u003c") };
 }
 
+/** The router keeps one tag per name, so each language needs its own to reach the page. */
+export function localeAlternates(
+  language: PageLanguage,
+  versions: readonly PageLanguage[],
+): Meta[] {
+  return versions
+    .filter((other) => other !== language)
+    .map((other) => ({
+      name: `og:locale:alternate:${other}`,
+      property: "og:locale:alternate",
+      content: OG_LOCALES[other],
+    }));
+}
+
 export function seoMeta(input: SeoInput): Meta[] {
   const url = pageUrl(input.path);
+  const language = input.language ?? "pt-BR";
   const image = input.image ?? OG_IMAGE;
   const imageAlt = input.imageAlt ?? IMAGE_ALT;
   return [
@@ -100,7 +112,8 @@ export function seoMeta(input: SeoInput): Meta[] {
           { property: "og:image:height", content: "640" },
         ]
       : []),
-    { property: "og:locale", content: "pt_BR" },
+    { property: "og:locale", content: OG_LOCALES[language] },
+    ...localeAlternates(language, input.versions ?? []),
     { name: "twitter:card", content: "summary_large_image" },
     { name: "twitter:title", content: input.ogTitle ?? input.title },
     { name: "twitter:description", content: input.ogDescription ?? input.description },
@@ -111,6 +124,20 @@ export function seoMeta(input: SeoInput): Meta[] {
 
 export function canonical(path: string) {
   return [{ rel: "canonical", href: pageUrl(path) }];
+}
+
+/** Every version lists the whole group, itself included: one-way links are ignored. */
+export function alternateLinks(path: string, versions: readonly LocalizedPage[]) {
+  const group = [
+    { language: "pt-BR", address: path },
+    ...versions,
+    { language: "x-default", address: path },
+  ];
+  return group.map(({ language, address }) => ({
+    rel: "alternate",
+    hrefLang: language,
+    href: pageUrl(address),
+  }));
 }
 
 export const noindexMeta: Meta[] = [{ name: "robots", content: "noindex, follow" }];
@@ -135,6 +162,7 @@ export function articleLd(opts: {
   /** Publication and revision dates must come from actual editorial history. */
   datePublished?: string;
   dateModified?: string;
+  language?: PageLanguage;
 }) {
   return structuredData({
     "@context": "https://schema.org",
@@ -142,7 +170,7 @@ export function articleLd(opts: {
     headline: opts.headline,
     url: pageUrl(opts.path),
     description: opts.description,
-    inLanguage: "pt-BR",
+    inLanguage: opts.language ?? "pt-BR",
     ...(opts.datePublished ? { datePublished: opts.datePublished } : {}),
     ...(opts.dateModified ? { dateModified: opts.dateModified } : {}),
     image: OG_IMAGE,
@@ -158,7 +186,16 @@ export function articleLd(opts: {
   });
 }
 
-export function websiteLd() {
+interface SiteLdInput {
+  language?: PageLanguage;
+  description?: string;
+}
+
+/** One site in every language, so its identity and address stay those of the domain root. */
+export function websiteLd({
+  language = "pt-BR",
+  description = SITE_DESCRIPTION,
+}: SiteLdInput = {}) {
   return structuredData({
     "@context": "https://schema.org",
     "@graph": [
@@ -168,8 +205,8 @@ export function websiteLd() {
         name: SITE_NAME,
         alternateName: SITE_ALTERNATE_NAMES,
         url: SITE_URL,
-        description: SITE_DESCRIPTION,
-        inLanguage: "pt-BR",
+        description,
+        inLanguage: language,
         publisher: { "@id": `${SITE_URL}/#organization` },
         mainEntity: { "@id": `${SITE_URL}/#game` },
       },
@@ -184,7 +221,12 @@ export function websiteLd() {
   });
 }
 
-export function gameLd() {
+export function gameLd({
+  language = "pt-BR",
+  description = SITE_DESCRIPTION,
+  path,
+  keywords = HOME_KEYWORDS,
+}: SiteLdInput & { path?: string; keywords?: readonly string[] } = {}) {
   // VideoGame also inherits SoftwareApplication, whose Google rich result
   // requires a real rating or review. Describe the game without claiming it.
   return structuredData({
@@ -193,14 +235,14 @@ export function gameLd() {
     "@id": `${SITE_URL}/#game`,
     name: SITE_NAME,
     alternateName: SITE_ALTERNATE_NAMES,
-    description: SITE_DESCRIPTION,
-    url: SITE_URL,
+    description,
+    url: path ? pageUrl(path) : SITE_URL,
     image: OG_IMAGE,
-    inLanguage: "pt-BR",
+    inLanguage: language,
     genre: ["Sports", "Simulation", "Management"],
     gamePlatform: ["Web browser", "Android", "iOS", "Windows", "macOS"],
     playMode: ["SinglePlayer", "MultiPlayer"],
-    keywords: HOME_KEYWORDS.join(", "),
+    keywords: keywords.join(", "),
     isAccessibleForFree: true,
     publisher: { "@id": `${SITE_URL}/#organization` },
     isPartOf: { "@id": `${SITE_URL}/#website` },

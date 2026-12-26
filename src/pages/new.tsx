@@ -3,11 +3,11 @@ import { ArrowLeft, ArrowRight, Check, Lock, Search, Star } from "lucide-react";
 import { lazy, Suspense, useDeferredValue, useEffect, useMemo, useState } from "react";
 
 import { useCinematicPreload } from "@/components/game/cinematic/cinematic-loading";
-import { Chips, LeagueOptions, RangeField } from "@/components/game/creation-parts";
+import { Chips, LeagueOptions } from "@/components/game/creation-parts";
+import { RangeField } from "@/components/game/RangeField";
 import { CreationSteps, StepHeading } from "@/components/game/CreationSteps";
 import { Crest } from "@/components/game/Crest";
 import { Flag } from "@/components/game/Flag";
-import { ManagerLookFields, ManagerProfileFields } from "@/components/game/ManagerFields";
 import { ManagerPortrait } from "@/components/game/ManagerPortrait";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/content-state";
@@ -37,6 +37,15 @@ import "@/components/game/career-create.css";
 
 const Cutscene = lazy(() =>
   import("@/components/game/Cutscene").then((m) => ({ default: m.Cutscene })),
+);
+
+// The second and third steps. They arrive right after the first one is on screen.
+const loadManagerFields = () => import("@/components/game/ManagerFields");
+const ManagerLookFields = lazy(() =>
+  loadManagerFields().then((m) => ({ default: m.ManagerLookFields })),
+);
+const ManagerProfileFields = lazy(() =>
+  loadManagerFields().then((m) => ({ default: m.ManagerProfileFields })),
 );
 
 const PAGE = 24;
@@ -94,6 +103,9 @@ export function NewCareer() {
   const hydrating = opening.status === "loading";
   const locked = loading || hydrating;
   useCinematicPreload(loading || scene);
+  useEffect(() => {
+    void loadManagerFields().catch(() => undefined);
+  }, []);
   useEffect(() => {
     if (step !== 3) return;
     preloadCareerOpening();
@@ -275,11 +287,11 @@ export function NewCareer() {
                   </Field>
                   <RangeField
                     label={text.age}
-                    output={fillMessage(text.years, { n: age })}
+                    text={fillMessage(text.years, { n: age })}
                     min={20}
                     max={75}
                     value={age}
-                    onValueChange={setAge}
+                    onChange={setAge}
                   />
                   <Field label={text.country}>
                     <NativeSelect
@@ -295,18 +307,20 @@ export function NewCareer() {
                   </Field>
                 </>
               )}
-              {step === 1 && <ManagerLookFields text={text} look={look} onChange={setLook} />}
-              {step === 2 && (
-                <ManagerProfileFields
-                  text={text}
-                  personality={personality}
-                  onPersonality={setPersonality}
-                  reputation={reputation}
-                  onReputation={setReputation}
-                  attrs={attrs}
-                  onAttrs={setAttrs}
-                />
-              )}
+              <Suspense fallback={null}>
+                {step === 1 && <ManagerLookFields text={text} look={look} onChange={setLook} />}
+                {step === 2 && (
+                  <ManagerProfileFields
+                    text={text}
+                    personality={personality}
+                    onPersonality={setPersonality}
+                    reputation={reputation}
+                    onReputation={setReputation}
+                    attrs={attrs}
+                    onAttrs={setAttrs}
+                  />
+                )}
+              </Suspense>
               {step === 3 && (
                 <>
                   <div className="creation-pair">

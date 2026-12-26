@@ -420,6 +420,20 @@ describe("outer response protection", () => {
     );
     expect(authorized.headers.get("cache-control")).toBe("no-store");
   });
+  it("keeps an address outside the list of translated pages out of indexes and caches", () => {
+    for (const address of ["/en", "/es", "/en/guides", "/es/guias", "/en/qualquer"]) {
+      const response = secureResponse(
+        new Response("<html></html>", { status: 404, headers: { "content-type": "text/html" } }),
+        new Request(`https://jogomanager.com${address}`),
+        createCspNonce(),
+      );
+      expect(response.status).toBe(404);
+      expect(response.headers.get("x-robots-tag"), address).toBe("noindex, nofollow");
+      for (const name of ["cache-control", "cdn-cache-control", "cloudflare-cdn-cache-control"])
+        expect(response.headers.get(name), `${address} ${name}`).toBe("no-store");
+    }
+  });
+
   it("lets the edge keep public HTML for 5 minutes while browsers always revalidate", () => {
     const page = secureResponse(
       new Response("page", { headers: { "content-type": "text/html" } }),

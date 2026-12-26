@@ -1,9 +1,10 @@
 /**
  * The controls shared by the three creation flows (manager, club and athlete)
- * and by the editor: a group of choices, a labelled range and the league list.
+ * and by the editor: a group of choices and the league list. The slider they use
+ * is the one of the whole game, in RangeField.tsx.
  */
 import { Check } from "lucide-react";
-import { type ComponentProps, type ReactNode, useId, useMemo } from "react";
+import { type ReactNode, useId, useMemo } from "react";
 
 import { Field } from "@/components/ui/field";
 import { NativeSelect } from "@/components/ui/native-select";
@@ -64,33 +65,6 @@ export function Chips<T extends string | number>({
           </button>
         ))}
       </div>
-    </div>
-  );
-}
-
-/** A slider that says its value in words, on the screen and aloud. */
-export function RangeField({
-  label,
-  output,
-  onValueChange,
-  ...input
-}: Omit<ComponentProps<"input">, "type" | "id" | "onChange"> & {
-  label: string;
-  output: string;
-  onValueChange: (value: number) => void;
-}) {
-  const id = useId();
-  return (
-    <div className="range-field">
-      <label htmlFor={id}>{label}</label>
-      <output htmlFor={id}>{output}</output>
-      <input
-        {...input}
-        id={id}
-        type="range"
-        aria-valuetext={output}
-        onChange={(event) => onValueChange(Number(event.target.value))}
-      />
     </div>
   );
 }

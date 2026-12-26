@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { initCareer } from "@/game/career";
-import type { CareerState, TransferOffer } from "@/game/types";
+import type { CareerState, Player, TransferOffer } from "@/game/types";
 import { I18nContext } from "@/i18n/context";
 import type { Lang } from "@/i18n/locale-catalog";
 import { squadMessages } from "@/i18n/squad-messages";
@@ -54,7 +54,8 @@ const draw = (lang: Lang, element: ReactElement) =>
 /** The entry of one player: a fold of the market, or a row of a list. */
 const entry = (html: string, tag: "details" | "li", name: string) =>
   [...html.matchAll(new RegExp(`<${tag}[ >].*?</${tag}>`, "g"))]
-    .map(([text]) => text)
+    // The first fold of the market starts inside the fold that holds them all.
+    .map(([text]) => text.slice(text.lastIndexOf(`<${tag}`)))
     .find((text) => text.includes(name));
 
 const NOTES = [
@@ -65,12 +66,18 @@ const NOTES = [
 const BORROWED = "Beto Emprestado";
 const OWN = "Caio da Casa";
 
+/** At this level, without the training record that the market would read instead. */
+function weak(player: Player): Player {
+  const copy = { ...player, ovr: 1, morale: 30, contractYears: 1 };
+  delete copy.developmentBase;
+  return copy;
+}
+
 let career: CareerState;
 beforeEach(() => {
   const base = initCareer("bra", "fla", "Ana");
   const [borrowed, own] = base.lineup.map((id) => base.players[id]!);
   // Both open the list, have the shortest contract and complain in the dressing room.
-  const same = { ovr: 50, morale: 30, contractYears: 1 };
   const offer = (id: string, playerId: string): TransferOffer => ({
     id,
     playerId,
@@ -84,16 +91,16 @@ beforeEach(() => {
   career = {
     ...base,
     offers: [offer("o-1", borrowed!.id), offer("o-2", own!.id)],
-    // Eight players: the market shows them all without being asked for more.
+    // The whole squad: nobody leaves a club that is down to sixteen players. The market
+    // lists the weakest first, so these two are on its first page.
     players: {
-      ...Object.fromEntries(base.lineup.slice(0, 8).map((id) => [id, base.players[id]!])),
+      ...base.players,
       [borrowed!.id]: {
-        ...borrowed!,
-        ...same,
+        ...weak(borrowed!),
         name: BORROWED,
         loan: { clubId: "pal", untilSeason: base.season },
       },
-      [own!.id]: { ...own!, ...same, name: OWN },
+      [own!.id]: { ...weak(own!), name: OWN },
     },
   };
   state.career = career;
@@ -103,7 +110,7 @@ describe.each(NOTES)("a player on loan, in %s", (lang, note) => {
   it("is neither for sale nor for release", () => {
     const html = draw(
       lang,
-      createElement(SellPanel, { career, locked: false, onLeave: () => undefined }),
+      createElement(SellPanel, { career, locked: false, update: () => true }),
     );
     expect(entry(html, "details", BORROWED)).toContain(note);
     expect(entry(html, "details", BORROWED)).not.toContain("<button");

@@ -16,7 +16,7 @@ import { groupsFor, PERSONALITIES, PERSONALITY_DESC, profileFor } from "@/game/a
 import { CLUBS } from "@/game/data/leagues";
 import { formatMoney, formatWage } from "@/game/economy";
 import { formAdjustment, POSITION_WEIGHTS, positionalOverall } from "@/game/overall";
-import { DEVELOPMENT_OVR_WEIGHTS, effectivePlayer } from "@/game/player-development";
+import { growthCeiling, DEVELOPMENT_OVR_WEIGHTS, effectivePlayer } from "@/game/player-development";
 import type { CareerState, Player } from "@/game/types";
 import { AREAS, areaNames, attributeName } from "@/i18n/attribute-messages";
 import { featureMessageLanguage, fillMessage } from "@/i18n/feature-messages";
@@ -149,7 +149,7 @@ export function PlayerSheet({
         <dl className="grid grid-cols-2 gap-x-6 gap-y-3 border-y border-border py-3 text-sm sm:grid-cols-4">
           {[
             [words.level, Math.round(player.ovr)],
-            [words.potential, player.potential ?? Math.round(player.ovr)],
+            [words.potential, Math.round(growthCeiling(player))],
             [words.wage, formatWage(player.wage, locale)],
             [words.value, formatMoney(player.value, 1, locale)],
           ].map(([label, value]) => (

@@ -1,3 +1,4 @@
+import { ChevronDown } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import { loanNote } from "@/components/game/loan-note";
@@ -9,8 +10,10 @@ import type { CareerState } from "@/game/types";
 import { applyTalk, detectUnhappy, talkTo, type TalkAction } from "@/game/unhappy";
 import { fillMessage } from "@/i18n/feature-messages";
 import { useT } from "@/i18n/provider";
+import { squadFirstMessages } from "@/i18n/squad-first-messages";
 import type { SquadMessages } from "@/i18n/squad-messages";
 import { complaint, talkAnswer, talkMessages } from "@/i18n/talk-messages";
+import { talkedThisRound, talkRowId } from "./room-talk";
 
 const TALKS: readonly TalkAction[] = ["elogiar", "prometer", "multar", "liberar"];
 
@@ -18,6 +21,9 @@ const TALKS: readonly TalkAction[] = ["elogiar", "prometer", "multar", "liberar"
  * Vestiário: os insatisfeitos, o motivo e a conversa. Cada ação tem resultado
  * único por rodada (sem clicar até dar sorte) e promessa quebrada volta para
  * cobrar, com juros.
+ *
+ * Each complaint is one line that opens: twenty-eight buttons at once made the
+ * room the longest block of the page.
  */
 export function DressingRoom({
   career,
@@ -48,13 +54,13 @@ export function DressingRoom({
   }, [settled]);
   const promises = career.promises ?? [];
   const world = worldFor(career);
-  const talkStamp = `${career.clubId}:${career.season}:${career.round}`;
+  const { urgent } = squadFirstMessages(lang);
 
   function talk(pid: string, action: TalkAction) {
     const p = career.players[pid];
     const g = grievances.find((x) => x.pid === pid);
     if (!p || !g) return;
-    if (world.relationships[pid]?.lastTalk === talkStamp) return;
+    if (talkedThisRound(career, pid)) return;
     const res = talkTo(career, p, g, action);
     if (!update(applyTalk(career, pid, action, res))) return;
     const message = fillMessage(talkAnswer(action, res.ok, talks), { name: p.name });
@@ -90,52 +96,58 @@ export function DressingRoom({
           <p className="text-muted-foreground">{words.roomCalmHint}</p>
         </>
       ) : (
-        <ul id="dressing-room-list" className="squad-room">
+        <ul id="dressing-room-list" className="file-folds squad-room">
           {visible.map((g) => {
             const p = career.players[g.pid];
             if (!p) return null;
             const bond = world.relationships[g.pid];
-            const alreadyTalked = bond?.lastTalk === talkStamp;
+            const alreadyTalked = talkedThisRound(career, g.pid);
             const [reason, why] = complaint(g.reason, talks);
             const onLoan = loanNote(p, lang);
             return (
               <li key={g.pid}>
-                <p>
-                  <strong>{p.name}</strong>{" "}
-                  <span className="text-muted-foreground">
-                    {p.pos} · {Math.round(p.ovr)}
-                  </span>{" "}
-                  <span className={`file-tag ${g.level === 3 ? "tone-bad" : "tone-warn"}`}>
-                    {reason}
-                  </span>
-                </p>
-                <p>{why}</p>
-                <p className="text-muted-foreground">
-                  {fillMessage(words.bond, {
-                    morale: Math.round(p.morale),
-                    trust: Math.round(bond?.trust ?? 50),
-                    respect: Math.round(bond?.respect ?? 50),
-                  })}
-                  {alreadyTalked ? ` · ${words.talked}` : ""}
-                </p>
-                {onLoan ? <p className="text-muted-foreground">{onLoan}</p> : null}
-                {result?.pid === g.pid ? (
-                  <Alert variant={result.ok ? "success" : "warning"}>{result.message}</Alert>
-                ) : null}
-                <div className="flex flex-wrap gap-2">
-                  {/* No offer can come for a borrowed player: there is nothing to negotiate. */}
-                  {TALKS.filter((a) => !onLoan || a !== "liberar").map((a) => (
-                    <Button
-                      key={a}
-                      type="button"
-                      variant="secondary"
-                      disabled={alreadyTalked || locked}
-                      onClick={() => talk(g.pid, a)}
-                    >
-                      {talks[a]}
-                    </Button>
-                  ))}
-                </div>
+                <details id={talkRowId(g.pid)}>
+                  <summary>
+                    <span className="min-w-0 flex-1">
+                      <strong>{p.name}</strong>
+                      <small>
+                        {p.pos} · {Math.round(p.ovr)}
+                        {g.level === 3 ? ` · ${urgent}` : ""}
+                      </small>
+                    </span>
+                    <span className={`file-tag ${g.level === 3 ? "tone-bad" : "tone-warn"}`}>
+                      {reason}
+                    </span>
+                    <ChevronDown size={18} aria-hidden="true" />
+                  </summary>
+                  <p>{why}</p>
+                  <p className="text-muted-foreground">
+                    {fillMessage(words.bond, {
+                      morale: Math.round(p.morale),
+                      trust: Math.round(bond?.trust ?? 50),
+                      respect: Math.round(bond?.respect ?? 50),
+                    })}
+                    {alreadyTalked ? ` · ${words.talked}` : ""}
+                  </p>
+                  {onLoan ? <p className="text-muted-foreground">{onLoan}</p> : null}
+                  {result?.pid === g.pid ? (
+                    <Alert variant={result.ok ? "success" : "warning"}>{result.message}</Alert>
+                  ) : null}
+                  <div className="squad-talks">
+                    {/* No offer can come for a borrowed player: there is nothing to negotiate. */}
+                    {TALKS.filter((a) => !onLoan || a !== "liberar").map((a) => (
+                      <Button
+                        key={a}
+                        type="button"
+                        variant="outline"
+                        disabled={alreadyTalked || locked}
+                        onClick={() => talk(g.pid, a)}
+                      >
+                        {talks[a]}
+                      </Button>
+                    ))}
+                  </div>
+                </details>
               </li>
             );
           })}
@@ -145,11 +157,11 @@ export function DressingRoom({
       {grievances.length > 3 ? (
         <Button
           type="button"
-          variant="outline"
+          variant="ghost"
           aria-expanded={expanded}
           aria-controls="dressing-room-list"
           onClick={() => setExpanded((value) => !value)}
-          className="mt-3 w-full"
+          className="mt-2 w-full"
         >
           {expanded ? words.showLess : fillMessage(words.showAll, { n: grievances.length })}
         </Button>

@@ -3,10 +3,33 @@ import { describe, expect, it } from "vitest";
 import { Route as SitemapRoute } from "../routes/sitemap[.]xml";
 import { PUBLIC_PAGE_REDIRECTS } from "./public-page-redirects";
 import { PUBLIC_SEARCH_PAGES, responseIndexingPolicy } from "./public-indexing";
+import type { LocalizedPage } from "./localized-pages";
 import { PUBLIC_PAGE_INVENTORY } from "./public-page-inventory";
 import { canonical, SITE_URL } from "./seo";
+import { sitemapXml } from "./sitemap-xml";
 
 const HTML = "text/html; charset=utf-8";
+const TRANSLATED: readonly LocalizedPage[] = [
+  { path: "/guias", language: "en", address: "/en/guides", updated: "2026-12-20" },
+  { path: "/guias", language: "es", address: "/es/guias", updated: "2026-12-21" },
+];
+
+/** The `<url>` blocks of a sitemap, keyed by address. */
+function sitemapEntries(xml: string) {
+  return new Map(
+    [...xml.matchAll(/<url>[\s\S]*?<\/url>/g)].map(([block]) => [
+      block.match(/<loc>([^<]*)<\/loc>/)![1]!.replace(SITE_URL, ""),
+      {
+        lastmod: block.match(/<lastmod>([^<]*)<\/lastmod>/)?.[1],
+        changefreq: block.match(/<changefreq>([^<]*)<\/changefreq>/)?.[1],
+        priority: block.match(/<priority>([^<]*)<\/priority>/)?.[1],
+        alternates: [
+          ...block.matchAll(/<xhtml:link rel="alternate" hreflang="([^"]*)" href="([^"]*)"\/>/g),
+        ].map((match) => [match[1], match[2]]),
+      },
+    ]),
+  );
+}
 
 describe("central public indexing policy", () => {
   it("leaves only the explicit public pages free of an X-Robots-Tag", () => {
@@ -123,5 +146,82 @@ describe("central public indexing policy", () => {
     ]) {
       expect(responseIndexingPolicy(path, HTML)).toMatch(/^noindex,/);
     }
+  });
+
+  it("keeps every unlisted prefixed address out of the index and of the sitemap", () => {
+    const addresses = ["/en", "/es", "/en/guides", "/es/guias", "/en/guias", "/en/tabelas/mls"];
+    for (const address of addresses) {
+      expect(PUBLIC_SEARCH_PAGES).not.toContain(address);
+      expect(responseIndexingPolicy(address, HTML), address).toBe("noindex, follow");
+      expect(responseIndexingPolicy(`${address}/`, HTML), address).toBe("noindex, follow");
+    }
+    const xml = sitemapXml(SITE_URL);
+    expect(xml).not.toMatch(/jogomanager\.com\/(?:en|es)(?:\/|<)/);
+    // Until a page is translated the file keeps the plain format it has today.
+    expect(xml).not.toContain("xhtml");
+  });
+
+  it("indexes a listed address and nothing around it", () => {
+    for (const { address } of TRANSLATED) {
+      expect(responseIndexingPolicy(address, HTML, TRANSLATED)).toBeNull();
+      expect(responseIndexingPolicy(`${address}/`, HTML, TRANSLATED)).toBeNull();
+    }
+    for (const address of ["/en", "/es", "/en/guias", "/en/guides/extra", "/es/guides"])
+      expect(responseIndexingPolicy(address, HTML, TRANSLATED), address).toBe("noindex, follow");
+  });
+});
+
+describe("sitemap entries", () => {
+  it("publishes the date of the inventory right after the address, and none for the tables", () => {
+    const xml = sitemapXml(SITE_URL);
+    const entries = sitemapEntries(xml);
+    expect(entries.size).toBe(34);
+    for (const page of PUBLIC_PAGE_INVENTORY) {
+      const updated = "updated" in page ? page.updated : undefined;
+      expect(entries.get(page.path)?.lastmod, page.path).toBe(updated);
+      if (updated)
+        expect(xml).toContain(`<loc>${SITE_URL}${page.path}</loc>\n    <lastmod>${updated}<`);
+    }
+    expect(entries.get("/tabelas")?.lastmod).toBeUndefined();
+    expect(entries.get("/tabelas/mls")?.lastmod).toBeUndefined();
+  });
+
+  it("lists every version of a translated page with the same reciprocal group", () => {
+    const xml = sitemapXml(SITE_URL, PUBLIC_PAGE_INVENTORY, TRANSLATED);
+    expect(xml).toContain('xmlns:xhtml="http://www.w3.org/1999/xhtml"');
+    const entries = sitemapEntries(xml);
+    expect(entries.size).toBe(36);
+    const group = [
+      ["pt-BR", `${SITE_URL}/guias`],
+      ["en", `${SITE_URL}/en/guides`],
+      ["es", `${SITE_URL}/es/guias`],
+      ["x-default", `${SITE_URL}/guias`],
+    ];
+    const portuguese = entries.get("/guias")!;
+    for (const address of ["/guias", "/en/guides", "/es/guias"]) {
+      const entry = entries.get(address)!;
+      expect(entry.alternates, address).toEqual(group);
+      expect([entry.changefreq, entry.priority]).toEqual(["weekly", "0.8"]);
+      // Reciprocal: every address of the group is an entry of the same file.
+      for (const [, href] of entry.alternates)
+        expect(entries.has(href!.replace(SITE_URL, "")), href).toBe(true);
+    }
+    expect(entries.get("/en/guides")!.lastmod).toBe("2026-12-20");
+    expect(entries.get("/es/guias")!.lastmod).toBe("2026-12-21");
+    expect(portuguese.lastmod).not.toBe("2026-12-20");
+    for (const [address, entry] of entries)
+      if (!group.some(([, href]) => href === `${SITE_URL}${address}`))
+        expect(entry.alternates, address).toEqual([]);
+  });
+
+  it("offers only the languages a page really has", () => {
+    const xml = sitemapXml(SITE_URL, PUBLIC_PAGE_INVENTORY, TRANSLATED.slice(0, 1));
+    const entries = sitemapEntries(xml);
+    expect(entries.size).toBe(35);
+    expect(entries.get("/en/guides")!.alternates.map(([language]) => language)).toEqual([
+      "pt-BR",
+      "en",
+      "x-default",
+    ]);
   });
 });

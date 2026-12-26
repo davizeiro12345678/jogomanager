@@ -31,6 +31,7 @@ import { gaitPoseAt, locomotionWeight } from "@/game/gait-kinematics";
 import { previewLoopSeconds } from "@/game/animation-extra4";
 import { actionMoment, clipAge, presentationTime } from "@/game/presentation-moment";
 import { applyRunGesture, runGestureFor } from "@/game/run-gestures";
+import { plantStride, strideLegs, strideShare } from "@/game/athlete-stride";
 import { airborneFactor, clampPoseAnatomy, solveGroundContact } from "@/game/ground-contact";
 import { useMatchSurface } from "@/game/graphics/surface-context-state";
 import type { Kit } from "@/game/kits";
@@ -656,6 +657,7 @@ export function LowPlayers({
           p.thigh + p.shin,
           clock.elapsedTime,
           sim.possession !== player.side && ballDistance < 12,
+          true,
         );
         const speed = motion.speed;
         const actionSeed = actionMoment(sim, player.id, action, player.actionT, sim.time);
@@ -703,7 +705,8 @@ export function LowPlayers({
           seed: look.seed % 97,
         });
         const gaitWeight = locomotionWeight(speed, action, clip);
-        if (gaitWeight > 0)
+        const legs = strideShare(speed, action, clip);
+        if (gaitWeight > 0 || legs > 0)
           mixPose(
             authored,
             gaitPoseAt(motion.phase, speed, p, gaitBuffer.current, {
@@ -720,6 +723,7 @@ export function LowPlayers({
         const actionContext = visual?.actionContexts[index];
         const usedFoot = actionContext?.action ? actionContext.usedFoot : dominantFeet[index]!;
         refineFootballAction(authored, action, u, p, usedFoot);
+        strideLegs(authored, gaitBuffer.current, legs);
         facingYaw = motion.yaw;
         if (goalPresentation?.facingYaw !== undefined) {
           const delta = Math.atan2(
@@ -772,6 +776,8 @@ export function LowPlayers({
             progress: u,
             instant: !continuous || paused || previewAt !== undefined,
             resting: !action && speed < 0.35,
+            body: gaitWeight,
+            legs,
           }),
         );
         const actionSupport = footballSupportFor(action, u, p.hipW, usedFoot);
@@ -783,6 +789,8 @@ export function LowPlayers({
         const leanShare = runningLeanShare(action, u);
         leanX = motion.leanX * leanShare;
         leanZ = motion.leanZ * leanShare;
+        const support = locomotionSupport(motion.phase, speed, legs);
+        if (legs > 0) plantStride(pose, p, motion, legs, support, shift, shift * 1.2);
         const ground = solveGroundContact({
           P: p,
           pose,
@@ -794,7 +802,7 @@ export function LowPlayers({
           previousRootY: rootY.current[index] ?? 0,
           dt: previewAt !== undefined || !continuous ? 1 : sampleDt,
           plantedFoot: actionSupport.plantedFoot,
-          gaitSupport: locomotionSupport(motion.phase, speed, gaitWeight),
+          gaitSupport: support,
           bodyContact: actionSupport.bodyContact,
         });
         rootY.current[index] = ground.rootY;

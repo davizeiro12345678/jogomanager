@@ -11,6 +11,7 @@ import {
 } from "./player-development";
 import type { AttrDeltas, DetailedAttributes } from "./attributes";
 import type { CareerState, NewsItem, Player, Position, TrainingReport } from "./types";
+import { freshNews } from "./club-league";
 
 /** Atributos que um exercício pode desenvolver. */
 type DrillAttr = "pace" | "shooting" | "passing" | "defending" | "physical";
@@ -298,7 +299,7 @@ export function runDrill(state: CareerState, drillId: string): CareerState {
     attrDeltas,
     trainingReports: [report, ...(state.trainingReports ?? [])].slice(0, 24),
     drillsByRound: { ...(state.drillsByRound ?? {}), [roundKey(state)]: drillId },
-    news: [news, ...state.news].slice(0, 60),
+    news: [...freshNews(state, [news]), ...state.news].slice(0, 60),
   };
 }
 
@@ -355,7 +356,7 @@ export function playFriendly(state: CareerState, opponentId: string): FriendlyRe
         { season: state.season, round: state.round, opponentId, hg, ag },
         ...(state.friendlies ?? []),
       ].slice(0, 40),
-      news: [news, ...state.news].slice(0, 60),
+      news: [...freshNews(state, [news]), ...state.news].slice(0, 60),
     },
   };
 }

@@ -24,6 +24,10 @@ vi.mock("react", async (importOriginal) => ({
     return [page.slots[at], (next: unknown) => (page.slots[at] = next)];
   },
 }));
+vi.mock("@tanstack/react-router", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@tanstack/react-router")>()),
+  Link: ({ children }: { children: ReactNode }) => createElement("a", null, children),
+}));
 vi.mock("@/hooks/useCareer", () => ({
   useCareer: () => ({ career: page.career, isLoading: false }),
 }));

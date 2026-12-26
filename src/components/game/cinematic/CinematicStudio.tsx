@@ -1,6 +1,5 @@
 import { useMemo, useState } from "react";
 import {
-  Clapperboard,
   Play,
   Shirt,
   Mic2,
@@ -20,6 +19,7 @@ import type { QualityLevel } from "@/game/device";
 import { featureMessageLanguage, fillMessage } from "@/i18n/feature-messages";
 import { useT } from "@/i18n/provider";
 import { sceneGalleryMessages } from "@/i18n/scene-gallery-messages";
+import { visualSectionsMessages } from "@/i18n/visual-sections-messages";
 import { CutsceneStage as Cutscene } from "./CutsceneStage";
 import { preloadCinematicStage, useCinematicPreload } from "./cinematic-loading";
 import { useSceneScript } from "./scene-script";
@@ -55,6 +55,7 @@ export default function CinematicStudio({ clubId = "fla" }: { clubId?: string })
   useCinematicPreload();
   const { lang } = useT();
   const words = sceneGalleryMessages(lang);
+  const head = visualSectionsMessages(lang);
   const script = useSceneScript(lang);
   const [scene, setScene] = useState<string | null>(null);
   const [selected, setSelected] = useState("derby-eve-talk");
@@ -92,15 +93,8 @@ export default function CinematicStudio({ clubId = "fla" }: { clubId?: string })
       dir="ltr"
     >
       <div className="cinema-intro">
-        <div className="mr-auto">
-          <p className="studio-kicker flex items-center gap-2">
-            <Clapperboard size={16} />
-            {words.kicker}
-          </p>
-          <h2 className="max-w-[18em] text-balance">{words.title}</h2>
-          <p className="studio-hint">{words.intro}</p>
-        </div>
-        <span className="studio-height">{fillMessage(words.total, { n: scenes.length })}</span>
+        <h2>{head.pickScene}</h2>
+        <span className="studio-height">{fillMessage(head.sceneCount, { n: scenes.length })}</span>
       </div>
       <div className="studio-toolbar cinema-toolbar">
         <label className="min-w-0 flex-1 basis-48 text-xs text-muted-foreground">

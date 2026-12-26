@@ -16,7 +16,7 @@ import { fillMessage } from "@/i18n/feature-messages";
 import type { SquadMessages } from "@/i18n/squad-messages";
 
 /** Rows a narrow page shows at first; the same number is in squad-page.css. */
-const SHOWN = 12;
+const SHOWN = 8;
 
 type SortKey = "ovr" | "age" | "value" | "goals" | "condition";
 type Sector = "ALL" | "GK" | "DF" | "MF" | "FW";
@@ -98,6 +98,11 @@ export function PlayerList({
     goals: words.colGoals,
     condition: words.colCondition,
   };
+  const sectorLabel = (id: Exclude<Sector, "ALL">, name: string) =>
+    fillMessage(words.sectorCount, {
+      sector: name,
+      n: players.filter((p) => p.pos === id).length,
+    });
   const clear = () => {
     setQuery("");
     setSector("ALL");
@@ -123,10 +128,10 @@ export function PlayerList({
         <Field label={words.sector}>
           <NativeSelect value={sector} onChange={(e) => setSector(e.target.value as Sector)}>
             <option value="ALL">{words.all}</option>
-            <option value="GK">{words.gk}</option>
-            <option value="DF">{words.df}</option>
-            <option value="MF">{words.mf}</option>
-            <option value="FW">{words.fw}</option>
+            <option value="GK">{sectorLabel("GK", words.gk)}</option>
+            <option value="DF">{sectorLabel("DF", words.df)}</option>
+            <option value="MF">{sectorLabel("MF", words.mf)}</option>
+            <option value="FW">{sectorLabel("FW", words.fw)}</option>
           </NativeSelect>
         </Field>
         <div className="squad-sort">

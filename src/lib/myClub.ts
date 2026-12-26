@@ -19,8 +19,7 @@ import {
 } from "@/game/customStyle";
 import type { Club, League } from "@/game/types";
 import { scopedKey } from "@/lib/world-scope";
-import { readMyClub } from "./my-club-storage";
-export { readMyClub } from "./my-club-storage";
+import { readMyClub as readStoredClub } from "./my-club-storage";
 
 /** Chave por campanha: cada save tem o seu clube criado. */
 function key() {
@@ -154,6 +153,9 @@ export function applyMyClubToWorld() {
   const my = readMyClub();
   if (my) registerMyClub(my);
 }
+
+/** The club created on this device, with every part a screen draws. */
+export const readMyClub = (): MyClub | null => completeMyClub(readStoredClub());
 
 export function slugifyClubId(name: string) {
   const base = name

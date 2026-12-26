@@ -21,11 +21,16 @@ const SECOND_TAP_MS = 500;
 /** The eleven on the pitch; choosing one lists who can take his place. */
 export function LineupEditor({
   career,
+  chosen,
+  onChoose,
   update,
   locked,
   words,
 }: {
   career: CareerState;
+  /** The pressed place, or null while the coach has not chosen one. */
+  chosen: number | null;
+  onChoose: (slot: number | null) => void;
   /** Returns false when the career could not take the change. */
   update: (next: CareerState) => boolean;
   /** A save is on its way, and another change would be refused. */
@@ -35,7 +40,6 @@ export function LineupEditor({
   const readiness = matchReadiness(career);
   const out = new Set(readiness.out.map((p) => p.id));
   const tired = new Set(readiness.tired.map((p) => p.id));
-  const [chosen, setChosen] = useState<number | null>(null);
   const [swap, setSwap] = useState<{ in: Player; out: Player } | null>(null);
   const swappedAt = useRef(-SECOND_TAP_MS);
   // Said only while it is true: a save that fails puts the starter back, and
@@ -83,7 +87,7 @@ export function LineupEditor({
           pressed={slot}
           onPress={(index) => {
             setSwap(null);
-            setChosen(index);
+            onChoose(index);
           }}
           shirt={(player) =>
             out.has(player.id)
@@ -105,7 +109,9 @@ export function LineupEditor({
         </p>
         {leaving ? (
           <>
-            <h3>{fillMessage(words.pick, { name: leaving.name })}</h3>
+            <h3 id="lineup-options" tabIndex={-1}>
+              {fillMessage(words.pick, { name: leaving.name })}
+            </h3>
             {options.length ? (
               <ul className="file-rows">
                 {options.map((player) => (
@@ -132,7 +138,7 @@ export function LineupEditor({
                         if (!update(swapStarter(career, leaving.id, player.id))) return;
                         swappedAt.current = event.timeStamp;
                         setSwap({ in: player, out: leaving });
-                        setChosen(null);
+                        onChoose(null);
                       }}
                     >
                       {words.enter}

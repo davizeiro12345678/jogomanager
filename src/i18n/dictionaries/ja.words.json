@@ -1,0 +1,11 @@
+{
+  "Creation progress": "作成の進み具合",
+  "Creation steps": "作成の手順",
+  "Offline, saved on this device": "オフライン（この端末に保存済み）",
+  "Saved on this device": "この端末に保存済み",
+  "Step {n} of {total}": "ステップ {n}/{total}",
+  "Synced": "同期済み",
+  "Syncing…": "同期中…",
+  "Waiting to sync": "同期待ち",
+  "You are offline. Your game stays saved on this device and syncs when you reconnect.": "オフラインです。ゲームはこの端末に保存されたままで、接続が戻ると同期されます。"
+}

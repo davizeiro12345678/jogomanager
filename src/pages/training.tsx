@@ -14,7 +14,7 @@ import { HudBar } from "@/components/ui/hud";
 import { toneFor } from "@/components/ui/hud-tone";
 import { NativeSelect } from "@/components/ui/native-select";
 import { CLUBS, getLeague, LEAGUES } from "@/game/data/leagues";
-import { playerForDisplay } from "@/game/player-development";
+import { growthCeiling, playerForDisplay } from "@/game/player-development";
 import {
   DRILLS,
   drillDoneThisRound,
@@ -132,7 +132,7 @@ export function TrainingPage() {
                       </span>
                       <span className="file-note">
                         {fillMessage(words.ceiling, {
-                          n: Math.round(p.potential ?? Math.min(99, p.ovr + 6)),
+                          n: Math.round(growthCeiling(p)),
                         })}
                       </span>
                       <strong className="hud-num">{Math.round(p.ovr)}</strong>

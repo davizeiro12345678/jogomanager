@@ -26,6 +26,7 @@ import { airborneFactor, clampPoseAnatomy, solveGroundContact } from "@/game/gro
 import { gaitPoseAt, locomotionWeight } from "@/game/gait-kinematics";
 import { actionMoment, clipAge, presentationTime } from "@/game/presentation-moment";
 import { applyRunGesture, runGestureFor } from "@/game/run-gestures";
+import { plantStride, strideLegs, strideShare } from "@/game/athlete-stride";
 import { visualMotionFor } from "@/game/visual-motion";
 import { goalPresentationFor, type GoalFocusRef } from "@/game/goal-choreography";
 import {
@@ -316,6 +317,7 @@ export function usePlayerRigFrame({ scene, resources }: PlayerRigFrameInput) {
       P.thigh + P.shin,
       state.clock.elapsedTime,
       sim.possession !== player.side && ballDistance < 12,
+      true,
     );
     const dirLen = motion.speed;
     const goalPresentation = goalPresentationFor(
@@ -422,7 +424,8 @@ export function usePlayerRigFrame({ scene, resources }: PlayerRigFrameInput) {
     let p = getClip(clipName.current)(ctx);
 
     const gaitWeight = locomotionWeight(speed, action, clipName.current);
-    if (gaitWeight > 0) {
+    const legs = strideShare(speed, action, clipName.current);
+    if (gaitWeight > 0 || legs > 0) {
       const gait = gaitPoseAt(motion.phase, speed, P, gaitBuffer.current, {
         forward: motion.forward,
         lateral: motion.lateral,
@@ -481,6 +484,8 @@ export function usePlayerRigFrame({ scene, resources }: PlayerRigFrameInput) {
         },
       );
     }
+
+    strideLegs(p, gaitBuffer.current, legs);
 
     // ---- camada superior: tronco e cabeça acompanham a bola
     const attentionX = goalPresentation?.attentionX ?? sim.ball.x;
@@ -541,6 +546,8 @@ export function usePlayerRigFrame({ scene, resources }: PlayerRigFrameInput) {
       progress: u,
       instant: paused || previewAt !== undefined,
       resting: !action && speed < 0.35,
+      body: gaitWeight,
+      legs,
     });
     const c = clampPoseAnatomy(cur.current);
 
@@ -563,7 +570,8 @@ export function usePlayerRigFrame({ scene, resources }: PlayerRigFrameInput) {
       previewAt !== undefined
         ? shift
         : previousShift + (shift - previousShift) * Math.min(1, adt * 14);
-    const gaitContact = locomotionSupport(motion.phase, speed, gaitWeight);
+    const gaitContact = locomotionSupport(motion.phase, speed, legs);
+    if (legs > 0) plantStride(c, P, motion, legs, gaitContact, hipShiftX, shift * 1.2);
     const ground = solveGroundContact({
       P,
       pose: c,

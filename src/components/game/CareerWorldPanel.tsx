@@ -1,3 +1,4 @@
+import { ChevronDown } from "lucide-react";
 import { useMemo, useState } from "react";
 
 import { Cutscene } from "@/components/game/Cutscene";
@@ -24,6 +25,7 @@ import { applyChoiceEffect } from "@/game/choice-effects";
 import { CLUBS } from "@/game/data/leagues";
 import { DEFAULT_MANAGER_LOOK } from "@/game/manager-profile";
 import type { CareerState } from "@/game/types";
+import { coachWeekMessages } from "@/i18n/coach-week-messages";
 import { featureMessageLanguage, fillMessage } from "@/i18n/feature-messages";
 import { gameWord } from "@/i18n/game-words";
 import { useT } from "@/i18n/provider";
@@ -32,7 +34,7 @@ import "@/components/game/career-file.css";
 
 const SHOWN = 8;
 
-/** How the coach is seen, and the three places where that changes. */
+/** How the coach is seen comes first; the press, the players and the memories follow. */
 export function CareerWorldPanel({
   career,
   update,
@@ -42,15 +44,18 @@ export function CareerWorldPanel({
 }) {
   const { lang } = useT();
   const words = worldMessages(lang);
+  const more = coachWeekMessages(lang);
   const locale = featureMessageLanguage(lang);
   const word = (value: string) => gameWord(value, locale);
   const [active, setActive] = useState<SceneData | null>(null);
-  const [tab, setTab] = useState("press");
+  const [tab, setTab] = useState("image");
   const [all, setAll] = useState(false);
   const world = useMemo(() => worldFor(career), [career]);
   const labels = identityLabels(career);
   const climate = supporterClimate(career);
   const contexts = interviewContexts(career);
+  const open = contexts.filter(({ available }) => available);
+  const closed = contexts.filter(({ available }) => !available);
   const blocked =
     career.pressRound === career.round ||
     world.interviewedAt === `${career.clubId}:${career.season}:${career.round}`;
@@ -64,98 +69,126 @@ export function CareerWorldPanel({
   );
   const topics = words.topics.split("|");
   const reasons = words.reasons.split("|");
+  const order = Object.keys(INTERVIEW_LABELS);
+  const topicOf = (type: keyof typeof INTERVIEW_LABELS) =>
+    topics[order.indexOf(type)] || INTERVIEW_LABELS[type];
   return (
-    <section className="file-page" aria-label={words.label} lang={locale} dir="ltr">
+    <div className="file-page" lang={locale} dir="ltr">
       <div className="file-stack">
-        <SectionCard title={words.title}>
-          <p className="file-note">{words.hint}</p>
-          <dl className="file-facts mt-4">
-            {[
-              [words.reputation, `${Math.round(world.identity.reputation)} / 100`],
-              [words.press, `${word(labels.imprensa)}, ${word(labels.trato)}`],
-              [words.group, word(labels.grupo)],
-              [words.style, word(labels.filosofia)],
-              [words.fansBond, word(relationshipLabel(career.fanApproval))],
-              [words.boardBond, word(relationshipLabel(career.approval))],
-              [words.youth, word(labels.base)],
-            ].map(([label, value]) => (
-              <div key={label}>
-                <dt>{label}</dt>
-                <dd className="font-semibold first-letter:uppercase">{value}</dd>
-              </div>
-            ))}
-          </dl>
-        </SectionCard>
-
-        <div>
-          <p className="font-semibold">{words[climate]}</p>
-          <p className="file-note mb-3">
-            <SavedText>{world.fans.lastReaction}</SavedText>
-          </p>
-          <div className="file-ledger">
-            <LedgerEntry
-              label={words.trust}
-              value={`${Math.round(world.fans.trust)}%`}
-              tone={toneFor(world.fans.trust)}
-              hint={words.trustHint}
-            />
-            <LedgerEntry
-              label={words.heat}
-              value={`${Math.round(world.fans.heat)}%`}
-              tone={toneFor(100 - world.fans.heat)}
-              hint={words.heatHint}
-            />
-            <LedgerEntry
-              label={words.crowd}
-              value={`${Math.round(supporterAttendance(career) * 100)}%`}
-              hint={words.crowdHint}
-            />
-          </div>
-        </div>
-
         <ScreenTabs
           label={words.tabs}
           value={tab}
           onValueChange={setTab}
           tabs={[
+            { value: "image", label: more.tabImage },
             { value: "press", label: words.tabPress },
             { value: "bonds", label: words.tabBonds },
             { value: "memories", label: words.tabMemories },
           ]}
         >
-          {tab === "press" ? (
+          {tab === "image" ? (
+            <div className="file-stack">
+              <SectionCard title={words.title}>
+                <p className="file-note">{words.hint}</p>
+                <dl className="file-facts coach-facts mt-4">
+                  {[
+                    [words.reputation, `${Math.round(world.identity.reputation)} / 100`],
+                    [words.press, `${word(labels.imprensa)}, ${word(labels.trato)}`],
+                    [words.group, word(labels.grupo)],
+                    [words.style, word(labels.filosofia)],
+                    [words.fansBond, word(relationshipLabel(career.fanApproval))],
+                    [words.boardBond, word(relationshipLabel(career.approval))],
+                    [words.youth, word(labels.base)],
+                  ].map(([label, value]) => (
+                    <div key={label}>
+                      <dt>{label}</dt>
+                      <dd className="font-semibold first-letter:uppercase">{value}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </SectionCard>
+
+              <div>
+                <p className="font-semibold">{words[climate]}</p>
+                <p className="file-note mb-3">
+                  <SavedText>{world.fans.lastReaction}</SavedText>
+                </p>
+                <div className="file-ledger">
+                  <LedgerEntry
+                    label={words.trust}
+                    value={`${Math.round(world.fans.trust)}%`}
+                    tone={toneFor(world.fans.trust)}
+                    hint={words.trustHint}
+                  />
+                  <LedgerEntry
+                    label={words.heat}
+                    value={`${Math.round(world.fans.heat)}%`}
+                    tone={toneFor(100 - world.fans.heat)}
+                    hint={words.heatHint}
+                  />
+                  <LedgerEntry
+                    label={words.crowd}
+                    value={`${Math.round(supporterAttendance(career) * 100)}%`}
+                    hint={words.crowdHint}
+                  />
+                </div>
+              </div>
+            </div>
+          ) : tab === "press" ? (
             <SectionCard title={words.interview}>
               <p className="file-note">{blocked ? words.blocked : words.interviewHint}</p>
-              <ul className="file-rows mt-2">
-                {contexts.map(({ type, available, reason }) => {
-                  const i = Object.keys(INTERVIEW_LABELS).indexOf(type);
-                  const topic = topics[i] || INTERVIEW_LABELS[type];
-                  return (
-                    <li key={type} className="flex-wrap">
-                      <span className="min-w-48 flex-1">
-                        <strong className={available ? undefined : "text-muted-foreground"}>
-                          {topic}
-                        </strong>
-                        <small>{available ? reasons[i] || reason : words.waits}</small>
+              {open.length ? (
+                <ul className="file-rows mt-2">
+                  {open.map(({ type, reason }) => (
+                    <li key={type}>
+                      <span className="min-w-0 flex-1">
+                        <strong>{topicOf(type)}</strong>
+                        <small>{reasons[order.indexOf(type)] || reason}</small>
                       </span>
-                      {available ? (
-                        <Button
-                          type="button"
-                          variant="outline"
-                          disabled={blocked}
-                          aria-label={`${words.interview}: ${topic}`}
-                          onClick={() => {
-                            const scene = buildCareerInterview(career, type);
-                            if (scene) setActive(scene);
-                          }}
-                        >
-                          {words.interview}
-                        </Button>
-                      ) : null}
+                      <Button
+                        type="button"
+                        variant="outline"
+                        disabled={blocked}
+                        aria-label={`${words.interview}: ${topicOf(type)}`}
+                        onClick={() => {
+                          const scene = buildCareerInterview(career, type);
+                          if (scene) setActive(scene);
+                        }}
+                      >
+                        {words.interview}
+                      </Button>
                     </li>
-                  );
-                })}
-              </ul>
+                  ))}
+                </ul>
+              ) : (
+                <p className="file-note mt-2">{more.noInterview}</p>
+              )}
+              {closed.length ? (
+                <details className="file-more mt-4">
+                  <summary>
+                    <span className="min-w-0 flex-1">
+                      <strong>{more.others}</strong>
+                      <small>{fillMessage(more.othersHint, { n: closed.length })}</small>
+                    </span>
+                    <ChevronDown size={18} aria-hidden="true" />
+                  </summary>
+                  <ul className="file-rows">
+                    {closed.map(({ type }) => (
+                      <li key={type}>
+                        <span className="min-w-0 flex-1">
+                          <strong>{topicOf(type)}</strong>
+                          <small>
+                            {fillMessage(more[`when_${type}`], {
+                              pressure: Math.round(career.pressure),
+                              streak: career.streak,
+                            })}
+                          </small>
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              ) : null}
             </SectionCard>
           ) : tab === "bonds" ? (
             <SectionCard title={words.tabBonds}>
@@ -264,6 +297,6 @@ export function CareerWorldPanel({
           onDone={() => setActive(null)}
         />
       ) : null}
-    </section>
+    </div>
   );
 }

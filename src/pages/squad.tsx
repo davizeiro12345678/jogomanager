@@ -1,4 +1,6 @@
+import { ChevronDown } from "lucide-react";
 import { useEffect, useState, type ComponentProps } from "react";
+import { flushSync } from "react-dom";
 import { toast } from "sonner";
 
 import { playerForDisplay } from "@/game/player-development";
@@ -10,6 +12,7 @@ import { NoCareer } from "@/components/game/screen-kit";
 import { DressingRoom } from "@/components/game/squad/DressingRoom";
 import { LineupEditor } from "@/components/game/squad/LineupEditor";
 import { PlayerList } from "@/components/game/squad/PlayerList";
+import { SquadFirst } from "@/components/game/squad/SquadFirst";
 
 import { toneFor } from "@/components/ui/hud-tone";
 import { NearViewport } from "@/components/ui/near-viewport";
@@ -26,6 +29,7 @@ import { detectUnhappy } from "@/game/unhappy";
 import { featureMessageLanguage, fillMessage } from "@/i18n/feature-messages";
 import { panelMessages } from "@/i18n/panel-messages";
 import { useT } from "@/i18n/provider";
+import { squadFirstMessages } from "@/i18n/squad-first-messages";
 import { squadMessages } from "@/i18n/squad-messages";
 import { useMarkOnboardingVisit } from "@/lib/onboarding-progress";
 import { InjuryRecoveryCard } from "@/components/game/services/InjuryRecoveryCard";
@@ -69,7 +73,7 @@ function PlayerSheetWindow(props: ComponentProps<Sheet>) {
   return Sheet ? <Sheet {...props} /> : null;
 }
 
-/** Who plays comes first; the figures, the list and the talks follow. */
+/** The case to settle and who plays come first; the figures and the list follow. */
 export function SquadPage() {
   const { career: ready, settling, update, saving, status, isLoading } = useCareer();
   const paid = usePaidCareerChanges({ career: ready, saving, status, update });
@@ -78,8 +82,10 @@ export function SquadPage() {
   const career = ready ?? settling;
   const { lang } = useT();
   const words = squadMessages(lang);
+  const first = squadFirstMessages(lang);
   const locale = featureMessageLanguage(lang);
   const [sheet, setSheet] = useState<Player | null>(null);
+  const [chosen, setChosen] = useState<number | null>(null);
   useMarkOnboardingVisit(career?.clubId, "squad");
   useEffect(() => {
     // Only a head start: if it fails, opening a player asks again.
@@ -93,7 +99,8 @@ export function SquadPage() {
   const average = (read: (p: Player) => number) =>
     players.reduce((sum, p) => sum + read(p), 0) / Math.max(1, players.length);
   const count = (test: (p: Player) => boolean) => players.filter(test).length;
-  const { injured, suspended } = squadAvailability(players);
+  const { injured, suspended, available } = squadAvailability(players);
+  const grievances = detectUnhappy(career);
   const overall = average((p) => p.ovr);
   const condition = average((p) => p.condition);
   const morale = average((p) => p.morale);
@@ -104,21 +111,35 @@ export function SquadPage() {
         <header className="file-head">
           <h1>{words.title}</h1>
           <p>
-            {fillMessage(words.summary, {
+            {fillMessage(available === 1 ? first.statusOne : first.status, {
               n: players.length,
+              ok: available,
               formation: career.tactics.formation,
-            })}
-            {" · "}
-            {fillMessage(words.sectors, {
-              gk: count((p) => p.pos === "GK"),
-              df: count((p) => p.pos === "DF"),
-              mf: count((p) => p.pos === "MF"),
-              fw: count((p) => p.pos === "FW"),
             })}
           </p>
         </header>
 
-        <LineupEditor career={career} update={update} locked={locked} words={words} />
+        <SquadFirst
+          career={career}
+          grievances={grievances}
+          words={first}
+          onReplace={(pid) => {
+            // His reserves have to be on the page before the reader is sent to them.
+            flushSync(() => setChosen(career.lineup.indexOf(pid)));
+            document.getElementById("lineup-options")?.focus();
+          }}
+        />
+
+        <LineupEditor
+          career={career}
+          chosen={chosen}
+          onChoose={setChosen}
+          update={update}
+          locked={locked}
+          words={words}
+        />
+
+        <DressingRoom career={career} update={update} locked={locked} words={words} />
 
         <div className="file-ledger" role="group" aria-label={words.numbers}>
           <LedgerEntry
@@ -136,7 +157,7 @@ export function SquadPage() {
             label={words.morale}
             value={`${Math.round(morale)}%`}
             tone={toneFor(morale)}
-            hint={fillMessage(words.moraleHint, { n: detectUnhappy(career).length })}
+            hint={fillMessage(words.moraleHint, { n: grievances.length })}
           />
           <LedgerEntry
             label={words.age}
@@ -153,12 +174,6 @@ export function SquadPage() {
           />
         </div>
 
-        <NearViewport
-          className="mt-8 min-h-[34rem]"
-          load={loadSquadMap}
-          props={{ players, starters: career.lineup, onOpen: setSheet }}
-        />
-
         <PlayerList
           career={career}
           players={players}
@@ -172,11 +187,25 @@ export function SquadPage() {
           <p className="squad-source">{words.generated}</p>
         )}
 
-        <div className="squad-more">
-          <DressingRoom career={career} update={update} locked={locked} words={words} />
-          <InjuryRecoveryCard career={career} paid={paid} />
-          <CareerUpgradesCard career={career} paid={paid} />
-        </div>
+        <NearViewport
+          className="squad-map"
+          load={loadSquadMap}
+          props={{ players, starters: career.lineup, onOpen: setSheet }}
+        />
+
+        <details className="file-more">
+          <summary>
+            <span className="min-w-0 flex-1">
+              <strong>{first.services}</strong>
+              <small>{injured ? first.servicesInjured : first.servicesHint}</small>
+            </span>
+            <ChevronDown size={18} aria-hidden="true" />
+          </summary>
+          <div className="squad-services">
+            <InjuryRecoveryCard career={career} paid={paid} />
+            <CareerUpgradesCard career={career} paid={paid} />
+          </div>
+        </details>
       </div>
       {sheet ? (
         <PlayerSheetWindow player={sheet} career={career} onClose={() => setSheet(null)} />

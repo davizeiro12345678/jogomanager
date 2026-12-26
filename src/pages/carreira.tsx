@@ -6,11 +6,11 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 
-import { Clapperboard, Sparkles, TriangleAlert } from "lucide-react";
+import { ChevronDown, Sparkles, TriangleAlert } from "lucide-react";
 
 import { GameShell } from "@/components/game/GameShell";
 
-import { NoCareer, ScreenHeader, SectionCard, SkeletonRows } from "@/components/game/screen-kit";
+import { NoCareer, SectionCard, SkeletonRows } from "@/components/game/screen-kit";
 
 import { Crest } from "@/components/game/Crest";
 
@@ -19,11 +19,9 @@ import { Cutscene } from "@/components/game/Cutscene";
 import { Alert, AlertContent } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { ErrorPanel } from "@/components/ui/content-state";
-import { CoachClubOverview } from "@/components/game/coach/CoachClubOverview";
 import { CoachDecisionDesk } from "@/components/game/coach/CoachDecisionDesk";
+import { CoachNumbers } from "@/components/game/coach/CoachNumbers";
 import { CoachWeekPlanner } from "@/components/game/coach/CoachWeekPlanner";
-import { CoachLeagueTable } from "@/components/game/coach/CoachLeagueTable";
-import { CoachResults } from "@/components/game/coach/CoachResults";
 import { summarizeCoachSquad } from "@/game/coach-office";
 import { useSceneScript } from "@/components/game/cinematic/scene-script";
 import "@/components/game/coach/coach-office.css";
@@ -228,70 +226,38 @@ export function CoachCareerPage() {
       ) : null}
 
       <div className="coach-office" lang={featureMessageLanguage(lang)} dir="ltr">
-        <header className="coach-office-header">
-          {club ? <Crest club={club} size={56} detail="simple" /> : null}
-          <ScreenHeader
-            title={text.title}
-            description={fillMessage(text.where, {
-              season: career.season,
-              round: career.round,
-              club: club?.name ?? career.clubId,
-            })}
-          />
-          <Button
-            variant="outline"
-            aria-expanded={gallery}
-            aria-controls="coach-scenes"
-            disabled={locked}
-            onClick={() => setGallery((open) => !open)}
-          >
-            <Clapperboard aria-hidden="true" /> {text.scenes}
-          </Button>
-        </header>
-        <nav className="coach-office-nav" aria-label={text.areas}>
-          <a href="#coach-decisions">{text.decisions}</a>
-          <a href="#coach-week">{text.week}</a>
-          <a href="#coach-club">{text.club}</a>
-          <a href="#coach-table">{text.table}</a>
-          <a href="#coach-story">{text.story}</a>
-          <a href="#coach-results">{text.results}</a>
-        </nav>
-        {trouble ? <div className="my-4">{trouble}</div> : null}
-        {refused === "desk" ? notKept : null}
-        {/* Two neighbours with one key would leave last week's desk on the page. */}
-        <CoachDecisionDesk
-          key={`desk-${weekKey}`}
-          career={career}
-          busy={locked}
-          onCommit={(next) => {
-            if (keep(next, "desk")) track("decisao_bastidor_confirmada");
-          }}
-        />
-        <CoachWeekPlanner
-          key={`week-${weekKey}`}
-          career={career}
-          busy={locked}
-          error={weekFailed ? text.weekFailed : ""}
-          onRun={run}
-        />
-        <CoachClubOverview career={career} squad={squad} />
-        <CoachLeagueTable career={career} />
-        <section
-          id="coach-story"
-          className="coach-office-band"
-          aria-label={text.story}
-          inert={locked || undefined}
-        >
-          {refused === "story" ? notKept : null}
-          <CareerWorldPanel career={career} update={(next) => keep(next, "story")} />
-        </section>
-        <CoachResults career={career} />
-        {gallery ? (
-          <SectionCard id="coach-scenes" className="mt-4 p-4">
-            <h2 className="font-display text-xl">{text.gallery}</h2>
-            <p className="mt-1 text-sm text-muted-foreground">
-              {fillMessage(text.galleryHint, { seen: seen.size, total: SCENE_LIST.length })}
+        <header className="file-head coach-office-header">
+          {club ? <Crest club={club} size={48} detail="simple" /> : null}
+          <div className="min-w-0">
+            <h1>{text.title}</h1>
+            <p>
+              {fillMessage(text.where, {
+                season: career.season,
+                round: career.round,
+                club: club?.name ?? career.clubId,
+              })}
             </p>
+            <button
+              type="button"
+              className="file-card-link"
+              aria-expanded={gallery}
+              aria-controls="coach-scenes"
+              disabled={locked}
+              onClick={() => setGallery((open) => !open)}
+            >
+              {fillMessage(text.scenesSeen, { seen: seen.size, total: SCENE_LIST.length })}
+              <ChevronDown
+                size={16}
+                aria-hidden="true"
+                className={gallery ? "rotate-180" : undefined}
+              />
+            </button>
+          </div>
+        </header>
+        {gallery ? (
+          <SectionCard id="coach-scenes" className="mb-6 p-4">
+            <h2 className="font-display text-xl">{text.gallery}</h2>
+            <p className="mt-1 text-sm text-muted-foreground">{text.galleryHint}</p>
             <div className="mt-3 grid gap-2 sm:grid-cols-3">
               {SCENE_LIST.map((s) => (
                 <Button
@@ -311,6 +277,30 @@ export function CoachCareerPage() {
             </div>
           </SectionCard>
         ) : null}
+        {trouble ? <div className="my-4">{trouble}</div> : null}
+        {refused === "desk" ? notKept : null}
+        {/* Two neighbours with one key would leave last week's desk on the page. */}
+        <CoachDecisionDesk
+          key={`desk-${weekKey}`}
+          career={career}
+          busy={locked}
+          onCommit={(next) => {
+            if (keep(next, "desk")) track("decisao_bastidor_confirmada");
+          }}
+        />
+        <CoachWeekPlanner
+          key={`week-${weekKey}`}
+          career={career}
+          busy={locked}
+          error={weekFailed ? text.weekFailed : ""}
+          onRun={run}
+        />
+        <CoachNumbers career={career} squad={squad} />
+        <section aria-labelledby="coach-story" inert={locked || undefined}>
+          <h2 id="coach-story">{text.story}</h2>
+          {refused === "story" ? notKept : null}
+          <CareerWorldPanel career={career} update={(next) => keep(next, "story")} />
+        </section>
       </div>
     </GameShell>
   );

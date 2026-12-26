@@ -11,6 +11,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { toneClass } from "@/components/ui/hud-tone";
 import { agentConversation, agentOpener, agentReact } from "@/game/agent";
 import { formatMoney, formatWage } from "@/game/economy";
 import { safeMoney } from "@/game/financial-inputs";
@@ -26,9 +27,11 @@ import {
 } from "@/game/realMarket";
 import type { CareerState } from "@/game/types";
 import { featureMessageLanguage, fillMessage } from "@/i18n/feature-messages";
+import { marketCompareMessages } from "@/i18n/market-compare-messages";
 import { agentOpening, negotiationMessages } from "@/i18n/negotiation-messages";
 import { useT } from "@/i18n/provider";
 import { endTalk, keepTalk, keptTalk } from "./agent-talks";
+import { shortMoney } from "./money-week";
 
 /** Long enough for a double tap to end, too short to be noticed by who reads the answer. */
 const SIGN_AFTER_MS = 600;
@@ -48,6 +51,7 @@ export function NegotiationDialog({
   const { lang } = useT();
   const life = useDialogLife(onClose);
   const words = negotiationMessages(lang);
+  const compare = marketCompareMessages(lang);
   const locale = featureMessageLanguage(lang);
   const money = (value: number) => formatMoney(value, 1, locale);
   const club = clubName(target.clubId);
@@ -75,10 +79,12 @@ export function NegotiationDialog({
   const agentFee = safeMoney(fee * (conv.agent.feePct / 100));
   const quote = quoteRealSigning(career, target, { fee, wage, loan, agentFee });
   const cash = career.finances.budget;
+  /** What the cash lacks once four weeks of bills are kept. */
+  const short = safeMoney(quote.upfrontCost + quote.reserveRequired - cash);
   const obstacle = !windowOpen(career)
     ? words.closed
     : !quote.affordable
-      ? cash < quote.upfrontCost + quote.reserveRequired
+      ? short > 0
         ? words.noCash
         : words.invalid
       : wage < wanted
@@ -160,6 +166,27 @@ export function NegotiationDialog({
           </DialogDescription>
         </DialogHeader>
 
+        {conv.walkedAway ? null : (
+          <dl className="grid grid-cols-[1fr_auto] items-baseline gap-x-4 gap-y-1 border-y border-border py-3 text-sm">
+            <dt className="font-semibold">{compare.after}</dt>
+            <dd
+              className={`${toneClass[short > 0 ? "bad" : "good"]} text-tone text-end font-mono text-xl font-bold`}
+            >
+              {money(quote.cashAfterSigning)}
+            </dd>
+            {short > 0 ? (
+              <>
+                <dt className="font-semibold">{compare.short}</dt>
+                <dd className="text-end font-mono font-bold">{shortMoney(short, locale)}</dd>
+              </>
+            ) : null}
+            <dt className="text-muted-foreground">{words.cost}</dt>
+            <dd className="text-end font-mono">{formatMoney(quote.upfrontCost, 2, locale)}</dd>
+            <dt className="text-muted-foreground">{words.reserve}</dt>
+            <dd className="text-end font-mono">{formatMoney(quote.reserveRequired, 2, locale)}</dd>
+          </dl>
+        )}
+
         <div className="text-sm">
           <p className="font-semibold">{fillMessage(words.agent, { name: conv.agent.name })}</p>
           <p className="text-muted-foreground">
@@ -222,12 +249,6 @@ export function NegotiationDialog({
               />
               {words.loan}
             </label>
-            <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 border-t border-border pt-3 text-sm">
-              <dt className="text-muted-foreground">{words.cost}</dt>
-              <dd className="font-mono font-bold">{formatMoney(quote.upfrontCost, 2, locale)}</dd>
-              <dt className="text-muted-foreground">{words.reserve}</dt>
-              <dd className="font-mono">{formatMoney(quote.reserveRequired, 2, locale)}</dd>
-            </dl>
             {obstacle ? (
               <p role="status" className="text-sm text-warning">
                 {obstacle}

@@ -69,6 +69,7 @@ import { useT } from "@/i18n/provider";
 import { useDrag } from "@use-gesture/react";
 import { CommandPalette } from "./CommandPalette";
 import { Crest } from "./Crest";
+import { revealInList } from "./reveal-in-list";
 import { ShortcutsDialog } from "./ShortcutsDialog";
 import "./career-interface.css";
 import { CareerMasthead } from "./CareerCover";
@@ -143,6 +144,7 @@ export function GameShell({
   const shell = useRef<HTMLDivElement>(null);
   const header = useRef<HTMLElement>(null);
   const bottomNav = useRef<HTMLElement>(null);
+  const sideNav = useRef<HTMLElement>(null);
   const menuTrigger = useRef<HTMLButtonElement | null>(null);
   const navigatingFromMenu = useRef(false);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -161,6 +163,11 @@ export function GameShell({
   useEffect(() => {
     setMenuOpen(false);
     setMenuQuery("");
+  }, [pathname]);
+  // The list is taller than most screens; the page it is on is never left out of it.
+  useEffect(() => {
+    if (sideNav.current)
+      revealInList(sideNav.current, sideNav.current.querySelector('[aria-current="page"]'));
   }, [pathname]);
   useEffect(() => {
     const measure = () => {
@@ -441,7 +448,7 @@ export function GameShell({
 
       <div className="career-workspace">
         <aside className="career-sidebar" aria-label={t("nav.menu")}>
-          <nav aria-label={t("nav.menu")}>
+          <nav ref={sideNav} aria-label={t("nav.menu")}>
             {overview()}
             {NAV_GROUPS.filter((group) => group !== "Extras").map((group) => (
               <div key={group} className="career-nav-group">
@@ -480,7 +487,6 @@ export function GameShell({
               <CareerMasthead
                 key={pathname + club.id}
                 path={pathname}
-                title={t(current.key)}
                 club={club}
                 career={career}
               />

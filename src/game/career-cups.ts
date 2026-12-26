@@ -72,7 +72,7 @@ export function processCups(state: CareerState, round: number, finish = false): 
     const res = playCupStage(cup, state);
     if (res.userPlayed) {
       const opp = res.opponentId ? CLUBS[res.opponentId]?.name : "adversário";
-      const newsId = `cup-${cup.id}-${state.season}-${wasGroupStage ? `g${cup.groupRound ?? 0}` : cup.stage}`;
+      const newsId = `cup-${cup.id}-${state.clubId}-${state.season}-r${round}-${wasGroupStage ? `g${cup.groupRound ?? 0}` : cup.stage}`;
       if (wasGroupStage) {
         // Na fase de grupos um tropeço não elimina: só a classificação final decide.
         pushNews({
@@ -145,7 +145,7 @@ export function processCups(state: CareerState, round: number, finish = false): 
         `cup-champion-prize-${competitionId}-${state.season}`,
       );
       pushNews({
-        id: `cup-win-${cup.id}-${state.season}`,
+        id: `cup-win-${cup.id}-${state.clubId}-${state.season}`,
         season: state.season,
         round,
         kind: "premio",

@@ -1,33 +1,15 @@
-import { useQuery } from "@tanstack/react-query";
-
+import { useClubDatabase } from "@/components/game/record/club-real-world";
 import { SectionCard } from "@/components/game/screen-parts";
-import { StatePanel } from "@/components/ui/content-state";
 import { clubMessages } from "@/i18n/club-messages";
 import { featureMessageLanguage } from "@/i18n/feature-messages";
 import { useT } from "@/i18n/provider";
-import { getClubDatabaseProfile } from "@/lib/club-database.functions";
 
-/** Today's players and results of the real club. Nothing to show, no card. */
+/** Today's players and results of the real club. Nothing to show, no card: the page says why. */
 export function DatabaseClubInfo({ clubId }: { clubId: string }) {
   const { lang } = useT();
   const words = clubMessages(lang);
   const locale = featureMessageLanguage(lang);
-  const { data, isError, refetch } = useQuery({
-    queryKey: ["club-database", clubId],
-    queryFn: () => getClubDatabaseProfile({ data: { clubId } }),
-    staleTime: 5 * 60_000,
-  });
-  if (isError)
-    return (
-      <StatePanel
-        state={{
-          kind: "error",
-          title: words.realFailed,
-          onRetry: () => void refetch(),
-          retryLabel: words.retry,
-        }}
-      />
-    );
+  const { data } = useClubDatabase(clubId);
   if (!data) return null;
   return (
     <>

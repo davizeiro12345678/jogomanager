@@ -1,6 +1,7 @@
 import { PUBLIC_SEARCH_PAGES, responseIndexingPolicy } from "./public-indexing";
 import { isPublicContentPath } from "./public-content-routes";
 import { hasSensitiveCookie } from "./anonymous-cookie";
+import { internalPath } from "./localized-pages";
 
 /** Supplied only by the outer server entry, never copied from an incoming header. */
 export const CSP_NONCE_HEADER = "x-manager-csp-nonce";
@@ -218,6 +219,8 @@ export function secureResponse(
     // Preserve errors, private pages and intentionally restrictive directives.
     headers.delete("x-robots-tag");
   }
+  // A translated address shares the cache rule of the Portuguese page it shows.
+  const publicContent = isPublicContentPath(internalPath(url.pathname));
   if (
     response.status >= 400 ||
     PRIVATE_PATH.test(url.pathname) ||
@@ -226,7 +229,7 @@ export function secureResponse(
     request.headers.has("authorization") ||
     (isHtml &&
       request.headers.has("cookie") &&
-      (!isPublicContentPath(url.pathname) || hasSensitiveCookie(request.headers))) ||
+      (!publicContent || hasSensitiveCookie(request.headers))) ||
     !["GET", "HEAD"].includes(request.method)
   ) {
     headers.set("cache-control", "no-store");
@@ -237,7 +240,7 @@ export function secureResponse(
   } else if (
     response.status === 200 &&
     isHtml &&
-    isPublicContentPath(url.pathname) &&
+    publicContent &&
     !/\b(?:private|no-store)\b/i.test(headers.get("cache-control") ?? "")
   ) {
     // Override the framework's default no-cache, not an explicit private policy.

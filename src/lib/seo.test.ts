@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
+  alternateLinks,
   articleLd,
   breadcrumbLd,
   canonical,
   gameLd,
+  HOME_KEYWORDS,
   OG_IMAGE,
   seoMeta,
   SITE_URL,
@@ -65,5 +67,55 @@ describe("page metadata", () => {
     expect(article.children).not.toContain("</script>");
     expect(JSON.parse(article.children).headline).toBe(name);
     expect(JSON.parse(breadcrumbs.children).itemListElement[0].name).toBe(name);
+  });
+});
+
+describe("language of a page", () => {
+  const input = { title: "Title", description: "Description", path: "/en/guides" };
+  const locales = (meta: ReturnType<typeof seoMeta>) =>
+    meta
+      .filter((tag) => tag["property"]?.startsWith("og:locale"))
+      .map((tag) => `${tag["property"]} ${tag["content"]}`);
+
+  it("is Portuguese, with no other version, unless the page says otherwise", () => {
+    expect(locales(seoMeta(input))).toEqual(["og:locale pt_BR"]);
+    const article = articleLd({ headline: "Guia", description: "Guia", path: "/guias" });
+    expect(JSON.parse(article.children).inLanguage).toBe("pt-BR");
+    expect(JSON.parse(websiteLd().children)["@graph"][0].inLanguage).toBe("pt-BR");
+    expect(JSON.parse(gameLd().children)).toMatchObject({ inLanguage: "pt-BR", url: SITE_URL });
+  });
+
+  it("names its own social locale and the ones of the other versions", () => {
+    const versions = ["pt-BR", "en", "es"] as const;
+    expect(locales(seoMeta({ ...input, language: "es", versions }))).toEqual([
+      "og:locale es_ES",
+      "og:locale:alternate pt_BR",
+      "og:locale:alternate en_GB",
+    ]);
+    expect(locales(seoMeta({ ...input, language: "en", versions: ["pt-BR", "en"] }))).toEqual([
+      "og:locale en_GB",
+      "og:locale:alternate pt_BR",
+    ]);
+  });
+
+  it("sends every other language to the Portuguese address", () => {
+    const updated = "2026-12-20";
+    const links = alternateLinks("/", [{ path: "/", language: "en", address: "/en", updated }]);
+    expect(links).toEqual([
+      { rel: "alternate", hrefLang: "pt-BR", href: `${SITE_URL}/` },
+      { rel: "alternate", hrefLang: "en", href: `${SITE_URL}/en` },
+      { rel: "alternate", hrefLang: "x-default", href: `${SITE_URL}/` },
+    ]);
+  });
+
+  it("keeps the terms of other countries out of the Portuguese home page", () => {
+    const published = [...HOME_KEYWORDS, JSON.parse(gameLd().children).keywords].join(", ");
+    // Only these two borrow an English name, and Brazilians do type them.
+    const own = published
+      .replaceAll("alternativa ao football manager", "")
+      .replaceAll("football manager grátis", "");
+    expect(own).not.toMatch(/football|soccer|\bfree\b|juego|fútbol|jeu|fußball/i);
+    expect(HOME_KEYWORDS).toContain("alternativa ao football manager");
+    expect(HOME_KEYWORDS).toContain("football manager grátis");
   });
 });

@@ -275,6 +275,7 @@ html[data-motion="reduced"] *::after {
 }
 .narration-fields input[type="range"] {
   width: 100%;
+  min-height: 44px;
   accent-color: var(--primary);
 }
 .match-caption {

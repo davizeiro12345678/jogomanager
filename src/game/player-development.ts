@@ -1,8 +1,11 @@
+import { growthCeiling } from "./growth-ceiling";
 import type { AttrDelta, DetailedAttributes, PlayerProfile } from "./attributes";
 import type { CareerState, Player, TrainingFocus } from "./types";
 import { interpolateAnchors } from "./economy";
 import { normalizedPlayerRatings } from "./player-rating-inputs";
 import { effectivePlayer } from "./player-effective";
+
+export { growthCeiling };
 export { DEVELOPMENT_OVR_WEIGHTS, deltaFor, effectivePlayer } from "./player-effective";
 
 export type CoreSkill = "pace" | "shooting" | "passing" | "defending" | "physical";
@@ -50,9 +53,7 @@ export function developmentResponse(
   const savedPotential = p.potential;
   p = normalizedPlayerRatings(p);
   const condition = Math.max(0.45, Math.min(1.1, p.condition / 82));
-  const cap = Number.isFinite(savedPotential)
-    ? savedPotential!
-    : Math.min(99, (p.developmentBase?.ovr ?? p.ovr) + 6);
+  const cap = growthCeiling({ ...p, potential: savedPotential });
   const headroom = Math.max(0.25, Math.min(1.12, (cap - p.ovr + 8) / 12));
   const personality =
     profile.personality === "profissional"
@@ -98,7 +99,7 @@ export function limitedDevelopmentDelta(
       : undefined;
   const start = Number.isFinite(savedStart) ? savedStart! : before;
   const annual = p.age <= 23 ? 3 : p.age <= 28 ? 1.5 : 0.5;
-  const cap = Number.isFinite(p.potential) ? p.potential! : Math.min(99, p.developmentBase.ovr + 6);
+  const cap = growthCeiling(p);
   const upper = Math.max(before, Math.min(cap, start + annual));
   const lower = Math.min(before, start - 2);
   const candidate = (scale: number): AttrDelta => {

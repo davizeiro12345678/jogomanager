@@ -26,4 +26,22 @@ describe("canonical public page inventory", () => {
     for (const alias of Object.keys(PUBLIC_PAGE_REDIRECTS)) expect(paths.has(alias)).toBe(false);
     for (const path of PRIVATE_OR_TRANSACTIONAL_PATHS) expect(paths.has(path)).toBe(false);
   });
+
+  it("dates every authored page with a real day, and leaves the live tables undated", () => {
+    const today = new Date().toISOString().slice(0, 10);
+    for (const page of PUBLIC_PAGE_INVENTORY) {
+      const updated = "updated" in page ? page.updated : undefined;
+      if (/^\/tabelas(?:\/|$)/.test(page.path)) {
+        expect(updated, page.path).toBeUndefined();
+        continue;
+      }
+      expect(updated, page.path).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      expect(new Date(`${updated}T00:00:00Z`).toISOString().slice(0, 10)).toBe(updated);
+      expect(updated! <= today, `${page.path} is dated in the future`).toBe(true);
+    }
+  });
+
+  it("keeps the Portuguese inventory free of prefixed addresses", () => {
+    for (const { path } of PUBLIC_PAGE_INVENTORY) expect(path).not.toMatch(/^\/(?:en|es)(?:\/|$)/);
+  });
 });

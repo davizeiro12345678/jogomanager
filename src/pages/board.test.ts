@@ -76,4 +76,12 @@ describe("board room", () => {
     expect(page).not.toContain("Pedir demissão");
     expect(page).not.toContain("Comissão técnica");
   });
+
+  it("says what each improvement adds to the bill before it is pressed", () => {
+    const page = render();
+    expect(page).toMatch(/O próximo soma €\d+k por semana\./);
+    // No box inside the box: the lack of offers is one line.
+    expect(page).toContain("Nenhum convite no momento.");
+    expect(page).not.toContain("content-state");
+  });
 });

@@ -24,6 +24,7 @@ import type { CareerResetOutcome } from "@/lib/career-reset";
 import {
   canMutateCareer,
   canResetCareer,
+  isPlayableCareer,
   resolveCareerHydrationBarrier,
   resolveCareerHydrationStatus,
   type CareerHydrationStatus,
@@ -52,6 +53,7 @@ import {
   type LocalOwnerId,
   type OutboxEntry,
 } from "@/lib/offline/store";
+import { copyStampKey, readCopyStamp } from "@/lib/career-copy-stamp";
 import type { CareerState } from "@/game/types";
 import type { CareerTombstone } from "@/lib/career-lifecycle.server";
 
@@ -71,7 +73,22 @@ type CareerQueryData = {
   epoch: number | null;
   /** Missing on an old cached snapshot, whose initial revision is zero. */
   localWriteRevision?: number;
+  /** Mark of the stored copy this snapshot was read from or left behind. */
+  stamp?: string | null | undefined;
+  recovered?: boolean;
 };
+
+/** Another tab saved after this snapshot was taken. Unknown marks never block. */
+function isStaleCopy(data: Pick<CareerQueryData, "stamp"> | undefined, owner: LocalOwnerId) {
+  if (data?.stamp === undefined) return false;
+  const current = readCopyStamp(owner)?.id;
+  return current !== undefined && current !== data.stamp;
+}
+
+const warnCopy = (notice: "otherTab" | "recovered") =>
+  void loadCareerRecovery()
+    .then(({ warnCareerCopy }) => warnCareerCopy(notice))
+    .catch(() => undefined);
 
 export function captureCareerMutationEpoch(
   previous: Pick<CareerQueryData, "epoch"> | undefined,
@@ -322,6 +339,12 @@ export function useCareer() {
       const ensureActive = () => {
         if (!isActive()) throw new Error("stale career hydration operation");
       };
+      // Read before the copy: a save by another tab in between must look newer.
+      let stamp: string | null = null;
+      const onStamp = (next: string | null) => {
+        stamp = next;
+      };
+      let restored = false;
       const result = (
         career: CareerState | null,
         nextSync: SyncState,
@@ -340,6 +363,8 @@ export function useCareer() {
           tombstone: options.tombstone ?? null,
           epoch: queryEpoch,
           localWriteRevision: queryWriteRevision,
+          stamp,
+          recovered: restored,
           status: resolveCareerHydrationStatus({
             phase: "loaded",
             hasCareer: career !== null,
@@ -354,7 +379,8 @@ export function useCareer() {
       await waitForCareerLocalWrites(owner, queryEpoch);
       queryWriteRevision = careerLocalWriteRevision(owner, queryEpoch);
       ensureActive();
-      let local = await loadLocalCareer(owner);
+      stamp = readCopyStamp(owner)?.id ?? null;
+      let local = await loadLocalCareer(owner, onStamp);
       ensureActive();
       let localGeneration = await readLocalCareerGeneration(owner);
       ensureActive();
@@ -379,7 +405,8 @@ export function useCareer() {
         }
         if (recovered) {
           ensureActive();
-          local = await loadLocalCareer(owner);
+          stamp = readCopyStamp(owner)?.id ?? null;
+          local = await loadLocalCareer(owner, onStamp);
           ensureActive();
           localGeneration = await readLocalCareerGeneration(owner);
           ensureActive();
@@ -396,8 +423,19 @@ export function useCareer() {
         ]);
         ensureActive();
         // The pages read the club's name and colours as soon as they have a career.
-        const career = await openCreatedClub(migrateCareer(raw));
+        const open = async (copy: CareerState) => {
+          const career = await openCreatedClub(migrateCareer(copy));
+          return isPlayableCareer(career) ? career : null;
+        };
+        let career = await open(raw).catch(() => null);
         ensureActive();
+        if (!career) {
+          const { openOlderCareerCopy } = await loadCareerRecovery();
+          career = await openOlderCareerCopy(owner, raw, open);
+          ensureActive();
+          if (career && !restored) warnCopy("recovered");
+          restored ||= career !== null;
+        }
         return career;
       };
       if (!userId)
@@ -633,12 +671,16 @@ export function useCareer() {
         // A queued same-generation save is the accepted local continuation,
         // including same-round edits that a progress score cannot order.
         const migrated = await repairLocal(pending?.state ?? cloud);
+        // An unreadable cloud save with no good copy must not look like "no career".
+        if (!migrated)
+          return result(null, "local", { requestError: true, generation: cloudGeneration });
         if (isActive() && cloudGeneration !== null) {
           const locallySaved =
             queryEpoch !== null &&
             (await saveLocalCareer(migrated, pending ? "recuperação" : "nuvem", owner, {
               generation: cloudGeneration,
               expectedEpoch: queryEpoch,
+              onStamp,
             }));
           if (!locallySaved)
             return result(migrated, "pending", {
@@ -649,15 +691,18 @@ export function useCareer() {
         }
         return result(migrated, pending ? "pending" : "synced", { generation: cloudGeneration });
       }
-      if (localBlock || local || pending)
-        return result(
-          pending ? await repairLocal(pending.state) : local ? await repairLocal(local) : null,
-          "local",
-          {
-            requestError: Boolean(local || pending),
-            generation: localGeneration,
-          },
-        );
+      if (localBlock || local || pending) {
+        const kept = pending
+          ? await repairLocal(pending.state)
+          : local
+            ? await repairLocal(local)
+            : null;
+        // A damaged copy with nothing to recover leaves room for a new career.
+        return result(kept, "local", {
+          requestError: Boolean(kept),
+          generation: localGeneration,
+        });
+      }
       return result(null, "local", { generation: localGeneration });
     },
     staleTime: 30_000,
@@ -845,6 +890,7 @@ export function useCareer() {
           sync: latest?.sync ?? "pending",
           status: "ready",
           generation: latest?.generation ?? observedGeneration,
+          stamp: latest?.stamp,
           tombstone: null,
           epoch: mutationEpoch,
           localWriteRevision: careerLocalWriteRevision(mutationOwner, mutationEpoch),
@@ -855,6 +901,13 @@ export function useCareer() {
         if (mutationUser === undefined) return { ok: false, blocked: true };
         if (mutationEpoch === null || readCareerEpoch(mutationOwner) !== mutationEpoch)
           return { ok: false, blocked: true };
+        const behind = () => {
+          if (!isStaleCopy(current, mutationOwner)) return false;
+          warnCopy("otherTab");
+          return true;
+        };
+        // Nothing is written over another tab's save, not even a sync block.
+        if (behind()) return { ok: true, stale: true };
         if (mutationUser && observedGeneration === null) {
           if (!ensureActive()) return { ok: true, stale: true };
           const marked = await markLocalCareerSyncBlock(
@@ -901,9 +954,16 @@ export function useCareer() {
           ...(lockHeld ? { lockHeld: true } : {}),
           allowPendingBarrier: Boolean(mutationUser),
           ...(mutationEpoch !== null ? { expectedEpoch: mutationEpoch } : {}),
+          ...(current?.stamp !== undefined ? { expectedStamp: current.stamp } : {}),
+          onStamp: (stamp: string | null) => {
+            qc.setQueryData<CareerQueryData>(mutationKey, (latest) =>
+              latest ? { ...latest, stamp } : latest,
+            );
+          },
         };
         const locallySaved = await saveLocalCareer(state, "auto", mutationOwner, localOptions);
         if (!ensureActive()) return { ok: true, stale: true };
+        if (!locallySaved && behind()) return { ok: true, stale: true };
         if (!mutationUser) {
           if (!locallySaved) {
             setPending();
@@ -1036,6 +1096,20 @@ export function useCareer() {
       return upload(false);
     },
   });
+
+  // Another tab saved this compartment: read it again instead of going on behind.
+  useEffect(() => {
+    if (typeof window === "undefined" || userId === undefined) return;
+    const key = copyStampKey(owner);
+    const onStorage = (event: StorageEvent) => {
+      if (event.key !== key || event.newValue === null) return;
+      if (hasCareerLocalWrites(owner, readCareerEpoch(owner))) return;
+      if (isStaleCopy(qc.getQueryData<CareerQueryData>(queryKey), owner))
+        void qc.invalidateQueries({ queryKey, exact: true });
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, [owner, qc, queryKey, userId]);
 
   // Envia a fila assim que a conexão volta, sem deixar uma conta drenar a fila
   // persistida de outra durante uma troca de sessão.
@@ -1213,6 +1287,11 @@ export function useCareer() {
         !isCurrentOwner(operationOwner, operationGeneration)
       )
         return false;
+      if (isStaleCopy(old, operationOwner)) {
+        warnCopy("otherTab");
+        void qc.invalidateQueries({ queryKey, exact: true });
+        return false;
+      }
       if (!operationGate.tryAcquire(operationGeneration)) return false;
       let retainedSave: RetainedCareerSave;
       try {
@@ -1249,6 +1328,7 @@ export function useCareer() {
           sync: old?.sync ?? "local",
           status: "ready",
           generation: old?.generation ?? null,
+          stamp: old?.stamp,
           tombstone: null,
           epoch: operationEpoch,
           localWriteRevision: careerLocalWriteRevision(operationOwner, operationEpoch),
@@ -1341,13 +1421,22 @@ export function useCareer() {
         awaitingLocalWrite
       )
         return false;
+      if (isStaleCopy(qc.getQueryData<CareerQueryData>(createKey), createOwner)) {
+        warnCopy("otherTab");
+        void qc.invalidateQueries({ queryKey: createKey });
+        return false;
+      }
       if (!createGate.tryAcquire(createGeneration)) return false;
       activeSaveCount.current += 1;
       try {
         const prepared = withCareerWorld(next);
         if (createUser === null) {
+          let stamp: string | null | undefined;
           const saved = await saveLocalCareer(prepared, "create", createOwner, {
             expectedEpoch: createEpoch,
+            onStamp: (next) => {
+              stamp = next;
+            },
           });
           if (!saved || !isActive() || readCareerEpoch(createOwner) !== createEpoch) return false;
           qc.setQueryData(createKey, {
@@ -1357,6 +1446,7 @@ export function useCareer() {
             generation: null,
             tombstone: null,
             epoch: createEpoch,
+            stamp,
             localWriteRevision: careerLocalWriteRevision(createOwner, createEpoch),
           });
           setSyncForOwner(createOwner, "local", createGeneration);
@@ -1421,8 +1511,12 @@ export function useCareer() {
               return false;
             }
             if (!isActive()) return false;
+            let stamp: string | null | undefined;
             if (
               !(await saveLocalCareer(prepared, "create", createOwner, {
+                onStamp: (next) => {
+                  stamp = next;
+                },
                 lockHeld: true,
                 generation: result.generation,
                 allowPendingBarrier: Boolean(previousTombstone),
@@ -1464,6 +1558,7 @@ export function useCareer() {
               generation: result.generation,
               tombstone: null,
               epoch: createEpoch,
+              stamp,
               localWriteRevision: careerLocalWriteRevision(createOwner, createEpoch),
             });
             setSyncForOwner(createOwner, "synced", createGeneration);
@@ -1633,6 +1728,8 @@ export function useCareer() {
     signedIn,
     sync,
     status: careerStatus,
+    /** The saved copy was damaged and an older good one was opened instead. */
+    recovered: query.data?.recovered ?? false,
     retry,
     create,
     update,

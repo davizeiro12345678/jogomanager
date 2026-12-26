@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createCups, playCupStage } from "./cup";
+import { processCups } from "./career-cups";
+import { takeJob } from "./career-jobs";
 import { initCareer } from "./career";
 import { getLeague } from "./data/leagues";
 import { CONTINENTAL_NAMES, type Confederation } from "./competition-regulations";
@@ -78,5 +80,27 @@ describe("copas mundiais por classificação", () => {
     expect(
       current.ties.filter((t) => t.home === european || t.away === european).map((t) => t.round),
     ).toEqual([3]);
+  });
+});
+
+describe("cup news after a change of club", () => {
+  it("still tells the new club's matches of the same season", () => {
+    const before = processCups(initCareer("bra", "fla", "Teste"), 5);
+    const job = {
+      id: "job-pal",
+      clubId: "pal",
+      leagueId: "bra",
+      season: before.season,
+      round: before.round,
+      expiresRound: before.round + 4,
+      budget: 20,
+      objective: 4,
+    };
+    const moved = takeJob({ ...before, jobOffers: [job] }, job.id);
+    const after = processCups(moved, 5);
+    const added = after.news.length - moved.news.length;
+    const alone = processCups({ ...moved, news: [] }, 5).news.length;
+    expect(alone).toBeGreaterThan(0);
+    expect(added).toBe(alone);
   });
 });

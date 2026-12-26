@@ -1,6 +1,6 @@
 import { LEAGUES } from "./data/leagues";
 import { poolForLeague } from "./data/names";
-import { squadWithout } from "./career-departure";
+import { keepsGoalkeeper, squadWithout } from "./career-departure";
 import { newsMoney, valueFor, wageFor } from "./economy";
 import { makeRng } from "./rng";
 import type { CareerState, Player, Position } from "./types";
@@ -19,6 +19,7 @@ import {
   financialChange,
   validFinancialState,
 } from "./financial-inputs";
+import { freshNews } from "./club-league";
 
 export interface MarketEntry {
   key: string;
@@ -193,6 +194,7 @@ export function releasePlayer(state: CareerState, playerId: string): CareerState
   if (!validFinancialState(state)) return state;
   const player = state.players[playerId];
   if (!player || player.clubId !== state.clubId || player.loan) return state;
+  if (!keepsGoalkeeper(state, playerId)) return state;
   if (Object.values(state.players).filter((p) => p.clubId === state.clubId).length <= 16)
     return state;
 
@@ -219,14 +221,16 @@ export function releasePlayer(state: CareerState, playerId: string): CareerState
       ...financeLedgerFor(state),
     ].slice(0, 96),
     news: [
-      {
-        id: `release-${playerId}-${state.round}`,
-        season: state.season,
-        round: state.round,
-        kind: "mercado" as const,
-        title: `${player.name} deixa o clube`,
-        body: `Rescisão amigável com compensação de ${newsMoney(fee)}. O elenco agradece os serviços prestados.`,
-      },
+      ...freshNews(state, [
+        {
+          id: `release-${playerId}-${state.round}`,
+          season: state.season,
+          round: state.round,
+          kind: "mercado" as const,
+          title: `${player.name} deixa o clube`,
+          body: `Rescisão amigável com compensação de ${newsMoney(fee)}. O elenco agradece os serviços prestados.`,
+        },
+      ]),
       ...state.news,
     ].slice(0, 60),
   };

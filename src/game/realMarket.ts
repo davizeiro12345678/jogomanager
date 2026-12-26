@@ -4,7 +4,7 @@
  * e o resultado é gravado direto no estado da carreira.
  */
 import { CLUBS } from "./data/leagues";
-import { squadWithout } from "./career-departure";
+import { keepsGoalkeeper, squadWithout } from "./career-departure";
 import { newsMoney, valueFor, wageFor } from "./economy";
 import { makeRng } from "./rng";
 import type { CareerState, Player, Position } from "./types";
@@ -20,6 +20,7 @@ import {
   validFinancialState,
   wageToEuros,
 } from "./financial-inputs";
+import { freshNews } from "./club-league";
 
 export interface RealTarget {
   id: string;
@@ -337,14 +338,16 @@ export function signRealPlayer(state: CareerState, t: RealTarget, opts: SignOpti
       ...(state.financeLedger ?? []),
     ].slice(0, 96),
     news: [
-      {
-        id: `real-sign-${t.id}-${state.round}`,
-        season: state.season,
-        round: state.round,
-        kind: "mercado" as const,
-        title: opts.loan ? `${t.name} chega por empréstimo` : `${t.name} é o novo reforço!`,
-        body: `${t.pos} de ${t.age} anos (OVR ${t.ovr}) vem do ${clubName(t.clubId)} por ${newsMoney(quote.fee)}, comissão de ${newsMoney(quote.agentFee)} e luvas de ${newsMoney(quote.signingBonus)}. Salário de €${player.wage}k/semana.`,
-      },
+      ...freshNews(state, [
+        {
+          id: `real-sign-${t.id}-${state.round}`,
+          season: state.season,
+          round: state.round,
+          kind: "mercado" as const,
+          title: opts.loan ? `${t.name} chega por empréstimo` : `${t.name} é o novo reforço!`,
+          body: `${t.pos} de ${t.age} anos (OVR ${t.ovr}) vem do ${clubName(t.clubId)} por ${newsMoney(quote.fee)}, comissão de ${newsMoney(quote.agentFee)} e luvas de ${newsMoney(quote.signingBonus)}. Salário de €${player.wage}k/semana.`,
+        },
+      ]),
       ...state.news,
     ].slice(0, 60),
   };
@@ -361,6 +364,7 @@ export function sellToClub(
   const player = state.players[playerId];
   // A loaned player belongs to another club.
   if (!player || player.clubId !== state.clubId || player.loan) return state;
+  if (!keepsGoalkeeper(state, playerId)) return state;
   if (!CLUBS[buyerId] || buyerId === state.clubId || !finiteAmount(fee)) return state;
   if (
     Object.values(state.players).filter((candidate) => candidate.clubId === state.clubId).length <=
@@ -388,14 +392,16 @@ export function sellToClub(
       ...financeLedgerFor(state),
     ].slice(0, 96),
     news: [
-      {
-        id: `sold-${playerId}-${state.round}`,
-        season: state.season,
-        round: state.round,
-        kind: "mercado" as const,
-        title: `${player.name} vendido ao ${clubName(buyerId)}`,
-        body: `Negócio fechado por ${newsMoney(fee)}. O valor entra no caixa do clube.`,
-      },
+      ...freshNews(state, [
+        {
+          id: `sold-${playerId}-${state.round}`,
+          season: state.season,
+          round: state.round,
+          kind: "mercado" as const,
+          title: `${player.name} vendido ao ${clubName(buyerId)}`,
+          body: `Negócio fechado por ${newsMoney(fee)}. O valor entra no caixa do clube.`,
+        },
+      ]),
       ...state.news,
     ].slice(0, 60),
   };

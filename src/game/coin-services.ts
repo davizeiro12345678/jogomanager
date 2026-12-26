@@ -14,6 +14,17 @@ import {
 
 const POTENTIAL_CAP = 99;
 
+/**
+ * On the old development rules a player without saved potential trains with no fixed
+ * ceiling, so writing one down could only hold him back: there is nothing to sell.
+ */
+function canRaiseCeiling(career: CareerState, player: Player): boolean {
+  return (
+    (career.developmentRulesVersion === 2 || player.potential !== undefined) &&
+    growthCeiling(player) < POTENTIAL_CAP
+  );
+}
+
 /** Youth players of the managed club who can still receive a potential boost. */
 export function youthBoostCandidates(career: CareerState) {
   return Object.values(career.players)
@@ -23,16 +34,16 @@ export function youthBoostCandidates(career: CareerState) {
         // A paid boost on a loaned player would leave with him.
         !p.loan &&
         p.age <= YOUTH_BOOST_MAX_AGE &&
-        (p.potential ?? p.ovr) < POTENTIAL_CAP,
+        canRaiseCeiling(career, p),
     )
-    .sort((a, b) => (b.potential ?? b.ovr) - (a.potential ?? a.ovr));
+    .sort((a, b) => growthCeiling(b) - growthCeiling(a));
 }
 
 export function applyYouthBoost(career: CareerState, playerId: string): CareerState {
   const player = career.players[playerId];
   if (!player || player.clubId !== career.clubId || player.age > YOUTH_BOOST_MAX_AGE) return career;
-  const base = player.potential ?? player.ovr;
-  if (base >= POTENTIAL_CAP) return career;
+  if (!canRaiseCeiling(career, player)) return career;
+  const base = growthCeiling(player);
   return {
     ...career,
     players: {
@@ -56,7 +67,8 @@ export function applyStadiumUpgrade(career: CareerState): CareerState {
 }
 import { CLUBS } from "./data/leagues";
 import { computeTable, nextFixture } from "./season";
-import type { CareerState } from "./types";
+import { growthCeiling } from "./player-development";
+import type { CareerState, Player } from "./types";
 
 export function applyInjuryRecovery(career: CareerState, playerId: string): CareerState {
   const player = career.players[playerId];

@@ -8,12 +8,19 @@ import { buttonVariants } from "@/components/ui/button-variants";
 import { featureMessageLanguage } from "@/i18n/feature-messages";
 import { useT } from "@/i18n/provider";
 import { shareMessages } from "@/i18n/share-messages";
-import { COPY_FIRST_DESTINATIONS, SHARE_URL, shareDestinations } from "@/lib/share";
+import {
+  COPY_FIRST_DESTINATIONS,
+  facebookDestination,
+  SHARE_URL,
+  shareDestinations,
+} from "@/lib/share";
 
 export function SharePage() {
   const { lang } = useT();
   const text = shareMessages(lang);
   const message = `${text.message}\n\n${SHARE_URL}`;
+  const [whatsapp, reddit, ...others] = shareDestinations(SHARE_URL, text.message);
+  const destinations = [whatsapp, reddit, facebookDestination(), ...others];
   const [copy, setCopy] = useState<"rest" | "done" | "failed">("rest");
   useEffect(() => {
     if (copy !== "done") return;
@@ -95,7 +102,7 @@ export function SharePage() {
           {text.direct}
         </h2>
         <ul className="mt-3 flex flex-wrap gap-2">
-          {shareDestinations(SHARE_URL, text.message).map(({ id, href, label }) => (
+          {destinations.map(({ id, href, label }) => (
             <li key={id}>
               <a
                 href={href}

@@ -587,3 +587,13 @@ describe("scouts, agents and prices", () => {
     ).toContain("campeao-copa");
   });
 });
+
+describe("an eleven that lost a place", () => {
+  it("is completed when the round closes and there are players to do it", () => {
+    const short = { ...base, lineup: base.lineup.slice(0, 10) };
+    const next = advanceRound(short, { hg: 1, ag: 0 }, [], "Liga", AT);
+    expect(next.lineup).toHaveLength(11);
+    expect(new Set(next.lineup).size).toBe(11);
+    expect(next.bench.filter((id) => next.lineup.includes(id))).toEqual([]);
+  });
+});

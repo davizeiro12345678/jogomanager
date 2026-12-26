@@ -3,6 +3,7 @@ import { expect, it } from "vitest";
 import { initCareer } from "./career";
 import { setAttrDeltas } from "./attributes";
 import { runDrill } from "./training-drills";
+import { takeJob } from "./career-jobs";
 
 it("gera um relatório de treino individual e deltas detalhados determinísticos", () => {
   const state = { ...initCareer("bra", "fla", "Treino"), trainingIntensity: 1 as const };
@@ -33,4 +34,21 @@ it("preserva atletas externos e registra evolução detalhada ao longo de sessõ
   expect(Object.keys(state.attrDeltas ?? {}).length).toBeGreaterThan(0);
   expect(state.trainingReports?.[0]?.recovery).toBeGreaterThanOrEqual(0);
   expect(state.trainingReports?.[0]?.recovery).toBeLessThanOrEqual(100);
+});
+
+it("keeps news ids unique when the new club trains in the same round number", () => {
+  const before = runDrill(initCareer("bra", "fla", "Teste"), "posse");
+  const job = {
+    id: "job-pal",
+    clubId: "pal",
+    leagueId: "bra",
+    season: before.season,
+    round: before.round,
+    expiresRound: before.round + 4,
+    budget: 20,
+    objective: 4,
+  };
+  const after = runDrill(takeJob({ ...before, jobOffers: [job] }, job.id), "posse");
+  const ids = after.news.map((item) => item.id);
+  expect(new Set(ids).size).toBe(ids.length);
 });

@@ -6,6 +6,9 @@
  *  - waiting is announced to screen readers and keeps the space;
  *  - empty says why, and what to do about it;
  *  - an error explains, offers another try and hides the technical detail.
+ *
+ * Alone on a page they are a panel. Inside a card (`screen-state` in
+ * career-screens.css) they are one line of it, with the way out at its end.
  */
 import { Inbox, TriangleAlert } from "lucide-react";
 import type { ReactNode } from "react";
@@ -57,7 +60,7 @@ export function EmptyState({
   return (
     <div
       className={cn(
-        "screen-empty flex flex-col items-center justify-center px-6 py-8 text-center",
+        "screen-state screen-empty flex flex-col items-center justify-center px-6 py-8 text-center",
         className,
       )}
       role="status"
@@ -72,33 +75,40 @@ export function EmptyState({
   );
 }
 
-/** Recoverable error: explains, retries, and tucks the technical detail away. */
-export function ErrorPanel({
-  title,
-  hint,
-  detail,
-  onRetry,
-  retryLabel,
-}: {
+interface ErrorPanelProps {
   title?: string;
   hint?: string;
   detail?: string;
   onRetry?: () => void;
   retryLabel?: string;
-}) {
+}
+
+/** `inside` a card the page keeps its own main button, so this one is quiet. */
+function Problem({
+  title,
+  hint,
+  detail,
+  onRetry,
+  retryLabel,
+  inside = false,
+}: ErrorPanelProps & { inside?: boolean }) {
   const { t } = useT();
   return (
     <div
       role="alert"
-      className="flex flex-col items-center rounded-xl border border-danger/40 bg-danger/5 px-6 py-8 text-center"
+      className="screen-state flex flex-col items-center rounded-xl border border-danger/40 bg-danger/5 px-6 py-8 text-center"
     >
-      <TriangleAlert aria-hidden="true" size={32} strokeWidth={1.5} className="text-danger" />
+      <span aria-hidden="true" className="text-danger">
+        <TriangleAlert size={32} strokeWidth={1.5} />
+      </span>
       <p className="mt-3 font-display text-lg">{title ?? t("screen.error")}</p>
       {hint ? <p className="mt-1 max-w-sm text-sm text-muted-foreground">{hint}</p> : null}
       {onRetry ? (
-        <Button type="button" onClick={onRetry} className="mt-4">
-          {retryLabel ?? t("common.retry")}
-        </Button>
+        <div className="mt-4">
+          <Button type="button" variant={inside ? "outline" : "default"} onClick={onRetry}>
+            {retryLabel ?? t("common.retry")}
+          </Button>
+        </div>
       ) : null}
       {detail ? (
         <details className="mt-3 max-w-full text-start text-sm text-muted-foreground">
@@ -112,7 +122,12 @@ export function ErrorPanel({
   );
 }
 
-/** Draws whichever state a container was given. */
+/** Recoverable error: explains, retries, and tucks the technical detail away. */
+export function ErrorPanel(props: ErrorPanelProps) {
+  return <Problem {...props} />;
+}
+
+/** Draws whichever state a card, a table or an open tab was given. */
 export function StatePanel({ state }: { state: ContentState }) {
   if (state.kind === "loading") {
     const { kind: _kind, ...loading } = state;
@@ -123,5 +138,5 @@ export function StatePanel({ state }: { state: ContentState }) {
     return <EmptyState {...empty} />;
   }
   const { kind: _kind, ...error } = state;
-  return <ErrorPanel {...error} />;
+  return <Problem {...error} inside />;
 }

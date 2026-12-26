@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { CLUBS } from "@/game/data/leagues";
+import { CLUBS, getLeague } from "@/game/data/leagues";
 import type { PlayerCareerState } from "./types";
 import { MAX_FOLLOWERS } from "./followers";
 import {
+  opponentFor,
+  declineOffer,
   acceptOffer,
   advanceWeek,
   buildMoments,
@@ -249,5 +251,73 @@ describe("números que o jogador lê", () => {
       }
     }
     expect(Math.min(seen.titular, seen.reserva)).toBeGreaterThan(10);
+  });
+});
+
+describe("defeitos de regra", () => {
+  const inLeague = (leagueId: string) => {
+    const state = make();
+    state.leagueId = leagueId;
+    state.clubId = getLeague(leagueId).clubs[0]!.id;
+    return state;
+  };
+  const fixtures = (leagueId: string) => {
+    const state = inLeague(leagueId);
+    const rivals = getLeague(leagueId).clubs.length - 1;
+    return Array.from({ length: rivals * 2 }, (_, i) => {
+      state.week = i + 1;
+      const { club, home } = opponentFor(state);
+      return `${club.id}:${home}`;
+    });
+  };
+
+  it("enfrenta cada rival uma vez em casa e uma fora, com liga par ou ímpar", () => {
+    for (const id of ["ind", "bra"]) expect(new Set(fixtures(id)).size).toBe(fixtures(id).length);
+    // Even divisions keep the venue they always had: home on the odd weeks.
+    fixtures("bra").forEach((match, i) => expect(match.endsWith(":true")).toBe(i % 2 === 0));
+  });
+
+  it("não convoca quem está lesionado", () => {
+    let state = make();
+    for (let i = 0; i < 120; i++) {
+      // The draw is seeded by season and week, so each pass needs its own.
+      state.season = 1 + Math.floor(i / 30);
+      state.week = 1 + (i % 30);
+      state.reputation = 90;
+      state.form = 95;
+      state.injury = { label: "Coxa", weeksLeft: 5 };
+      state = week(state);
+    }
+    expect(state.nationalCaps).toBe(0);
+  });
+
+  it("não repete o id de uma notícia com a lista cheia", () => {
+    const state = make();
+    state.news = Array.from({ length: 40 }, (_, i) => ({ ...state.news[0]!, id: `old-${i}` }));
+    state.offers = [{ id: "r", clubId: state.clubId, salary: 9000, years: 2, loan: false }];
+    const once = acceptOffer(state, "r", 2000);
+    once.offers = state.offers;
+    const ids = acceptOffer(once, "r", 3000).news.map((n) => n.id);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it("marca a data ao recusar e ignora uma oferta que não existe", () => {
+    const state = make();
+    state.offers = [{ id: "x", clubId: state.clubId, salary: 1, years: 1, loan: false }];
+    expect(declineOffer(state, "x", 5000).updatedAt).toBe(5000);
+    expect(declineOffer(state, "nada", 5000)).toBe(state);
+  });
+
+  it("renova com o próprio clube sem perder confiança, entrosamento ou a temporada", () => {
+    const state = make();
+    state.trust = 80;
+    state.chemistry = 70;
+    state.current = { ...state.current, apps: 10, goals: 4 };
+    state.offers = [{ id: "r", clubId: state.clubId, salary: 9000, years: 2, loan: false }];
+    const next = acceptOffer(state, "r", 2000);
+    expect(next).toMatchObject({ trust: 80, chemistry: 70, current: state.current });
+    expect(next.history).toEqual(state.history);
+    expect(next.contract).toMatchObject({ salary: 9000, untilSeason: state.season + 2 });
+    expect(next.news[0]!.title).toBe("Teste renova o vínculo");
   });
 });

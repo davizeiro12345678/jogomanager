@@ -3,7 +3,8 @@ import { ArrowLeft, ArrowRight } from "lucide-react";
 import { lazy, Suspense, useMemo, useRef, useState } from "react";
 
 import { AthleteAppearanceFields } from "@/components/game/athlete/AthleteAppearanceFields";
-import { Chips, LeagueField, RangeField } from "@/components/game/creation-parts";
+import { Chips, LeagueField } from "@/components/game/creation-parts";
+import { RangeField } from "@/components/game/RangeField";
 import { CreationSteps, StepHeading } from "@/components/game/CreationSteps";
 import { Crest } from "@/components/game/Crest";
 import { Button } from "@/components/ui/button";
@@ -323,11 +324,11 @@ function CreateAthlete({ onCreate }: { onCreate: (state: PlayerCareerState) => b
                 />
                 <RangeField
                   label={text.height}
-                  output={`${heightCm} cm`}
+                  text={`${heightCm} cm`}
                   min={160}
                   max={200}
                   value={heightCm}
-                  onValueChange={setHeight}
+                  onChange={setHeight}
                 />
               </>
             ) : null}

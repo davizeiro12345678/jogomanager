@@ -12,7 +12,8 @@ import {
 import type { SceneArt } from "@/content/cutscene-types";
 import type { Club, CareerState } from "@/game/types";
 import { prefersReducedMotion, watchReducedMotion } from "@/game/device";
-import { featureMessages } from "@/i18n/feature-messages";
+import { featureMessageLanguage, featureMessages } from "@/i18n/feature-messages";
+import { nextGameStripMessages } from "@/i18n/next-game-strip-messages";
 import { useT } from "@/i18n/provider";
 import { CLUBS } from "@/game/data/leagues";
 import { nextFixture } from "@/game/season";
@@ -20,7 +21,6 @@ import { Clapperboard, EyeOff } from "lucide-react";
 import cover from "@/assets/hero-stadium.jpg?format=jpg&w=1024&quality=58&as=url";
 import sources from "@/assets/hero-stadium.jpg?format=webp&w=640;1024;1080;1600&quality=62&as=srcset";
 import { Crest } from "./Crest";
-import { FORMATIONS } from "@/game/formations";
 import { Link } from "@tanstack/react-router";
 import "./career-cover.css";
 
@@ -43,8 +43,6 @@ const routes: Record<string, SceneArt> = {
   "/stats": "staff",
   "/carreira": "office",
   "/replays": "pitchentry",
-  "/loja": "kitroom",
-  "/multiplayer": "tunnel",
 };
 const SCENE_LABELS = {
   pt: { play: "Abrir cena 3D", hide: "Ocultar cena 3D", pause: "Pausar", resume: "Retomar" },
@@ -114,16 +112,19 @@ export function CareerCover({ club, art, children, large = false }: CoverProps) 
       ref={host}
       data-stage={ready ? "live" : mode}
       data-scene={art}
-      className={`jm-cover ${large ? "jm-cover-large" : ""}`}
+      className={`jm-cover ${large ? "jm-cover-large" : "jm-cover-strip"}`}
       style={{ "--team-tone": club.primary } as CSSProperties}
     >
-      <img
-        alt=""
-        src={cover}
-        srcSet={sources}
-        sizes="(max-width: 960px) 100vw, 75vw"
-        className="jm-cover-image"
-      />
+      {/* The strip has no room for a photo; it only stands behind a scene that is loading. */}
+      {large || active ? (
+        <img
+          alt=""
+          src={cover}
+          srcSet={sources}
+          sizes="(max-width: 960px) 100vw, 75vw"
+          className="jm-cover-image"
+        />
+      ) : null}
       {active && (
         <div aria-hidden="true" inert className="jm-cover-camera">
           <Suspense fallback={null}>
@@ -173,100 +174,58 @@ export function CareerCover({ club, art, children, large = false }: CoverProps) 
   );
 }
 
+/**
+ * One line above the title: the next match and the way to prepare it. The
+ * header already says the club, the season and the round, and the menu already
+ * leads to the panel, so none of them comes back here.
+ */
 export function CareerMasthead({
   club,
   career,
   path,
-  title,
 }: {
   club: Club;
   career: CareerState;
   path: string;
-  title: string;
 }) {
-  const { t } = useT();
+  const { lang } = useT();
+  const words = nextGameStripMessages(lang);
   const art = routes[path];
-  if (!art) return null;
+  const fixture = career.sacked ? undefined : nextFixture(career);
+  const home = fixture && CLUBS[fixture.home];
+  const away = fixture && CLUBS[fixture.away];
+  if (!art || !home || !away) return null;
   const injured =
     path === "/training" &&
     Object.values(career.players).some(
       (player) => player.clubId === career.clubId && player.injuryWeeks > 0,
     );
-  const slots = FORMATIONS[career.tactics.formation];
-  // The header already names the club. Spend this line on what comes next.
-  const fixture = nextFixture(career);
-  const home = fixture && CLUBS[fixture.home];
-  const away = fixture && CLUBS[fixture.away];
-  const teamView = path === "/training" || path === "/squad" || path === "/tactics";
-  const destination = teamView ? (path === "/tactics" ? "/squad" : "/tactics") : "/dashboard";
-  const linkLabel =
-    destination === "/squad"
-      ? t("nav.squad")
-      : destination === "/tactics"
-        ? t("nav.tactics")
-        : t("nav.panel");
   return (
     <CareerCover art={injured ? "medical" : art} club={club}>
-      <div className="jm-compact" aria-label={title} role="group">
-        <span className="jm-compact-crests" aria-hidden="true">
-          {home && away ? (
-            <>
-              <Crest club={home} size={44} />
-              <Crest club={away} size={44} />
-            </>
-          ) : (
-            <Crest club={club} size={46} />
-          )}
+      <div
+        className="jm-strip"
+        role="group"
+        aria-label={words.next}
+        lang={featureMessageLanguage(lang)}
+      >
+        <span className="jm-strip-crests" aria-hidden="true">
+          <Crest club={home} size={26} />
+          <Crest club={away} size={26} />
         </span>
-        <div>
-          <small>
-            {t("shell.season")} {career.season} · {t("shell.round")} {career.round}
-          </small>
-          {home && away ? (
-            <strong>
-              <span aria-hidden="true">
-                {home.short} <i>×</i> {away.short}
-              </span>
-              <span className="sr-only">
-                {home.name} × {away.name}
-              </span>
-            </strong>
-          ) : (
-            <strong>{club.name}</strong>
-          )}
-          <Link className="jm-cover-shortcut" to={destination}>
-            {linkLabel}
-            {teamView ? " · " + career.tactics.formation : ""}
-            <span aria-hidden="true"> →</span>
-          </Link>
-        </div>
-        {teamView && slots ? (
-          <svg className="jm-board" viewBox="0 0 280 166" fill="none" aria-hidden="true">
-            <rect width="280" height="166" rx="4" fill="var(--pitch)" />
-            <g stroke="var(--pitch-line)" strokeWidth="1.4">
-              <path d="M7 7h266v152H7z M140 7v152 M7 38h42v90H7 M273 38h-42v90h42 M7 62h17v42H7 M273 62h-17v42h17" />
-              <circle cx="140" cy="83" r="24" />
-            </g>
-            {slots.map(({ x, z, label }, i) => {
-              const p = career.players[career.lineup[i] ?? ""];
-              return (
-                <circle
-                  key={label + i}
-                  cx={140 + x * 124}
-                  cy={83 + z * 73}
-                  r="6.2"
-                  stroke="var(--foreground)"
-                  strokeWidth="2"
-                  fill={p?.clubId === career.clubId ? club.primary : "var(--muted)"}
-                />
-              );
-            })}
-          </svg>
-        ) : (
-          <div className="jm-insignia" aria-hidden="true">
-            <Crest club={club} size={172} detail="full" />
-          </div>
-        )}
+        <p>
+          <strong>
+            <span aria-hidden="true">
+              {home.short} × {away.short}
+            </span>
+            <span className="sr-only">
+              {home.name} × {away.name}
+            </span>
+          </strong>{" "}
+          <span>{fixture.home === career.clubId ? words.home : words.away}</span>
+        </p>
+        <Link className="jm-cover-shortcut" to="/pre-jogo">
+          {words.prepare}
+        </Link>
       </div>
     </CareerCover>
   );

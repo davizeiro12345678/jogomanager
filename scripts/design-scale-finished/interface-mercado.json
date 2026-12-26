@@ -1,0 +1,6 @@
+[
+  "src/components/game/market/CashAhead.tsx",
+  "src/components/game/market/MarketSearch.tsx",
+  "src/components/game/market/OfferList.tsx",
+  "src/components/game/market/money-pages.css"
+]

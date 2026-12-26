@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { initCareer } from "./career";
+import { canUpgradeStadium } from "./coin-services";
+import { migrateCareer } from "./career-migration";
+import { valueFor } from "./economy";
+import { freeAgentOffers, generateJobOffers } from "./events";
+import { CLUBS } from "./data/leagues";
+import { sponsorBaseFor, signSponsorship, sponsorshipOffers } from "./sponsorships";
+import { runDrill } from "./training-drills";
 import {
   acceptOffer,
   isJobOfferEligible,
@@ -172,5 +179,60 @@ describe("career job transitions", () => {
       to: null,
       note: "Contratado",
     });
+  });
+});
+
+describe("what stays behind when the manager changes club", () => {
+  const moved = () => {
+    let state = runDrill(career(), "posse");
+    state = signSponsorship(state, sponsorshipOffers(state)[0]!.id);
+    expect(state.sponsorContract).toBeDefined();
+    state = { ...state, stadiumUpgrades: 5 };
+    const job = jobOffer(state);
+    return takeJob({ ...state, jobOffers: [job] }, job.id);
+  };
+
+  it("leaves the old club's reports, sponsor and stadium works behind", () => {
+    const next = moved();
+    expect(next.trainingReports).toEqual([]);
+    expect(sponsorBaseFor(next)).toBeGreaterThan(0);
+    expect(canUpgradeStadium(next)).toBe(true);
+  });
+
+  it("prices the new squad with the rule a new career uses", () => {
+    for (const p of Object.values(moved().players))
+      expect(p.value).toBe(
+        valueFor(p.ovr, p.age, {
+          economyRulesVersion: 2,
+          potential: p.potential,
+          contractYears: p.contractYears,
+        }),
+      );
+  });
+
+  it("opens with no repair after training at the new club", () => {
+    const trained = runDrill(moved(), "posse");
+    const opened = migrateCareer(JSON.parse(JSON.stringify(trained)));
+    expect(opened.news.filter((item) => item.id.startsWith("repair-"))).toEqual([]);
+  });
+});
+
+describe("the league an invitation names", () => {
+  // Every club was moved to one division, so any invitation has to name it.
+  const moved = () => ({
+    ...career(),
+    approval: 100,
+    leagueClubs: { y5079a: Object.keys(CLUBS) },
+  });
+
+  it("is where the club plays now, not where the catalog put it", () => {
+    const state = moved();
+    const offers = [
+      ...freeAgentOffers(state, () => 0.05),
+      ...generateJobOffers(state, () => 0.05),
+      ...resign({ ...state, jobOffers: [] }).jobOffers,
+    ];
+    expect(offers).toHaveLength(3);
+    expect(offers.map((offer) => offer.leagueId)).toEqual(["y5079a", "y5079a", "y5079a"]);
   });
 });

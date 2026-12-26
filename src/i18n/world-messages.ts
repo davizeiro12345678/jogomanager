@@ -3,7 +3,6 @@ import type { Lang } from "./locale-catalog";
 
 /** `topics` and `reasons` follow the order of INTERVIEW_LABELS; Portuguese has them there. */
 const pt = {
-  label: "Relações e imprensa",
   title: "Como você é visto",
   hint: "Muda com as suas escolhas e com os resultados.",
   reputation: "Reputação",
@@ -32,7 +31,6 @@ const pt = {
   interview: "Dar entrevista",
   interviewHint: "Uma por rodada. A resposta mexe com jogadores, torcida e diretoria.",
   blocked: "Você já falou com a imprensa nesta rodada.",
-  waits: "Ainda não aconteceu",
   bondsHint: "Minutos, promessas e conversas contam. Fale com os insatisfeitos na tela do elenco.",
   person: "{pos} · {age} anos · {name}",
   bond: "Confiança {trust}% · Respeito {respect}%",
@@ -50,7 +48,6 @@ const pt = {
 const messages: FeatureMessages<keyof typeof pt> = {
   pt,
   en: {
-    label: "Relationships and press",
     title: "How people see you",
     hint: "Changes with your choices and your results.",
     reputation: "Reputation",
@@ -79,7 +76,6 @@ const messages: FeatureMessages<keyof typeof pt> = {
     interview: "Give an interview",
     interviewHint: "One per round. Your answer affects players, fans and board.",
     blocked: "You have already spoken to the press this round.",
-    waits: "It has not happened yet",
     bondsHint: "Minutes, promises and talks count. Speak to unhappy players on the squad screen.",
     person: "{pos} · age {age} · {name}",
     bond: "Trust {trust}% · Respect {respect}%",
@@ -96,7 +92,6 @@ const messages: FeatureMessages<keyof typeof pt> = {
       "Your plan for the club's next match.|A historic rival comes next.|The press wants to talk about the last result.|A recent title sets the tone.|A new player opens this subject.|Someone has complained.|Pressure and dressing-room mood are on the agenda.|The club has reached a continental final.|Several wins in a row.|The board wants results to keep you.|A contract close to its end, or just renewed.",
   },
   es: {
-    label: "Relaciones y prensa",
     title: "Cómo te ven",
     hint: "Cambia con tus decisiones y con los resultados.",
     reputation: "Reputación",
@@ -125,7 +120,6 @@ const messages: FeatureMessages<keyof typeof pt> = {
     interview: "Dar una entrevista",
     interviewHint: "Una por jornada. La respuesta afecta a jugadores, afición y directiva.",
     blocked: "Ya hablaste con la prensa en esta jornada.",
-    waits: "Aún no ha ocurrido",
     bondsHint:
       "Cuentan los minutos, las promesas y las charlas. Habla con los descontentos en la pantalla de la plantilla.",
     person: "{pos} · {age} años · {name}",

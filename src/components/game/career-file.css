@@ -331,6 +331,89 @@ a.file-ledger-entry:active {
   display: grid;
   gap: var(--space-3) var(--space-6);
 }
+
+/* The one thing to decide on this page, above every other block. Its tone comes
+   from the `toneClass` of the section, so the line is never green by accident. */
+.file-decision {
+  display: grid;
+  gap: var(--space-4);
+  margin-block-end: var(--space-6);
+  padding: var(--space-4);
+  border: 1px solid var(--border);
+  border-inline-start: 3px solid var(--hud-tone, var(--primary));
+  border-radius: var(--radius-xl);
+  background: var(--card);
+}
+.file-decision > div {
+  min-width: 0;
+}
+.career-content .file-decision h2 {
+  font-size: var(--text-xl);
+  letter-spacing: 0;
+  line-height: 1.3;
+}
+.career-content .file-decision p {
+  max-width: 75ch;
+  margin-block-start: var(--space-1);
+  color: var(--muted-foreground);
+  font-size: var(--text-sm);
+  line-height: 1.5;
+}
+.file-decision-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* What is worth keeping but not worth reading first: closed until asked for. */
+.file-more {
+  border-block-start: 1px solid var(--border);
+}
+.file-more[open] {
+  padding-block-end: var(--space-6);
+}
+.file-more > summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 56px;
+  padding-block: var(--space-2);
+  list-style: none;
+  cursor: pointer;
+}
+.file-more > summary::-webkit-details-marker {
+  display: none;
+}
+.file-more > summary strong {
+  display: block;
+  font-size: var(--text-lg);
+  font-weight: 600;
+  line-height: 1.4;
+}
+.file-more > summary small {
+  display: block;
+  color: var(--muted-foreground);
+  font-size: var(--text-sm);
+  line-height: 1.5;
+}
+.file-more > summary:hover strong {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.file-more > summary:focus-visible {
+  outline: 2px solid var(--career-focus, var(--ring));
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+.file-more > summary > svg:last-child {
+  flex-shrink: 0;
+  color: var(--muted-foreground);
+  transition: transform var(--motion-press) var(--motion-ease);
+}
+.file-more[open] > summary > svg:last-child {
+  transform: rotate(180deg);
+}
 .file-facts dt {
   color: var(--muted-foreground);
   font-size: var(--text-sm);
@@ -354,8 +437,17 @@ a.file-ledger-entry:active {
   :is(.file-pair, .file-facts, .file-folds) {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+  .file-decision {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    padding: var(--space-6);
+  }
 }
 @container career-content (max-width: 40rem) {
+  .file-decision-actions > * {
+    flex: 1 1 100%;
+    justify-content: center;
+  }
   .career-content .file-table[data-fit="cards"] :is(table, tbody) {
     display: block;
   }

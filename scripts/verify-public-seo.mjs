@@ -42,6 +42,22 @@ function blockedRobots(value = "") {
   return /(?:^|[\s,:])(?:noindex|nofollow|none)(?:$|[\s,;])/i.test(value);
 }
 
+/** A day the calendar has, and that has already come. */
+function publishedDate(value, now) {
+  const day = value.slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}(?:T[\d:.]+(?:Z|[+-]\d{2}:\d{2}))?$/.test(value)) return false;
+  const start = new Date(`${day}T00:00:00Z`);
+  if (Number.isNaN(start.getTime()) || start.toISOString().slice(0, 10) !== day) return false;
+  return new Date(value).getTime() <= now.getTime();
+}
+
+/** English and Spanish live under a prefix; Portuguese keeps the original addresses. */
+function prefixLanguage(url) {
+  return /^\/(en|es)(?:\/|$)/.exec(new URL(url).pathname)?.[1];
+}
+
+const speaks = (tag, language) => (tag ?? "").toLowerCase().split("-")[0] === language;
+
 async function boundedBody(response) {
   if (!response.body) return "";
   const reader = response.body.getReader();
@@ -66,6 +82,7 @@ export async function verifyPublicSeo({
   fetchImpl = fetch,
   report = console.log,
   maxPages = 120,
+  now = new Date(),
 } = {}) {
   if (!Number.isInteger(maxPages) || maxPages < 1 || maxPages > 200)
     throw new Error("The crawl page limit must be an integer from 1 to 200");
@@ -103,8 +120,16 @@ export async function verifyPublicSeo({
   if (new Set(sitemapUrls).size !== sitemapUrls.length)
     throw new Error("Duplicate canonical sitemap entries");
   result.sitemapPages = sitemapUrls.length;
+  for (const [entry] of sitemap.body.matchAll(/<url\b[^>]*>[\s\S]*?<\/url\s*>/gi)) {
+    const lastmod = /<lastmod\b[^>]*>([^<]*)<\/lastmod\s*>/i.exec(entry)?.[1].trim();
+    if (lastmod === undefined || publishedDate(lastmod, now)) continue;
+    const loc = /<loc\b[^>]*>([^<]+)<\/loc\s*>/i.exec(entry)?.[1].trim();
+    fail(entities(loc ?? sitemapUrl), `sitemap lastmod is not a past date: ${lastmod}`);
+  }
+  const inventory = new Set(sitemapUrls);
   const seen = new Set(sitemapUrls);
   const linked = new Set();
+  const alternates = new Map();
 
   const check = async (url, inSitemap) => {
     try {
@@ -159,6 +184,21 @@ export async function verifyPublicSeo({
       );
       if (canonicals.length !== 1 || canonicals[0].href !== url)
         fail(url, "sitemap page has a missing, duplicate or noncanonical canonical URL");
+      const language = prefixLanguage(url);
+      if (language && !speaks(tags(body, "html")[0]?.lang, language))
+        fail(url, `html lang does not match the /${language} address`);
+      const versions = tags(body, "link").filter(
+        (link) => link.hreflang && /(?:^|\s)alternate(?:\s|$)/i.test(link.rel ?? ""),
+      );
+      alternates.set(url, versions);
+      if (language && !versions.length) fail(url, "translated page has no hreflang links");
+      if (versions.length) {
+        const own = versions.find((link) => link.href === url && link.hreflang !== "x-default");
+        if (!own || (language && !speaks(own.hreflang, language)))
+          fail(url, "hreflang does not include the page itself in its own language");
+        if (versions.filter((link) => link.hreflang === "x-default").length !== 1)
+          fail(url, "hreflang needs exactly one x-default");
+      }
       for (const anchor of tags(body, "a")) {
         if (!anchor.href || anchor.href.startsWith("#")) continue;
         let target;
@@ -193,6 +233,14 @@ export async function verifyPublicSeo({
     );
   };
   await batch(sitemapUrls, true);
+  for (const [url, versions] of alternates) {
+    for (const href of new Set(versions.map((link) => link.href))) {
+      if (!inventory.has(href)) fail(url, `hreflang points outside the sitemap: ${href}`);
+      // A page that failed to load already has its own failure.
+      else if (alternates.get(href)?.every((link) => link.href !== url))
+        fail(url, `hreflang is not returned by ${href}`);
+    }
+  }
   result.linkedPages = linked.size;
   await batch([...linked], false);
   result.records.sort((a, b) => a.url.localeCompare(b.url));

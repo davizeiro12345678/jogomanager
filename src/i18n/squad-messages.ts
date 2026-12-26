@@ -3,8 +3,6 @@ import type { Lang } from "./locale-catalog";
 
 const pt = {
   title: "Elenco",
-  summary: "{n} jogadores · {formation}",
-  sectors: "Goleiros: {gk} · Defensores: {df} · Meias: {mf} · Atacantes: {fw}",
   generated: "O elenco inclui reservas gerados para completar as posições sem dados disponíveis.",
 
   lineup: "Escalação",
@@ -39,6 +37,7 @@ const pt = {
   playersCount: "{n} de {total}",
   search: "Buscar jogador",
   sector: "Setor",
+  sectorCount: "{sector} ({n})",
   all: "Todos os setores",
   gk: "Goleiros",
   df: "Defesa",
@@ -86,8 +85,6 @@ const messages: FeatureMessages<keyof typeof pt> = {
   pt,
   en: {
     title: "Squad",
-    summary: "{n} players · {formation}",
-    sectors: "Goalkeepers: {gk} · Defenders: {df} · Midfielders: {mf} · Forwards: {fw}",
     generated: "The squad includes generated reserves for positions without available data.",
 
     lineup: "Line-up",
@@ -122,6 +119,7 @@ const messages: FeatureMessages<keyof typeof pt> = {
     playersCount: "{n} of {total}",
     search: "Find a player",
     sector: "Sector",
+    sectorCount: "{sector} ({n})",
     all: "All sectors",
     gk: "Goalkeepers",
     df: "Defence",
@@ -166,8 +164,6 @@ const messages: FeatureMessages<keyof typeof pt> = {
   },
   es: {
     title: "Plantilla",
-    summary: "{n} jugadores · {formation}",
-    sectors: "Porteros: {gk} · Defensas: {df} · Mediocampistas: {mf} · Delanteros: {fw}",
     generated:
       "La plantilla incluye suplentes generados para completar posiciones sin datos disponibles.",
 
@@ -204,6 +200,7 @@ const messages: FeatureMessages<keyof typeof pt> = {
     playersCount: "{n} de {total}",
     search: "Buscar jugador",
     sector: "Sector",
+    sectorCount: "{sector} ({n})",
     all: "Todos los sectores",
     gk: "Porteros",
     df: "Defensa",

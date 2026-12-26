@@ -104,7 +104,11 @@ function news(state: PlayerCareerState, title: string, tone: NewsItem["tone"]): 
 }
 
 function pushNews(state: PlayerCareerState, title: string, tone: NewsItem["tone"]) {
-  state.news = [news(state, title, tone), ...state.news].slice(0, 40);
+  const item = news(state, title, tone);
+  // A full list repeats the length part of the id; only then does it gain a suffix.
+  const base = item.id;
+  for (let n = 1; state.news.some((other) => other.id === item.id); n++) item.id = `${base}-${n}`;
+  state.news = [item, ...state.news].slice(0, 40);
 }
 
 // ---------- criação ----------
@@ -600,7 +604,9 @@ export function opponentFor(state: PlayerCareerState): { club: Club; home: boole
         .slice(0, 10)
         .filter((c) => c.id !== state.clubId);
   const idx = (state.week - 1) % pool.length;
-  return { club: pool[idx]!, home: state.week % 2 === 1 };
+  // The return leg swaps the venue; plain week parity repeats it when the pool is even.
+  const leg = Math.floor((state.week - 1) / pool.length);
+  return { club: pool[idx]!, home: (idx + leg) % 2 === 0 };
 }
 
 // ---------- semana ----------
@@ -864,9 +870,13 @@ export function advanceWeek(
 
   // convocação: reputação alta e boa forma
   if (state.reputation > 35 && state.form > 70 && rnd() < 0.12) {
-    state.nationalCaps++;
-    if (rnd() < overall(state) / 250) state.nationalGoals++;
-    pushNews(state, `${state.nickname} é convocado para a seleção (${state.nation}).`, "good");
+    // Drawn even for an injured athlete, so the weeks that follow stay the same.
+    const scored = rnd() < overall(state) / 250;
+    if (!state.injury) {
+      state.nationalCaps++;
+      if (scored) state.nationalGoals++;
+      pushNews(state, `${state.nickname} é convocado para a seleção (${state.nation}).`, "good");
+    }
   }
 
   // janela de transferências no meio da temporada
@@ -910,6 +920,16 @@ export function generateOffers(state: PlayerCareerState, rnd: () => number, max 
   return offers;
 }
 
+function contractFrom(season: number, offer: Offer) {
+  return {
+    clubId: offer.clubId,
+    salary: offer.salary,
+    untilSeason: season + offer.years,
+    goalBonus: Math.round(offer.salary / 4),
+    releaseClause: offer.salary * 900,
+  };
+}
+
 export function acceptOffer(
   prev: PlayerCareerState,
   offerId: string,
@@ -919,6 +939,16 @@ export function acceptOffer(
   const club = offer ? CLUBS[offer.clubId] : undefined;
   if (!offer || !club) return prev;
   const state = structuredClone(prev);
+  // Renewing with his own club is not a move: only the contract changes. A loaned
+  // athlete keeps the old behaviour, because the offer then makes the loan permanent.
+  if (offer.clubId === prev.clubId && !offer.loan && !prev.loanFrom) {
+    state.contract = contractFrom(state.season, offer);
+    state.offers = [];
+    if (state.week > seasonLength(state)) state.week = seasonLength(state);
+    pushNews(state, `${state.nickname} renova o vínculo`, "good");
+    state.updatedAt = now;
+    return state;
+  }
   if (state.current.apps > 0) state.history.push({ ...state.current });
   state.current = emptyLine(state.season, state.age, club.id);
   // On a second loan the athlete still belongs to the club that signed him.
@@ -931,13 +961,7 @@ export function acceptOffer(
   else delete state.loanFrom;
   state.clubId = club.id;
   state.leagueId = club.league;
-  state.contract = {
-    clubId: club.id,
-    salary: offer.salary,
-    untilSeason: state.season + offer.years,
-    goalBonus: Math.round(offer.salary / 4),
-    releaseClause: offer.salary * 900,
-  };
+  state.contract = contractFrom(state.season, offer);
   state.trust = 35;
   state.chemistry = 30;
   state.offers = [];
@@ -981,8 +1005,14 @@ export function negotiateOffer(
   return { state, accepted };
 }
 
-export function declineOffer(prev: PlayerCareerState, offerId: string): PlayerCareerState {
+export function declineOffer(
+  prev: PlayerCareerState,
+  offerId: string,
+  now = Date.now(),
+): PlayerCareerState {
+  if (!prev.offers.some((o) => o.id === offerId)) return prev;
   const state = structuredClone(prev);
+  state.updatedAt = now;
   state.offers = state.offers.filter((o) => o.id !== offerId);
   if (state.personality === "leal") state.trust = clamp(state.trust + 3, 0, 100);
   return state;

@@ -1,195 +1,45 @@
-import { Link } from "@tanstack/react-router";
-
-import { ArticleShell, Section } from "@/components/ArticleShell";
-import { ArticleTable } from "@/components/article-parts";
+import { GuideShell, Section } from "@/components/GuideShell";
+import guide from "@/i18n/guide-analise-de-partida-de-futebol";
+import { GuideProse, GuideTable } from "@/i18n/guide-text";
+import { useGuide } from "@/i18n/guide-words";
 import { ANALISE_DE_PARTIDA_DE_FUTEBOL_PATH as PATH } from "@/lib/public-route-paths";
 
-const FAQ = [
-  {
-    q: "Ter mais posse significa que o time jogou melhor?",
-    a: "Não necessariamente. Posse mostra quanto tempo a equipe controlou a bola, mas não informa sozinha se avançou, criou chances ou protegeu a própria área.",
-  },
-  {
-    q: "O xG prevê quantos gols minha equipe fará?",
-    a: "Não. No JogoManager, xG é uma estimativa produzida pelo simulador para as chances da partida. Use para comparar o volume e a qualidade estimada das oportunidades, sem tratar o número como placar garantido.",
-  },
-  {
-    q: "Devo mudar a formação depois de uma derrota?",
-    a: "Só se os lances e os números apontarem para um problema que a mudança pode resolver. Registre a hipótese e altere uma parte do plano por vez para entender o efeito.",
-  },
-  {
-    q: "Qual estatística devo olhar primeiro?",
-    a: "Comece pela pergunta da partida. Para entender a criação, compare chutes, chutes no gol e xG; para avaliar circulação, observe passes e acerto de passe junto dos eventos.",
-  },
-] as const;
-
-const METRICS = [
-  {
-    name: "Posse",
-    shows: "A parcela de tempo em que cada equipe teve a bola durante a simulação.",
-    limit: "Não mede por si só território, perigo ou controle do resultado.",
-  },
-  {
-    name: "Chutes e no gol",
-    shows: "O volume de finalizações e quantas exigiram uma defesa ou acertaram a meta.",
-    limit:
-      "Um chute no gol ainda pode ser uma chance fácil para o goleiro; compare com xG e eventos.",
-  },
-  {
-    name: "xG",
-    shows: "A soma estimada das oportunidades de gol calculada pelo simulador.",
-    limit:
-      "É uma medida do modelo do jogo, não uma promessa de gols nem uma previsão do próximo placar.",
-  },
-  {
-    name: "Passes e acerto de passe",
-    shows: "Tentativas, passes completos e a porcentagem de acerto da equipe.",
-    limit:
-      "Um percentual alto pode coexistir com pouca progressão; leia também os lances e as chances criadas.",
-  },
-  {
-    name: "Escanteios, faltas e cartões",
-    shows: "Parte do contexto de pressão, disputas e disciplina que ocorreu na partida.",
-    limit: "São sinais para investigar, não uma explicação automática para a vitória ou derrota.",
-  },
-] as const;
-
-const DIAGNOSES = [
-  {
-    signal: "Muita posse e poucas chances",
-    question: "A equipe consegue levar a bola a uma zona de finalização ou apenas troca passes?",
-    test: "Revise largura e ritmo como hipóteses separadas. Observe se uma delas abre uma opção de passe ou acelera a chegada ao ataque.",
-  },
-  {
-    signal: "Muitos chutes, pouco xG",
-    question: "As finalizações surgem de posições pouco favoráveis ou sob pressão?",
-    test: "Confira os eventos e o apoio ao atacante antes de aumentar ainda mais o volume de chutes.",
-  },
-  {
-    signal: "xG alto, poucos gols",
-    question: "A equipe criou oportunidades que podem se repetir ou foi uma única partida atípica?",
-    test: "Compare mais jogos em contextos parecidos antes de trocar titulares, formação e instruções ao mesmo tempo.",
-  },
-  {
-    signal: "Bom acerto de passe e poucos ataques",
-    question: "Os passes completados estão levando a equipe para a frente?",
-    test: "Veja onde os eventos terminam e teste uma alteração de ritmo ou amplitude, mantendo o restante do plano.",
-  },
-  {
-    signal: "Muitas faltas ou cartões",
-    question: "Em quais lances e minutos a disciplina se tornou um problema?",
-    test: "Leia a linha do tempo e confira jogadores advertidos. Não atribua todos os cartões a um único ajuste sem observar os lances.",
-  },
-] as const;
+const SECTIONS = ["pergunta", "metricas", "diagnostico", "comparar", "rotina"] as const;
 
 export function MatchAnalysisPage() {
+  const words = useGuide(guide);
   return (
-    <ArticleShell
-      title="Como analisar uma partida pelas estatísticas"
-      intro="O placar responde quem venceu; o relatório ajuda a entender como a partida se desenvolveu. Este roteiro explica os números mostrados durante o jogo no JogoManager e como usá-los para testar uma decisão tática sem tirar conclusões de um único resultado."
-      path={PATH}
-      readMinutes={8}
-      level="Intermediário"
-      updated="outubro de 2026"
-      toc={[
-        { id: "pergunta", title: "Comece pela pergunta, não pelo placar" },
-        { id: "metricas", title: "O que cada estatística mostra" },
-        { id: "diagnostico", title: "Passe do sinal para um teste" },
-        { id: "comparar", title: "Compare partidas com contexto" },
-        { id: "rotina", title: "Leve a análise para a próxima rodada" },
-      ]}
-      faq={FAQ}
-    >
-      <Section id="pergunta" title="Comece pela pergunta, não pelo placar">
-        <p>
-          Antes de abrir as estatísticas, escolha o que quer entender: por que a equipe criou pouco,
-          por onde sofreu perigo ou se conseguiu levar a bola até o ataque. A pergunta define quais
-          indicadores importam. Sem ela, é fácil destacar o número mais alto e ignorar o problema da
-          partida.
-        </p>
+    <GuideShell words={words} path={PATH} readMinutes={8} level="intermediate" toc={SECTIONS}>
+      <Section id="pergunta" title={words["pergunta.title"]}>
+        <GuideProse words={words} of="pergunta" />
         <ol>
-          <li>
-            <strong>Resultado:</strong> registre o placar e o adversário, sem usá-los como única
-            medida de desempenho.
-          </li>
-          <li>
-            <strong>Processo:</strong> compare posse, chutes, chutes no gol, xG e passes completos.
-          </li>
-          <li>
-            <strong>Contexto:</strong> releia os eventos, a formação, a condição do elenco e os
-            cartões antes de decidir o que mudar.
-          </li>
+          <GuideProse words={words} of="pergunta.steps" as="li" />
         </ol>
-        <p>
-          O painel de estatísticas pode ser aberto durante a partida. Os números descrevem a
-          simulação do JogoManager; não são dados de rastreamento de uma partida real.
-        </p>
+        <GuideProse words={words} of="pergunta.after" />
       </Section>
 
-      <Section id="metricas" title="O que cada estatística mostra — e o que não mostra">
-        <ArticleTable
-          caption="Significado e limites das estatísticas da partida"
-          head={["Indicador", "Ajuda a observar", "Não conclua apenas isso"]}
-          rows={METRICS.map((metric) => [metric.name, metric.shows, metric.limit])}
-        />
-        <p>
-          Para avaliar a criação, leia chutes, finalizações no gol e xG juntos. Para avaliar a
-          circulação, compare passes completos e o número de oportunidades. Nenhum desses grupos
-          substitui a leitura dos eventos e do momento em que cada lance aconteceu.
-        </p>
+      <Section id="metricas" title={words["metricas.title"]}>
+        <GuideTable words={words} of="metrics" />
+        <GuideProse words={words} of="metricas" />
       </Section>
 
-      <Section id="diagnostico" title="Passe do sinal para um teste tático">
-        <p>
-          Uma estatística útil leva a uma pergunta verificável. A tabela sugere um próximo teste,
-          não uma resposta universal: a mesma equipe pode precisar de outro ajuste contra um
-          adversário ou em uma situação diferente.
-        </p>
-        <ArticleTable
-          caption="Exemplos de diagnóstico de partida e próximos testes"
-          head={["Sinal", "Pergunta de diagnóstico", "Próximo teste"]}
-          rows={DIAGNOSES.map((row) => [row.signal, row.question, row.test])}
-        />
-        <p>
-          Se a dificuldade estiver no desenho do time, compare as funções de cada esquema no guia de{" "}
-          <Link to="/taticas-e-formacoes">táticas e formações</Link>. Se estiver preparando o
-          próximo jogo, siga a <Link to="/guias">rotina de carreira</Link>.
-        </p>
+      <Section id="diagnostico" title={words["diagnostico.title"]}>
+        <GuideProse words={words} of="diagnostico" />
+        <GuideTable words={words} of="diagnoses" />
+        <GuideProse words={words} of="diagnostico.after" />
       </Section>
 
-      <Section id="comparar" title="Compare partidas com contexto">
-        <p>
-          Anote formação, mentalidade, pressão, amplitude e ritmo junto dos números que está
-          comparando. Registre também o adversário, o mando e qualquer expulsão ou lesão. Uma
-          partida com dez jogadores ou contra uma equipe mais forte não é uma comparação direta com
-          uma escalação completa contra outro adversário.
-        </p>
+      <Section id="comparar" title={words["comparar.title"]}>
+        <GuideProse words={words} of="comparar" />
         <ul>
-          <li>Escolha um indicador que corresponda à pergunta que você quer responder.</li>
-          <li>Compare jogos de contexto parecido sempre que possível.</li>
-          <li>Mude uma instrução por vez e deixe a formação estável durante o teste.</li>
-          <li>Observe se o padrão aparece novamente antes de transformar a exceção em regra.</li>
+          <GuideProse words={words} of="comparar.list" as="li" />
         </ul>
-        <p>
-          xG e posse são úteis como partes de uma leitura, não como notas finais. Uma diferença
-          pequena pode refletir variação da partida; a repetição de um problema em jogos comparáveis
-          dá uma base melhor para revisar seu plano.
-        </p>
+        <GuideProse words={words} of="comparar.after" />
       </Section>
 
-      <Section id="rotina" title="Leve a análise para a próxima rodada">
-        <p>
-          Feche cada revisão com uma frase curta: “Quero testar X porque observei Y; vou comparar Z
-          no próximo jogo”. Por exemplo: “Vou abrir a amplitude porque a equipe teve posse, mas
-          criou poucas oportunidades; vou observar se chegam mais passes ao último terço”. Essa nota
-          ajuda a separar a hipótese do resultado final.
-        </p>
-        <p>
-          Você pode praticar essa leitura em uma <Link to="/partida-rapida">partida rápida</Link>.
-          Na carreira, depois de cada rodada, confira disponibilidade e banco com o guia de{" "}
-          <Link to="/guias">gestão entre partidas</Link>.
-        </p>
+      <Section id="rotina" title={words["rotina.title"]}>
+        <GuideProse words={words} of="rotina" />
       </Section>
-    </ArticleShell>
+    </GuideShell>
   );
 }

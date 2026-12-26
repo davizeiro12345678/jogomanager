@@ -1,12 +1,12 @@
 import { Link } from "@tanstack/react-router";
-import { useState } from "react";
 
-import { type CareerChangeRequest, ConfirmChange } from "@/components/game/ConfirmChange";
+import { AskFirst } from "@/components/game/AskFirst";
+import { useCareerChange } from "@/components/game/career-change";
 import { Crest } from "@/components/game/Crest";
 import { GameShell } from "@/components/game/GameShell";
 import { LedgerEntry } from "@/components/game/LedgerEntry";
-import { EmptyState, NoCareer, SectionCard } from "@/components/game/screen-kit";
-import { Button } from "@/components/ui/button";
+import { shortMoney } from "@/components/game/market/money-week";
+import { NoCareer, SectionCard } from "@/components/game/screen-kit";
 import { toneFor } from "@/components/ui/hud-tone";
 import { useListMotion } from "@/components/ui/use-list-motion";
 import { resign, takeJob, upgradeStaff } from "@/game/career";
@@ -15,7 +15,7 @@ import { staffUpgradeCost } from "@/game/career-staff";
 import { CLUBS, getLeague } from "@/game/data/leagues";
 import { formatMoney } from "@/game/economy";
 import { staffBill, staffCost } from "@/game/events";
-import type { JobOffer, Staff } from "@/game/types";
+import type { Staff } from "@/game/types";
 import { useCareer } from "@/hooks/useCareer";
 import { boardMessages } from "@/i18n/board-messages";
 import { featureMessageLanguage, fillMessage } from "@/i18n/feature-messages";
@@ -38,7 +38,7 @@ export function BoardPage() {
   const words = boardMessages(lang);
   const locale = featureMessageLanguage(lang);
   const invitations = useListMotion<HTMLUListElement>();
-  const [request, setRequest] = useState<CareerChangeRequest | null>(null);
+  const change = useCareerChange(update);
   // Each choice saves the career; the page stays in place while it lands.
   const career = ready ?? settling;
   if (!career) return <NoCareer loading={isLoading} />;
@@ -49,45 +49,6 @@ export function BoardPage() {
   const risk = riskOf(career.pressure);
   const money = (value: number, digits = 1) => formatMoney(value, digits, locale);
   const { budget } = career.finances;
-
-  function askStaff(role: keyof Staff) {
-    const from = career!.staff[role];
-    setRequest({
-      title: fillMessage(words.askStaff, { role: words[role].toLocaleLowerCase(locale) }),
-      text: fillMessage(words.askStaffText, {
-        from,
-        to: from + 1,
-        fee: money(staffUpgradeCost(from)),
-        week: money(staffCost(from + 1) - staffCost(from), 2),
-      }),
-      action: words.yesStaff,
-      keep: words.notNow,
-      refused: words.refusedStaff,
-      apply: (current) => (current.staff[role] === from ? upgradeStaff(current, role) : current),
-    });
-  }
-
-  function askJob(offer: JobOffer) {
-    setRequest({
-      title: fillMessage(words.askJob, { club: CLUBS[offer.clubId]!.name }),
-      text: fillMessage(words.askJobText, { budget: money(offer.budget), n: offer.objective }),
-      action: words.yesJob,
-      keep: words.notNow,
-      refused: words.refusedJob,
-      apply: (current) => takeJob(current, offer.id),
-    });
-  }
-
-  function askResign() {
-    setRequest({
-      title: fillMessage(words.askResign, { club: club.name }),
-      text: words.askResignText,
-      action: words.yesResign,
-      keep: words.stay,
-      refused: words.refusedResign,
-      apply: resign,
-    });
-  }
 
   const offers = career.jobOffers.filter((offer) => CLUBS[offer.clubId]);
   const invites = (
@@ -109,15 +70,37 @@ export function BoardPage() {
                     })}
                   </small>
                 </span>
-                <Button type="button" disabled={locked} onClick={() => askJob(offer)}>
-                  {words.sign}
-                </Button>
+                <AskFirst
+                  label={words.sign}
+                  subject={suitor.name}
+                  // The only way back to work is the one thing to do on this page.
+                  variant={career.sacked && offers.length === 1 ? "default" : "outline"}
+                  yesVariant="default"
+                  disabled={locked}
+                  question={fillMessage(words.askJob, { club: suitor.name })}
+                  detail={fillMessage(words.askJobText, {
+                    budget: money(offer.budget),
+                    n: offer.objective,
+                  })}
+                  yes={words.yesJob}
+                  no={words.notNow}
+                  onYes={() =>
+                    change(career, {
+                      apply: (now) => takeJob(now, offer.id),
+                      refused: words.refusedJob,
+                      focus: "board-head",
+                    })
+                  }
+                />
               </li>
             );
           })}
         </ul>
       ) : (
-        <EmptyState title={words.noOffers} hint={words.noOffersHint} />
+        <p className="text-sm">
+          <strong>{words.noOffers}</strong>{" "}
+          <span className="text-muted-foreground">{words.noOffersHint}</span>
+        </p>
       )}
     </SectionCard>
   );
@@ -125,7 +108,7 @@ export function BoardPage() {
   return (
     <GameShell career={career}>
       <div className="file-page" lang={locale} dir="ltr">
-        <header className="file-head">
+        <header id="board-head" className="file-head">
           <h1>{words.title}</h1>
           <p>
             {career.sacked ? (
@@ -172,18 +155,24 @@ export function BoardPage() {
 
             <div className="file-stack">
               <div className="file-stack file-pair items-start">
-                <SectionCard title={words.staff}>
+                <SectionCard id="board-staff" title={words.staff}>
                   <ul className="file-rows">
                     {ROLES.map((role) => {
                       const level = career.staff[role];
                       const price = staffUpgradeCost(level);
+                      const week = shortMoney(staffCost(level + 1) - staffCost(level), locale);
+                      // Once the next step is out of reach, this row has no button to go back to.
+                      const again =
+                        level + 1 < TOP_LEVEL && budget - price >= staffUpgradeCost(level + 1);
                       return (
                         <li key={role} className="flex-wrap">
                           <span className="min-w-0 flex-1">
                             <strong>{words[role]}</strong>
                             <small>
-                              {fillMessage(words.level, { n: level })}
-                              {role === "olheiro" ? `. ${words.olheiroHint}` : null}
+                              {level < TOP_LEVEL
+                                ? fillMessage(words.level, { n: level, week })
+                                : null}{" "}
+                              {role === "olheiro" ? words.olheiroHint : null}
                             </small>
                           </span>
                           {level >= TOP_LEVEL ? (
@@ -193,15 +182,31 @@ export function BoardPage() {
                               {fillMessage(words.short, { gap: money(price - budget) })}
                             </span>
                           ) : (
-                            <Button
-                              type="button"
+                            <AskFirst
+                              label={fillMessage(words.improve, { fee: money(price) })}
+                              subject={words[role]}
                               variant="outline"
+                              yesVariant="default"
                               disabled={locked}
-                              onClick={() => askStaff(role)}
-                            >
-                              {fillMessage(words.improve, { fee: money(price) })}
-                              <span className="sr-only">: {words[role]}</span>
-                            </Button>
+                              question={fillMessage(words.askStaff, {
+                                role: words[role].toLocaleLowerCase(locale),
+                              })}
+                              detail={fillMessage(words.askStaffText, {
+                                from: level,
+                                to: level + 1,
+                                fee: money(price),
+                                week,
+                              })}
+                              yes={words.yesStaff}
+                              no={words.notNow}
+                              onYes={() =>
+                                change(career, {
+                                  apply: (now) => upgradeStaff(now, role),
+                                  refused: words.refusedStaff,
+                                  focus: again ? undefined : "board-staff",
+                                })
+                              }
+                            />
                           )}
                         </li>
                       );
@@ -217,29 +222,28 @@ export function BoardPage() {
                   <Link to="/perfil" className="file-card-link">
                     {words.profile}
                   </Link>
-                  <Button
-                    type="button"
+                  <AskFirst
+                    label={words.resign}
                     variant="outline"
-                    className="text-destructive"
                     disabled={locked}
-                    onClick={askResign}
-                  >
-                    {words.resign}
-                  </Button>
+                    question={fillMessage(words.askResign, { club: club.name })}
+                    detail={words.askResignText}
+                    yes={words.yesResign}
+                    no={words.stay}
+                    onYes={() =>
+                      change(career, {
+                        apply: resign,
+                        refused: words.refusedResign,
+                        focus: "board-head",
+                      })
+                    }
+                  />
                 </div>
               </SectionCard>
             </div>
           </>
         )}
       </div>
-      {request ? (
-        <ConfirmChange
-          request={request}
-          career={career}
-          update={update}
-          onClose={() => setRequest(null)}
-        />
-      ) : null}
     </GameShell>
   );
 }

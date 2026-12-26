@@ -1,23 +1,19 @@
-import { useQuery } from "@tanstack/react-query";
-
+import { useRealClub } from "@/components/game/record/club-real-world";
 import { SectionCard } from "@/components/game/screen-parts";
 import { fillMessage } from "@/i18n/feature-messages";
 import { prematchMessages } from "@/i18n/prematch-messages";
 import { useT } from "@/i18n/provider";
-import { getClubReal } from "@/lib/real-football.functions";
 
 /** Real-world coach and injury list for a club, from imported match data. */
 export function RealClubInfo({ name }: { name: string }) {
   const words = prematchMessages(useT().lang);
-  const q = useQuery({
-    queryKey: ["club-real", name],
-    queryFn: () => getClubReal({ data: { name } }),
-    staleTime: 30 * 60_000,
-  });
-  if (q.isLoading || q.isError)
+  const q = useRealClub(name);
+  // Without a network the request waits in line, and the reader would wait with it.
+  const failed = q.isError || q.fetchStatus === "paused";
+  if (!q.data && (q.isLoading || failed))
     return (
       <p role="status" className="file-note">
-        {q.isError ? words.realError : `${fillMessage(words.realWait, { name })}…`}
+        {failed ? words.realError : `${fillMessage(words.realWait, { name })}…`}
       </p>
     );
   const d = q.data;

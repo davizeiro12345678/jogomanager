@@ -1,5 +1,7 @@
-import { CLUBS, getLeague } from "./data/leagues";
-import { squadWithout } from "./career-departure";
+import { CLUBS } from "./data/leagues";
+import { leagueOfClub } from "./club-league";
+import { keepsGoalkeeper, squadWithout } from "./career-departure";
+import { valueFor } from "./economy";
 import { boardObjective } from "./career-objective";
 import { closeSpell } from "./events";
 import { makeRng } from "./rng";
@@ -60,17 +62,8 @@ export function isTransferOfferEligible(state: CareerState, offer: TransferOffer
     !!player &&
     player.clubId === state.clubId &&
     !player.loan &&
+    keepsGoalkeeper(state, player.id) &&
     Object.values(state.players).filter((p) => p.clubId === state.clubId).length > 16
-  );
-}
-
-function jobLeagueId(state: CareerState, clubId: string): string | undefined {
-  const club = CLUBS[clubId];
-  if (!club) return undefined;
-  return (
-    Object.entries(state.leagueClubs ?? {}).find(
-      ([, ids]) => Array.isArray(ids) && ids.includes(clubId),
-    )?.[0] ?? club.league
   );
 }
 
@@ -80,7 +73,7 @@ export function isJobOfferEligible(state: CareerState, job: JobOffer): boolean {
     finiteAmount(job.budget) &&
     !!CLUBS[job.clubId] &&
     job.clubId !== state.clubId &&
-    !!jobLeagueId(state, job.clubId)
+    !!leagueOfClub(state, job.clubId)
   );
 }
 
@@ -158,15 +151,27 @@ export function takeJob(state: CareerState, jobId: string): CareerState {
   const job = (state.jobOffers ?? []).find((j) => j.id === jobId);
   if (!job || !isJobOfferEligible(state, job)) return state;
   const club = CLUBS[job.clubId]!;
-  const leagueId = jobLeagueId(state, job.clubId)!;
+  const leagueId = leagueOfClub(state, job.clubId)!;
   const squad = withCustomPlayers(
     job.clubId,
     withRealPlayers(job.clubId, buildSquad(job.clubId)),
-  ).map((p) => withDevelopmentBase(p, state.developmentRulesVersion === 2 ? 2 : 1));
+  ).map((p) => {
+    const frozen = withDevelopmentBase(p, state.developmentRulesVersion === 2 ? 2 : 1);
+    if (state.economyRulesVersion !== 2) return frozen;
+    // The same price a new career gives this squad.
+    return {
+      ...frozen,
+      value: valueFor(p.ovr, p.age, {
+        economyRulesVersion: 2,
+        potential: p.potential,
+        contractYears: p.contractYears,
+      }),
+    };
+  });
   const { lineup, bench } = pickLineup(squad, state.tactics.formation);
   const history = state.sacked ? (state.managerHistory ?? []) : closeSpell(state, "Saiu do clube");
 
-  return {
+  const next: CareerState = {
     ...state,
     leagueId,
     clubId: job.clubId,
@@ -195,6 +200,9 @@ export function takeJob(state: CareerState, jobId: string): CareerState {
     approval: 60,
     objective: job.objective,
     ...defaultV3(club),
+    // Stadium works and training reports belong to the club he left.
+    stadiumUpgrades: 0,
+    trainingReports: [],
     fanApproval: 58,
     pressure: 20,
     offers: [],
@@ -226,6 +234,9 @@ export function takeJob(state: CareerState, jobId: string): CareerState {
       ...state.news,
     ].slice(0, 60),
   };
+  // So does the sponsor deal: defaultV3 above already gave the new club its income.
+  delete next.sponsorContract;
+  return next;
 }
 
 /** Pede demissão: fica sem clube e recebe convites. */
@@ -237,7 +248,7 @@ export function resign(state: CareerState): CareerState {
     ? offers
     : (() => {
         const clubId = pickRandomClubId(rnd, state.clubId);
-        const leagueId = CLUBS[clubId]?.league ?? state.leagueId;
+        const leagueId = leagueOfClub(state, clubId) ?? state.leagueId;
         return [
           {
             id: `job-open-${state.season}-${state.round}`,
@@ -247,7 +258,7 @@ export function resign(state: CareerState): CareerState {
             round: state.round,
             expiresRound: state.round + 99,
             budget: 20,
-            objective: boardObjective(10, getLeague(leagueId).clubs.length),
+            objective: boardObjective(10, leagueClubIds(state, leagueId).length),
           },
         ];
       })();

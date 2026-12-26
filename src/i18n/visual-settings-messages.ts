@@ -6,8 +6,6 @@ import type { Lang } from "./locale-catalog";
 
 const pt = {
   title: "Ajustes visuais",
-  intro:
-    "Deixe o jogo mais bonito ou mais leve. Fica guardado neste aparelho e vale para todas as partidas.",
   reset: "Voltar ao padrão",
   resetAsk:
     "Voltar tudo ao padrão? Qualidade, clima, câmera, corte por clube e placas do estádio serão trocados.",
@@ -18,7 +16,6 @@ const pt = {
   loadingScenes: "Preparando a prévia das cenas",
   auto: "Automático",
 
-  quality: "Qualidade",
   level: "Nível geral",
   quality_baixa: "Baixa",
   quality_media: "Média",
@@ -60,7 +57,6 @@ const pt = {
   sponsorsHint:
     "Escreva até 8 sites de marcas, separados por vírgula. Os logos aparecem nas placas à beira do campo.",
 
-  world: "Clima, horário e gramado",
   weather: "Clima",
   weather_seco: "Seco",
   weather_molhado: "Molhado",
@@ -90,9 +86,6 @@ const pt = {
   tintDarker: "{n} mais escuro",
   grassWear: "Desgaste do gramado",
   grassWearHint: "De um campo impecável a um bem castigado pelos jogos.",
-
-  byClub: "Corte por clube",
-  byClubHint: "Cada estádio pode ter o seu desenho de grama nos jogos em casa.",
 } satisfies Record<
   | `quality_${Exclude<QualityPref, "auto">}`
   | `players_${PlayerDetail}`
@@ -108,7 +101,6 @@ const messages: FeatureMessages<keyof typeof pt> = {
   pt,
   en: {
     title: "Visual settings",
-    intro: "Make the game prettier or lighter. It stays on this device and applies to every match.",
     reset: "Back to default",
     resetAsk:
       "Put everything back to default? Quality, weather, camera, cut by club and stadium boards will change.",
@@ -119,7 +111,6 @@ const messages: FeatureMessages<keyof typeof pt> = {
     loadingScenes: "Preparing the scenes preview",
     auto: "Automatic",
 
-    quality: "Quality",
     level: "Overall level",
     quality_baixa: "Low",
     quality_media: "Medium",
@@ -161,7 +152,6 @@ const messages: FeatureMessages<keyof typeof pt> = {
     sponsorsHint:
       "Write up to 8 brand websites, separated by commas. Their logos appear on the boards beside the pitch.",
 
-    world: "Weather, time and pitch",
     weather: "Weather",
     weather_seco: "Dry",
     weather_molhado: "Wet",
@@ -191,14 +181,9 @@ const messages: FeatureMessages<keyof typeof pt> = {
     tintDarker: "{n} darker",
     grassWear: "Pitch wear",
     grassWearHint: "From a perfect pitch to one worn down by matches.",
-
-    byClub: "Cut by club",
-    byClubHint: "Each stadium can have its own grass design in home matches.",
   },
   es: {
     title: "Ajustes visuales",
-    intro:
-      "Haz el juego más bonito o más ligero. Queda guardado en este dispositivo y vale para todos los partidos.",
     reset: "Volver a lo normal",
     resetAsk:
       "¿Volver todo a lo normal? Cambiarán la calidad, el clima, la cámara, el corte por club y las vallas del estadio.",
@@ -209,7 +194,6 @@ const messages: FeatureMessages<keyof typeof pt> = {
     loadingScenes: "Preparando la vista previa de las escenas",
     auto: "Automático",
 
-    quality: "Calidad",
     level: "Nivel general",
     quality_baixa: "Baja",
     quality_media: "Media",
@@ -251,7 +235,6 @@ const messages: FeatureMessages<keyof typeof pt> = {
     sponsorsHint:
       "Escribe hasta 8 sitios de marcas, separados por comas. Los logos aparecen en las vallas junto al campo.",
 
-    world: "Clima, horario y césped",
     weather: "Clima",
     weather_seco: "Seco",
     weather_molhado: "Mojado",
@@ -281,9 +264,6 @@ const messages: FeatureMessages<keyof typeof pt> = {
     tintDarker: "{n} más oscuro",
     grassWear: "Desgaste del césped",
     grassWearHint: "De un campo impecable a uno muy castigado por los partidos.",
-
-    byClub: "Corte por club",
-    byClubHint: "Cada estadio puede tener su propio dibujo de césped en los partidos de local.",
   },
 };
 

@@ -1,0 +1,74 @@
+import shell from "../guide-shell/pt";
+
+const words = {
+  ...shell,
+  title: "Construa a trajetória de um jogador de futebol",
+  intro:
+    "Neste modo você acompanha um atleta, em vez de administrar todas as decisões de um clube. Crie identidade e posição, escolha onde começar, planeje o treino semanal e participe dos lances que podem marcar a temporada.",
+  updated: "outubro de 2026",
+  careers: "Ver minhas carreiras",
+  athletes: "Gerenciar atletas",
+
+  "modo.toc": "Como a carreira de jogador funciona",
+  "modo.title": "Uma trajetória centrada no atleta",
+  "modo.1":
+    "A carreira individual acompanha um personagem de semana em semana: treino, possível participação na partida, desempenho, evolução e mudanças de clube. Você não escolhe a escalação inteira nem controla todos os lances como técnico. Em vez disso, decide a preparação do seu atleta e responde a momentos importantes da partida.",
+  "modo.2":
+    "Esse foco muda a pergunta de cada rodada. Em vez de “qual esquema serve ao meu elenco?”, você avalia “qual área devo treinar?”, “estou pronto para jogar?” e “qual opção combina com meus atributos e com o risco do lance?”.",
+
+  "criar.toc": "Crie identidade e escolha uma posição",
+  "criar.title": "Crie identidade e escolha uma posição",
+  "criar.1":
+    "Na criação você define nome e apelido, nacionalidade e cidade, número, pé preferido, altura, tipo físico e aparência. A posição afeta os atributos valorizados e os tipos de treino e de situação que aparecem durante a carreira.",
+  "criar.cards.1.title": "Posições disponíveis",
+  "criar.cards.1.text": "Goleiro, zagueiro, lateral, volante, meia, ponta e atacante.",
+  "criar.cards.2.title": "Seu perfil",
+  "criar.cards.2.text":
+    "Personalidade, características físicas e origem compõem o ponto de partida do personagem.",
+  "criar.after.1":
+    "Overall ajuda a resumir o momento, mas não substitui os atributos específicos da posição. Ao decidir o que desenvolver, compare as áreas de treino com a função que você quer exercer em campo.",
+
+  "origem.toc": "Escolha origem e primeiro clube",
+  "origem.title": "Escolha a origem e leia as opções de clube",
+  "origem.1":
+    "A origem muda o contexto inicial e a lista de clubes que aparece para a escolha. A base permite selecionar um clube da liga; a peneira oferece uma lista menor de opções; a várzea apresenta outro caminho de entrada. O jogo também altera o ponto de partida do atleta conforme a origem escolhida.",
+  "origem.2":
+    "Use o preview da criação para comparar clube, posição e aparência antes de confirmar. Não existe uma origem que garanta titularidade ou prêmios: a carreira avança com condição, atributos, decisões de treino e situações simuladas ao longo das semanas.",
+
+  "semana.toc": "Planeje treino e decisões de jogo",
+  "semana.title": "Planeje o treino e decida os lances importantes",
+  "semana.1":
+    "A rotina semanal permite selecionar áreas de treino e uma intensidade leve, normal ou pesada. A intensidade mais alta envolve um risco maior de lesão, então leve em conta a energia do atleta, a posição e o que vem na temporada. Treinar uma área é uma decisão de desenvolvimento, não uma garantia de aumento fixo de overall.",
+  "semana.2":
+    "Antes da partida, você pode preparar decisões para momentos importantes. As opções destacam atributos relacionados ao lance e mostram um nível de risco. Escolher a opção mais agressiva pode oferecer uma recompensa diferente, mas também aumenta a chance de não dar certo; uma alternativa segura pode ser adequada quando a prioridade é preservar a jogada.",
+  "semana.3":
+    "Depois, confira minutos, função na partida, nota, gols, assistências e o resumo dos lances. Leia esse relatório com o treino e a condição física para decidir o foco da semana seguinte.",
+
+  "temporadas.toc": "Acompanhe contrato, temporadas e legado",
+  "temporadas.title": "Acompanhe contrato, mudanças de clube e legado",
+  "temporadas.1":
+    "O painel registra temporada, semana, contrato, desempenho e notícias da trajetória. Com o avanço da carreira podem surgir renovações ou ofertas de outros clubes; examine os termos e a situação do atleta antes de escolher. Lesões também fazem parte do percurso e podem alterar as decisões de treino e participação.",
+  "temporadas.2":
+    "Cada temporada deixa uma linha de histórico com partidas, titularidades, gols, assistências e avaliação. Quando decidir encerrar a trajetória, o painel mantém um resumo do legado para você rever a história construída.",
+
+  "arquivo.toc": "Guarde trajetórias separadas",
+  "arquivo.title": "Guarde trajetórias separadas",
+  "arquivo.1":
+    "O arquivo de carreiras mantém três espaços de jogador e um save de treinador separado. Você pode voltar à lista de trajetórias para continuar uma história ou começar outra sem substituir os demais atletas. O estado de salvamento indica se a carreira está apenas neste aparelho ou sincronizada com a conta.",
+  "arquivo.2":
+    "Para entender a continuidade local e a sincronização, leia também o guia de [jogo offline e salvamento](/jogar-offline). Para assumir o comando do clube inteiro, comece pelo [guia de carreira de manager](/guias).",
+
+  "faq.1.q": "A carreira de jogador substitui a carreira de treinador?",
+  "faq.1.a":
+    "Não. São modos separados: na carreira de treinador você administra o clube; na carreira de jogador você acompanha um atleta, sua semana de treino e suas decisões nos lances importantes.",
+  "faq.2.q": "Quantos atletas posso manter?",
+  "faq.2.a":
+    "O arquivo de carreiras oferece três espaços para trajetórias de jogador. Cada espaço pode ser retomado separadamente do save de treinador.",
+  "faq.3.q": "Treinar pesado garante que o atleta vai evoluir mais?",
+  "faq.3.a":
+    "A intensidade é uma escolha de risco e desenvolvimento, não uma promessa de resultado. O treino também afeta energia e pode causar lesão; escolha considerando a condição e a profundidade da temporada.",
+  "faq.4.q": "Posso jogar como goleiro?",
+  "faq.4.a":
+    "Sim. A criação permite escolher goleiro, zagueiro, lateral, volante, meia, ponta ou atacante; a carreira adapta as áreas de treino e os lances à posição escolhida.",
+};
+export default words;

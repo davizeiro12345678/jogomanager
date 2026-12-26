@@ -16,11 +16,15 @@
 // ============================================================================
 
 import { Link } from "@tanstack/react-router";
+import { useState } from "react";
 
 import { GameShell } from "@/components/game/GameShell";
 import { Button } from "@/components/ui/button";
-import { SkeletonRows } from "@/components/ui/content-state";
+import { ErrorPanel, SkeletonRows } from "@/components/ui/content-state";
+import { useCareer } from "@/hooks/useCareer";
 import { careerScreenMessages } from "@/i18n/career-screen-messages";
+import { careerUnreadMessages } from "@/i18n/career-unread-messages";
+import { featureMessageLanguage } from "@/i18n/feature-messages";
 import { useT } from "@/i18n/provider";
 
 export { EmptyState, ErrorPanel, SkeletonRows } from "@/components/ui/content-state";
@@ -36,6 +40,9 @@ export {
 /**
  * Estado padrão de "sem carreira": navegação do jogo + cartão com explicação
  * e caminho para começar. Substitui os 18 blocos artesanais espalhados.
+ *
+ * A save that could not be read is not a missing save: then it says so and
+ * tries again, instead of inviting the player to start over.
  */
 export function NoCareer({
   hint,
@@ -48,6 +55,27 @@ export function NoCareer({
   title?: string;
 }) {
   const { t, lang } = useT();
+  const { career, status, retry } = useCareer();
+  const failed = !career && (status === "error" || status === "offline");
+  // The notice stays while the page tries again, with the button that was pressed.
+  const [unread, setUnread] = useState(failed);
+  if (failed ? !unread : unread && status !== "loading") setUnread(!unread);
+  if (failed || unread) {
+    const words = careerUnreadMessages(lang);
+    return (
+      <GameShell career={null}>
+        <div lang={featureMessageLanguage(lang)}>
+          <h1 className="sr-only">{title ?? t("shell.career")}</h1>
+          <ErrorPanel
+            title={words.title}
+            hint={status === "loading" ? words.trying : words.hint}
+            retryLabel={words.retry}
+            onRetry={() => void retry()}
+          />
+        </div>
+      </GameShell>
+    );
+  }
   if (loading) {
     return (
       <GameShell career={null}>

@@ -1,4 +1,5 @@
 import { useId } from "react";
+import "./range-field.css";
 
 /** A slider that says its value beside its name, and to screen readers too. */
 export function RangeField({
@@ -6,6 +7,7 @@ export function RangeField({
   value,
   text,
   hint,
+  description,
   min,
   max,
   step = 1,
@@ -17,6 +19,8 @@ export function RangeField({
   /** The value as it should be read, such as "€12,5M". */
   text: string;
   hint?: string;
+  /** What the control changes, below it and read after its value. */
+  description?: string;
   min: number;
   max: number;
   step?: number;
@@ -25,28 +29,27 @@ export function RangeField({
 }) {
   const id = useId();
   return (
-    <div className="min-w-0">
-      <p className="flex flex-wrap items-baseline justify-between gap-x-3 text-sm">
-        <label htmlFor={id} className="font-medium">
-          {label}
-        </label>
+    <div className="range-field">
+      <p>
+        <label htmlFor={id}>{label}</label>
         <span>
-          <strong className="font-mono">{text}</strong>
-          {hint ? <span className="text-muted-foreground"> · {hint}</span> : null}
+          <strong>{text}</strong>
+          {hint ? <span> · {hint}</span> : null}
         </span>
       </p>
       <input
         id={id}
         type="range"
-        className="h-11 w-full cursor-pointer accent-primary"
         min={min}
         max={max}
         step={step}
         value={value}
         disabled={disabled}
         aria-valuetext={text}
+        aria-describedby={description ? `${id}-about` : undefined}
         onChange={(e) => onChange(Number(e.target.value))}
       />
+      {description ? <p id={`${id}-about`}>{description}</p> : null}
     </div>
   );
 }

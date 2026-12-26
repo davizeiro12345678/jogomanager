@@ -37,8 +37,6 @@ import { MatchMinimap } from "@/components/game/MatchMinimap";
 
 import { nextCameraMode } from "@/game/camera-modes";
 
-import { FpsPanel } from "@/components/game/FpsPanel";
-
 import { fpsMeter, type FpsMeasurementContext } from "@/game/fps-meter";
 import { evaluateMatchQuality, type MatchQualityTrend } from "@/game/match-quality-autotune";
 import type { RenderedFrameSample } from "@/components/game/graphics-probe";
@@ -126,6 +124,10 @@ const FALLBACK_LOOK: ManagerLook = {
 
 const INTRO_KEY = "manager3d.prematchIntro";
 
+// Off for most players, who then never download it.
+const FpsPanel = lazy(() =>
+  import("@/components/game/FpsPanel").then((m) => ({ default: m.FpsPanel })),
+);
 const PrematchCeremony = lazy(() =>
   import("@/components/game/PrematchCeremony").then((module) => ({
     default: module.PrematchCeremony,
@@ -785,14 +787,16 @@ function LiveMatch({
       )}
       {visual.showFps ? (
         <div className="match-fps pointer-events-none absolute right-3 top-3 z-20">
-          <FpsPanel
-            quality={quality}
-            source="rendered"
-            active={measurementActive}
-            phase={measurementPhase}
-            measurementKey={measurementContextKey}
-            detail={{ [t("match.camera")]: camera, [t("match.speed")]: speed }}
-          />
+          <Suspense fallback={null}>
+            <FpsPanel
+              quality={quality}
+              source="rendered"
+              active={measurementActive}
+              phase={measurementPhase}
+              measurementKey={measurementContextKey}
+              detail={{ [t("match.camera")]: camera, [t("match.speed")]: speed }}
+            />
+          </Suspense>
         </div>
       ) : null}
 

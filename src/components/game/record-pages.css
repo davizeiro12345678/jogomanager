@@ -1,15 +1,61 @@
-/* Statistics and the press room. Tables, rows and folds come from career-file.css. */
+/* Results, statistics and the press room. Tables, rows and folds come from career-file.css. */
+
+/* The last match: the score in the middle, a club on each side. */
+.last-match-score {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-3);
+  max-width: 32rem;
+  margin-block: var(--space-4);
+  text-align: center;
+}
+.last-match-score > span {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-2);
+}
+.last-match-score > :not(.last-match-side) strong {
+  font-family: var(--font-mono);
+  font-size: var(--text-4xl);
+  line-height: 1.1;
+}
+.last-match-side strong {
+  overflow-wrap: anywhere;
+  font-size: var(--text-sm);
+  line-height: 1.4;
+}
+.last-match-score .file-tag {
+  margin-inline-end: 0;
+}
+.last-match-form {
+  display: grid;
+  align-content: start;
+  gap: var(--space-2);
+}
+
+/* Name, four figures: the phone draws the short column names and nothing scrolls. */
+.stats-choices {
+  display: grid;
+  gap: var(--space-4);
+  margin-block-end: var(--space-4);
+}
+.stats-choices > .choice-group {
+  margin-block-start: 0;
+}
 .career-content .stats-table :is(thead th:not(:first-child), td) {
   text-align: end;
 }
 .career-content .stats-table tbody th {
-  min-width: 11rem;
   height: 44px;
+  overflow-wrap: anywhere;
 }
 .stats-table thead button {
   display: inline-flex;
   align-items: center;
+  justify-content: flex-end;
   gap: var(--space-1);
+  min-width: 44px;
   min-height: 44px;
   font-weight: 600;
   white-space: nowrap;
@@ -25,6 +71,39 @@
 }
 .stats-table [aria-sort] svg {
   visibility: visible;
+}
+.stats-short {
+  display: none;
+}
+@container career-content (min-width: 52rem) {
+  .stats-choices {
+    grid-template-columns: auto auto;
+    justify-content: space-between;
+  }
+}
+@container career-content (max-width: 40rem) {
+  .stats-short {
+    display: inline;
+  }
+  .stats-name {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .career-content .stats-table :is(thead th:not(:first-child), td) {
+    padding-inline: var(--space-1);
+  }
+  .career-content .stats-table :is(thead, tbody) th:first-child {
+    padding-inline-start: 0;
+  }
+  .stats-table thead button {
+    gap: 0;
+  }
+  .stats-table th:not([aria-sort]) svg {
+    display: none;
+  }
 }
 
 /* Two players: the higher figure of each pair is the bright one. */
@@ -58,24 +137,62 @@
 .stats-duel-bars > :first-child {
   transform: scaleX(-1);
 }
-.career-content .file-pair .file-folds {
-  grid-template-columns: minmax(0, 1fr);
-}
-
-/* The news reads as one column of short stories. */
-.news-list {
+/* The press room: one headline, then a column of short stories for each round. */
+.news-lead {
   display: grid;
-  gap: var(--space-4);
+  justify-items: start;
+  gap: var(--space-3);
+  max-width: 48rem;
+  margin-block-end: var(--space-8);
+  padding: var(--space-6);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  background: var(--card);
+}
+.career-content .news-lead h2 {
+  font-size: var(--text-3xl);
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.career-content .news-lead > p:not(.file-note) {
+  font-size: var(--text-base);
+  line-height: 1.5;
+}
+.news-subjects {
   max-width: 48rem;
 }
-.news-list article {
-  padding-block-end: var(--space-4);
+.news-round {
+  max-width: 48rem;
+  margin-block-start: var(--space-8);
+}
+.career-content .news-round > h2 {
+  margin-block-end: var(--space-2);
+  font-size: var(--text-xl);
+}
+.news-round li {
+  padding-block: var(--space-3);
   border-block-end: 1px solid var(--border);
 }
-.career-content .news-list h2 {
-  margin-block: var(--space-2) var(--space-1);
+.news-round li > div {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.news-round li .file-tag {
+  flex-shrink: 0;
+  margin-inline-end: 0;
+}
+.career-content .news-round li h3 {
   font-family: var(--font-sans);
   font-size: var(--text-base);
   font-weight: 600;
   letter-spacing: 0;
+}
+.news-round li > p {
+  margin-block-start: var(--space-1);
+  color: var(--muted-foreground);
+  font-size: var(--text-sm);
+  line-height: 1.5;
 }
