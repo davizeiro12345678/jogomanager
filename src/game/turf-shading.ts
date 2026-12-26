@@ -86,15 +86,28 @@ float pitchPaint(vec2 xz, vec2 dx, vec2 dy, float edge, float ragged) {
 
 /**
  * Requires `pitchUniforms` (see pitch-material) to be bound. TURF_LEAN is the
- * low preset: the same sward without its finest growth and its puddles.
+ * low preset: the same sward without its finest growth and its puddles. What
+ * never changes during a match it reads from `turfField`, drawn once by
+ * `bakeTurfField` with these same functions.
  */
 export const TURF_SHADING_GLSL = /* glsl */ `${SHADE_EDGE_GLSL}
+// The hardest pass of the roller stays inside the eight bits of a texel.
+const float TURF_LAY_SPAN = 2.4;
 uniform vec3 turfTint;
 uniform vec4 turfMow; uniform float turfRings;
 uniform vec2 pitchHalf; uniform vec3 pitchKeyDirection;
 uniform vec4 pitchShade; uniform float pitchShadeStrength; uniform float pitchShadeTurn;
-uniform float pitchWet; uniform float pitchFloodlight; uniform float pitchTime;
-uniform float pitchPlayed;
+uniform float pitchFloodlight; uniform float pitchTime; uniform float pitchPlayed;
+#ifdef TURF_LEAN
+  uniform sampler2D turfField;
+  // Neither changes during a match. As constants, the compiler drops the film
+  // of water from a dry pitch and the puddles from every one.
+  const float pitchWet = TURF_WET;
+  const float turfPool = 0.0;
+#else
+  uniform float pitchWet;
+  float turfPool;
+#endif
 float turfHash(vec2 p) {
   vec3 q = fract(p.xyx * vec3(0.1031, 0.1030, 0.0973));
   q += dot(q, q.yzx + 33.33);
@@ -132,26 +145,24 @@ vec2 turfMowing(vec2 xz, vec2 footprint, float ragged) {
 // Terms the caller reuses for wetness, snow and roughness.
 const mat2 TURF_CLUMP_TURN = mat2(0.6, 0.8, -0.8, 0.6);
 vec2 turfClump(vec2 xz) { return TURF_CLUMP_TURN * xz * 0.137 + 0.31; }
-float turfPatch; float turfFleck; vec2 turfLay; float turfTraffic; float turfPool;
+float turfPatch; float turfFleck; vec2 turfLay; float turfTraffic; float turfDrift;
 // Share of the sun that the stands take away. It never enters the shadow map,
-// so it is the same on every tier, and nothing lit by the sun may ignore it.
+// so nothing lit by the sun may ignore it. The low preset draws none.
 float turfShade(vec2 xz) {
-  return shadeEdge(xz * pitchShade.zw - pitchShade.xy, pitchShadeTurn) * pitchShadeStrength;
+  #ifdef TURF_LEAN
+    return 0.0;
+  #else
+    return shadeEdge(xz * pitchShade.zw - pitchShade.xy, pitchShadeTurn) * pitchShadeStrength;
+  #endif
 }
-vec3 turfColour(vec2 xz, vec2 footprint, float ragged) {
-  // The nine authored pitches average this one green, to a hundredth.
-  vec3 sward = vec3(0.0375, 0.1395, 0.0278) * turfTint;
+// What the place decides, softened to the width of a pixel. None of it changes
+// during a match, so the low preset has it drawn once (bakeTurfField).
+void turfGround(vec2 xz, vec2 footprint, float ragged) {
   // Two scales of growth, turned against each other so that no lattice shows.
   // The smaller one fades before a pixel could skip over it.
   turfPatch = turfNoise(xz * 0.13 + 7.3);
-  #ifdef TURF_LEAN
-    turfFleck = 0.0;
-  #else
-    turfFleck = turfNoise(mat2(0.8, 0.6, -0.6, 0.8) * xz * 1.3)
-      * (1.0 - smoothstep(0.15, 0.6, max(footprint.x, footprint.y)));
-  #endif
-  // Moisture swells over some sixty metres: too slow for its sines to alias.
-  float damp = turfPatch * 0.5 + sin(xz.x * 0.093 + xz.y * 0.041 + 1.7) * sin(xz.y * 0.117 - xz.x * 0.033) * 0.4;
+  turfFleck = turfNoise(mat2(0.8, 0.6, -0.6, 0.8) * xz * 1.3)
+    * (1.0 - smoothstep(0.15, 0.6, max(footprint.x, footprint.y)));
   turfLay = turfMowing(xz, footprint, ragged + turfPatch * 0.09 + turfFleck * 0.07);
   vec2 q = abs(xz);
   vec2 field = pitchHalf - 5.0;
@@ -163,15 +174,26 @@ vec3 turfColour(vec2 xz, vec2 footprint, float ragged) {
   float run = 1.0 - smoothstep(0.15, 0.85, abs(q.y - field.y - 1.0));
   // Wear comes in patches a stride wide, never as an even stain.
   turfTraffic = clamp(max(max(mouth, spots * 0.44), max(centre * 0.26, run * 0.4)) * (1.0 + turfFleck * 0.7), 0.0, 1.0);
+}
+vec3 turfColour(vec2 xz, vec2 footprint, float ragged) {
+  // The nine authored pitches average this one green, to a hundredth.
+  vec3 sward = vec3(0.0375, 0.1395, 0.0278) * turfTint;
   // Heavy rain stands where boots have pressed the ground down, never on the
   // open pitch. A merely damp one keeps water in its worst spots only, and
   // melting snow at night none.
   #ifdef TURF_LEAN
-    turfPool = 0.0;
+    vec4 field = texture2D(turfField, xz / pitchHalf * 0.5 + 0.5);
+    turfLay = (field.rg - 0.5) * TURF_LAY_SPAN;
+    turfPatch = turfDrift = field.b * 2.0 - 1.0;
+    turfTraffic = field.a;
+    turfFleck = 0.0;
   #else
+    turfGround(xz, footprint, ragged);
     turfPool = pitchWet < 0.5 ? 0.0 : smoothstep(0.31, 0.53,
       turfTraffic * (0.50 + 0.14 * pitchPlayed) + turfPatch * 0.26 + turfFleck * 0.13 + (pitchWet - 1.0) * 0.62);
   #endif
+  // Moisture swells over some sixty metres: too slow for its sines to alias.
+  float damp = turfPatch * 0.5 + sin(xz.x * 0.093 + xz.y * 0.041 + 1.7) * sin(xz.y * 0.117 - xz.x * 0.033) * 0.4;
   vec2 view = cameraPosition.xz - xz;
   float reach = max(length(view), 0.2);
   view /= reach;
@@ -194,18 +216,29 @@ vec3 turfColour(vec2 xz, vec2 footprint, float ragged) {
   colour *= mix(vec3(1.0), vec3(0.66, 0.76, 0.74), pitchWet);
   return colour * mix(vec3(1.0), vec3(1.22, 0.97, 0.80), turfTraffic * 0.55);
 }
+// The middle of the pitch is trodden thin; the corners stay white.
+float turfPlay(vec2 xz) {
+  return 1.0 - smoothstep(0.1, 1.05, length(xz / pitchHalf * vec2(0.8, 1.0)));
+}
+// Snow lies in drifts of every size, and boots scatter it into smaller ones.
+float turfDrifts(vec2 xz) {
+  float drift = turfNoise(mat2(0.6, -0.8, 0.8, 0.6) * xz * 0.43 + 11.0);
+  float steps = turfNoise(mat2(0.8, 0.6, -0.6, 0.8) * xz * 1.05 + 31.0);
+  return turfPatch * 0.22 + drift * 0.24 + steps * (0.10 + 0.20 * turfPlay(xz));
+}
 // Share of the ground under snow, after turfColour. edge = pitchLineEdge here,
 // tips = how far leaves and clumps stand out, soft = half the width of the rim.
 float turfSnow(vec2 xz, float edge, float tips, float soft) {
-  // Snow lies in drifts of every size, and boots scatter it into smaller ones.
-  // The middle of the pitch is trodden thin; the corners stay white.
-  float drift = turfNoise(mat2(0.6, -0.8, 0.8, 0.6) * xz * 0.43 + 11.0);
-  float steps = turfNoise(mat2(0.8, 0.6, -0.6, 0.8) * xz * 1.05 + 31.0);
-  float play = 1.0 - smoothstep(0.1, 1.05, length(xz / pitchHalf * vec2(0.8, 1.0)));
+  float play = turfPlay(xz);
+  #ifdef TURF_LEAN
+    // Under snow the field holds the drifts in place of the growth.
+    float drifts = turfDrift;
+  #else
+    float drifts = turfDrifts(xz);
+  #endif
   // The ground staff sweep a strip along every line.
   float swept = 1.0 - smoothstep(0.14, 0.37 + soft, edge + turfFleck * 0.09);
-  float depth = 0.46 + turfPatch * 0.22 + drift * 0.24 + turfFleck * 0.20
-    + steps * (0.10 + 0.20 * play) - turfTraffic * 0.7 - play * (0.34 + 0.22 * pitchPlayed) - swept;
+  float depth = 0.46 + drifts + turfFleck * 0.20 - turfTraffic * 0.7 - play * (0.34 + 0.22 * pitchPlayed) - swept;
   // Trodden ground keeps a frosted veil: bare green would compete with the
   // players. Only the swept strips are clean, for the orange paint.
   return mix(0.22 * (1.0 - swept), 1.0, smoothstep(-soft, soft, depth - tips));
@@ -295,3 +328,25 @@ export const SNOW_GLSL = "vec3(0.42, 0.485, 0.56)";
 export const TURF_SPECULAR_GLSL = /* glsl */ `#include <lights_physical_fragment>
   material.specularF90 = mix(0.25, 0.42, pitchWet);
   material.specularColorBlended *= mix(0.45, 1.0, pitchWet);`;
+
+/**
+ * TURF_MATTE: a dry sward is no mirror, yet each lamp paid for a full highlight
+ * on every pixel of the pitch. The low preset keeps only what that highlight
+ * came to on average, a trace of the lamp's own white.
+ */
+export const TURF_MATTE_GLSL = /* glsl */ `#include <lights_physical_pars_fragment>
+#ifdef TURF_MATTE
+  void turfDirect(const in IncidentLight lamp, const in vec3 at, const in vec3 up, const in vec3 eye,
+    const in vec3 coat, const in PhysicalMaterial material, inout ReflectedLight lit) {
+    lit.directDiffuse += saturate(dot(up, lamp.direction)) * lamp.color * BRDF_Lambert(material.diffuseContribution + TURF_GLEAM);
+  }
+  void turfIndirect(const in vec3 light, const in vec3 at, const in vec3 up, const in vec3 eye,
+    const in vec3 coat, const in PhysicalMaterial material, inout ReflectedLight lit) {
+    lit.indirectDiffuse += light * BRDF_Lambert(material.diffuseContribution);
+  }
+  #undef RE_Direct
+  #define RE_Direct turfDirect
+  #undef RE_IndirectDiffuse
+  #define RE_IndirectDiffuse turfIndirect
+  #undef RE_IndirectSpecular
+#endif`;

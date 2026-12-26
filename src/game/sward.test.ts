@@ -134,7 +134,8 @@ it("lays one snow field on ground and leaves, swept clean along the painted line
   expect(compile(dry).vertexShader).not.toMatch(/buried|@/);
   // Nothing whitens the strip that carries the orange paint, veil included.
   expect(ground).toMatch(/mix\(0\.\d+ \* \(1\.0 - swept\), 1\.0/);
-  // The low preset lies under the same snow, swept along the same lines.
+  // One text for every preset, swept along the same lines. The low one reads
+  // its drifts from the stored field, which turf-field.test.ts covers.
   expect(compile(low).fragmentShader).toBe(ground);
   expect(ground.indexOf("float snowCover")).toBeLessThan(ground.indexOf("vec4 paint"));
   for (const material of [pitch, low, leaves, dry]) material.dispose();

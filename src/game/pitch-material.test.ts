@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 import * as THREE from "three";
 import { createPitchSurfaceMaterial, pitchSurfaceUniforms } from "./pitch-material";
+import { TURF_MATTE_GLSL } from "./turf-shading";
 
 type Options = Parameters<typeof createPitchSurfaceMaterial>[0];
 const PLAIN: Options = { wearOpacity: 0, tint: new THREE.Color("white"), wet: 0, high: false };
@@ -41,7 +42,7 @@ it("separates the native, the full and the lean pitch programs", () => {
   [native, full, lean].forEach((material) => material.dispose());
 });
 
-it("reads one texture for the low preset and spares it the second coat of reflections", () => {
+it("reads the leaves and the stored field once each for the low preset, without a second coat", () => {
   const lean = createPitchSurfaceMaterial({
     ...PLAIN,
     wet: 0.9,
@@ -49,16 +50,34 @@ it("reads one texture for the low preset and spares it the second coat of reflec
   });
   expect(lean).not.toBeInstanceOf(THREE.MeshPhysicalMaterial);
   // What the preprocessor leaves of the text that the pitch adds.
-  const added = compile(lean).fragmentShader.replace(
-    /#ifdef TURF_LEAN\n([\s\S]*?)#else[\s\S]*?#endif/g,
-    "$1",
-  );
+  const added = compile(lean)
+    .fragmentShader.replace(/#ifndef TURF_LEAN\n[\s\S]*?#endif/g, "")
+    .replace(/#ifdef TURF_LEAN\n([\s\S]*?)(?:#else[\s\S]*?)?#endif/g, "$1");
+  expect(added).not.toContain("TURF_LEAN");
   expect(added.match(/texture2D\(turfTile/g)).toHaveLength(1);
+  expect(added.match(/texture2D\(turfField/g)).toHaveLength(1);
   expect(added).not.toMatch(/texture(?:2D|Lod)\((?:pitchWear|turfAlbedo|pitchMarkings)/);
-  expect(added).toMatch(/turfPool = 0\.0;/);
+  // Constants, so that the compiler leaves out what they switch off.
+  expect(added).toMatch(/const float turfPool = 0\.0;/);
+  expect(added.match(/turfPool = /g)).toHaveLength(1);
+  expect(added).toMatch(/const float pitchWet = TURF_WET;/);
+  expect(added).not.toMatch(/uniform float pitchWet\b/);
+  expect(lean.defines).toHaveProperty("TURF_WET", "0.9000");
   // Paint, mowing and colour are the very ones of the other presets.
   for (const shared of ["pitchPaint(groundXZ", "turfColour(groundXZ", "turfLamps(groundXZ"])
     expect(added).toContain(shared);
+  lean.dispose();
+});
+
+it("replaces the highlights of the lamps through switches that the engine still has", () => {
+  const lean = createPitchSurfaceMaterial({ ...PLAIN, broadcastSurface: { ...FIELD, lean: true } });
+  expect(compile(lean).fragmentShader).toContain(TURF_MATTE_GLSL);
+  for (const name of ["RE_Direct", "RE_IndirectDiffuse", "RE_IndirectSpecular"]) {
+    expect(THREE.ShaderChunk.lights_physical_pars_fragment).toMatch(
+      new RegExp(`#define ${name}\\s`),
+    );
+    expect(TURF_MATTE_GLSL).toContain(`#undef ${name}\n`);
+  }
   lean.dispose();
 });
 

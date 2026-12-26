@@ -12,9 +12,10 @@ import type { SunwardEdge } from "@/game/stadium-structure";
 import { underStands } from "@/game/stand-shade";
 import { ktx2, needsKtx2ProceduralFallback, onKtx2Ready } from "@/game/textures/ktx2";
 import { pitchTextureSelection } from "@/game/textures/pitch-texture-selection";
+import { bakeTurfField } from "@/game/turf-field";
 import { useResolvedVisual, useVisual } from "@/game/visual-settings";
-import { useFrame } from "@react-three/fiber";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useFrame, useThree } from "@react-three/fiber";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import type { Quality } from "../Stadium3D";
 import { GrassChunks } from "./GrassChunks";
@@ -254,6 +255,25 @@ export function Pitch({
         : {}),
     });
   }, [tex, rough, norm, normalScale, tint, wet, snow, quality, low, webgl2, mow]);
+  const gl = useThree((state) => state.gl);
+  const invalidate = useThree((state) => state.invalidate);
+  // Before the first frame: a pitch without its field has no stripes.
+  useLayoutEffect(() => {
+    if (!webgl2 || !low) return undefined;
+    let field = bakeTurfField(gl, surface, snow);
+    // One drawn while the graphics context was lost came out blank.
+    const redraw = () => {
+      field.dispose();
+      field = bakeTurfField(gl, surface, snow);
+      invalidate();
+    };
+    const canvas = gl.domElement;
+    canvas.addEventListener("webglcontextrestored", redraw);
+    return () => {
+      canvas.removeEventListener("webglcontextrestored", redraw);
+      field.dispose();
+    };
+  }, [gl, invalidate, surface, webgl2, low, snow]);
   useEffect(() => {
     if (!webgl2) return undefined;
     const uniforms = pitchSurfaceUniforms(surface);

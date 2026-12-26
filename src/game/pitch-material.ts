@@ -6,6 +6,7 @@ import {
   SNOW_GLSL,
   PITCH_PAINT_GLSL,
   softenShadowFrustum,
+  TURF_MATTE_GLSL,
   TURF_SHADING_GLSL,
   TURF_SHADOW_COVER_GLSL,
   TURF_SPECULAR_GLSL,
@@ -35,7 +36,8 @@ export type PitchSurfaceOptions = {
     mow?: MowPattern;
     /** Leaf tone, height and tilt; neutral until the worker delivers it. */
     tile?: THREE.Texture | null;
-    /** The low preset: one texture read, no growth noise and no puddles. */
+    /** The low preset: stripes, growth and wear drawn once (`bakeTurfField`),
+     * no puddles and, while dry, no highlights. */
     lean?: boolean;
   };
 };
@@ -89,6 +91,7 @@ function pitchUniforms(options: PitchSurfaceOptions, wet: number) {
     turfMow: { value: layout.mow },
     turfRings: { value: layout.rings },
     turfTile: { value: (broadcast?.tile ?? null) as THREE.Texture | null },
+    turfField: { value: null as THREE.Texture | null },
   };
 }
 
@@ -126,9 +129,12 @@ export function createPitchSurfaceMaterial(options: PitchSurfaceOptions) {
   const uniforms = pitchUniforms(options, wet);
   material.userData["pitchUniforms"] = uniforms;
   material.customProgramCacheKey = () =>
-    `match-pitch-layers-v30:${snow}:${broadcast ? lean : "native"}`;
+    `match-pitch-layers-v31:${snow}:${broadcast ? lean : "native"}`;
   if (!broadcast) return material;
-  if (lean) material.defines = { ...material.defines, TURF_LEAN: "" };
+  if (lean) material.defines = { ...material.defines, TURF_LEAN: "", TURF_WET: wet.toFixed(4) };
+  // Rain needs the highlights: they are what makes the pitch look wet.
+  if (lean && wet < 0.5)
+    material.defines = { ...material.defines, TURF_MATTE: "", TURF_GLEAM: "0.010" };
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
     compileBroadcastSurface(shader, snow);
@@ -138,7 +144,7 @@ export function createPitchSurfaceMaterial(options: PitchSurfaceOptions) {
 
 type PitchShader = Parameters<THREE.Material["onBeforeCompile"]>[0];
 
-/** Two texture reads, the leaf tile at two scales. One when lean. */
+/** Two texture reads: the leaf tile at two scales or, when lean, once beside the field. */
 function compileBroadcastSurface(shader: PitchShader, snow: boolean) {
   shader.vertexShader = shader.vertexShader
     .replace("#include <common>", "#include <common>\nvarying vec2 vPitchUv;")
@@ -154,6 +160,7 @@ function compileBroadcastSurface(shader: PitchShader, snow: boolean) {
         ${TURF_SHADING_GLSL}
         ${PITCH_PAINT_GLSL}`,
     )
+    .replace("#include <lights_physical_pars_fragment>", TURF_MATTE_GLSL)
     .replace(
       "#include <shadowmap_pars_fragment>",
       `#include <shadowmap_pars_fragment>\n${TURF_SHADOW_COVER_GLSL}`,
@@ -190,7 +197,9 @@ function compileBroadcastSurface(shader: PitchShader, snow: boolean) {
         diffuseColor.rgb *= 1.0 - pitchWet * waterFilm * 0.24;
         // Tips of the leaves break the rim of a puddle; under it only drowned
         // leaves and dark soil are left.
-        turfPool = clamp(turfPool * 1.9 - max(0.0, leaf.g * 1.5 + clumpTone * 0.5) * (1.0 - turfPool), 0.0, 1.0);
+        #ifndef TURF_LEAN
+          turfPool = clamp(turfPool * 1.9 - max(0.0, leaf.g * 1.5 + clumpTone * 0.5) * (1.0 - turfPool), 0.0, 1.0);
+        #endif
         diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 0.46 + vec3(0.012, 0.011, 0.007),
           turfPool * 0.9);
         float lineEdge = pitchLineEdge(groundXZ.x, groundXZ.y);

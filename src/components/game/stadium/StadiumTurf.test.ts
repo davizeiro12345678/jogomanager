@@ -1,7 +1,6 @@
 import { act, createRoot, extend } from "@react-three/fiber";
 import { createElement, Fragment } from "react";
 import {
-  type Texture,
   CircleGeometry,
   Group,
   InstancedMesh,
@@ -9,9 +8,11 @@ import {
   MeshBasicMaterial,
   MeshStandardMaterial,
   PlaneGeometry,
+  Texture,
 } from "three";
 import { expect, it, vi } from "vitest";
 import type { SimView } from "@/game/sim-contracts";
+import { pitchSurfaceUniforms } from "@/game/pitch-material";
 import { sunwardEdge } from "@/game/stadium-structure";
 import { Pitch } from "./StadiumTurf";
 import { retainTurfTile } from "./textures/turf-tile";
@@ -23,6 +24,16 @@ vi.mock("./StadiumGoals", () => ({
   CornerFlags: () => null,
 }));
 vi.mock("./Puddles", () => ({ Puddles: () => createElement("group", { name: "puddles" }) }));
+
+const fakeRenderer = () => ({
+  domElement: new EventTarget(),
+  render() {},
+  setPixelRatio() {},
+  setSize() {},
+  getRenderTarget: () => null,
+  setRenderTarget() {},
+  readRenderTargetPixels() {},
+});
 
 it("keeps procedural turf detail through preset promotion and releases it at the last downgrade", async () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
@@ -67,12 +78,7 @@ it("keeps procedural turf detail through preset promotion and releases it at the
           })
         : null,
     );
-  const gl = {
-    domElement: new EventTarget(),
-    render() {},
-    setPixelRatio() {},
-    setSize() {},
-  };
+  const gl = fakeRenderer();
 
   try {
     await act(async () => {
@@ -108,6 +114,61 @@ it("keeps procedural turf detail through preset promotion and releases it at the
   }
 });
 
+it("draws the field of the low preset again after a lost context and frees every one", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  extend({ Group, InstancedMesh, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry });
+  const root = createRoot(new EventTarget());
+  const gl = fakeRenderer();
+  const dispose = vi.spyOn(Texture.prototype, "dispose");
+  const freed = () =>
+    (dispose.mock.contexts as Texture[]).filter((texture) => texture.name === "turf-field");
+  const sim = { home: { clubId: "test-home" }, minute: () => 0 } as unknown as SimView;
+  let store: ReturnType<typeof root.render>;
+  const show = async (quality: "baixa" | "media") => {
+    let field: Texture | null = null;
+    await act(async () => {
+      store = root.render(
+        createElement(Pitch, {
+          quality,
+          sim,
+          wet: 0,
+          mow: "stripes",
+          webgl2: true,
+          lightVector: [52, 47, 68],
+          sunEdge: sunwardEdge(5, true),
+          shadeStrength: 0,
+        }),
+      );
+    });
+    store!.getState().scene.traverse((object) => {
+      const uniforms = object instanceof Mesh && pitchSurfaceUniforms(object.material);
+      if (uniforms) field = uniforms.turfField.value;
+    });
+    return field;
+  };
+  const restore = () => gl.domElement.dispatchEvent(new Event("webglcontextrestored"));
+  try {
+    await act(async () => root.configure({ gl, frameloop: "never" }));
+    const first = await show("baixa");
+    expect(first).toBeInstanceOf(Texture);
+    expect(freed()).toHaveLength(0);
+    restore();
+    expect(freed()).toEqual([first]);
+    const second = await show("baixa");
+    expect(second).toBeInstanceOf(Texture);
+    expect(second).not.toBe(first);
+    // The other presets work the pitch out for every pixel and keep no field.
+    expect(await show("media")).toBeNull();
+    expect(freed()).toEqual([first, second]);
+    restore();
+    expect(freed()).toHaveLength(2);
+  } finally {
+    await act(async () => root.unmount());
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  }
+});
+
 it.each([
   [true, 0],
   [false, 1],
@@ -115,7 +176,7 @@ it.each([
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   extend({ Group, InstancedMesh, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry });
   const root = createRoot(new EventTarget());
-  const gl = { domElement: new EventTarget(), render() {}, setPixelRatio() {}, setSize() {} };
+  const gl = fakeRenderer();
   try {
     await act(async () => {
       await root.configure({ gl, frameloop: "never" });
