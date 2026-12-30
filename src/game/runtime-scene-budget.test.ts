@@ -44,6 +44,14 @@ describe("RuntimeSceneBudget", () => {
     expect(emergency.post).toBe("off");
   });
 
+  it("only drops the post stack on a video chip shared with the processor", () => {
+    const { post, ...rest } = resolveRuntimeSceneBudget("media", 0, false, true);
+    const { post: usual, ...same } = resolveRuntimeSceneBudget("media");
+    expect(post).toBe("off");
+    expect(usual).toBe("balanced");
+    expect(rest).toEqual(same);
+  });
+
   it("clamps invalid pressure stages", () => {
     expect(resolveRuntimeSceneBudget("media", -4).stage).toBe(0);
     expect(resolveRuntimeSceneBudget("media", 99).stage).toBe(8);

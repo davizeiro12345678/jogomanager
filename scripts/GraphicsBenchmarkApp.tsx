@@ -55,6 +55,8 @@ localStorage.setItem(
     weather: benchmark.weather,
     mow: benchmark.mow,
     resolutionScale: 1,
+    // Post effects off, as the automatic quality does on a shared video chip.
+    ...(new URLSearchParams(location.search).get("post") === "0" ? { postFx: false } : {}),
     ...(fast ? graphicsPresetPatch("performance120") : {}),
   }),
 );

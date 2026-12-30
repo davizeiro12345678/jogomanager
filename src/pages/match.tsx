@@ -38,7 +38,12 @@ import { MatchMinimap } from "@/components/game/MatchMinimap";
 import { nextCameraMode } from "@/game/camera-modes";
 
 import { fpsMeter, type FpsMeasurementContext } from "@/game/fps-meter";
-import { evaluateMatchQuality, type MatchQualityTrend } from "@/game/match-quality-autotune";
+import {
+  aboveCeiling,
+  ceilingAfter,
+  evaluateMatchQuality,
+  type MatchQualityTrend,
+} from "@/game/match-quality-autotune";
 import type { RenderedFrameSample } from "@/components/game/graphics-probe";
 import {
   matchMeasurementKey,
@@ -73,7 +78,7 @@ import { createLiveMatchController, type LiveMatchController } from "@/game/simW
 
 import { reportSilent } from "@/lib/silent-errors";
 
-import { detectQuality, detectQualityByGpu } from "@/game/device";
+import { automaticCeiling, detectQuality, detectQualityByGpu } from "@/game/device";
 
 import {
   getBroadcastPreferences,
@@ -445,6 +450,7 @@ function LiveMatch({
   );
   const visual = useResolvedVisual(setups.home.clubId);
   const qualityChangedAt = useRef(0);
+  const qualityCeiling = useRef<Quality | null>(null);
   /** Only true rendered gameplay samples can change the stadium preset.
    * Require repeated evidence so a single shader stall never demotes 60 FPS. */
   useEffect(() => {
@@ -467,11 +473,14 @@ function LiveMatch({
       const outcome = evaluateMatchQuality(quality, sample, qualityTrendRef.current, valid);
       qualityTrendRef.current = outcome.trend;
       if (outcome.quality === quality) return;
+      const ceiling = (qualityCeiling.current ??= automaticCeiling());
+      if (aboveCeiling(outcome.quality, ceiling)) return;
       // Preserve the existing evidence thresholds in the production engine.
       if (nextAutomaticMatchQuality(sample, quality, valid) !== outcome.quality) return;
       const now = Date.now();
       if (now - qualityChangedAt.current < 12_000) return;
       qualityChangedAt.current = now;
+      qualityCeiling.current = ceilingAfter(ceiling, quality, outcome.quality);
       qualityTrendRef.current = { slow: 0, healthy: 0 };
       setQuality(outcome.quality);
       const better = QUALITY_STEPS.indexOf(outcome.quality) > QUALITY_STEPS.indexOf(quality);

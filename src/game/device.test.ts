@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { prefersReducedMotion, watchReducedMotion } from "./device";
+import { isIntegratedRenderer, prefersReducedMotion, watchReducedMotion } from "./device";
 
 describe("reduced motion chosen inside the game", () => {
   afterEach(() => vi.unstubAllGlobals());
@@ -75,4 +75,23 @@ describe("system reduced-motion preference", () => {
       else Reflect.deleteProperty(globalThis, "matchMedia");
     }
   });
+});
+
+describe("video chip shared with the processor", () => {
+  it.each([
+    ["ANGLE (Intel, Intel(R) Iris(R) Xe Graphics (0x000046A6) Direct3D11 vs_5_0 ps_5_0, D3D11)"],
+    ["ANGLE (Intel, Intel(R) UHD Graphics 620 (0x00005917) Direct3D11 vs_5_0 ps_5_0, D3D11)"],
+    ["ANGLE (AMD, AMD Radeon(TM) Graphics (0x00001638) Direct3D11 vs_5_0 ps_5_0, D3D11)"],
+    ["ANGLE (AMD, AMD Radeon 780M Graphics (0x000015BF) Direct3D11 vs_5_0 ps_5_0, D3D11)"],
+    ["Google SwiftShader"],
+  ])("recognises %s", (name) => expect(isIntegratedRenderer(name)).toBe(true));
+
+  it.each([
+    [
+      "ANGLE (NVIDIA, NVIDIA GeForce RTX 4060 Laptop GPU (0x000028A0) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    ],
+    ["ANGLE (Intel, Intel(R) Arc(TM) A770 Graphics (0x000056A0) Direct3D11 vs_5_0 ps_5_0, D3D11)"],
+    ["ANGLE (AMD, AMD Radeon RX 6700 XT (0x000073DF) Direct3D11 vs_5_0 ps_5_0, D3D11)"],
+    ["ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)"],
+  ])("leaves %s alone", (name) => expect(isIntegratedRenderer(name)).toBe(false));
 });

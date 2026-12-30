@@ -164,6 +164,9 @@ export function resolveRuntimeSceneBudget(
   tier: GraphicsTier,
   rawStage = 0,
   mobile = false,
+  /** Shared video chip on automatic quality: the post stack alone took 10 ms of
+   * a 23 ms frame there, for a picture that is hard to tell apart. */
+  sharedGpu = false,
 ): RuntimeSceneBudget {
   const stage = clampStage(rawStage);
   const requested = BASE[tier];
@@ -220,6 +223,11 @@ export function resolveRuntimeSceneBudget(
     goalFxDensity: base.goalFxDensity * effectsScale,
     // Dynamic shadows are the biggest GPU cost on phones; drop them before crowd/heroes.
     shadows: stage < 3 && !mobile,
-    post: stage >= 2 ? "off" : stage >= 1 && base.post === "cinema" ? "balanced" : base.post,
+    post:
+      sharedGpu || stage >= 2
+        ? "off"
+        : stage >= 1 && base.post === "cinema"
+          ? "balanced"
+          : base.post,
   };
 }

@@ -11,6 +11,11 @@ import type { FrameTarget } from "@/game/visual-settings";
 import { isCoarsePointer } from "@/game/device";
 import { MOBILE_TARGET_P95_MS } from "@/game/mobile-render-budget";
 
+/** Seconds of play before a desktop match is judged. Shaders compile and the
+ * first athletes are built in them: that stall cost the picture a third of its
+ * sharpness, and a 60 FPS match has too little headroom to earn it back. */
+const DESKTOP_WARMUP_SECONDS = 4;
+
 export function RuntimeBudget({
   tier,
   enabled,
@@ -45,6 +50,7 @@ export function RuntimeBudget({
   const previous = useRef(0);
   const previous120 = useRef<Performance120State | null>(null);
   const resume = useRef(false);
+  const warmup = useRef(isCoarsePointer() ? 0 : DESKTOP_WARMUP_SECONDS);
   useEffect(() => {
     previous.current = 0;
     onChange(0);
@@ -76,6 +82,10 @@ export function RuntimeBudget({
     if (!enabled || suspended || document.hidden) return;
     if (resume.current) {
       resume.current = false;
+      return;
+    }
+    if (warmup.current > 0) {
+      warmup.current -= dt;
       return;
     }
     if (governor120 && onPerformance120Change) {

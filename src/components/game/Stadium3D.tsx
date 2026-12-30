@@ -19,7 +19,7 @@ import type { CanvasStatus } from "./canvas-lifecycle";
 import { CompressedTextures, PausedCameraFrames } from "./stadium/StadiumDemandFrames";
 import { createWebGPURenderer, detectWebGPU, webgpuEnabled, type GpuBackend } from "./renderer";
 import type { CameraMode } from "@/game/camera-modes";
-import { dprFor, isCoarsePointer } from "@/game/device";
+import { dprFor, hasIntegratedGpu, isCoarsePointer } from "@/game/device";
 import type { SupporterMatchday } from "@/game/career-world-types";
 import { matchLook } from "@/game/matchday";
 import type { SimView } from "@/game/sim-contracts";
@@ -151,6 +151,9 @@ function Stadium3DImpl({
   const [pressure, setPressure] = useState(0);
   const [perf120State, setPerf120State] = useState<Performance120State>(INITIAL_PERF_120);
   const sceneTier = vis.quality === "cinema" ? "cinema" : quality;
+  // A quality picked by hand keeps its effects; only the automatic one is trimmed.
+  const [sharedGpu] = useState(hasIntegratedGpu);
+  const lean = sharedGpu && vis.quality === "auto";
   const isPerf120 =
     pixelRatio === undefined &&
     vis.frameTarget === 120 &&
@@ -160,8 +163,8 @@ function Stadium3DImpl({
     () =>
       isPerf120
         ? highRefreshBudget(perf120State, mode)
-        : resolveRuntimeSceneBudget(sceneTier, pressure, isCoarsePointer()),
-    [sceneTier, pressure, isPerf120, perf120State, mode],
+        : resolveRuntimeSceneBudget(sceneTier, pressure, isCoarsePointer(), lean),
+    [sceneTier, pressure, isPerf120, perf120State, mode, lean],
   );
 
   // Sombras: preferência explícita do jogador vence a decisão automática.
@@ -176,7 +179,7 @@ function Stadium3DImpl({
     }
     const base = dprFor(eff);
     const s = vis.resolutionScale * sceneBudget.resolutionScale;
-    const cap = GRAPHICS_PROFILES[sceneTier].maxPixelRatio;
+    const cap = lean ? 1 : GRAPHICS_PROFILES[sceneTier].maxPixelRatio;
     return Array.isArray(base)
       ? ([Math.min(cap, base[0] * s), Math.min(cap, base[1] * s)] as [number, number])
       : Math.min(cap, base * s);
@@ -187,6 +190,7 @@ function Stadium3DImpl({
     vis.resolutionScale,
     sceneBudget.resolutionScale,
     sceneTier,
+    lean,
   ]);
 
   // Explicit DPR is a fixed physical capture request (the isolated graphics benchmark);
@@ -292,7 +296,8 @@ function Stadium3DImpl({
 
   const glProp = useMemo(() => {
     const base = {
-      antialias: eff === "media" && (!vis.postFx || backend === "webgpu" || isCoarsePointer()),
+      antialias:
+        eff === "media" && (!vis.postFx || lean || backend === "webgpu" || isCoarsePointer()),
       powerPreference: "high-performance" as const,
       stencil: false,
     };
@@ -308,11 +313,11 @@ function Stadium3DImpl({
       const { WebGLRenderer } = THREE;
       return new WebGLRenderer({ ...(props as object), ...base }) as never;
     };
-  }, [backend, eff, vis.postFx]);
+  }, [backend, eff, vis.postFx, lean]);
 
   useEffect(() => {
-    if (vis.postFx && eff !== "baixa" && backend === "webgl2") preloadPostFX();
-  }, [vis.postFx, eff, backend]);
+    if (vis.postFx && !lean && eff !== "baixa" && backend === "webgl2") preloadPostFX();
+  }, [vis.postFx, eff, backend, lean]);
 
   if (!backend)
     return (
