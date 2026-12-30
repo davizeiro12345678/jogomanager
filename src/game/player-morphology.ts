@@ -23,6 +23,19 @@ export interface FaceMorphology {
   cranialDepth: number;
   chinWidth: number;
   chinProjection: number;
+  /** Bone, brow and expression at rest: what tells two brothers apart. */
+  chinCleft: number;
+  cheekbone: number;
+  browRidge: number;
+  browThickness: number;
+  browArch: number;
+  browTilt: number;
+  eyeTilt: number;
+  /** Height of the skin between the lashes and the brow bone. */
+  lidFold: number;
+  noseTip: number;
+  noseHump: number;
+  mouthCurl: number;
 }
 
 /**
@@ -66,7 +79,8 @@ export function irisTone(look: { eyeColor: string; skin: string }): string {
     [1, 3, 5].map((start) => parseInt(hex.slice(start, start + 2), 16)) as [number, number, number];
   const skin = read(look.skin);
   const luminance = skin[0] * 0.3 + skin[1] * 0.59 + skin[2] * 0.11;
-  const brown = [58, 40, 27];
+  // Dark eyes are brown, not black: as deep as this they lost their pupil.
+  const brown = [96, 60, 36];
   const share = Math.min(1, Math.max(0, (168 - luminance) / 50)) * 0.92;
   return `#${read(look.eyeColor)
     .map((value, i) =>
@@ -119,19 +133,21 @@ export function faceMorphology(seed: number): Readonly<FaceMorphology> {
   const range = (lo: number, hi: number) => lo + (hi - lo) * rng();
   const silhouetteRng = makeLookRng(seed ^ 0xbb67ae85);
   const silhouetteRange = (lo: number, hi: number) => lo + (hi - lo) * silhouetteRng();
+  const characterRng = makeLookRng(seed ^ 0x3c6ef372);
+  const characterRange = (lo: number, hi: number) => lo + (hi - lo) * characterRng();
   const face = Object.freeze({
     // Wide enough that two team-mates are told apart by their faces, not only
     // by their hair: a squad of average faces reads as one man copied.
     jaw: range(0.91, 1.1),
     cheek: range(0.945, 1.065),
     temple: range(0.965, 1.035),
-    noseWidth: range(0.1, 0.178),
-    noseProjection: range(0.135, 0.212),
-    eyeSpacing: range(0.33, 0.38),
-    eyeWidth: range(0.152, 0.178),
-    eyeOpening: range(0.09, 0.114),
-    mouthWidth: range(0.232, 0.292),
-    lipVolume: range(0.018, 0.042),
+    noseWidth: range(0.115, 0.205),
+    noseProjection: range(0.14, 0.226),
+    eyeSpacing: range(0.33, 0.385),
+    eyeWidth: range(0.152, 0.182),
+    eyeOpening: range(0.088, 0.114),
+    mouthWidth: range(0.206, 0.268),
+    lipVolume: range(0.016, 0.046),
     hairline: range(-0.015, 0.055),
     parting: range(-0.6, 0.6),
     // Appended samples preserve all existing seeded face and hair landmarks.
@@ -142,7 +158,18 @@ export function faceMorphology(seed: number): Readonly<FaceMorphology> {
     mouthTilt: range(-0.018, 0.018),
     cranialDepth: silhouetteRange(0.945, 1.065),
     chinWidth: silhouetteRange(0.9, 1.12),
-    chinProjection: silhouetteRange(0.88, 1.15),
+    chinProjection: silhouetteRange(0.8, 1.25),
+    chinCleft: Math.max(0, characterRange(-0.02, 0.014)),
+    cheekbone: characterRange(0.45, 1.55),
+    browRidge: characterRange(0.65, 1.35),
+    browThickness: characterRange(0.74, 1.4),
+    browArch: characterRange(0.002, 0.02),
+    browTilt: characterRange(-0.004, 0.024),
+    eyeTilt: characterRange(0.001, 0.02),
+    lidFold: characterRange(0.084, 0.1),
+    noseTip: characterRange(-0.325, -0.265),
+    noseHump: characterRange(-0.018, 0.032),
+    mouthCurl: characterRange(-0.002, 0.01),
   });
   if (faces.size >= 256) faces.delete(faces.keys().next().value!);
   faces.set(seed, face);

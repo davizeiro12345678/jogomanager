@@ -17,12 +17,13 @@ function lowSleeve(radial: number, samples: number): THREE.BufferGeometry {
   // contour. The inset top enters the deltoid; the cuff stays open.
   return anatomicalSection(
     [
-      // Loose hem, then a deltoid that slopes into the neckline. The former
-      // near-full width at the cap drew football shoulder pads from distance.
-      { y: -0.5, width: 0.475, depth: 0.485, centerDepth: 0.01 },
-      { y: 0.06, width: 0.445, depth: 0.455 },
-      { y: 0.3, width: 0.335, depth: 0.35 },
-      { y: 0.5, width: 0.095, depth: 0.12 },
+      // Loose hem, then a deltoid that closes just above the joint, where the
+      // shirt comes down to meet it. A cap as high as the collar stood beside the
+      // neck like a shoulder pad.
+      { y: -0.5, width: 0.443, depth: 0.492, centerDepth: 0.005 },
+      { y: 0.04, width: 0.44, depth: 0.455 },
+      { y: 0.26, width: 0.38, depth: 0.405 },
+      { y: 0.42, width: 0.25, depth: 0.28 },
     ],
     radial,
     1,
@@ -61,6 +62,8 @@ function lowHand(radial: number, rows: number) {
     positions.setY(i, y - grip * 0.1);
     positions.setZ(i, positions.getZ(i) * (0.44 + grip * 0.06) + grip * 0.16);
   }
+  // The hand unit is that of a real hand, fingers apart: a closed one is slimmer.
+  geometry.translate(0, -0.17, 0).scale(0.86, 0.9, 0.86).translate(0, 0.17, 0);
   geometry.computeVertexNormals();
   return geometry;
 }
@@ -134,9 +137,11 @@ export function createLowPlayerGeometries(
               : [{ y: -0.5, width: 0.385, depth: 0.37, centerDepth: 0.015 }]),
             { y: -0.15, width: 0.415, depth: 0.443, centerDepth: -0.02 },
             { y: 0.22, width: 0.475, depth: 0.5, centerDepth: -0.025 },
-            { y: 0.365, width: 0.48, depth: 0.43, centerDepth: -0.024 },
-            { y: 0.44, width: 0.365, depth: 0.345, centerDepth: -0.018 },
-            { y: 0.5, width: 0.175, depth: 0.255 },
+            // The shoulder line runs out under the sleeve. Where it stopped short, a
+            // raised arm left the cap floating beside the shirt.
+            { y: 0.365, width: 0.51, depth: 0.43, centerDepth: -0.024 },
+            { y: 0.44, width: 0.515, depth: 0.35, centerDepth: -0.018 },
+            { y: 0.5, width: 0.2, depth: 0.255 },
           ],
           compact ? 8 : ultra ? 22 : 10,
           1,
@@ -208,7 +213,8 @@ export function createLowPlayerGeometries(
     ),
     sleeves: bakeVertexColor(lowSleeve(radial, samples), (_x, y) => {
       const cuff = THREE.MathUtils.smoothstep(-y, 0.2, 0.5) * 0.1;
-      const v = 1.0 - cuff;
+      // The lid of the cap lies in the crook of the shoulder, not in the sun.
+      const v = 1.0 - cuff - THREE.MathUtils.smoothstep(y, 0.26, 0.42) * 0.3;
       return [v, v, v];
     }),
     neck: bakeVertexColor(new THREE.CylinderGeometry(0.4, 0.5, 1, radial, 1, compact), (_x, y) => {

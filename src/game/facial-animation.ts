@@ -19,6 +19,9 @@ export interface FacialPose {
 export const emptyFacialPose = (): FacialPose => ({ jaw: 0, lidClosure: 0.001, eyeX: 0, eyeY: 0 });
 
 /** The upper lid sweeps down and the lower lid rises around orbital hinges. */
+/** Where the lids meet. Past it the upper lash line sinks into the lower lid. */
+export const LIDS_MEET = 0.84;
+
 export function eyelidRotationFor(lidClosure: number, upper: boolean): number {
   const closure = clamp(lidClosure, 0, 1);
   return closure * (upper ? 0.58 : -0.34);

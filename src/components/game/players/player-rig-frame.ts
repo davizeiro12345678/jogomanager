@@ -645,8 +645,8 @@ export function usePlayerRigFrame({ scene, resources }: PlayerRigFrameInput) {
       );
     if (foreLRef.current) foreLRef.current.rotation.x = c.elbowL;
     if (foreRRef.current) foreRRef.current.rotation.x = c.elbowR;
-    const leftHandPose = handPoseAt(action, u, speed, "L", handBuffers.L);
-    const rightHandPose = handPoseAt(action, u, speed, "R", handBuffers.R);
+    const leftHandPose = handPoseAt(action, u, speed, "L", handBuffers.L, seed / 97);
+    const rightHandPose = handPoseAt(action, u, speed, "R", handBuffers.R, seed / 97);
     if (animateDetail) {
       applyHandPose(skin.boneOf, leftHandPose, previewAt !== undefined ? 0.25 : adt, "L");
       applyHandPose(skin.boneOf, rightHandPose, previewAt !== undefined ? 0.25 : adt, "R");

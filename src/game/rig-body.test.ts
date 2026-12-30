@@ -8,7 +8,7 @@ import {
   type RigBodyContext,
   wearsShirtLoose,
 } from "./rig-body";
-import { lookFor, proportionsFor } from "./player-model";
+import { lookFor, lookWithPhysique, proportionsFor } from "./player-model";
 import { playerMaterials } from "./player-materials";
 import { resetSharedDetailMaterials } from "./rig-materials";
 import { segmentsFor } from "./player-model";
@@ -190,6 +190,72 @@ describe("rig body", () => {
     expect(collar.geometry.getIndex()!.count / 3).toBeLessThan(previousTorusTriangles);
     body.all.forEach((mesh) => mesh.geometry.dispose());
   });
+  it.each(["crew", "polo", "v"] as const)(
+    "shows no daylight between neck and %s collar",
+    (collar) => {
+      const gaps: string[] = [];
+      for (const [weight, height] of [
+        [58, 170],
+        [78, 184],
+        [104, 196],
+      ] as const)
+        for (const portrait of [true, false]) {
+          const ctx = context({
+            segs: portrait ? segmentsFor(0) : matchRigSegments("alta", true, true, false),
+            portrait,
+          });
+          ctx.look = lookWithPhysique({ ...ctx.look, collar }, { weight, height });
+          ctx.P = proportionsFor(ctx.look);
+          const body = buildRigBody(ctx);
+          const worn = new THREE.Group();
+          const joint = (meshes: ReturnType<typeof buildRigBody>["neck"], y: number) => {
+            const group = new THREE.Group();
+            group.position.y = y;
+            meshes.forEach((mesh) => group.add(new THREE.Mesh(mesh.geometry, mesh.material)));
+            worn.add(group);
+            return group;
+          };
+          joint(body.spine, 0);
+          joint(body.chest, ctx.P.spineLen);
+          const top = ctx.P.spineLen + ctx.P.chestLen;
+          const neck = joint(body.neck, top);
+          const rim = new THREE.Vector2(ctx.P.neckR * 1.3, ctx.P.neckR * 1.12);
+          const ray = new THREE.Raycaster();
+          for (const [pitch, turn] of [
+            [0, 0],
+            [0.2, 0.7],
+            [-0.2, -0.7],
+          ] as const) {
+            neck.rotation.set(pitch, turn, 0);
+            worn.updateMatrixWorld(true);
+            for (let camera = 0; camera < 8; camera++)
+              for (const lift of [0.05, 0.4]) {
+                const yaw = (camera / 8) * Math.PI * 2;
+                const from = new THREE.Vector3(
+                  Math.sin(yaw),
+                  Math.tan(lift),
+                  Math.cos(yaw),
+                ).normalize();
+                for (let step = 0; step < 16; step++) {
+                  const angle = (step / 16) * Math.PI * 2;
+                  const through = new THREE.Vector3(
+                    Math.sin(angle) * rim.x,
+                    top,
+                    Math.cos(angle) * rim.y,
+                  );
+                  ray.set(through.clone().add(from), from.clone().negate());
+                  if (!ray.intersectObject(worn, true).length)
+                    gaps.push(
+                      `${weight} ${portrait} ${turn} ${yaw.toFixed(1)} ${lift} ${angle.toFixed(1)}`,
+                    );
+                }
+              }
+          }
+          body.all.forEach((mesh) => mesh.geometry.dispose());
+        }
+      expect(gaps).toEqual([]);
+    },
+  );
   it("keeps polo folds on the cloth instead of crossing the neck opening", () => {
     const ctx = context();
     ctx.look = { ...ctx.look, collar: "polo" };

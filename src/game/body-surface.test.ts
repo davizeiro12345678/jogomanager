@@ -8,8 +8,10 @@ import {
   coveredLimb,
 } from "./body-surface";
 import { playerMaterials } from "./player-materials";
-import { lookFor, proportionsFor, type HairStyle } from "./player-model";
+import { matchFace } from "./match-face";
+import { lookFor, proportionsFor, segmentsFor, type HairStyle } from "./player-model";
 import { buildSculptedFace } from "./player-sculpt";
+import { buildRigSkin } from "./rig-skin";
 
 /** Runs the patch over the shader three really compiles. */
 function patched(apply: (material: THREE.Material) => void, name: "standard" | "physical") {
@@ -69,6 +71,74 @@ describe("athlete surfaces", () => {
     expect(sleeve.r + sleeve.g + sleeve.b).toBeLessThan(0);
     expect(skin.vertexShader).toContain("step(0.0, dot(instanceColor, vec3(1.0)))");
     expect(skin.vertexShader).toContain("vColor.rgb = abs(vColor.rgb)");
+  });
+
+  it("leaves a finger alone where the rig already shades the knuckle or pales the palm", () => {
+    const { vertexShader } = patched((m) => applySkinSurface(m), "physical");
+    expect(vertexShader).toContain("plain=max(0.,1.-4.*abs(color.g-1.));");
+    expect(vertexShader).toContain("vSkinKind.w=4.*plain*share.x");
+  });
+
+  it("takes the dark seam of the mouth for lip, and no paint round the eyes", () => {
+    const { vertexShader, fragmentShader } = patched((m) => applySkinSurface(m), "physical");
+    // The rows that meet in the seam keep 0.39 of the red; the mouth lies below -0.57.
+    expect(vertexShader).toContain("smoothstep(.2,.35,color.r)");
+    expect(fragmentShader).toContain("float lip=face*step(head.y,-.4)*");
+  });
+
+  it("finds the face, the arms, the knees and the knuckles by the bones of the rig", () => {
+    const look = lookFor("skin-zones", "MF");
+    const P = proportionsFor(look);
+    const kit = { base: "#af1830", detail: "#fff", pattern: "plain", shorts: "#eee" };
+    const mats = playerMaterials(look, { ...kit, socks: "#eee" } as never, null, "alta");
+    const { radial, cap } = segmentsFor(1);
+    const rig = buildRigSkin(
+      {
+        P,
+        look,
+        mats,
+        segs: { radial, cap },
+        hi: true,
+        portrait: false,
+        matchFace,
+        jerseyInk: "#fff",
+        handR: P.handR,
+        handMat: mats.skin,
+      },
+      [0, 0, 0],
+    );
+    const name = (index: number) => rig.bones[index]!.name;
+    // The numbers written in the vertex shader of `applySkinSurface`.
+    expect([4, 7, 15, 21, 44, 48].map(name)).toEqual([
+      "face",
+      "jaw",
+      "armL",
+      "armR",
+      "legL",
+      "legR",
+    ]);
+    for (let bone = 0; bone < rig.bones.length; bone++) {
+      expect(/^eyelid/.test(name(bone))).toBe(bone >= 10 && bone <= 13);
+      if (bone >= 15 && bone <= 25) expect(name(bone)).toMatch(/^(clav|arm|fore|hand)/);
+      if (bone >= 27 && bone <= 43) expect(name(bone)).toMatch(/^(finger|thumb)/);
+    }
+    // At rest the feet stand on zero, so the relief is measured in real metres.
+    const skin = rig.groups.find((group) => group.materialKey === "skin" && group.lod === "core")!;
+    const { min, max } = skin.geometry.boundingBox!;
+    expect(min.y).toBeGreaterThan(-0.05);
+    expect(max.y - min.y).toBeGreaterThan(1.4);
+    expect(max.y - min.y).toBeLessThan(2.1);
+    rig.dispose();
+  });
+
+  it("keeps the sweat maps, which are not what their names say, off the skin", () => {
+    const look = lookFor("skin-maps", "MF");
+    const kit = { base: "#af1830", detail: "#fff", pattern: "plain", shorts: "#eee" };
+    const { skin } = playerMaterials(look, { ...kit, socks: "#eee" } as never, null, "alta");
+    // A mask of 0.18 on average held the whole body at the glossiest roughness
+    // allowed, and a grey height field sent the coat to random directions.
+    expect(skin).toMatchObject({ roughnessMap: null, clearcoatNormalMap: null });
+    expect((skin as THREE.MeshPhysicalMaterial).roughness).toBeGreaterThan(0.45);
   });
 
   it("shaves machine cuts into the scalp instead of laying a shell over it", () => {

@@ -21,12 +21,9 @@ import {
   bootGrainNormal,
   gloveLatexNormal,
   hairStrandNormal,
-  hairFiberColor,
-  hairlineMask,
   jerseyWeaveNormal,
   jerseyRoughness,
   skinPoreNormal,
-  skinRoughness,
   sockRibNormal,
   shortsPanelNormal,
   garmentRoughness,
@@ -38,7 +35,6 @@ import {
   type DetailKtx2Name,
   type TextureName,
 } from "@/game/textures/ktx2";
-import type { Kit } from "@/game/kits";
 import {
   applySurface,
   surfaceFromSteps,
@@ -48,9 +44,10 @@ import {
 
 /** Degrau neutro: sem suor, sem grama, sem chuva. */
 const NEUTRAL_STEPS: SurfaceSteps = { sweat: 0, dirt: 0, wet: 0 };
-import { applyClothSurface, applySkinSurface, SURFACE_NOISE } from "./body-surface";
+import { applyClothSurface, applySkinSurface } from "./body-surface";
+import { applyHairStrands } from "./hair-strands";
 import { underStands } from "./stand-shade";
-import { SKIN_TONES } from "@/game/kits";
+import { colorClash, SKIN_TONES, type Kit } from "@/game/kits";
 import { shade, skinShadow } from "@/game/player-model";
 import { bootAlbedo, clothAlbedo, skinAlbedo } from "./player-morphology";
 
@@ -84,7 +81,7 @@ export interface PlayerMaterials {
   shin: THREE.Material;
 }
 
-const NORMAL_SCALE = new THREE.Vector2(0.55, 0.55);
+const NORMAL_SCALE = new THREE.Vector2(0.42, 0.42);
 const SHORTS_NORMAL_SCALE = new THREE.Vector2(0.3, 0.3);
 const MAX_ENTRIES = 96;
 const cache = new Map<string, PlayerMaterials>();
@@ -260,7 +257,6 @@ function playerTextureMaps(hi: boolean, names: ReturnType<typeof detailTextureNa
     jerseyRough: hi
       ? compressedOrFallback(jerseyRough, WHITE_ROUGHNESS, jerseyRoughness, "fiberRough")
       : null,
-    skinRough: hi ? compressedOrFallback("sweatMask", WHITE_ROUGHNESS, skinRoughness) : null,
     // The published hair_normal.ktx2 is a grayscale height field (RGB near
     // 127), not tangent-space normals. Streaming it into normalMap flips the
     // scalp's normals and produces silver bands despite the matte pigment.
@@ -273,7 +269,6 @@ function playerTextureMaps(hi: boolean, names: ReturnType<typeof detailTextureNa
     bootRough: hi ? compressedOrFallback("bootRough", WHITE_ROUGHNESS) : null,
     shinNormal: hi ? compressedOrFallback("shinNormal", FLAT_NORMAL) : null,
     shinRough: hi ? compressedOrFallback("shinRough", WHITE_ROUGHNESS) : null,
-    sweatNormal: hi ? compressedOrFallback("sweatNormal", FLAT_NORMAL) : null,
   };
 }
 
@@ -284,18 +279,14 @@ function refreshPlayerTextureMaps(
 ) {
   updateTexture(set.jerseyPlain, "normalMap", maps.weave);
   updateTexture(set.jerseyPlain, "roughnessMap", maps.jerseyRough);
-  updateTexture(set.jerseyPlain, "clearcoatNormalMap", maps.sweatNormal);
   updateTexture(set.hair, "normalMap", maps.hairNormal);
   updateTexture(set.boot, "normalMap", maps.grain);
   updateTexture(set.sole, "normalMap", maps.grain);
   updateTexture(set.shin, "normalMap", maps.shinNormal);
   if (!hi) return;
   updateTexture(set.skin, "normalMap", maps.pores);
-  updateTexture(set.skin, "roughnessMap", maps.skinRough);
-  updateTexture(set.skin, "clearcoatNormalMap", maps.sweatNormal);
   updateTexture(set.jersey, "normalMap", maps.weave);
   updateTexture(set.jersey, "roughnessMap", maps.jerseyRough);
-  updateTexture(set.jersey, "clearcoatNormalMap", maps.sweatNormal);
   updateTexture(set.shorts, "normalMap", maps.shorts);
   updateTexture(set.shorts, "roughnessMap", maps.shortsRough);
   updateTexture(set.socks, "normalMap", maps.rib);
@@ -305,49 +296,6 @@ function refreshPlayerTextureMaps(
   updateTexture(set.boot, "clearcoatNormalMap", maps.grain);
   updateTexture(set.shin, "roughnessMap", maps.shinRough);
   updateTexture(set.glove, "normalMap", gloveLatexNormal());
-}
-
-/**
- * Hair is thousands of fibres, not a lacquered cap. Locks part into valleys and
- * strands differ in tone; the sun of the match draws one pale highlight across
- * them, broken at a different height on every strand, and a wider one in the
- * colour of the hair under it (Kajiya-Kay). In the shade both are gone.
- */
-function applyHairStrands(material: THREE.Material) {
-  material.onBeforeCompile = (shader) => {
-    shader.vertexShader = shader.vertexShader
-      .replace("#include <common>", "#include <common>\nvarying vec2 vHairUv;")
-      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvHairUv = uv;");
-    shader.fragmentShader = shader.fragmentShader
-      .replace("#include <common>", `#include <common>\nvarying vec2 vHairUv;${SURFACE_NOISE}`)
-      .replace(
-        "#include <normal_fragment_maps>",
-        `#include <normal_fragment_maps>
-      vec2 fibre = vHairUv * vec2(330.0, 7.0);
-      float fine = 1.0 - smoothstep(0.35, 1.1, fwidth(fibre.x));
-      float strand = mix(0.5, surfaceNoise(fibre), fine);
-      float lock = surfaceNoise(vec2(vHairUv.x * 96.0 + surfaceNoise(vHairUv * 7.0), vHairUv.y * 1.6));
-      diffuseColor.rgb *= (0.7 + 0.45 * lock) * (0.6 + 0.8 * strand);`,
-      )
-      .replace(
-        "#include <lights_fragment_end>",
-        `#include <lights_fragment_end>
-      #if NUM_DIR_LIGHTS > 0
-        // The fibres run along v: the surface direction in which u stands still.
-        vec2 hairDx = dFdx(vHairUv), hairDy = dFdy(vHairUv);
-        vec3 along = dFdx(vViewPosition) * hairDy.x - dFdy(vViewPosition) * hairDx.x;
-        along = normalize(along - normal * dot(along, normal) + vec3(0.0, 0.000001, 0.0));
-        vec3 sun = directionalLights[0].direction, halfway = normalize(sun + normalize(vViewPosition));
-        float shift = (strand + lock - 1.0) * 0.22;
-        float tip = dot(normalize(along + normal * (shift - 0.06)), halfway);
-        float root = dot(normalize(along + normal * (shift + 0.16)), halfway);
-        float lit = smoothstep(-0.15, 0.5, dot(normal, sun)) * body.y * standLight(shadeAt);
-        reflectedLight.directSpecular += directionalLights[0].color * lit * (0.35 + 0.65 * lock)
-          * (0.016 * pow(1.0 - tip * tip, 60.0) + 0.3 * diffuseColor.rgb * pow(1.0 - root * root, 11.0));
-      #endif`,
-      );
-  };
-  material.customProgramCacheKey = () => "hair-strands-v4";
 }
 
 /**
@@ -384,6 +332,7 @@ export function playerMaterials(
     kit.socks,
     kit.detail,
     kit.pattern,
+    kit.plainShorts,
     tex?.uuid ?? "-",
     // suor/grama/chuva entram na chave: é o que faz a camisa sujar durante a
     // partida sem que nenhum atleta ganhe material próprio (3 × 3 × 2 no máximo)
@@ -418,13 +367,11 @@ export function playerMaterials(
     pores,
     grain,
     jerseyRough,
-    skinRough,
     hairNormal,
     hairRough,
     bootRough,
     shinNormal,
     shinRough,
-    sweatNormal,
   } = maps;
 
   // The selected immutable detail map and its finish describe the same shoe.
@@ -435,26 +382,26 @@ export function playerMaterials(
   const bootFinish = knitBoot
     ? { roughness: 0.84, clearcoat: 0.01, coatRoughness: 0.72, normal: 0.7 }
     : syntheticBoot
-      ? { roughness: 0.52, clearcoat: 0.12, coatRoughness: 0.44, normal: 0.6 }
-      : { roughness: 0.66, clearcoat: 0.07, coatRoughness: 0.56, normal: 0.6 };
+      ? { roughness: 0.66, clearcoat: 0.03, coatRoughness: 0.55, normal: 0.75 }
+      : { roughness: 0.68, clearcoat: 0.02, coatRoughness: 0.6, normal: 0.75 };
 
   const set: PlayerMaterials = {
     skin: hi
       ? new THREE.MeshPhysicalMaterial({
           color: skinAlbedo(look.skin),
           vertexColors: true,
-          roughness: 0.82 - sweat * 0.12,
+          // The two highlights of skin: a broad one with the reflectance of
+          // living tissue, over 2%, and a thin film of oil or sweat as the coat.
+          // `applySkinSurface` places both. The sweat maps are gone from here:
+          // one held the roughness at its floor, and the other is a height field
+          // that turned the coat to random directions.
+          roughness: 0.6 - sweat * 0.1,
           normalMap: pores,
-          roughnessMap: skinRough,
-          normalScale: new THREE.Vector2(0.3, 0.3),
-          clearcoat: 0.02 + sweat * 0.07,
-          clearcoatRoughness: 0.7 - sweat * 0.14,
-          // gotas de suor: só o verniz recebe o relevo, a pele continua macia
-          clearcoatNormalMap: sweatNormal,
-          clearcoatNormalScale: new THREE.Vector2(0.25 + sweat * 0.75, 0.25 + sweat * 0.75),
+          normalScale: new THREE.Vector2(0.16, 0.16),
+          clearcoat: 0.05 + sweat * 0.08,
+          clearcoatRoughness: 0.42 - sweat * 0.08,
           envMapIntensity: 0.46,
-
-          specularIntensity: 0.26 + sweat * 0.12,
+          specularIntensity: 0.57 + sweat * 0.07,
           specularColor: new THREE.Color("#fff1e4"),
         })
       : new THREE.MeshStandardMaterial({
@@ -479,8 +426,6 @@ export function playerMaterials(
           envMapIntensity: 0.54,
           clearcoat: DRY_COAT + sweat * 0.14,
           clearcoatRoughness: 0.64,
-          clearcoatNormalMap: sweatNormal,
-          clearcoatNormalScale: new THREE.Vector2(0.2 + sweat * 0.55, 0.2 + sweat * 0.55),
         })
       : new THREE.MeshStandardMaterial({
           color: tex ? 0xffffff : clothAlbedo(kit.base),
@@ -500,8 +445,6 @@ export function playerMaterials(
         ? {
             clearcoat: DRY_COAT + sweat * 0.14,
             clearcoatRoughness: 0.64,
-            clearcoatNormalMap: sweatNormal,
-            clearcoatNormalScale: new THREE.Vector2(0.2 + sweat * 0.55, 0.2 + sweat * 0.55),
           }
         : {}),
     }),
@@ -541,12 +484,10 @@ export function playerMaterials(
       ? new THREE.MeshPhysicalMaterial({
           color: look.hairColor,
           vertexColors: true,
-          map: hairFiberColor("#ffffff"),
-          alphaMap: hairlineMask(),
-          // Keep the wisps present at the hairline. A high alpha cutoff made
-          // the shared shell read as a hard, glossy helmet in portrait views.
-          alphaTest: 0.19,
+          // `applyHairStrands` draws the cover of every strand itself.
+          alphaTest: 0.15,
           alphaToCoverage: true,
+          side: THREE.DoubleSide,
           roughness: 0.9,
           // Fibres break the highlight into small strands instead of one broad
           // plastic reflection, with no extra material or geometry.
@@ -574,6 +515,7 @@ export function playerMaterials(
     boot: hi
       ? new THREE.MeshPhysicalMaterial({
           color: bootAlbedo(look.bootColor),
+          vertexColors: true,
           roughness: bootFinish.roughness,
           normalMap: grain,
           roughnessMap: bootRough,
@@ -581,6 +523,8 @@ export function playerMaterials(
           metalness: 0,
           clearcoat: bootFinish.clearcoat,
           clearcoatRoughness: bootFinish.coatRoughness,
+          envMapIntensity: 0.45,
+          specularIntensity: 0.6,
           clearcoatNormalMap: grain,
           clearcoatNormalScale: new THREE.Vector2(0.24, 0.24),
         })
@@ -593,13 +537,12 @@ export function playerMaterials(
     bootAccent: hi
       ? new THREE.MeshPhysicalMaterial({
           color: look.bootAccent,
-          roughness: 0.32,
-          clearcoat: 0.42,
-          clearcoatRoughness: 0.2,
+          roughness: 0.6,
+          envMapIntensity: 0.45,
         })
       : new THREE.MeshStandardMaterial({ color: look.bootAccent, roughness: 0.4 }),
     sole: new THREE.MeshStandardMaterial({
-      color: shade(look.bootColor, -0.55),
+      color: shade(look.bootColor, -0.8),
       roughness: 0.6,
       normalMap: grain,
     }),
@@ -640,8 +583,15 @@ export function playerMaterials(
     applyClothSurface(set.jersey, [dirt, sweat, wet, 0]);
     // The plain cloth of a kit is cut into its sleeves.
     applyClothSurface(set.jerseyPlain, [dirt, sweat, wet, -1]);
-    applyClothSurface(set.shorts, [dirt, sweat, wet, 1]);
-    applyClothSurface(set.socks, [dirt, sweat, wet, 2]);
+    // The side of the shorts takes the shirt's colour, unless it is theirs already.
+    const second = colorClash(kit.base, kit.shorts) ? kit.detail : kit.base;
+    applyClothSurface(
+      set.shorts,
+      [dirt, sweat, wet, 1],
+      kit.plainShorts ? undefined : new THREE.Color(clothAlbedo(second)),
+    );
+    applyClothSurface(set.socks, [dirt, sweat, wet, 2], new THREE.Color(clothAlbedo(kit.detail)));
+    applyClothSurface(set.trim, [dirt, sweat, wet, 4]);
     applyClothSurface(set.boot, [dirt, sweat, wet, 3]);
     applySkinSurface(set.skin, wet);
     applyHairStrands(set.hair);

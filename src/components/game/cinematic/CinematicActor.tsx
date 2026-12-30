@@ -12,7 +12,7 @@ import {
 import { compactCinematicSkin } from "@/game/cinematic-skin";
 import { cinematicGestureAt } from "@/game/cinematic-cue";
 import { cinematicExpressionAt, CinematicGaze } from "@/game/cinematic-expression";
-import { eyelidRotationFor } from "@/game/facial-animation";
+import { LIDS_MEET, eyelidRotationFor } from "@/game/facial-animation";
 import {
   cinematicAttentionYaw,
   cinematicCurlAt,
@@ -107,6 +107,8 @@ export function CinematicActor({
       socks: shorts,
       detail: color,
       pattern: "solid",
+      // Suits and tracksuits wear this cloth too, down to the ankle.
+      plainShorts: true,
     }),
     [color, shorts, formal],
   );
@@ -347,8 +349,9 @@ export function CinematicActor({
       1,
       syncedMouth ? 1 + syncedMouth.round * 0.06 : 1,
     );
-    const upperLidRotation = eyelidRotationFor(expression.blink, true);
-    const lowerLidRotation = eyelidRotationFor(expression.blink, false);
+    const lidClosure = Math.min(LIDS_MEET, expression.blink);
+    const upperLidRotation = eyelidRotationFor(lidClosure, true);
+    const lowerLidRotation = eyelidRotationFor(lidClosure, false);
     b.eyelidUpperL.rotation.x = upperLidRotation;
     b.eyelidUpperR.rotation.x = upperLidRotation;
     b.eyelidLowerL.rotation.x = lowerLidRotation;

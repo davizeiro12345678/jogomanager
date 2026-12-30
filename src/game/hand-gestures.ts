@@ -18,6 +18,8 @@ export function handPoseAt(
   speed: number,
   side?: HandSide,
   output?: HandMotionPose,
+  /** 0..1, one number per athlete: how he lets a hand hang when it is idle. */
+  rest?: number,
 ): HandMotionPose {
   const u = clamp(progress, 0, 1);
   const effort = clamp(speed / 8, 0, 1);
@@ -110,6 +112,13 @@ export function handPoseAt(
     grip = 0.045;
     spread = 0.012;
     wrist = (side === "L" ? 1 : -1) * 0.035;
+  } else if (rest !== undefined && !action) {
+    // Some hands hang open and some half closed, and a pair is never a mirror.
+    const own = Math.sin((rest + (side === "R" ? 0.37 : 0)) * 39);
+    grip += own * 0.09 * (1 - effort * 0.6);
+    spread += (0.5 - own * 0.5) * 0.035;
+    wrist += Math.cos(rest * 57) * 0.06 * (1 - effort);
+    deviation = own * 0.035 * (1 - effort);
   }
   const pose = output ?? { grip: 0, spread: 0, wrist: 0, pronation: 0, deviation: 0 };
   pose.grip = grip;

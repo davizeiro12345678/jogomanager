@@ -3,6 +3,7 @@ import { WorkerMatchView } from "@/game/live-match";
 import { STUDIO_NEUTRAL_GAZE_BALL_Z } from "@/game/player-studio-presentation";
 import type { SimPlayer, TeamSetup } from "@/game/sim";
 import { safeClub } from "@/game/squad";
+import * as THREE from "three";
 
 export interface StudioMovement {
   id: string;
@@ -81,6 +82,49 @@ export const MOVEMENTS: StudioMovement[] = [
   { id: "gkClapReady", label: "Goleiro: bater as luvas", speed: 0, action: null },
   { id: "gkCommandLine", label: "Goleiro: organizar a defesa", speed: 0, action: null },
 ];
+
+type NineColours = [string, string, string, string, string, string, string, string, string];
+
+const mood = (power: number, colors: string) => {
+  const [key, rim, fill, bounce, air, glow, edge, floor, stage] = colors
+    .split(" ")
+    .map((hex) => `#${hex}`) as NineColours;
+  return { power, key, rim, fill, bounce, air, glow, edge, floor, stage };
+};
+
+/** Three sittings of the same press day. The lamps: key, kickers and fill. The
+ * room: what the floor sends back up and the air between the lamps. The set: the
+ * paper from its lit centre to its corners, the floor and the stage. */
+export const STUDIO_MOODS: Record<string, ReturnType<typeof mood>> = {
+  dia: mood(1.9, "fff1e4 eaf1fa f2f1ef b4a698 2b2f34 9ba5ab 1c2227 3b4044 2a2d30"),
+  entardecer: mood(2.2, "ffe0c4 ffb27a dfe0e6 b08c74 322d2e 9c7362 1e161a 332d2d 232124"),
+  noite: mood(2, "fff3e6 8ebcff ccd6e8 76808f 1d242e 426892 0a1019 20242a 18181c"),
+};
+
+/** A soft pool of light, brightest a little above the middle. The grain keeps the
+ * long gradient from breaking into bands on an 8-bit screen. */
+export function glowTexture(centre: string, corner: string, reach = 0.5): THREE.DataTexture {
+  const size = 256;
+  const from = parseInt(centre.slice(1), 16);
+  const to = parseInt(corner.slice(1), 16);
+  const texels = new Uint8Array(size * size * 4).fill(255);
+  for (let i = 0; i < size * size; i++) {
+    const x = (i % size) / size - 0.5;
+    const y = Math.floor(i / size) / size - 0.5;
+    const away = THREE.MathUtils.smoothstep(x * x + y * y, 0, reach);
+    const grain = away < 1 ? Math.sin(i * i * 0.37) * 1.2 : 0;
+    for (let c = 0; c < 3; c++) {
+      const a = (from >> (16 - c * 8)) & 255;
+      const b = (to >> (16 - c * 8)) & 255;
+      texels[i * 4 + c] = Math.min(255, Math.max(0, a + (b - a) * away + grain));
+    }
+  }
+  const texture = new THREE.DataTexture(texels, size, size);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.magFilter = texture.minFilter = THREE.LinearFilter;
+  texture.needsUpdate = true;
+  return texture;
+}
 
 /** Cosmetic fixture: no simulation tick, career update or server progress. */
 export function fixture(clubId: string, position: string, variation: number) {

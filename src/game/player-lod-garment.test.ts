@@ -3,7 +3,8 @@ import * as THREE from "three";
 import { createLowPlayerGeometries } from "./player-lod-geometry";
 import { LowShortsAnimator } from "./player-lod-shorts";
 import { lookFor, lookWithPhysique, lowDetailBodyFor, proportionsFor } from "./player-model";
-import { getClip, type ClipName, type PlayerAction } from "./animation";
+import { CLIP_NAMES, getClip, type ClipName, type PlayerAction } from "./animation";
+import { shoulderPose } from "./athlete-posture";
 import { refineFootballAction } from "./football-action";
 import { placeScaledInstancePart } from "./instance-transform";
 import { armAlbedo, skinAlbedo } from "./player-morphology";
@@ -21,9 +22,137 @@ it.each([false, true])(
       );
       const intersections = ray.intersectObject(sleeve);
       expect(intersections).toHaveLength(1);
-      expect(intersections[0]!.point.y).toBeCloseTo(0.5);
+      expect(intersections[0]!.point.y).toBeCloseTo(0.42);
     } finally {
       material.dispose();
+      for (const geometry of Object.values(geometries)) geometry.dispose();
+    }
+  },
+);
+
+/** The sleeve and the shirt of a distant athlete in chest space, one arm posed as
+ * `LowPlayers` poses it. */
+function posedShoulder(geometries: Record<string, THREE.BufferGeometry>, id: string) {
+  const p = proportionsFor(lookFor(id, "MF", false));
+  const shape = lowDetailBodyFor(p);
+  const torso = geometries["torso"]!;
+  const worn = new THREE.Matrix4().compose(
+    new THREE.Vector3(0, shape.torsoCenterY - p.hipY - p.hipH * 0.5 - p.spineLen, 0),
+    new THREE.Quaternion(),
+    new THREE.Vector3(shape.torsoWidth, shape.torsoHeight, shape.torsoDepth),
+  );
+  const points = Array.from({ length: torso.getAttribute("position").count }, (_, i) =>
+    new THREE.Vector3().fromBufferAttribute(torso.getAttribute("position"), i).applyMatrix4(worn),
+  );
+  const index = torso.getIndex()!;
+  const shirt: THREE.Triangle[] = [];
+  for (let i = 0; i < index.count; i += 3) {
+    const corners = [0, 1, 2].map((k) => points[index.getX(i + k)]!);
+    // Only the cloth round this shoulder can meet the sleeve.
+    if (corners.some((c) => c.x > 0.04) && corners.some((c) => c.y > 0.02))
+      shirt.push(new THREE.Triangle(corners[0], corners[1], corners[2]));
+  }
+  const cap = geometries["sleeves"]!.getAttribute("position");
+  const sleeve = (pitch: number, roll: number) => {
+    const pose = shoulderPose(pitch, roll);
+    const joint = (x: number, y: number, rx: number, ry: number, rz: number) =>
+      new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(rx, ry, rz)).setPosition(x, y, 0);
+    const matrix = joint(p.shoulderW * 0.12, p.chestLen * 0.84, pose.clavPitch, 0, pose.clavRoll)
+      .multiply(joint(p.shoulderW * 0.4, 0, pose.armPitch, pose.armYaw, pose.armRoll))
+      .multiply(
+        new THREE.Matrix4().compose(
+          new THREE.Vector3(0, -p.upperArm * 0.21, 0),
+          new THREE.Quaternion(),
+          new THREE.Vector3(p.armR * 2.66, p.upperArm * 0.635, p.armR * 2.66),
+        ),
+      );
+    return Array.from({ length: cap.count }, (_, i) =>
+      new THREE.Vector3().fromBufferAttribute(cap, i).applyMatrix4(matrix),
+    );
+  };
+  return { shirt, sleeve, joint: p.shoulderW * 0.52 };
+}
+
+it.each(["compact", "standard", "ultra"] as const)(
+  "never lifts the resting sleeve above the shoulder line of the shirt (%s)",
+  (detail) => {
+    const geometries = createLowPlayerGeometries(detail);
+    try {
+      for (const id of [0, 3, 7]) {
+        const { shirt, sleeve, joint } = posedShoulder(geometries, `lod-shoulder-${id}`);
+        // The outline from the front: the highest cloth over each step outwards.
+        const line = (x: number) => {
+          let top = -Infinity;
+          for (const { a, b, c } of shirt)
+            for (const [from, to] of [
+              [a, b],
+              [b, c],
+              [c, a],
+            ] as const)
+              if (from.x <= x && to.x >= x && to.x > from.x)
+                top = Math.max(top, from.y + ((to.y - from.y) * (x - from.x)) / (to.x - from.x));
+          return top;
+        };
+        for (const point of sleeve(0, 0)) {
+          // Outside the joint there is only sleeve, and it falls away as an arm does.
+          if (point.x > joint) continue;
+          expect(point.y - line(point.x), `${id} ${point.x}`).toBeLessThan(0.008);
+        }
+      }
+    } finally {
+      for (const geometry of Object.values(geometries)) geometry.dispose();
+    }
+  },
+);
+
+it.each([0, 3, 7])(
+  "keeps the sleeve on the shoulder in every clip that raises an arm (%s)",
+  (id) => {
+    const geometries = createLowPlayerGeometries("ultra");
+    try {
+      const { shirt, sleeve } = posedShoulder(geometries, `lod-shoulder-${id}`);
+      const near = new THREE.Vector3();
+      const facing = new THREE.Vector3();
+      /** Metres of air between the two garments; zero once they touch. */
+      const gap = (pitch: number, roll: number) => {
+        let least = Infinity;
+        for (const point of sleeve(pitch, roll)) {
+          let distance = Infinity;
+          let buried = false;
+          for (const cloth of shirt) {
+            cloth.closestPointToPoint(point, near);
+            const away = near.distanceTo(point);
+            if (away >= distance) continue;
+            distance = away;
+            buried = cloth.getNormal(facing).dot(near.sub(point)) > 0;
+          }
+          if (buried) return 0;
+          least = Math.min(least, distance);
+        }
+        return least;
+      };
+      const loose = new Map<string, number>();
+      for (const name of CLIP_NAMES)
+        for (let t = 0; t < 1; t += 0.1) {
+          const pose = getClip(name)({
+            t: t * 2,
+            u: t,
+            speed: 6,
+            stride: t * Math.PI * 2,
+            seed: 1,
+          });
+          for (const [pitch, roll] of [
+            [pose.armLPitch, pose.armLRoll],
+            [pose.armRPitch, -pose.armRRoll],
+          ] as const) {
+            const air = roll > 0.75 ? gap(pitch, roll) : 0;
+            if (air > 0.001) loose.set(name, Math.max(loose.get(name) ?? 0, air));
+          }
+        }
+      // The former cap floated off the shirt in fifty clips, by up to 22 mm.
+      expect(Math.max(0, ...loose.values())).toBeLessThan(0.01);
+      expect(loose.size, [...loose.keys()].join()).toBeLessThanOrEqual(5);
+    } finally {
       for (const geometry of Object.values(geometries)) geometry.dispose();
     }
   },

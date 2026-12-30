@@ -380,3 +380,20 @@ it("projects an unreachable diagonal foot target onto the reachable leg sphere",
   end.applyEuler(new THREE.Euler(leg.pitch, 0, leg.roll));
   expect(end.distanceTo(expected)).toBeLessThan(0.000001);
 });
+
+it("hangs each athlete's idle hands its own way and leaves every action alone", () => {
+  const idle = (rest?: number, side: "L" | "R" = "L") =>
+    handPoseAt(null, 0, 0, side, undefined, rest);
+  expect(idle(0.2).grip).not.toBeCloseTo(idle(0.6).grip, 3);
+  expect(idle(0.2, "L").grip).not.toBeCloseTo(idle(0.2, "R").grip, 3);
+  for (let own = 0; own < 97; own++)
+    for (const side of ["L", "R"] as const) {
+      const pose = idle(own / 97, side);
+      expect(pose.grip).toBeGreaterThan(0.05);
+      expect(pose.grip).toBeLessThan(0.62);
+      expect(Math.abs(pose.wrist)).toBeLessThan(0.12);
+    }
+  expect(handPoseAt("catch", 0.5, 0, "L", undefined, 0.4)).toEqual(
+    handPoseAt("catch", 0.5, 0, "L"),
+  );
+});

@@ -720,7 +720,7 @@ function addSkinning(
       skinWeight[i * 4] = 1 - jawBlend;
       skinWeight[i * 4 + 1] = jawBlend;
     }
-    if (part === "face" && positions.getY(i) > p.headR * (FACE.eye + 0.088)) {
+    if (part === "face" && positions.getY(i) > p.headR * (FACE.eye + 0.066)) {
       // Only the separate eyebrow curves occupy this upper-face band. Their
       // pivots allow effort and celebration without moving the eye sockets.
       skinIndex[i * 4] = positions.getX(i) > 0 ? indexOf.browL : indexOf.browR;

@@ -199,12 +199,12 @@ it("attaches upgraded SSS skin, Kajiya-Kay hair and crease fabric shader keys at
     pattern: "hoops",
   };
   const set = playerMaterials(look, kit, null, "alta");
-  expect(set.skin.customProgramCacheKey()).toBe("skin-scatter-v17|stands-body");
-  expect(set.hair.customProgramCacheKey()).toBe("hair-strands-v4|stands-body");
+  expect(set.skin.customProgramCacheKey()).toBe("skin-scatter-v22|stands-body");
+  expect(set.hair.customProgramCacheKey()).toBe("hair-strands-v5|stands-body");
   // Shirt, shorts, socks and boots differ by a uniform, never by a program key.
   for (const cloth of [set.jerseyPlain, set.shorts, set.socks, set.boot])
     expect(cloth.customProgramCacheKey()).toBe(set.jersey.customProgramCacheKey());
-  expect(set.jersey.customProgramCacheKey()).toBe("cloth-metric-folds-v13|stands-body");
+  expect(set.jersey.customProgramCacheKey()).toBe("cloth-tailored-v19|stands-body");
 });
 
 it("dresses a dry and a soaked athlete with the same programs", () => {

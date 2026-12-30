@@ -4,7 +4,12 @@
  */
 import * as THREE from "three";
 import { expressionFor } from "@/game/animation-extra3";
-import { eyelidRotationFor, facialPoseAt, type FacialPose } from "@/game/facial-animation";
+import {
+  LIDS_MEET,
+  eyelidRotationFor,
+  facialPoseAt,
+  type FacialPose,
+} from "@/game/facial-animation";
 import type { ClipName } from "@/game/animation";
 import type { RigSkin } from "@/game/rig-skin";
 import type { Proportions } from "@/game/player-model";
@@ -87,7 +92,9 @@ export function applyRigFacialPresentation({
   // Jaw, orbital hinges and saccades share the match clock and freeze with the pose.
   if (jaw) {
     const vocalTension = celebrating ? 0.035 : protesting ? 0.024 : effort * 0.008;
-    jaw.rotation.x += (Math.min(0.33, facePose.jaw + vocalTension) - jaw.rotation.x) * faceResponse;
+    // Lips meet at rest: the few hundredths of a calm breath are not a gap.
+    const open = Math.max(0, facePose.jaw + vocalTension - 0.032);
+    jaw.rotation.x += (Math.min(0.33, open * 1.08) - jaw.rotation.x) * faceResponse;
   }
   if (eyes) {
     eyes.position.x += (facePose.eyeX * P.headR * 0.034 - eyes.position.x) * faceResponse;
@@ -98,9 +105,10 @@ export function applyRigFacialPresentation({
     eyes.rotation.x += (-facePose.eyeY * 0.005 - eyes.rotation.x) * faceResponse;
   }
   const exertionSquint = Math.min(0.1, effort * 0.045 + (protesting ? 0.025 : 0));
-  // An awake eye rests with the lid over the top of the iris: wide open lids
-  // showed the whole ring, and every athlete stared like a doll.
-  const lidClosure = Math.min(1, 0.2 + facePose.lidClosure * 0.8 + exertionSquint);
+  // The lids are authored at rest over the top of the iris, so an awake eye
+  // needs no closure of its own: only blinks, squints and tired lids add to it.
+  // They meet well before the end of the hinge, and past it they cross.
+  const lidClosure = Math.min(LIDS_MEET, facePose.lidClosure + exertionSquint);
   const upperLidRotation = eyelidRotationFor(lidClosure, true);
   const lowerLidRotation = eyelidRotationFor(lidClosure, false);
   for (const lid of [upperLeft, upperRight])

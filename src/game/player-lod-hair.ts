@@ -38,15 +38,16 @@ export function lowHairGeometry(family: LowHairFamily, ultra = false) {
   if (family === "tied")
     parts.push(
       rigPart(new THREE.SphereGeometry(0.15, 8, 6), material, {
-        position: [0, 0.24, -0.47],
-        scale: [1, 0.88, 0.8],
+        // A knot on the crown, a tail and plaits share it: tall, and behind.
+        position: [0, 0.44, -0.4],
+        scale: [0.95, 2, 0.75],
       }),
     );
   if (family === "crest")
     parts.push(
       rigPart(new THREE.SphereGeometry(0.375, 10, 8), material, {
-        position: [0, 0.455, -0.05],
-        scale: [0.18, 0.43, 1.12],
+        position: [0, 0.5, -0.05],
+        scale: [0.24, 0.74, 1.14],
       }),
     );
   const geometry = mergeRigParts(parts)[0]!.geometry;

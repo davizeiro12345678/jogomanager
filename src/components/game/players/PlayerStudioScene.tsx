@@ -15,7 +15,13 @@ import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
 import { isCoarsePointer } from "@/game/device";
 import { LowPlayers } from "./LowPlayers";
 import { PlayerRig } from "./PlayerRig";
-import { type CameraCommand, MOVEMENTS, fixture } from "./player-studio-setup";
+import {
+  type CameraCommand,
+  MOVEMENTS,
+  STUDIO_MOODS,
+  fixture,
+  glowTexture,
+} from "./player-studio-setup";
 
 export function StudioScene({
   preview,
@@ -301,107 +307,92 @@ export function StudioScene({
     player.action = cycle < 1.5 ? movement.action : null;
     player.actionT = Math.max(0, 1.5 - cycle);
   });
-  const warm = light === "entardecer";
-  const night = light === "noite";
-  const backdrop = night ? "#0b121a" : warm ? "#1e1b22" : "#141e27";
+  const mood = STUDIO_MOODS[light] ?? STUDIO_MOODS["dia"]!;
+  const backdrop = useMemo(() => glowTexture(mood.glow, mood.edge), [mood]);
+  const pool = useMemo(() => glowTexture("#ffffff", "#000000", 0.25), []);
+  useEffect(() => () => backdrop.dispose(), [backdrop]);
+  useEffect(() => () => pool.dispose(), [pool]);
   return (
     <>
-      <color attach="background" args={[backdrop]} />
-      <fog attach="fog" args={[backdrop, 6, 14]} />
-      <hemisphereLight args={[warm ? "#f5dfd0" : "#dbe8f4", "#17222b", night ? 0.2 : 0.3]} />
-      {/* Sculpting off-axis key light models cheekbones, brow, hair locks and kit weave. */}
+      {/* A lit paper roll: black hair and a black shirt need something paler behind. */}
+      <primitive attach="background" object={backdrop} />
+      <hemisphereLight args={[mood.fill, mood.bounce, 1]} />
+      {/* Key: low and near the camera. From higher up it missed the hollow under the
+          cheekbones, and drew a bruise from the nose to the ears. */}
       <directionalLight
-        position={[-2.8, 5.4, 3.2]}
-        color={warm ? "#ffd0a0" : "#fff5ea"}
-        intensity={night ? 3.1 : 3.55}
+        position={[-2.4, 2.5, 4.2]}
+        color={mood.key}
+        intensity={mood.power}
         castShadow={!isCoarsePointer()}
-        shadow-intensity={0.48}
+        shadow-intensity={0.7}
         shadow-mapSize={[2048, 2048]}
         shadow-camera-left={-3}
         shadow-camera-right={3}
         shadow-camera-top={4}
         shadow-camera-bottom={-2}
         shadow-bias={-0.00018}
-        shadow-normalBias={0.018}
-        shadow-radius={4}
+        shadow-normalBias={0.014}
+        shadow-radius={6}
       />
-      {/* Crisp back-right rim kicker separates hair, shoulders and sleeves from the backdrop. */}
-      <directionalLight
-        position={[2.4, 3.2, -3.2]}
-        color={night ? "#7db7f5" : warm ? "#ffc696" : "#bcdbf5"}
-        intensity={night ? 2.85 : 2.65}
-      />
-      {/* Restrained cool fill preserves shadow depth instead of washing out facial relief. */}
-      <directionalLight
-        position={[3.4, 2.2, 3.6]}
-        color="#c8ddf0"
-        intensity={night ? 0.42 : 0.62}
-      />
+      {/* Two kickers draw the outline of the body, one on each side. High
+          and weak: a lamp that skims the shoulder bleaches the shirt. */}
+      <directionalLight position={[2.6, 3, -3.2]} color={mood.rim} intensity={2} />
       <spotLight
-        position={[-2.6, 3.0, -2.8]}
-        color={night ? "#82b7ff" : warm ? "#ffc391" : "#d4ebff"}
-        intensity={28}
+        position={[-2.4, 3.6, -2.8]}
+        color={mood.rim}
+        intensity={24}
         angle={0.54}
         penumbra={0.78}
         distance={9}
         decay={2}
       />
+      <directionalLight position={[3, 0.8, 3.8]} color={mood.fill} intensity={1.25} />
       <Environment key={light} frames={1} resolution={256}>
-        {/* Overhead broadcast strip softbox for crisp corneal catchlights and hair crown sheen. */}
-        <Lightformer
-          position={[0, 5.2, 1.4]}
-          rotation-x={Math.PI / 2}
-          scale={[4.5, 1.4, 1]}
-          intensity={1.7}
-          color={warm ? "#ffe4c7" : "#f4f8ff"}
-        />
-        {/* Off-axis portrait key softbox. */}
-        <Lightformer
-          position={[-2.8, 2.8, 3.6]}
-          rotation-y={0.62}
-          scale={[3.8, 3.2, 1]}
-          intensity={1.55}
-          color={warm ? "#ffd9b5" : "#eef5ff"}
-        />
-        {/* Dual rim kickers for anisotropic hair & boot highlights. */}
-        <Lightformer
-          position={[3.4, 2.4, -2.2]}
-          rotation-y={-2.1}
-          scale={[2.6, 3.8, 1]}
-          intensity={1.25}
-          color={night ? "#8bc0ff" : "#d4e8fb"}
-        />
-        <Lightformer
-          position={[-3.4, 2.2, -2.0]}
-          rotation-y={2.1}
-          scale={[2.2, 3.2, 1]}
-          intensity={0.95}
-          color={warm ? "#ffcca1" : "#cce0f2"}
-        />
-        {/* Subtle pitch-green under-bounce grounds boots and lower legs naturally. */}
-        <Lightformer
-          position={[0, -2.5, 0.5]}
-          rotation-x={-Math.PI / 2}
-          scale={[6, 6, 1]}
-          intensity={0.32}
-          color="#244736"
-        />
+        <color attach="background" args={[mood.air]} />
+        {/* Softboxes, all turned to the athlete: position, size, strength. The
+            cornea mirrors them, so they hang high and fade to nothing at their rims: a
+            hard one drew a white window over the iris. The first is the spark in the eye
+            and the fourth the reflector on the floor, for what the brow, the nose and the
+            chin hide from the lamps. The last lies over the hair. */}
+        {(
+          [
+            [[-1.2, 1.9, 3.6], [1.5, 1.5], 22, mood.key, pool],
+            [[-2.2, 2.3, 3.5], [4, 3.6], 4, mood.key, pool],
+            [[2.9, 1.9, 2.7], [2.4, 3.4], 3.5, mood.fill, pool],
+            [[0, -1.5, 2.6], [3.6, 1.6], 1.2, mood.key],
+            [[3.4, 2.4, -2.2], [2.6, 3.8], 1.6, mood.rim],
+            [[-3.4, 2.2, -2], [2.2, 3.2], 1.3, mood.rim],
+            [[0, 5.2, 1.4], [4.5, 1.4], 1.5, mood.fill],
+          ] as const
+        ).map(([position, size, strength, color, map], index) => (
+          <Lightformer
+            key={index}
+            position={[...position]}
+            scale={[...size, 1]}
+            intensity={strength}
+            color={color}
+            {...(map && { map })}
+          />
+        ))}
       </Environment>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.008, 0]} receiveShadow>
-        <planeGeometry args={[200, 200]} />
-        <meshStandardMaterial color={night ? "#0d151e" : "#15202a"} roughness={0.9} />
+      {/* The floor fades into the paper, with no horizon behind the athlete. */}
+      <mesh rotation-x={-Math.PI / 2} position={[0, -0.008, 0]} receiveShadow>
+        <circleGeometry args={[4.6, 64]} />
+        <meshStandardMaterial
+          color={mood.floor}
+          roughness={0.92}
+          alphaMap={pool}
+          transparent
+          depthWrite={false}
+        />
       </mesh>
       <mesh rotation-x={-Math.PI / 2} position={[0, -0.004, 0]} receiveShadow>
         <circleGeometry args={[1.65, 64]} />
-        <meshStandardMaterial
-          color={night ? "#131f2b" : "#1f2e3a"}
-          roughness={0.72}
-          metalness={0.08}
-        />
+        <meshStandardMaterial color={mood.stage} roughness={0.9} />
       </mesh>
       <mesh rotation-x={-Math.PI / 2} position={[0, -0.0025, 0]}>
-        <ringGeometry args={[1.62, 1.66, 64]} />
-        <meshBasicMaterial color={night ? "#234359" : "#355568"} transparent opacity={0.45} />
+        <ringGeometry args={[1.63, 1.655, 96]} />
+        <meshBasicMaterial color={mood.rim} transparent opacity={0.5} />
       </mesh>
       {detail ? (
         <PlayerRig

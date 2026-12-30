@@ -75,7 +75,7 @@ export function matchFaceParts(
       const py = y + position.getY(i);
       const reach = Math.hypot(position.getX(i), position.getY(i)) / (R * 0.062);
       radial.setXY(i, reach, 0);
-      position.setXYZ(i, px, py, faceSurfaceZ(P, px, py, look.seed) + R * 0.034);
+      position.setXYZ(i, px, py, faceSurfaceZ(P, px, py, look.seed) + R * 0.032);
     }
     disc.computeVertexNormals();
     // Pupil, iris and the dark ring that makes an eye readable from afar.
@@ -99,25 +99,27 @@ export function matchFaceParts(
             lash.g / Math.max(0.002, skin.g),
             lash.b / Math.max(0.002, skin.b),
           );
-      add(dim(lid, 0.8), true);
+      add(dim(lid, 0.9), true);
     }
     // A real brow is two pixels tall at match distance: give it a little more.
     const brow = eyebrowSurface(P, side, look.seed);
     const row = brow.getAttribute("position");
     const middle = R * (FACE.brow - 0.01 + side * morphology.browAsymmetry);
     for (let i = 0; i < row.count; i++) {
-      const y = middle + (row.getY(i) - middle) * 1.15;
+      const y = middle + (row.getY(i) - middle) * 1.1;
       row.setY(i, y);
       row.setZ(i, faceSurfaceZ(P, row.getX(i), y, look.seed) + R * 0.018);
     }
     brow.computeVertexNormals();
     add(
       paint(brow, (u, v, target) => {
+        // Thin at both edges, with skin between the hairs: no stroke of ink.
         const edge = Math.max(
-          THREE.MathUtils.smoothstep(Math.abs(v * 2 - 1), 0.62, 1),
-          THREE.MathUtils.smoothstep(Math.abs(u * 2 - 1), 0.84, 1),
+          THREE.MathUtils.smoothstep(Math.abs(v * 2 - 1), 0.4, 1),
+          THREE.MathUtils.smoothstep(Math.abs(u * 2 - 1), 0.7, 1),
         );
-        return target.copy(hair).lerp(skin, edge * 0.7);
+        const gap = 0.1 + 0.16 * Math.abs(Math.sin(u * 61 + v * 9));
+        return target.copy(hair).lerp(skin, Math.max(gap, edge * 0.85));
       }),
     );
   }
@@ -139,7 +141,7 @@ export function matchFaceParts(
       );
     }
     // Below the seam by a hair, so that all of it hangs on the jaw.
-    if (lower) lip.translate(0, -R * 0.012, 0);
+    if (lower) lip.translate(0, -R * 0.012, -R * 0.005);
     add(lip, true);
   }
   return parts;
@@ -178,8 +180,9 @@ export function deepenMatchHead(geometry: THREE.BufferGeometry, P: Proportions, 
 }
 
 function dim(geometry: THREE.BufferGeometry, shade: number) {
-  const color = geometry.getAttribute("color") as THREE.BufferAttribute;
-  for (let i = 0; i < color.array.length; i++) color.array[i]! *= shade;
+  // The lashes hang on a lid too, and carry no pigment to shade.
+  const color = geometry.getAttribute("color") as THREE.BufferAttribute | undefined;
+  if (color) for (let i = 0; i < color.array.length; i++) color.array[i]! *= shade;
   return geometry;
 }
 
@@ -187,7 +190,7 @@ function dim(geometry: THREE.BufferGeometry, shade: number) {
 export const matchFace: MatchFace = function* (head, P, look, skin, lids, neck) {
   deepenMatchHead(head[0]!.geometry, P, look.seed);
   // The lids stay lit like a studio portrait and shone inside the dark socket.
-  for (const { geometry } of lids) dim(geometry, 0.7);
+  for (const { geometry } of lids) dim(geometry, 0.86);
   // The neck stands in the shade of the jaw, and was the palest skin of all.
   for (const { geometry } of neck) dim(geometry, 0.84);
   yield;

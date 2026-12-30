@@ -12,9 +12,9 @@
 // ============================================================================
 
 import * as THREE from "three";
-import { beardFiberColor, beardFiberMask, hairStrandNormal, irisColor } from "./textures/fabric";
+import { irisColor } from "./textures/fabric";
 import { clothAlbedo, skinAlbedo } from "./player-morphology";
-import { applyBeardSurface, applyClothSurface } from "./body-surface";
+import { applyClothSurface } from "./body-surface";
 import { underStands } from "./stand-shade";
 
 const MAX_ENTRIES = 64;
@@ -104,7 +104,7 @@ export function eyeWhiteMaterial(hi = false): THREE.Material {
     () =>
       hi
         ? new THREE.MeshPhysicalMaterial({
-            color: "#a8a197",
+            color: "#867d73",
             vertexColors: true,
             roughness: 0.34,
             clearcoat: 0.55,
@@ -133,10 +133,15 @@ export function bodyHairTone(skin: string, hair: string): THREE.Color {
   const light = ({ r, g, b }: THREE.Color) => r * 0.3 + g * 0.6 + b * 0.1;
   const tone = new THREE.Color(hair);
   const most = light(new THREE.Color(skinAlbedo(skin))) * 0.42;
-  return tone.multiplyScalar(Math.min(1, most / Math.max(light(tone), 0.001)));
+  const share = Math.min(1, most / Math.max(light(tone), 0.001));
+  // Dimmed on its own, the yellow of fair hair went olive: it turns to brown.
+  tone.multiplyScalar(share);
+  const sum = light(tone);
+  return tone.lerp(new THREE.Color(sum * 1.5, sum * 0.85, sum * 0.4), (1 - share) * 0.7);
 }
 
-/** Stubble stays close to the skin; full beards retain a warm skin transition. */
+/** The beard of a coarse athlete: pigment that fades into the skin at its rim.
+ * Close up the whiskers grow on the material of the hair. */
 export function beardMaterial(
   skin: string,
   hair: string,
@@ -145,31 +150,13 @@ export function beardMaterial(
 ): THREE.Material {
   return sharedDetailMaterial(
     `beard:${skin}:${hair}:${style}`,
-    () => {
-      const tone = beardAlbedo(skin, hair, style);
-      const map = beardFiberColor("#" + tone.getHexString());
-      const material = new THREE.MeshStandardMaterial({
-        color: map ? "#ffffff" : tone,
+    () =>
+      new THREE.MeshStandardMaterial({
+        color: beardAlbedo(skin, hair, style),
         vertexColors: true,
-        map,
         roughness: 0.94,
-        alphaMap: beardFiberMask(style === "stubble"),
-        // Keep the dense central growth, but allow the fibre mask to soften the
-        // edge rather than layering an almost opaque dark shell over the jaw.
-        alphaTest: style === "stubble" ? 0.04 : 0.075,
-        transparent: true,
-        // Keep full facial hair dense enough to read on the broadcast camera,
-        // while letting the sculpted cheek and jaw planes remain visible in a
-        // close portrait instead of forming an opaque mask.
-        opacity: style === "stubble" ? 0.64 : 0.84,
-        depthWrite: false,
-        alphaToCoverage: true,
-        normalMap: hairStrandNormal(),
-        normalScale: new THREE.Vector2(0.08, 0.14),
         envMapIntensity: 0.18,
-      });
-      return hi ? applyBeardSurface(material) : material;
-    },
+      }),
     hi,
   );
 }
@@ -178,7 +165,8 @@ export function beardMaterial(
 export function pupilMaterial(hi = false): THREE.Material {
   return sharedDetailMaterial(
     "pupil",
-    () => new THREE.MeshStandardMaterial({ color: "#0b0b0b", roughness: 0.15 }),
+    () =>
+      new THREE.MeshStandardMaterial({ color: "#070707", roughness: 0.15, envMapIntensity: 0.3 }),
     hi,
   );
 }
@@ -191,7 +179,8 @@ export function irisMaterial(color: string, hi = false): THREE.Material {
       new (hi ? THREE.MeshPhysicalMaterial : THREE.MeshStandardMaterial)({
         // Keep natural iris saturation legible without glowing, while the wet
         // corneal clearcoat captures studio softbox and stadium reflections.
-        color: irisColor(color) ? "#b0b0b0" : new THREE.Color(color).multiplyScalar(0.68),
+        color: irisColor(color) ? "#ded8d0" : new THREE.Color(color).multiplyScalar(0.68),
+        vertexColors: true,
         map: irisColor(color),
         roughness: hi ? 0.14 : 0.48,
         ...(hi
@@ -229,7 +218,13 @@ export function skinDetailMaterial(skin: string, hi = false): THREE.Material {
     `skin-detail:${skin}`,
     () => {
       const dark = new THREE.Color(skinAlbedo(skin)).lerp(new THREE.Color("#3a1d12"), 0.45);
-      return new THREE.MeshStandardMaterial({ color: dark, vertexColors: true, roughness: 0.62 });
+      // A nostril is a hole: it must not mirror the lamps in front of the face.
+      return new THREE.MeshStandardMaterial({
+        color: dark,
+        vertexColors: true,
+        roughness: 0.95,
+        envMapIntensity: 0.15,
+      });
     },
     hi,
   );
