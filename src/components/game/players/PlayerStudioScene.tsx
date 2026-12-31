@@ -6,7 +6,8 @@ import { studioCameraFit } from "@/game/player-studio-camera";
 import { studioBallFocusDistanceFor } from "@/game/player-studio-presentation";
 import type { RigSkin } from "@/game/rig-skin";
 import { useAccessibility } from "@/hooks/useAccessibility";
-import { Environment, Lightformer, OrbitControls } from "@react-three/drei";
+import { Lightformer, OrbitControls } from "@react-three/drei";
+import { LightboxEnvironment } from "@/components/game/LightboxEnvironment";
 import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { honourMaterialEnvironment } from "@/game/graphics/material-environment";
@@ -347,7 +348,7 @@ export function StudioScene({
         decay={2}
       />
       <directionalLight position={[3, 0.8, 3.8]} color={mood.fill} intensity={1.25} />
-      <Environment key={light} frames={1} resolution={256}>
+      <LightboxEnvironment key={light}>
         <color attach="background" args={[mood.air]} />
         {/* Softboxes, all turned to the athlete: position, size, strength. The
             cornea mirrors them, so they hang high and fade to nothing at their rims: a
@@ -374,7 +375,7 @@ export function StudioScene({
             {...(map && { map })}
           />
         ))}
-      </Environment>
+      </LightboxEnvironment>
       {/* The floor fades into the paper, with no horizon behind the athlete. */}
       <mesh rotation-x={-Math.PI / 2} position={[0, -0.008, 0]} receiveShadow>
         <circleGeometry args={[4.6, 64]} />

@@ -105,7 +105,7 @@ const words: Readonly<Record<string, string>> = {
   "transferwindow.line.003": "Si dice que no, tengo un chico que hace lo mismo por la mitad.",
   "#arrival": "Llegada al club",
   "arrival.line.001":
-    "El auto se detiene frente al centro de entrenamiento. Cámaras por todas partes.",
+    "El autobús se detiene frente al centro de entrenamiento. Cámaras por todas partes.",
   "arrival.line.002": "Bienvenido. La afición está ansiosa, y la directiva también.",
   "arrival.line.003": "Vine a trabajar. Dame tiempo y un equipo para pelear arriba.",
   "arrival.line.004": "Los portones se abren. El escudo del club brilla bajo el sol de la tarde.",

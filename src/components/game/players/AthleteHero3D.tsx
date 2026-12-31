@@ -1,4 +1,5 @@
-import { ContactShadows, Environment, Lightformer } from "@react-three/drei";
+import { ContactShadows, Lightformer } from "@react-three/drei";
+import { LightboxEnvironment } from "@/components/game/LightboxEnvironment";
 import { Canvas, useThree } from "@react-three/fiber";
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { honourMaterialEnvironment } from "@/game/graphics/material-environment";
@@ -198,7 +199,7 @@ function AthletePortraitScene({ athlete }: { athlete: AthleteHeroData }) {
       />
       <directionalLight position={[2.6, 3.5, -2.8]} color="#9ad0ff" intensity={2.6} />
       <directionalLight position={[3.2, 2.0, 3.4]} color="#c9dff2" intensity={0.58} />
-      <Environment frames={1} resolution={256}>
+      <LightboxEnvironment>
         <Lightformer
           position={[0, 4.8, 1.2]}
           rotation-x={Math.PI / 2}
@@ -227,7 +228,7 @@ function AthletePortraitScene({ athlete }: { athlete: AthleteHeroData }) {
           intensity={0.3}
           color="#224534"
         />
-      </Environment>
+      </LightboxEnvironment>
       <mesh rotation-x={-Math.PI / 2} position-y={-0.008} receiveShadow>
         <circleGeometry args={[2.2, 64]} />
         <meshStandardMaterial color="#182630" roughness={0.78} metalness={0.08} />

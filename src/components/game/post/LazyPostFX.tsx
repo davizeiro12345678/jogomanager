@@ -1,5 +1,6 @@
 import { useRef, type ComponentProps } from "react";
 import { ComposedOutput } from "./ComposedOutput";
+import { loadPostEffects } from "./preload-postfx";
 import type { PostFX as PostEffectsComponent } from "./PostFX";
 
 export type { PostMoment, PostQuality, PostTime } from "./PostFX";
@@ -11,7 +12,7 @@ export function PostFX(props: ComponentProps<typeof PostEffectsComponent>) {
   const active = useRef(props);
   if (enabled) active.current = props;
   return (
-    <ComposedOutput enabled={enabled}>
+    <ComposedOutput enabled={enabled} load={loadPostEffects}>
       {({ PostFX: PostEffects }) => <PostEffects {...active.current} />}
     </ComposedOutput>
   );

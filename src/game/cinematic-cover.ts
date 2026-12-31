@@ -21,8 +21,8 @@ export function recentCareerTitle(
   return trophies.find((t) => t.season === season && notice.title.includes(t.name));
 }
 
-export const MENU_3D_FALLBACK_TIMEOUT_MS = 1500;
-export const NARRATIVE_AUTO_TIMEOUT_MS = 12_000;
+/** The photo stays meanwhile: the scene is shown only once its materials are ready. */
+export const COVER_3D_TIMEOUT_MS = 12_000;
 
 export type CareerCoverKind = "stadium" | "office" | "press" | "training" | "medical" | "trophy";
 

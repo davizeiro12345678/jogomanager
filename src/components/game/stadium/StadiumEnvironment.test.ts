@@ -6,20 +6,13 @@ import type { TimeOfDay, Weather } from "@/game/matchday";
 import { StadiumEnvironment } from "./StadiumEnvironment";
 
 const observed = vi.hoisted(() => ({
-  environments: [] as { resolution: number; frames: number }[],
+  environments: [] as { resolution: number }[],
   backgrounds: [] as unknown[],
   lights: [] as Record<string, unknown>[],
 }));
 
-vi.mock("@react-three/drei", () => ({
-  Environment: ({
-    children,
-    ...props
-  }: {
-    children: ReactNode;
-    resolution: number;
-    frames: number;
-  }) => {
+vi.mock("@/components/game/LightboxEnvironment", () => ({
+  LightboxEnvironment: ({ children, ...props }: { children: ReactNode; resolution: number }) => {
     observed.environments.push(props);
     return Children.toArray(children).filter((child) => {
       if (isValidElement(child) && child.type === "color") {
@@ -29,6 +22,8 @@ vi.mock("@react-three/drei", () => ({
       return true;
     });
   },
+}));
+vi.mock("@react-three/drei", () => ({
   Lightformer: (props: Record<string, unknown>) => {
     observed.lights.push(props);
     return null;
@@ -70,7 +65,7 @@ describe("stadium environment capture", () => {
       );
       expect(observed.environments).toEqual([
         // Held by the environment, which applies it again on every new capture.
-        { resolution, frames: 1, environmentIntensity: TYPICAL_REFLECTION },
+        { resolution, environmentIntensity: TYPICAL_REFLECTION },
       ]);
       expect(observed.backgrounds).toEqual([{ attach: "background", args: [sky] }]);
       const sideOrCorner =

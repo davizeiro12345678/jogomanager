@@ -21,6 +21,7 @@ import { focusRangeAt, postPreset } from "./presets";
 import type { PostMoment, PostQuality, PostTime } from "./presets";
 import { FilmCurve } from "./FilmCurve";
 import { GradeLut } from "./GradeLut";
+import { LeanPostFX } from "./LeanPostFX";
 import { prepareSleepingPasses } from "./sleeping-passes";
 import type { GradeMoment, GradeTime, GradeWeather } from "@/game/graphics/grade";
 import { prepareOnLiveContext } from "@/game/composed-output";
@@ -127,7 +128,7 @@ function PrepareSleepingPasses({ liveDirector }: { liveDirector: boolean }) {
  * A calibração vive em `presets.ts`; aqui montamos as passagens conforme o
  * nível de qualidade:
  *  - baixa : nenhuma passagem (aparelho fraco desenha o quadro cru)
- *  - média : bloom, cor e vinheta em meia resolução
+ *  - média : brilho, cor, vinheta e contornos em uma só passagem (LeanPostFX)
  *  - alta  : oclusão de contato, bloom, foco seletivo em replay/gol, cor,
  *            granulado, vinheta e anti-serrilhado
  *
@@ -172,35 +173,14 @@ export function PostFX({
 
   if (quality === "baixa") return null;
 
-  if (quality === "media") {
+  if (quality === "media")
     return (
-      <EffectComposer key="media" enableNormalPass={false} multisampling={0}>
-        <DepthCopy needed={false} />
-        <HdrSanitize />
-        <Bloom
-          levels={5}
-          intensity={Math.max(0.04, p.bloom * 0.55)}
-          luminanceThreshold={p.bloomThreshold}
-          luminanceSmoothing={0.16}
-          mipmapBlur
-        />
-        {grading ? <></> : <HueSaturation saturation={p.saturation * 1.25} hue={p.hue} />}
-        {grading ? (
-          <></>
-        ) : (
-          <BrightnessContrast brightness={p.brightness + 0.012} contrast={p.contrast * 1.2} />
-        )}
-        <FilmCurve />
-        {grading ? (
-          <GradeLut time={grading.time} weather={grading.weather} moment={grading.moment} />
-        ) : (
-          <></>
-        )}
-        <Vignette offset={0.3} darkness={p.vignette * 0.7} />
-        {antialias ? <SMAA /> : <></>}
-      </EffectComposer>
+      <LeanPostFX
+        preset={p}
+        grading={grading ?? { time, weather: "limpo", moment: m }}
+        antialias={antialias}
+      />
     );
-  }
 
   const cinema = cinematic || m !== "match";
 

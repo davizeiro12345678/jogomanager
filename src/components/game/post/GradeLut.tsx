@@ -8,14 +8,8 @@
 import { createElement, useEffect, useLayoutEffect, useState } from "react";
 import { BlendFunction, LUT3DEffect } from "postprocessing";
 
-import {
-  gradeLut,
-  type GradeMoment,
-  type GradeTime,
-  type GradeWeather,
-} from "@/game/graphics/grade";
-
-const GOAL_MOMENTS: readonly GradeMoment[] = ["drama", "replay"];
+import type { GradeMoment, GradeTime, GradeWeather } from "@/game/graphics/grade";
+import { useGradeLut } from "./use-grade-lut";
 
 export function GradeLut({
   time,
@@ -26,7 +20,7 @@ export function GradeLut({
   weather: GradeWeather;
   moment?: GradeMoment;
 }) {
-  const lut = gradeLut(time, weather, moment);
+  const lut = useGradeLut(time, weather, moment);
   const [effect] = useState(
     () =>
       new LUT3DEffect(lut, {
@@ -43,13 +37,6 @@ export function GradeLut({
     effect.uniforms.get("lut")!.value = lut;
   }, [effect, lut]);
   useEffect(() => () => effect.dispose(), [effect]);
-  // Calcular uma tabela custa vários milissegundos: as do gol ficam prontas antes.
-  useEffect(() => {
-    const timers = GOAL_MOMENTS.map((next, index) =>
-      setTimeout(() => gradeLut(time, weather, next), 1000 + index * 200),
-    );
-    return () => timers.forEach(clearTimeout);
-  }, [time, weather]);
 
   return createElement("primitive", { object: effect, dispose: null });
 }

@@ -13,7 +13,7 @@ function deferred<T>() {
 }
 
 /** Records the order of everything the switch asks for. */
-function harness(startsHeld = true) {
+function harness(startsHeld = true, preparesPlainStart = false) {
   const log: string[] = [];
   const chunk = deferred<string>();
   let preparation = deferred<void>();
@@ -28,7 +28,7 @@ function harness(startsHeld = true) {
     show: (effects) => void log.push(`show ${effects}`),
     release: () => void log.push("release"),
   };
-  const output = createOutputSwitch(host, startsHeld);
+  const output = createOutputSwitch(host, startsHeld, preparesPlainStart);
   const set = (enabled: boolean) => {
     const abort = new AbortController();
     void output.set(enabled, abort.signal);
@@ -137,5 +137,37 @@ describe("switching the match output", () => {
     chunk.resolve("effects");
     await prepared();
     expect(log.slice(2)).toEqual(["canvas", "release"]);
+  });
+
+  it("prepares the canvas before the first picture of a scene without effects", async () => {
+    const { log, set, prepared } = harness(true, true);
+    set(false);
+    expect(log).toEqual(["canvas", "prepare canvas held"]);
+    await prepared();
+    expect(log.at(-1)).toBe("release");
+  });
+
+  it("prepares the canvas too when the effects of a held scene cannot be downloaded", async () => {
+    const { log, chunk, set, prepared } = harness(true, true);
+    set(true);
+    chunk.reject(new Error("offline"));
+    await prepared();
+    expect(log).toEqual(["compose", "prepare composed held", "canvas", "prepare canvas held"]);
+    await prepared();
+    expect(log.at(-1)).toBe("release");
+  });
+
+  it("finishes the plain picture before preparing effects that arrive late", async () => {
+    const { log, chunk, set, prepared } = harness(true, true);
+    set(true);
+    await prepared();
+    await vi.advanceTimersByTimeAsync(EFFECTS_GRACE_MS);
+    chunk.resolve("lens");
+    await vi.advanceTimersByTimeAsync(0);
+    expect(log.at(-1)).toBe("prepare canvas held");
+    await prepared();
+    expect(log.slice(-3)).toEqual(["release", "compose", "prepare composed"]);
+    await prepared();
+    expect(log.at(-1)).toBe("show lens");
   });
 });

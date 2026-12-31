@@ -288,6 +288,8 @@ interface TattooStroke {
   points: TattooPoint[];
   width: number;
 }
+/** Beyond this many widths from its path a stroke leaves no ink. */
+const INK_REACH = 1.35;
 
 function tattooStrokes(seed: number): TattooStroke[] {
   let state = (seed % 100003 || 1) >>> 0;
@@ -341,7 +343,14 @@ function pointSegmentDistance(x: number, y: number, a: TattooPoint, b: TattooPoi
 export function tattooAlphaMask(seed: number, size = 64): Uint8Array {
   const dimension = Math.max(16, Math.floor(size));
   const mask = new Uint8Array(dimension * dimension);
-  const strokes = tattooStrokes(seed);
+  const strokes = tattooStrokes(seed).map((stroke) => {
+    const xs = stroke.points.map(([x]) => x);
+    const ys = stroke.points.map(([, y]) => y);
+    return {
+      ...stroke,
+      box: [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)] as const,
+    };
+  });
   const smooth = (value: number) => {
     const t = THREE.MathUtils.clamp(value, 0, 1);
     return t * t * (3 - 2 * t);
@@ -352,6 +361,9 @@ export function tattooAlphaMask(seed: number, size = 64): Uint8Array {
       const py = ((y + 0.5) / dimension) * 64;
       let coverage = 0;
       for (const stroke of strokes) {
+        const reach = stroke.width * INK_REACH;
+        if (stroke.box[0] - px > reach || px - stroke.box[1] > reach) continue;
+        if (stroke.box[2] - py > reach || py - stroke.box[3] > reach) continue;
         let distance = Infinity;
         for (let index = 0; index < stroke.points.length - 1; index++)
           distance = Math.min(

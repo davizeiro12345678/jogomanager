@@ -1,7 +1,17 @@
 import { act, advance, createRoot, extend } from "@react-three/fiber";
 import { EffectComposer, type Effect, type EffectPass, type Pass } from "postprocessing";
 import { createElement, type ComponentProps } from "react";
-import { Group, PerspectiveCamera, Vector3, type Texture, type Vector2 } from "three";
+import {
+  Group,
+  HalfFloatType,
+  PerspectiveCamera,
+  Vector3,
+  type Mesh,
+  type Object3D,
+  type ShaderMaterial,
+  type Texture,
+  type Vector2,
+} from "three";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { gradeLut } from "@/game/graphics/grade";
@@ -31,6 +41,7 @@ beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.useFakeTimers();
   prepare.mockReset().mockResolvedValue(0);
+  composers.length = 0;
   vi.spyOn(EffectComposer.prototype, "addPass").mockImplementation(function (
     this: EffectComposer,
     ...place
@@ -47,7 +58,7 @@ afterEach(async () => {
 });
 
 /** The real composer and effects, on a renderer with no graphics behind it. */
-async function match(setup: Partial<Picture>) {
+async function match(setup: Partial<Picture>, floats = true) {
   extend({ Group });
   const camera = new PerspectiveCamera();
   camera.position.set(0, 1, 12);
@@ -64,7 +75,11 @@ async function match(setup: Partial<Picture>) {
     getPixelRatio: () => 1,
     setPixelRatio() {},
     setSize() {},
-    render() {},
+    render: vi.fn(),
+    autoClear: true,
+    extensions: { has: () => floats },
+    getRenderTarget: () => null,
+    setRenderTarget() {},
   };
   const root = createRoot(canvas as unknown as HTMLCanvasElement);
   const focus = new Vector3(3, 1, -4);
@@ -83,7 +98,7 @@ async function match(setup: Partial<Picture>) {
   await show({ moment: "match" });
   await act(() => vi.advanceTimersByTimeAsync(1500));
   const composer = composers.at(-1)!;
-  return { camera, canvas, composer, focus, resize, show };
+  return { camera, canvas, composer, focus, gl, resize, show };
 }
 
 type Moment = NonNullable<Picture["moment"]>;
@@ -99,7 +114,6 @@ describe("a goal", () => {
     ["broadcast", {}],
     ["cinema", { cinematic: true }],
     ["director", { cinematic: true, liveDirector: true }],
-    ["phone", { quality: "media" }],
   ] as [string, Partial<Picture>][])("builds nothing again: %s", async (_name, setup) => {
     for (const look of [graded, plain]) {
       const { composer, show } = await match({ ...setup, ...look("match") });
@@ -113,8 +127,7 @@ describe("a goal", () => {
         expect(rebuilt).toHaveLength(0);
       }
       await act(() => vi.advanceTimersByTimeAsync(5000));
-      const lenses = setup.quality === "media" ? 0 : 1;
-      expect(prepare.mock.calls.filter(([, used]) => used === composer)).toHaveLength(lenses);
+      expect(prepare.mock.calls.filter(([, used]) => used === composer)).toHaveLength(1);
     }
   });
 
@@ -202,23 +215,71 @@ describe("preparing the lens", () => {
 });
 
 describe("the order of the picture", () => {
-  it.each(["alta", "media"] as const)(
-    "cleans the light before the bloom at %s",
-    async (quality) => {
-      const { composer } = await match({ ...graded("match"), quality });
-      const clean = composer.passes.findIndex(
-        (pass) => (pass as EffectPass).fullscreenMaterial?.name === "HdrSanitize",
-      );
-      const color = composer.passes.findIndex((pass) =>
-        effectsOf(pass).some((effect) => effect.name === "BloomEffect"),
-      );
-      expect(clean).toBeGreaterThan(0);
-      expect(clean).toBeLessThan(color);
-      // Full quality smooths the finished picture; a phone saves that extra pass.
-      const last = effectsOf(composer.passes.at(-1)!).map((effect) => effect.name);
-      expect(last[0]).toBe("SMAAEffect");
-      expect(last).toHaveLength(quality === "alta" ? 1 : 5);
-      expect(composer.passes.length - 1).toBe(quality === "alta" ? color + 1 : color);
-    },
-  );
+  it("cleans the light before the bloom and smooths the finished picture", async () => {
+    const { composer } = await match(graded("match"));
+    const clean = composer.passes.findIndex(
+      (pass) => (pass as EffectPass).fullscreenMaterial?.name === "HdrSanitize",
+    );
+    const color = composer.passes.findIndex((pass) =>
+      effectsOf(pass).some((effect) => effect.name === "BloomEffect"),
+    );
+    expect(clean).toBeGreaterThan(0);
+    expect(clean).toBeLessThan(color);
+    expect(effectsOf(composer.passes.at(-1)!).map((effect) => effect.name)).toEqual(["SMAAEffect"]);
+    expect(composer.passes).toHaveLength(color + 2);
+  });
+});
+
+describe("the Média level", () => {
+  /** Draws one frame and tells which shaders drew it, in order. */
+  async function frame({ gl }: Awaited<ReturnType<typeof match>>, at: number) {
+    const shaders: ShaderMaterial[] = [];
+    gl.render.mockImplementation((drawn: Object3D) => {
+      const sheet = drawn.children[0] as Mesh | undefined;
+      if (sheet?.isMesh) shaders.push(sheet.material as ShaderMaterial);
+    });
+    await act(async () => advance(at));
+    return shaders;
+  }
+
+  it("does without the effect stack, from the first frame through a goal", async () => {
+    const game = await match({ ...graded("match"), quality: "media" });
+    const live = await frame(game, 1);
+    expect(live.map((material) => material.name)).toEqual([
+      "HdrSanitizeBright",
+      ...Array(2).fill("GlowShrink"),
+      ...Array(2).fill("GlowSpread"),
+      "LeanPicture",
+    ]);
+    const versions = live.map((material) => material.version);
+    for (const [index, moment] of goal.entries()) {
+      await game.show(graded(moment));
+      const next = await frame(game, 2 + index);
+      expect(next.every((material, place) => material === live[place])).toBe(true);
+      expect(next.map((material) => material.version)).toEqual(versions);
+      expect(next.at(-1)!.uniforms["lut"]!.value).toBe(gradeLut("dia", "limpo", moment));
+    }
+    expect(composers).toHaveLength(0);
+    expect(prepare).not.toHaveBeenCalled();
+  });
+
+  it("darkens and glows as the moment asks, also without a grade of its own", async () => {
+    const game = await match({ ...plain("match"), quality: "media" });
+    const amounts = async (at: number) => {
+      const { bloom, vignette, lut } = (await frame(game, at)).at(-1)!.uniforms;
+      return [bloom!.value, vignette!.value, lut!.value] as [number, number, Texture];
+    };
+    const [bloom, vignette, table] = await amounts(1);
+    expect(table).toBe(gradeLut("dia", "limpo", "match"));
+    await game.show(plain("drama"));
+    const [brighter, darker] = await amounts(2);
+    expect(brighter).toBeGreaterThan(bloom);
+    expect(darker).toBeGreaterThan(vignette);
+  });
+
+  it("draws in half floats where packed ones are missing", async () => {
+    const game = await match({ ...graded("match"), quality: "media" }, false);
+    const [bright] = await frame(game, 1);
+    expect((bright!.uniforms["inputBuffer"]!.value as Texture).type).toBe(HalfFloatType);
+  });
 });

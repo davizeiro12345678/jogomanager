@@ -7,7 +7,7 @@ export const historyScenes: Record<string, Cutscene> = {
     {
       id: "arrival.line.001",
       who: "narrator",
-      text: "O carro para em frente ao centro de treinamento. Câmeras por toda parte.",
+      text: "O ônibus para em frente ao centro de treinamento. Câmeras por toda parte.",
     },
     {
       id: "arrival.line.002",

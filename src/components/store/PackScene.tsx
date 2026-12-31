@@ -6,7 +6,8 @@
  * arquivos externos, sem download e sem espera.
  */
 import { Canvas, useFrame } from "@react-three/fiber";
-import { Environment, Float, Lightformer } from "@react-three/drei";
+import { Float, Lightformer } from "@react-three/drei";
+import { LightboxEnvironment } from "@/components/game/LightboxEnvironment";
 import { useRef } from "react";
 import * as THREE from "three";
 
@@ -183,7 +184,7 @@ export function PackScene({
       <ambientLight intensity={0.6} />
       <directionalLight position={[3, 5, 4]} intensity={1.5} />
       <directionalLight position={[-4, 2, -3]} intensity={0.5} color={accent} />
-      <Environment>
+      <LightboxEnvironment>
         <Lightformer intensity={2} position={[0, 4, 2]} scale={[8, 8, 1]} />
         <Lightformer
           intensity={1.1}
@@ -192,7 +193,7 @@ export function PackScene({
           rotation-y={Math.PI / 2}
           scale={[10, 2, 1]}
         />
-      </Environment>
+      </LightboxEnvironment>
       <Spinner kind={kind} accent={accent} accent2={accent2} />
     </Canvas>
   );

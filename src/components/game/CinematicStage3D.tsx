@@ -14,7 +14,6 @@ import {
   Component,
   lazy,
   memo,
-  startTransition,
   Suspense,
   type ReactNode,
   type RefObject,
@@ -76,8 +75,11 @@ import {
   cinematicGpuQuality,
   cinematicInitialQuality,
 } from "@/game/cinematic-performance";
-const CinematicLens = lazy(() => import("./cinematic/CinematicLens"));
-import { detectQuality, type QualityLevel } from "@/game/device";
+import { createSetGate } from "./cinematic/set-gate";
+import { ComposedOutput } from "./post/ComposedOutput";
+
+const loadLens = () => import("./cinematic/CinematicLens");
+import { detectQuality, hasIntegratedGpu, type QualityLevel } from "@/game/device";
 import { useT } from "@/i18n/provider";
 import { sceneFallbackMessages } from "@/i18n/scene-fallback-messages";
 
@@ -135,6 +137,7 @@ function Stage({
   prepareHero,
   warmupHost,
   onBatch,
+  onSet,
   onUnavailable,
   transitionController,
 }: {
@@ -160,6 +163,8 @@ function Stage({
   prepareHero: boolean;
   warmupHost: RefObject<HTMLDivElement | null>;
   onBatch?: ((snapshot: CinematicBatchSnapshot) => void) | undefined;
+  /** The selected set is in the scene. */
+  onSet: () => void;
   onUnavailable?: (() => void) | undefined;
   transitionController: TransitionController;
 }) {
@@ -173,10 +178,10 @@ function Stage({
     [SelectedSet, art, quality],
   );
   const [committedSet, setCommittedSet] = useState<object | null>(null);
-  const selectedSetCommitted = useCallback(
-    () => setCommittedSet(selectedSetIdentity),
-    [selectedSetIdentity],
-  );
+  const selectedSetCommitted = useCallback(() => {
+    setCommittedSet(selectedSetIdentity);
+    onSet();
+  }, [selectedSetIdentity, onSet]);
   useEffect(() => {
     if (!SelectedSet) onUnavailable?.();
   }, [SelectedSet, onUnavailable]);
@@ -450,7 +455,6 @@ export const CinematicStage3D = memo(function CinematicStage3D({
   }, [qualityMode, initialQuality]);
   const [hidden, setHidden] = useState(false);
   const [ready, setReady] = useState(false);
-  const [enhanced, setEnhanced] = useState(false);
   const [contextLost, setContextLost] = useState(false);
   const [canvasGeneration, setCanvasGeneration] = useState(0);
   const [transitionController] = useState(
@@ -461,20 +465,18 @@ export const CinematicStage3D = memo(function CinematicStage3D({
     setReady(true);
     onReady?.();
   }, [onReady]);
+  // The light around the set and the lens are there from the first picture.
+  // Adding them later rebuilt every material and froze the page for seconds, twice,
+  // on a shared video chip. The light stays when a slow device gives up the lens.
   // Pause/tab-hide must NOT unmount the post stack: tearing the EffectComposer
   // down and rebuilding it recompiles shaders and shows one untonemapped
   // (white) frame — the "piscada branca" between beats.
-  const enhancedAllowed =
-    ready && !reduced && presentation.lens !== "off" && quality !== "baixa" && !contextLost;
-  const showEnhanced = enhanced && enhancedAllowed;
-  useEffect(() => {
-    if (!enhancedAllowed) {
-      setEnhanced(false);
-      return;
-    }
-    const timer = window.setTimeout(() => startTransition(() => setEnhanced(true)), 200);
-    return () => window.clearTimeout(timer);
-  }, [enhancedAllowed]);
+  const enhanced = !reduced && quality !== "baixa";
+  // A shared video chip cannot hold it: it was given up seconds into every scene.
+  const [shared] = useState(hasIntegratedGpu);
+  const lens = enhanced && presentation.lens !== "off" && !(shared && qualityMode === "auto");
+  // A new canvas waits for its own set.
+  const [setGate, renewSetGate] = useState(() => createSetGate());
   const host = useRef<HTMLDivElement>(null);
   const openedAt = useRef(performance.now());
   const onBatch = useCallback(({ sources, batches, visibleSources }: CinematicBatchSnapshot) => {
@@ -509,7 +511,7 @@ export const CinematicStage3D = memo(function CinematicStage3D({
     pressure.current = new CinematicPressureController();
     setPressureStage(0);
     setReady(false);
-    setEnhanced(false);
+    renewSetGate(createSetGate());
     setContextLost(false);
     setCanvasGeneration((generation) => generation + 1);
   }, []);
@@ -561,7 +563,6 @@ export const CinematicStage3D = memo(function CinematicStage3D({
                 event.preventDefault();
                 contextListenerCleanup.current?.();
                 contextListenerCleanup.current = null;
-                setEnhanced(false);
                 setReady(false);
                 setContextLost(true);
                 onUnavailable?.();
@@ -629,22 +630,25 @@ export const CinematicStage3D = memo(function CinematicStage3D({
                 light={light}
                 festive={(art === "trophy" || art === "celebration") && mood === "good"}
                 onBatch={onBatch}
-                enhanced={showEnhanced}
-                prepareHero={ready && (showEnhanced || !enhancedAllowed)}
+                enhanced={enhanced}
+                prepareHero={ready}
+                onSet={setGate.open}
                 warmupHost={host}
                 onUnavailable={onUnavailable}
                 transitionController={transitionController}
               />
-              {showEnhanced ? (
-                <Suspense fallback={null}>
+              {/* Nothing is drawn before the driver is done, so the page never
+                  stops: the notice of the scene being prepared stays meanwhile. */}
+              <ComposedOutput enabled={lens} load={loadLens} holdStart settled={setGate.settled}>
+                {({ default: CinematicLens }) => (
                   <CinematicLens
-                    quality={presentation.lens === "off" ? "baixa" : presentation.lens}
+                    quality={presentation.lens === "off" ? "media" : presentation.lens}
                     intensity={intensity}
                     climax={climax}
                     mood={mood}
                   />
-                </Suspense>
-              ) : null}
+                )}
+              </ComposedOutput>
             </CinematicRuntime>
           </Canvas>
         ) : (
