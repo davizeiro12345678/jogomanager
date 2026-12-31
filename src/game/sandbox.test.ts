@@ -279,6 +279,16 @@ describe("clubs that change league", () => {
     );
     if (women) expect(sandbox.swapRefusal(free, "pal", women.clubs[0]!.id)).toBe("country");
     expect(sandbox.swapClubs(free, "pal", english)).toBe(free);
+    // As in the state leagues, whose clubs also play in a national one.
+    const both = {
+      ...free,
+      leagueClubs: {
+        bra: leagueClubIds(free, "bra"),
+        bra2: [...leagueClubIds(free, "bra2"), "pal"],
+      },
+    };
+    expect(sandbox.swapRefusal(both, "pal", second())).toBe("same-league");
+    expect(sandbox.swapClubs(both, "pal", second())).toBe(both);
   });
 });
 

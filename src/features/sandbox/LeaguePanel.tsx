@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 
 import { RangeField } from "@/components/game/RangeField";
 import { SectionCard } from "@/components/game/screen-parts";
+import { leagueOfClub } from "@/game/club-league";
 import { CLUBS, LEAGUES } from "@/game/data/leagues";
 import { leagueClubIds } from "@/game/league-clubs";
 import * as sandbox from "@/game/sandbox";
@@ -11,8 +12,17 @@ import { ClubPick, WaitButton } from "./parts";
 
 const named = (id: string) => CLUBS[id]?.name ?? id;
 
+/** A club of a state league is listed where it plays the season: in its division. */
+const clubsListed = (career: PanelProps["career"], leagueId: string) =>
+  leagueClubIds(career, leagueId).filter((id) => leagueOfClub(career, id) === leagueId);
+
 export function LeaguePanel({ career, text, locked, change }: PanelProps) {
-  const clubIds = (id: string) => leagueClubIds(career, id);
+  const clubIds = (id: string) => clubsListed(career, id);
+  // Thousands of clubs are asked for their league, so not at every move of the slider.
+  const listed = useMemo(
+    () => LEAGUES.filter((league) => clubsListed(career, league.id).length > 0),
+    [career],
+  );
   const rivals = (id: string) => clubIds(id).filter((each) => each !== career.clubId);
   const firstOf = (leagueId: string, ids = clubIds) => ({ leagueId, clubId: ids(leagueId)[0]! });
 
@@ -48,7 +58,7 @@ export function LeaguePanel({ career, text, locked, change }: PanelProps) {
         <div className="grid gap-4">
           <p className="file-note">{text.strengthHint}</p>
           <ClubPick
-            leagues={LEAGUES}
+            leagues={listed}
             {...strong}
             clubIds={rivals}
             text={text}
@@ -96,7 +106,7 @@ export function LeaguePanel({ career, text, locked, change }: PanelProps) {
           </p>
           <ClubPick
             label={text.first}
-            leagues={LEAGUES}
+            leagues={listed}
             {...first}
             clubIds={clubIds}
             text={text}

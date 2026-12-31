@@ -250,6 +250,10 @@ export function swapRefusal(
   const [left, right] = [getLeague(from), getLeague(to)];
   if (left.id !== from || right.id !== to) return "unknown";
   if (from === to) return "same-league";
+  // A club of a state league also plays in a national one: it cannot be there twice.
+  const [here, there] = [leagueClubIds(state, from), leagueClubIds(state, to)];
+  if (!here.includes(a) || !there.includes(b)) return "unknown";
+  if (here.includes(b) || there.includes(a)) return "same-league";
   return left.country === right.country && isWomensLeague(left) === isWomensLeague(right)
     ? null
     : "country";

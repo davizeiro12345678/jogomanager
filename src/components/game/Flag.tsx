@@ -1,4 +1,9 @@
-import { useId } from "react";
+import { lazy, Suspense, useId } from "react";
+
+import { DRAWN_HERE } from "./drawn-flags";
+
+/** The other sixty-seven countries are only downloaded by who sees one of them. */
+const CountryFlagArt = lazy(() => import("./CountryFlagArt"));
 
 type Spec =
   | { t: "v"; c: [string, string, string] }
@@ -6,21 +11,6 @@ type Spec =
   | { t: "h2"; c: [string, string] }
   | { t: "nordic"; bg: string; cross: string; inner?: string }
   | { t: "custom"; key: string };
-
-const LEAGUE_COUNTRY: Record<string, string> = {
-  bra: "bra",
-  bra2: "bra",
-  eng: "eng",
-  eng2: "eng",
-  esp: "esp",
-  esp2: "esp",
-  ita: "ita",
-  ita2: "ita",
-  ger: "ger",
-  ger2: "ger",
-  fra: "fra",
-  fra2: "fra",
-};
 
 const FLAGS: Record<string, Spec> = {
   bra: { t: "custom", key: "bra" },
@@ -305,73 +295,6 @@ function Custom({ k }: { k: string }) {
   }
 }
 
-// ISO 3166 codes for countries without a hand-drawn SVG flag; rendered as emoji.
-const COUNTRY_ISO: Record<string, string> = {
-  Rússia: "RU",
-  Israel: "IL",
-  Hungria: "HU",
-  Bulgária: "BG",
-  Eslováquia: "SK",
-  Eslovênia: "SI",
-  Chipre: "CY",
-  Irlanda: "IE",
-  Finlândia: "FI",
-  Islândia: "IS",
-  Venezuela: "VE",
-  "Costa Rica": "CR",
-  Índia: "IN",
-  China: "CN",
-  Malásia: "MY",
-  Vietnã: "VN",
-  Argélia: "DZ",
-  Tunísia: "TN",
-  Gana: "GH",
-  Quênia: "KE",
-  Angola: "AO",
-  Malta: "MT",
-  Letônia: "LV",
-  Lituânia: "LT",
-  Estônia: "EE",
-  Geórgia: "GE",
-  Armênia: "AM",
-  Azerbaijão: "AZ",
-  Cazaquistão: "KZ",
-  Uzbequistão: "UZ",
-  Irã: "IR",
-  Iraque: "IQ",
-  Jordânia: "JO",
-  Kuwait: "KW",
-  Omã: "OM",
-  Singapura: "SG",
-  "Hong Kong": "HK",
-  Filipinas: "PH",
-  "Nova Zelândia": "NZ",
-  Panamá: "PA",
-  Guatemala: "GT",
-  Honduras: "HN",
-  Jamaica: "JM",
-  "Costa do Marfim": "CI",
-  Senegal: "SN",
-  Camarões: "CM",
-  "RD Congo": "CD",
-  Zâmbia: "ZM",
-  Belarus: "BY",
-  Albânia: "AL",
-  "Macedônia do Norte": "MK",
-  "Bósnia e Herzegovina": "BA",
-  Montenegro: "ME",
-  "Ilhas Faroé": "FO",
-  Andorra: "AD",
-  "País de Gales": "GB-WLS",
-};
-
-function emojiFor(country?: string): string | null {
-  const iso = country ? COUNTRY_ISO[country] : undefined;
-  if (!iso) return null;
-  if (iso === "GB-WLS") return "\u{1F3F4}\u{E0067}\u{E0062}\u{E0077}\u{E006C}\u{E0073}\u{E007F}";
-  return String.fromCodePoint(...[...iso].map((c) => 0x1f1e6 + c.charCodeAt(0) - 65));
-}
-
 export function Flag({
   league,
   size = 22,
@@ -379,25 +302,13 @@ export function Flag({
 }: {
   league: string;
   size?: number;
-  /** Country name, used as emoji fallback when no SVG flag exists. */
+  /** Country name as in the catalogue. Without it only the first division has a flag. */
   country?: string;
 }) {
   const uid = useId().replace(/:/g, "");
-  const key = LEAGUE_COUNTRY[league] ?? league;
-  const spec = FLAGS[key];
+  const spec = FLAGS[(country && DRAWN_HERE[country]) || league];
   const clip = `f${uid}`;
-  const emoji = spec ? null : emojiFor(country);
-  if (emoji) {
-    return (
-      <span
-        aria-hidden="true"
-        className="inline-block shrink-0 leading-none align-[-0.1em]"
-        style={{ fontSize: size * 0.8 }}
-      >
-        {emoji}
-      </span>
-    );
-  }
+  const field = <rect width="24" height="16" fill="#2b3b34" />;
 
   return (
     <svg
@@ -414,7 +325,13 @@ export function Flag({
         </clipPath>
       </defs>
       <g clipPath={`url(#${clip})`}>
-        {!spec && <rect width="24" height="16" fill="#2b3b34" />}
+        {spec ? null : country ? (
+          <Suspense fallback={field}>
+            <CountryFlagArt country={country} fallback={field} />
+          </Suspense>
+        ) : (
+          field
+        )}
         {spec?.t === "v" &&
           spec.c.map((c, i) => <rect key={i} x={i * 8} width="8" height="16" fill={c} />)}
         {spec?.t === "h" &&

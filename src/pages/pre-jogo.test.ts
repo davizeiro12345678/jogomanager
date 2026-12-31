@@ -2,8 +2,10 @@ import { createElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { initCareer, resign } from "@/game/career";
+import { advanceRound, initCareer, resign } from "@/game/career";
 import { CLUBS } from "@/game/data/leagues";
+import { leagueClubIds } from "@/game/league-clubs";
+import { nextFixture } from "@/game/season";
 import type { CareerState } from "@/game/types";
 import { I18nContext } from "@/i18n/context";
 import type { Lang } from "@/i18n/locale-catalog";
@@ -51,6 +53,23 @@ describe("the build-up to a match", () => {
     expect(headings()).toEqual([
       expect.stringMatching(/^(?:Flamengo contra .+|.+ contra Flamengo)$/),
     ]);
+  });
+
+  it("names the knock-out of Série D and where the rival finished in his own group", () => {
+    career = initCareer("y5079k", leagueClubIds(career, "y5079k")[0]!, "Ana");
+    while (!nextFixture(career)?.stage) {
+      const home = nextFixture(career)!.home === career.clubId;
+      const score = home ? { hg: 3, ag: 0 } : { hg: 0, ag: 3 };
+      career = advanceRound({ ...career, pressure: 0 }, score, [], "Liga", 0);
+    }
+    state.career = career;
+    const shown = draw();
+    expect(shown).toContain("Brasileirão Série D · Fase de 64 clubes · Jogo de ida");
+    expect(shown).not.toContain("Rodada 11<");
+    expect(shown).toMatch(/[1-4]º no grupo/);
+    expect(shown).not.toContain("Sem jogos");
+    expect(draw("en")).toContain("Group place: ");
+    expect(draw("es")).toContain("Partido de ida");
   });
 
   it("has its heading while the career is being read", () => {

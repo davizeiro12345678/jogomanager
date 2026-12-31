@@ -10,6 +10,7 @@ import { GameShell } from "@/components/game/GameShell";
 import { NoClub } from "@/components/game/NoClub";
 import { RealClubInfo } from "@/components/game/RealClubInfo";
 import type { FormLetter } from "@/components/game/result-words";
+import { postSeasonStage } from "@/components/game/post-season-stage";
 import { EmptyState, NoCareer, SectionCard } from "@/components/game/screen-kit";
 import { OpponentReportCard } from "@/components/game/services/OpponentReportCard";
 import { Alert, AlertContent } from "@/components/ui/alert";
@@ -17,12 +18,14 @@ import { Button } from "@/components/ui/button";
 import { buttonVariants } from "@/components/ui/button-variants";
 import { Progress } from "@/components/ui/progress";
 import { matchReadiness } from "@/game/career-desk";
+import { formatFor, livePostSeason } from "@/game/competition-format";
 import { CLUBS, getLeague } from "@/game/data/leagues";
 import { computeTable, nextFixture, restsThisRound } from "@/game/season";
 import { tableDetails } from "@/game/standings";
 import type { CareerState, Club } from "@/game/types";
 import { useCareer } from "@/hooks/useCareer";
 import { usePositionCodes } from "@/hooks/usePositionCodes";
+import { competitionMessages } from "@/i18n/competition-messages";
 import { dashboardMessages } from "@/i18n/dashboard-messages";
 import { featureMessageLanguage, fillMessage } from "@/i18n/feature-messages";
 import { type PrematchMessages, prematchMessages } from "@/i18n/prematch-messages";
@@ -123,14 +126,24 @@ function PreMatch({ career, words }: { career: CareerState; words: PrematchMessa
   );
   const team = (club: Club, side: string) => {
     const form = formFor(career, club.id);
+    // The rival of a knock-out comes from another group.
+    const group = fixture.stage
+      ? Object.values(livePostSeason(career)?.groups ?? {}).find((rows) =>
+          rows.some((row) => row.clubId === club.id),
+        )
+      : undefined;
     // Before the first match the table is only the alphabet.
-    const place = form.length ? table.findIndex((row) => row.clubId === club.id) + 1 : 0;
+    const place =
+      form.length || group ? (group ?? table).findIndex((row) => row.clubId === club.id) + 1 : 0;
     return (
       <div className="prematch-team">
         <Crest club={club} size={88} />
         <h2>{club.name}</h2>
         <p>
-          {side} · {place > 0 ? fillMessage(words.place, { n: place }) : words.noPlace}
+          {side} ·{" "}
+          {place > 0
+            ? fillMessage(group ? words.groupPlace : words.place, { n: place })
+            : words.noPlace}
         </p>
         {form.length ? (
           <FormPips form={form} label={fillMessage(words.last, { name: club.name })} />
@@ -143,7 +156,13 @@ function PreMatch({ career, words }: { career: CareerState; words: PrematchMessa
     <>
       <section className="prematch-hero" aria-labelledby="prematch-title">
         <p className="prematch-round">
-          {getLeague(career.leagueId).name} · {fillMessage(words.round, { n: fixture.round })}
+          {fixture.stage
+            ? [
+                formatFor(career.leagueId)?.name ?? getLeague(career.leagueId).name,
+                postSeasonStage(competitionMessages(lang), career.leagueId, fixture.stage),
+                fixture.leg === 2 ? words.secondLeg : words.firstLeg,
+              ].join(" · ")
+            : `${getLeague(career.leagueId).name} · ${fillMessage(words.round, { n: fixture.round })}`}
         </p>
         <h1 id="prematch-title" className="sr-only">
           {fillMessage(words.against, { home: home.name, away: away.name })}

@@ -13,6 +13,7 @@ export function AthleteAway() {
   const text = bandMessages(lang);
   return (
     <main className="athlete-shell" lang={featureMessageLanguage(lang)} dir="ltr">
+      <h1 className="sr-only">{text.badge}</h1>
       <EmptyState
         icon={<FlaskConical size={24} aria-hidden="true" />}
         title={text.athletes}

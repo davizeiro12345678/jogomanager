@@ -1,6 +1,7 @@
 import { useState } from "react";
 
 import { FixtureRow } from "@/components/game/FixtureRow";
+import { postSeasonStage } from "@/components/game/post-season-stage";
 import { StatePanel } from "@/components/ui/content-state";
 import { Field } from "@/components/ui/field";
 import { NativeSelect } from "@/components/ui/native-select";
@@ -35,12 +36,7 @@ export function PostSeasonBracket({ career }: { career: CareerState }) {
 
   const stages = format.steps.flat().filter((id) => view.ties.some((t) => t.stage === id));
   const stage = chosen && stages.includes(chosen) ? chosen : (live?.stage ?? stages.at(-1)!);
-  const knockout = words.stages.split("|");
-  const name = (id: string) => {
-    if (id === "d-po") return words.accessPlayoff;
-    const step = format.steps.findIndex((ids) => ids.includes(id));
-    return knockout[step - 2] ?? fillMessage(words.stageOf, { n: 64 / 2 ** step });
-  };
+  const name = (id: string) => postSeasonStage(words, career.leagueId, id);
   const mine = (t: { home: string; away: string }) =>
     t.home === career.clubId || t.away === career.clubId;
   const ties = view.ties
