@@ -1,3 +1,5 @@
+import type { CompetitionPlayoff } from "./competition-match";
+
 export type Position = "GK" | "DF" | "MF" | "FW";
 
 export interface Club {
@@ -103,6 +105,14 @@ export interface Fixture {
   awayGoals: number | null;
   /** lances das partidas simuladas (gols, pênaltis, gols contra, expulsões) */
   events?: FixtureEvent[];
+  /** Fase depois da liga ("d-b", "d-qf"...). Ausente = rodada normal; a tabela ignora jogos com fase. */
+  stage?: string;
+  /** Confronto da fase a que o jogo pertence. */
+  tie?: string;
+  /** Ida ou volta. */
+  leg?: 1 | 2;
+  /** Vencedor nos pênaltis, quando o confronto termina empatado. */
+  pens?: "home" | "away";
 }
 
 export interface FixtureEvent {
@@ -265,6 +275,34 @@ export interface ScoutReport {
   season: number;
 }
 
+export interface PostSeasonState {
+  formatId: string;
+  season: number;
+  /** Classificação final de cada grupo, por id de liga. */
+  groups: Record<string, TableRow[]>;
+  /** Confrontos já resolvidos, de todas as fases. */
+  ties: PostSeasonTie[];
+  stage: string;
+}
+
+export interface PostSeasonTie extends CompetitionPlayoff {
+  stage: string;
+  id: string;
+}
+
+/** Regras escolhidas no jogo livre, que fica só no aparelho e nunca vale conquista, moeda ou ranking. */
+export interface SandboxState {
+  v: 1;
+  /** Pontos somados à força do adversário. */
+  rival: -12 | -6 | 0 | 6 | 12;
+  /** Não ser demitido. */
+  safe: boolean;
+  /** Força escolhida para clubes, de 35 a 99. Vai no save porque o Worker não vê o editor. */
+  strength?: Record<string, number>;
+  /** Trocas de liga que esperam a próxima temporada: [clubeA, clubeB]. */
+  swaps?: [string, string][];
+}
+
 export interface CareerState {
   /** New matches select their rules before the first tick; old saves omit this. */
   matchRulesRevision?: 1 | 2 | undefined;
@@ -378,6 +416,10 @@ export interface CareerState {
   /* ---------------------------------------------------------- v7 */
   /** composição das divisões nesta campanha (acesso e rebaixamento) */
   leagueClubs?: Record<string, string[]>;
+  /** Mata-mata depois da fase de liga, em andamento. Ausente = a temporada fecha na última rodada. */
+  postSeason?: PostSeasonState;
+  /** Só em saves de jogo livre. A presença do campo é a marca; nunca é removido. */
+  sandbox?: SandboxState;
   /** vagas de acesso/rebaixamento escolhidas pelo jogador */
   pyramidSlots?: number;
   /** marcos permanentes da carreira */
@@ -513,7 +555,16 @@ export interface CupGroup {
   matches: CupGroupMatch[];
 }
 
+/** Fase de uma copa com entrada escalonada: quem entra nela, quantos clubes e em quantos jogos. */
+export interface CupPhase {
+  enter: "state-low" | "state" | "champions" | "serieA" | null;
+  size: number;
+  legs: 1 | 2;
+}
+
 export interface CupState {
+  /** Ausente = copa de chave única, como nos saves antigos. */
+  phases?: CupPhase[];
   id:
     | "national"
     | "continental"
