@@ -61,7 +61,7 @@ export const PUBLIC_PAGE_INVENTORY = [
     updated: "2026-12-25",
   },
   { path: "/regras", changefreq: "monthly", priority: "0.8", updated: "2026-10-10" },
-  { path: "/glossario-do-futebol", changefreq: "monthly", priority: "0.7", updated: "2026-12-25" },
+  { path: "/glossario-do-futebol", changefreq: "monthly", priority: "0.7", updated: "2026-12-30" },
   { path: "/jogar-offline", changefreq: "monthly", priority: "0.7", updated: "2026-10-12" },
   {
     path: "/comparativo-jogos-manager",
@@ -69,11 +69,11 @@ export const PUBLIC_PAGE_INVENTORY = [
     priority: "0.7",
     updated: "2026-12-25",
   },
-  { path: "/perguntas-frequentes", changefreq: "monthly", priority: "0.7", updated: "2026-12-25" },
+  { path: "/perguntas-frequentes", changefreq: "monthly", priority: "0.7", updated: "2026-12-30" },
   { path: "/produtos", changefreq: "monthly", priority: "0.7", updated: "2026-12-24" },
   { path: "/sobre", changefreq: "monthly", priority: "0.7", updated: "2026-12-24" },
   { path: "/criador", changefreq: "monthly", priority: "0.5", updated: "2026-12-25" },
-  { path: "/contato", changefreq: "monthly", priority: "0.5", updated: "2026-12-23" },
-  { path: "/privacidade", changefreq: "yearly", priority: "0.4", updated: "2026-12-24" },
+  { path: "/contato", changefreq: "monthly", priority: "0.5", updated: "2026-12-30" },
+  { path: "/privacidade", changefreq: "yearly", priority: "0.4", updated: "2026-12-30" },
   { path: "/termos", changefreq: "yearly", priority: "0.4", updated: "2026-09-14" },
 ] as const satisfies readonly PublicPageInventoryEntry[];

@@ -1,6 +1,7 @@
 import type { ChoiceEffect } from "@/content/cutscenes";
 import { CLUBS } from "@/game/data/leagues";
-import { computeTable, nextFixture } from "@/game/season";
+import { seasonStanding } from "@/game/career-desk";
+import { nextFixture } from "@/game/season";
 import type { CareerState } from "@/game/types";
 import { detectUnhappy } from "@/game/unhappy";
 import { fillMessage } from "@/i18n/feature-messages";
@@ -59,7 +60,7 @@ export function pressDeck(career: CareerState, words: PressMessages): PressQuest
   const unhappy = detectUnhappy(career)[0];
   const fixture = nextFixture(career);
   const rivalId = fixture && (fixture.home === career.clubId ? fixture.away : fixture.home);
-  const place = computeTable(career).findIndex((r) => r.clubId === career.clubId) + 1;
+  const { position, started, onTarget } = seasonStanding(career);
   const streak = career.streak ?? 0;
 
   const ask = (
@@ -88,8 +89,14 @@ export function pressDeck(career: CareerState, words: PressMessages): PressQuest
     ask(
       "objetivo",
       1,
-      !place ? words.noPlace : place <= (career.objective ?? 4) ? words.onTarget : words.offTarget,
-      { n: place },
+      !position
+        ? words.noPlace
+        : !started
+          ? words.starting
+          : onTarget
+            ? words.onTarget
+            : words.offTarget,
+      { n: started && position ? position : career.objective },
     ),
     unhappy &&
       ask("vestiario", 2, words.gossip, { name: career.players[unhappy.pid]?.name ?? "—" }),

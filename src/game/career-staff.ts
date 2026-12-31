@@ -4,7 +4,7 @@ import { makeRng } from "./rng";
 import { financialChange, validFinancialState, financeLedgerFor } from "./financial-inputs";
 import { operatingPlanFor } from "./finance-forecast";
 import { buildSquad } from "./squad";
-import type { CareerState, ScoutReport } from "./types";
+import type { CareerState, Personality, ScoutReport } from "./types";
 import { enrichPlayer } from "./career";
 import { MAX_PREMIUM_SCOUT_REPORTS } from "./transfer-inputs";
 
@@ -40,6 +40,25 @@ export function upgradeStaff(
       ...financeLedgerFor(state),
     ].slice(0, 96),
   };
+}
+
+/**
+ * The character behind each report, by player. The save keeps none: it is read
+ * again from the squad the scouts saw, so reports of an old career have it too.
+ */
+export function scoutedPersonalities(
+  reports: readonly Pick<ScoutReport, "playerId" | "clubId">[],
+): Map<string, Personality> {
+  const found = new Map<string, Personality>();
+  for (const clubId of new Set(reports.map((report) => report.clubId))) {
+    const wanted = new Set(reports.filter((r) => r.clubId === clubId).map((r) => r.playerId));
+    for (const player of buildSquad(clubId)) {
+      if (!wanted.has(player.id)) continue;
+      const { personality } = enrichPlayer(player);
+      if (personality) found.set(player.id, personality);
+    }
+  }
+  return found;
 }
 
 /** Gera relatórios de olheiros conforme o nível do departamento. */

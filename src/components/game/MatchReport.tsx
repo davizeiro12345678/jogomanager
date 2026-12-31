@@ -7,6 +7,7 @@ import { Crest } from "@/components/game/Crest";
 import { GuestCloudPrompt } from "@/components/GuestCloudPrompt";
 import { safeClub } from "@/game/squad";
 import type { MatchRuntime } from "@/game/live-match";
+import type { Position } from "@/game/types";
 import { fullMatchLog } from "@/game/match-landmarks";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -14,6 +15,7 @@ import { NativeSponsoredCard } from "@/features/ads/AdZones";
 import { StatRow } from "@/features/match/MatchHud";
 import { MatchMoment } from "@/features/match/MatchMoment";
 import { momentOf } from "@/features/match/types";
+import { usePositionCodes } from "@/hooks/usePositionCodes";
 import { useT } from "@/i18n/context";
 import { fixedDecimals } from "@/i18n/feature-messages";
 import { matchReportMessages } from "@/i18n/match-report-messages";
@@ -48,6 +50,7 @@ export function MatchReport({
   mode?: "career" | "quick";
 }) {
   const { dir, lang, t } = useT();
+  const codes = usePositionCodes();
   const messages = matchReportMessages(lang);
   const finishLabel = mode === "quick" ? t("match.back") : messages.backToClub;
   const titleRef = useRef<HTMLParagraphElement>(null);
@@ -123,7 +126,7 @@ export function MatchReport({
                   <p className="jm-result-label">{messages.bestPlayer}</p>
                   <strong>{motm.name}</strong>
                   <p>
-                    {playerClub.short} · {motm.pos} · #{motm.number}
+                    {playerClub.short} · {codes[motm.pos as Position] ?? motm.pos} · #{motm.number}
                   </p>
                 </div>
                 <strong>{fixedDecimals(motm.rating, 1, lang)}</strong>
@@ -255,12 +258,13 @@ export function MatchReport({
             </Tabs>
 
             {mode === "career" && (
-              <div className="mt-6">
-                <GuestCloudPrompt next="/club" compact />
-              </div>
+              <>
+                <div className="mt-6">
+                  <GuestCloudPrompt next="/club" compact />
+                </div>
+                <NativeSponsoredCard context="postmatch" compact className="mt-3" />
+              </>
             )}
-
-            <NativeSponsoredCard context="postmatch" compact className="mt-3" />
           </div>
 
           <div className="shrink-0 border-t border-border/60 bg-card px-6 py-3">

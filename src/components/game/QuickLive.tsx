@@ -35,7 +35,11 @@ import { GoalMoments } from "@/components/ui/special-moments";
 import { ShortcutsDialog } from "./ShortcutsDialog";
 import { aiTactics, buildTeamSetup, type Difficulty } from "@/game/quickMatch";
 import { WorkerMatchView } from "@/game/live-match";
-import { createLiveMatchController, type LiveMatchController } from "@/game/simWorkerClient";
+import {
+  createLiveMatchController,
+  type LiveMatchController,
+  type MatchTrouble,
+} from "@/game/simWorkerClient";
 import { safeClub } from "@/game/squad";
 import { CAMERA_OPTIONS } from "@/game/camera-modes";
 import { cameraNames } from "@/i18n/camera-messages";
@@ -43,6 +47,7 @@ import { resetCameraInteraction } from "@/game/camera-interaction";
 import { useT } from "@/i18n/provider";
 import { fillMessage } from "@/i18n/feature-messages";
 import { gamePartMessages } from "@/i18n/game-part-messages";
+import { matchTroubleMessages } from "@/i18n/match-trouble-messages";
 import { quickMatchEventCopy } from "@/i18n/quick-match-events";
 import type { MatchEventLog } from "@/game/types";
 import "./match-interface.css";
@@ -147,8 +152,15 @@ export default function QuickLive({
   const [renderReadyView, setRenderReadyView] = useState<WorkerMatchView | null>(null);
   const [runtimeWarning, setRuntimeWarning] = useState<{
     view: WorkerMatchView;
-    message: string;
+    kind: MatchTrouble;
   } | null>(null);
+  const warning = runtimeWarning?.view === sim ? runtimeWarning.kind : null;
+  const stopped = warning === "stopped";
+  useEffect(() => {
+    if (!warning || stopped) return;
+    const timer = setTimeout(() => setRuntimeWarning(null), 8000);
+    return () => clearTimeout(timer);
+  }, [runtimeWarning, warning, stopped]);
   const controllerRef = useRef<LiveMatchController | null>(null);
 
   const speedRef = useRef(speed);
@@ -233,7 +245,11 @@ export default function QuickLive({
         setSkipping(false);
         setDone(true);
       },
-      onError: (message) => setRuntimeWarning({ view: sim, message }),
+      onError: (kind) => {
+        // A match that goes on also goes on with its skip.
+        if (kind !== "continued") setSkipping(false);
+        setRuntimeWarning({ view: sim, kind });
+      },
     });
     controllerRef.current = controller;
     setSkipping(false);
@@ -245,11 +261,6 @@ export default function QuickLive({
       controllerRef.current = null;
     };
   }, [setups, sim]);
-
-  // The match goes on from its last moment, and a skip does not survive that.
-  useEffect(() => {
-    if (runtimeWarning) setSkipping(false);
-  }, [runtimeWarning]);
 
   useEffect(() => controllerRef.current?.pause(document.hidden || paused), [paused]);
   useEffect(() => controllerRef.current?.setSpeed(speed), [speed]);
@@ -272,7 +283,7 @@ export default function QuickLive({
         return;
       if (event.code === "Space") {
         event.preventDefault();
-        if (!overlayPausesMatch) setPausedManually((p) => !p);
+        if (!overlayPausesMatch && !stopped) setPausedManually((p) => !p);
       }
       if (event.key.toLowerCase() === "c")
         setCamera(
@@ -282,11 +293,12 @@ export default function QuickLive({
             ]!.id,
         );
       if (event.key.toLowerCase() === "n") setNarrating((v) => !v);
-      if (["1", "2", "3", "4"].includes(event.key)) setSpeed([1, 2, 4, 8][Number(event.key) - 1]!);
+      if (!stopped && ["1", "2", "3", "4"].includes(event.key))
+        setSpeed([1, 2, 4, 8][Number(event.key) - 1]!);
     };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
-  }, [overlayPausesMatch, setNarrating, showEvents, showTools]);
+  }, [overlayPausesMatch, setNarrating, showEvents, showTools, stopped]);
 
   const skip = useCallback(() => {
     setShowTools(false);
@@ -381,10 +393,15 @@ export default function QuickLive({
               {t("match.possession")} {snap.poss[1]}%
             </span>
           </div>
-          {runtimeWarning?.view === sim ? (
-            <p role="alert" className="match-quick-runtime-warning">
-              {runtimeWarning.message}
-            </p>
+          {warning ? (
+            <div className="match-quick-runtime-warning">
+              <p role="alert">{matchTroubleMessages(lang)[warning]}</p>
+              {stopped ? (
+                <button type="button" onClick={onExit}>
+                  {t("match.back")}
+                </button>
+              ) : null}
+            </div>
           ) : null}
         </div>
       </div>
@@ -417,7 +434,7 @@ export default function QuickLive({
                 key={snap.eventSeq - index}
                 className={`match-quick-event ${event.type === "goal" ? "font-display text-primary" : ""}`}
               >
-                <span className="w-8 shrink-0 tabular-nums text-white/45">{event.minute}'</span>
+                <span className="w-8 shrink-0 tabular-nums text-white/70">{event.minute}'</span>
                 {sentence ? (
                   <span>{sentence}</span>
                 ) : (
@@ -455,7 +472,7 @@ export default function QuickLive({
         )}
         <button
           onClick={() => setPausedManually((p) => !p)}
-          disabled={overlayPausesMatch}
+          disabled={overlayPausesMatch || stopped}
           aria-label={t(paused ? "match.resume" : "match.pause")}
           aria-pressed={paused}
           className="grid h-11 w-11 place-items-center rounded-full bg-primary text-primary-foreground"
@@ -465,6 +482,7 @@ export default function QuickLive({
         <select
           value={speed}
           onChange={(e) => setSpeed(Number(e.target.value))}
+          disabled={stopped}
           aria-label={t("match.speed")}
           className="match-quick-speed"
         >
@@ -558,7 +576,7 @@ export default function QuickLive({
           className="match-tool-action"
           onOpenChange={setDialogOpen}
         />
-        <button type="button" className="match-tool-action" onClick={skip}>
+        <button type="button" className="match-tool-action" onClick={skip} disabled={stopped}>
           <SkipForward size={18} aria-hidden="true" />
           {t("match.skip")}
         </button>

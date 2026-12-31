@@ -45,22 +45,21 @@ const pt = {
 
   analysisTitle: "Análise da temporada",
   leadLevel:
-    "<b>{team}</b> lidera com {points} pontos em {played} jogos, empatado em pontos com {second}.",
-  leadOne:
-    "<b>{team}</b> lidera com {points} pontos em {played} jogos, 1 ponto à frente de {second}.",
+    "<b>{team}</b> lidera, empatado em pontos com {second}. Pontos: {points}. Jogos: {played}.",
+  leadOne: "<b>{team}</b> lidera, 1 ponto à frente de {second}. Pontos: {points}. Jogos: {played}.",
   leadMany:
-    "<b>{team}</b> lidera com {points} pontos em {played} jogos, {gap} pontos à frente de {second}.",
+    "<b>{team}</b> lidera, {gap} pontos à frente de {second}. Pontos: {points}. Jogos: {played}.",
   groupLevel:
-    "<b>{team}</b> lidera o grupo 1 com {points} pontos em {played} jogos, empatado em pontos com {second}.",
+    "<b>{team}</b> lidera o grupo 1, empatado em pontos com {second}. Pontos: {points}. Jogos: {played}.",
   groupOne:
-    "<b>{team}</b> lidera o grupo 1 com {points} pontos em {played} jogos, 1 ponto à frente de {second}.",
+    "<b>{team}</b> lidera o grupo 1, 1 ponto à frente de {second}. Pontos: {points}. Jogos: {played}.",
   groupMany:
-    "<b>{team}</b> lidera o grupo 1 com {points} pontos em {played} jogos, {gap} pontos à frente de {second}.",
+    "<b>{team}</b> lidera o grupo 1, {gap} pontos à frente de {second}. Pontos: {points}. Jogos: {played}.",
   average: "A média é de {n} gols por partida.",
   bestAttack: "Melhor ataque",
-  scored: "{n} gols marcados",
+  scored: "Gols marcados: {n}",
   bestDefence: "Melhor defesa",
-  conceded: "{n} gols sofridos",
+  conceded: "Gols sofridos: {n}",
   bestHome: "Mais forte em casa",
   bestAway: "Melhor visitante",
   record: "{win} V, {draw} E, {lose} D",
@@ -70,18 +69,18 @@ const pt = {
   choose:
     "Quer cobrança por título desde a primeira rodada? Assuma {leader}. Prefere um desafio de reconstrução? Clubes da metade de baixo da tabela, como {low}, pedem boas contratações e paciência da diretoria.",
 
-  scorer: "O artilheiro é <b>{name}</b> ({team}), com {goals} gols em {apps} jogos.",
+  scorer: "O artilheiro é <b>{name}</b> ({team}). Gols: {goals}. Jogos: {apps}.",
   scorerAverage:
-    "O artilheiro é <b>{name}</b> ({team}), com {goals} gols em {apps} jogos, média de {average} por partida.",
+    "O artilheiro é <b>{name}</b> ({team}). Gols: {goals}. Jogos: {apps}. Média por partida: {average}.",
   scorerMinutes:
-    "O artilheiro é <b>{name}</b> ({team}), com {goals} gols em {apps} jogos, média de {average} por partida e um gol a cada {minutes} minutos.",
-  assister: "Quem mais dá passes para gol é {name} ({team}), com {n} assistências.",
+    "O artilheiro é <b>{name}</b> ({team}). Gols: {goals}. Jogos: {apps}. Média por partida: {average}, um gol a cada {minutes} minutos.",
+  assister: "Quem mais dá passes para gol é {name} ({team}). Assistências: {n}.",
   scorersTitle: "Artilharia",
   assistersTitle: "Líderes de assistências",
   age: "{n} anos",
-  goals: "{n} gols",
-  assists: "{n} assistências",
-  matches: "{n} jogos",
+  goals: "Gols: {n}",
+  assists: "Assistências: {n}",
+  matches: "Jogos: {n}",
 
   prospectsTitle: "Promessas para contratar no modo carreira",
   prospects:

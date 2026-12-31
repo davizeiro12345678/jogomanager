@@ -217,6 +217,7 @@ export function takeJob(state: CareerState, jobId: string): CareerState {
     brokenPromises: [],
     rejectedOffers: [],
     pressRound: undefined,
+    streak: 0,
 
     managerHistory: [
       ...history,

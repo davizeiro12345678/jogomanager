@@ -52,6 +52,11 @@ export function WeekTab({
   const moments = state.pendingMoment?.week === state.week ? state.pendingMoment.moments : null;
   const last = state.lastMatch;
   const lastOpponent = last ? CLUBS[last.opponentId] : undefined;
+  // He played it for the club he has left: no match yet at the new one.
+  const lastClub =
+    last && last.minutes > 0 && !state.current.apps
+      ? CLUBS[state.history.at(-1)?.clubId ?? state.clubId]
+      : myClub;
 
   /** Two areas at most: a third choice takes the place of the older one. */
   const toggle = (area: AttributeGroup) =>
@@ -121,47 +126,54 @@ export function WeekTab({
             {outlook.energyAfter < 40 ? text.lowEnergy : null}
           </p>
         </section>
-        <section className="athlete-block">
-          <h2>{text.moments}</h2>
-          {moments ? (
-            moments.map((moment) => (
-              <div key={moment.id} className="athlete-moment">
-                <p>
-                  <b>{moment.minute}’</b> <SavedText>{moment.prompt}</SavedText>
-                </p>
-                <div className="choices">
-                  <div data-cards role="group" aria-label={read?.(moment.prompt) ?? moment.prompt}>
-                    {moment.options.map((option) => (
-                      <button
-                        key={option.id}
-                        type="button"
-                        className="choice"
-                        aria-pressed={choices[moment.id] === option.id}
-                        onClick={() =>
-                          setChoices((current) => ({ ...current, [moment.id]: option.id }))
-                        }
-                      >
-                        <span>
-                          <SavedText>{option.label}</SavedText>
-                          <small>
-                            {fillMessage(text.risk, { n: Math.round(option.risk * 100) })}
-                          </small>
-                        </span>
-                      </button>
-                    ))}
+        {/* An injured athlete stays out, so there is nothing to decide. */}
+        {state.injury ? null : (
+          <section className="athlete-block">
+            <h2>{text.moments}</h2>
+            {moments ? (
+              moments.map((moment) => (
+                <div key={moment.id} className="athlete-moment">
+                  <p>
+                    <b>{moment.minute}’</b> <SavedText>{moment.prompt}</SavedText>
+                  </p>
+                  <div className="choices">
+                    <div
+                      data-cards
+                      role="group"
+                      aria-label={read?.(moment.prompt) ?? moment.prompt}
+                    >
+                      {moment.options.map((option) => (
+                        <button
+                          key={option.id}
+                          type="button"
+                          className="choice"
+                          aria-pressed={choices[moment.id] === option.id}
+                          onClick={() =>
+                            setChoices((current) => ({ ...current, [moment.id]: option.id }))
+                          }
+                        >
+                          <span>
+                            <SavedText>{option.label}</SavedText>
+                            <small>
+                              {fillMessage(text.risk, { n: Math.round(option.risk * 100) })}
+                            </small>
+                          </span>
+                        </button>
+                      ))}
+                    </div>
                   </div>
                 </div>
-              </div>
-            ))
-          ) : (
-            <>
-              <p className="athlete-note">{text.momentsHint}</p>
-              <Button variant="outline" onClick={() => commit(prepareMoments(state))}>
-                {text.decide}
-              </Button>
-            </>
-          )}
-        </section>
+              ))
+            ) : (
+              <>
+                <p className="athlete-note">{text.momentsHint}</p>
+                <Button variant="outline" onClick={() => commit(prepareMoments(state))}>
+                  {text.decide}
+                </Button>
+              </>
+            )}
+          </section>
+        )}
       </div>
       <section className="athlete-block" aria-live="polite">
         <h2>{text.lastMatch}</h2>
@@ -169,7 +181,7 @@ export function WeekTab({
           <>
             <p className="athlete-score">
               {fillMessage(text.versus, {
-                home: myClub?.short ?? "",
+                home: lastClub?.short ?? "",
                 homeGoals: last.goalsFor,
                 awayGoals: last.goalsAgainst,
                 away: lastOpponent?.short ?? "",

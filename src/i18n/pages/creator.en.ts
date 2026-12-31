@@ -76,7 +76,7 @@ const en: CreatorWords = {
   worldTitle: "A football world that keeps growing",
   world: [
     "The game's database brings together more than 100 leagues and more than 1,300 clubs, with their own crests, kits and colours, built from real sports data and updated in batches. National leagues follow a pyramid, with promotion and relegation settled at the same time at the end of the season, so each division keeps its number of clubs.",
-    "The interface speaks 39 languages and detects your browser's language automatically. Live match commentary is available in Portuguese, English and Spanish. The tables of the world's main leagues are also on the site, in <a>league tables</a>, for anyone who wants to follow real football and use it as a reference in their career.",
+    "The interface speaks more than 20 languages and detects your browser's language automatically. Live match commentary is available in Portuguese, English and Spanish. The tables of the world's main leagues are also on the site, in <a>league tables</a>, for anyone who wants to follow real football and use it as a reference in their career.",
   ],
 
   modesTitle: "The game modes and what each one teaches",
@@ -222,7 +222,7 @@ const en: CreatorWords = {
       title: "A bigger game world",
       items: [
         "More than 100 leagues and more than 1,300 clubs with their own crests, kits and colours.",
-        "39 languages, detected automatically from the browser.",
+        "More than 20 languages, detected automatically from the browser.",
         "Live commentary in Portuguese, English and Spanish.",
       ],
     },

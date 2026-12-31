@@ -13,6 +13,7 @@ import {
 } from "@/game/coin-services-training";
 import type { CareerState } from "@/game/types";
 import type { PaidCareer } from "@/hooks/usePaidCareerChanges";
+import { usePositionCodes } from "@/hooks/usePositionCodes";
 import { fillMessage } from "@/i18n/feature-messages";
 import { useT } from "@/i18n/provider";
 import { serviceMessages } from "@/i18n/service-messages";
@@ -29,6 +30,7 @@ export function DevelopmentServicesCard({
   mode: "training" | "scouting";
 }) {
   const words = serviceMessages(useT().lang);
+  const codes = usePositionCodes();
   const { userId, buy, button } = useCoinService(career, paid, words);
   const [target, setTarget] = useState("");
   const training = mode === "training";
@@ -57,7 +59,7 @@ export function DevelopmentServicesCard({
             {player ? null : <option value="">{words.targetNone}</option>}
             {candidates.map((p) => (
               <option key={p.id} value={p.id}>
-                {fillMessage(words.targetRow, { name: p.name, pos: p.pos, age: p.age })}
+                {fillMessage(words.targetRow, { name: p.name, pos: codes[p.pos], age: p.age })}
               </option>
             ))}
           </NativeSelect>

@@ -22,7 +22,7 @@ const es: HomeDetailsWords = {
     },
     {
       q: "¿Cómo protejo mi carrera?",
-      a: "Exporta una copia en el editor y comprueba la sincronización antes de cambiar de dispositivo o borrar los datos del navegador.",
+      a: "Descarga una copia desde el perfil y comprueba la sincronización antes de cambiar de dispositivo o borrar los datos del navegador.",
     },
     {
       q: "¿El catálogo de clubes es igual a los equipos jugables?",

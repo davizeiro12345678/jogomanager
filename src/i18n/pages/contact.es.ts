@@ -4,7 +4,7 @@ const es: ContactWords = {
   title: "Contacto y soporte",
   intro:
     "Elige el asunto para llegar antes a quien lo resuelve. El plazo de respuesta depende de la cantidad de solicitudes.",
-  updated: "Página actualizada el <time>8 de noviembre de 2026</time>.",
+  updated: "Página actualizada el <time>30 de diciembre de 2026</time>.",
   officialTitle: "Contactos oficiales y comunidad",
   official:
     "Para carrera, compras o privacidad, usa el correo principal. Si no recibes respuesta o quieres hablar de desarrollo, usa el secundario.",
@@ -31,8 +31,8 @@ const es: ContactWords = {
     },
     {
       title: "Carrera bloqueada o progreso perdido",
-      body: "Antes de cambiar o reemplazar la carrera, conserva las copias locales y exporta el progreso si la opción está disponible. Después describe club, temporada, jornada, dispositivo y el estado de sincronización que aparece.",
-      cta: "Abrir el editor",
+      body: "Antes de cambiar o reemplazar la carrera, no borres los datos del navegador y descarga una copia desde el perfil. Si la carrera no se abre, usa “Descargar mis datos” en la página de privacidad. Después describe club, temporada, jornada, dispositivo y el estado de sincronización que aparece.",
+      cta: "Descargar copia en el perfil",
     },
     {
       title: "Denunciar o bloquear en el chat",

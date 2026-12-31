@@ -165,7 +165,7 @@ const words: Words = {
     "After the first load, the career and the matches work without internet. Signing in, the cloud, multiplayer, purchases and updates need a connection.",
   "salvamento.5.q": "Can I clear my browser data without losing my career?",
   "salvamento.5.a":
-    "Only if the career is saved in the cloud. A guest career lives in the browser and is lost when you clear the data. Sign in to an account before you clear it.",
+    "Only if the career is in your account. A guest career lives in the browser and is lost with the data. Before you clear it, open your profile and use “Download copy”. If your account has no career yet, sign in and press “Bring this career” in the profile. Once it shows there, it is in the account.",
   "salvamento.6.q":
     "I started again with the same club and my old progress came back. Is that normal?",
   "salvamento.6.a":

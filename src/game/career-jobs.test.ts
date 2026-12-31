@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { initCareer } from "./career";
+import { interviewContexts } from "./career-interviews";
 import { canUpgradeStadium } from "./coin-services";
 import { migrateCareer } from "./career-migration";
 import { valueFor } from "./economy";
@@ -234,5 +235,36 @@ describe("the league an invitation names", () => {
     ];
     expect(offers).toHaveLength(3);
     expect(offers.map((offer) => offer.leagueId)).toEqual(["y5079a", "y5079a", "y5079a"]);
+  });
+});
+
+describe("the press at a new club", () => {
+  it("asks nothing about the matches of the club he left", () => {
+    const state = career();
+    const rival = Object.keys(CLUBS).find((id) => id !== state.clubId)!;
+    const job = jobOffer(state);
+    const next = takeJob(
+      {
+        ...state,
+        streak: -6,
+        matchLog: [
+          {
+            season: state.season,
+            round: 6,
+            clubId: state.clubId,
+            comp: "liga",
+            opponentId: rival,
+            home: true,
+            gf: 0,
+            ga: 3,
+            players: [],
+          },
+        ],
+        jobOffers: [job],
+      },
+      job.id,
+    );
+    expect(next.streak).toBe(0);
+    expect(interviewContexts(next).find(({ type }) => type === "defeat")!.available).toBe(false);
   });
 });

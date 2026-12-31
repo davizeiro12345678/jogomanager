@@ -28,7 +28,7 @@ const pt = {
       body: "Com conta, a carreira é guardada na nuvem e volta em qualquer aparelho. Sem internet, o jogo continua funcionando no próprio navegador e sincroniza assim que a conexão volta.",
     },
     {
-      title: "Em português, com 39 idiomas",
+      title: "Em português e em mais de 20 idiomas",
       body: "O jogo nasceu em português do Brasil, com clubes e competições brasileiras, e pode ser jogado em dezenas de outros idiomas. Nomes, escudos e uniformes podem ser editados por você no modo editor.",
     },
   ],

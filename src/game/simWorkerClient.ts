@@ -194,6 +194,13 @@ export interface LiveMatchTelemetryOptions {
   onSample(sample: LiveMatchTelemetrySample): void;
 }
 
+/**
+ * What the screen has to tell when the simulation fails: the match goes on without
+ * its worker, it cannot go on, or one command was not applied. The cause is for
+ * `reportSilent`, not for the player.
+ */
+export type MatchTrouble = "continued" | "stopped" | "refused";
+
 interface LiveMatchOptions {
   home: TeamSetup;
   away: TeamSetup;
@@ -207,7 +214,7 @@ interface LiveMatchOptions {
   /** Runs once after the first applied worker or fallback snapshot, not the bootstrap pose. */
   onFirstFrame?: (view: WorkerMatchView) => void;
   onFinished: (view: WorkerMatchView) => void;
-  onError?: (message: string) => void;
+  onError?: (trouble: MatchTrouble) => void;
   telemetry?: LiveMatchTelemetryOptions;
 }
 
@@ -281,6 +288,8 @@ export function createLiveMatchController(options: LiveMatchOptions): LiveMatchC
   let recovering = false;
   /** Kept so that the local match still skips when the worker that was told to is gone. */
   let skipAsked = false;
+  /** No worker and no local match: nothing can move this match any more. */
+  let stopped = false;
   const initializationAbort = new AbortController();
   const deferredTactics = new Map<Side, Tactics>();
   const pendingCommands = new Set<() => void>();
@@ -423,12 +432,20 @@ export function createLiveMatchController(options: LiveMatchOptions): LiveMatchC
         current.postMessage({ id: ++command, ...payload });
       } catch {
         finish(false);
-        startFallback("Falha ao enviar comando; simulação local ativada.");
+        startFallback();
       }
     });
   };
 
-  const startFallback = (reason?: string) => {
+  const stopForGood = (code: string, error: unknown) => {
+    recovering = false;
+    localPaused = true;
+    stopped = true;
+    reportSilent("match-recovery", error, { class: "fatal", code });
+    options.onError?.("stopped");
+  };
+
+  const startFallback = () => {
     clearStartupDeadline();
     cancelPendingCommands();
     for (const id of [...tacticsRequests.keys()]) settleTactics(id, false);
@@ -440,7 +457,6 @@ export function createLiveMatchController(options: LiveMatchOptions): LiveMatchC
     liveWorker?.terminate();
     liveWorker = null;
     if (disposed || localSim || recovering) return;
-    options.onError?.(reason ?? "Worker indisponível; simulação local ativada.");
     const startLocal = (restored: MatchSim) => {
       if (disposed) {
         restored.dispose();
@@ -450,9 +466,7 @@ export function createLiveMatchController(options: LiveMatchOptions): LiveMatchC
         getMatchEligibilityFailure(restored.home) ?? getMatchEligibilityFailure(restored.away);
       if (setupFailure) {
         restored.dispose();
-        recovering = false;
-        localPaused = true;
-        options.onError?.(setupFailure.message);
+        stopForGood("ineligible-setup", setupFailure.message);
         return;
       }
       for (const [side, tactics] of deferredTactics) {
@@ -466,6 +480,7 @@ export function createLiveMatchController(options: LiveMatchOptions): LiveMatchC
       }
       recovering = false;
       localSim = restored;
+      options.onError?.("continued");
       apply(snapshotMatch(localSim, ++sequence), "fallback");
       let accumulator = 0;
       localLast = performance.now();
@@ -494,34 +509,20 @@ export function createLiveMatchController(options: LiveMatchOptions): LiveMatchC
       const confirmed = latestState;
       const checkpoint = checkpoints.get(confirmed.recovery?.checkpointSeq ?? -1);
       if (!checkpoint) {
-        localPaused = true;
-        reportSilent("match-recovery", "No matching confirmed checkpoint", {
-          class: "fatal",
-          code: "checkpoint-missing",
-        });
-        options.onError?.(
-          "A partida foi preservada e pausada; não foi possível recuperar seu estado com segurança.",
-        );
+        stopForGood("checkpoint-missing", "No matching confirmed checkpoint");
         return;
       }
       recovering = true;
       void recoverMatch(checkpoint, confirmed, () => disposed)
         .then(startLocal)
         .catch((error) => {
-          recovering = false;
-          localPaused = true;
-          if (!disposed) {
-            reportSilent("match-recovery", error, { class: "fatal", code: "restore-failed" });
-            options.onError?.(
-              "A partida permanece pausada. A recuperação não corresponde ao último estado confirmado.",
-            );
-          }
+          if (!disposed) stopForGood("restore-failed", error);
         });
     } else {
       const setupFailure =
         getMatchEligibilityFailure(options.home) ?? getMatchEligibilityFailure(options.away);
       if (setupFailure) {
-        options.onError?.(setupFailure.message);
+        stopForGood("ineligible-setup", setupFailure.message);
         return;
       }
       const initial = new MatchSim(options.home, options.away, options.seed, {
@@ -547,7 +548,7 @@ export function createLiveMatchController(options: LiveMatchOptions): LiveMatchC
     try {
       liveWorker.postMessage({ id: command, ...payload });
     } catch {
-      startFallback("Falha ao enviar comando; simulação local ativada.");
+      startFallback();
     }
   };
 
@@ -560,7 +561,7 @@ export function createLiveMatchController(options: LiveMatchOptions): LiveMatchC
         if (!message || !message.ok) {
           if (message) settleTactics(message.id, false);
           if (startupPending && message?.id === 1) {
-            startFallback(message.error);
+            startFallback();
             return;
           }
           if (
@@ -569,10 +570,10 @@ export function createLiveMatchController(options: LiveMatchOptions): LiveMatchC
               message.code === "invalid-command" ||
               message.code === "command-failed")
           ) {
-            options.onError?.(message.error);
+            options.onError?.("refused");
             return;
           }
-          startFallback(message && "error" in message ? message.error : undefined);
+          startFallback();
           return;
         }
         if (message.type === "ready" && message.id === 1) {
@@ -608,7 +609,7 @@ export function createLiveMatchController(options: LiveMatchOptions): LiveMatchC
               code: "decode-frame",
               sequence: packet.seq,
             });
-            startFallback("O snapshot da partida não pôde ser aplicado; modo compatível ativado.");
+            startFallback();
           }
         } else if (message.type === "snapshot") apply(message.snapshot, "worker");
         else if (message.type === "finished") apply(message.result, "worker");
@@ -618,11 +619,11 @@ export function createLiveMatchController(options: LiveMatchOptions): LiveMatchC
           class: "degradation",
           code: "worker-error",
         });
-        startFallback("O Worker falhou; a partida continuou no modo compatível.");
+        startFallback();
       };
       liveWorker.onmessageerror = (event) => {
         reportSilent("match-worker", event, { class: "degradation", code: "message-error" });
-        startFallback("Falha ao ler a partida; recuperação local ativada.");
+        startFallback();
       };
       startupPending = true;
       startupTimer = setTimeout(() => {
@@ -631,7 +632,7 @@ export function createLiveMatchController(options: LiveMatchOptions): LiveMatchC
           class: "degradation",
           code: "startup-timeout",
         });
-        startFallback("O Worker não iniciou; simulação local ativada.");
+        startFallback();
       }, 15_000);
       markMatchWorkerStartup(startupTrace, "client-start-dispatched");
       send({
@@ -721,6 +722,7 @@ export function createLiveMatchController(options: LiveMatchOptions): LiveMatchC
     skip() {
       skipAsked = true;
       if (localSim) skipLocal();
+      else if (stopped) options.onError?.("stopped");
       else send({ type: "skipLive" });
     },
     dispose() {

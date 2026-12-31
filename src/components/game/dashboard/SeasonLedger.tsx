@@ -31,10 +31,12 @@ export function SeasonLedger({
         to="/league"
         label={words.position}
         value={
-          standing.position ? fillMessage(words.place, { n: standing.position }) : words.noPlace
+          standing.started && standing.position
+            ? fillMessage(words.place, { n: standing.position })
+            : words.noPlace
         }
         note={standing.started ? (standing.onTarget ? words.onTarget : words.offTarget) : undefined}
-        tone={standing.onTarget ? "good" : "warn"}
+        tone={standing.started ? (standing.onTarget ? "good" : "warn") : undefined}
         hint={`${fillMessage(standing.points === 1 ? words.pointsOne : words.points, { n: standing.points })} · ${fillMessage(words.goal, { n: career.objective })}`}
       />
       <LedgerEntry

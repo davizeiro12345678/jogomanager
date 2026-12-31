@@ -4,7 +4,7 @@ import { toast } from "sonner";
 
 import * as supabaseClientModule from "@/integrations/supabase/client";
 import { chatPanelMessages } from "@/i18n/chat-panel-messages";
-import { featureMessageLanguage } from "@/i18n/feature-messages";
+import { featureMessageLanguage, fillMessage } from "@/i18n/feature-messages";
 import type { Lang } from "@/i18n/locale-catalog";
 import { useT } from "@/i18n/provider";
 import { useSignedIn } from "@/hooks/useCareer";
@@ -99,13 +99,18 @@ export function ChatPanel({ next = "/chat" }: { next?: string }) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
+  /** A list was read once: a later read that fails leaves it on screen. */
+  const listed = useRef(false);
   const [connectionStatus, setConnectionStatus] = useState<ChatConnectionStatus>("connecting");
   const [refresh, setRefresh] = useState(0);
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
-  const [feedback, setFeedback] = useState<{ kind: "status" | "error"; message: string } | null>(
-    null,
-  );
+  const [feedback, setFeedback] = useState<{
+    kind: "status" | "error";
+    message: string;
+    /** Who was just blocked. Undone here: over the match, a press on the notice closes the chat. */
+    blocked?: string;
+  } | null>(null);
   const [userId, setUserId] = useState<string | null>(null);
   const [blockedUsers, setBlockedUsers] = useState<Set<string>>(new Set());
   const [reported, setReported] = useState<Set<string>>(new Set());
@@ -149,15 +154,21 @@ export function ChatPanel({ next = "/chat" }: { next?: string }) {
         .order("created_at", { ascending: false })
         .limit(200);
       if (error) {
-        setLoadError(true);
+        setLoadError(!listed.current);
         setLoading(false);
         return;
       }
-      setMessages(((data ?? []) as ChatMessage[]).reverse());
+      const rows = ((data ?? []) as ChatMessage[]).reverse();
+      const newestRead = rows.at(-1)?.created_at ?? "";
+      // What arrived while this was being read is not in it yet.
+      setMessages((prev) =>
+        [...rows, ...prev.filter((m) => m.created_at > newestRead)].slice(-200),
+      );
+      listed.current = true;
       setLoadError(false);
       setLoading(false);
     } catch {
-      setLoadError(true);
+      setLoadError(!listed.current);
       setLoading(false);
     }
   }, []);
@@ -193,6 +204,8 @@ export function ChatPanel({ next = "/chat" }: { next?: string }) {
       .subscribe((status) => {
         if (!alive) return;
         setConnectionStatus(status === "SUBSCRIBED" ? "connected" : "disconnected");
+        // The channel only brings what is sent from now on, also when it returns after a drop.
+        if (status === "SUBSCRIBED") void loadMessages();
       });
 
     return () => {
@@ -290,6 +303,16 @@ export function ChatPanel({ next = "/chat" }: { next?: string }) {
     [words],
   );
 
+  const unblock = useCallback((ids: Iterable<string>) => {
+    setBlockedUsers((prev) => {
+      const kept = new Set(prev);
+      for (const id of ids) kept.delete(id);
+      writeIds(BLOCKED_KEY, kept);
+      return kept;
+    });
+    setFeedback(null);
+  }, []);
+
   const blockUser = useCallback(
     (id: string) => {
       setBlockedUsers((prev) => {
@@ -297,7 +320,7 @@ export function ChatPanel({ next = "/chat" }: { next?: string }) {
         writeIds(BLOCKED_KEY, nextIds);
         return nextIds;
       });
-      setFeedback({ kind: "status", message: words.blockedUser });
+      setFeedback({ kind: "status", message: words.blockedUser, blocked: id });
       toast.success(words.blockedUser);
     },
     [words],
@@ -436,6 +459,15 @@ export function ChatPanel({ next = "/chat" }: { next?: string }) {
         </Button>
       ) : null}
 
+      {blockedUsers.size > 0 ? (
+        <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
+          <span>{fillMessage(words.blockedCount, { n: blockedUsers.size })}</span>
+          <Button type="button" variant="ghost" onClick={() => unblock(blockedUsers)}>
+            {words.unblockAll}
+          </Button>
+        </div>
+      ) : null}
+
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -470,6 +502,16 @@ export function ChatPanel({ next = "/chat" }: { next?: string }) {
         >
           {feedback.message}
         </p>
+      ) : null}
+      {feedback?.blocked ? (
+        <Button
+          type="button"
+          variant="ghost"
+          className="self-start"
+          onClick={() => unblock([feedback.blocked!])}
+        >
+          {words.undo}
+        </Button>
       ) : null}
     </div>
   );

@@ -114,7 +114,7 @@ export function NewsPage() {
           />
         ) : null}
         {rounds.slice(0, shown).map((group, index) => (
-          <section key={`${group.season}-${group.round}`} className="news-round">
+          <section key={`${group.spell}-${group.season}-${group.round}`} className="news-round">
             <h2>{when(group)}</h2>
             <ul>
               {group.stories.map((story) => {

@@ -68,7 +68,8 @@ export function EmptyState({
       <span aria-hidden="true" className="text-3xl text-muted-foreground">
         {icon ?? <Inbox size={32} strokeWidth={1.5} />}
       </span>
-      <p className="mt-3 font-display text-lg">{title}</p>
+      {/* The display face closes the dot of the i at this size. */}
+      <p className="mt-3 text-lg font-bold">{title}</p>
       {hint ? <p className="mt-1 max-w-sm text-sm text-muted-foreground">{hint}</p> : null}
       {action ? <div className="mt-4">{action}</div> : null}
     </div>
@@ -101,7 +102,7 @@ function Problem({
       <span aria-hidden="true" className="text-danger">
         <TriangleAlert size={32} strokeWidth={1.5} />
       </span>
-      <p className="mt-3 font-display text-lg">{title ?? t("screen.error")}</p>
+      <p className="mt-3 text-lg font-bold">{title ?? t("screen.error")}</p>
       {hint ? <p className="mt-1 max-w-sm text-sm text-muted-foreground">{hint}</p> : null}
       {onRetry ? (
         <div className="mt-4">

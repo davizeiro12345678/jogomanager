@@ -1097,14 +1097,15 @@ export function useCareer() {
     },
   });
 
-  // Another tab saved this compartment: read it again instead of going on behind.
+  // Another tab saved or deleted this career: read it again instead of going on behind.
   useEffect(() => {
     if (typeof window === "undefined" || userId === undefined) return;
     const key = copyStampKey(owner);
     const onStorage = (event: StorageEvent) => {
-      if (event.key !== key || event.newValue === null) return;
+      if (event.key !== key) return;
       if (hasCareerLocalWrites(owner, readCareerEpoch(owner))) return;
-      if (isStaleCopy(qc.getQueryData<CareerQueryData>(queryKey), owner))
+      const gone = event.newValue === null;
+      if (gone || isStaleCopy(qc.getQueryData<CareerQueryData>(queryKey), owner))
         void qc.invalidateQueries({ queryKey, exact: true });
     };
     window.addEventListener("storage", onStorage);

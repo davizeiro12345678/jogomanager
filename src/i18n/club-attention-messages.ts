@@ -4,9 +4,9 @@ import type { Lang } from "./locale-catalog";
 const pt = {
   moneyShort: "As contas não fecham",
   moneyHeavy: "A folha salarial pesa demais",
-  moneyLoss:
-    "A próxima semana deve fechar em {net}, com a folha em {p}% da receita. Semanas que o caixa aguenta: {n}.",
-  moneyLeft: "A folha leva {p}% da receita da próxima semana. Sobra {net}.",
+  moneyLoss: "Numa semana com jogo em casa faltam {net}. A folha leva {p}% da receita.",
+  moneyLeft: "Numa semana com jogo em casa a folha leva {p}% da receita. Sobram {net}.",
+  moneyEnds: "Com os jogos fora, o caixa acaba na rodada {n}.",
   moneyDo: "Ver finanças",
   boardLow: "A diretoria está insatisfeita",
   boardEnd: "Seu cargo está em risco",
@@ -39,9 +39,9 @@ const messages: FeatureMessages<keyof typeof pt> = {
   en: {
     moneyShort: "The books do not balance",
     moneyHeavy: "The wage bill weighs too much",
-    moneyLoss:
-      "Next week should close at {net}, with wages at {p}% of income. Weeks the cash can hold: {n}.",
-    moneyLeft: "Wages take {p}% of next week's income. {net} is left.",
+    moneyLoss: "A week with a home match is {net} short. Wages take {p}% of the income.",
+    moneyLeft: "In a week with a home match, wages take {p}% of the income. {net} is left.",
+    moneyEnds: "With away matches, the cash runs out in round {n}.",
     moneyDo: "See finances",
     boardLow: "The board is unhappy",
     boardEnd: "Your job is at risk",
@@ -72,8 +72,10 @@ const messages: FeatureMessages<keyof typeof pt> = {
     moneyShort: "Las cuentas no cierran",
     moneyHeavy: "La masa salarial pesa demasiado",
     moneyLoss:
-      "La próxima semana debería cerrar en {net}, con los salarios en el {p}% de los ingresos. Semanas que aguanta la caja: {n}.",
-    moneyLeft: "Los salarios se llevan el {p}% de los ingresos de la próxima semana. Quedan {net}.",
+      "En una semana con partido en casa faltan {net}. Los salarios se llevan el {p}% de los ingresos.",
+    moneyLeft:
+      "En una semana con partido en casa, los salarios se llevan el {p}% de los ingresos. Quedan {net}.",
+    moneyEnds: "Con los partidos fuera, la caja se acaba en la jornada {n}.",
     moneyDo: "Ver finanzas",
     boardLow: "La directiva está descontenta",
     boardEnd: "Tu puesto está en riesgo",

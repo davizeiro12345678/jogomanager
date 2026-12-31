@@ -10,7 +10,8 @@ const pt = {
   league: "Liga",
   club: "Clube",
   create: "Criar sala",
-  createHint: "Você recebe um código para mandar a um amigo.",
+  createHint:
+    "Você recebe um código para mandar a um amigo. A sala também aparece em Salas abertas até alguém entrar.",
   codeTitle: "Entrar com um código",
   code: "Código da sala",
   enterCode: "Entrar na sala",
@@ -34,7 +35,8 @@ const pt = {
   createFailed: "Não foi possível criar a sala. Tente de novo.",
   roomTaken: "Esta sala já foi ocupada ou fechou. Escolha outra.",
   joinFailed: "Não foi possível entrar na sala. Confira a internet e tente de novo.",
-  codeNotFound: "Nenhuma sala aberta com este código. Confira as letras e os números.",
+  codeNotFound:
+    "Nenhuma sala aberta com este código. Confira o código ou pergunte a quem criou se a sala já foi ocupada ou fechada.",
   codeFailed: "Não foi possível consultar o código. Tente de novo.",
 } satisfies Record<string, string>;
 
@@ -49,7 +51,8 @@ const messages: FeatureMessages<keyof typeof pt> = {
     league: "League",
     club: "Club",
     create: "Create a room",
-    createHint: "You get a code to send to a friend.",
+    createHint:
+      "You get a code to send to a friend. The room is also listed in Open rooms until someone joins.",
     codeTitle: "Join with a code",
     code: "Room code",
     enterCode: "Join the room",
@@ -73,7 +76,8 @@ const messages: FeatureMessages<keyof typeof pt> = {
     createFailed: "The room could not be created. Try again.",
     roomTaken: "This room is already full or closed. Choose another one.",
     joinFailed: "You could not join the room. Check your connection and try again.",
-    codeNotFound: "There is no open room with this code. Check the letters and numbers.",
+    codeNotFound:
+      "There is no open room with this code. Check it, or ask whoever created the room if it is already full or closed.",
     codeFailed: "The code could not be checked. Try again.",
   },
   es: {
@@ -85,7 +89,8 @@ const messages: FeatureMessages<keyof typeof pt> = {
     league: "Liga",
     club: "Club",
     create: "Crear sala",
-    createHint: "Recibes un código para enviar a un amigo.",
+    createHint:
+      "Recibes un código para enviar a un amigo. La sala también aparece en Salas abiertas hasta que alguien entre.",
     codeTitle: "Entrar con un código",
     code: "Código de la sala",
     enterCode: "Entrar en la sala",
@@ -109,7 +114,8 @@ const messages: FeatureMessages<keyof typeof pt> = {
     createFailed: "No se pudo crear la sala. Inténtalo de nuevo.",
     roomTaken: "Esta sala ya está ocupada o se cerró. Elige otra.",
     joinFailed: "No se pudo entrar en la sala. Revisa tu conexión e inténtalo de nuevo.",
-    codeNotFound: "No hay ninguna sala abierta con este código. Revisa las letras y los números.",
+    codeNotFound:
+      "No hay ninguna sala abierta con este código. Revísalo o pregunta a quien la creó si ya está ocupada o cerrada.",
     codeFailed: "No se pudo consultar el código. Inténtalo de nuevo.",
   },
 };

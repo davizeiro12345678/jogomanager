@@ -275,11 +275,11 @@ export function canExportVideo() {
   );
 }
 
-/** Grava o que está sendo desenhado no canvas e devolve um arquivo .webm. */
+/** Grava o que está sendo desenhado no canvas e devolve um vídeo WebM, ou MP4 onde só ele existe. */
 export function recordCanvas(canvas: HTMLCanvasElement, fps = 30) {
   const stream = canvas.captureStream(fps);
-  const mime = ["video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm"].find((m) =>
-    MediaRecorder.isTypeSupported(m),
+  const mime = ["video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm", "video/mp4"].find(
+    (m) => MediaRecorder.isTypeSupported(m),
   );
   const rec = new MediaRecorder(
     stream,
@@ -289,12 +289,15 @@ export function recordCanvas(canvas: HTMLCanvasElement, fps = 30) {
   rec.ondataavailable = (e) => {
     if (e.data.size) chunks.push(e.data);
   };
+  // The browser can end the recording by itself, long before anyone asks for the file.
+  const file = new Promise<Blob>((resolve) => {
+    rec.onstop = () => resolve(new Blob(chunks, { type: rec.mimeType || mime || "video/webm" }));
+  });
   rec.start(250);
   return {
-    stop: () =>
-      new Promise<Blob>((resolve) => {
-        rec.onstop = () => resolve(new Blob(chunks, { type: "video/webm" }));
-        rec.stop();
-      }),
+    stop: () => {
+      if (rec.state !== "inactive") rec.stop();
+      return file;
+    },
   };
 }

@@ -324,6 +324,7 @@ export function GameShell({
                 to: tab.to,
                 label: t(tab.key),
                 group: t(GROUP_KEYS[tab.group] ?? "group.extras"),
+                search: searchText(t(tab.key)),
               }))}
             />
             <div className="hidden sm:block">
@@ -474,7 +475,7 @@ export function GameShell({
           </div>
         </aside>
         <div className="career-page">
-          {signedIn === false && (
+          {signedIn === false && career && (
             <div className="career-save-note" data-compact={pathname !== "/dashboard" || undefined}>
               <span>{t("shell.localSave")}</span>
               <Link to="/auth" search={{ next: pathname }}>

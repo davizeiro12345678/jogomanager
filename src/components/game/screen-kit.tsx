@@ -16,7 +16,7 @@
 // ============================================================================
 
 import { Link } from "@tanstack/react-router";
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 
 import { GameShell } from "@/components/game/GameShell";
 import { Button } from "@/components/ui/button";
@@ -26,6 +26,10 @@ import { careerScreenMessages } from "@/i18n/career-screen-messages";
 import { careerUnreadMessages } from "@/i18n/career-unread-messages";
 import { featureMessageLanguage } from "@/i18n/feature-messages";
 import { useT } from "@/i18n/provider";
+
+const BringGuestCareer = lazy(() =>
+  import("@/components/game/BringGuestCareer").then((m) => ({ default: m.BringGuestCareer })),
+);
 
 export { EmptyState, ErrorPanel, SkeletonRows } from "@/components/ui/content-state";
 export {
@@ -55,7 +59,7 @@ export function NoCareer({
   title?: string;
 }) {
   const { t, lang } = useT();
-  const { career, status, retry } = useCareer();
+  const { career, status, retry, signedIn, create } = useCareer();
   const failed = !career && (status === "error" || status === "offline");
   // The notice stays while the page tries again, with the button that was pressed.
   const [unread, setUnread] = useState(failed);
@@ -95,6 +99,11 @@ export function NoCareer({
         <Button asChild variant="ghost" className="mt-2">
           <Link to="/partida-rapida">{t("screen.quickMatch")}</Link>
         </Button>
+        {signedIn && status === "empty" ? (
+          <Suspense fallback={null}>
+            <BringGuestCareer create={create} retry={retry} />
+          </Suspense>
+        ) : null}
       </div>
     </GameShell>
   );

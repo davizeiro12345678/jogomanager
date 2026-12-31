@@ -22,7 +22,7 @@ const en: HomeDetailsWords = {
     },
     {
       q: "How do I protect my career?",
-      a: "Export a copy in the editor and check that it has synced before you change devices or clear your browser data.",
+      a: "Download a copy from your profile and check that it has synced before you change devices or clear your browser data.",
     },
     {
       q: "Is the club catalogue the same as the playable teams?",

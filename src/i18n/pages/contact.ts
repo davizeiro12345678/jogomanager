@@ -4,7 +4,7 @@ const pt = {
   title: "Contato e suporte",
   intro:
     "Escolha o assunto para chegar mais rápido a quem resolve. O prazo de resposta depende do volume de pedidos.",
-  updated: "Página atualizada em <time>8 de novembro de 2026</time>.",
+  updated: "Página atualizada em <time>30 de dezembro de 2026</time>.",
   officialTitle: "Contatos oficiais e comunidade",
   official:
     "Para carreira, compras ou privacidade, prefira o e-mail principal. Se não receber resposta ou quiser falar de desenvolvimento, use o secundário.",
@@ -31,8 +31,8 @@ const pt = {
     },
     {
       title: "Carreira travada ou progresso perdido",
-      body: "Antes de alterar ou substituir a carreira, preserve as cópias locais e exporte o progresso quando a opção estiver disponível. Depois descreva clube, temporada, rodada, dispositivo e o estado de sincronização apresentado.",
-      cta: "Abrir o editor",
+      body: "Antes de alterar ou substituir a carreira, não limpe os dados do navegador e baixe uma cópia no perfil. Se a carreira não abrir, use “Baixar meus dados” na página de privacidade. Depois descreva clube, temporada, rodada, dispositivo e o estado de sincronização apresentado.",
+      cta: "Baixar cópia no perfil",
     },
     {
       title: "Denúncia ou bloqueio no chat",

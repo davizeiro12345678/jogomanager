@@ -12,6 +12,7 @@ import {
   createAthlete,
   negotiateOffer,
   overall,
+  prepareMoments,
   seasonLength,
   trainingOutlook,
 } from "./engine";
@@ -320,4 +321,22 @@ describe("defeitos de regra", () => {
     expect(next.contract).toMatchObject({ salary: 9000, untilSeason: state.season + 2 });
     expect(next.news[0]!.title).toBe("Teste renova o vínculo");
   });
+});
+
+it("leaves an undecided moment to the safest option, as the screen promises", () => {
+  let state = make();
+  let decided = 0;
+  for (let i = 0; i < 30; i++) {
+    const ready = prepareMoments(state);
+    const moments = ready.pendingMoment?.moments ?? [];
+    const choices = Object.fromEntries(
+      moments.map((m) => [m.id, [...m.options].sort((a, b) => a.risk - b.risk)[0]!.id]),
+    );
+    decided += moments.filter((m) => choices[m.id] !== m.options.at(-1)!.id).length;
+    const plan = { focus: [...PLAN.focus], intensity: PLAN.intensity };
+    const left = advanceWeek(ready, plan, 1);
+    expect(left.lastMatch).toEqual(advanceWeek(ready, { ...plan, choices }, 1).lastMatch);
+    state = { ...left, offers: [], injury: null };
+  }
+  expect(decided).toBeGreaterThan(0);
 });

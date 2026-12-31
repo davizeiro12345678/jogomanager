@@ -8,11 +8,11 @@ const en: PrivacyWords = {
   back: "Back to the translation",
   intro: "This page explains, in plain language, what Pro Football Manager 3D does with your data.",
   updated:
-    "Updated on <time>8 November 2026</time>. Full card details are processed by Stripe and are not stored by JogoManager.",
+    "Updated on <time>30 December 2026</time>. Full card details are processed by Stripe and are not stored by JogoManager.",
   blocks: [
     {
       title: "What we keep",
-      body: "You don't need an account to play: your career is saved in your own browser. When you sign in with email or with a Google account, we keep only the email address, the account identifier, the manager nickname you choose and your career data (club, squad, season, achievements, coin wallet and purchases).",
+      body: "You don't need an account to play: your career is saved in your own browser. When you sign in with email or with a Google account, we keep the email address, the account identifier, the manager nickname you choose and your career data (club, squad, season, achievements, coin wallet and purchases). If you allow performance data, we also keep smoothness, browser, graphics card level, graphics quality, loading time, error code and game version, linked to your account. If you turn on notifications, we keep the identifier of the device that will receive them.",
     },
     {
       title: "Why we keep it",
@@ -20,7 +20,7 @@ const en: PrivacyWords = {
     },
     {
       title: "Who processes it with us",
-      body: "The account and the database are hosted on the game's infrastructure (Supabase). Payments are processed by Stripe, which receives the card details directly — we never see or store a card number. The commentary uses cloud voice services, which receive only the narrated text, with no personal data.",
+      body: "The account and the database are hosted on the game's infrastructure (Supabase). Payments are processed by Stripe, which receives the card details directly — we never see or store a card number. The commentary uses cloud voice services, which receive only the narrated text, with no personal data. If you allow usage statistics, PostHog, Google Analytics and Firebase (Google) receive which screens and features are used, without your name or your email. Notifications, when turned on, are delivered by Firebase. The check against robots, when it appears at sign-in, is done by Cloudflare.",
     },
     {
       title: "Chat and moderation",
@@ -44,7 +44,7 @@ const en: PrivacyWords = {
     },
     {
       title: "Cookies and local storage",
-      body: "We use your browser's local storage to keep the career, your visual preferences and the language. Cookies are used only to keep you signed in. There are no advertising cookies and no tracking across sites.",
+      body: "We use your browser's local storage to keep the career, your visual preferences, the language and your sign-in session. To leave a shared device, use the sign-out option. Only with your permission, the statistics services use cookies or storage of their own to measure usage, and you can switch that off in the choices on this page. There are no advertising cookies and no tracking across sites.",
     },
   ],
 };

@@ -4,15 +4,16 @@
  */
 import { careerMilestones } from "./achievements";
 import { CLUBS } from "./data/leagues";
-import { computeTable, nextFixture } from "./season";
+import { computeTable, nextFixture, restsThisRound } from "./season";
 import type { CareerState } from "./types";
 
-export type ObjectiveRoute = "/pre-jogo" | "/league" | "/conquistas" | "/board";
+export type ObjectiveRoute =
+  "/pre-jogo" | "/league" | "/conquistas" | "/board" | "/temporada-automatica";
 
 /** The words of each goal are in objectives-messages.ts, under `text`. */
 export interface NextObjective {
   id: "pressure" | "board" | "match" | "milestone" | "season";
-  text: "pressure" | "keep" | "reach" | "match" | "season" | "milestone";
+  text: "pressure" | "keep" | "reach" | "match" | "season" | "rest" | "finish" | "milestone";
   values: Record<string, string | number>;
   /** Which career landmark, when the goal is one. */
   milestone?: string;
@@ -35,6 +36,7 @@ export function nextObjectives(career: CareerState, limit = 3): NextObjective[] 
   const lastRound = career.fixtures.reduce((max, f) => Math.max(max, f.round), 0);
   const roundsLeft = Math.max(0, lastRound - career.round + 1);
   const fixture = nextFixture(career);
+  const rests = restsThisRound(career);
 
   const pressure = career.pressure ?? 0;
   if (pressure >= HIGH_PRESSURE && !career.sacked) {
@@ -47,17 +49,21 @@ export function nextObjectives(career: CareerState, limit = 3): NextObjective[] 
     });
   }
 
-  if (pos > 0 && fixture) {
+  if (pos > 0 && (fixture || rests)) {
     const mine = table[myIndex]!;
     const kept = pos <= target;
+    // Before the first match the table is only the alphabet.
+    const started = table.some((row) => row.p > 0);
     const gap = Math.max(1, (table[target - 1]?.pts ?? mine.pts) - mine.pts + 1);
     list.push({
       id: "board",
-      text: kept ? "keep" : "reach",
+      text: !started ? "finish" : kept ? "keep" : "reach",
       values: { target, pos, gap, left: roundsLeft },
-      progress: kept
-        ? 1
-        : Math.max(0, Math.min(1, 1 - (pos - target) / Math.max(1, table.length - target))),
+      progress: !started
+        ? null
+        : kept
+          ? 1
+          : Math.max(0, Math.min(1, 1 - (pos - target) / Math.max(1, table.length - target))),
       to: "/league",
     });
   }
@@ -70,6 +76,14 @@ export function nextObjectives(career: CareerState, limit = 3): NextObjective[] 
       values: { club: CLUBS[rival]?.name ?? rival, n: fixture.round },
       progress: null,
       to: "/pre-jogo",
+    });
+  } else if (rests) {
+    list.push({
+      id: "season",
+      text: "rest",
+      values: { n: career.round },
+      progress: null,
+      to: "/temporada-automatica",
     });
   } else {
     list.push({ id: "season", text: "season", values: {}, progress: 1, to: "/league" });

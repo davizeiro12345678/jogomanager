@@ -663,7 +663,10 @@ function resolveMoments(
   let bad = 0;
   const reasons: string[] = [];
   for (const m of moments) {
-    const opt = m.options.find((o) => o.id === choices[m.id]) ?? m.options[m.options.length - 1]!;
+    const opt =
+      m.options.find((o) => o.id === choices[m.id]) ??
+      // Left to the game: the safest option, as the screen promises.
+      m.options.reduce((safest, o) => (o.risk < safest.risk ? o : safest));
     const skill = (state.attrs[opt.attr] ?? 40) / 100;
     const chance = clamp(skill * (1 - opt.risk) + 0.18 + (state.form - 50) / 400, 0.05, 0.92);
     const success = rnd() < chance;

@@ -105,3 +105,12 @@ it("uses the translated match route identity instead of exposing its message key
   expect(page?.title).toContain(translate("en", "nav.play"));
   expect(page?.title).not.toContain("nav.play");
 });
+
+it("names the career pages outside the menu in the language of the screen", () => {
+  const title = (lang: "pt-BR" | "en" | "es", path = "/pre-jogo") =>
+    gamePageMetadata(path, lang, (key) => key)?.title;
+  expect(title("pt-BR")).toBe("Pré-jogo · Pro Football Manager 3D");
+  expect(title("en")).toBe("Match build-up · Pro Football Manager 3D");
+  expect(title("es")).toBe("Previa del partido · Pro Football Manager 3D");
+  expect(title("en", "/jogador/painel?slot=1")).toBe("Player dashboard · Pro Football Manager 3D");
+});

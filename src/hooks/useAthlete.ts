@@ -360,6 +360,12 @@ export function useAthlete(slot: number) {
   /** The last progress is only on the screen: this device had no room for it. */
   const [saveFailed, setSaveFailed] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /** The stored copy this screen goes on from; another tab may have saved a newer one. */
+  const seen = useRef<number | null>(null);
+  const stored = useCallback(
+    () => (userId !== undefined && isAthleteSlot(slot) ? readAthleteEnvelope(slot, owner) : null),
+    [owner, slot, userId],
+  );
 
   useEffect(() => {
     if (timer.current) {
@@ -381,6 +387,23 @@ export function useAthlete(slot: number) {
       }
     };
   }, [owner, slot, userId]);
+
+  // Whatever put this athlete on the screen, the disk holds the same copy now.
+  useEffect(() => {
+    seen.current = stored()?.revision ?? null;
+  }, [state, stored]);
+
+  // Another tab saved, created or deleted him: read him again instead of going on behind.
+  useEffect(() => {
+    const onStorage = () => {
+      const kept = stored();
+      if ((kept?.revision ?? null) === seen.current) return;
+      setSaveFailed(false);
+      setState(kept?.state ?? null);
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, [stored]);
 
   useEffect(() => {
     if (!userId || !isAthleteSlot(slot)) return;
@@ -474,13 +497,22 @@ export function useAthlete(slot: number) {
     };
   }, [userId]);
 
-  /** False when this device could not store it. */
+  /** False when this device could not store it, or another tab went on without this one. */
   const commit = useCallback(
     (next: PlayerCareerState): boolean => {
       if (userId === undefined) return false;
       const commitOwner = owner;
       const commitUser = userId;
+      const kept = stored();
+      if (next.slot === slot && (kept?.revision ?? null) !== seen.current) {
+        setState(kept?.state ?? null);
+        void import("@/lib/career-save-recovery")
+          .then(({ warnCareerCopy }) => warnCareerCopy("otherTab"))
+          .catch(() => undefined);
+        return false;
+      }
       const envelope = writeAthlete(next, commitOwner);
+      if (envelope && next.slot === slot) seen.current = envelope.revision;
       setState(envelope?.state ?? next);
       setSaveFailed(!envelope);
       if (!envelope) return false;
@@ -507,7 +539,7 @@ export function useAthlete(slot: number) {
       }, ATHLETE_SYNC_DEBOUNCE_MS);
       return true;
     },
-    [owner, userId],
+    [owner, slot, stored, userId],
   );
 
   const resolveWithCloud = useCallback(async (): Promise<boolean> => {

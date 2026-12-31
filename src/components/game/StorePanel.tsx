@@ -179,24 +179,32 @@ export function StorePanel({ next = "/loja", columns = 2 }: { next?: string; col
     <div lang={locale} dir="ltr">
       {signedIn === true ? (
         <section className="store-panel" aria-label={words.wallet}>
-          <dl className="store-figures">
-            {(
-              [
-                [words.coins, wallet?.coins ?? 0, true],
-                [words.reports, wallet?.scout_reports],
-                [words.boosts, wallet?.training_boosts],
-                [words.treatments, wallet?.injury_treatments],
-                [words.rival, wallet?.opponent_reports],
-              ] as const
-            ).map(([label, amount, always]) =>
-              amount || always ? (
-                <div key={label}>
-                  <dt>{label}</dt>
-                  <dd>{(amount ?? 0).toLocaleString(locale)}</dd>
-                </div>
-              ) : null,
-            )}
-          </dl>
+          {wallet ? (
+            <dl className="store-figures">
+              {(
+                [
+                  [words.coins, wallet.coins, true],
+                  [words.reports, wallet.scout_reports],
+                  [words.boosts, wallet.training_boosts],
+                  [words.treatments, wallet.injury_treatments],
+                  [words.rival, wallet.opponent_reports],
+                ] as const
+              ).map(([label, amount, always]) =>
+                amount || always ? (
+                  <div key={label}>
+                    <dt>{label}</dt>
+                    <dd>{amount.toLocaleString(locale)}</dd>
+                  </div>
+                ) : null,
+              )}
+            </dl>
+          ) : walletQuery.isError ? (
+            <StatePanel
+              state={{ kind: "error", onRetry: refreshWallet, retryLabel: panelCopy.tryAgain }}
+            />
+          ) : (
+            <StatePanel state={{ kind: "loading", label: words.wallet, rows: 1 }} />
+          )}
           {subscriptionActive && wallet?.season_pass_until ? (
             <p className="store-note">
               {fillMessage(words.pass, {

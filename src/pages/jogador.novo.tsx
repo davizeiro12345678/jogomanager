@@ -134,7 +134,8 @@ function CreateAthlete({ onCreate }: { onCreate: (state: PlayerCareerState) => b
   const [origin, setOrigin] = useState<CareerOrigin>("base");
   const [leagueId, setLeagueId] = useState(LEAGUES[0]?.id ?? "");
   const [clubId, setClubId] = useState(LEAGUES[0]?.clubs[0]?.id ?? "");
-  const [shirt, setShirt] = useState(9);
+  const [shirtText, setShirtText] = useState("9");
+  const shirt = Math.max(1, Math.min(99, Math.trunc(Number(shirtText)) || 1));
   const [show3d, setShow3d] = useState(false);
   const [appearanceV1, setAppearanceV1] = useState<AthleteAppearanceV1>(() =>
     athleteAppearanceFromLegacy(
@@ -404,10 +405,9 @@ function CreateAthlete({ onCreate }: { onCreate: (state: PlayerCareerState) => b
                     inputMode="numeric"
                     min={1}
                     max={99}
-                    value={shirt}
-                    onChange={(event) =>
-                      setShirt(Math.max(1, Math.min(99, Number(event.target.value) || 1)))
-                    }
+                    value={shirtText}
+                    onChange={(event) => setShirtText(event.target.value)}
+                    onBlur={() => setShirtText(String(shirt))}
                   />
                 </Field>
               </>

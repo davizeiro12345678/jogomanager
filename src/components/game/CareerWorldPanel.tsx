@@ -25,6 +25,7 @@ import { applyChoiceEffect } from "@/game/choice-effects";
 import { CLUBS } from "@/game/data/leagues";
 import { DEFAULT_MANAGER_LOOK } from "@/game/manager-profile";
 import type { CareerState } from "@/game/types";
+import { usePositionCodes } from "@/hooks/usePositionCodes";
 import { coachWeekMessages } from "@/i18n/coach-week-messages";
 import { featureMessageLanguage, fillMessage } from "@/i18n/feature-messages";
 import { gameWord } from "@/i18n/game-words";
@@ -43,6 +44,7 @@ export function CareerWorldPanel({
   update: (state: CareerState) => void;
 }) {
   const { lang } = useT();
+  const codes = usePositionCodes();
   const words = worldMessages(lang);
   const more = coachWeekMessages(lang);
   const locale = featureMessageLanguage(lang);
@@ -202,7 +204,7 @@ export function CareerWorldPanel({
                         <strong>{player.name}</strong>
                         <small>
                           {fillMessage(words.person, {
-                            pos: player.pos,
+                            pos: codes[player.pos],
                             age: player.age,
                             name: word(player.personality ?? "profissional"),
                           })}

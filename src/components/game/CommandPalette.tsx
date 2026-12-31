@@ -17,6 +17,8 @@ export interface PaletteItem {
   to: string;
   label: string;
   group: string;
+  /** The label without accents, as people type it. */
+  search: string;
 }
 
 /**
@@ -82,6 +84,7 @@ export function CommandPalette({ items }: { items: PaletteItem[] }) {
                   <CommandItem
                     key={i.to}
                     value={`${i.label} ${i.to}`}
+                    keywords={[i.search]}
                     onSelect={() => {
                       setOpen(false);
                       void navigate({ to: i.to });

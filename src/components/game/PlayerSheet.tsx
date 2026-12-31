@@ -18,6 +18,7 @@ import { formatMoney, formatWage } from "@/game/economy";
 import { formAdjustment, POSITION_WEIGHTS, positionalOverall } from "@/game/overall";
 import { growthCeiling, DEVELOPMENT_OVR_WEIGHTS, effectivePlayer } from "@/game/player-development";
 import type { CareerState, Player } from "@/game/types";
+import { usePositionCodes } from "@/hooks/usePositionCodes";
 import { AREAS, areaNames, attributeName } from "@/i18n/attribute-messages";
 import { featureMessageLanguage, fillMessage } from "@/i18n/feature-messages";
 import { gameWord } from "@/i18n/game-words";
@@ -98,6 +99,7 @@ export function PlayerSheet({
   onClose: () => void;
 }) {
   const { lang } = useT();
+  const codes = usePositionCodes();
   const life = useDialogLife(onClose);
   const words = sheetMessages(lang);
   const locale = featureMessageLanguage(lang);
@@ -132,7 +134,7 @@ export function PlayerSheet({
             <DialogDescription className="mt-1">
               {fillMessage(words.person, {
                 n: player.number,
-                pos: player.pos,
+                pos: codes[player.pos],
                 age: player.age,
                 club: club?.name ?? words.noClub,
               })}

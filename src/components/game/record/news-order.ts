@@ -18,6 +18,8 @@ export const SUBJECT: Record<NewsKind, NewsSubject> = {
 export interface Story extends NewsItem {
   /** The round the save was in when it came out; `round` is the one it is about. */
   printed: number;
+  /** 0 at the present club, 1 at the one before: a new job plays the rounds again. */
+  spell: number;
 }
 
 /**
@@ -27,13 +29,17 @@ export interface Story extends NewsItem {
  */
 export function pressStories(news: readonly NewsItem[]): Story[] {
   const told = new Set<string>();
+  let spell = 0;
+  // The newest item comes first, so the signing closes the present club's part.
   const stories = news.map((item) => {
+    if (item.id.startsWith("hire-")) spell++;
     const match = /^world-match:.*?:(\d+):(\d+):/.exec(item.id);
-    if (match) told.add(`${match[1]}-${match[2]}`);
-    return { ...item, round: match ? Number(match[2]) : item.round, printed: item.round };
+    if (match) told.add(`${spell}-${match[1]}-${match[2]}`);
+    return { ...item, round: match ? Number(match[2]) : item.round, printed: item.round, spell };
   });
   return stories.filter(
-    ({ id, season, round }) => !/^res-\d+-\d+/.test(id) || !told.has(`${season}-${round}`),
+    ({ id, season, round, spell: club }) =>
+      !/^res-\d+-\d+/.test(id) || !told.has(`${club}-${season}-${round}`),
   );
 }
 
@@ -50,9 +56,9 @@ const openOffer = (item: NewsItem, career: Desk) =>
 /** Going down is filed as a prize, and nobody celebrates it. */
 export const isRelegation = ({ id }: Pick<NewsItem, "id">) => id.startsWith("desceu-");
 
-/** Lower comes first: a title or a dismissal, a prize, an injury, an open offer, a result. */
+/** Lower comes first: a title, a dismissal or a new job, a prize, an injury, an open offer, a result. */
 function weight(item: NewsItem, career: Desk): number {
-  if (/^(?:sack|champion|cup-win)-/.test(item.id) || isRelegation(item)) return 0;
+  if (/^(?:hire|sack|champion|cup-win)-/.test(item.id) || isRelegation(item)) return 0;
   // Who went up and down in every other division, one item for each.
   if (item.id.startsWith("pyramid-")) return 6;
   if (item.kind === "premio") return 1;
@@ -64,15 +70,14 @@ function weight(item: NewsItem, career: Desk): number {
 
 /** The most important story of the last round that had any. */
 export function leadStory(stories: readonly Story[], career: Desk): Story | undefined {
-  const newest = stories.reduce(
-    (top, { season, printed }) =>
-      season > top.season || (season === top.season && printed > top.printed)
-        ? { season, printed }
-        : top,
-    { season: 0, printed: 0 },
+  const [newest] = [...stories].sort(
+    (a, b) => b.season - a.season || a.spell - b.spell || b.printed - a.printed,
   );
   return stories
-    .filter((s) => s.season === newest.season && s.printed === newest.printed)
+    .filter(
+      (s) =>
+        s.season === newest?.season && s.spell === newest.spell && s.printed === newest.printed,
+    )
     .map((story) => ({ story, order: weight(story, career) }))
     .sort((a, b) => a.order - b.order)[0]?.story;
 }
@@ -80,20 +85,24 @@ export function leadStory(stories: readonly Story[], career: Desk): Story | unde
 export interface NewsRound {
   season: number;
   round: number;
+  spell: number;
   stories: Story[];
 }
 
 export function newsRounds(stories: readonly Story[], career: Desk): NewsRound[] {
   const rounds = new Map<string, NewsRound>();
   for (const story of stories) {
-    const key = `${story.season}-${story.round}`;
-    const group = rounds.get(key) ?? { season: story.season, round: story.round, stories: [] };
+    const { season, round, spell } = story;
+    const key = `${spell}-${season}-${round}`;
+    const group = rounds.get(key) ?? { season, round, spell, stories: [] };
     group.stories.push(story);
     rounds.set(key, group);
   }
   for (const { stories: list } of rounds.values())
     list.sort((a, b) => weight(a, career) - weight(b, career));
-  return [...rounds.values()].sort((a, b) => b.season - a.season || b.round - a.round);
+  return [...rounds.values()].sort(
+    (a, b) => b.season - a.season || a.spell - b.spell || b.round - a.round,
+  );
 }
 
 export interface NewsAction {

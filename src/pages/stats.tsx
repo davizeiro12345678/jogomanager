@@ -21,6 +21,7 @@ import { playerForDisplay } from "@/game/player-development";
 import type { CareerState, Player, Position } from "@/game/types";
 import { detectUnhappy } from "@/game/unhappy";
 import { useCareer } from "@/hooks/useCareer";
+import { usePositionCodes } from "@/hooks/usePositionCodes";
 import { AREAS, areaNames } from "@/i18n/attribute-messages";
 import { featureMessageLanguage, fillMessage, fixedDecimals } from "@/i18n/feature-messages";
 import { useT } from "@/i18n/provider";
@@ -142,6 +143,7 @@ function SquadTable({
   const { lang } = useT();
   const words = seasonLeadersMessages(lang);
   const record = recordMessages(lang);
+  const codes = usePositionCodes();
   const [view, setView] = useState<View>("season");
   const [position, setPosition] = useState<Position | "ALL">("ALL");
   const [sort, setSort] = useState<Column>(FIRST_SORT.season);
@@ -207,7 +209,7 @@ function SquadTable({
           {rows.map((p) => (
             <tr key={p.id}>
               <th scope="row">
-                <strong>{p.name}</strong> <span className="file-note">{p.pos}</span>
+                <strong>{p.name}</strong> <span className="file-note">{codes[p.pos]}</span>
                 {unhappy.has(p.id) ? (
                   <span className="file-tag tone-warn ms-2">{record.unhappy}</span>
                 ) : null}

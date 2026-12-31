@@ -18,13 +18,16 @@ import { buttonVariants } from "@/components/ui/button-variants";
 import { Progress } from "@/components/ui/progress";
 import { matchReadiness } from "@/game/career-desk";
 import { CLUBS, getLeague } from "@/game/data/leagues";
-import { computeTable, nextFixture } from "@/game/season";
+import { computeTable, nextFixture, restsThisRound } from "@/game/season";
+import { tableDetails } from "@/game/standings";
 import type { CareerState, Club } from "@/game/types";
 import { useCareer } from "@/hooks/useCareer";
+import { usePositionCodes } from "@/hooks/usePositionCodes";
 import { dashboardMessages } from "@/i18n/dashboard-messages";
 import { featureMessageLanguage, fillMessage } from "@/i18n/feature-messages";
 import { type PrematchMessages, prematchMessages } from "@/i18n/prematch-messages";
 import { useT } from "@/i18n/provider";
+import { restWeekMessages } from "@/i18n/rest-week-messages";
 import { careerAnalyticsId, claimCareerReturn } from "@/lib/career-analytics-id";
 import { useMarkOnboardingVisit } from "@/lib/onboarding-progress";
 import "@/components/game/career-file.css";
@@ -59,25 +62,38 @@ export function PreMatchPage() {
   );
 }
 
-function formFor(career: CareerState, clubId: string): FormLetter[] {
-  return career.results
-    .filter((r) => r.home === clubId || r.away === clubId)
-    .slice(-5)
-    .map((r) => {
-      const [gf, ga] = r.home === clubId ? [r.hg, r.ag] : [r.ag, r.hg];
-      return gf > ga ? "V" : gf === ga ? "E" : "D";
-    });
-}
+/** The league keeps every club's scores; the career's own list has only yours. */
+const formFor = (career: CareerState, clubId: string) =>
+  tableDetails(career.fixtures, clubId).form.map(({ result }) => result as FormLetter);
 
 /** Who plays whom, whether the eleven are fit, and the way onto the pitch. */
 function PreMatch({ career, words }: { career: CareerState; words: PrematchMessages }) {
   // aquece o motor das cenas antes do clique em "Jogar"
   useCinematicPreload();
   const { lang } = useT();
+  const codes = usePositionCodes();
   const fixture = nextFixture(career);
   const home = fixture ? CLUBS[fixture.home] : undefined;
   const away = fixture ? CLUBS[fixture.away] : undefined;
 
+  if (restsThisRound(career)) {
+    const rest = restWeekMessages(lang);
+    const title = fillMessage(rest.title, { n: career.round });
+    return (
+      <>
+        <h1 className="sr-only">{title}</h1>
+        <EmptyState
+          title={title}
+          hint={rest.hint}
+          action={
+            <Link to="/temporada-automatica" className={buttonVariants()}>
+              {rest.go}
+            </Link>
+          }
+        />
+      </>
+    );
+  }
   if (!fixture || !home || !away) {
     return (
       <>
@@ -106,8 +122,9 @@ function PreMatch({ career, words }: { career: CareerState; words: PrematchMessa
     undefined,
   );
   const team = (club: Club, side: string) => {
-    const place = table.findIndex((row) => row.clubId === club.id) + 1;
     const form = formFor(career, club.id);
+    // Before the first match the table is only the alphabet.
+    const place = form.length ? table.findIndex((row) => row.clubId === club.id) + 1 : 0;
     return (
       <div className="prematch-team">
         <Crest club={club} size={88} />
@@ -213,7 +230,7 @@ function PreMatch({ career, words }: { career: CareerState; words: PrematchMessa
                     </span>
                   ) : null}
                 </span>
-                <small>{p.pos}</small>
+                <small>{codes[p.pos]}</small>
                 <strong className="hud-num">{Math.round(p.ovr)}</strong>
               </li>
             ))}

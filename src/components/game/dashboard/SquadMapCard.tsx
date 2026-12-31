@@ -4,6 +4,7 @@ import { formatMoney, formatWage } from "@/game/economy";
 import { roleGroupOf } from "@/game/player-model";
 import { spreadMarks, squadMap, squadNeighbour } from "@/game/squad-map";
 import type { Player } from "@/game/types";
+import { usePositionCodes } from "@/hooks/usePositionCodes";
 import { deskMessages } from "@/i18n/desk-messages";
 import { useT } from "@/i18n/provider";
 
@@ -25,6 +26,7 @@ export default function SquadMapCard({
   onOpen: (player: Player) => void;
 }) {
   const { lang } = useT();
+  const codes = usePositionCodes();
   const text = deskMessages(lang);
   const map = useMemo(() => squadMap(players), [players]);
   const byId = useMemo(() => new Map(players.map((p) => [p.id, p])), [players]);
@@ -126,7 +128,7 @@ export default function SquadMapCard({
                   role="button"
                   tabIndex={entry.id === active ? 0 : -1}
                   aria-pressed={entry.id === active}
-                  aria-label={`${person.name}, ${person.pos}, ${text.person(entry.age, entry.ovr, entry.potential)}`}
+                  aria-label={`${person.name}, ${codes[person.pos]}, ${text.person(entry.age, entry.ovr, entry.potential)}`}
                   className="desk-person"
                   data-active={entry.id === active || undefined}
                   data-starter={starters.includes(entry.id) || undefined}
@@ -174,7 +176,7 @@ export default function SquadMapCard({
               <span className="hud-num">{point.ovr}</span>
             </p>
             <p className="desk-lead">
-              {player.pos} · {text.years(point.age)} ·{" "}
+              {codes[player.pos]} · {text.years(point.age)} ·{" "}
               {point.potential > point.ovr ? text.canReach(point.potential) : text.atPeak}
             </p>
             <dl>

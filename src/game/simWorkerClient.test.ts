@@ -51,13 +51,17 @@ class TestWorker {
 
 const controllers: Array<ReturnType<typeof createLiveMatchController>> = [];
 
-function createController(ready = true) {
+function createController(
+  ready = true,
+  told: Partial<Parameters<typeof createLiveMatchController>[0]> = {},
+) {
   const controller = createLiveMatchController({
     home: buildTeamSetup("fla"),
     away: buildTeamSetup("pal"),
     seed: "worker-lifecycle-test",
     onSnapshot: () => undefined,
     onFinished: () => undefined,
+    ...told,
   });
   controllers.push(controller);
   const worker = TestWorker.instances.at(-1)!;
@@ -368,7 +372,9 @@ describe("live match worker lifecycle", () => {
   });
 
   it("keeps a confirmed time-zero snapshot paused when its matching checkpoint is absent", () => {
-    const { controller, worker } = createController();
+    const onError = vi.fn();
+    const onFinished = vi.fn();
+    const { controller, worker } = createController(true, { onError, onFinished });
     const source = new MatchSim(
       structuredClone(controller.view.home),
       structuredClone(controller.view.away),
@@ -384,6 +390,12 @@ describe("live match worker lifecycle", () => {
       expect(controller.view.time).toBe(0);
       expect(controller.isWorker).toBe(false);
       expect(vi.getTimerCount()).toBe(0);
+      expect(onError.mock.calls).toEqual([["stopped"]]);
+      // Nothing is left to skip: it says so again instead of waiting for ever.
+      controller.skip();
+      expect(onError.mock.calls).toEqual([["stopped"], ["stopped"]]);
+      expect(vi.getTimerCount()).toBe(0);
+      expect(onFinished).not.toHaveBeenCalled();
     } finally {
       source.dispose();
     }
@@ -540,6 +552,35 @@ it.each([
   await vi.advanceTimersByTimeAsync(5_000);
   expect(controller.view.finished).toBe(true);
   expect(vi.getTimerCount()).toBe(0);
+});
+
+it.each<[string, (worker: TestWorker) => unknown]>([
+  ["breaks", (worker) => worker.onerror?.({ message: "worker failed" } as ErrorEvent)],
+  ["never starts", () => vi.advanceTimersByTimeAsync(15_000)],
+  [
+    "sends a picture that cannot be read",
+    (worker) => worker.emitMessage({ id: 1, ok: true, type: "packedSnapshot", snapshot: {} }),
+  ],
+])("tells the screen what happened, never how, when the worker %s", async (_how, fail) => {
+  const told: string[] = [];
+  const { controller, worker } = createController(false, {
+    onError: (kind) => told.push(kind),
+    onFinished: () => told.push("finished"),
+  });
+  controller.skip();
+  await fail(worker);
+  await vi.advanceTimersByTimeAsync(5_000);
+  expect(told).toEqual(["continued", "finished"]);
+});
+
+it("tells a refused command from a failure", () => {
+  const onError = vi.fn();
+  const { controller, worker } = createController(true, { onError });
+  controller.skip();
+  const { id } = worker.messages.at(-1)!;
+  worker.emitMessage({ id, ok: false, code: "queue-full", error: "Fila cheia" });
+  expect(onError.mock.calls).toEqual([["refused"]]);
+  expect(controller.isWorker).toBe(true);
 });
 
 it("clears the startup deadline on disposal", () => {

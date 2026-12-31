@@ -43,22 +43,22 @@ const es: LeagueWords = {
 
   analysisTitle: "Análisis de la temporada",
   leadLevel:
-    "<b>{team}</b> lidera con {points} puntos en {played} partidos, empatado a puntos con {second}.",
+    "<b>{team}</b> lidera, empatado a puntos con {second}. Puntos: {points}. Partidos: {played}.",
   leadOne:
-    "<b>{team}</b> lidera con {points} puntos en {played} partidos, 1 punto por delante de {second}.",
+    "<b>{team}</b> lidera, 1 punto por delante de {second}. Puntos: {points}. Partidos: {played}.",
   leadMany:
-    "<b>{team}</b> lidera con {points} puntos en {played} partidos, {gap} puntos por delante de {second}.",
+    "<b>{team}</b> lidera, {gap} puntos por delante de {second}. Puntos: {points}. Partidos: {played}.",
   groupLevel:
-    "<b>{team}</b> lidera el grupo 1 con {points} puntos en {played} partidos, empatado a puntos con {second}.",
+    "<b>{team}</b> lidera el grupo 1, empatado a puntos con {second}. Puntos: {points}. Partidos: {played}.",
   groupOne:
-    "<b>{team}</b> lidera el grupo 1 con {points} puntos en {played} partidos, 1 punto por delante de {second}.",
+    "<b>{team}</b> lidera el grupo 1, 1 punto por delante de {second}. Puntos: {points}. Partidos: {played}.",
   groupMany:
-    "<b>{team}</b> lidera el grupo 1 con {points} puntos en {played} partidos, {gap} puntos por delante de {second}.",
+    "<b>{team}</b> lidera el grupo 1, {gap} puntos por delante de {second}. Puntos: {points}. Partidos: {played}.",
   average: "La media es de {n} goles por partido.",
   bestAttack: "Mejor ataque",
-  scored: "{n} goles marcados",
+  scored: "Goles marcados: {n}",
   bestDefence: "Mejor defensa",
-  conceded: "{n} goles encajados",
+  conceded: "Goles encajados: {n}",
   bestHome: "Más fuerte en casa",
   bestAway: "Mejor visitante",
   record: "{win} G, {draw} E, {lose} P",
@@ -68,18 +68,18 @@ const es: LeagueWords = {
   choose:
     "¿Quieres presión por el título desde la primera jornada? Dirige a {leader}. ¿Prefieres un reto de reconstrucción? Los clubes de la mitad baja de la tabla, como {low}, piden buenos fichajes y paciencia de la directiva.",
 
-  scorer: "El máximo goleador es <b>{name}</b> ({team}), con {goals} goles en {apps} partidos.",
+  scorer: "El máximo goleador es <b>{name}</b> ({team}). Goles: {goals}. Partidos: {apps}.",
   scorerAverage:
-    "El máximo goleador es <b>{name}</b> ({team}), con {goals} goles en {apps} partidos, una media de {average} por partido.",
+    "El máximo goleador es <b>{name}</b> ({team}). Goles: {goals}. Partidos: {apps}. Media por partido: {average}.",
   scorerMinutes:
-    "El máximo goleador es <b>{name}</b> ({team}), con {goals} goles en {apps} partidos, una media de {average} por partido y un gol cada {minutes} minutos.",
+    "El máximo goleador es <b>{name}</b> ({team}). Goles: {goals}. Partidos: {apps}. Media por partido: {average}, un gol cada {minutes} minutos.",
   assister: "Quien más asistencias da es {name} ({team}), con {n}.",
   scorersTitle: "Goleadores",
   assistersTitle: "Líderes en asistencias",
   age: "{n} años",
-  goals: "{n} goles",
-  assists: "{n} asistencias",
-  matches: "{n} partidos",
+  goals: "Goles: {n}",
+  assists: "Asistencias: {n}",
+  matches: "Partidos: {n}",
 
   prospectsTitle: "Promesas para fichar en el modo carrera",
   prospects:
@@ -139,20 +139,20 @@ const es: LeagueWords = {
   faqTitle: "Preguntas frecuentes",
   faq: {
     leader: {
-      q: "¿Quién lidera la {league} {season}?",
-      a: "{team}, con {points} puntos en {played} partidos.",
+      q: "{league} {season}: ¿quién va primero?",
+      a: "{team}. Puntos: {points}. Partidos: {played}.",
     },
     scorer: {
-      q: "¿Quién es el máximo goleador de la {league}?",
-      a: "{name} ({team}), con {goals} goles.",
+      q: "{league}: ¿quién es el máximo goleador?",
+      a: "{name} ({team}). Goles: {goals}.",
     },
     assists: {
-      q: "¿Quién tiene más asistencias en la {league}?",
-      a: "{name} ({team}), con {assists} asistencias.",
+      q: "{league}: ¿quién tiene más asistencias?",
+      a: "{name} ({team}). Asistencias: {assists}.",
     },
     play: {
-      q: "¿Puedo dirigir un club de la {league} en el juego?",
-      a: "Sí. Todos los clubes de la {league} están en Pro Football Manager 3D, gratis en el navegador, con plantillas reales.",
+      q: "{league}: ¿puedo dirigir un club de esta liga en el juego?",
+      a: "Sí. Todos los clubes de esta liga ({league}) están en Pro Football Manager 3D, gratis en el navegador, con plantillas reales.",
     },
   },
 

@@ -2,7 +2,7 @@ import { createElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-import { initCareer, runScouting } from "@/game/career";
+import { initCareer, runPremiumScouting, runScouting } from "@/game/career";
 import { playerForDisplay } from "@/game/player-development";
 import type { CareerState } from "@/game/types";
 import { I18nContext } from "@/i18n/context";
@@ -131,4 +131,16 @@ it("leads to the market already filtered", () => {
 it.each(["pt-BR", "en", "es"] as const)("leaves no gap in the words in %s", (lang) => {
   expect(read(career, lang)).not.toMatch(/undefined|NaN|\{\w+\}/);
   expect(read(runScouting(career), lang)).not.toMatch(/undefined|NaN|\{\w+\}/);
+});
+
+it("shows the personality the report was sold with, also in an old career", () => {
+  const paid = runPremiumScouting(career, "pago");
+  const page = read(paid);
+  expect(page.match(/Personalidade: \S+/g)).toHaveLength(5);
+  // Nothing new goes into the save.
+  expect(Object.keys(paid.scoutReports[0]!)).not.toContain("personality");
+  expect(read(paid, "en")).toContain("Personality: ");
+  // A player who is in no squad anymore only loses the line.
+  const gone = { ...paid, scoutReports: [{ ...paid.scoutReports[0]!, playerId: "saiu" }] };
+  expect(read(gone)).not.toContain("Personalidade");
 });

@@ -22,7 +22,7 @@ const pt = {
     },
     {
       q: "Como protejo minha carreira?",
-      a: "Exporte uma cópia no editor e confira a sincronização antes de trocar de aparelho ou limpar os dados do navegador.",
+      a: "Baixe uma cópia no perfil e confira a sincronização antes de trocar de aparelho ou limpar os dados do navegador.",
     },
     {
       q: "O catálogo de clubes é igual às equipes jogáveis?",

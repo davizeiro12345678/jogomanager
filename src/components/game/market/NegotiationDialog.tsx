@@ -26,6 +26,7 @@ import {
   windowOpen,
 } from "@/game/realMarket";
 import type { CareerState } from "@/game/types";
+import { usePositionCodes } from "@/hooks/usePositionCodes";
 import { featureMessageLanguage, fillMessage } from "@/i18n/feature-messages";
 import { marketCompareMessages } from "@/i18n/market-compare-messages";
 import { agentOpening, negotiationMessages } from "@/i18n/negotiation-messages";
@@ -49,6 +50,7 @@ export function NegotiationDialog({
   onClose: () => void;
 }) {
   const { lang } = useT();
+  const codes = usePositionCodes();
   const life = useDialogLife(onClose);
   const words = negotiationMessages(lang);
   const compare = marketCompareMessages(lang);
@@ -162,7 +164,12 @@ export function NegotiationDialog({
             {fillMessage(words.title, { name: target.name })}
           </DialogTitle>
           <DialogDescription>
-            {fillMessage(words.person, { pos: target.pos, age: target.age, ovr: target.ovr, club })}
+            {fillMessage(words.person, {
+              pos: codes[target.pos],
+              age: target.age,
+              ovr: target.ovr,
+              club,
+            })}
           </DialogDescription>
         </DialogHeader>
 

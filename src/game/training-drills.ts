@@ -208,6 +208,10 @@ function applyDetailedTrainingGain(
   return changed;
 }
 
+/** O desgaste de um exercício na intensidade escolhida. */
+export const drillFatigue = (drill: Pick<Drill, "fatigue">, intensity: 0 | 1 | 2 = 1) =>
+  drill.fatigue * (intensity === 0 ? 0.6 : intensity === 2 ? 1.4 : 1);
+
 /** Aplica um exercício ao elenco: desgaste, moral e evolução de atributo. */
 export function runDrill(state: CareerState, drillId: string): CareerState {
   const drill = getDrill(drillId);
@@ -219,7 +223,7 @@ export function runDrill(state: CareerState, drillId: string): CareerState {
   state = withDevelopmentSeasonStart(state);
 
   const intensity = state.trainingIntensity ?? 1;
-  const fatigue = drill.fatigue * (intensity === 0 ? 0.6 : intensity === 2 ? 1.4 : 1);
+  const fatigue = drillFatigue(drill, intensity);
   const growthChance = 0.1 + intensity * 0.05;
 
   const players: Record<string, Player> = {};

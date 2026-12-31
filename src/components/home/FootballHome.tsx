@@ -13,6 +13,7 @@ import { expectPart } from "@/i18n/opening-page";
 import { homeMessages, type HomeWords } from "@/i18n/pages/home";
 import { usePageMessages } from "@/i18n/page-messages";
 import { richText } from "@/i18n/rich-text";
+import { hasStoredCareer, storedOwner } from "./stored-owner";
 import brandLogoSources from "@/assets/brand/jogomanager-logo-header.webp?format=webp&w=224;320;420&quality=82&as=srcset";
 
 // Defer lengthy editorial sections without creating an extra chunk for the tiny league pulse.
@@ -71,8 +72,9 @@ function DeferredTacticalPreview({ words }: { words: HomeWords["board"] }) {
 }
 
 /** Keep mobile navigation state out of the heavy, SSR-rendered Home body. */
-function HomeNav({ hasCareer }: { hasCareer: boolean }) {
+function HomeNav({ hasCareer, signedIn }: { hasCareer: boolean; signedIn: boolean }) {
   const words = usePageMessages(homeMessages);
+  const goesOn = hasCareer || signedIn;
   const [menu, setMenu] = useState(false);
   const menuButton = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -105,10 +107,10 @@ function HomeNav({ hasCareer }: { hasCareer: boolean }) {
         <Link to="/carreiras">{words.careers}</Link>
         <Link to="/guias">{words.guides}</Link>
         <DiscordLink>{words.community}</DiscordLink>
-        <Link to="/auth">{words.signIn}</Link>
+        {signedIn ? null : <Link to="/auth">{words.signIn}</Link>}
       </nav>
-      <Link to={hasCareer ? "/dashboard" : "/new"} className="home-button home-nav-cta">
-        {hasCareer ? words.navResume : words.navStart}
+      <Link to={goesOn ? "/dashboard" : "/new"} className="home-button home-nav-cta">
+        {goesOn ? words.navResume : words.navStart}
         <ArrowRight size={16} />
       </Link>
       <button
@@ -141,9 +143,11 @@ function HomeNav({ hasCareer }: { hasCareer: boolean }) {
             {words.coachGuides}
           </Link>
           <DiscordLink>{words.community}</DiscordLink>
-          <Link to="/auth" onClick={() => setMenu(false)}>
-            {words.signInAccount}
-          </Link>
+          {signedIn ? null : (
+            <Link to="/auth" onClick={() => setMenu(false)}>
+              {words.signInAccount}
+            </Link>
+          )}
         </nav>
       ) : null}
     </header>
@@ -198,25 +202,27 @@ export function FootballHome() {
     /** Next league opponent, when the saved calendar still has a match this round. */
     next: { opponent: string; home: boolean } | null;
   } | null>(null);
+  const [signedIn, setSignedIn] = useState(false);
+  // An account whose career is not on this device yet finds it, or starts one, inside.
+  const goesOn = Boolean(resume) || signedIn;
   useEffect(() => {
     let active = true;
+    let owner: string | null = null;
     // First-time visitors do not have a guest career. Avoid importing the
     // 30 KB+ offline persistence module and idb helpers during home hydration
     // when readLocalCareer() could only return null. The blocked-storage case
     // still falls back to the original validated reader.
     try {
-      if (
-        window.localStorage.getItem("manager3d.career.v2.guest") === null &&
-        window.localStorage.getItem("manager3d.career.v1") === null
-      )
-        return;
+      owner = storedOwner(window.localStorage);
+      if (owner) setSignedIn(true);
+      if (!hasStoredCareer(window.localStorage, owner)) return;
     } catch {
       // Storage may be blocked or unavailable in private browsing.
     }
     // Returning players alone need the catalogue to resolve their club name.
     void import("@/lib/careerStorage")
       .then(async ({ readLocalCareer }) => {
-        const save = readLocalCareer();
+        const save = readLocalCareer(owner);
         if (!save || !active) return;
         const [{ CLUBS }, { readMyClub }, { readCustom }] = await Promise.all([
           import("@/game/data/leagues"),
@@ -257,7 +263,7 @@ export function FootballHome() {
   }, []);
   return (
     <div className="football-home">
-      <HomeNav hasCareer={Boolean(resume)} />
+      <HomeNav hasCareer={Boolean(resume)} signedIn={signedIn} />
       <main>
         <section id="home-content" className="home-hero" aria-labelledby="home-title" tabIndex={-1}>
           <picture>
@@ -290,8 +296,8 @@ export function FootballHome() {
             </h1>
             <p className="home-hero-copy">{words.heroText}</p>
             <div className="home-hero-actions">
-              <Link to={resume ? "/dashboard" : "/new"} className="home-button">
-                {resume ? words.heroResume : words.heroStart}
+              <Link to={goesOn ? "/dashboard" : "/new"} className="home-button">
+                {goesOn ? words.heroResume : words.heroStart}
                 <ArrowRight size={19} />
               </Link>
               <Link to="/partida-rapida" className="home-button home-button-secondary">
@@ -412,11 +418,13 @@ export function FootballHome() {
               <h2>{richText(words.finalTitle)}</h2>
             </div>
             <div>
-              <Link to={resume ? "/dashboard" : "/new"} className="home-button">
-                {resume ? words.finalResume : words.finalStart}
+              <Link to={goesOn ? "/dashboard" : "/new"} className="home-button">
+                {goesOn ? words.finalResume : words.finalStart}
                 <ArrowRight size={19} />
               </Link>
-              <p>{richText(words.finalNote, { a: (text) => <Link to="/auth">{text}</Link> })}</p>
+              {signedIn ? null : (
+                <p>{richText(words.finalNote, { a: (text) => <Link to="/auth">{text}</Link> })}</p>
+              )}
             </div>
           </section>
         </div>

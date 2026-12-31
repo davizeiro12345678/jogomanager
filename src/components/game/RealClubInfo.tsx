@@ -13,7 +13,9 @@ export function RealClubInfo({ name }: { name: string }) {
   if (!q.data && (q.isLoading || failed))
     return (
       <p role="status" className="file-note">
-        {failed ? words.realError : `${fillMessage(words.realWait, { name })}…`}
+        {failed
+          ? fillMessage(words.realError, { name })
+          : `${fillMessage(words.realWait, { name })}…`}
       </p>
     );
   const d = q.data;

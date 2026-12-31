@@ -1,10 +1,18 @@
 /** Firebase app is opt-in. Analytics is initialized only after analytics consent. */
+import type { Analytics } from "firebase/analytics";
 import type { FirebaseApp } from "firebase/app";
 import type { getFirebaseWebConfig } from "./firebase-config.functions";
 import { sameFirebaseProjectIdentity } from "./firebase-web-config";
 
 let app: FirebaseApp | null = null;
-let analyticsStarted = false;
+let analytics: Analytics | null = null;
+
+/** Without this the service that already started goes on measuring until the page is reloaded. */
+export async function stopFirebaseAnalytics() {
+  if (!analytics) return;
+  const { setAnalyticsCollectionEnabled } = await import("firebase/analytics");
+  setAnalyticsCollectionEnabled(analytics, false);
+}
 
 export async function initFirebase(
   opts: { analytics?: boolean; config?: Awaited<ReturnType<typeof getFirebaseWebConfig>> } = {},
@@ -43,13 +51,12 @@ export async function initFirebase(
         );
       }
     }
-    if (opts.analytics && !analyticsStarted && config.measurementId) {
+    if (opts.analytics && config.measurementId) {
       try {
-        const { getAnalytics, isSupported } = await import("firebase/analytics");
-        if (await isSupported()) {
-          getAnalytics(app);
-          analyticsStarted = true;
-        }
+        const { getAnalytics, isSupported, setAnalyticsCollectionEnabled } =
+          await import("firebase/analytics");
+        if (analytics) setAnalyticsCollectionEnabled(analytics, true);
+        else if (await isSupported()) analytics = getAnalytics(app);
       } catch {
         // Unsupported analytics must not prevent the app or push permissions.
       }

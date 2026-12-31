@@ -31,7 +31,7 @@ const SOURCES = [
 ];
 
 const linkClass =
-  "inline-flex min-h-11 min-w-6 items-center underline-offset-4 hover:text-foreground hover:underline";
+  "inline-flex min-h-11 min-w-11 items-center underline-offset-4 hover:text-foreground hover:underline";
 const headingClass = "font-sans text-sm font-semibold text-foreground";
 const external = { target: "_blank", rel: "noopener noreferrer" } as const;
 

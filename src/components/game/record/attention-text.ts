@@ -1,3 +1,4 @@
+import { shortMoney } from "@/components/game/market/money-week";
 import { CLUBS } from "@/game/data/leagues";
 import { formatMoney } from "@/game/economy";
 import type { CareerState, Player } from "@/game/types";
@@ -29,15 +30,17 @@ export function attentionText(item: Attention, career: CareerState, lang: Lang):
 
   switch (item.kind) {
     case "money": {
-      const { net, wageRatio, runwayWeeks } = item.week;
-      const figures = { net: money(net), p: Math.round(wageRatio * 100) };
+      const { net, wageRatio } = item.week;
+      const figures = { net: shortMoney(net, locale), p: Math.round(wageRatio * 100) };
+      const short = net < 0 || item.endsIn !== null;
       return {
-        ...(runwayWeeks === null
-          ? { title: words.moneyHeavy, body: fillMessage(words.moneyLeft, figures) }
-          : {
-              title: words.moneyShort,
-              body: fillMessage(words.moneyLoss, { ...figures, n: Math.floor(runwayWeeks) }),
-            }),
+        title: short ? words.moneyShort : words.moneyHeavy,
+        body: [
+          fillMessage(net < 0 ? words.moneyLoss : words.moneyLeft, figures),
+          item.endsIn === null ? "" : fillMessage(words.moneyEnds, { n: item.endsIn }),
+        ]
+          .filter(Boolean)
+          .join(" "),
         to: "/finances",
         does: words.moneyDo,
       };

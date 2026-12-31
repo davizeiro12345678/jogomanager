@@ -87,7 +87,8 @@ const words: Words = {
   "terms.34.name": "Home advantage",
   "terms.34.means": "The edge of playing at home: the fans, a familiar pitch and less travelling.",
   "terms.35.name": "Goal difference",
-  "terms.35.means": "Goals scored minus goals conceded; the first tie-breaker in the table.",
+  "terms.35.means":
+    "Goals scored minus goals conceded; one of the tie-breakers. In Brazil, the number of wins comes first.",
   "terms.36.name": "Relegation",
   "terms.36.means": "Dropping to the division below after finishing in the bottom places.",
   "terms.37.name": "Play-off",
@@ -110,7 +111,7 @@ const words: Words = {
     "**How much to risk** — mentality, tempo and fitness. A high tempo for the whole match takes its toll after 70 minutes; save energy when you are winning.",
   "gestao.title": "The management terms that weigh most on your career",
   "gestao.list.1":
-    "**Wage bill**: what the squad costs per month. Above two thirds of your income, going out of any cup turns into a loss.",
+    "**Wage bill**: what the squad costs per week. Above two thirds of your income, going out of any cup turns into a loss.",
   "gestao.list.2":
     "**Market value**: what the club would ask for a player today. It goes up with youth, good ratings and minutes played.",
   "gestao.list.3":

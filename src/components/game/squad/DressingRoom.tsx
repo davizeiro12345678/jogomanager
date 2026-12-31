@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { worldFor } from "@/game/career-world";
 import type { CareerState } from "@/game/types";
 import { applyTalk, detectUnhappy, talkTo, type TalkAction } from "@/game/unhappy";
+import { usePositionCodes } from "@/hooks/usePositionCodes";
 import { fillMessage } from "@/i18n/feature-messages";
 import { useT } from "@/i18n/provider";
 import { squadFirstMessages } from "@/i18n/squad-first-messages";
@@ -39,6 +40,7 @@ export function DressingRoom({
   words: SquadMessages;
 }) {
   const { lang } = useT();
+  const codes = usePositionCodes();
   const talks = talkMessages(lang);
   const [result, setResult] = useState<{ pid: string; message: string; ok: boolean } | null>(null);
   const [expanded, setExpanded] = useState(false);
@@ -111,7 +113,7 @@ export function DressingRoom({
                     <span className="min-w-0 flex-1">
                       <strong>{p.name}</strong>
                       <small>
-                        {p.pos} · {Math.round(p.ovr)}
+                        {codes[p.pos]} · {Math.round(p.ovr)}
                         {g.level === 3 ? ` · ${urgent}` : ""}
                       </small>
                     </span>

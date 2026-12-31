@@ -39,6 +39,8 @@ export function LeaguePage() {
     career.pyramidSlots,
     career.calendarYear ?? career.season,
   )[position - 1];
+  /** Before the first match the table is only the alphabet. */
+  const started = table.some((r) => r.p > 0);
   const falling = zone === "rebaixamento";
   const rate = row?.p ? (row.pts / (row.p * 3)) * 100 : 0;
   const diff = row ? row.gf - row.ga : 0;
@@ -66,9 +68,25 @@ export function LeaguePage() {
           <div className="file-ledger">
             <LedgerEntry
               label={words.position}
-              value={fillMessage(words.place, { n: position })}
-              tone={falling ? "bad" : position <= career.objective ? "good" : "warn"}
-              note={falling ? words.zoneDown : zone === "acesso" ? words.zoneUp : undefined}
+              value={started ? fillMessage(words.place, { n: position }) : "—"}
+              tone={
+                !started
+                  ? undefined
+                  : falling
+                    ? "bad"
+                    : position <= career.objective
+                      ? "good"
+                      : "warn"
+              }
+              note={
+                !started
+                  ? undefined
+                  : falling
+                    ? words.zoneDown
+                    : zone === "acesso"
+                      ? words.zoneUp
+                      : undefined
+              }
               hint={fillMessage(words.goal, { n: career.objective })}
             />
             <LedgerEntry

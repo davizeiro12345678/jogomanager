@@ -43,22 +43,21 @@ const en: LeagueWords = {
 
   analysisTitle: "Season analysis",
   leadLevel:
-    "<b>{team}</b> lead with {points} points from {played} matches, level on points with {second}.",
-  leadOne:
-    "<b>{team}</b> lead with {points} points from {played} matches, 1 point ahead of {second}.",
+    "<b>{team}</b> lead, level on points with {second}. Points: {points}. Matches: {played}.",
+  leadOne: "<b>{team}</b> lead, 1 point ahead of {second}. Points: {points}. Matches: {played}.",
   leadMany:
-    "<b>{team}</b> lead with {points} points from {played} matches, {gap} points ahead of {second}.",
+    "<b>{team}</b> lead, {gap} points ahead of {second}. Points: {points}. Matches: {played}.",
   groupLevel:
-    "<b>{team}</b> lead group 1 with {points} points from {played} matches, level on points with {second}.",
+    "<b>{team}</b> lead group 1, level on points with {second}. Points: {points}. Matches: {played}.",
   groupOne:
-    "<b>{team}</b> lead group 1 with {points} points from {played} matches, 1 point ahead of {second}.",
+    "<b>{team}</b> lead group 1, 1 point ahead of {second}. Points: {points}. Matches: {played}.",
   groupMany:
-    "<b>{team}</b> lead group 1 with {points} points from {played} matches, {gap} points ahead of {second}.",
+    "<b>{team}</b> lead group 1, {gap} points ahead of {second}. Points: {points}. Matches: {played}.",
   average: "The average is {n} goals per match.",
   bestAttack: "Best attack",
-  scored: "{n} goals scored",
+  scored: "Goals scored: {n}",
   bestDefence: "Best defence",
-  conceded: "{n} goals conceded",
+  conceded: "Goals conceded: {n}",
   bestHome: "Strongest at home",
   bestAway: "Best on the road",
   record: "{win} W, {draw} D, {lose} L",
@@ -68,18 +67,18 @@ const en: LeagueWords = {
   choose:
     "Want pressure to win the title from the first round? Take over {leader}. Prefer a rebuilding job? Clubs in the bottom half of the table, such as {low}, need good signings and a patient board.",
 
-  scorer: "The top scorer is <b>{name}</b> ({team}), with {goals} goals in {apps} matches.",
+  scorer: "The top scorer is <b>{name}</b> ({team}). Goals: {goals}. Matches: {apps}.",
   scorerAverage:
-    "The top scorer is <b>{name}</b> ({team}), with {goals} goals in {apps} matches, an average of {average} per match.",
+    "The top scorer is <b>{name}</b> ({team}). Goals: {goals}. Matches: {apps}. Average per match: {average}.",
   scorerMinutes:
-    "The top scorer is <b>{name}</b> ({team}), with {goals} goals in {apps} matches, an average of {average} per match and a goal every {minutes} minutes.",
+    "The top scorer is <b>{name}</b> ({team}). Goals: {goals}. Matches: {apps}. Average per match: {average}, a goal every {minutes} minutes.",
   assister: "The player with the most assists is {name} ({team}), with {n}.",
   scorersTitle: "Top scorers",
   assistersTitle: "Most assists",
   age: "{n} years old",
-  goals: "{n} goals",
-  assists: "{n} assists",
-  matches: "{n} matches",
+  goals: "Goals: {n}",
+  assists: "Assists: {n}",
+  matches: "Matches: {n}",
 
   prospectsTitle: "Young talents to sign in career mode",
   prospects:
@@ -139,19 +138,19 @@ const en: LeagueWords = {
   faqTitle: "Frequently asked questions",
   faq: {
     leader: {
-      q: "Who is top of the {league} in {season}?",
-      a: "{team}, with {points} points from {played} matches.",
+      q: "{league} {season}: who is top?",
+      a: "{team}. Points: {points}. Matches: {played}.",
     },
     scorer: {
-      q: "Who is the top scorer in the {league}?",
-      a: "{name} ({team}), with {goals} goals.",
+      q: "{league}: who is the top scorer?",
+      a: "{name} ({team}). Goals: {goals}.",
     },
     assists: {
-      q: "Who has the most assists in the {league}?",
-      a: "{name} ({team}), with {assists} assists.",
+      q: "{league}: who has the most assists?",
+      a: "{name} ({team}). Assists: {assists}.",
     },
     play: {
-      q: "Can I manage a {league} club in the game?",
+      q: "{league}: can I manage a club from this league in the game?",
       a: "Yes. Every {league} club is in Pro Football Manager 3D, free in the browser, with real squads.",
     },
   },

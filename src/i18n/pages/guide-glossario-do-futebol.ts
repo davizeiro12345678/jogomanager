@@ -79,7 +79,8 @@ const words = {
   "terms.34.name": "Mando de campo",
   "terms.34.means": "Vantagem de jogar em casa: torcida, gramado conhecido e menos viagem.",
   "terms.35.name": "Saldo de gols",
-  "terms.35.means": "Gols marcados menos sofridos; primeiro critério de desempate na tabela.",
+  "terms.35.means":
+    "Gols marcados menos sofridos; um dos critérios de desempate. No Brasil, o número de vitórias vem antes.",
   "terms.36.name": "Rebaixamento",
   "terms.36.means": "Queda para a divisão inferior ao terminar nas últimas posições.",
   "terms.37.name": "Playoff",
@@ -102,7 +103,7 @@ const words = {
     "**Quanto arriscar** — mentalidade, ritmo e condição física. Ritmo alto o jogo inteiro cobra o preço depois dos 70 minutos; guarde energia quando estiver ganhando.",
   "gestao.title": "Termos de gestão que mais pesam na carreira",
   "gestao.list.1":
-    "**Folha salarial**: o custo mensal do elenco. Acima de dois terços da receita, qualquer queda em copa vira prejuízo.",
+    "**Folha salarial**: o custo semanal do elenco. Acima de dois terços da receita, qualquer queda em copa vira prejuízo.",
   "gestao.list.2":
     "**Valor de mercado**: quanto o clube pediria hoje por um jogador. Sobe com idade jovem, boas notas e minutos jogados.",
   "gestao.list.3":

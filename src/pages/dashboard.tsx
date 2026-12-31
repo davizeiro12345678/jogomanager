@@ -9,6 +9,7 @@ import { CareerCover } from "@/components/game/CareerCover";
 import { dashboardMessages } from "@/i18n/dashboard-messages";
 import { featureMessageLanguage, fillMessage } from "@/i18n/feature-messages";
 import { useT } from "@/i18n/provider";
+import { restWeekMessages } from "@/i18n/rest-week-messages";
 import { Crest } from "@/components/game/Crest";
 
 import { GameShell } from "@/components/game/GameShell";
@@ -20,7 +21,7 @@ import { buttonVariants } from "@/components/ui/button-variants";
 import { CLUBS, getLeague } from "@/game/data/leagues";
 import { matchReadiness, seasonStanding, squadAvailability } from "@/game/career-desk";
 import { drillDoneThisRound } from "@/game/training-drills";
-import { nextFixture } from "@/game/season";
+import { nextFixture, restsThisRound } from "@/game/season";
 import { detectUnhappy } from "@/game/unhappy";
 import { recentCareerTitle, selectCareerCoverContext } from "@/game/cinematic-cover";
 
@@ -59,6 +60,7 @@ function TrainerDashboard({ career }: { career: CareerState }) {
   const words = dashboardMessages(lang);
   const club = CLUBS[career.clubId]!;
   const fixture = nextFixture(career);
+  const rest = restsThisRound(career) ? restWeekMessages(lang) : null;
   const homeClub = fixture ? CLUBS[fixture.home] : undefined;
   const awayClub = fixture ? CLUBS[fixture.away] : undefined;
 
@@ -129,7 +131,7 @@ function TrainerDashboard({ career }: { career: CareerState }) {
               <p className="file-cover-date">
                 {fixture ? `${words.nextMatch} · ` : ""}
                 {t("shell.season")} {career.season}
-                {fixture ? ` · ${t("shell.round")} ${fixture.round}` : ""}
+                {fixture || rest ? ` · ${t("shell.round")} ${career.round}` : ""}
               </p>
               <h1>
                 {homeClub && awayClub ? (
@@ -148,7 +150,9 @@ function TrainerDashboard({ career }: { career: CareerState }) {
               <p>
                 {homeClub && awayClub
                   ? `${homeClub.name} × ${awayClub.name} · ${fixture?.home === career.clubId ? words.home : words.away} · ${getLeague(career.leagueId).name}`
-                  : `${words.seasonOver}. ${words.seasonOverHint}`}
+                  : rest
+                    ? `${fillMessage(rest.title, { n: career.round })}. ${rest.hint}`
+                    : `${words.seasonOver}. ${words.seasonOverHint}`}
               </p>
               {trophy ? (
                 <p className="file-cover-story">
@@ -164,6 +168,11 @@ function TrainerDashboard({ career }: { career: CareerState }) {
                   <Link to="/pre-jogo" className={buttonVariants({ size: "lg" })}>
                     <Play aria-hidden="true" />
                     {words.play}
+                  </Link>
+                ) : rest ? (
+                  <Link to="/temporada-automatica" className={buttonVariants({ size: "lg" })}>
+                    {rest.go}
+                    <ArrowRight aria-hidden="true" />
                   </Link>
                 ) : (
                   <Link to="/league" className={buttonVariants({ size: "lg" })}>

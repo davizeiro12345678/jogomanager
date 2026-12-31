@@ -33,9 +33,18 @@ const countOne = (sentence: string) =>
  * "nota 7,3", like every other screen.
  */
 export const commaMoney = (sentence: string) =>
-  countOne(sentence)
+  agree(countOne(sentence))
     .replace(/(€\d+)\.(\d+M)/g, "$1,$2")
     .replace(/(nota (?:m[ée]dia )?\d+)\.(\d+)/g, "$1,$2");
+
+/** The game writes "da {name}" for every competition; some names are masculine or plural. */
+const agree = (sentence: string) =>
+  sentence
+    .replace(/ na (Oitavas|Quartas) /g, " nas $1 ")
+    .replace(
+      /( d| conquistou | para )a (Brasileirão|Campeonato|Mundial)(?!\p{L})/gu,
+      (_, before: string, name: string) => `${before}o ${name}`,
+    );
 
 /** Null when the sentence is not one the game writes. */
 type Say = (text: string) => string | null;

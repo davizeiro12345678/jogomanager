@@ -10,6 +10,7 @@ import { achievementById } from "@/game/achievements";
 import type { AutoWeek } from "@/game/autoplay";
 import { autoSeasonAsync } from "@/game/simWorkerClient";
 import { useCareer } from "@/hooks/useCareer";
+import { achievementsMessages } from "@/i18n/achievements-messages";
 import { careerScreenMessages } from "@/i18n/career-screen-messages";
 import { featureMessageLanguage, fillMessage } from "@/i18n/feature-messages";
 import { useT } from "@/i18n/provider";
@@ -41,9 +42,12 @@ export function AutoSeasonPage() {
       if (!update(next)) toast.error(shared.stillSaving);
       else {
         setWeeks((shown) => [...[...played].reverse(), ...shown].slice(0, 60));
+        const names = achievementsMessages(lang);
         const before = new Set(ready.achievements);
         for (const id of next.achievements ?? []) {
-          const title = before.has(id) ? undefined : achievementById(id)?.title;
+          const title = before.has(id)
+            ? undefined
+            : (names[`a_${id}` as keyof typeof names] ?? achievementById(id)?.title);
           if (title) toast.success(fillMessage(words.unlocked, { title }));
         }
       }

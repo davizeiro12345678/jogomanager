@@ -313,6 +313,8 @@ html[data-contrast="high"] {
       color-mix(in oklab, var(--color-primary) 3%, transparent),
       transparent 28rem
     );
+    /* A short page, or one still loading, showed the glow again as a band. */
+    background-repeat: no-repeat;
   }
 
   /* foco visível e consistente para teclado */

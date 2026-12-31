@@ -34,6 +34,9 @@ const pt = {
   reportFailed: "Não foi possível enviar a denúncia. A mensagem foi preservada; tente novamente.",
   block: "Bloquear usuário",
   blockedUser: "Usuário bloqueado. Você não verá mais mensagens dele.",
+  undo: "Desfazer",
+  blockedCount: "Usuários bloqueados: {n}",
+  unblockAll: "Desbloquear todos",
   toLatest: "Ver mensagens novas",
 };
 
@@ -72,6 +75,9 @@ const messages: FeatureMessages<keyof typeof pt> = {
     reportFailed: "The report could not be sent. The message was kept; try again.",
     block: "Block user",
     blockedUser: "User blocked. You will not see their messages any more.",
+    undo: "Undo",
+    blockedCount: "Blocked users: {n}",
+    unblockAll: "Unblock all",
     toLatest: "See new messages",
   },
   es: {
@@ -107,6 +113,9 @@ const messages: FeatureMessages<keyof typeof pt> = {
     reportFailed: "No se pudo enviar la denuncia. El mensaje se conservó; inténtalo de nuevo.",
     block: "Bloquear usuario",
     blockedUser: "Usuario bloqueado. Ya no verás sus mensajes.",
+    undo: "Deshacer",
+    blockedCount: "Usuarios bloqueados: {n}",
+    unblockAll: "Desbloquear a todos",
     toLatest: "Ver mensajes nuevos",
   },
 };

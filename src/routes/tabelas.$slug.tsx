@@ -34,7 +34,7 @@ export const Route = createFileRoute("/tabelas/$slug")({
     const scorer = table?.scorers[0];
     const path = `/tabelas/${params.slug}`;
     const title = `Tabela ${label.name}${season ? ` ${season}` : ""}: classificação, artilharia e análise`;
-    const description = `Classificação da ${label.name} (${label.country})${leader ? ` com ${leader} na liderança` : ""}${scorer ? `, artilharia (${scorer.name}, ${scorer.goals} gols)` : ""}, promessas, casa x fora e desfalques.`;
+    const description = `Classificação: ${label.name} (${label.country})${leader ? ` com ${leader} na liderança` : ""}${scorer ? `, artilharia (${scorer.name}, gols: ${scorer.goals})` : ""}, promessas, casa x fora e desfalques.`;
     const faq = table ? leagueFaq(table, label.name) : [];
     return {
       meta: seoMeta({ title, description, path, type: "article" }),

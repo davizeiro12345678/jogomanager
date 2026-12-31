@@ -5,7 +5,7 @@ import { PRIVACIDADE_PATH as PATH } from "@/lib/public-route-paths";
 
 export function PrivacidadePage() {
   return (
-    <LegalArticle messages={privacyMessages} updated="2026-11-08" path={PATH}>
+    <LegalArticle messages={privacyMessages} updated="2026-12-30" path={PATH}>
       <TrustBadges />
       <ConsentCenter />
     </LegalArticle>

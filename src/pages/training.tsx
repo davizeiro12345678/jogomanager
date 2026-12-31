@@ -17,6 +17,7 @@ import { CLUBS, getLeague, LEAGUES } from "@/game/data/leagues";
 import { growthCeiling, playerForDisplay } from "@/game/player-development";
 import {
   DRILLS,
+  drillFatigue,
   drillDoneThisRound,
   getDrill,
   playFriendly,
@@ -25,6 +26,7 @@ import {
 import type { CareerState, Player, TrainingFocus } from "@/game/types";
 import { useCareer } from "@/hooks/useCareer";
 import { usePaidCareerChanges } from "@/hooks/usePaidCareerChanges";
+import { usePositionCodes } from "@/hooks/usePositionCodes";
 import { attributeName } from "@/i18n/attribute-messages";
 import { featureMessageLanguage, fillMessage } from "@/i18n/feature-messages";
 import { useT } from "@/i18n/provider";
@@ -51,6 +53,7 @@ export function TrainingPage() {
   const career = ready ?? settling;
   const { lang } = useT();
   const words = trainingMessages(lang);
+  const codes = usePositionCodes();
   const locale = featureMessageLanguage(lang);
   if (!career) return <NoCareer loading={isLoading} />;
   // Everything here trains, plays or pays for a team this coach no longer has.
@@ -128,7 +131,9 @@ export function TrainingPage() {
                     <li key={p.id}>
                       <span className="min-w-0 flex-1">
                         <strong>{p.name}</strong>
-                        <small>{fillMessage(words.person, { pos: p.pos, age: p.age })}</small>
+                        <small>
+                          {fillMessage(words.person, { pos: codes[p.pos], age: p.age })}
+                        </small>
                       </span>
                       <span className="file-note">
                         {fillMessage(words.ceiling, {
@@ -190,7 +195,7 @@ function DrillOfTheRound({ career, update, locked }: PartProps) {
                       <strong>{name}</strong>
                       <small>
                         {fillMessage(words.wear, {
-                          n: drill.fatigue,
+                          n: Math.round(drillFatigue(drill, career.trainingIntensity)),
                           who: drill.targets
                             .map((pos) => sectors[pos.toLowerCase() as Lowercase<typeof pos>])
                             .join(", "),

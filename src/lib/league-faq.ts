@@ -4,23 +4,24 @@ import type { LeagueTable } from "@/lib/real-football.functions";
 /**
  * Portuguese lives here, apart from the page's catalogue: the route's head uses
  * it for the data search engines read, and it must not bring the page along.
+ * The league comes first, without an article: some are "o", others "a".
  */
 export const LEAGUE_FAQ = {
   leader: {
-    q: "Quem lidera a {league} {season}?",
-    a: "{team}, com {points} pontos em {played} jogos.",
+    q: "{league} {season}: quem é o líder?",
+    a: "{team}. Pontos: {points}. Jogos: {played}.",
   },
   scorer: {
-    q: "Quem é o artilheiro da {league}?",
-    a: "{name} ({team}), com {goals} gols.",
+    q: "{league}: quem é o artilheiro?",
+    a: "{name} ({team}). Gols: {goals}.",
   },
   assists: {
-    q: "Quem tem mais assistências na {league}?",
-    a: "{name} ({team}), com {assists} assistências.",
+    q: "{league}: quem tem mais assistências?",
+    a: "{name} ({team}). Assistências: {assists}.",
   },
   play: {
-    q: "Dá para treinar um clube da {league} no jogo?",
-    a: "Sim. Todos os clubes da {league} estão no Pro Football Manager 3D, grátis no navegador, com elencos reais.",
+    q: "{league}: dá para treinar um clube desta liga no jogo?",
+    a: "Sim. Todos os clubes desta liga ({league}) estão no Pro Football Manager 3D, grátis no navegador, com elencos reais.",
   },
 };
 

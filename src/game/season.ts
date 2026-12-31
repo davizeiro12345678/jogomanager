@@ -28,7 +28,9 @@ export function generateFixtures(leagueId: string, seed: string, clubIds?: strin
       const a = rotation[i]!;
       const b = rotation[n - 1 - i]!;
       if (a === BYE || b === BYE) continue;
-      const homeFirst = (r + i) % 2 === 0;
+      // Clubs move one place per round, so the side follows the place. Counting the
+      // round in as well kept a club on one side for the whole first half.
+      const homeFirst = (i === 0 ? r : i) % 2 === 0;
       rounds.push({
         round: r + 1,
         home: homeFirst ? a : b,
@@ -68,6 +70,11 @@ export function nextFixture(state: CareerState): Fixture | undefined {
   return state.fixtures.find(
     (f) => f.round === state.round && (f.home === state.clubId || f.away === state.clubId),
   );
+}
+
+/** The club has no match this round, but its season goes on. */
+export function restsThisRound(state: CareerState): boolean {
+  return !nextFixture(state) && state.fixtures.some((f) => f.round >= state.round);
 }
 
 export function roundFixtures(state: CareerState, round: number): Fixture[] {

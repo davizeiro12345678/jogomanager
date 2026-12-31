@@ -64,6 +64,12 @@
   .article a:is(:not([class]), .active):hover {
     color: var(--foreground);
   }
+  /* A link alone on its line is a button to a finger. */
+  .article-tap {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
   .article ul {
     padding-inline-start: var(--space-6);
     list-style: disc;

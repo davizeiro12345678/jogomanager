@@ -101,6 +101,7 @@ import { useCareer } from "@/hooks/useCareer";
 
 import { fillMessage } from "@/i18n/feature-messages";
 import { matchScreenMessages } from "@/i18n/match-screen-messages";
+import { matchTroubleMessages } from "@/i18n/match-trouble-messages";
 import { useT } from "@/i18n/provider";
 
 import type { CareerState, ManagerLook, Player } from "@/game/types";
@@ -204,7 +205,7 @@ export function MatchPage() {
   if (!career) {
     const waiting = (
       <main>
-        <MatchLoading />
+        <MatchLoading career />
       </main>
     );
     // The empty state has its own download. Ask for it only once it is known
@@ -222,7 +223,7 @@ export function MatchPage() {
   if (career.sacked) {
     return (
       <main className="flex min-h-dvh flex-col justify-center px-6">
-        <Suspense fallback={<MatchLoading />}>
+        <Suspense fallback={<MatchLoading career />}>
           <NoClub />
         </Suspense>
       </main>
@@ -254,6 +255,8 @@ export function MatchPage() {
 
 const QUALITY_STEPS: readonly Quality[] = ["baixa", "media", "alta"];
 const MATCH_SPEEDS = [1, 2, 4, 8] as const;
+/** One notice, however many times a stopped match is asked to skip. */
+const STOPPED_NOTICE = "match-stopped";
 
 function nextMatchSpeed(current: number) {
   const index = MATCH_SPEEDS.indexOf(current as (typeof MATCH_SPEEDS)[number]);
@@ -316,6 +319,8 @@ function LiveMatch({
   const mySide = isHome ? "home" : "away";
   const { t, lang } = useT();
   const words = matchScreenMessages(lang);
+  const langRef = useRef(lang);
+  langRef.current = lang;
   const [speed, setSpeed] = useState(1);
   const [pausedManually, setPaused] = useState(false);
   const [camera, setCamera] = useState<CameraMode>(() => getBroadcastPreferences().camera);
@@ -579,10 +584,21 @@ function LiveMatch({
         setSkipping(false);
         setPostMatchStep(0);
       },
-      onError: (message) => {
-        // The match goes on from its last moment, and a skip does not survive that.
-        setSkipping(false);
-        toast.warning(message);
+      onError: (kind) => {
+        // A match that goes on also goes on with its skip.
+        if (kind !== "continued") setSkipping(false);
+        const text = matchTroubleMessages(langRef.current)[kind];
+        if (kind !== "stopped") return void toast.warning(text);
+        // Nothing else on this screen leads out of a match without a report.
+        toast.warning(text, {
+          id: STOPPED_NOTICE,
+          duration: Infinity,
+          dismissible: false,
+          action: {
+            label: matchScreenMessages(langRef.current).toClub,
+            onClick: () => void navigate({ to: "/club" }),
+          },
+        });
       },
     });
     controllerRef.current = controller;
@@ -596,8 +612,9 @@ function LiveMatch({
       document.removeEventListener("visibilitychange", onVisibility);
       controller.dispose();
       controllerRef.current = null;
+      toast.dismiss(STOPPED_NOTICE);
     };
-  }, [lineupError, setups, sim]);
+  }, [lineupError, navigate, setups, sim]);
 
   useEffect(
     () =>
@@ -769,7 +786,7 @@ function LiveMatch({
 
   if (lineupError)
     return (
-      <Suspense fallback={<MatchLoading />}>
+      <Suspense fallback={<MatchLoading career />}>
         <LineupBlocked
           code={lineupError}
           starters={(mySide === "home" ? setups.home : setups.away).players}
@@ -868,7 +885,7 @@ function LiveMatch({
 
       {/* cerimônia 3D: o jogo só rola depois dela (ou do pulo) */}
       {ceremonyActive ? (
-        <Suspense fallback={<MatchLoading />}>
+        <Suspense fallback={<MatchLoading career />}>
           <PrematchCeremony
             short={opening === "short"}
             home={setups.home}
@@ -1158,7 +1175,7 @@ function LiveMatch({
       ) : null}
 
       {done ? (
-        <Suspense fallback={<MatchLoading />}>
+        <Suspense fallback={<MatchLoading career />}>
           <MatchReport
             sim={sim}
             homeId={fixture.home}

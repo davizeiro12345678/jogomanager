@@ -41,7 +41,7 @@ const words = {
     "Comece por uma partida rápida para conhecer a visualização 3D em poucos minutos. Depois, abra uma carreira de treinador para administrar elenco, táticas, mercado e temporadas inteiras.",
   "comecar.6.q": "Em quais idiomas o jogo está disponível?",
   "comecar.6.a":
-    "A interface tem 39 idiomas e detecta automaticamente o idioma do navegador. A narração ao vivo das partidas está disponível em português, inglês e espanhol.",
+    "A interface tem mais de 20 idiomas e detecta automaticamente o idioma do navegador. A narração ao vivo das partidas está disponível em português, inglês e espanhol.",
   "comecar.7.q": "Quanto tempo dura uma temporada?",
   "comecar.7.a":
     "Depende do seu ritmo. Você pode assistir a cada jogo, simular apenas o resultado ou usar o modo automático, que joga semana a semana ou até o fim da temporada por você.",
@@ -167,7 +167,7 @@ const words = {
     "Depois do primeiro carregamento, a carreira e as partidas funcionam sem internet. Login, nuvem, multiplayer, compras e atualizações precisam de conexão.",
   "salvamento.5.q": "Posso apagar os dados do navegador sem perder minha carreira?",
   "salvamento.5.a":
-    "Só se a carreira estiver salva na nuvem. Uma carreira de convidado fica no navegador e é perdida ao limpar os dados. Entre numa conta antes de limpar.",
+    "Só se a carreira estiver na sua conta. A carreira de convidado fica no navegador e some junto com os dados. Antes de limpar, abra o perfil e use “Baixar cópia”. Se a sua conta ainda não tem carreira, entre nela e toque em “Trazer esta carreira” no perfil. Quando ela aparecer ali, já está na conta.",
   "salvamento.6.q": "Comecei de novo com o mesmo clube e o progresso antigo voltou. É normal?",
   "salvamento.6.a":
     "Ao confirmar a substituição de uma carreira existente, o jogo limpa a anterior antes de criar a nova. Se o progresso antigo reaparecer, anote clube, temporada e aparelho e fale com o suporte.",

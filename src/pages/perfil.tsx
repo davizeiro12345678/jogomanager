@@ -33,6 +33,9 @@ import { profileMessages, type ProfileText } from "@/i18n/profile-messages";
 import { useT } from "@/i18n/provider";
 import "@/components/game/career-file.css";
 
+const BringGuestCareer = lazy(() =>
+  import("@/components/game/BringGuestCareer").then((m) => ({ default: m.BringGuestCareer })),
+);
 const AuthenticatorSettings = lazy(() =>
   import("@/components/security/AuthenticatorSettings").then((m) => ({
     default: m.AuthenticatorSettings,
@@ -60,16 +63,43 @@ const LIST = "divide-y divide-border";
 /** How many matches a career keeps (career-round.ts); older ones are dropped. */
 const LOG_LIMIT = 400;
 
+/** Of the account, not of the career: they are here with or without one. */
+function AccountSecurity() {
+  return (
+    <>
+      <PasskeySettings />
+      <Suspense fallback={null}>
+        <AuthenticatorSettings />
+        {import.meta.env.VITE_PHONE_AUTH_ENABLED === "true" && <VerifiedPhoneSettings />}
+        {import.meta.env.VITE_PHONE_MFA_ENABLED === "true" && <PhoneMFASettings />}
+      </Suspense>
+    </>
+  );
+}
+
 export function Perfil() {
   const { lang } = useT();
   const text = profileMessages(lang);
   const copy = careerScreenMessages(lang);
   const feats = achievementsMessages(lang);
-  const { career: ready, settling, update, signedIn, isLoading, status, retry } = useCareer();
+  const {
+    career: ready,
+    settling,
+    update,
+    create,
+    signedIn,
+    isLoading,
+    status,
+    retry,
+  } = useCareer();
   // Opening a copy saves it: the page stays in place until that save lands.
   const career = ready ?? settling;
   const importRef = useRef<HTMLInputElement>(null);
   const [transfer, setTransfer] = useState<keyof ProfileText | "">("");
+  // Once here, the settings stay while the career is read again: coming back
+  // from the authenticator app must find the code that app just scanned.
+  const [answered, setAnswered] = useState(false);
+  if (!isLoading && !answered) setAnswered(true);
 
   if (!career)
     return (
@@ -101,11 +131,17 @@ export function Perfil() {
                 }
               />
             )}
+            {signedIn && status === "empty" ? (
+              <Suspense fallback={null}>
+                <BringGuestCareer create={create} retry={retry} />
+              </Suspense>
+            ) : null}
             <Link to="/" className={buttonVariants({ variant: "ghost" })}>
               {copy.backToGame}
             </Link>
           </>
         )}
+        {signedIn && answered ? <AccountSecurity /> : null}
       </main>
     );
 
@@ -345,12 +381,7 @@ export function Perfil() {
 
           {signedIn ? (
             <div className={GRID}>
-              <PasskeySettings />
-              <Suspense fallback={null}>
-                <AuthenticatorSettings />
-                {import.meta.env.VITE_PHONE_AUTH_ENABLED === "true" && <VerifiedPhoneSettings />}
-                {import.meta.env.VITE_PHONE_MFA_ENABLED === "true" && <PhoneMFASettings />}
-              </Suspense>
+              <AccountSecurity />
             </div>
           ) : null}
 

@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { RefreshCw, Swords, WifiOff } from "lucide-react";
-import { lazy, Suspense, useCallback, useEffect, useState, type ReactNode } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 
 import { Crest } from "@/components/game/Crest";
 import { LeagueField } from "@/components/game/creation-parts";
@@ -77,15 +77,19 @@ export function MultiplayerPage() {
 
 function SignedOut({ canSignIn }: { canSignIn: boolean }) {
   const copy = multiplayerAvailabilityMessages(useT().lang);
+  const action = buttonVariants({ className: "justify-self-start" });
   return (
     <Shell oneAvailable={canSignIn}>
       <p>{canSignIn ? copy.signIn : copy.signInUnavailable}</p>
-      <Link
-        to={canSignIn ? "/auth" : "/partida-rapida"}
-        className={buttonVariants({ className: "justify-self-start" })}
-      >
-        {canSignIn ? copy.signInAction : copy.quickMatchAction}
-      </Link>
+      {canSignIn ? (
+        <Link to="/auth" search={{ next: "/multiplayer" }} className={action}>
+          {copy.signInAction}
+        </Link>
+      ) : (
+        <Link to="/partida-rapida" className={action}>
+          {copy.quickMatchAction}
+        </Link>
+      )}
     </Shell>
   );
 }
@@ -98,6 +102,10 @@ function MultiplayerAccount({ userId }: { userId: string }) {
   const text = multiplayerLobbyMessages(lang);
   const online = useOnline();
   const [room, setRoom] = useState<Room | null>(null);
+  /** The room whose match is over here and waits for the official score. */
+  const [finished, setFinished] = useState<string | null>(null);
+  /** Last time the room was seen before the kick-off, on this device's clock. */
+  const lobbyAt = useRef(0);
   const [rooms, setRooms] = useState<{ open: Room[]; history: Room[] } | null>(null);
   const [roomsFailed, setRoomsFailed] = useState(false);
   const [leagueId, setLeagueId] = useState(BUNDLED_LEAGUES[0]!.id);
@@ -190,6 +198,10 @@ function MultiplayerAccount({ userId }: { userId: string }) {
       window.clearInterval(timer);
     };
   }, [online, room?.id]);
+
+  useEffect(() => {
+    if (room?.status === "ready") lobbyAt.current = Date.now();
+  }, [room]);
 
   const openMatchedRoom = useCallback(
     async (roomId: string): Promise<boolean> => {
@@ -288,6 +300,27 @@ function MultiplayerAccount({ userId }: { userId: string }) {
     else closeRoom();
   }
 
+  const waiting = room && (
+    <Shell>
+      <Suspense fallback={<SkeletonRows label={text.loading} />}>
+        <WaitingRoom
+          key={`${userId}:${room.id}`}
+          room={room}
+          userId={userId}
+          online={online}
+          finished={finished === room.id}
+          leaving={leaving}
+          leaveError={leaveError}
+          onFinished={setFinished}
+          onRoom={setRoom}
+          onLeave={() => void leave()}
+          onClose={closeRoom}
+        />
+      </Suspense>
+    </Shell>
+  );
+  if (waiting && finished === room.id) return waiting;
+
   if (room && room.status === "live" && room.guest_club) {
     return (
       <Suspense
@@ -302,10 +335,11 @@ function MultiplayerAccount({ userId }: { userId: string }) {
         <LiveRoom
           room={room}
           userId={userId}
-          isHost={room.host_id === userId}
+          lobbyAt={lobbyAt.current}
           online={online}
           leaving={leaving}
           leaveError={leaveError}
+          onFinished={setFinished}
           onExit={() => {
             void leave();
           }}
@@ -331,23 +365,7 @@ function MultiplayerAccount({ userId }: { userId: string }) {
     );
   }
 
-  if (room)
-    return (
-      <Shell>
-        <Suspense fallback={<SkeletonRows label={text.loading} />}>
-          <WaitingRoom
-            key={`${userId}:${room.id}`}
-            room={room}
-            userId={userId}
-            leaving={leaving}
-            leaveError={leaveError}
-            onRoom={setRoom}
-            onLeave={() => void leave()}
-            onClose={closeRoom}
-          />
-        </Suspense>
-      </Shell>
-    );
+  if (waiting) return waiting;
 
   const league = BUNDLED_LEAGUES.find((l) => l.id === leagueId) ?? BUNDLED_LEAGUES[0]!;
   const picked = league.clubs.find((c) => c.id === club) ?? league.clubs[0]!;

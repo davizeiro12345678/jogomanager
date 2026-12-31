@@ -8,6 +8,7 @@ import { buttonVariants } from "@/components/ui/button-variants";
 import { StatePanel } from "@/components/ui/content-state";
 import { matchReadiness, replacementsFor, swapStarter } from "@/game/career-desk";
 import type { CareerState, Player } from "@/game/types";
+import { usePositionCodes } from "@/hooks/usePositionCodes";
 import { fillMessage } from "@/i18n/feature-messages";
 import type { SquadMessages } from "@/i18n/squad-messages";
 import { LineupPitch } from "./LineupPitch";
@@ -37,6 +38,7 @@ export function LineupEditor({
   locked: boolean;
   words: SquadMessages;
 }) {
+  const codes = usePositionCodes();
   const readiness = matchReadiness(career);
   const out = new Set(readiness.out.map((p) => p.id));
   const tired = new Set(readiness.tired.map((p) => p.id));
@@ -116,7 +118,7 @@ export function LineupEditor({
               <ul className="file-rows">
                 {options.map((player) => (
                   <li key={player.id}>
-                    <span className="file-pip tone-neutral">{player.pos}</span>
+                    <span className="file-pip tone-neutral">{codes[player.pos]}</span>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate">{player.name}</span>
                       <small>

@@ -22,7 +22,7 @@ import { contactMessages } from "@/i18n/pages/contact";
 import { richText } from "@/i18n/rich-text";
 
 /** Where each subject of `channels` leads, in the same order. */
-const CHANNEL_PATHS = ["/compras", "/editor", "/chat", "/privacidade", "/cadastro"] as const;
+const CHANNEL_PATHS = ["/compras", "/perfil", "/chat", "/privacidade", "/cadastro"] as const;
 
 const SupportTicketForm = lazy(() =>
   import("@/components/support/SupportTicketForm").then((module) => ({
@@ -58,7 +58,7 @@ export function ContatoPage() {
         <h1>{words.title}</h1>
         <p className="article-intro">{words.intro}</p>
         <p className="article-note">
-          {richText(words.updated, { time: (date) => <time dateTime="2026-11-08">{date}</time> })}
+          {richText(words.updated, { time: (date) => <time dateTime="2026-12-30">{date}</time> })}
         </p>
 
         <section aria-labelledby="support-ticket-title">
@@ -96,19 +96,28 @@ export function ContatoPage() {
             <div>
               <dt>{words.mainEmail}</dt>
               <dd>
-                <a href={`mailto:${CREATOR.primaryEmail}`}>{CREATOR.primaryEmail}</a>
+                <a href={`mailto:${CREATOR.primaryEmail}`} className="active article-tap">
+                  {CREATOR.primaryEmail}
+                </a>
               </dd>
             </div>
             <div>
               <dt>{words.otherEmail}</dt>
               <dd>
-                <a href={`mailto:${CREATOR.secondaryEmail}`}>{CREATOR.secondaryEmail}</a>
+                <a href={`mailto:${CREATOR.secondaryEmail}`} className="active article-tap">
+                  {CREATOR.secondaryEmail}
+                </a>
               </dd>
             </div>
             <div>
               <dt>WhatsApp</dt>
               <dd>
-                <a href="https://wa.me/5527997294771" target="_blank" rel="noopener noreferrer">
+                <a
+                  href="https://wa.me/5527997294771"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="active article-tap"
+                >
                   +55 27 99729-4771
                 </a>
               </dd>

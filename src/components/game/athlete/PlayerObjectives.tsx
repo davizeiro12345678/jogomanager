@@ -2,7 +2,11 @@ import { Check } from "lucide-react";
 
 import { Progress } from "@/components/ui/progress";
 import { seasonLength } from "@/game/player-career/engine";
-import { seasonObjectives, type SeasonObjective } from "@/game/player-career/objectives";
+import {
+  seasonObjectives,
+  seasonTotals,
+  type SeasonObjective,
+} from "@/game/player-career/objectives";
 import type { PlayerCareerState } from "@/game/player-career/types";
 import { athletePanelMessages, type AthletePanelText } from "@/i18n/athlete-panel-messages";
 import { fillMessage, fixedDecimals } from "@/i18n/feature-messages";
@@ -18,7 +22,7 @@ function describe(
 ) {
   const { id, current, target } = objective;
   if (id === "regularidade") {
-    const missing = Math.max(0, 4 - state.current.apps);
+    const missing = Math.max(0, 4 - seasonTotals(state).apps);
     return {
       title: text.regularidade,
       hint: text.regularidadeHint,

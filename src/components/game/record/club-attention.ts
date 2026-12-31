@@ -1,8 +1,7 @@
 /** What the club needs from its manager, the most urgent first. Pure reads of the save. */
-import { seasonStanding } from "@/game/career-desk";
+import { cashAhead, weekOf } from "@/components/game/market/money-week";
 import { CLUBS } from "@/game/data/leagues";
-import { type FinanceProjection, projectWeeklyFinance } from "@/game/finance-forecast";
-import { nextFixture } from "@/game/season";
+import type { FinanceProjection } from "@/game/finance-forecast";
 import type { CareerState, Player, TransferOffer } from "@/game/types";
 import { detectUnhappy } from "@/game/unhappy";
 import { stillOpen } from "./open-offers";
@@ -11,7 +10,7 @@ type Weight = { tone: "bad" | "warn" | "neutral"; urgency: number };
 
 export type Attention = Weight &
   (
-    | { kind: "money"; week: FinanceProjection }
+    | { kind: "money"; week: FinanceProjection; endsIn: number | null }
     | { kind: "board" }
     | { kind: "offers"; offers: TransferOffer[] }
     | { kind: "unhappy" | "absent" | "contracts"; players: Player[] }
@@ -34,15 +33,11 @@ export function clubAttention(career: CareerState): Attention[] {
   const list: Attention[] = [];
   const squad = Object.values(career.players).filter((p) => p.clubId === career.clubId);
 
-  const fixture = nextFixture(career);
-  const week = projectWeeklyFinance(career, {
-    position: seasonStanding(career).position ?? career.objective,
-    won: false,
-    homeGame: fixture?.home === career.clubId,
-    played: Boolean(fixture),
-  });
-  if (week.risk !== "estável")
-    list.push({ kind: "money", week, ...(week.risk === "crítico" ? bad(6) : warn(3)) });
+  // The same week and the same calendar as the finance page: one club, one verdict.
+  const week = weekOf(career, true);
+  const { endsIn } = cashAhead(career);
+  if (week.risk !== "estável" || endsIn !== null)
+    list.push({ kind: "money", week, endsIn, ...(week.risk === "crítico" ? bad(6) : warn(3)) });
 
   const cornered = career.pressure >= HIGH_PRESSURE || career.approval < TRUST.warn;
   if (cornered || career.approval < TRUST.good)

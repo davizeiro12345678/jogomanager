@@ -1,4 +1,4 @@
-import type { VisualSettings } from "./visual-settings";
+import { DEFAULT_VISUAL, type VisualSettings } from "./visual-settings";
 
 type QualityKey =
   | "frameTarget"
@@ -112,6 +112,13 @@ export type GraphicsPresetId = (typeof GRAPHICS_PRESETS)[number]["id"];
  * camera choices belong to the player and survive every profile switch. */
 export function graphicsPresetPatch(id: GraphicsPresetId): QualityPatch {
   return { ...GRAPHICS_PRESETS.find((preset) => preset.id === id)!.patch };
+}
+
+/** Nothing was chosen yet: the game picks the level for the device. */
+export function untouchedGraphics(settings: VisualSettings): boolean {
+  return (Object.keys(GRAPHICS_PRESETS[0].patch) as QualityKey[]).every(
+    (key) => settings[key] === DEFAULT_VISUAL[key],
+  );
 }
 
 export function activeGraphicsPreset(settings: VisualSettings): GraphicsPresetId | null {

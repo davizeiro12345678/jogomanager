@@ -12,6 +12,7 @@ import { swapStarter } from "@/game/career-desk";
 import { searchKey } from "@/game/club-discovery";
 import { formatMoney, formatWage } from "@/game/economy";
 import type { CareerState, Player } from "@/game/types";
+import { usePositionCodes } from "@/hooks/usePositionCodes";
 import { fillMessage } from "@/i18n/feature-messages";
 import type { SquadMessages } from "@/i18n/squad-messages";
 
@@ -66,6 +67,7 @@ export function PlayerList({
   locale: string;
   words: SquadMessages;
 }) {
+  const codes = usePositionCodes();
   const [query, setQuery] = useState("");
   const [sector, setSector] = useState<Sector>("ALL");
   const [sortKey, setSortKey] = useState<SortKey>("ovr");
@@ -208,7 +210,7 @@ export function PlayerList({
                     <Status player={player} words={words} />
                   </span>
                 </th>
-                {cell(words.colPos, player.pos)}
+                {cell(words.colPos, codes[player.pos])}
                 {cell(words.colOvr, Math.round(player.ovr), "squad-level")}
                 {cell(
                   words.colCondition,

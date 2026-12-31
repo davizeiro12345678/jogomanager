@@ -28,7 +28,7 @@ const en: AboutWords = {
       body: "With an account, your career is kept in the cloud and comes back on any device. Without internet, the game keeps working in your own browser and syncs as soon as the connection returns.",
     },
     {
-      title: "Born in Portuguese, with 39 languages",
+      title: "Born in Portuguese, now in more than 20 languages",
       body: "The game was born in Brazilian Portuguese, with Brazilian clubs and competitions, and can be played in dozens of other languages. You can edit names, crests and kits yourself in the editor.",
     },
   ],

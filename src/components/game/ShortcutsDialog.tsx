@@ -7,7 +7,7 @@
 //  tela. Não intercepta teclas dentro de campos de texto.
 // ============================================================================
 
-import { memo, useEffect, useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import { Keyboard } from "lucide-react";
 import { useT } from "@/i18n/provider";
 
@@ -65,6 +65,8 @@ export const ShortcutsDialog = memo(function ShortcutsDialog({
 }) {
   const { t } = useT();
   const [open, setOpen] = useState(false);
+  /** Where the focus was: the `?` key opens this too, with no button to go back to. */
+  const opener = useRef<Element | null>(null);
   const groups = quick
     ? [
         {
@@ -120,7 +122,16 @@ export const ShortcutsDialog = memo(function ShortcutsDialog({
           onOpenChange?.(value);
         }}
       >
-        <DialogContent className="preferences-dialog">
+        <DialogContent
+          className="preferences-dialog"
+          onOpenAutoFocus={() => {
+            opener.current = document.activeElement;
+          }}
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            (opener.current as HTMLElement | null)?.focus();
+          }}
+        >
           <DialogHeader>
             <DialogTitle>{t("shortcuts.title")}</DialogTitle>
             <DialogDescription>{t("shortcuts.hint")}</DialogDescription>

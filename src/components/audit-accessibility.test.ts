@@ -43,16 +43,14 @@ describe("audit regression guards", () => {
   it("keeps one main landmark across selection, loading and live quick match", () => {
     const started = quickMatch.split("if (started) {")[1] ?? "";
     expect(started).toMatch(
-      /<main>\s*<Suspense fallback=\{<MatchLoading \/>\}>\s*<QuickLive\b[\s\S]*?<\/Suspense>\s*<\/main>/,
+      /<main>\s*\{QuickLive \? \(\s*<QuickLive\b[\s\S]*?\) : \(\s*<MatchLoading \/>\s*\)\}\s*<\/main>/,
     );
     expect(started.match(/<main\b/g)).toHaveLength(2);
     expect(quickLive).not.toMatch(/<main\b/);
   });
   it("exposes quick-match controller warnings as accessible alerts without the deferred toaster", () => {
-    expect(quickLive).toMatch(/onError:\s*\(message\)\s*=>\s*setRuntimeWarning\(/);
-    expect(quickLive).toMatch(
-      /<p role="alert" className="match-quick-runtime-warning">\s*\{runtimeWarning.message\}/,
-    );
+    expect(quickLive).toMatch(/onError:\s*\(kind\)\s*=>\s*\{[^}]*setRuntimeWarning\(/);
+    expect(quickLive).toMatch(/<p role="alert">\{matchTroubleMessages\(lang\)\[warning\]\}<\/p>/);
   });
   it("explains which multiplayer mode is actually available without advertising unvalidated 2x2", () => {
     expect(multiplayer).toContain("copy.title");

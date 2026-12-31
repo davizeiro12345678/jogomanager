@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { ChevronDown } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { focusTitle } from "@/components/game/career-change";
@@ -14,6 +14,7 @@ import { DevelopmentServicesCard } from "@/components/game/services/DevelopmentS
 import { Button } from "@/components/ui/button";
 import { toneClass, toneFor } from "@/components/ui/hud-tone";
 import { runPremiumScouting, runScouting } from "@/game/career";
+import { scoutedPersonalities } from "@/game/career-staff";
 import { CLUBS } from "@/game/data/leagues";
 import { formatMoney } from "@/game/economy";
 import { operatingPlanFor } from "@/game/finance-forecast";
@@ -21,6 +22,7 @@ import type { CareerState } from "@/game/types";
 import { useCareer } from "@/hooks/useCareer";
 import { usePaidCareerChanges } from "@/hooks/usePaidCareerChanges";
 import { featureMessageLanguage, fillMessage } from "@/i18n/feature-messages";
+import { gameWord } from "@/i18n/game-words";
 import { marketMessages } from "@/i18n/market-messages";
 import { useT } from "@/i18n/provider";
 import { scoutingMessages } from "@/i18n/scouting-messages";
@@ -55,6 +57,8 @@ export function ScoutingPage() {
   // Each report saves the career; the page stays in place while it lands.
   const career = ready ?? settling;
   const sent = career ? sentThisRound(career) : false;
+  const seen = career?.scoutReports;
+  const characters = useMemo(() => scoutedPersonalities(seen ?? []), [seen]);
   const asked = useRef(false);
   useEffect(() => {
     // The pressed button left with the question; the names take its focus.
@@ -124,7 +128,11 @@ export function ScoutingPage() {
                   const next = runScouting(career);
                   asked.current = true;
                   if (update(next))
-                    toast.success(fillMessage(words.sent, { n: next.scoutReports.length }));
+                    toast.success(
+                      fillMessage(words.sent, {
+                        n: next.scoutReports.filter((r) => r.id.startsWith("sc-")).length,
+                      }),
+                    );
                 }}
               >
                 {words.send}
@@ -142,6 +150,7 @@ export function ScoutingPage() {
                   const club = CLUBS[r.clubId];
                   const rival = weakestStarter(career, r.pos);
                   const lead = rival ? r.ovr - rival.ovr : 0;
+                  const character = characters.get(r.playerId);
                   const pos = positions[r.pos.toLowerCase() as "gk" | "df" | "mf" | "fw"];
                   return (
                     <li key={r.id} className="money-row" data-level="">
@@ -155,6 +164,11 @@ export function ScoutingPage() {
                             club: club?.name ?? r.clubId,
                           })}
                         </small>
+                        {character ? (
+                          <small>
+                            {fillMessage(copy.character, { name: gameWord(character, locale) })}
+                          </small>
+                        ) : null}
                         {r.id.startsWith("sc-") ? null : <small>{words.premium}</small>}
                       </div>
                       <span

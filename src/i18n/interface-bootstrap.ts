@@ -41,7 +41,7 @@ export const en: Record<string, string> = {
     "Choose your team and opponent. The computer controls the other side. Your career is unchanged.",
   "quick.home": "Your team",
   "quick.away": "Opponent (computer)",
-  "quick.hint": "Form, fitness and tactics also affect the result.",
+  "quick.hint": "Form and fitness also count, and difficulty changes how the opponent plays.",
   "quick.easy": "Easy",
   "quick.normal": "Normal",
   "quick.hard": "Hard",
@@ -243,7 +243,8 @@ export const pt: Record<string, string> = {
     "Escolha seu time e o adversário. O computador comanda o outro lado. Sua carreira não é afetada.",
   "quick.home": "Seu time",
   "quick.away": "Adversário (computador)",
-  "quick.hint": "Forma, condição física e escolhas táticas também pesam no resultado.",
+  "quick.hint":
+    "Forma e condição física também pesam, e a dificuldade muda como o adversário joga.",
   "quick.easy": "Fácil",
   "quick.normal": "Normal",
   "quick.hard": "Difícil",

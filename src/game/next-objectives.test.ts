@@ -60,3 +60,33 @@ describe("return reminder", () => {
     expect(hoursAway(now + 1000, now)).toBeNull();
   });
 });
+
+describe("a round without a match", () => {
+  it("keeps the board's goal and moves the round on instead of ending the season", () => {
+    const career = fresh();
+    const rest = {
+      ...career,
+      fixtures: career.fixtures.filter(
+        (f) => f.round !== career.round || (f.home !== career.clubId && f.away !== career.clubId),
+      ),
+    };
+    const goals = nextObjectives(rest, 9);
+    expect(goals.map((g) => g.id)).toContain("board");
+    expect(goals.map((g) => g.text)).not.toContain("season");
+    expect(goals.find((g) => g.text === "rest")!.to).toBe("/temporada-automatica");
+    expect(nextObjectives({ ...career, fixtures: [] }, 9).map((g) => g.text)).toContain("season");
+  });
+});
+
+it("gives no place in the table before the first match", () => {
+  const career = fresh();
+  const board = (state: typeof career) => nextObjectives(state, 9).find((g) => g.id === "board")!;
+  expect(board(career)).toMatchObject({ text: "finish", progress: null });
+  const played = {
+    ...career,
+    fixtures: career.fixtures.map((f) =>
+      f.round === 1 ? { ...f, homeGoals: 0, awayGoals: 0 } : f,
+    ),
+  };
+  expect(["keep", "reach"]).toContain(board(played).text);
+});

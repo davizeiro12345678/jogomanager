@@ -65,6 +65,17 @@ export function ReplaysPage() {
       trigger.focus();
     }
   }, [current]);
+  /** The place of a row that was deleted, until the focus of its button has a new one. */
+  const removedAt = useRef<number | null>(null);
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  useLayoutEffect(() => {
+    const at = removedAt.current;
+    if (at === null || !list) return;
+    removedAt.current = null;
+    if (document.activeElement && document.activeElement !== document.body) return;
+    const next = list[Math.min(at, list.length - 1)];
+    (next ? watchButtons.current.get(next.id) : titleRef.current)?.focus();
+  }, [list]);
 
   useEffect(() => {
     let active = true;
@@ -79,20 +90,23 @@ export function ReplaysPage() {
     };
   }, [refresh]);
 
-  const remove = useCallback(async (id: string) => {
+  const remove = async (id: string) => {
     setFailed(null);
     try {
       await deleteReplay(id);
+      removedAt.current = list?.findIndex((replay) => replay.id === id) ?? null;
       setList((kept) => kept?.filter((replay) => replay.id !== id) ?? null);
     } catch {
       setFailed("remove");
     }
-  }, []);
+  };
 
   const body = (
     <div className="file-page" lang={locale} dir="ltr">
       <header className="file-head">
-        <h1>{words.title}</h1>
+        <h1 ref={titleRef} tabIndex={-1}>
+          {words.title}
+        </h1>
         <p>{words.intro}</p>
       </header>
 
@@ -207,7 +221,13 @@ function RemoveReplay({
 }) {
   const { lang } = useT();
   const words = replayMessages(lang);
-  const life = useDialogLife(onClose);
+  // Deletes once the dialog has left and given the focus back: the row is still there to
+  // take it, and the page moves it on when the row goes.
+  const confirmed = useRef(false);
+  const life = useDialogLife(() => {
+    if (confirmed.current) onConfirm();
+    onClose();
+  });
   return (
     <AlertDialog open={life.open} onOpenChange={life.onOpenChange}>
       <AlertDialogContent
@@ -223,7 +243,11 @@ function RemoveReplay({
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel>{words.keep}</AlertDialogCancel>
-          <AlertDialogAction onClick={() => life.open && onConfirm()}>
+          <AlertDialogAction
+            onClick={() => {
+              if (life.open) confirmed.current = true;
+            }}
+          >
             {words.yesRemove}
           </AlertDialogAction>
         </AlertDialogFooter>
@@ -242,7 +266,7 @@ function ReplayPlayer({ replay, onClose }: { replay: Replay; onClose: () => void
   const [playing, setPlaying] = useState(true);
   const [speed, setSpeed] = useState(1);
   const [t, setT] = useState(0);
-  const [recording, setRecording] = useState(false);
+  const [recording, setRecording] = useState<"off" | "on" | "stopping">("off");
   const [exportError, setExportError] = useState<string | null>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
@@ -279,6 +303,7 @@ function ReplayPlayer({ replay, onClose }: { replay: Replay; onClose: () => void
   }, [sim, playing]);
 
   const exportVideo = useCallback(async () => {
+    if (recording === "stopping") return;
     setExportError(null);
     const canvas = wrapRef.current?.querySelector("canvas");
     if (!canvas) {
@@ -286,25 +311,28 @@ function ReplayPlayer({ replay, onClose }: { replay: Replay; onClose: () => void
       return;
     }
     try {
-      if (recording && stopRef.current) {
+      if (stopRef.current) {
         const stop = stopRef.current;
         stopRef.current = null;
+        setRecording("stopping");
         const blob = await stop();
-        setRecording(false);
         const url = URL.createObjectURL(blob);
         const a = document.createElement("a");
         a.href = url;
-        a.download = `${replay.title.replace(/\s+/g, "-").toLowerCase()}.webm`;
+        const extension = blob.type.startsWith("video/mp4") ? "mp4" : "webm";
+        a.download = `${replay.title.replace(/\s+/g, "-").toLowerCase()}.${extension}`;
         a.click();
         setTimeout(() => URL.revokeObjectURL(url), 4000);
+        // The second click of a double click can still come: it must not record again.
+        setTimeout(() => setRecording("off"), 400);
         return;
       }
       const rec = recordCanvas(canvas);
       stopRef.current = rec.stop;
-      setRecording(true);
+      setRecording("on");
     } catch {
       stopRef.current = null;
-      setRecording(false);
+      setRecording("off");
       setExportError(words.recordFailed);
     }
   }, [recording, replay.title, words]);
@@ -388,13 +416,18 @@ function ReplayPlayer({ replay, onClose }: { replay: Replay; onClose: () => void
           </NativeSelect>
         </Field>
         {canExportVideo() ? (
-          <Button type="button" variant="outline" onClick={() => void exportVideo()}>
-            <Video aria-hidden="true" /> {recording ? words.stopRecord : words.record}
+          <Button
+            type="button"
+            variant="outline"
+            aria-disabled={recording === "stopping"}
+            onClick={() => void exportVideo()}
+          >
+            <Video aria-hidden="true" /> {recording === "off" ? words.record : words.stopRecord}
           </Button>
         ) : null}
       </div>
       <p role="status" className="file-note">
-        {recording ? words.recording : null}
+        {recording === "on" ? words.recording : null}
       </p>
       {exportError ? (
         <p role="alert" className="mt-2 text-sm text-destructive">

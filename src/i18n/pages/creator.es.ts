@@ -76,7 +76,7 @@ const es: CreatorWords = {
   worldTitle: "Un mundo de fútbol que no deja de crecer",
   world: [
     "La base del juego reúne más de 100 ligas y más de 1.300 clubes, con escudos, uniformes y colores propios, creada a partir de datos deportivos reales y actualizada por lotes. Las ligas nacionales siguen una pirámide con ascensos y descensos resueltos a la vez al final de la temporada, de modo que cada división mantiene su número de clubes.",
-    "La interfaz habla 39 idiomas y detecta automáticamente el idioma del navegador. La narración en vivo de los partidos está en portugués, inglés y español. Las clasificaciones de las principales ligas del mundo también están en el sitio, en <a>clasificaciones de las ligas</a>, para quien quiera seguir el fútbol real y usarlo como referencia en su carrera.",
+    "La interfaz habla más de 20 idiomas y detecta automáticamente el idioma del navegador. La narración en vivo de los partidos está en portugués, inglés y español. Las clasificaciones de las principales ligas del mundo también están en el sitio, en <a>clasificaciones de las ligas</a>, para quien quiera seguir el fútbol real y usarlo como referencia en su carrera.",
   ],
 
   modesTitle: "Los modos de juego y lo que enseña cada uno",
@@ -222,7 +222,7 @@ const es: CreatorWords = {
       title: "Un mundo de juego más grande",
       items: [
         "Más de 100 ligas y más de 1.300 clubes con escudos, uniformes y colores propios.",
-        "39 idiomas con detección automática por el navegador.",
+        "Más de 20 idiomas con detección automática por el navegador.",
         "Narración en vivo en portugués, inglés y español.",
       ],
     },

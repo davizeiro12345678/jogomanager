@@ -1,3 +1,4 @@
+import { Link } from "@tanstack/react-router";
 import { Copy, LogOut, Play } from "lucide-react";
 import { useEffect, useState } from "react";
 
@@ -5,8 +6,10 @@ import { Crest } from "@/components/game/Crest";
 import { SectionCard } from "@/components/game/screen-parts";
 import { Alert, AlertContent } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button-variants";
 import { EmptyState } from "@/components/ui/content-state";
 import { CLUBS } from "@/game/data/leagues";
+import { multiplayerAvailabilityMessages } from "@/i18n/multiplayer-availability-messages";
 import { multiplayerRoomMessages } from "@/i18n/multiplayer-room-messages";
 import { useT } from "@/i18n/provider";
 import { isSettlementLeaseExpired } from "@/lib/multiplayer-settlement";
@@ -14,30 +17,50 @@ import type { MultiplayerRoomRecord as Room } from "@/lib/multiplayer.functions"
 import { reportSilent } from "@/lib/silent-errors";
 import { RoomChat } from "./RoomChat";
 import { officialScore } from "./room-score";
+import { useRoomSettlement } from "./use-room-settlement";
 
 /** The room outside the match: waiting for the start, for the score, and the end. */
 export function WaitingRoom({
   room,
   userId,
+  online,
+  finished,
   leaving,
   leaveError,
+  onFinished,
   onRoom,
   onLeave,
   onClose,
 }: {
   room: Room;
   userId: string;
+  online: boolean;
+  /** The match is over on this screen and waits for the official score. */
+  finished: boolean;
   leaving: boolean;
   leaveError: "leaveSettling" | "leaveFailed" | null;
+  onFinished: (roomId: string) => void;
   onRoom: (room: Room) => void;
   onLeave: () => void;
   onClose: () => void;
 }) {
-  const text = multiplayerRoomMessages(useT().lang);
+  const { lang } = useT();
+  const text = multiplayerRoomMessages(lang);
   const [copied, setCopied] = useState(false);
   const [starting, setStarting] = useState(false);
   const [startFailed, setStartFailed] = useState(false);
   const isHost = room.host_id === userId;
+  const settlement = useRoomSettlement(room, finished, online);
+  const settling = room.status === "settling";
+  /** The last status before the room closed: a match may never have started. */
+  const [before, setBefore] = useState(room.status);
+  if (room.status !== "done" && room.status !== before) setBefore(room.status);
+
+  // If the server gives up and puts the room back to live, the match is still over.
+  const over = settling && room.settlement_authority !== "websocket";
+  useEffect(() => {
+    if (over) onFinished(room.id);
+  }, [onFinished, over, room.id]);
 
   useEffect(() => {
     if (!copied) return;
@@ -79,7 +102,16 @@ export function WaitingRoom({
         {text.back}
       </Button>
     );
-    if (!score) return <EmptyState title={text.closed} hint={text.closedHint} action={back} />;
+    if (!score) {
+      const early = before === "open" || before === "ready";
+      return (
+        <EmptyState
+          title={text.closed}
+          hint={early ? text.closedEarly : text.closedHint}
+          action={back}
+        />
+      );
+    }
     const margin = (score.home - score.away) * (isHost ? 1 : -1);
     return (
       <SectionCard title={text.finished}>
@@ -95,7 +127,8 @@ export function WaitingRoom({
     );
   }
 
-  const settling = room.status === "settling";
+  const confirming = settling || finished;
+  const note = confirming ? text.leaveUnconfirmed : isHost ? null : text.leaveCloses;
   const problem = leaveError ? text[leaveError] : startFailed ? text.startFailed : null;
   return (
     <SectionCard
@@ -105,7 +138,7 @@ export function WaitingRoom({
           type="button"
           variant="ghost"
           loading={leaving}
-          disabled={settling && !isSettlementLeaseExpired(room.updated_at)}
+          disabled={!online || (settling && !isSettlementLeaseExpired(room.updated_at))}
           onClick={onLeave}
         >
           <LogOut aria-hidden="true" />
@@ -137,16 +170,41 @@ export function WaitingRoom({
           value={room.guest_club ? text.ready : ""}
         />
       </ul>
-      <p role="status" className="text-muted-foreground">
-        {settling
-          ? text.confirming
-          : !isHost
-            ? text.waitHost
-            : room.guest_club
-              ? text.readyHint
-              : text.shareHint}
-      </p>
-      {isHost && !settling ? (
+      {!online ? (
+        // The page keeps this screen offline only for a match waiting for its score.
+        <>
+          <p role="status" className="text-muted-foreground">
+            {text.offline}
+          </p>
+          <Link
+            to="/partida-rapida"
+            className={buttonVariants({ variant: "outline", className: "mt-4" })}
+          >
+            {multiplayerAvailabilityMessages(lang).quickMatchAction}
+          </Link>
+        </>
+      ) : settlement.failed ? (
+        <Alert variant="destructive">
+          <AlertContent>{text.confirmFailed}</AlertContent>
+          <Button type="button" variant="outline" size="sm" onClick={settlement.retry}>
+            {text.confirmAgain}
+          </Button>
+        </Alert>
+      ) : (
+        <p role="status" className="text-muted-foreground">
+          {confirming
+            ? settlement.early
+              ? text.confirmLater
+              : text.confirming
+            : !isHost
+              ? text.waitHost
+              : room.guest_club
+                ? text.readyHint
+                : text.shareHint}
+        </p>
+      )}
+      {note && online ? <p className="mt-2 text-sm text-muted-foreground">{note}</p> : null}
+      {isHost && !confirming ? (
         <Button
           type="button"
           className="mt-4"

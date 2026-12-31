@@ -7,13 +7,13 @@ export const Route = createFileRoute("/jogador/painel")({
   validateSearch: athletePanelSearch,
   head: () => ({
     meta: [
-      { title: "Painel do atleta — Football Manager 3D" },
+      { title: "Painel do atleta · Pro Football Manager 3D" },
       {
         name: "description",
         content:
           "Treino da semana, lances decisivos, contrato, propostas e histórico do seu jogador.",
       },
-      { property: "og:title", content: "Painel do atleta — Football Manager 3D" },
+      { property: "og:title", content: "Painel do atleta · Pro Football Manager 3D" },
       {
         property: "og:description",
         content: "Acompanhe a evolução do seu jogador semana a semana.",

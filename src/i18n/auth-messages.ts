@@ -92,8 +92,11 @@ const pt = {
   err_over_email_send_rate_limit: "Aguarde alguns minutos antes de pedir outro e-mail.",
   err_over_request_rate_limit: "Muitas tentativas. Aguarde alguns minutos e tente novamente.",
   err_provider_disabled: "Esta forma de entrar está indisponível. Escolha outra.",
-  err_otp_expired: "O código ou link expirou. Solicite um novo e-mail de acesso.",
-  err_otp_disabled: "A entrada por código ou link está indisponível. Escolha outra forma.",
+  // The provider gives one answer to a wrong code and to an old one.
+  err_otp_expired: "O código está errado ou expirou. Confira os números ou peça um novo e-mail.",
+  // It is also the answer for an address without an account: no account is made here.
+  err_otp_disabled:
+    "Não foi possível enviar o link para este e-mail. Confira o endereço ou crie uma conta.",
   err_captcha_failed:
     "A verificação de segurança não foi aceita. Tente novamente ou entre com uma conta vinculada, como a do Google.",
   err_signIn: "Não foi possível entrar agora. Confira sua conexão e tente novamente.",
@@ -193,8 +196,9 @@ const messages: FeatureMessages<keyof typeof pt> = {
     err_over_email_send_rate_limit: "Wait a few minutes before asking for another email.",
     err_over_request_rate_limit: "Too many attempts. Wait a few minutes and try again.",
     err_provider_disabled: "This way to sign in is unavailable. Choose another.",
-    err_otp_expired: "The code or link expired. Ask for a new sign-in email.",
-    err_otp_disabled: "Signing in with a code or link is unavailable. Choose another way.",
+    err_otp_expired: "The code is wrong or has expired. Check the digits or ask for a new email.",
+    err_otp_disabled:
+      "We could not send a link to this email. Check the address or create an account.",
     err_captcha_failed:
       "The security check was not accepted. Try again or sign in with a linked account, such as Google.",
     err_signIn: "Could not sign in right now. Check your connection and try again.",
@@ -295,8 +299,9 @@ const messages: FeatureMessages<keyof typeof pt> = {
     err_over_email_send_rate_limit: "Espera unos minutos antes de pedir otro correo.",
     err_over_request_rate_limit: "Demasiados intentos. Espera unos minutos e inténtalo de nuevo.",
     err_provider_disabled: "Esta forma de entrar no está disponible. Elige otra.",
-    err_otp_expired: "El código o enlace caducó. Pide un nuevo correo de acceso.",
-    err_otp_disabled: "La entrada con código o enlace no está disponible. Elige otra forma.",
+    err_otp_expired: "El código es incorrecto o caducó. Revisa los números o pide un nuevo correo.",
+    err_otp_disabled:
+      "No se pudo enviar el enlace a este correo. Revisa la dirección o crea una cuenta.",
     err_captcha_failed:
       "La verificación de seguridad no se aceptó. Inténtalo de nuevo o entra con una cuenta vinculada, como la de Google.",
     err_signIn: "No se pudo entrar ahora. Revisa tu conexión e inténtalo de nuevo.",

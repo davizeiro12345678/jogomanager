@@ -19,6 +19,13 @@ const pt = {
   start: "Começar a partida",
   startFailed: "A sala não está pronta para começar. Espere um pouco e tente de novo.",
   confirming: "O servidor está confirmando o placar. A sala se atualiza sozinha.",
+  confirmLater:
+    "O placar oficial sai quando o tempo da partida acabar. A sala se atualiza sozinha.",
+  offline: "Sem internet. O placar será confirmado quando a conexão voltar.",
+  confirmFailed: "Não foi possível confirmar o placar.",
+  confirmAgain: "Tentar de novo",
+  leaveUnconfirmed: "Se você sair antes da confirmação, a partida pode ficar sem placar.",
+  leaveCloses: "Se você sair, a sala fecha para os dois.",
   leaveSettling: "O placar está sendo confirmado. Espere alguns instantes para sair.",
   leaveFailed: "Não foi possível sair agora. Tente de novo.",
 
@@ -28,6 +35,7 @@ const pt = {
   draw: "Empate",
   closed: "Sala encerrada",
   closedHint: "Esta partida terminou sem placar oficial.",
+  closedEarly: "A sala foi fechada antes do início. Crie outra para jogar.",
   back: "Voltar às salas",
 } satisfies Record<string, string>;
 
@@ -50,6 +58,13 @@ const messages: FeatureMessages<keyof typeof pt> = {
     start: "Start the match",
     startFailed: "The room is not ready to start. Wait a moment and try again.",
     confirming: "The server is confirming the score. The room updates by itself.",
+    confirmLater:
+      "The official score comes when the match time is over. The room updates by itself.",
+    offline: "No internet. The score will be confirmed when the connection returns.",
+    confirmFailed: "The score could not be confirmed.",
+    confirmAgain: "Try again",
+    leaveUnconfirmed: "If you leave before it is confirmed, the match may end without a score.",
+    leaveCloses: "If you leave, the room closes for both of you.",
     leaveSettling: "The score is being confirmed. Wait a moment to leave.",
     leaveFailed: "You could not leave just now. Try again.",
 
@@ -59,6 +74,7 @@ const messages: FeatureMessages<keyof typeof pt> = {
     draw: "Draw",
     closed: "Room closed",
     closedHint: "This match ended without an official score.",
+    closedEarly: "The room was closed before the match started. Create another one to play.",
     back: "Back to the rooms",
   },
   es: {
@@ -78,6 +94,13 @@ const messages: FeatureMessages<keyof typeof pt> = {
     start: "Empezar el partido",
     startFailed: "La sala no está lista para empezar. Espera un poco e inténtalo de nuevo.",
     confirming: "El servidor está confirmando el marcador. La sala se actualiza sola.",
+    confirmLater:
+      "El marcador oficial sale cuando termine el tiempo del partido. La sala se actualiza sola.",
+    offline: "Sin internet. El marcador se confirmará cuando vuelva la conexión.",
+    confirmFailed: "No se pudo confirmar el marcador.",
+    confirmAgain: "Intentar de nuevo",
+    leaveUnconfirmed: "Si sales antes de la confirmación, el partido puede quedar sin marcador.",
+    leaveCloses: "Si sales, la sala se cierra para los dos.",
     leaveSettling: "Se está confirmando el marcador. Espera unos instantes para salir.",
     leaveFailed: "No se pudo salir ahora. Inténtalo de nuevo.",
 
@@ -87,6 +110,7 @@ const messages: FeatureMessages<keyof typeof pt> = {
     draw: "Empate",
     closed: "Sala cerrada",
     closedHint: "Este partido terminó sin marcador oficial.",
+    closedEarly: "La sala se cerró antes del inicio. Crea otra para jugar.",
     back: "Volver a las salas",
   },
 };

@@ -37,6 +37,11 @@ const pt = {
   submitting: "Registrando pedido…",
   retry: "Tentar de novo",
   submit: "Enviar pedido de suporte",
+  reportSubject: "Denúncia de comportamento no multiplayer",
+  reportRoom: "Sala: {room}",
+  reportWhat: "Tipo de ocorrência: descreva aqui o que aconteceu.",
+  reportWhen: "Horário aproximado, lance ou mensagem envolvida:",
+  reportPrivacy: "Não compartilhe dados de contato do outro jogador nem informações privadas.",
 };
 export const SUPPORT_MESSAGES: FeatureMessages<keyof typeof pt> = {
   pt,
@@ -76,6 +81,11 @@ export const SUPPORT_MESSAGES: FeatureMessages<keyof typeof pt> = {
     submitting: "Recording request…",
     retry: "Try again",
     submit: "Send support request",
+    reportSubject: "Multiplayer behavior report",
+    reportRoom: "Room: {room}",
+    reportWhat: "Type of incident: describe here what happened.",
+    reportWhen: "Approximate time, play or message involved:",
+    reportPrivacy: "Do not share the other player's contact details or private information.",
   },
   es: {
     gameplay: "Partido, carrera o rendimiento",
@@ -116,6 +126,11 @@ export const SUPPORT_MESSAGES: FeatureMessages<keyof typeof pt> = {
     submitting: "Registrando solicitud…",
     retry: "Intentar de nuevo",
     submit: "Enviar solicitud de soporte",
+    reportSubject: "Denuncia de comportamiento en el multijugador",
+    reportRoom: "Sala: {room}",
+    reportWhat: "Tipo de incidente: describe aquí lo que ocurrió.",
+    reportWhen: "Hora aproximada, jugada o mensaje relacionado:",
+    reportPrivacy: "No compartas datos de contacto del otro jugador ni información privada.",
   },
 };
 export const supportMessages = (lang: Lang) => featureMessages(lang, SUPPORT_MESSAGES);

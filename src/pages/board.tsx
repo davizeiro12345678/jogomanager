@@ -116,7 +116,9 @@ export function BoardPage() {
             ) : (
               <>
                 {fillMessage(words.goal, { club: club.name, n: career.objective })}{" "}
-                {standing.position ? fillMessage(words.place, { n: standing.position }) : null}
+                {standing.started && standing.position
+                  ? fillMessage(words.place, { n: standing.position })
+                  : null}
               </>
             )}
           </p>

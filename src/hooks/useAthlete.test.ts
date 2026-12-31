@@ -326,3 +326,43 @@ describe("a device with no room left", () => {
     expect(store.readAthlete(1, user)?.week).toBe(3);
   });
 });
+
+describe("the same athlete open in two tabs", () => {
+  it.each([null, "user-1"])("does not lose the weeks played in the other one: %s", async (user) => {
+    h.user = user;
+    const first = athlete();
+    store.writeAthlete(first, user);
+    const page = await openCareer();
+    const ahead = play(play(play(first)));
+    store.writeAthlete(ahead, user);
+    expect(page.view.commit(play(first))).toBe(false);
+    const view = await page.settle();
+    expect(store.readAthlete(1, user)?.week).toBe(4);
+    expect(view.state?.week).toBe(4);
+    expect(view.commit(play(ahead))).toBe(true);
+    expect(store.readAthlete(1, user)?.week).toBe(5);
+  });
+
+  it("does not bring back an athlete the other one deleted", async () => {
+    h.user = null;
+    const first = athlete();
+    store.writeAthlete(first, null);
+    const page = await openCareer();
+    store.deleteAthlete(1, null);
+    expect(page.view.commit(play(first))).toBe(false);
+    expect(store.readAthlete(1, null)).toBeNull();
+    expect((await page.settle()).state).toBeNull();
+  });
+
+  it("goes on saving week after week in one tab", async () => {
+    h.user = null;
+    let state = athlete();
+    store.writeAthlete(state, null);
+    const page = await openCareer();
+    for (let i = 0; i < 3; i++) {
+      state = play(state);
+      expect(page.view.commit(state)).toBe(true);
+    }
+    expect(store.readAthlete(1, null)?.week).toBe(4);
+  });
+});

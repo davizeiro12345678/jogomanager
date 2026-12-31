@@ -29,6 +29,9 @@ vi.mock("@tanstack/react-router", () => ({
   }),
 }));
 
+import english from "@/i18n/pages/league.en";
+import spanish from "@/i18n/pages/league.es";
+import { LEAGUE_FAQ, leagueFaq } from "@/lib/league-faq";
 import { Injuries, Zones } from "./LeagueExtras";
 import { LeaguePage } from "@/pages/tabelas.$slug";
 import { TablesIndex } from "@/pages/tabelas.index";
@@ -111,7 +114,27 @@ describe("league page", () => {
     const markup = render();
     expect(markup).toContain('aria-label="Classificação: Grupo 1"');
     expect(markup).toContain('aria-label="Classificação: Grupo 2"');
-    expect(markup).toContain("lidera o grupo 1 com");
+    expect(markup).toContain("lidera o grupo 1,");
+  });
+
+  it("counts one goal, one assist and one match without a plural", () => {
+    const one = { name: "Ana", team: "Clube 1", photo: "", age: 20, goals: 1, assists: 1, apps: 1 };
+    const first = rows(8).map((r) => ({ ...r, points: 1, all: played(0, 1, 0) }));
+    state.table = table([first], { scorers: [one], assisters: [one] } as never);
+    const words = render().replace(/<[^>]*>/g, " ");
+    expect(words).toContain("Gols: 1");
+    expect(words).not.toMatch(/\b1 (gols|jogos|assistências|partidas|pontos)\b/);
+  });
+
+  it("never writes an article before the name of a league, nor a number before a plural", () => {
+    const scorer = { name: "Ana", team: "Clube 1", goals: 1, assists: 1, apps: 1 };
+    const data = table([rows(8)], { scorers: [scorer], assisters: [scorer] } as never);
+    for (const { name } of Object.values(LEAGUE_LABELS))
+      for (const words of [LEAGUE_FAQ, english.faq, spanish.faq])
+        for (const { q, a } of leagueFaq(data, name, words)) {
+          expect(`${q} ${a}`).not.toMatch(new RegExp(`(^| )(o|a|do|da|no|na|el|la|the) ${name}`));
+          expect(a).not.toMatch(/\d (gols|goals|goles|assist|asist|jogos|matches|partidos)/);
+        }
   });
 
   it("explains a table that has not arrived and offers the others", () => {

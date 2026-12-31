@@ -54,7 +54,7 @@ export function ClubHub() {
           <div className="min-w-0">
             <h1>{club.name}</h1>
             <p>
-              {standing.position
+              {standing.started && standing.position
                 ? `${fillMessage(words.standing, { n: standing.position, points: standing.points })} `
                 : null}
               {fillMessage(words.goal, { n: career.objective })}

@@ -78,7 +78,7 @@ const pt = {
   worldTitle: "Um mundo de futebol que não para de crescer",
   world: [
     "A base do jogo reúne mais de 100 ligas e mais de 1.300 clubes, com escudos, uniformes e cores próprias, montada a partir de dados esportivos reais e atualizada em lotes. As ligas nacionais seguem uma pirâmide com acesso e rebaixamento resolvidos ao mesmo tempo no fim da temporada, mantendo o número de clubes de cada divisão.",
-    "A interface fala 39 idiomas e detecta o idioma do navegador automaticamente. A narração ao vivo das partidas está em português, inglês e espanhol. As tabelas das principais ligas do mundo também ficam disponíveis no site, como em <a>tabelas das ligas</a>, para quem quer acompanhar o futebol real e usá-lo como referência na carreira.",
+    "A interface fala mais de 20 idiomas e detecta o idioma do navegador automaticamente. A narração ao vivo das partidas está em português, inglês e espanhol. As tabelas das principais ligas do mundo também ficam disponíveis no site, como em <a>tabelas das ligas</a>, para quem quer acompanhar o futebol real e usá-lo como referência na carreira.",
   ],
 
   modesTitle: "Os modos de jogo e o que cada um ensina",

@@ -49,6 +49,7 @@ const pt = {
   onTarget: "Time em {n}º, dentro da meta. Dá para sonhar mais alto?",
   offTarget: "Time em {n}º, fora da meta. E agora?",
   noPlace: "Time fora da tabela. E agora?",
+  starting: "A diretoria quer o time em {n}º ou melhor. Dá para cumprir?",
   objetivo:
     "Sonhar? A gente trabalha. O resto a tabela mostra no fim.|Um jogo de cada vez. A meta continua a mesma e vamos atrás dela.|Quem olha tabela agora não entende nada de campeonato. Me cobra no fim.",
   gossip: "Dizem que {name} está insatisfeito. O grupo rachou?",
@@ -96,6 +97,7 @@ const messages: FeatureMessages<keyof typeof pt> = {
     onTarget: "You are #{n}, on target. Can you dream higher?",
     offTarget: "You are #{n}, short of the target. What now?",
     noPlace: "You are not in the table. What now?",
+    starting: "The board wants #{n} or better. Can you deliver?",
     objetivo:
       "Dream? We work. The table tells the rest at the end.|One match at a time. The target is the same and we are going after it.|Anyone reading the table now knows nothing about leagues. Ask me at the end.",
     gossip: "They say {name} is unhappy. Is the group split?",
@@ -140,6 +142,7 @@ const messages: FeatureMessages<keyof typeof pt> = {
     onTarget: "Equipo en el puesto {n}, dentro de la meta. ¿Se puede soñar más alto?",
     offTarget: "Equipo en el puesto {n}, fuera de la meta. ¿Y ahora?",
     noPlace: "Equipo fuera de la tabla. ¿Y ahora?",
+    starting: "La directiva quiere al equipo en el puesto {n} o mejor. ¿Se puede cumplir?",
     objetivo:
       "¿Soñar? Nosotros trabajamos. Lo demás lo dirá la tabla al final.|Partido a partido. La meta sigue igual y vamos por ella.|Quien mira la tabla ahora no entiende nada de campeonatos. Pregúntame al final.",
     gossip: "Dicen que {name} está descontento. ¿Se rompió el grupo?",

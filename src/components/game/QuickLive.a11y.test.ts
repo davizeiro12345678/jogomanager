@@ -24,6 +24,13 @@ describe("Quick match interaction starts in an operable state", () => {
     expect(source).toContain("aria-busy={!hydrated}");
   });
 
+  it("writes the minute of each moment in a colour that can be read", () => {
+    const source = readFileSync(new URL("./QuickLive.tsx", import.meta.url), "utf8");
+    // White at 45% measured 4.47 on the panel; the text needs 4.5.
+    const opacity = /text-white\/(\d+)">\{event\.minute\}/.exec(source)?.[1];
+    expect(Number(opacity)).toBeGreaterThanOrEqual(60);
+  });
+
   it("moves focus into the event feed, and returns it to More Controls on close", () => {
     const source = readFileSync(new URL("./QuickLive.tsx", import.meta.url), "utf8");
     expect(source).toMatch(

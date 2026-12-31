@@ -2,9 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { ArrowLeftRight } from "lucide-react";
 import {
   type CSSProperties,
-  lazy,
   memo,
-  Suspense,
   useDeferredValue,
   useEffect,
   useId,
@@ -42,7 +40,6 @@ import { leagueOptionGroups } from "@/lib/league-options";
  * the same looks and states are written in quick-cover.css instead.
  */
 
-const QuickLive = lazy(loadQuickLive);
 const preloadQuickLive = () => loadQuickLive().catch(() => undefined);
 const preloadClubs = () => void preloadQuickMatchCatalog().catch(() => undefined);
 const DIFFS = [
@@ -66,6 +63,11 @@ export function QuickMatchPage() {
   const [oppClub, setOppClub] = useState(DEFAULT_QUICK_MATCH_LEAGUE.clubs[1]!.id);
   const [difficulty, setDifficulty] = useState<Difficulty>("normal");
   const [started, setStarted] = useState(false);
+  // Not React.lazy: that one keeps a failed download for ever, and Play has to try again.
+  const [QuickLive, setQuickLive] = useState<
+    typeof import("@/components/game/QuickLive").default | null
+  >(null);
+  const [startError, setStartError] = useState(false);
   const startButton = useRef<HTMLButtonElement>(null);
   const restoreStartFocus = useRef(false);
   useLayoutEffect(() => {
@@ -144,10 +146,26 @@ export function QuickMatchPage() {
     }
   }
 
+  function openMatch() {
+    setStartError(false);
+    setStarted(true);
+    if (QuickLive) return;
+    loadQuickLive().then(
+      (module) => setQuickLive(() => module.default),
+      () => {
+        whistle.current?.dispose();
+        whistle.current = null;
+        restoreStartFocus.current = true;
+        setStartError(true);
+        setStarted(false);
+      },
+    );
+  }
+
   if (started) {
     return (
       <main>
-        <Suspense fallback={<MatchLoading />}>
+        {QuickLive ? (
           <QuickLive
             myId={myClub}
             oppId={oppClub}
@@ -162,7 +180,9 @@ export function QuickMatchPage() {
               setStarted(false);
             }}
           />
-        </Suspense>
+        ) : (
+          <MatchLoading />
+        )}
       </main>
     );
   }
@@ -268,6 +288,7 @@ export function QuickMatchPage() {
       </div>
 
       <div className="jm-quick-actions">
+        {startError ? <p role="alert">{text.startError}</p> : null}
         <button
           type="button"
           className="jm-quick-button"
@@ -286,7 +307,7 @@ export function QuickMatchPage() {
           onClick={() => {
             whistle.current?.dispose();
             whistle.current = whistleEnabled ? RefereeWhistle.create() : null;
-            setStarted(true);
+            openMatch();
             const careerId = existingCareerAnalyticsId();
             window.__lovableEvents?.track?.("project.match_started", {
               ...(careerId ? { career_id: careerId } : {}),

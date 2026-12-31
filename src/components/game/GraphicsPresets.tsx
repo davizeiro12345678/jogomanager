@@ -4,6 +4,7 @@ import {
   activeGraphicsPreset,
   GRAPHICS_PRESETS,
   graphicsPresetPatch,
+  untouchedGraphics,
   type GraphicsPresetId,
 } from "@/game/graphics-presets";
 import { setVisual, useVisual } from "@/game/visual-settings";
@@ -21,13 +22,17 @@ const ICONS: Record<GraphicsPresetId, typeof Gauge> = {
 /** The one choice most people need: a finish that sets everything else. */
 export function GraphicsPresets() {
   const words = graphicsPresetMessages(useT().lang);
-  const active = activeGraphicsPreset(useVisual());
+  const visual = useVisual();
+  const active = activeGraphicsPreset(visual);
   return (
     <section className="file-decision" aria-labelledby="graphics-preset">
       <div>
         <h2 id="graphics-preset">{words.title}</h2>
         <p>
-          {words.hint} {active ? null : <strong>{words.custom}.</strong>}
+          {words.hint}{" "}
+          {active ? null : (
+            <strong>{untouchedGraphics(visual) ? words.auto : words.custom}.</strong>
+          )}
         </p>
       </div>
       <div className="col-span-full grid gap-2 sm:grid-cols-2 xl:grid-cols-5">

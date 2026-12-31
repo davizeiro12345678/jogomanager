@@ -4,6 +4,7 @@ import type { Lang } from "./locale-catalog";
 /** The blocks of the visual settings page that open on demand, and its status line. */
 const pt = {
   now: "Acabamento: {name}. Fica neste aparelho e vale para todas as partidas.",
+  nowAuto: "Acabamento: automático. O jogo escolhe a qualidade para este aparelho.",
   nowCustom: "Acabamento: ajustes seus. Fica neste aparelho e vale para todas as partidas.",
   fine: "Ajuste fino da imagem",
   fineHint: "Qualidade, grama, torcida, sombras e efeitos, um por um.",
@@ -23,6 +24,7 @@ const messages: FeatureMessages<keyof typeof pt> = {
   pt,
   en: {
     now: "Finish: {name}. It stays on this device and applies to every match.",
+    nowAuto: "Finish: automatic. The game picks the quality for this device.",
     nowCustom: "Finish: your own settings. It stays on this device and applies to every match.",
     fine: "Fine image settings",
     fineHint: "Quality, grass, crowd, shadows and effects, one by one.",
@@ -39,6 +41,7 @@ const messages: FeatureMessages<keyof typeof pt> = {
   },
   es: {
     now: "Acabado: {name}. Se guarda en este dispositivo y vale para todos los partidos.",
+    nowAuto: "Acabado: automático. El juego elige la calidad para este dispositivo.",
     nowCustom:
       "Acabado: tus propios ajustes. Se guarda en este dispositivo y vale para todos los partidos.",
     fine: "Ajuste fino de la imagen",

@@ -4,7 +4,7 @@ const en: ContactWords = {
   title: "Contact and support",
   intro:
     "Choose the subject to reach the right person faster. How long a reply takes depends on the number of requests.",
-  updated: "Page updated on <time>8 November 2026</time>.",
+  updated: "Page updated on <time>30 December 2026</time>.",
   officialTitle: "Official contacts and community",
   official:
     "For careers, purchases or privacy, use the main email. If you get no reply, or want to talk about development, use the second one.",
@@ -31,8 +31,8 @@ const en: ContactWords = {
     },
     {
       title: "Stuck career or lost progress",
-      body: "Before you change or replace the career, keep the local copies and export your progress if the option is available. Then tell us the club, season, round, device and the sync status you see.",
-      cta: "Open the editor",
+      body: "Before you change or replace the career, do not clear your browser data, and download a copy from your profile. If the career does not open, use “Download my data” on the privacy page. Then tell us the club, season, round, device and the sync status you see.",
+      cta: "Download a copy in the profile",
     },
     {
       title: "Reporting or blocking in the chat",

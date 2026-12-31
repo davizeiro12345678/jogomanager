@@ -23,6 +23,7 @@ export function GuideShell({
   level,
   toc = [],
   actions,
+  notice,
   children,
 }: {
   /** `title`, `intro` e `updated` da página, `<seção>.toc` do índice e `faq.1.q`, `faq.1.a`… */
@@ -36,6 +37,8 @@ export function GuideShell({
   toc?: readonly string[];
   /** Route-specific calls to action for articles about a non-manager mode. */
   actions?: ReactNode;
+  /** Said right under the title, for example the language the guide is written in. */
+  notice?: ReactNode;
   children: ReactNode;
 }) {
   const said: GuideWords = words;
@@ -52,6 +55,7 @@ export function GuideShell({
         <article className="article">
           <ArticleHome />
           <h1>{words.title}</h1>
+          {notice}
           <p className="article-intro">{words.intro}</p>
           <p className="article-note">{facts.join(" · ")}</p>
           {toc.length > 0 && (

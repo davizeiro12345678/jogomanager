@@ -28,7 +28,7 @@ const es: AboutWords = {
       body: "Con una cuenta, la carrera se guarda en la nube y vuelve en cualquier dispositivo. Sin internet, el juego sigue funcionando en el propio navegador y se sincroniza en cuanto vuelve la conexión.",
     },
     {
-      title: "Nacido en portugués, con 39 idiomas",
+      title: "Nacido en portugués, ya en más de 20 idiomas",
       body: "El juego nació en portugués de Brasil, con clubes y competiciones brasileñas, y se puede jugar en decenas de otros idiomas. Tú mismo puedes editar nombres, escudos y uniformes en el editor.",
     },
   ],

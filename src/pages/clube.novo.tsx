@@ -52,6 +52,29 @@ const MANAGER_STEP = 4;
 const LAST_STEP = 5;
 const PREVIEW_ID = "club-preview";
 
+const FIRST_YEAR = 1850;
+const LAST_YEAR = DEFAULT_MY_CLUB.founded;
+
+/** The year stays as it is typed; only a real one reaches the club. */
+function YearInput({ value, onChange }: { value: number; onChange: (year: number) => void }) {
+  const [typed, setTyped] = useState<string | null>(null);
+  const valid = (year: number) => Number.isInteger(year) && year >= FIRST_YEAR && year <= LAST_YEAR;
+  return (
+    <Input
+      type="number"
+      inputMode="numeric"
+      min={FIRST_YEAR}
+      max={LAST_YEAR}
+      value={typed ?? value}
+      onChange={(event) => {
+        setTyped(event.target.value);
+        if (valid(Number(event.target.value))) onChange(Number(event.target.value));
+      }}
+      onBlur={() => setTyped(null)}
+    />
+  );
+}
+
 export function NewClubPage() {
   const navigate = useNavigate();
   const { lang } = useT();
@@ -131,7 +154,13 @@ export function NewClubPage() {
   }
 
   function saveDraft() {
-    const draft = saveClubDraft(normalized(), draftKey ?? undefined);
+    let draft: ClubDraft;
+    try {
+      draft = saveClubDraft(normalized(), draftKey ?? undefined);
+    } catch {
+      setNote(text.draftFailed);
+      return;
+    }
     setDraftKey(draft.key);
     setDrafts(listClubDrafts());
     setNote(fillMessage(text.draftSaved, { n: draft.version }));
@@ -321,12 +350,7 @@ export function NewClubPage() {
                     />
                   </Field>
                   <Field label={text.founded}>
-                    <Input
-                      type="number"
-                      inputMode="numeric"
-                      value={club.founded}
-                      onChange={(event) => change({ founded: Number(event.target.value) })}
-                    />
+                    <YearInput value={club.founded} onChange={(founded) => change({ founded })} />
                   </Field>
                   <Field label={text.city}>
                     <Input

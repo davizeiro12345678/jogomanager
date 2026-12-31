@@ -29,6 +29,13 @@ export function ContractTab({
   const text = athletePanelMessages(lang);
   const [answer, setAnswer] = useState<"improved" | "walked" | null>(null);
   const block = useRef<HTMLElement>(null);
+  const offers = useRef<HTMLElement>(null);
+  /** The answered row leaves with its buttons; the list keeps the keyboard. */
+  const settle = (next: PlayerCareerState, reply: typeof answer = null) => {
+    if (next.offers.length < state.offers.length) offers.current?.focus();
+    setAnswer(reply);
+    commit(next);
+  };
   const numbers = featureMessageLanguage(lang);
   const money = (value: number) =>
     value.toLocaleString(numbers, { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
@@ -63,7 +70,7 @@ export function ContractTab({
           />
         ) : null}
       </section>
-      <section className="athlete-block">
+      <section ref={offers} tabIndex={-1} className="athlete-block">
         <h2>{text.offers}</h2>
         <p role="status">{answer ? text[answer] : null}</p>
         {state.offers.length ? (
@@ -97,7 +104,7 @@ export function ContractTab({
                       {fillMessage(text.rounds, { n: rounds, max: MAX_OFFER_NEGOTIATIONS })}
                     </p>
                     <div className="athlete-row">
-                      <Button onClick={() => commit(acceptOffer(state, offer.id))}>
+                      <Button onClick={() => settle(acceptOffer(state, offer.id))}>
                         {text.accept}
                       </Button>
                       <Button
@@ -105,13 +112,12 @@ export function ContractTab({
                         disabled={rounds >= MAX_OFFER_NEGOTIATIONS}
                         onClick={() => {
                           const result = negotiateOffer(state, offer.id);
-                          commit(result.state);
-                          setAnswer(result.accepted ? "improved" : "walked");
+                          settle(result.state, result.accepted ? "improved" : "walked");
                         }}
                       >
                         {text.ask}
                       </Button>
-                      <Button variant="ghost" onClick={() => commit(declineOffer(state, offer.id))}>
+                      <Button variant="ghost" onClick={() => settle(declineOffer(state, offer.id))}>
                         {text.decline}
                       </Button>
                     </div>

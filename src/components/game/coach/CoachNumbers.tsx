@@ -6,7 +6,7 @@ import { LedgerEntry } from "@/components/game/LedgerEntry";
 import { resultLetter } from "@/components/game/result-words";
 import { toneFor } from "@/components/ui/hud-tone";
 import { coachResults, type summarizeCoachSquad } from "@/game/coach-office";
-import { computeTable } from "@/game/season";
+import { seasonStanding } from "@/game/career-desk";
 import type { CareerState } from "@/game/types";
 import { coachWeekMessages } from "@/i18n/coach-week-messages";
 import { fillMessage } from "@/i18n/feature-messages";
@@ -22,13 +22,12 @@ export function CoachNumbers({
   squad: ReturnType<typeof summarizeCoachSquad>;
 }) {
   const words = coachWeekMessages(useT().lang);
-  const position = useMemo(
-    () => computeTable(career).findIndex(({ clubId }) => clubId === career.clubId) + 1,
-    [career],
-  );
+  const standing = useMemo(() => seasonStanding(career), [career]);
+  // Before the first match the table is only the alphabet.
+  const position = standing.started ? standing.position : null;
   const last = coachResults(career).slice(0, 5).map(resultLetter);
   const count = (letter: string) => last.filter((one) => one === letter).length;
-  const onTarget = position > 0 && position <= career.objective;
+  const { onTarget } = standing;
   // Same limits as the board page, so one figure never has two verdicts.
   const trust = toneFor(career.approval, { good: 55, warn: 35 });
   const morale = toneFor(squad.morale);
@@ -47,7 +46,7 @@ export function CoachNumbers({
           label={words.position}
           value={position ? fillMessage(words.place, { n: position }) : "—"}
           note={position ? (onTarget ? words.onTarget : words.offTarget) : undefined}
-          tone={onTarget ? "good" : "warn"}
+          tone={position ? (onTarget ? "good" : "warn") : undefined}
           hint={fillMessage(words.goal, { n: career.objective })}
         />
         <LedgerEntry

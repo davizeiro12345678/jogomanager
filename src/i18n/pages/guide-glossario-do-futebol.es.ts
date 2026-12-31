@@ -84,7 +84,8 @@ const words: Words = {
   "terms.34.name": "Ventaja de campo",
   "terms.34.means": "Lo que ganas por jugar en casa: la afición, un césped conocido y menos viaje.",
   "terms.35.name": "Diferencia de goles",
-  "terms.35.means": "Goles marcados menos recibidos; primer criterio de desempate en la tabla.",
+  "terms.35.means":
+    "Goles marcados menos recibidos; uno de los criterios de desempate. En Brasil, el número de victorias va antes.",
   "terms.36.name": "Descenso",
   "terms.36.means": "Caída a la división inferior por terminar en los últimos puestos.",
   "terms.37.name": "Playoff",
@@ -107,7 +108,7 @@ const words: Words = {
     "**Cuánto arriesgar**: mentalidad, ritmo y condición física. Un ritmo alto todo el partido pasa factura después del minuto 70; guarda energía cuando vayas ganando.",
   "gestao.title": "Los términos de gestión que más pesan en la carrera",
   "gestao.list.1":
-    "**Masa salarial**: lo que cuesta la plantilla al mes. Por encima de dos tercios de los ingresos, caer en cualquier copa se convierte en pérdidas.",
+    "**Masa salarial**: lo que cuesta la plantilla por semana. Por encima de dos tercios de los ingresos, caer en cualquier copa se convierte en pérdidas.",
   "gestao.list.2":
     "**Valor de mercado**: lo que el club pediría hoy por un jugador. Sube con la juventud, las buenas notas y los minutos jugados.",
   "gestao.list.3":

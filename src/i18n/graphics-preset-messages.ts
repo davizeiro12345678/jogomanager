@@ -2,12 +2,13 @@ import type { GraphicsPresetId } from "@/game/graphics-presets";
 import { featureMessages, type FeatureMessages } from "./feature-messages";
 import type { Lang } from "./locale-catalog";
 
-type Key = "title" | "hint" | "custom" | GraphicsPresetId | `about_${GraphicsPresetId}`;
+type Key = "title" | "hint" | "auto" | "custom" | GraphicsPresetId | `about_${GraphicsPresetId}`;
 
 const messages: FeatureMessages<Key> = {
   pt: {
     title: "Escolha o acabamento",
     hint: "Cada opção muda vários ajustes de uma vez. Refine abaixo o que quiser.",
+    auto: "Agora: automático, o jogo escolhe para este aparelho",
     custom: "Agora: ajustes seus",
     performance: "Fluidez",
     about_performance: "Campo leve, menos efeitos e prioridade ao movimento.",
@@ -24,6 +25,7 @@ const messages: FeatureMessages<Key> = {
   en: {
     title: "Choose the finish",
     hint: "Each option changes several settings at once. Refine what you like below.",
+    auto: "Now: automatic, the game picks for this device",
     custom: "Now: your own settings",
     performance: "Smooth",
     about_performance: "A light pitch, fewer effects and movement first.",
@@ -40,6 +42,7 @@ const messages: FeatureMessages<Key> = {
   es: {
     title: "Elige el acabado",
     hint: "Cada opción cambia varios ajustes a la vez. Refina abajo lo que quieras.",
+    auto: "Ahora: automático, el juego elige para este dispositivo",
     custom: "Ahora: tus propios ajustes",
     performance: "Fluidez",
     about_performance: "Campo ligero, menos efectos y prioridad al movimiento.",

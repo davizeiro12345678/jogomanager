@@ -25,9 +25,13 @@ export interface InterviewContext {
   playerId?: string;
 }
 
+/** The press asks this club about its own matches, not about the one he left. */
+const lastAtClub = (state: CareerState) =>
+  state.matchLog?.find((m) => !m.clubId || m.clubId === state.clubId);
+
 export function interviewContexts(state: CareerState): InterviewContext[] {
   const world = worldFor(state),
-    last = state.matchLog?.[0];
+    last = lastAtClub(state);
   const upcoming = state.fixtures.find(
     (f) =>
       f.round >= state.round &&
@@ -173,7 +177,7 @@ export function interviewScene(state: CareerState, context: InterviewContext): C
   const { type } = context;
   const world = worldFor(state),
     labels = identityLabels(state),
-    last = state.matchLog?.[0];
+    last = lastAtClub(state);
   const player = context.playerId ? state.players[context.playerId] : undefined;
   const lastOpponent = last ? (CLUBS[last.opponentId]?.name ?? last.opponentId) : "o adversário";
   const questions: Record<InterviewType, string> = {

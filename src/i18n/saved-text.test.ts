@@ -449,3 +449,18 @@ describe("what the game writes", () => {
     expect(missing(written)).toEqual([]);
   }, 60_000);
 });
+
+it("agrees with the name of the competition in Portuguese", () => {
+  const said: [string, string][] = [
+    ["Fim de caminhada na Oitavas de final.", "Fim de caminhada nas Oitavas de final."],
+    ["Fim de caminhada na Semifinal.", "Fim de caminhada na Semifinal."],
+    ["🏆 Campeão da Mundial de Clubes!", "🏆 Campeão do Mundial de Clubes!"],
+    ["🏆 Campeão da Copa Libertadores!", "🏆 Campeão da Copa Libertadores!"],
+    ["Flamengo conquistou a Brasileirão Série A.", "Flamengo conquistou o Brasileirão Série A."],
+    [
+      "Com o 2º lugar, o clube sobe para a Brasileirão Série A na próxima temporada.",
+      "Com o 2º lugar, o clube sobe para o Brasileirão Série A na próxima temporada.",
+    ],
+  ];
+  for (const [saved, shown] of said) expect(commaMoney(saved)).toBe(shown);
+});

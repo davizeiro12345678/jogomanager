@@ -1,6 +1,9 @@
 import type { ReactNode } from "react";
 
 import { GuideShell } from "@/components/GuideShell";
+import { useT } from "@/i18n/context";
+import { featureMessageLanguage, featureMessages, wordsIn } from "@/i18n/feature-messages";
+import { guideLanguage } from "@/i18n/guide-home-messages";
 import shell from "@/i18n/guide-shell/pt";
 
 export { Section } from "@/components/GuideShell";
@@ -43,6 +46,7 @@ export function ArticleShell({
   actions?: ReactNode;
   children: ReactNode;
 }) {
+  const { lang } = useT();
   const words = {
     ...shell,
     title,
@@ -57,6 +61,18 @@ export function ArticleShell({
     ),
   };
   return (
-    <GuideShell words={words} level={LEVELS[level]} toc={toc.map((item) => item.id)} {...frame} />
+    <GuideShell
+      words={words}
+      level={LEVELS[level]}
+      toc={toc.map((item) => item.id)}
+      notice={
+        featureMessageLanguage(lang) === "pt" ? null : (
+          <p className="article-note" {...wordsIn(lang)}>
+            {featureMessages(lang, guideLanguage).onlyPortuguese}
+          </p>
+        )
+      }
+      {...frame}
+    />
   );
 }

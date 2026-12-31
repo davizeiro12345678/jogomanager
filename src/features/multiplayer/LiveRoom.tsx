@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { MessageSquare, WifiOff } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 
+import { catchUpPace, kickoffTime } from "./match-clock";
 import { RoomChat } from "./RoomChat";
 import { Crest } from "@/components/game/Crest";
 import { Stadium3D, type CameraMode, type Quality } from "@/components/game/Stadium3D";
@@ -18,9 +19,7 @@ import {
   AuthoritativeMatchSocketClient,
   type AuthorityConnectionStatus,
 } from "@/game/online/authoritative-socket-client";
-import { MATCH_SETTLEMENT_LEASE_MS } from "@/lib/multiplayer-settlement";
 import type { MultiplayerRoomRecord as Room } from "@/lib/multiplayer.functions";
-import { reportSilent } from "@/lib/silent-errors";
 import { featureMessageLanguage, fillMessage } from "@/i18n/feature-messages";
 import { multiplayerLiveMessages } from "@/i18n/multiplayer-live-messages";
 import { multiplayerRoomMessages } from "@/i18n/multiplayer-room-messages";
@@ -33,18 +32,22 @@ import { useT } from "@/i18n/provider";
 export function LiveRoom({
   room,
   userId,
-  isHost,
+  lobbyAt,
   online,
   leaving,
   leaveError,
+  onFinished,
   onExit,
 }: {
   room: Room;
   userId: string;
-  isHost: boolean;
+  /** Last time this page saw the room before the kick-off, 0 if it never did. */
+  lobbyAt: number;
   online: boolean;
   leaving: boolean;
   leaveError: "leaveSettling" | "leaveFailed" | null;
+  /** The match is over here; the room asks the server for the official score. */
+  onFinished: (roomId: string) => void;
   onExit: () => void;
 }) {
   const { lang } = useT();
@@ -59,22 +62,34 @@ export function LiveRoom({
   );
   const sim = useMemo(() => new WorkerMatchView(setups.home, setups.away), [setups]);
   const [quality, setQuality] = useState<Quality>(() => detectQuality() as Quality);
+  const [kickoff] = useState(() => kickoffTime(room, lobbyAt));
   const [showChat, setShowChat] = useState(false);
+  const [unread, setUnread] = useState(0);
   const [asking, setAsking] = useState(false);
   const [authorityStatus, setAuthorityStatus] = useState<AuthorityConnectionStatus>("disconnected");
   const socketClientRef = useRef<AuthoritativeMatchSocketClient | null>(null);
   const [pendingForfeit, setPendingForfeit] = useState<number | null>(null);
   const [camera, setCamera] = useState<CameraMode>("broadcast");
   const [snap, setSnap] = useState({ minute: 0, hg: 0, ag: 0, finished: false });
-  const published = useRef(false);
   const authoritativeResult = useRef(false);
   const controllerRef = useRef<LiveMatchController | null>(null);
-  const publishRetry = useRef<number | null>(null);
+  const followRef = useRef<(() => void) | null>(null);
   const onlineRef = useRef(online);
   const connection = getLiveRoomConnectionState(online);
   onlineRef.current = online;
 
   useEffect(() => {
+    const legacy = room.settlement_authority !== "websocket";
+    let pace: ReturnType<typeof catchUpPace> = 1;
+    /** A reload, or a screen that was hidden, goes to where the opponent already is. */
+    const catchUp = () => {
+      if (!legacy || pace === "skip") return;
+      const next = catchUpPace(kickoff, Date.now(), sim.time);
+      if (next === pace) return;
+      pace = next;
+      if (next === "skip") controller.skip();
+      else controller.setSpeed(next);
+    };
     const controller = createLiveMatchController({
       ...setups,
       // Match the version pinned at room creation. Historical rooms stay
@@ -82,85 +97,42 @@ export function LiveRoom({
       contactPhysicsRevision: room.contact_physics_revision === 2 ? 2 : undefined,
       view: sim,
       onSnapshot: (view) => {
-        if (authoritativeResult.current || room.settlement_authority === "websocket") return;
+        if (authoritativeResult.current || !legacy) return;
         setSnap({
           minute: view.minute(),
           hg: view.stats.home.goals,
           ag: view.stats.away.goals,
           finished: view.finished,
         });
+        catchUp();
       },
-      onFinished: (view) => {
-        if (authoritativeResult.current || room.settlement_authority === "websocket") return;
-        setSnap({
-          minute: view.minute(),
-          hg: view.stats.home.goals,
-          ag: view.stats.away.goals,
-          finished: true,
-        });
+      onFinished: () => {
+        if (!authoritativeResult.current && legacy) onFinished(room.id);
       },
     });
     controllerRef.current = controller;
-    controller.pause(document.hidden || !onlineRef.current);
-    const onVisibility = () => controller.pause(document.hidden || !onlineRef.current);
-    document.addEventListener("visibilitychange", onVisibility);
+    const follow = () => {
+      controller.pause(document.hidden || !onlineRef.current);
+      if (!document.hidden && onlineRef.current) catchUp();
+    };
+    followRef.current = follow;
+    follow();
+    document.addEventListener("visibilitychange", follow);
     return () => {
-      document.removeEventListener("visibilitychange", onVisibility);
+      document.removeEventListener("visibilitychange", follow);
       controller.dispose();
       controllerRef.current = null;
+      followRef.current = null;
     };
-  }, [setups, sim, room.contact_physics_revision, room.settlement_authority]);
-
-  useEffect(() => {
-    if (
-      room.settlement_authority === "websocket" ||
-      !online ||
-      !isHost ||
-      !snap.finished ||
-      published.current
-    )
-      return;
-    let disposed = false;
-    let attempts = 0;
-    const publish = async () => {
-      published.current = true;
-      let retryReason: string | null = null;
-      try {
-        const { finishMatchRoom } = await import("@/lib/multiplayer.functions");
-        const result = await finishMatchRoom({ data: { roomId: room.id } });
-        if (result.ok || disposed) return;
-        retryReason = result.reason;
-      } catch (error) {
-        if (disposed) return;
-        reportSilent("multiplayer.operation", error, {
-          classification: "fatal",
-          feature: "rooms",
-          phase: "finish",
-          dedupeKey: "room-finish",
-        });
-      }
-      published.current = false;
-      if (attempts++ < 4) {
-        const retryDelay = retryReason === "settling" ? MATCH_SETTLEMENT_LEASE_MS + 1000 : 3000;
-        publishRetry.current = window.setTimeout(() => {
-          publishRetry.current = null;
-          if (!disposed && !published.current) void publish();
-        }, retryDelay);
-      }
-    };
-    void publish();
-    return () => {
-      disposed = true;
-      if (publishRetry.current !== null) {
-        window.clearTimeout(publishRetry.current);
-        publishRetry.current = null;
-      }
-      // A request may still be resolving while the browser goes offline. Let a
-      // fresh effect retry after reconnection; the server-side settling claim
-      // remains the single authority if the earlier request also reaches it.
-      published.current = false;
-    };
-  }, [online, snap.finished, isHost, room.id, room.settlement_authority]);
+  }, [
+    kickoff,
+    onFinished,
+    setups,
+    sim,
+    room.contact_physics_revision,
+    room.id,
+    room.settlement_authority,
+  ]);
 
   useEffect(() => {
     if (room.settlement_authority !== "websocket" || !online || room.status === "done") return;
@@ -232,7 +204,7 @@ export function LiveRoom({
 
   useEffect(() => {
     if (authoritativeResult.current) return;
-    controllerRef.current?.pause(connection.pausePresentation || document.hidden);
+    followRef.current?.();
   }, [connection.pausePresentation]);
 
   useEffect(() => {
@@ -299,27 +271,36 @@ export function LiveRoom({
         </div>
       </div>
       {connection.notice ? (
-        <div
-          role="status"
-          aria-live="assertive"
-          className="absolute inset-0 z-30 grid place-items-center bg-background/90 px-4 text-center"
-        >
+        <div className="absolute inset-0 z-30 grid place-items-center bg-background/90 px-4 text-center">
           <div className="max-w-sm rounded-xl border border-border bg-card p-6">
-            <WifiOff className="mx-auto mb-3 text-warning" size={28} aria-hidden="true" />
-            <h2 className="font-display text-lg">{copy.offline}</h2>
-            <p className="mt-2 text-muted-foreground">{copy.offlineHint}</p>
+            <div role="status" aria-live="assertive">
+              <WifiOff className="mx-auto mb-3 text-warning" size={28} aria-hidden="true" />
+              <h2 className="font-display text-lg">{copy.offline}</h2>
+              <p className="mt-2 text-muted-foreground">{copy.offlineHint}</p>
+            </div>
+            <Link
+              to="/dashboard"
+              className={buttonVariants({ variant: "outline", className: "mt-4" })}
+            >
+              {copy.backToDashboard}
+            </Link>
           </div>
         </div>
       ) : null}
       <div className="pointer-events-none absolute inset-x-3 bottom-3 z-20 grid justify-items-center gap-2 *:pointer-events-auto">
-        {showChat ? (
-          <aside
-            aria-label={copy.chatLabel}
-            className="max-h-[50dvh] w-full max-w-sm overflow-y-auto rounded-xl border border-border bg-card p-3 sm:justify-self-end"
-          >
-            <RoomChat roomId={room.id} userId={userId} />
-          </aside>
-        ) : null}
+        {/* Always mounted: a closed panel keeps receiving the conversation. */}
+        <aside
+          hidden={!showChat}
+          aria-label={copy.chatLabel}
+          className="max-h-[50dvh] w-full max-w-sm overflow-y-auto rounded-xl border border-border bg-card p-3 sm:justify-self-end"
+        >
+          <RoomChat
+            key={`${userId}:${room.id}`}
+            roomId={room.id}
+            userId={userId}
+            onOpponentMessage={showChat ? undefined : () => setUnread((count) => count + 1)}
+          />
+        </aside>
         {leaveError ? (
           <Alert variant="destructive" className="max-w-md">
             <AlertContent>{multiplayerRoomMessages(lang)[leaveError]}</AlertContent>
@@ -331,13 +312,7 @@ export function LiveRoom({
             aria-label={copy.leave}
             className="w-full max-w-md rounded-xl border border-border bg-card p-4"
           >
-            <p role="status">
-              {authoritative
-                ? copy.leaveForfeits
-                : snap.finished
-                  ? copy.leaveUnconfirmed
-                  : copy.leaveCloses}
-            </p>
+            <p role="status">{authoritative ? copy.leaveForfeits : copy.leaveCloses}</p>
             <div className="mt-3 flex flex-wrap gap-2">
               <Button
                 type="button"
@@ -392,10 +367,19 @@ export function LiveRoom({
             variant="ghost"
             size="sm"
             aria-pressed={showChat}
-            onClick={() => setShowChat((current) => !current)}
+            aria-label={unread ? fillMessage(copy.chatUnread, { n: unread }) : undefined}
+            onClick={() => {
+              setShowChat((current) => !current);
+              setUnread(0);
+            }}
           >
             <MessageSquare aria-hidden="true" />
             {copy.chat}
+            {unread ? (
+              <span className="rounded-sm bg-primary px-1 tabular-nums text-primary-foreground">
+                {unread}
+              </span>
+            ) : null}
           </Button>
           <Button
             type="button"

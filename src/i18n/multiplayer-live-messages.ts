@@ -5,6 +5,7 @@ const pt = {
   title: "Multiplayer: {home} x {away}",
   camera: "Câmera",
   chat: "Chat",
+  chatUnread: "Chat. Mensagens não lidas: {n}",
   chatLabel: "Conversa privada durante a partida",
   previewNotice: "A animação é uma prévia. O placar oficial vem do servidor.",
   authorityConnecting: "Conectando à partida oficial…",
@@ -25,8 +26,6 @@ const pt = {
   leave: "Abandonar",
   leaveForfeits: "Abandonar conta como desistência e dá a vitória ao adversário. Quer sair?",
   leaveCloses: "Abandonar encerra a partida para os dois, sem placar. Quer sair?",
-  leaveUnconfirmed:
-    "O placar oficial ainda está sendo confirmado. Se você sair agora, a partida pode ficar sem placar.",
   leaveYes: "Sim, sair",
   stay: "Continuar na partida",
 };
@@ -36,6 +35,7 @@ export const MULTIPLAYER_LIVE_MESSAGES: FeatureMessages<keyof typeof pt> = {
     title: "Multiplayer: {home} vs {away}",
     camera: "Camera",
     chat: "Chat",
+    chatUnread: "Chat. Unread messages: {n}",
     chatLabel: "Private match conversation",
     previewNotice: "The animation is a preview. The official score comes from the server.",
     authorityConnecting: "Connecting to the official match…",
@@ -56,8 +56,6 @@ export const MULTIPLAYER_LIVE_MESSAGES: FeatureMessages<keyof typeof pt> = {
     leave: "Leave",
     leaveForfeits: "Leaving counts as a forfeit and gives your opponent the win. Leave anyway?",
     leaveCloses: "Leaving ends the match for both players, without a score. Leave anyway?",
-    leaveUnconfirmed:
-      "The official score is still being confirmed. If you leave now, the match may end without a score.",
     leaveYes: "Yes, leave",
     stay: "Stay in the match",
   },
@@ -65,6 +63,7 @@ export const MULTIPLAYER_LIVE_MESSAGES: FeatureMessages<keyof typeof pt> = {
     title: "Multijugador: {home} contra {away}",
     camera: "Cámara",
     chat: "Chat",
+    chatUnread: "Chat. Mensajes sin leer: {n}",
     chatLabel: "Conversación privada durante el partido",
     previewNotice: "La animación es una vista previa. El marcador oficial viene del servidor.",
     authorityConnecting: "Conectando con el partido oficial…",
@@ -85,8 +84,6 @@ export const MULTIPLAYER_LIVE_MESSAGES: FeatureMessages<keyof typeof pt> = {
     leave: "Abandonar",
     leaveForfeits: "Abandonar cuenta como derrota y le da la victoria a tu rival. ¿Quieres salir?",
     leaveCloses: "Abandonar termina el partido para los dos, sin marcador. ¿Quieres salir?",
-    leaveUnconfirmed:
-      "El marcador oficial todavía se está confirmando. Si sales ahora, el partido puede quedar sin marcador.",
     leaveYes: "Sí, salir",
     stay: "Seguir en el partido",
   },

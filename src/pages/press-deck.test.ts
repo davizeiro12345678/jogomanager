@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import { PRESS_TOPICS, pressMessages } from "@/i18n/press-messages";
-import { EFFECTS } from "./press-deck";
+import { initCareer } from "@/game/career";
+import { EFFECTS, pressDeck } from "./press-deck";
 
 describe("the press conference keeps its rules in every language", () => {
   it.each(["pt-BR", "en", "es"] as const)("%s has three answers for each question", (lang) => {
@@ -22,4 +23,12 @@ describe("the press conference keeps its rules in every language", () => {
       28, 10, 33, 26,
     ]);
   });
+});
+
+it("does not judge the place in the table before the first match", () => {
+  const career = initCareer("bra", "fla", "Ana");
+  const asked = pressDeck(career, pressMessages("pt-BR")).find((q) => q.id === "objetivo")!;
+  expect(asked.text).toBe(
+    `A diretoria quer o time em ${career.objective}º ou melhor. Dá para cumprir?`,
+  );
 });

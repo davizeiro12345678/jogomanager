@@ -1,7 +1,11 @@
 import { useEffect, useState } from "react";
 import { useT } from "@/i18n/context";
 import { featureMessageLanguage } from "@/i18n/feature-messages";
-import { MATCH_LOADING_TIPS, matchLoadingMessages } from "@/i18n/match-loading-messages";
+import {
+  CAREER_LOADING_TIPS,
+  MATCH_LOADING_TIPS,
+  matchLoadingMessages,
+} from "@/i18n/match-loading-messages";
 
 const TIP_EVERY_MS = 4500;
 /** After this long the download is likely on a slow connection. */
@@ -17,18 +21,23 @@ export function MatchRendererStatus({ phase }: { phase: "starting3D" | "failed3D
 }
 
 /** Reserves the match viewport while optional 3D code loads. */
-export function MatchLoading({ phase = "download" }: { phase?: "download" | "renderer" }) {
+export function MatchLoading({
+  phase = "download",
+  career = false,
+}: {
+  phase?: "download" | "renderer";
+  /** Only a career match has the team talk and the substitutions of the extra tips. */
+  career?: boolean;
+}) {
   const { lang } = useT();
+  const tips = career ? CAREER_LOADING_TIPS : MATCH_LOADING_TIPS;
   const messages = matchLoadingMessages(lang);
   const [tip, setTip] = useState(0);
   const [slow, setSlow] = useState(false);
   const [offline, setOffline] = useState(false);
 
   useEffect(() => {
-    const rotate = window.setInterval(
-      () => setTip((n) => (n + 1) % MATCH_LOADING_TIPS.length),
-      TIP_EVERY_MS,
-    );
+    const rotate = window.setInterval(() => setTip((n) => n + 1), TIP_EVERY_MS);
     const slowTimer = window.setTimeout(() => setSlow(true), SLOW_AFTER_MS);
     const sync = () => setOffline(navigator.onLine === false);
     sync();
@@ -65,7 +74,7 @@ export function MatchLoading({ phase = "download" }: { phase?: "download" | "ren
         )}
         <p className="mt-2 max-w-sm text-xs text-muted-foreground" aria-live="off">
           <span className="font-semibold text-primary">{messages.tip} </span>
-          {messages[MATCH_LOADING_TIPS[tip]!]}
+          {messages[tips[tip % tips.length]!]}
         </p>
       </div>
     </div>

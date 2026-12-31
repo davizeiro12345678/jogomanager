@@ -9,11 +9,11 @@ const es: PrivacyWords = {
   intro:
     "Esta página explica, en un lenguaje sencillo, qué hace Pro Football Manager 3D con tus datos.",
   updated:
-    "Actualizada el <time>8 de noviembre de 2026</time>. Los datos completos de la tarjeta los procesa Stripe y JogoManager no los guarda.",
+    "Actualizada el <time>30 de diciembre de 2026</time>. Los datos completos de la tarjeta los procesa Stripe y JogoManager no los guarda.",
   blocks: [
     {
       title: "Qué guardamos",
-      body: "Para jugar no hace falta crear una cuenta: la carrera se guarda en tu propio navegador. Cuando entras con correo o con una cuenta de Google, guardamos solo la dirección de correo, el identificador de la cuenta, el apodo de entrenador que elijas y los datos de tu carrera (club, plantilla, temporada, logros, monedero y compras).",
+      body: "Para jugar no hace falta crear una cuenta: la carrera se guarda en tu propio navegador. Cuando entras con correo o con una cuenta de Google, guardamos la dirección de correo, el identificador de la cuenta, el apodo de entrenador que elijas y los datos de tu carrera (club, plantilla, temporada, logros, monedero y compras). Si permites los datos de rendimiento, guardamos también la fluidez, el navegador, el nivel de la tarjeta gráfica, la calidad gráfica, el tiempo de carga, el código de error y la versión del juego, vinculados a tu cuenta. Si activas las notificaciones, guardamos el identificador del dispositivo que las recibirá.",
     },
     {
       title: "Por qué lo guardamos",
@@ -21,7 +21,7 @@ const es: PrivacyWords = {
     },
     {
       title: "Quién los procesa con nosotros",
-      body: "La cuenta y la base de datos se alojan en la infraestructura del juego (Supabase). Los pagos los procesa Stripe, que recibe los datos de la tarjeta directamente: nosotros nunca vemos ni guardamos el número de la tarjeta. La narración usa servicios de voz en la nube, que reciben solo el texto narrado, sin datos personales.",
+      body: "La cuenta y la base de datos se alojan en la infraestructura del juego (Supabase). Los pagos los procesa Stripe, que recibe los datos de la tarjeta directamente: nosotros nunca vemos ni guardamos el número de la tarjeta. La narración usa servicios de voz en la nube, que reciben solo el texto narrado, sin datos personales. Si permites las estadísticas de uso, PostHog, Google Analytics y Firebase (Google) reciben qué pantallas y funciones se usan, sin tu nombre ni tu correo. Las notificaciones, cuando están activadas, las entrega Firebase. La verificación contra robots, cuando aparece al iniciar sesión, la hace Cloudflare.",
     },
     {
       title: "Chat y moderación",
@@ -45,7 +45,7 @@ const es: PrivacyWords = {
     },
     {
       title: "Cookies y almacenamiento local",
-      body: "Usamos el almacenamiento local del navegador para guardar la carrera, las preferencias visuales y el idioma. Las cookies se usan solo para mantener la sesión iniciada. No hay cookies de publicidad ni seguimiento entre sitios.",
+      body: "Usamos el almacenamiento local del navegador para guardar la carrera, las preferencias visuales, el idioma y la sesión iniciada. Para salir en un dispositivo compartido, usa la opción de cerrar sesión. Solo con tu permiso, los servicios de estadística usan cookies o almacenamiento propios para medir el uso, y puedes desactivarlo en las opciones de esta página. No hay cookies de publicidad ni seguimiento entre sitios.",
     },
   ],
 };

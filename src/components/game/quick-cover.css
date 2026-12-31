@@ -115,7 +115,7 @@
 .jm-quick-league > :is(select, p) {
   grid-column: 1 / -1;
 }
-.jm-quick-league > p {
+:is(.jm-quick-league, .jm-quick-actions) > p {
   color: var(--danger);
 }
 
@@ -228,6 +228,10 @@
   padding: var(--space-3) var(--space-4) calc(var(--space-3) + env(safe-area-inset-bottom));
   border-block-start: 1px solid var(--border);
   background: var(--background);
+}
+.jm-quick-actions > p {
+  flex: 1 0 100%;
+  font-size: var(--text-sm);
 }
 .jm-quick-start {
   flex: 1;

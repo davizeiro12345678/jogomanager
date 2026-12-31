@@ -43,11 +43,15 @@ export function SupportTicketForm() {
   const openReportCase = useServerFn(openModerationCaseFromReport);
   const reportRoomId =
     typeof window !== "undefined" ? reportRoomFromSearch(window.location.search) : null;
-  const report = reportPrefill(reportRoomId);
+  const report = reportPrefill(reportRoomId, copy);
+  const reportSubject = report?.subject ?? "";
+  const reportMessage = report?.message ?? "";
+  /** What the form wrote by itself; only that changes with the language. */
+  const prefilled = useRef({ subject: reportSubject, message: reportMessage });
   const [formOwner, setFormOwner] = useState(userId);
   const [category, setCategory] = useState<SupportCategory>(report?.category ?? "gameplay");
-  const [subject, setSubject] = useState(report?.subject ?? "");
-  const [message, setMessage] = useState(report?.message ?? "");
+  const [subject, setSubject] = useState(reportSubject);
+  const [message, setMessage] = useState(reportMessage);
   const [attempt, setAttempt] = useState<SupportTicketRequest | null>(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
@@ -58,13 +62,19 @@ export function SupportTicketForm() {
   useEffect(() => {
     setCategory(report?.category ?? "gameplay");
     setAttempt(null);
-    setSubject(report?.subject ?? "");
-    setMessage(report?.message ?? "");
+    setSubject(prefilled.current.subject);
+    setMessage(prefilled.current.message);
     setTicket(null);
     setBusy(false);
     setNotice("");
     setFormOwner(userId);
-  }, [userId, report?.category, report?.message, report?.subject]);
+  }, [userId, report?.category]);
+  useEffect(() => {
+    const previous = prefilled.current;
+    prefilled.current = { subject: reportSubject, message: reportMessage };
+    setSubject((current) => (current === previous.subject ? reportSubject : current));
+    setMessage((current) => (current === previous.message ? reportMessage : current));
+  }, [reportSubject, reportMessage]);
 
   async function send(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

@@ -27,6 +27,10 @@ const liveRoomSource = await readFile(
   new URL("../features/multiplayer/LiveRoom.tsx", import.meta.url),
   "utf8",
 );
+const settlementSource = await readFile(
+  new URL("../features/multiplayer/use-room-settlement.ts", import.meta.url),
+  "utf8",
+);
 
 describe("server-managed multiplayer results", () => {
   it("revokes direct room mutations and keeps the seed table server-only", () => {
@@ -86,7 +90,6 @@ describe("server-managed multiplayer results", () => {
     expect(liveRoom).toBeLessThan(offlineFallback);
     expect(pageSource).toContain("online={online}");
     expect(liveRoomSource).toContain("controller.pause(document.hidden || !onlineRef.current)");
-    expect(liveRoomSource).toContain("published.current = false;");
   });
 
   it("claims a single settling state before replaying and protects that claim from leave", () => {
@@ -171,10 +174,10 @@ describe("server-managed multiplayer results", () => {
     expect(leave).toContain("isSettlementLeaseExpired(room.updated_at)");
     expect(leave).toContain('.eq("status", "settling")');
     expect(leave).toContain('.lt("updated_at", settlementLeaseCutoff())');
-    expect(liveRoomSource).toContain('retryReason === "settling"');
-    expect(liveRoomSource).toContain("MATCH_SETTLEMENT_LEASE_MS + 1000");
+    expect(settlementSource).toContain('reason === "settling"');
+    expect(settlementSource).toContain("MATCH_SETTLEMENT_LEASE_MS + 1000");
     expect(waitingRoomSource).toContain(
-      "disabled={settling && !isSettlementLeaseExpired(room.updated_at)}",
+      "disabled={!online || (settling && !isSettlementLeaseExpired(room.updated_at))}",
     );
   });
 });

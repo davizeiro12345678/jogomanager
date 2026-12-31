@@ -9,6 +9,7 @@ import { recentMatches, squadAvailability } from "@/game/career-desk";
 import { CLUBS } from "@/game/data/leagues";
 import { formOf } from "@/game/events";
 import type { CareerState } from "@/game/types";
+import { usePositionCodes } from "@/hooks/usePositionCodes";
 import type { DashboardMessages } from "@/i18n/dashboard-messages";
 import { fillMessage } from "@/i18n/feature-messages";
 
@@ -80,6 +81,7 @@ function SquadFile({
   unhappy: number;
   words: DashboardMessages;
 }) {
+  const codes = usePositionCodes();
   const players = Object.values(career.players);
   const average = (read: (p: (typeof players)[number]) => number) =>
     players.reduce((sum, p) => sum + read(p), 0) / Math.max(1, players.length);
@@ -113,7 +115,7 @@ function SquadFile({
           <ol className="file-rows">
             {top.map((p) => (
               <li key={p.id}>
-                <span className="file-pip tone-neutral">{p.pos}</span>
+                <span className="file-pip tone-neutral">{codes[p.pos]}</span>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate">{p.name}</span>
                   <small>

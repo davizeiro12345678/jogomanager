@@ -10,7 +10,8 @@ import type { Lang } from "@/i18n/locale-catalog";
 const state = vi.hoisted(() => ({
   career: null as unknown,
   isLoading: false,
-  signedIn: false,
+  signedIn: false as boolean | null,
+  status: "empty",
 }));
 
 vi.mock("@/hooks/useCareer", () => ({
@@ -26,7 +27,8 @@ vi.mock("@/components/game/GameShell", () => ({
 // Neighbours with their own data and owners; this test is about the profile itself.
 vi.mock("@/components/game/ClubHeritagePanel", () => ({ ClubHonoursPanel: () => null }));
 vi.mock("@/components/GuestCloudPrompt", () => ({ GuestCloudPrompt: () => null }));
-vi.mock("@/components/PasskeySettings", () => ({ PasskeySettings: () => null }));
+vi.mock("@/components/PasskeySettings", () => ({ PasskeySettings: () => "CHAVE" }));
+vi.mock("@/components/game/BringGuestCareer", () => ({ BringGuestCareer: () => "OFERTA" }));
 vi.mock("@/features/activity/ActivityRanking", () => ({ ActivityRanking: () => null }));
 vi.mock("@/features/ads/AdMetricsPanel", () => ({ AdMetricsPanel: () => null }));
 vi.mock("@/features/ads/AdZones", () => ({ SidebarAd: () => null }));
@@ -56,6 +58,8 @@ const match = (gf: number, ga: number, season = 1) => ({
 beforeEach(() => {
   state.career = null;
   state.isLoading = false;
+  state.signedIn = false;
+  state.status = "empty";
 });
 
 describe("manager profile", () => {
@@ -66,6 +70,33 @@ describe("manager profile", () => {
     state.isLoading = false;
     expect(render()).toContain("Você ainda não tem um treinador");
     expect(render()).toContain('href="/new"');
+  });
+
+  it("keeps the account's own settings within reach without a career", () => {
+    expect(render()).not.toContain("CHAVE");
+    state.signedIn = true;
+    expect(render()).toContain("CHAVE");
+    state.status = "error";
+    expect(render()).toContain("CHAVE");
+    // The first reading; perfil-settings.test.ts follows the later ones.
+    state.isLoading = true;
+    expect(render()).not.toContain("CHAVE");
+    state.isLoading = false;
+    state.career = { ...initCareer("bra", "fla", "Ana"), results: [] };
+    expect(render().split("CHAVE")).toHaveLength(2);
+  });
+
+  it("offers the guest's career only to an account that is known to have none", async () => {
+    state.signedIn = true;
+    // The offer is fetched on demand: the first drawing asks for it.
+    await vi.waitFor(() => expect(render()).toContain("OFERTA"));
+    for (const status of ["tombstoned", "offline", "error"]) {
+      state.status = status;
+      expect(render()).not.toContain("OFERTA");
+    }
+    state.status = "empty";
+    state.signedIn = false;
+    expect(render()).not.toContain("OFERTA");
   });
 
   it.each([

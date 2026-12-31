@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { NativeSelect } from "@/components/ui/native-select";
 import type { Player } from "@/game/types";
+import { usePositionCodes } from "@/hooks/usePositionCodes";
 import { useT } from "@/i18n/context";
 import { deskMessages } from "@/i18n/desk-messages";
 import { matchPanelMessages } from "@/i18n/match-panel-messages";
@@ -32,6 +33,7 @@ export function MatchManagementControls({
   onSubstitute: (outPid: string, incoming: Player) => Promise<boolean>;
 }) {
   const { lang } = useT();
+  const codes = usePositionCodes();
   const words = matchPanelMessages(lang);
   const { mentalities, pressings } = deskMessages(lang);
   const [outPid, setOutPid] = useState("");
@@ -108,7 +110,7 @@ export function MatchManagementControls({
                 <option value="">{words.pick}</option>
                 {benchAvailable.map((p) => (
                   <option key={p.id} value={p.id}>
-                    {p.number} {p.name} ({p.pos})
+                    {p.number} {p.name} ({codes[p.pos]})
                   </option>
                 ))}
               </NativeSelect>

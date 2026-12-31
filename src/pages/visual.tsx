@@ -22,7 +22,11 @@ import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { MOW_PREVIEW } from "@/features/visual/mow-preview";
 import { getLeague } from "@/game/data/leagues";
-import { activeGraphicsPreset, graphicsPresetPatch } from "@/game/graphics-presets";
+import {
+  activeGraphicsPreset,
+  graphicsPresetPatch,
+  untouchedGraphics,
+} from "@/game/graphics-presets";
 import {
   resetVisual,
   setClubVisual,
@@ -185,7 +189,13 @@ export function VisualPage() {
       <div className="file-page" lang={featureMessageLanguage(lang)} dir="ltr">
         <header className="file-head">
           <h1>{text.title}</h1>
-          <p>{preset ? fillMessage(blocks.now, { name: presets[preset] }) : blocks.nowCustom}</p>
+          <p>
+            {preset
+              ? fillMessage(blocks.now, { name: presets[preset] })
+              : untouchedGraphics(v)
+                ? blocks.nowAuto
+                : blocks.nowCustom}
+          </p>
         </header>
 
         <GraphicsPresets />

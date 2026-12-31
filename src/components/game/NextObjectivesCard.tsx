@@ -53,7 +53,7 @@ export function NextObjectivesCard({ career }: { career: CareerState }) {
     const title =
       text === "milestone"
         ? words.milestones.split("|")[MILESTONE_ORDER.indexOf(milestone ?? "")]!
-        : (text === "keep" || text === "reach") && values["target"] === 1
+        : (text === "keep" || text === "reach" || text === "finish") && values["target"] === 1
           ? words[`${text}First`]
           : words[text];
     // Two of the landmarks count money, in millions.
@@ -65,7 +65,10 @@ export function NextObjectivesCard({ career }: { career: CareerState }) {
         words[`${text}Hint`],
         money ? { ...values, left: `€${values["left"]}M` } : values,
       ),
-      go: text === "keep" || text === "reach" ? words.tableGo : words[`${text}Go`],
+      go:
+        text === "keep" || text === "reach" || text === "finish"
+          ? words.tableGo
+          : words[`${text}Go`],
     };
   });
   if (!goals.length) return null;

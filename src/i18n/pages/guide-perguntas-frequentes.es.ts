@@ -166,7 +166,7 @@ const words: Words = {
     "Después de la primera carga, la carrera y los partidos funcionan sin internet. El inicio de sesión, la nube, el multijugador, las compras y las actualizaciones necesitan conexión.",
   "salvamento.5.q": "¿Puedo borrar los datos del navegador sin perder mi carrera?",
   "salvamento.5.a":
-    "Solo si la carrera está guardada en la nube. Una carrera de invitado vive en el navegador y se pierde al borrar los datos. Entra en una cuenta antes de borrar.",
+    "Solo si la carrera está en tu cuenta. La carrera de invitado vive en el navegador y se pierde con los datos. Antes de borrarlos, abre tu perfil y usa “Descargar copia”. Si tu cuenta todavía no tiene carrera, inicia sesión y pulsa “Traer esta carrera” en el perfil. Cuando aparezca ahí, ya está en la cuenta.",
   "salvamento.6.q": "Empecé de nuevo con el mismo club y volvió el progreso antiguo. ¿Es normal?",
   "salvamento.6.a":
     "Al confirmar que quieres reemplazar una carrera, el juego borra la anterior antes de crear la nueva. Si reaparece el progreso antiguo, apunta el club, la temporada y el dispositivo y escribe a soporte.",
