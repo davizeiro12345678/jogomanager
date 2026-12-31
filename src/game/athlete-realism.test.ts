@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import * as THREE from "three";
 import { lookFor, proportionsFor } from "./player-model";
-import { faceMorphology } from "./player-morphology";
+import { FACE, faceMorphology } from "./player-morphology";
 import { playerMaterials } from "./player-materials";
 import { buildRigBody, type RigBodyContext } from "./rig-body";
 import { buildRigSkin, rigRestMatrix } from "./rig-skin";
@@ -56,7 +56,7 @@ describe("anatomical surface and cinematic performance regressions", () => {
     const { P, look } = athlete();
     for (const side of [-1, 1]) {
       const x = side * P.headW * faceMorphology(look.seed).eyeSpacing;
-      const geometry = irisDome(P, x, P.headR * 0.14, look.seed, P.headR * 0.047);
+      const geometry = irisDome(P, x, P.headR * FACE.eye, look.seed, P.headR * 0.047);
       const position = geometry.getAttribute("position"),
         normal = geometry.getAttribute("normal"),
         uv = geometry.getAttribute("uv");
@@ -121,8 +121,10 @@ describe("anatomical surface and cinematic performance regressions", () => {
           position = geometry.getAttribute("position");
         for (let i = 0; i < normal.count; i++) {
           expect(normal.getX(i) * side).toBeGreaterThan(0);
-          expect(position.getX(i) * side).toBeGreaterThan(P.headW * 0.92);
-          expect(Math.abs(position.getY(i))).toBeLessThan(P.headR * 0.31);
+          expect(position.getX(i) * side).toBeGreaterThan(P.headW * 0.79);
+          // From the brow to the base of the nose, as an adult ear is.
+          expect(position.getY(i)).toBeLessThan(P.headR * (FACE.brow + 0.03));
+          expect(position.getY(i)).toBeGreaterThan(-P.headR * 0.43);
         }
         geometry.dispose();
       }

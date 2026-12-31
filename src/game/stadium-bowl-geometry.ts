@@ -1,4 +1,4 @@
-import type * as THREE from "three";
+import * as THREE from "three";
 import {
   BOWL_AISLE_HALF,
   BOWL_ROW_DEPTH,
@@ -144,7 +144,8 @@ export function bowlTerraceGeometry(layout: BowlLayout, palette: BowlPalette): B
     }
   });
 
-  for (const gap of layout.gaps) if (gap.open) writePortal(writer, paint, layout, gap, accent);
+  for (const gap of layout.gaps)
+    if (gap.open) writePortal(writer, paint, layout, gap, accent, steel);
 
   for (const aisle of bowlAisles()) {
     rows.forEach((row, r) => {
@@ -173,6 +174,39 @@ export function bowlTerraceGeometry(layout: BowlLayout, palette: BowlPalette): B
   };
 }
 
+/** Metres of balcony that one print of the ribbon covers. */
+const RIBBON_PRINT = 32;
+
+/** The band of screens along the balcony edge; a single terrace has none. */
+export function bowlRibbonGeometry(layout: BowlLayout): THREE.BufferGeometry | null {
+  const upper = layout.rows[layout.lowerRows];
+  if (!upper) return null;
+  const columns = bowlColumns(layout);
+  const cells = columns.length;
+  const edge = columns.map((column) => at(column, upper.offset - 0.1, 0));
+  // Measured where it hangs: around a corner that is longer than the front rail.
+  const walked = [0];
+  for (let i = 0; i < cells; i++) {
+    const [a, b] = [edge[i]!, edge[(i + 1) % cells]!];
+    walked.push(walked[i]! + Math.hypot(b[0] - a[0], b[2] - a[2]));
+  }
+  const length = walked[cells]!;
+  const prints = Math.round(length / RIBBON_PRINT);
+  const band = new THREE.PlaneGeometry(1, 1, cells, 1);
+  const position = band.getAttribute("position");
+  const uv = band.getAttribute("uv");
+  for (let i = 0; i <= cells; i++) {
+    const [x, , z] = edge[i % cells]!;
+    // The plane writes its upper edge first.
+    for (const low of [0, 1]) {
+      const vertex = low * (cells + 1) + i;
+      position.setXYZ(vertex, x, upper.y - 0.26 - low, z);
+      uv.setX(vertex, (walked[i]! / length) * prints);
+    }
+  }
+  return band;
+}
+
 /** A real opening: floor, two cheeks, a dark mouth and a lintel with depth. */
 function writePortal(
   writer: MeshWriter,
@@ -180,6 +214,7 @@ function writePortal(
   layout: BowlLayout,
   gap: BowlLayout["gaps"][number],
   accent: Rgb,
+  steel: Rgb,
 ) {
   const concrete = BARE;
   const middle = bowlSidePoint(gap.side, gap.at);
@@ -201,25 +236,31 @@ function writePortal(
     0.7,
     0.3,
   );
-  paint.quad(
-    p(far, floor, -left),
-    p(far, floor, left),
-    p(far, top, left),
-    p(far, top, -left),
-    VOID,
-    1,
-    0.6,
-  );
+  // The players' tunnel goes on: `Tunnel` builds its lit walls behind here.
+  if (gap.kind !== "tunnel")
+    paint.quad(
+      p(far, floor, -left),
+      p(far, floor, left),
+      p(far, top, left),
+      p(far, top, -left),
+      VOID,
+      1,
+      0.6,
+    );
   for (const side of [-1, 1] as const) {
     const s = side * left;
-    const cheek: [Point, Point, Point, Point] = [
-      p(near, floor, s),
-      p(far, floor, s),
-      p(far, top, s),
-      p(near, first.y, s),
-    ];
-    if (side > 0) cheek.reverse();
-    writer.quad(...cheek, concrete, 0.55, 0.8);
+    // One panel per row: a straight top edge left the sky showing under the steps.
+    for (const row of layout.rows.slice(gap.from, gap.to + 1)) {
+      const end = row.offset + BOWL_ROW_DEPTH;
+      const cheek: [Point, Point, Point, Point] = [
+        p(row.offset, floor, s),
+        p(end, floor, s),
+        p(end, row.y, s),
+        p(row.offset, row.y, s),
+      ];
+      if (side > 0) cheek.reverse();
+      writer.quad(...cheek, concrete, 0.55, 0.8);
+    }
     paint.box(p(near + 0.12, first.y + 0.45, s), [0.16, 0.9, 0.3], rowYaw(middle), accent, 0.9);
   }
   paint.box(
@@ -230,4 +271,13 @@ function writePortal(
     1,
     true,
   );
+  // Guardrail around the opening: down both cheeks and across the lintel.
+  if (gap.from === 0) return;
+  for (const height of [RAIL_HEIGHT, RAIL_HEIGHT * 0.52]) {
+    const corners = [-left, left].map((s) => p(far, top + 0.1 + height, s)) as [Point, Point];
+    paint.tube(corners[0], corners[1], 0.03, steel, 1, 4);
+    corners.forEach((corner, i) =>
+      paint.tube(p(near, first.y + height, i ? left : -left), corner, 0.03, steel, 1, 4),
+    );
+  }
 }

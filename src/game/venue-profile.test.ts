@@ -35,7 +35,7 @@ it("keeps the architectural families in three permanent batches", () => {
   expect(signatures.size).toBe(5);
 });
 it("uses one non-repeating crowd atlas per stand across the 20 rows", () => {
-  const g = crowdBackdropRing(11, true);
+  const g = crowdBackdropRing(11);
   expect(g.groups).toHaveLength(0);
   expect(g.index!.count).toBe(480);
   const uv = g.getAttribute("uv");

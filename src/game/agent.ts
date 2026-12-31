@@ -21,22 +21,6 @@ export interface Agent {
   patience: number;
 }
 
-export const AGENT_LABEL: Record<AgentPersona, string> = {
-  mercenario: "Mercenário",
-  protetor: "Protetor",
-  paciente: "Paciente",
-  estrela: "Caça-talentos",
-  duro: "Linha-dura",
-};
-
-export const AGENT_DESC: Record<AgentPersona, string> = {
-  mercenario: "Só pensa na comissão. Taxa alta, mas entrega o jogador rápido.",
-  protetor: "Defende o atleta. Odeia pressão e proposta indecente.",
-  paciente: "Negocia devagar e quase nunca sai da mesa.",
-  estrela: "Adora holofote. Se o clube for grande, facilita tudo.",
-  duro: "Não cede um euro. Ou paga, ou nem liga de volta.",
-};
-
 const AGENT_FIRST = [
   "Wagner",
   "Giuliano",
@@ -101,14 +85,6 @@ export function moodFor(heat: number): AgentMood {
   return "eufórico";
 }
 
-export const MOOD_EMOJI: Record<AgentMood, string> = {
-  furioso: "😡",
-  irritado: "😠",
-  neutro: "😐",
-  animado: "🙂",
-  eufórico: "🤩",
-};
-
 export interface AgentState {
   agent: Agent;
   /** calor da conversa: sobe com oferta boa, cai com oferta ruim */
@@ -139,6 +115,9 @@ export interface AgentReply {
 function pick(rng: () => number, lines: string[]): string {
   return lines[Math.floor(rng() * lines.length)]!;
 }
+
+/** Agents talk in tenths of a million, and never ask for nothing. */
+const tenths = (value: number) => Math.max(0.1, Math.round(value * 10) / 10);
 
 /**
  * Reação do empresário a uma oferta. `ratio` = oferta/pedido.
@@ -174,7 +153,7 @@ export function agentReact(
   }
   if (ratio >= 0.8) {
     conv.heat = Math.min(5, conv.heat + 1);
-    const counter = Math.round((ask * (0.94 + rng() * 0.04) * 10) / 10);
+    const counter = tenths(ask * (0.94 + rng() * 0.04));
     conv.counterHint = counter;
     return {
       line: pick(rng, [
@@ -190,7 +169,7 @@ export function agentReact(
   if (ratio >= 0.55) {
     conv.heat -= agent.persona === "protetor" ? 2 : 1;
     conv.patienceLeft -= 1;
-    const counter = Math.round((ask * (1 + rng() * 0.06) * 10) / 10);
+    const counter = tenths(ask * (1 + rng() * 0.06));
     if (conv.patienceLeft <= 0 && !conv.deadlineGiven) {
       conv.deadlineGiven = true;
       return {

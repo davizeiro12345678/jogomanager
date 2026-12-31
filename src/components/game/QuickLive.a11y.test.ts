@@ -6,8 +6,8 @@ describe("QuickLive translated accessible title", () => {
     const source = readFileSync(new URL("./QuickLive.tsx", import.meta.url), "utf8");
     const heading = source.match(/<h1\b[^>]*className="sr-only"[^>]*>[\s\S]*?<\/h1>/)?.[0];
     expect(heading).toBeDefined();
-    expect(heading).toContain('{t("quick.title")}');
-    expect(heading).toContain("{home.name} x {away.name}");
+    expect(heading).toContain('title: t("quick.title")');
+    expect(heading).toMatch(/home: home\.name,\s*away: away\.name/);
     expect(heading).not.toContain("Partida rápida:");
   });
 });
@@ -22,6 +22,13 @@ describe("Quick match interaction starts in an operable state", () => {
     expect(source).toContain("const clientHydrated = () => true;");
     expect(source).toContain("disabled={!hydrated || catalogLoading || myClub === oppClub}");
     expect(source).toContain("aria-busy={!hydrated}");
+  });
+
+  it("writes the minute of each moment in a colour that can be read", () => {
+    const source = readFileSync(new URL("./QuickLive.tsx", import.meta.url), "utf8");
+    // White at 45% measured 4.47 on the panel; the text needs 4.5.
+    const opacity = /text-white\/(\d+)">\{event\.minute\}/.exec(source)?.[1];
+    expect(Number(opacity)).toBeGreaterThanOrEqual(60);
   });
 
   it("moves focus into the event feed, and returns it to More Controls on close", () => {

@@ -40,6 +40,7 @@ export function solveLegTarget(
   thigh: number,
   shin: number,
   lateral = 0,
+  out = { pitch: 0, knee: 0, ankle: 0, roll: 0 },
 ) {
   const requestedLength = Math.hypot(forward, down, lateral);
   const length = clamp(requestedLength, Math.abs(thigh - shin) + 0.001, thigh + shin - 0.001);
@@ -55,7 +56,11 @@ export function solveLegTarget(
   const roll = Math.asin(clamp(lateral / Math.max(0.001, verticalReach), -0.95, 0.95));
   const pitch =
     Math.atan2(-forward, down) - Math.atan2(shin * Math.sin(bend), verticalReach * Math.cos(roll));
-  return { pitch, knee: -bend, ankle: -(pitch + bend), roll };
+  out.pitch = pitch;
+  out.knee = -bend;
+  out.ankle = -(pitch + bend);
+  out.roll = roll;
+  return out;
 }
 
 export interface GaitSample {

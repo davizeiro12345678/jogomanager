@@ -199,7 +199,44 @@ it("attaches upgraded SSS skin, Kajiya-Kay hair and crease fabric shader keys at
     pattern: "hoops",
   };
   const set = playerMaterials(look, kit, null, "alta");
-  expect(set.skin.customProgramCacheKey()).toBe("skin-rain-micro-specular-v9");
-  expect(set.hair.customProgramCacheKey()).toBe("hair-aniso-strand-v3");
-  expect(set.jersey.customProgramCacheKey()).toBe("jersey-anatomical-crease-v9");
+  expect(set.skin.customProgramCacheKey()).toBe("skin-scatter-v22|stands-body");
+  expect(set.hair.customProgramCacheKey()).toBe("hair-strands-v5|stands-body");
+  // Shirt, shorts, socks and boots differ by a uniform, never by a program key.
+  for (const cloth of [set.jerseyPlain, set.shorts, set.socks, set.boot])
+    expect(cloth.customProgramCacheKey()).toBe(set.jersey.customProgramCacheKey());
+  expect(set.jersey.customProgramCacheKey()).toBe("cloth-tailored-v19|stands-body");
+});
+
+it("dresses a dry and a soaked athlete with the same programs", () => {
+  const kit: Kit = {
+    base: "#cc2028",
+    shorts: "#222222",
+    socks: "#222222",
+    detail: "#ffffff",
+    pattern: "solid",
+  };
+  // Three builds another program when one of these leaves or reaches zero.
+  const switches = ["clearcoat", "sheen", "iridescence", "transmission", "anisotropy"] as const;
+  const programs = (sweat: number, steps?: Parameters<typeof playerMaterials>[4]) =>
+    Object.fromEntries(
+      Object.entries(
+        playerMaterials({ ...lookFor("dry-start", "MF"), sweat }, kit, null, "alta", steps),
+      ).map(([part, material]) => [
+        part,
+        switches.filter((name) => Number((material as THREE.MeshPhysicalMaterial)[name]) > 0),
+      ]),
+    );
+  const dry = programs(0);
+  for (const sweat of [0, 1, 2])
+    for (const wet of [0, 1]) expect(programs(sweat / 2, { sweat, dirt: 1, wet })).toEqual(dry);
+  const { shorts, socks } = playerMaterials(
+    { ...lookFor("dry-start", "MF"), sweat: 0 },
+    kit,
+    null,
+    "alta",
+  );
+  for (const cloth of [shorts, socks] as THREE.MeshPhysicalMaterial[]) {
+    expect(cloth.clearcoat).toBeLessThan(0.005);
+    expect(cloth.clearcoatRoughness).toBeGreaterThanOrEqual(0.25);
+  }
 });

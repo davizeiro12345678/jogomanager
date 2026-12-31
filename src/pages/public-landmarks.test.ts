@@ -8,8 +8,11 @@ const publicPages = [
   { path: "/loja", file: "./loja.tsx", component: "LojaPage" },
   { path: "/produtos", file: "./produtos.tsx", component: "ProdutosPage" },
   { path: "/sobre", file: "./sobre.tsx", component: "SobrePage" },
-  { path: "/termos", file: "./termos.tsx", component: "TermosPage" },
-  { path: "/privacidade", file: "./privacidade.tsx", component: "PrivacidadePage" },
+  {
+    path: "/termos and /privacidade",
+    file: "../components/LegalArticle.tsx",
+    component: "LegalArticle",
+  },
 ] as const;
 
 function parse(file: string) {
@@ -71,6 +74,20 @@ describe("public page main landmarks", () => {
       expectSingleRootMain(lastDirectReturn(exportedFunction(source, component)), source);
     });
   }
+});
+
+describe("legal pages", () => {
+  it.each([
+    ["./termos.tsx", "TermosPage"],
+    ["./privacidade.tsx", "PrivacidadePage"],
+  ])("%s leaves the landmark to the shared legal page", (file, component) => {
+    const source = parse(file);
+    const jsx = lastDirectReturn(exportedFunction(source, component));
+    const root = ts.isJsxElement(jsx) ? jsx.openingElement : jsx;
+    expect(ts.isJsxOpeningElement(root) || ts.isJsxSelfClosingElement(root)).toBe(true);
+    expect((root as ts.JsxOpeningLikeElement).tagName.getText(source)).toBe("LegalArticle");
+    expect(source.getText()).not.toContain("<main");
+  });
 });
 
 describe("profile empty state accessibility", () => {

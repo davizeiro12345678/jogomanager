@@ -356,6 +356,30 @@ describe("useCareer persistence lifecycle", () => {
     expect(harness.pending?.revision).toBe("pending-price");
   });
 
+  it("opens a career founded on another device with its club already in the game", async () => {
+    const { DEFAULT_MY_CLUB } = await import("@/lib/myClub");
+    const { CLUBS } = await import("@/game/data/leagues");
+    const { unloadWorld } = await import("@/lib/world");
+    const stored = new Map<string, string>();
+    vi.stubGlobal("window", {
+      localStorage: {
+        getItem: (key: string) => stored.get(key) ?? null,
+        setItem: (key: string, value: string) => void stored.set(key, value),
+      },
+      addEventListener: () => undefined,
+    });
+    harness.cloud = {
+      ...harness.cloud!,
+      clubId: "my-viajante",
+      createdClub: { ...DEFAULT_MY_CLUB, id: "my-viajante", name: "Viajante", short: "VIA" },
+    };
+    expect(CLUBS["my-viajante"]).toBeUndefined();
+    renderCareer();
+    await harness.query!({ signal: new AbortController().signal });
+    expect(CLUBS["my-viajante"]?.name).toBe("Viajante");
+    unloadWorld();
+  });
+
   it("does not stamp a conflicting outbox with the cloud's newer generation", async () => {
     harness.pending = { state: harness.local!, generation: 2, revision: "old-generation", at: 101 };
     renderCareer();
@@ -656,5 +680,87 @@ describe("useCareer persistence lifecycle", () => {
     await expect(reset).resolves.toEqual({ ok: false, reason: "preflight" });
     expect(harness.local?.round).toBe(2);
     expect(harness.wipe).not.toHaveBeenCalled();
+  });
+});
+
+describe("useCareer with a copy another tab or the device changed", () => {
+  const values = new Map<string, string>();
+  const stamp = (owner: string, id: string) =>
+    values.set(`manager3d.career.v2.${owner}.stamp`, JSON.stringify({ id, at: 1, where: "both" }));
+
+  beforeEach(() => {
+    values.clear();
+    vi.stubGlobal("window", {
+      localStorage: {
+        getItem: (key: string) => values.get(key) ?? null,
+        setItem: (key: string, value: string) => void values.set(key, value),
+        removeItem: (key: string) => void values.delete(key),
+      },
+    });
+  });
+
+  const seen = (id: string) =>
+    harness.cache.set(cacheKey, { ...(harness.cache.get(cacheKey) as object), stamp: id });
+
+  it("refuses a change from a tab that is behind the stored copy", () => {
+    seen("first");
+    stamp("account-account-a", "second");
+    const { result } = renderCareer();
+
+    expect(result.update({ ...harness.local!, managerName: "Stale" })).toBe(false);
+    expect(harness.persisted).not.toHaveBeenCalled();
+  });
+
+  it("accepts two changes in a row from the same tab", async () => {
+    seen("first");
+    stamp("account-account-a", "first");
+    let saves = 0;
+    harness.persisted.mockImplementation(
+      async (
+        state: CareerState,
+        _label: string,
+        _owner: string,
+        options: { onStamp?: (id: string) => void },
+      ) => {
+        harness.local = state;
+        const id = `save-${++saves}`;
+        stamp("account-account-a", id);
+        options.onStamp?.(id);
+        return true;
+      },
+    );
+    expect(renderCareer().result.update({ ...harness.local!, managerName: "One" })).toBe(true);
+    await harness.mutation;
+    await new Promise((resolve) => setTimeout(resolve));
+    const second = renderCareer().result;
+    expect(second.update({ ...second.career!, managerName: "Two" })).toBe(true);
+    await harness.mutation;
+  });
+
+  const read = () =>
+    harness.query!({ signal: new AbortController().signal }) as Promise<{
+      career: CareerState | null;
+      status: string;
+      conflict: boolean;
+      recovered: boolean;
+    }>;
+
+  it("opens the last good copy when the stored one is damaged", async () => {
+    harness.owner = null;
+    values.set("manager3d.career.v2.guest", JSON.stringify(harness.local));
+    harness.local = {} as CareerState;
+    renderCareer();
+
+    const data = await read();
+    expect(data.recovered).toBe(true);
+    expect(data.career?.clubId).toBe("fla");
+  });
+
+  it("leaves a guest free to start again when no copy is good", async () => {
+    harness.owner = null;
+    harness.local = {} as CareerState;
+    renderCareer();
+
+    await expect(read()).resolves.toMatchObject({ career: null, status: "empty" });
   });
 });

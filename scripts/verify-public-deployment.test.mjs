@@ -317,6 +317,116 @@ for (const loc of [
   });
 }
 
+const GUIDE = "https://jogomanager.com/guias";
+const ENGLISH_GUIDE = "https://jogomanager.com/en/guides";
+const GUIDE_VERSIONS = [
+  ["pt-BR", GUIDE],
+  ["en", ENGLISH_GUIDE],
+  ["x-default", GUIDE],
+];
+
+/** A site whose guide exists in Portuguese and English, with the parts a test wants wrong. */
+function translatedSite({
+  lang = "en",
+  versions = GUIDE_VERSIONS,
+  englishVersions = GUIDE_VERSIONS,
+  lastmod = "2026-12-20",
+} = {}) {
+  const page = (url, language, links) =>
+    response(
+      `<html lang="${language}"><head><link rel="canonical" href="${url}">${links
+        .map(([code, href]) => `<link rel="alternate" hreflang="${code}" href="${href}">`)
+        .join("")}</head></html>`,
+    );
+  return seoSite({
+    "/sitemap.xml": response(
+      `<urlset><url><loc>${GUIDE}</loc><lastmod>${lastmod}</lastmod></url><url><loc>${ENGLISH_GUIDE}</loc></url></urlset>`,
+      { type: "application/xml" },
+    ),
+    "/guias": page(GUIDE, "pt-BR", versions),
+    "/en/guides": page(ENGLISH_GUIDE, lang, englishVersions),
+  });
+}
+
+test("accepts a translated page with its own language, reciprocal versions and a real date", async () => {
+  const now = new Date("2026-12-26T03:00:00Z");
+  for (const lang of ["en", "en-GB"]) {
+    const result = await verifyPublicSeo({ ...translatedSite({ lang }), now, report() {} });
+    assert.equal(result.sitemapPages, 2);
+    assert.deepEqual(result.failures, []);
+  }
+  for (const lastmod of ["2026-12-26", "2026-12-26T02:59:00Z", "2026-12-25T23:00:00-03:00"])
+    await verifyPublicSeo({ ...translatedSite({ lastmod }), now, report() {} });
+});
+
+for (const [label, options, expected] of [
+  ["a Portuguese lang on /en", { lang: "pt-BR" }, [[ENGLISH_GUIDE, /html lang does not match/]]],
+  ["a missing lang on /en", { lang: "" }, [[ENGLISH_GUIDE, /html lang does not match/]]],
+  [
+    "a translation without hreflang",
+    { englishVersions: [] },
+    [
+      [ENGLISH_GUIDE, /no hreflang links/],
+      [GUIDE, /not returned by .*\/en\/guides/],
+    ],
+  ],
+  [
+    "hreflang without the page itself",
+    { englishVersions: GUIDE_VERSIONS.filter(([code]) => code !== "en") },
+    [[ENGLISH_GUIDE, /does not include the page itself/]],
+  ],
+  [
+    "the page itself under another language",
+    {
+      englishVersions: [
+        ["pt-BR", GUIDE],
+        ["es", ENGLISH_GUIDE],
+        ["x-default", GUIDE],
+      ],
+    },
+    [[ENGLISH_GUIDE, /in its own language/]],
+  ],
+  [
+    "hreflang without x-default",
+    { versions: GUIDE_VERSIONS.slice(0, 2) },
+    [[GUIDE, /exactly one x-default/]],
+  ],
+  [
+    "two x-default links",
+    { versions: [...GUIDE_VERSIONS, ["x-default", ENGLISH_GUIDE]] },
+    [[GUIDE, /exactly one x-default/]],
+  ],
+  [
+    "a Portuguese page that does not return the link",
+    { versions: [] },
+    [[ENGLISH_GUIDE, /not returned by .*\/guias/]],
+  ],
+  [
+    "a version outside the sitemap",
+    { versions: [...GUIDE_VERSIONS, ["es", "https://jogomanager.com/es/guias"]] },
+    [[GUIDE, /outside the sitemap: .*\/es\/guias/]],
+  ],
+  ["a future lastmod", { lastmod: "2026-12-27" }, [[GUIDE, /lastmod is not a past date/]]],
+  ["an impossible lastmod", { lastmod: "2026-02-30" }, [[GUIDE, /lastmod is not a past date/]]],
+  ["a loose lastmod", { lastmod: "20/12/2026" }, [[GUIDE, /lastmod is not a past date/]]],
+  ["an empty lastmod", { lastmod: "" }, [[GUIDE, /lastmod is not a past date/]]],
+]) {
+  test(`rejects ${label}`, async () => {
+    const site = translatedSite(options);
+    const now = new Date("2026-12-26T03:00:00Z");
+    await assert.rejects(verifyPublicSeo({ ...site, now, report() {} }), (error) => {
+      const { failures } = error.result;
+      assert.equal(failures.length, expected.length, error.message);
+      for (const [url, message] of expected)
+        assert.ok(
+          failures.some((failure) => failure.url === url && message.test(failure.message)),
+          error.message,
+        );
+      return true;
+    });
+  });
+}
+
 for (const body of [
   "Cloudflare Access",
   "/cdn-cgi/access/login",

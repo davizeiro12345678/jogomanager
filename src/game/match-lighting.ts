@@ -21,21 +21,30 @@ export function matchLighting(time: TimeOfDay, weather: Weather, low: boolean) {
       : sunset
         ? "#63566b"
         : "#8fbfe8";
-  const keyColor = night ? "#eaf2ff" : cloud ? "#e4edf3" : sunset ? "#ffd8ab" : "#fff6e0";
-  const key = night ? 1.72 : sunset ? 1.92 : 2.04;
+  const keyColor = night ? "#eaf2ff" : cloud ? "#e4edf3" : sunset ? "#ffcf9a" : "#fff3dc";
+  // The film curve needs a real distance between sun and shade: a key this strong
+  // over a modest sky is what keeps the lit pitch vivid and the shadows legible.
+  const key = night ? 3 : cloud ? 2.2 : sunset ? 4.4 : 5.5;
   // The low tier has neither the reflected environment nor the final grade, so
   // the same lamps left its pitch at half the brightness of the other tiers.
-  const lowGain = low ? (night ? 1.75 : sunset ? 2.6 : 2.2) : 1;
+  const lowGain = low ? (night ? 1.75 : cloud ? 2.1 : sunset ? 2.6 : 1.5) : 1;
   return {
     sky,
     keyColor,
-    keyIntensity: key * 1.08 * (cloud && !night ? 0.64 : 1) * (low ? 1.4 : 1),
-    keyPosition: (night ? [45, 42, 32] : sunset ? [64, 21, 58] : [52, 47, 68]) as [
+    keyIntensity: key * (low ? 1.04 : 1),
+    // Cloud scatters the sun, so nothing marks the pitch much under it.
+    shadowStrength: cloud && !night ? 0.3 : 1,
+    // How much of the turf's shade tint the stands lay on the pitch. The tint
+    // keeps about six tenths of the light; at dusk the sky holds a larger share of the total.
+    standShade: night ? 0 : (sunset ? 0.8 : 1) * (cloud ? 0.3 : 1),
+    // The sun stands more along the pitch than across it: behind the long stand
+    // the same height would leave most of a roofed ground in the shade.
+    keyPosition: (night ? [45, 42, 32] : sunset ? [76, 42, 38] : [60, 50, 52]) as [
       number,
       number,
       number,
     ],
-    fillIntensity: night ? (cloud ? 0.4 : 0.31) : cloud ? 0.62 : 0.43,
+    fillIntensity: night ? (cloud ? 0.4 : 0.31) : cloud ? 0.62 : sunset ? 1.15 : 0.6,
     ambientIntensity: (low ? (day ? 0.38 : 0.26) : day ? 0.1 : 0.055) * lowGain,
     hemiIntensity: low
       ? (night ? (cloud ? 0.46 : 0.38) : cloud ? 0.78 : sunset ? 0.52 : 0.64) * lowGain
@@ -44,10 +53,10 @@ export function matchLighting(time: TimeOfDay, weather: Weather, low: boolean) {
           ? 0.29
           : 0.23
         : cloud
-          ? 0.5
+          ? 0.95
           : sunset
-            ? 0.42
-            : 0.3,
+            ? 0.6
+            : 0.39,
     hemiColor: night ? "#a9c9ef" : cloud ? "#c5d5e0" : sunset ? "#a8bce0" : "#dde9f0",
     // Snow bounces more neutral blue light under the athletes than wet grass.
     // Retain the existing hemisphere light and floodlight count.

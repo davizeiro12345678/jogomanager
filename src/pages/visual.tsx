@@ -1,539 +1,419 @@
-import { ScreenHeader, SectionCard } from "@/components/game/screen-kit";
-
 /**
- * /visual — Ajustes visuais do jogo.
- *
- * Tudo aqui é salvo no navegador (localStorage) e lido pelo estádio 3D e pela
- * "cara" da partida: texturas, densidade da grama, detalhe dos jogadores,
- * torcida, clima, horário, corte do gramado (geral e por clube) e efeitos.
+ * /visual: how the 3D looks and how much it asks of the device. Everything is
+ * kept on the device and never changes a result.
  */
-import { lazy, Suspense, useEffect, useState } from "react";
+import { ChevronDown, CircleCheck, RotateCcw } from "lucide-react";
+import { lazy, type ReactNode, Suspense, useEffect, useId, useState } from "react";
 
-import { RotateCcw } from "lucide-react";
-
-import { Button } from "@/components/ui/button";
-
-import { GameShell } from "@/components/game/GameShell";
-
+import { AskFirst } from "@/components/game/AskFirst";
 import { CeremonyOptions } from "@/components/game/CeremonyOptions";
-import { graphicsPresetPatch } from "@/game/graphics-presets";
-import { GraphicsPresets } from "@/components/game/GraphicsPresets";
-
-import { Chips } from "@/components/game/CrestBuilder";
-
+import { Chips } from "@/components/game/creation-parts";
 import { Crest } from "@/components/game/Crest";
-
-import { MOW_PATTERNS, type MowPattern } from "@/components/game/stadium/textures/grass";
-
-import { CLUBS, getLeague } from "@/game/data/leagues";
-
-import type { TimeOfDay, Weather } from "@/game/matchday";
-
+import { GameShell } from "@/components/game/GameShell";
+import { GraphicsPresets } from "@/components/game/GraphicsPresets";
+import { RangeField } from "@/components/game/RangeField";
+import { setWebgpuEnabled, webgpuEnabled } from "@/components/game/renderer";
+import { SkeletonRows } from "@/components/game/screen-kit";
+import type { MowPattern } from "@/components/game/stadium/textures/grass";
+import { Alert, AlertContent } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Field } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { NativeSelect } from "@/components/ui/native-select";
+import { MOW_PREVIEW } from "@/features/visual/mow-preview";
+import { getLeague } from "@/game/data/leagues";
+import {
+  activeGraphicsPreset,
+  graphicsPresetPatch,
+  untouchedGraphics,
+} from "@/game/graphics-presets";
 import {
   resetVisual,
   setClubVisual,
   setVisual,
   useVisual,
-  type Auto,
-  type QualityPref,
-  type ShadowPref,
+  type VisualSettings,
 } from "@/game/visual-settings";
-
-import { setWebgpuEnabled, webgpuEnabled } from "@/components/game/renderer";
-
 import { useCareer } from "@/hooks/useCareer";
+import { featureMessageLanguage, fillMessage } from "@/i18n/feature-messages";
+import { graphicsPresetMessages } from "@/i18n/graphics-preset-messages";
+import { useT } from "@/i18n/provider";
+import { visualSectionsMessages } from "@/i18n/visual-sections-messages";
+import { visualSettingsMessages, type VisualSettingsText } from "@/i18n/visual-settings-messages";
+import "@/components/game/career-file.css";
 
 const PlayerStudio = lazy(() => import("@/components/game/players/PlayerStudio"));
-
 const CinematicStudio = lazy(() => import("@/components/game/cinematic/CinematicStudio"));
 
-const MOW_LABEL: Record<MowPattern, string> = {
-  stripes: "Faixas",
-  checker: "Xadrez",
-  rings: "Anéis",
-  diagonal: "Diagonal",
-  wide: "Faixas largas",
-  diamond: "Losango",
-  fine: "Xadrez fino",
-  spiral: "Caracol",
-  bands: "Faixas transversais",
-};
+const MOW_PATTERNS = Object.keys(MOW_PREVIEW) as MowPattern[];
+/** Smallest and largest value of each slider; 1 is the game as it was drawn. */
+const SLIDERS = {
+  grassDensity: [0, 1.5],
+  crowdDensity: [0.2, 1.5],
+  resolutionScale: [0.6, 1.2],
+  particles: [0, 1.5],
+  postIntensity: [0.2, 1.4],
+  grassWear: [0, 1],
+} as const;
+const STEP = 0.05;
 
-const WEATHER_LABEL: Record<Weather, string> = {
-  seco: "Seco",
-  molhado: "Molhado",
-  chuva: "Chuva",
-  neve: "Neve",
-};
-
-const FRAME_TARGET_LABEL = "Meta de quadros";
-
-const TIME_LABEL: Record<TimeOfDay, string> = {
-  dia: "Dia",
-  entardecer: "Entardecer",
-  noite: "Noite",
-};
-
-/** Prévia simples do corte do gramado (sem 3D, leve no celular). */
-function MowPreview({ pattern }: { pattern: MowPattern }) {
-  const a = "#2f7d3a";
-  const b = "#3d9a4a";
-  const bg: Record<MowPattern, string> = {
-    stripes: `repeating-linear-gradient(90deg, ${a} 0 12px, ${b} 12px 24px)`,
-    wide: `repeating-linear-gradient(90deg, ${a} 0 26px, ${b} 26px 52px)`,
-    diagonal: `repeating-linear-gradient(45deg, ${a} 0 14px, ${b} 14px 28px)`,
-    checker: `repeating-linear-gradient(90deg, ${a} 0 16px, ${b} 16px 32px), repeating-linear-gradient(0deg, rgba(255,255,255,.06) 0 16px, transparent 16px 32px)`,
-    rings: `repeating-radial-gradient(circle at 50% 50%, ${a} 0 12px, ${b} 12px 24px)`,
-    diamond: `repeating-linear-gradient(45deg, ${a} 0 14px, ${b} 14px 28px), repeating-linear-gradient(-45deg, rgba(255,255,255,.07) 0 14px, transparent 14px 28px)`,
-    fine: `repeating-linear-gradient(90deg, ${a} 0 8px, ${b} 8px 16px), repeating-linear-gradient(0deg, rgba(255,255,255,.06) 0 8px, transparent 8px 16px)`,
-    spiral: `repeating-radial-gradient(circle at 50% 50%, ${a} 0 10px, ${b} 10px 20px), repeating-linear-gradient(90deg, rgba(255,255,255,.05) 0 18px, transparent 18px 36px)`,
-    bands: `repeating-linear-gradient(0deg, ${a} 0 20px, ${b} 20px 40px)`,
-  };
+/** A block that starts closed. `onDemand` builds what is inside only while it is open. */
+function Fold({
+  title,
+  hint,
+  onDemand = false,
+  children,
+}: {
+  title: string;
+  hint: string;
+  onDemand?: boolean;
+  children: ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
   return (
-    <div
-      aria-hidden
-      className="h-16 w-full rounded-lg border border-border/60"
-      style={{ backgroundImage: bg[pattern], backgroundBlendMode: "overlay" }}
-    />
+    <details className="file-more" onToggle={(event) => setOpen(event.currentTarget.open)}>
+      <summary>
+        <span className="min-w-0 flex-1">
+          <strong>{title}</strong>
+          <small>{hint}</small>
+        </span>
+        <ChevronDown size={18} aria-hidden="true" />
+      </summary>
+      {onDemand && !open ? null : children}
+    </details>
   );
 }
 
-function Slider({
+/** The studios are taller than the screen: a full screen of wait keeps what
+ * comes below from jumping when they arrive. */
+function Studio({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-dvh">
+          <SkeletonRows rows={5} label={label} />
+        </div>
+      }
+    >
+      {children}
+    </Suspense>
+  );
+}
+
+function Toggle({
   label,
-  value,
-  min,
-  max,
-  step,
-  onChange,
   hint,
+  checked,
+  onChange,
 }: {
   label: string;
-  value: number;
-  min: number;
-  max: number;
-  step: number;
-  onChange: (v: number) => void;
-  hint?: string;
+  hint: string;
+  checked: boolean;
+  onChange: (checked: boolean) => void;
 }) {
-  const displayValue = value.toLocaleString("pt-BR", {
-    minimumFractionDigits: 1,
-    maximumFractionDigits: 2,
-  });
+  const id = useId();
   return (
     <div>
-      <div className="flex justify-between text-xs uppercase tracking-wide text-muted-foreground">
-        <span>{label}</span>
-        <span className="tabular-nums">{displayValue}×</span>
-      </div>
-      <input
-        type="range"
-        min={min}
-        max={max}
-        step={Math.min(step, 0.05)}
-        value={value}
-        onChange={(e) => onChange(Number(e.target.value))}
-        className="mt-2 w-full accent-primary"
-        aria-label={label}
-        aria-valuetext={`${displayValue} vezes`}
-      />
-      {hint ? <p className="mt-1 text-[11px] text-muted-foreground">{hint}</p> : null}
+      <label className="creation-check">
+        <input
+          type="checkbox"
+          aria-describedby={id}
+          checked={checked}
+          onChange={(event) => onChange(event.target.checked)}
+        />
+        {label}
+      </label>
+      <p id={id} className="creation-note">
+        {hint}
+      </p>
     </div>
   );
 }
 
 export function VisualPage() {
+  const { lang } = useT();
+  const text = visualSettingsMessages(lang);
+  const blocks = visualSectionsMessages(lang);
+  const presets = graphicsPresetMessages(lang);
+  const { career: ready, settling } = useCareer();
+  const career = ready ?? settling;
+  const v = useVisual();
+  const preset = activeGraphicsPreset(v);
   const [gpu, setGpu] = useState(false);
   useEffect(() => setGpu(webgpuEnabled()), []);
-  const { career } = useCareer();
-  const v = useVisual();
+  const [wasReset, setWasReset] = useState(false);
 
-  const myClub = career ? CLUBS[career.clubId] : undefined;
-  const leagueClubs = career ? (getLeague(career.leagueId)?.clubs ?? []) : [];
-  const clubs = leagueClubs.length ? leagueClubs : myClub ? [myClub] : [];
+  const studioClub = career?.clubId ?? "fla";
+  const clubs = career ? getLeague(career.leagueId).clubs : [];
+  const percent = new Intl.NumberFormat(featureMessageLanguage(lang), {
+    style: "percent",
+    maximumFractionDigits: 0,
+  });
+  const auto = { id: "auto" as const, label: text.auto };
+  /** The choices of one family, named by the texts that start with its prefix. */
+  const named = <const T extends string>(prefix: string, ids: readonly T[]) =>
+    ids.map((id) => ({ id, label: text[`${prefix}_${id}` as keyof VisualSettingsText] }));
 
-  const effectiveMow: MowPattern = v.mow === "auto" ? "stripes" : v.mow;
+  function change(patch: Partial<VisualSettings>) {
+    setVisual(patch);
+    setWasReset(false);
+  }
+  function changeFrames(target: string) {
+    if (target === "120") change(graphicsPresetPatch("performance120"));
+    // Holding 60 is the governor's work, so it has to be on.
+    else if (target === "60") change({ frameTarget: 60, adaptive: true });
+    else change({ frameTarget: "auto" });
+  }
+  const slider = (key: keyof typeof SLIDERS, hint: string) => (
+    <RangeField
+      key={key}
+      label={text[key]}
+      description={hint}
+      text={percent.format(v[key])}
+      min={SLIDERS[key][0]}
+      max={SLIDERS[key][1]}
+      step={STEP}
+      value={v[key]}
+      onChange={(value) =>
+        change({
+          [key]: value,
+          ...(key === "resolutionScale" ? { frameTarget: "auto" as const } : {}),
+        })
+      }
+    />
+  );
+  const tint = percent.format(Math.abs(v.grassTint));
 
   return (
     <GameShell career={career}>
-      <div className="rounded-2xl border border-border/60 surface-card p-5">
-        <div className="flex flex-wrap items-start gap-3">
-          <div className="min-w-0 flex-1">
-            <ScreenHeader title="Ajustes visuais" />
-            <p className="mt-1 text-sm text-muted-foreground">
-              Deixe o jogo mais bonito ou mais leve. Tudo fica salvo neste aparelho e vale para
-              todas as partidas.
-            </p>
-          </div>
-          <Button type="button" variant="outline" onClick={() => resetVisual()}>
-            <RotateCcw size={16} /> Restaurar
-          </Button>
-        </div>
-      </div>
-      <Suspense
-        fallback={
-          <div
-            role="status"
-            className="mt-4 flex h-64 items-center justify-center rounded-2xl border border-border text-sm text-muted-foreground"
-          >
-            Preparando a prévia dos atletas…
-          </div>
-        }
-      >
-        <PlayerStudio clubId={career?.clubId ?? "fla"} />
-      </Suspense>
-      <Suspense
-        fallback={
-          <p role="status" className="mt-5 text-sm text-muted-foreground">
-            Preparando o cinema da carreira…
+      <div className="file-page" lang={featureMessageLanguage(lang)} dir="ltr">
+        <header className="file-head">
+          <h1>{text.title}</h1>
+          <p>
+            {preset
+              ? fillMessage(blocks.now, { name: presets[preset] })
+              : untouchedGraphics(v)
+                ? blocks.nowAuto
+                : blocks.nowCustom}
           </p>
-        }
-      >
-        <CinematicStudio clubId={career?.clubId ?? "fla"} />
-      </Suspense>
+        </header>
 
-      <GraphicsPresets />
-      <CeremonyOptions />
-      <section className="mt-4 grid gap-4 lg:grid-cols-2">
-        <article className="rounded-2xl border border-border/60 surface-card p-5">
-          <h2 className="font-display text-lg uppercase tracking-wide">Qualidade</h2>
-          <div className="mt-4 space-y-4">
+        <GraphicsPresets />
+        <CeremonyOptions />
+
+        <Fold title={blocks.fine} hint={blocks.fineHint}>
+          <div className="grid items-start gap-6 lg:grid-cols-2">
             <Chips
-              label="Nível geral"
+              label={text.level}
               value={v.quality}
-              onChange={(quality) =>
-                setVisual({ quality: quality as QualityPref, frameTarget: "auto" })
-              }
-              options={[
-                { id: "auto" as const, label: "Automático" },
-                { id: "baixa" as const, label: "Baixa" },
-                { id: "media" as const, label: "Média" },
-                { id: "alta" as const, label: "Alta" },
-                { id: "cinema" as const, label: "Cinema" },
-              ]}
+              onChange={(quality) => change({ quality, frameTarget: "auto" })}
+              options={[auto, ...named("quality", ["baixa", "media", "alta", "cinema"])]}
             />
             <Chips
-              label={FRAME_TARGET_LABEL}
+              label={text.frames}
               value={String(v.frameTarget)}
-              onChange={(target) =>
-                setVisual({
-                  ...(target === "120"
-                    ? graphicsPresetPatch("performance120")
-                    : target === "60"
-                      ? // Holding 60 is the governor's work, so it has to be on.
-                        { frameTarget: 60 as const, adaptive: true }
-                      : { frameTarget: "auto" as const }),
-                })
-              }
+              onChange={changeFrames}
               options={[
-                { id: "auto", label: "Automático" },
-                { id: "60", label: "60 FPS" },
-                { id: "120", label: "120 FPS (PC)" },
+                { id: "auto", label: text.auto },
+                { id: "60", label: text.frames60 },
+                { id: "120", label: text.frames120 },
               ]}
             />
             <Chips
-              label="Riqueza das texturas"
+              label={text.textures}
               value={v.textureDetail}
-              onChange={(textureDetail) => setVisual({ textureDetail })}
-              options={[
-                { id: "baixa" as const, label: "Baixa" },
-                { id: "media" as const, label: "Média" },
-                { id: "alta" as const, label: "Alta" },
-              ]}
+              onChange={(textureDetail) => change({ textureDetail })}
+              options={named("quality", ["baixa", "media", "alta"])}
             />
             <Chips
-              label="Detalhe dos jogadores"
+              label={text.players}
               value={v.playerDetail}
-              onChange={(playerDetail) => setVisual({ playerDetail })}
-              options={[
-                { id: "simples" as const, label: "Simples" },
-                { id: "padrao" as const, label: "Padrão" },
-                { id: "detalhado" as const, label: "Detalhado" },
-              ]}
-            />
-            <Slider
-              label="Grama"
-              value={v.grassDensity}
-              min={0}
-              max={1.5}
-              step={0.1}
-              onChange={(grassDensity) => setVisual({ grassDensity })}
-              hint="Menos grama deixa o jogo bem mais leve no celular."
-            />
-            <Slider
-              label="Torcida"
-              value={v.crowdDensity}
-              min={0.2}
-              max={1.5}
-              step={0.1}
-              onChange={(crowdDensity) => setVisual({ crowdDensity })}
-              hint="Quantidade de pessoas nas arquibancadas."
-            />
-            <label className="flex items-center justify-between gap-3 rounded-xl border border-border/60 p-3 text-sm">
-              <span>
-                <span id="visual-effects-title">Efeitos de imagem</span>
-                <span id="visual-effects-hint" className="block text-[11px] text-muted-foreground">
-                  Brilho, foco e granulado de transmissão de TV.
-                </span>
-              </span>
-              <input
-                type="checkbox"
-                aria-labelledby="visual-effects-title"
-                aria-describedby="visual-effects-hint"
-                checked={v.postFx}
-                onChange={(e) => setVisual({ postFx: e.target.checked })}
-                className="size-5 accent-primary"
-              />
-            </label>
-            <label className="flex items-center justify-between gap-3 rounded-xl border border-border/60 p-3 text-sm">
-              <span>
-                <span id="visual-gpu-title">Modo gráfico experimental (WebGPU)</span>
-                <span id="visual-gpu-hint" className="block text-[11px] text-muted-foreground">
-                  Pode render mais rápido em placas novas. Se der erro, o jogo volta sozinho para o
-                  modo estável.
-                </span>
-              </span>
-              <input
-                type="checkbox"
-                aria-labelledby="visual-gpu-title"
-                aria-describedby="visual-gpu-hint"
-                checked={gpu}
-                onChange={(e) => {
-                  setWebgpuEnabled(e.target.checked);
-                  setGpu(e.target.checked);
-                }}
-                className="size-5 accent-primary"
-              />
-            </label>
-
-            <Slider
-              label="Força dos efeitos"
-              value={v.postIntensity}
-              min={0.2}
-              max={1.4}
-              step={0.1}
-              onChange={(postIntensity) => setVisual({ postIntensity })}
-              hint="Quanto mais forte, mais 'cara de TV' — e mais pesado."
-            />
-            <Slider
-              label="Partículas"
-              value={v.particles}
-              min={0}
-              max={1.5}
-              step={0.1}
-              onChange={(particles) => setVisual({ particles })}
-              hint="Chuva, neve, confete e fumaça."
-            />
-            <Slider
-              label="Nitidez do 3D"
-              value={v.resolutionScale}
-              min={0.6}
-              max={1.2}
-              step={0.1}
-              onChange={(resolutionScale) => setVisual({ resolutionScale, frameTarget: "auto" })}
-              hint={
-                v.frameTarget === 120
-                  ? "80–100% no modo 120 FPS. Mover o controle ativa o ajuste manual."
-                  : "Abaixe para ganhar desempenho no celular."
-              }
+              onChange={(playerDetail) => change({ playerDetail })}
+              options={named("players", ["simples", "padrao", "detalhado"])}
             />
             <Chips
-              label="Sombras"
+              label={text.shadows}
               value={v.shadows}
-              onChange={(shadows) => setVisual({ shadows: shadows as ShadowPref })}
-              options={[
-                { id: "auto" as const, label: "Automático" },
-                { id: "ligadas" as const, label: "Ligadas" },
-                { id: "desligadas" as const, label: "Desligadas" },
-              ]}
+              onChange={(shadows) => change({ shadows })}
+              options={[auto, ...named("shadows", ["ligadas", "desligadas"])]}
             />
-            <label className="flex items-center justify-between gap-3 rounded-xl border border-border/60 p-3 text-sm">
-              <span>
-                <span id="visual-auto-title">Ajuste automático</span>
-                <span id="visual-auto-hint" className="block text-[11px] text-muted-foreground">
-                  O jogo baixa ou sobe a qualidade sozinho para não travar.
-                </span>
-              </span>
-              <input
-                type="checkbox"
-                aria-labelledby="visual-auto-title"
-                aria-describedby="visual-auto-hint"
-                checked={v.adaptive}
-                onChange={(e) => setVisual({ adaptive: e.target.checked, frameTarget: "auto" })}
-                className="size-5 accent-primary"
-              />
-            </label>
-            <label className="flex items-center justify-between gap-3 rounded-xl border border-border/60 p-3 text-sm">
-              <span>
-                <span id="visual-meter-title">Medidor de desempenho</span>
-                <span id="visual-meter-hint" className="block text-[11px] text-muted-foreground">
-                  Mostra na partida os quadros por segundo, a média e o pior caso (p95).
-                </span>
-              </span>
-              <input
-                type="checkbox"
-                aria-labelledby="visual-meter-title"
-                aria-describedby="visual-meter-hint"
-                checked={v.showFps}
-                onChange={(e) => setVisual({ showFps: e.target.checked })}
-                className="size-5 accent-primary"
-              />
-            </label>
-            <label className="block rounded-xl border border-border/60 p-3 text-sm">
-              <span>
-                Placas do estádio
-                <span className="block text-[11px] text-muted-foreground">
-                  Coloque sites de marcas separados por vírgula (ex.: nike.com, spotify.com) e os
-                  logos aparecem nas placas de LED à beira do campo.
-                </span>
-              </span>
-              <input
-                key={v.sponsors.join(",")}
-                className="mt-2 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm"
-                defaultValue={v.sponsors.join(", ")}
-                placeholder="nike.com, spotify.com"
-                onBlur={(e) =>
-                  setVisual({
-                    sponsors: e.target.value
-                      .split(",")
-                      .map((s) => s.trim())
-                      .filter(Boolean)
-                      .slice(0, 8),
-                  })
-                }
-              />
-            </label>
+            {slider("grassDensity", text.grassDensityHint)}
+            {slider("crowdDensity", text.crowdDensityHint)}
+            {slider(
+              "resolutionScale",
+              v.frameTarget === 120 ? text.resolutionScale120 : text.resolutionScaleHint,
+            )}
+            {slider("particles", text.particlesHint)}
+            <Toggle
+              label={text.postFx}
+              hint={text.postFxHint}
+              checked={v.postFx}
+              onChange={(postFx) => change({ postFx })}
+            />
+            {v.postFx ? slider("postIntensity", text.postIntensityHint) : null}
+            <Toggle
+              label={text.adaptive}
+              hint={text.adaptiveHint}
+              checked={v.adaptive}
+              onChange={(adaptive) => change({ adaptive, frameTarget: "auto" })}
+            />
+            <Toggle
+              label={text.showFps}
+              hint={text.showFpsHint}
+              checked={v.showFps}
+              onChange={(showFps) => change({ showFps })}
+            />
+            <Toggle
+              label={text.gpu}
+              hint={text.gpuHint}
+              checked={gpu}
+              onChange={(on) => {
+                setWebgpuEnabled(on);
+                setGpu(on);
+              }}
+            />
           </div>
-        </article>
+        </Fold>
 
-        <article className="rounded-2xl border border-border/60 surface-card p-5">
-          <h2 className="font-display text-lg uppercase tracking-wide">Clima e horário</h2>
-          <div className="mt-4 space-y-4">
+        <Fold title={blocks.world} hint={blocks.worldHint}>
+          <div className="grid items-start gap-6 lg:grid-cols-2">
             <Chips
-              label="Clima"
+              label={text.weather}
               value={v.weather}
-              onChange={(weather) => setVisual({ weather: weather as Auto<Weather> })}
-              options={[
-                { id: "auto" as const, label: "Automático" },
-                ...(Object.keys(WEATHER_LABEL) as Weather[]).map((w) => ({
-                  id: w,
-                  label: WEATHER_LABEL[w],
-                })),
-              ]}
+              onChange={(weather) => change({ weather })}
+              options={[auto, ...named("weather", ["seco", "molhado", "chuva", "neve"])]}
             />
             <Chips
-              label="Horário"
+              label={text.time}
               value={v.time}
-              onChange={(time) => setVisual({ time: time as Auto<TimeOfDay> })}
-              options={[
-                { id: "auto" as const, label: "Automático" },
-                ...(Object.keys(TIME_LABEL) as TimeOfDay[]).map((t) => ({
-                  id: t,
-                  label: TIME_LABEL[t],
-                })),
-              ]}
+              onChange={(time) => change({ time })}
+              options={[auto, ...named("time", ["dia", "entardecer", "noite"])]}
             />
-            <Chips
-              label="Corte do gramado"
-              value={v.mow}
-              onChange={(mow) => setVisual({ mow: mow as Auto<MowPattern> })}
-              options={[
-                { id: "auto" as const, label: "Automático" },
-                ...MOW_PATTERNS.map((m) => ({ id: m, label: MOW_LABEL[m] })),
-              ]}
-            />
-            <MowPreview pattern={effectiveMow} />
-            <Slider
-              label="Vento"
-              value={v.wind === "auto" ? 0.5 : v.wind}
+            <RangeField
+              label={text.wind}
+              description={v.wind === "auto" ? text.windAuto : text.windFixed}
+              text={v.wind === "auto" ? text.auto : percent.format(v.wind)}
               min={0}
               max={1}
-              step={0.1}
-              onChange={(wind) => setVisual({ wind })}
-              hint={
-                v.wind === "auto"
-                  ? "Automático: cada partida sorteia o vento. Mexa para fixar."
-                  : "Vento fixo em todas as partidas."
-              }
+              step={STEP}
+              value={v.wind === "auto" ? 0.5 : v.wind}
+              onChange={(wind) => change({ wind })}
             />
-            {v.wind !== "auto" ? (
-              <button
-                type="button"
-                onClick={() => setVisual({ wind: "auto" })}
-                className="rounded-full border border-border/60 px-3 py-1 text-[11px] text-muted-foreground hover:border-primary/50"
+            {v.wind === "auto" ? null : (
+              <Button
+                variant="outline"
+                className="justify-self-start"
+                onClick={() => change({ wind: "auto" })}
               >
-                Voltar o vento para automático
-              </button>
-            ) : null}
-            <Slider
-              label="Tom do gramado"
-              value={v.grassTint}
+                {text.windReset}
+              </Button>
+            )}
+            <Chips
+              label={text.mow}
+              value={v.mow}
+              onChange={(mow) => change({ mow })}
+              options={[auto, ...named("mow", MOW_PATTERNS)]}
+            />
+            <div
+              aria-hidden="true"
+              className="h-16 rounded-lg border border-border"
+              style={{ backgroundImage: MOW_PREVIEW[v.mow === "auto" ? "stripes" : v.mow] }}
+            />
+            <RangeField
+              label={text.grassTint}
+              text={
+                v.grassTint === 0
+                  ? text.tintNone
+                  : fillMessage(v.grassTint < 0 ? text.tintLighter : text.tintDarker, {
+                      n: tint,
+                    })
+              }
               min={-1}
               max={1}
-              step={0.1}
-              onChange={(grassTint) => setVisual({ grassTint })}
-              hint="Negativo deixa a grama mais clara; positivo, mais escura."
+              step={STEP}
+              value={v.grassTint}
+              onChange={(grassTint) => change({ grassTint })}
             />
-            <Slider
-              label="Desgaste do gramado"
-              value={v.grassWear}
-              min={0}
-              max={1}
-              step={0.1}
-              onChange={(grassWear) => setVisual({ grassWear })}
-              hint="Campo impecável ou bem castigado pelos jogos."
-            />
+            {slider("grassWear", text.grassWearHint)}
+            <Field label={text.sponsors} hint={text.sponsorsHint}>
+              <Input
+                key={v.sponsors.join(",")}
+                defaultValue={v.sponsors.join(", ")}
+                placeholder="nike.com, spotify.com"
+                onBlur={(event) => {
+                  const sponsors = event.target.value
+                    .split(",")
+                    .map((site) => site.trim())
+                    .filter(Boolean)
+                    .slice(0, 8);
+                  if (sponsors.join() !== v.sponsors.join()) change({ sponsors });
+                }}
+              />
+            </Field>
           </div>
-        </article>
-      </section>
+        </Fold>
 
-      {clubs.length ? (
-        <SectionCard className="mt-4 rounded-2xl border border-border/60 surface-card p-5">
-          <h2 className="font-display text-lg uppercase tracking-wide">Corte por clube</h2>
-          <p className="mt-1 text-xs text-muted-foreground">
-            Cada estádio pode ter o seu desenho de grama nos jogos em casa.
-          </p>
-          <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-            {clubs.map((c) => {
-              const cur = v.byClub[c.id]?.mow;
-              return (
-                <div key={c.id} className="rounded-xl border border-border/60 p-3">
-                  <div className="flex items-center gap-2">
-                    <Crest club={c} size={26} detail="simple" />
-                    <span className="truncate text-sm font-medium">{c.name}</span>
-                  </div>
-                  <div className="mt-2 flex flex-wrap gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => setClubVisual(c.id, null)}
-                      className={`rounded-full border px-2.5 py-1 text-[11px] transition ${
-                        !cur
-                          ? "border-primary bg-primary/15 text-primary"
-                          : "border-border/60 text-muted-foreground hover:border-primary/50"
-                      }`}
+        {clubs.length ? (
+          <Fold title={blocks.byClub} hint={blocks.byClubHint} onDemand>
+            <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+              {clubs.map((club) => (
+                <li key={club.id} className="flex items-end gap-3">
+                  <Crest club={club} size={44} detail="simple" />
+                  <Field label={club.name} className="flex-1">
+                    <NativeSelect
+                      value={v.byClub[club.id]?.mow ?? ""}
+                      onChange={(event) => {
+                        const mow = event.target.value as MowPattern | "";
+                        setClubVisual(club.id, mow ? { mow } : null);
+                        setWasReset(false);
+                      }}
                     >
-                      Automático
-                    </button>
-                    {MOW_PATTERNS.map((m) => (
-                      <button
-                        key={m}
-                        type="button"
-                        onClick={() => setClubVisual(c.id, { mow: m })}
-                        className={`rounded-full border px-2.5 py-1 text-[11px] transition ${
-                          cur === m
-                            ? "border-primary bg-primary/15 text-primary"
-                            : "border-border/60 text-muted-foreground hover:border-primary/50"
-                        }`}
-                      >
-                        {MOW_LABEL[m]}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </SectionCard>
-      ) : null}
+                      <option value="">{text.auto}</option>
+                      {named("mow", MOW_PATTERNS).map(({ id, label }) => (
+                        <option key={id} value={id}>
+                          {label}
+                        </option>
+                      ))}
+                    </NativeSelect>
+                  </Field>
+                </li>
+              ))}
+            </ul>
+          </Fold>
+        ) : null}
+
+        <Fold title={blocks.athletes} hint={blocks.athletesHint} onDemand>
+          <Studio label={text.loadingAthletes}>
+            <PlayerStudio clubId={studioClub} />
+          </Studio>
+        </Fold>
+        <Fold title={blocks.scenes} hint={blocks.scenesHint} onDemand>
+          <Studio label={text.loadingScenes}>
+            <CinematicStudio clubId={studioClub} />
+          </Studio>
+        </Fold>
+
+        <div className="mt-6 grid justify-items-start gap-4">
+          <AskFirst
+            icon={<RotateCcw aria-hidden="true" />}
+            label={text.reset}
+            variant="outline"
+            question={text.resetAsk}
+            yes={text.resetYes}
+            no={text.cancel}
+            onYes={() => {
+              resetVisual();
+              setWasReset(true);
+            }}
+          />
+          {wasReset ? (
+            <Alert variant="success">
+              <CircleCheck aria-hidden="true" />
+              <AlertContent>{text.resetDone}</AlertContent>
+            </Alert>
+          ) : null}
+        </div>
+      </div>
     </GameShell>
   );
 }

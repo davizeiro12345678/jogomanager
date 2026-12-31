@@ -1,83 +1,72 @@
-import { StickyPlayCta } from "@/components/StickyPlayCta";
-
 import { Link } from "@tanstack/react-router";
 
+import { LeagueLinks } from "@/components/LeagueExtras";
 import { PublicLinks } from "@/components/PublicLinks";
-
-import { LEAGUE_LABELS } from "@/lib/league-labels";
+import { StickyPlayCta } from "@/components/StickyPlayCta";
+import { buttonVariants } from "@/components/ui/button-variants";
+import { useT } from "@/i18n/context";
+import { featureMessages } from "@/i18n/feature-messages";
+import { guideHome } from "@/i18n/guide-home-messages";
+import { usePageMessages } from "@/i18n/page-messages";
+import { tablesMessages } from "@/i18n/pages/tables";
 import { TABELAS_INDEX_PATH as PATH } from "@/lib/public-route-paths";
 
+const headingClass = "font-display text-2xl leading-tight";
+
 export function TablesIndex() {
+  const words = usePageMessages(tablesMessages);
+  const { home } = featureMessages(useT().lang, guideHome);
   return (
-    <main className="pitch-bg min-h-dvh px-4 pb-28 pt-14 sm:pb-14">
-      <div className="mx-auto max-w-5xl">
-        <p className="font-display text-xs uppercase tracking-[0.4em] text-primary">Futebol real</p>
-        <h1 className="mt-3 font-display text-4xl leading-tight sm:text-5xl">
-          Tabelas das principais ligas
-        </h1>
-        <p className="mt-4 max-w-2xl text-muted-foreground">
-          Cada página traz a classificação da temporada atual, quem rende melhor em casa e fora, o
-          melhor ataque, a defesa mais sólida, a forma das últimas cinco rodadas e os jogadores
-          lesionados. Use essas informações para escolher o clube da sua carreira de técnico.
-        </p>
-        <ul className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {Object.entries(LEAGUE_LABELS).map(([slug, l]) => (
-            <li key={slug}>
-              <Link
-                to="/tabelas/$slug"
-                params={{ slug }}
-                className="block rounded-xl border border-border/60 surface-card p-5 transition hover:border-primary"
-              >
-                <span className="font-display text-lg">{l.name}</span>
-                <span className="mt-1 block text-xs text-muted-foreground">{l.country}</span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-        <section className="mt-14 grid gap-8 lg:grid-cols-2" aria-labelledby="tables-how">
-          <div>
-            <h2 id="tables-how" className="font-display text-2xl">
-              O que cada tabela mostra
-            </h2>
-            <ul className="mt-4 space-y-3 text-sm leading-relaxed text-muted-foreground">
-              <li>
-                <strong className="text-foreground">Classificação completa:</strong> pontos, jogos,
-                vitórias, empates, derrotas, gols pró e contra e saldo de cada clube.
-              </li>
-              <li>
-                <strong className="text-foreground">Casa e fora:</strong> times que somam muito em
-                casa e pouco fora costumam depender do mando — algo a considerar na sua tática.
-              </li>
-              <li>
-                <strong className="text-foreground">Forma recente:</strong> os últimos cinco
-                resultados mostram quem está em alta antes da próxima rodada.
-              </li>
-              <li>
-                <strong className="text-foreground">Artilharia e assistências:</strong> os jogadores
-                que mais decidem no campeonato.
-              </li>
-              <li>
-                <strong className="text-foreground">Desfalques:</strong> atletas lesionados ou
-                suspensos informados pela fonte de dados.
-              </li>
-            </ul>
-          </div>
-          <div>
-            <h2 className="font-display text-2xl">Da tabela real para a sua carreira</h2>
-            <p className="mt-4 text-sm leading-relaxed text-muted-foreground">
-              Antes de criar sua carreira de técnico, veja como o clube está de verdade. Um time na
-              parte de baixo da tabela é um desafio de reconstrução; um líder exige manter o nível
-              com o elenco cansado e a pressão da diretoria. Os dados são atualizados a partir de
-              uma fonte esportiva externa e podem ter algumas horas de atraso em dia de rodada.
-            </p>
-            <Link to="/new" className="mt-4 inline-flex min-h-11 items-center text-sm text-primary">
-              Escolher meu clube e começar →
-            </Link>
-          </div>
+    <>
+      <main className="mx-auto grid max-w-5xl grid-cols-1 gap-12 px-4 py-6 sm:px-6 sm:py-12">
+        <div>
+          {/* The way back of the reading pages, whose stylesheet the tables do not load. */}
+          <Link
+            to="/"
+            className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-primary underline-offset-4 hover:underline"
+          >
+            <span aria-hidden="true" className="inline-block rtl:-scale-x-100">
+              ←
+            </span>
+            {home}
+          </Link>
+          <h1 className="mt-2 font-display text-3xl leading-tight sm:text-4xl">{words.title}</h1>
+          <p className="mt-3 max-w-2xl text-muted-foreground">{words.intro}</p>
+        </div>
+        <section aria-labelledby="tables-men">
+          <h2 id="tables-men" className={`mb-4 ${headingClass}`}>
+            {words.men}
+          </h2>
+          <LeagueLinks />
+        </section>
+        <section aria-labelledby="tables-how">
+          <h2 id="tables-how" className={headingClass}>
+            {words.contentsTitle}
+          </h2>
+          <dl className="mt-4 grid gap-x-8 sm:grid-cols-2">
+            {words.contents.map(({ name, text }) => (
+              <div key={name} className="border-t border-border py-3">
+                <dt className="font-semibold">{name}</dt>
+                <dd className="mt-1 text-muted-foreground">{text}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+        <section aria-labelledby="tables-career">
+          <h2 id="tables-career" className={headingClass}>
+            {words.careerTitle}
+          </h2>
+          <p className="mt-4 max-w-2xl text-muted-foreground">{words.career}</p>
+          <Link
+            to="/new"
+            className={buttonVariants({ size: "lg", className: "mt-6 max-sm:hidden" })}
+          >
+            {words.start}
+          </Link>
         </section>
         <PublicLinks exclude={PATH} />
-      </div>
+      </main>
       <StickyPlayCta />
-    </main>
+    </>
   );
 }

@@ -62,9 +62,9 @@ const NarrateInput = z.object({
 export type NarrateResult =
   { ok: true; audio: string } | { ok: false; reason: "unavailable" | "error" };
 
-/** Remove qualquer coisa que não pareça um nome de clube. */
-function safeTeam(raw: string): string {
-  return raw.replace(/[^\p{L}\p{N} .'-]/gu, "").slice(0, 28);
+/** Remove qualquer coisa que não pareça o nome de um clube ou de um jogador. */
+function safeName(raw: string, limit = 28): string {
+  return raw.replace(/[^\p{L}\p{N} .'-]/gu, "").slice(0, limit);
 }
 
 export const narrateEvent = createServerFn({ method: "POST" })
@@ -87,10 +87,10 @@ export const narrateEvent = createServerFn({ method: "POST" })
           ...(data.context.homeGoals !== undefined ? { homeGoals: data.context.homeGoals } : {}),
           ...(data.context.awayGoals !== undefined ? { awayGoals: data.context.awayGoals } : {}),
           ...(data.context.importance ? { importance: data.context.importance } : {}),
-          ...(data.context.player ? { player: safeTeam(data.context.player) } : {}),
+          ...(data.context.player ? { player: safeName(data.context.player, 36) } : {}),
         }
       : undefined;
-    const text = narrationLine(lang, event, safeTeam(data.team), data.variant, context);
+    const text = narrationLine(lang, event, safeName(data.team), data.variant, context);
     const role = broadcastRole(event);
     const voiceId = BROADCAST_VOICE[lang][role];
     const hype = event === "goal" || event === "save" || event === "post" || event === "redCard";
@@ -361,7 +361,7 @@ export const narratePrematch = createServerFn({ method: "POST" })
     const audio = await synthesize({
       apiKey,
       voiceId: FELIPE_VOICE_ID,
-      text: prematchIntroText(safeTeam(home.name), safeTeam(away.name), data.round),
+      text: prematchIntroText(safeName(home.name), safeName(away.name), data.round),
       format: "mp3_44100_128",
       language: "pt",
       models: narrationModels("scene", getServerEnv),

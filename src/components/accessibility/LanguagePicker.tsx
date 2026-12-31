@@ -1,7 +1,11 @@
 import { useMemo, useState, useId } from "react";
 import { Languages, Search } from "lucide-react";
 import { useT } from "@/i18n/provider";
-import { LANGS, LANG_NAMES, languageSearchText, RTL_LANGS, type Lang } from "@/i18n/locale-catalog";
+import { LANG_NAMES, languageSearchText, RTL_LANGS, type Lang } from "@/i18n/locale-catalog";
+import { RUNTIME_APPROVED_LOCALES } from "@/i18n/locale-runtime-manifest";
+
+/** The catalog also names languages the game does not speak yet; choosing one would do nothing. */
+const CHOICES: readonly Lang[] = RUNTIME_APPROVED_LOCALES;
 
 export function LanguagePicker() {
   const { lang, setLang, t } = useT();
@@ -9,14 +13,14 @@ export function LanguagePicker() {
   const [query, setQuery] = useState("");
   const normal = query.normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase().trim();
   const filtered = useMemo(
-    () => LANGS.filter((l) => languageSearchText(l, lang).includes(normal)),
+    () => CHOICES.filter((l) => languageSearchText(l, lang).includes(normal)),
     [normal, lang],
   );
   return (
     <div className="language-picker">
       <label className="preference-heading" htmlFor={id}>
         <Languages size={18} aria-hidden="true" /> {t("shell.language")}{" "}
-        <span className="preference-badge">{LANGS.length}</span>
+        <span className="preference-badge">{CHOICES.length}</span>
       </label>
       <div className="language-search">
         <Search size={17} aria-hidden="true" />

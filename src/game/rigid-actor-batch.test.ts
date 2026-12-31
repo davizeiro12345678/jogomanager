@@ -57,6 +57,8 @@ describe("animated sideline batching", () => {
     expect(batch.meshes).toHaveLength(1);
     expect(censusScene(root).total.triangles).toBe(before.total.triangles);
     const mesh = batch.meshes[0]!;
+    for (const attribute of Object.values(mesh.geometry.attributes))
+      expect(attribute.array).toBeInstanceOf(Float32Array);
     const position = mesh.geometry.getAttribute("position");
     const inverse = root.matrixWorld.clone().invert();
     for (const angle of [0, 0.7, -1.2]) {

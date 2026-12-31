@@ -1,15 +1,18 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
-import { useFrame } from "@react-three/fiber";
+import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { FIELD_X, FIELD_Z } from "@/game/sim-rules";
 import type { SimView } from "@/game/sim-contracts";
 import type { Quality } from "../Stadium3D";
 import { censusRef } from "@/game/scene-census";
 import { GoalNet } from "./GoalNet";
+import { lightNetCords, NET_ALPHA_TEST } from "@/game/goal-net-material";
+import { underStands } from "@/game/stand-shade";
 import { ktx2, onKtx2Ready } from "@/game/textures/ktx2";
 import { goalFrameStrike, loggedFrameStrike, type NetBall } from "@/game/net-dynamics";
 import { presentationBall } from "./stadium-ball";
 import { StaticBatch } from "./StaticBatch";
+import { castOnPitch, OVER_SHADOWS } from "../players/pitch-casters";
 
 let cachedNetTexture: THREE.Texture | null | undefined;
 
@@ -51,14 +54,14 @@ function netTexture() {
   return (cachedNetTexture = tex);
 }
 
-function useNetMaterial(repeatX: number, repeatY: number, high = false) {
+function useNetMaterial(repeatX: number, repeatY: number, high: boolean, webgl2: boolean) {
+  // WebGPU ignores the cord shader and keeps the standard cut-out net.
+  const alphaTest = webgl2 ? NET_ALPHA_TEST : 0.36;
   const material = useMemo(() => {
-    const source = (high ? ktx2("netMask") : null) ?? netTexture();
-    const alpha = source ? source.clone() : null;
     const mat = new THREE.MeshStandardMaterial({
       color: "#f6f9ff",
       emissive: "#dfecfb",
-      emissiveIntensity: high ? 0.045 : 0.028,
+      emissiveIntensity: webgl2 ? 0.015 : high ? 0.045 : 0.028,
       roughness: high ? 0.52 : 0.64,
       metalness: 0,
       transparent: true,
@@ -67,19 +70,30 @@ function useNetMaterial(repeatX: number, repeatY: number, high = false) {
       depthWrite: false,
       opacity: 0.9,
     });
+    if (webgl2) {
+      lightNetCords(mat);
+      underStands(mat);
+      // The shader draws the cords: this map stays empty, is never uploaded and
+      // only brings its UVs along. No mask is downloaded or painted either.
+      mat.alphaMap = new THREE.Texture();
+      mat.alphaTest = alphaTest;
+      return mat;
+    }
+    const source = (high ? ktx2("netMask") : null) ?? netTexture();
+    const alpha = source ? source.clone() : null;
     if (alpha) {
       alpha.userData["sourceTexture"] = source;
       alpha.repeat.set(repeatX, repeatY);
       alpha.needsUpdate = true;
       mat.alphaMap = alpha;
-      mat.alphaTest = 0.36;
+      mat.alphaTest = alphaTest;
     } else {
       mat.opacity = 0.2;
     }
     return mat;
-  }, [repeatX, repeatY, high]);
+  }, [repeatX, repeatY, high, webgl2, alphaTest]);
   useEffect(() => {
-    if (!high) return undefined;
+    if (!high || webgl2) return undefined;
     const refresh = () => {
       const source = ktx2("netMask") ?? netTexture();
       if (!source) return;
@@ -90,7 +104,7 @@ function useNetMaterial(repeatX: number, repeatY: number, high = false) {
       next.repeat.set(repeatX, repeatY);
       next.needsUpdate = true;
       material.alphaMap = next;
-      material.alphaTest = 0.36;
+      material.alphaTest = alphaTest;
       material.opacity = 0.88;
       previous?.dispose();
       if (Boolean(previous) !== Boolean(next) || previous?.channel !== next.channel) {
@@ -99,7 +113,7 @@ function useNetMaterial(repeatX: number, repeatY: number, high = false) {
     };
     refresh();
     return onKtx2Ready(refresh);
-  }, [material, repeatX, repeatY, high]);
+  }, [material, repeatX, repeatY, high, webgl2, alphaTest]);
   useEffect(
     () => () => {
       // Each net owns its cloned mask; the KTX2/procedural cache retains the source map.
@@ -111,25 +125,19 @@ function useNetMaterial(repeatX: number, repeatY: number, high = false) {
   return material;
 }
 
-export function Goal({ side, quality, sim }: { side: number; quality: Quality; sim: SimView }) {
+export function Goal({
+  side,
+  quality,
+  sim,
+  webgl2 = true,
+}: {
+  side: number;
+  quality: Quality;
+  sim: SimView;
+  webgl2?: boolean;
+}) {
   const x = side * FIELD_X;
-  const netMaterial = useNetMaterial(1, 1, quality === "alta");
-  const tensionWires = useMemo(
-    () =>
-      [-3.66, 3.66].map((z) => {
-        const start = new THREE.Vector3(0, 2.44, z);
-        const end = new THREE.Vector3(side * 2.2, 0.05, z + Math.sign(z) * 0.15);
-        const direction = end.clone().sub(start);
-        return {
-          position: start.add(end).multiplyScalar(0.5).toArray() as [number, number, number],
-          quaternion: new THREE.Quaternion()
-            .setFromUnitVectors(new THREE.Vector3(0, 1, 0), direction.clone().normalize())
-            .toArray() as [number, number, number, number],
-          length: direction.length(),
-        };
-      }),
-    [side],
-  );
+  const netMaterial = useNetMaterial(1, 1, quality === "alta", webgl2);
   const post = <meshStandardMaterial color="#fdfdfd" roughness={0.22} metalness={0.08} />;
   // trave viva: só o toque real no poste/travessão treme a estrutura e pisca
   const frame = useRef<THREE.Group>(null);
@@ -138,6 +146,19 @@ export function Goal({ side, quality, sim }: { side: number; quality: Quality; s
   const cool = useRef(0);
   const previous = useRef<NetBall>({ x: 0, z: 0, height: 0, vx: 0, vz: 0 });
   const seen = useRef(sim.eventSeq ?? 0);
+  const scene = useThree((state) => state.scene);
+  // Posts and bar join the silhouettes of the athletes: the same tint, one shadow
+  // per floodlight, and the shake of a struck frame.
+  useEffect(
+    () =>
+      castOnPitch(scene, (shadows) => {
+        const at = frame.current?.matrixWorld;
+        if (!at) return;
+        for (const z of [-3.66, 3.66]) shadows.capsule(at, 0, 0.06, at, 2.44, 0.06, 0, 0, z, z);
+        shadows.capsule(at, 2.44, 0.06, at, 2.44, 0.06, 0, 0, -3.66, 3.66);
+      }),
+    [scene],
+  );
   useFrame((_, rawDt) => {
     const g = frame.current;
     const f = flash.current;
@@ -194,17 +215,31 @@ export function Goal({ side, quality, sim }: { side: number; quality: Quality; s
         />
       </mesh>
       <group ref={frame}>
-        <StaticBatch immutable signature={`goal-frame:${side}:${quality}`}>
+        {/* All of it over the shadow sheet, which would cut a dark band across the
+            foot of the posts, and in one order, so that it costs no other batch. */}
+        <StaticBatch
+          immutable
+          signature={`goal-frame:${side}:${quality}`}
+          dress={webgl2 ? underStands : undefined}
+        >
           {[-3.66, 3.66].map((z) => (
             <group key={z}>
-              <mesh position={[0, 1.22, z]} castShadow={quality === "alta"}>
-                <cylinderGeometry args={[0.06, 0.06, 2.44, 16]} />
+              <mesh
+                position={[0, 1.25, z]}
+                castShadow={quality === "alta"}
+                renderOrder={OVER_SHADOWS}
+              >
+                <cylinderGeometry args={[0.06, 0.06, 2.5, 16]} />
                 {post}
               </mesh>
-              {/* suporte traseiro da rede */}
-              <mesh position={[side * 1.05, 0.62, z]} rotation={[0, 0, side * 0.9]}>
-                <cylinderGeometry args={[0.035, 0.035, 2.2, 8]} />
-                {post}
+              {/* Free-standing pole that holds the back of the net, just outside the
+                  cloth and darker than the frame, which alone has to read as goal. */}
+              <mesh
+                position={[side * 1.95, 1.25, z + Math.sign(z) * 0.06]}
+                renderOrder={OVER_SHADOWS}
+              >
+                <cylinderGeometry args={[0.035, 0.035, 2.5, 8]} />
+                <meshStandardMaterial color="#8d949b" roughness={0.5} />
               </mesh>
             </group>
           ))}
@@ -212,24 +247,23 @@ export function Goal({ side, quality, sim }: { side: number; quality: Quality; s
             position={[0, 2.44, 0]}
             rotation={[Math.PI / 2, 0, 0]}
             castShadow={quality === "alta"}
+            renderOrder={OVER_SHADOWS}
           >
-            <cylinderGeometry args={[0.06, 0.06, 7.32, 16]} />
+            <cylinderGeometry args={[0.06, 0.06, 7.44, 16]} />
             {post}
           </mesh>
-          {tensionWires.map((wire, index) => (
-            <mesh key={`tension-${index}`} position={wire.position} quaternion={wire.quaternion}>
-              <cylinderGeometry args={[0.012, 0.012, wire.length, 4]} />
-              {post}
-            </mesh>
-          ))}
           {/* barras traseiras horizontais */}
-          <mesh position={[side * 1.9, 0.05, 0]} rotation={[Math.PI / 2, 0, 0]}>
+          <mesh
+            position={[side * 1.9, 0.05, 0]}
+            rotation={[Math.PI / 2, 0, 0]}
+            renderOrder={OVER_SHADOWS}
+          >
             <cylinderGeometry args={[0.04, 0.04, 7.32, 10]} />
             {post}
           </mesh>
         </StaticBatch>
         {/* rede: fundo (com barriga), laterais e teto */}
-        <GoalNet side={side} sim={sim} material={netMaterial} quality={quality} />
+        <GoalNet side={side} sim={sim} material={netMaterial} quality={quality} lit={!webgl2} />
       </group>
     </group>
   );
@@ -251,7 +285,7 @@ export function CornerFlags({ sim, webgl2 }: { sim: SimView; webgl2: boolean }) 
   const uYaw = useRef({ value: 0 });
   const dummy = useMemo(() => new THREE.Object3D(), []);
   const poleGeometry = useMemo(() => {
-    const g = new THREE.CylinderGeometry(0.05, 0.05, 1.5, 6);
+    const g = new THREE.CylinderGeometry(0.028, 0.028, 1.5, 6);
     g.translate(0, 0.75, 0);
     return g;
   }, []);
@@ -289,6 +323,7 @@ export function CornerFlags({ sim, webgl2 }: { sim: SimView; webgl2: boolean }) 
           .replace("#include <beginnormal_vertex>", normalMotion)
           .replace("#include <begin_vertex>", `#include <begin_vertex>\n${motion}`);
       };
+      underStands(poleMaterial);
     } else {
       poleMaterial.onBeforeCompile = () => {};
     }
@@ -332,7 +367,7 @@ export function CornerFlags({ sim, webgl2 }: { sim: SimView; webgl2: boolean }) 
             diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.88, 0.9, 0.86), checker * 0.72);`,
           );
       };
-    return m;
+    return webgl2 ? underStands(m) : m;
   }, [webgl2, motion, normalMotion]);
   useLayoutEffect(() => {
     cloth.color.set(clubColor);

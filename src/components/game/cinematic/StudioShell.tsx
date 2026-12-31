@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
 import { Clapperboard, UserRound } from "lucide-react";
+import { useT } from "@/i18n/context";
+import { gamePartMessages } from "@/i18n/game-part-messages";
 import "./studio.css";
 
 export function StudioShell({
@@ -9,24 +11,25 @@ export function StudioShell({
   current: "players" | "cinema";
   children: ReactNode;
 }) {
+  const words = gamePartMessages(useT().lang);
   return (
     <main className="studio-page">
       <div className="studio-shell">
-        <nav className="studio-nav" aria-label="Estúdios visuais">
+        <nav className="studio-nav" aria-label={words.studios}>
           <span className="studio-brand">
             JOGOMANAGER <span className="text-primary">/</span> STUDIO
           </span>
           <a href="/player-studio.html" aria-current={current === "players" ? "page" : undefined}>
             <UserRound size={15} />
-            Jogadores
+            {words.players}
           </a>
           <a href="/cinematic-studio.html" aria-current={current === "cinema" ? "page" : undefined}>
             <Clapperboard size={15} />
-            Cinema
+            {words.cinema}
           </a>
         </nav>
         <h1 className="sr-only">
-          {current === "players" ? "Estúdio de jogadores" : "Cinema da carreira"}
+          {current === "players" ? words.playersTitle : words.cinemaTitle}
         </h1>
         {children}
       </div>

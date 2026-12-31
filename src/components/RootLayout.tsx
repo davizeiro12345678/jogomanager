@@ -3,6 +3,7 @@ import { ConsentBanner } from "@/components/privacy/ConsentBanner";
 import { Outlet, useRouteContext, useRouter, useLocation } from "@tanstack/react-router";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 
+import { initialLanguage } from "../i18n/initial-language";
 import { I18nProvider, useT } from "../i18n/provider";
 import {
   isLightweightCssPath,
@@ -64,7 +65,7 @@ export function RootComponent() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <I18nProvider>
+      <I18nProvider initial={initialLanguage()}>
         <AccessibilityProvider>
           <RootReadingControls pathname={pathname} />
           <ConsentBanner />

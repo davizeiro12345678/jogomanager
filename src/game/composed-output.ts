@@ -69,6 +69,8 @@ const LIVE_SLICE_MS = 6;
 const POLL_MS = 16;
 /** A driver that answers this fast is reading its own cache. */
 const CACHED_MS = 600;
+/** A driver that never answers must not hold the picture. */
+export const PREPARE_TIMEOUT_MS = 8000;
 
 const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
@@ -93,7 +95,7 @@ export async function prepareOutput(
   camera: Camera,
   signal: AbortSignal,
   {
-    timeoutMs = 8000,
+    timeoutMs = PREPARE_TIMEOUT_MS,
     held = false,
     output,
   }: { timeoutMs?: number; held?: boolean; output?: OutputState } = {},

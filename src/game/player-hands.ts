@@ -1,17 +1,14 @@
-import type { PlayerAction } from "./animation";
-import { footballContactAt } from "./motion-metadata";
-
 export type HandSide = "L" | "R";
 export type FingerIndex = 0 | 1 | 2 | 3;
 export type HandJoint =
   `finger${HandSide}${FingerIndex}` | `fingerTip${HandSide}${FingerIndex}` | `thumb${HandSide}`;
 
-export const FINGER_LENGTHS = [0.98, 1.2, 1.12, 0.88] as const;
+export const FINGER_LENGTHS = [1.12, 1.27, 1.18, 0.92] as const;
 // A wider index/middle grip and a narrower little finger improve the
 // silhouette without changing topology or the articulation landmarks.
-export const FINGER_RADII = [0.163, 0.168, 0.158, 0.138] as const;
-export const FINGER_CENTERS_Y = [1.8, 1.9, 1.85, 1.72] as const;
-export const FINGER_SPACING = 0.335;
+export const FINGER_RADII = [0.145, 0.149, 0.141, 0.122] as const;
+export const FINGER_CENTERS_Y = [1.89, 1.98, 1.92, 1.73] as const;
+export const FINGER_SPACING = 0.325;
 /** Anatomical position (palm facing +Z): thumb & index sit laterally (+side), pinky medially (-side). */
 export const fingerX = (index: number, radius: number, side = 1) =>
   side * (1.5 - index) * radius * FINGER_SPACING;
@@ -48,12 +45,8 @@ export function handBoneSpecs(radius: number): HandBoneSpec[] {
   return specs;
 }
 
-const clamp = (n: number, min: number, max: number) =>
+export const clamp = (n: number, min: number, max: number) =>
   Math.max(min, Math.min(max, Number.isFinite(n) ? n : min));
-const smooth = (u: number) => {
-  const t = clamp(u, 0, 1);
-  return t * t * (3 - 2 * t);
-};
 
 export interface HandPose {
   grip: number;
@@ -61,117 +54,6 @@ export interface HandPose {
   wrist: number;
   pronation?: number;
   deviation?: number;
-}
-
-export type HandMotionPose = HandPose & { pronation: number; deviation: number };
-
-/** Cosmetic gestures stay independent of possession, ball physics and saves. */
-export function handPoseAt(
-  action: PlayerAction | null,
-  progress: number,
-  speed: number,
-  side?: HandSide,
-  output?: HandMotionPose,
-): HandMotionPose {
-  const u = clamp(progress, 0, 1);
-  const effort = clamp(speed / 8, 0, 1);
-  let grip = 0.22 + effort * 0.28;
-  let spread = 0.012;
-  let wrist = effort * 0.075;
-  let pronation = 0;
-  let deviation = 0;
-  if (
-    /^(shot|shotPower|shotPlaced|chip|volley|firstTime|pass|passLong|cross|goalKick)$/.test(
-      action ?? "",
-    )
-  ) {
-    // Striking keeps one hand as a loose counterweight and the other tighter
-    // through the torso. The stable side split gives kicks and crosses a real
-    // silhouette even when no dominant-foot metadata is available here.
-    const swing = Math.sin(Math.PI * u);
-    const counterweight = side === "L" ? 1 : 0.62;
-    grip = 0.08 + (1 - counterweight) * 0.12 + effort * 0.08;
-    spread = 0.035 + swing * (0.095 * counterweight + 0.035);
-    wrist = (side === "L" ? -1 : 1) * swing * 0.13;
-    pronation = (side === "L" ? 1 : -1) * swing * 0.16;
-    deviation = (side === "L" ? 1 : -1) * swing * 0.045;
-  } else if (/^(bicycle|headClear|header)$/.test(action ?? "")) {
-    // Aerial actions need broad counterbalance, not the neutral running hand.
-    const brace = Math.sin(Math.PI * u);
-    grip = 0.09 + effort * 0.08;
-    spread = 0.055 + brace * 0.1;
-    wrist = (side === "L" ? -1 : 1) * brace * 0.12;
-    pronation = (side === "L" ? 1 : -1) * brace * 0.14;
-  } else if (/^(freeKick|corner|penalty)$/.test(action ?? "")) {
-    // Set pieces read as controlled tension rather than a clenched idle fist.
-    const settle = smooth((u - 0.12) / 0.3);
-    grip = 0.23 + settle * 0.2;
-    spread = 0.025 + (1 - settle) * 0.045;
-    wrist = (side === "L" ? -1 : 1) * settle * 0.055;
-    pronation = (side === "L" ? 1 : -1) * settle * 0.07;
-  } else if (/^(block|intercept|duel|tackle|slide)$/.test(action ?? "")) {
-    // Defenders protect the chest and face with open fingers before bracing.
-    const brace = smooth((u - 0.08) / 0.24) * (1 - smooth((u - 0.75) / 0.2));
-    grip = 0.16 + brace * 0.2;
-    spread = 0.05 + brace * 0.1;
-    wrist = (side === "L" ? -1 : 1) * brace * 0.11;
-    pronation = (side === "L" ? 1 : -1) * brace * 0.1;
-  } else if (/^(trap|distribute)$/.test(action ?? "")) {
-    const receive = smooth((u - 0.22) / 0.22) * (1 - smooth((u - 0.7) / 0.22));
-    grip = 0.12 + receive * 0.26;
-    spread = 0.028 + receive * 0.075;
-    wrist = (side === "L" ? -1 : 1) * receive * 0.075;
-  } else if (/^(feint|cut|stepover|elastico|turn|backpedal|decelerate)$/.test(action ?? "")) {
-    const balance = Math.sin(Math.PI * u);
-    grip = 0.12 + effort * 0.13;
-    spread = 0.03 + balance * 0.07;
-    wrist = (side === "L" ? -1 : 1) * balance * 0.09;
-    pronation = (side === "L" ? 1 : -1) * balance * 0.08;
-  } else if (action === "throwIn") {
-    const release = smooth((u - footballContactAt(action)) / 0.17);
-    grip = 0.55 * (1 - release) + 0.06 * release;
-    spread = 0.1 * (1 - release) + 0.04;
-    wrist = -0.2 * Math.sin(Math.PI * u) + release * 0.12;
-  } else if (action === "catch") {
-    grip = 0.06 + 0.59 * smooth((u - 0.42) / 0.2);
-    spread = 0.13 * (1 - smooth((u - 0.42) / 0.2)) + 0.015;
-    wrist = -Math.sin(Math.PI * u) * 0.18;
-  } else if (/^(save|saveHigh|diveLeft|diveRight)$/.test(action ?? "")) {
-    const reach = smooth((u - 0.14) / 0.25) * (1 - smooth((u - 0.7) / 0.3));
-    const absorb = smooth((u - footballContactAt(action!)) / 0.18) * (1 - smooth((u - 0.8) / 0.2));
-    grip = 0.16 - reach * 0.11 + absorb * 0.23;
-    spread = 0.025 + reach * 0.12 - absorb * 0.035;
-    wrist = -reach * 0.18 + absorb * 0.12;
-    pronation = reach * 0.2;
-    deviation = reach * 0.06;
-    if (side && (action === "diveLeft" || action === "diveRight")) {
-      const leading = side === (action === "diveLeft" ? "L" : "R");
-      // Broad leading palm, cupped supporting hand; the wrist yields after
-      // contact instead of leaving both gloves in the same rigid gesture.
-      grip += leading ? absorb * 0.05 : reach * 0.07 + absorb * 0.12;
-      spread *= leading ? 1.08 : 0.76;
-      wrist += leading ? -reach * 0.025 : absorb * 0.08;
-      pronation += leading ? reach * 0.08 : -reach * 0.06;
-      deviation *= leading ? 1 : 0.55;
-    }
-  } else if (/celebrate|kneeSlide|hug|protest/.test(action ?? "")) {
-    const accent = side === "L" ? 1 : 0.72;
-    grip = 0.56 + accent * 0.22;
-    spread = 0.035 + accent * 0.045;
-    wrist = (side === "L" ? -1 : 1) * 0.1;
-  } else if (action === "dejected") {
-    // Relaxed fingers make a dropped shoulder read as fatigue or frustration.
-    grip = 0.045;
-    spread = 0.012;
-    wrist = (side === "L" ? 1 : -1) * 0.035;
-  }
-  const pose = output ?? { grip: 0, spread: 0, wrist: 0, pronation: 0, deviation: 0 };
-  pose.grip = grip;
-  pose.spread = spread;
-  pose.wrist = wrist;
-  pose.pronation = pronation;
-  pose.deviation = deviation;
-  return pose;
 }
 
 interface PoseableBone {
@@ -192,11 +74,16 @@ export function applyHandPose(
     for (const index of [0, 1, 2, 3] as const) {
       const base = bones[`finger${side}${index}`];
       const tip = bones[`fingerTip${side}${index}`];
-      // Physiological cascade: pinky curls noticeably more than index in rest.
-      const curl = clamp(pose.grip + index * 0.045, 0, 0.94);
-      base.rotation.x += (-curl * 0.96 - base.rotation.x) * k;
-      tip.rotation.x += (-curl * 1.18 - tip.rotation.x) * k;
-      base.rotation.z += (sign * (1.5 - index) * pose.spread - base.rotation.z) * k;
+      // The index hangs nearly straight and each finger after it folds more,
+      // most of all at its middle joint. A closed fist evens them out, and no
+      // athlete holds his two hands the same.
+      const ease = 1 - clamp(pose.grip / 0.6, 0, 1);
+      const loose = ease * [-0.19, 0.02, 0.15, 0.09][index]!;
+      const curl = clamp(pose.grip + loose + (side === "R" ? 0.03 : 0), 0, 0.94);
+      base.rotation.x += (-curl * (0.72 + pose.grip * 0.3) - base.rotation.x) * k;
+      tip.rotation.x += (-curl * 1.42 - tip.rotation.x) * k;
+      base.rotation.z +=
+        (sign * (1.5 - index) * (pose.spread + ease * 0.085) - base.rotation.z) * k;
     }
     const thumb = bones[`thumb${side}`];
     thumb.rotation.x += (-pose.grip * 0.45 - thumb.rotation.x) * k;

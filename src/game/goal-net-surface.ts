@@ -130,7 +130,7 @@ export function createGoalNetSurface(
   if (geometry.boundingSphere) geometry.boundingSphere.radius += 1.1;
   (geometry.getAttribute("position") as THREE.BufferAttribute).setUsage(THREE.DynamicDrawUsage);
   (geometry.getAttribute("normal") as THREE.BufferAttribute).setUsage(THREE.DynamicDrawUsage);
-  function update(sim: SimView, dt: number, time: number) {
+  function update(sim: SimView, dt: number, time: number, lit = true) {
     const output = geometry.getAttribute("position") as THREE.BufferAttribute;
     const normals = geometry.getAttribute("normal") as THREE.BufferAttribute;
     const b = sim.visualBall ?? sim.ball;
@@ -150,7 +150,8 @@ export function createGoalNetSurface(
     meshTime += dt;
     normalTime += dt;
     const updateMesh = meshTime >= 1 / 30;
-    const normalChanged = updateMesh && normalTime >= 1 / 15;
+    // Cords lit as round threads never read the normal of the cloth.
+    const normalChanged = lit && updateMesh && normalTime >= 1 / 15;
     if (updateMesh) meshTime %= 1 / 30;
     if (normalChanged) normalTime %= 1 / 15;
     for (const panel of panels) {
@@ -268,6 +269,42 @@ export function createGoalNetSurface(
     dispose() {
       geometry.dispose();
       for (const panel of panels) panel.geometry.dispose();
+    },
+  };
+}
+
+/** Seconds a net takes to hang still again after the ball has left it. */
+const SETTLES = 1.5;
+
+/**
+ * Lets a net out of the picture rest: the cloth is cosmetic and nothing else
+ * reads it. It wakes for the lens, for a ball that can reach it and for a goal
+ * scored in it, and it goes back to sleep only once it hangs still.
+ */
+export function restingNet(
+  side: number,
+  surface: Pick<ReturnType<typeof createGoalNetSurface>, "update">,
+) {
+  let drawn = false;
+  let calm = 0;
+  // Enough for the very first step to give the flat panels their sag.
+  let idle = 0.05;
+  let goals = -1;
+  return {
+    /** The mesh was drawn in this frame. */
+    seen: () => void (drawn = true),
+    tick(sim: SimView, dt: number, time: number, lit = true) {
+      const scored = side > 0 ? sim.stats.home.goals : sim.stats.away.goals;
+      const { x } = sim.visualBall ?? sim.ball;
+      idle += dt;
+      calm = scored !== goals || side * x > FIELD_X - 25 ? 0 : calm + dt;
+      goals = scored;
+      if (drawn || calm < SETTLES) {
+        // The rest it had is not played back: a long step would whip the cloth.
+        surface.update(sim, Math.min(idle, Math.max(dt, 0.05)), time, lit);
+        idle = 0;
+      }
+      drawn = false;
     },
   };
 }

@@ -1,4 +1,4 @@
-import { FIELD_Z } from "./sim-rules";
+import { stadiumRoofEdge } from "./stadium-structure";
 
 /** Keep camera-controlled roof meshes outside any enclosing static batch. */
 export const CAMERA_SIDE_ROOF_BATCH_USER_DATA = { staticBatchDynamic: true } as const;
@@ -10,7 +10,7 @@ export function shouldShowCameraSideRoof(
   rings: number,
 ): boolean {
   if (![camera.y, camera.z, forward.z, rings].every(Number.isFinite) || rings < 1) return true;
-  const roofTop = 2 + rings * 1.45 + 7 + 0.3;
-  const innerEdge = FIELD_Z + 9 + rings * 1.5 - 2;
-  return !(camera.z > innerEdge && camera.y > roofTop && camera.y < 49 && forward.z < -0.35);
+  const edge = stadiumRoofEdge(rings);
+  // The slab, its fascia and the lattice below it: a lens among them sees steel.
+  return !(camera.z > edge.z - 1 && camera.y > edge.y - 3.4 && camera.y < 49 && forward.z < -0.35);
 }

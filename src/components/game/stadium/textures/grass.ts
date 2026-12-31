@@ -310,10 +310,6 @@ export function grassNormal(_pattern: MowPattern = "checker") {
   return turfDetailTextures().normal;
 }
 
-export function grassMicroRoughness() {
-  return turfDetailTextures().roughness;
-}
-
 export function grassRoughness(pattern: MowPattern = "checker") {
   return _rough.get(pattern, () => buildRoughness(pattern));
 }

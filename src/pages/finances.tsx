@@ -1,261 +1,423 @@
+import { Link } from "@tanstack/react-router";
+import { ChevronDown } from "lucide-react";
+import { useState } from "react";
+
+import { AskFirst } from "@/components/game/AskFirst";
+import { focusTitle, useCareerChange } from "@/components/game/career-change";
+import { ChoiceGroup } from "@/components/game/ChoiceGroup";
 import { GameShell } from "@/components/game/GameShell";
-
-import { NoCareer, ScreenHeader, StatStrip } from "@/components/game/screen-kit";
-
+import { LedgerEntry } from "@/components/game/LedgerEntry";
+import { CashAhead } from "@/components/game/market/CashAhead";
+import { askMarket } from "@/components/game/market/market-filters";
+import { biggestExpense, cashAhead, shortMoney, weekOf } from "@/components/game/market/money-week";
+import { RangeField } from "@/components/game/RangeField";
+import { NoCareer, SectionCard } from "@/components/game/screen-kit";
+import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button-variants";
+import { ChangingNumber } from "@/components/ui/changing-number";
+import { type Tone, toneClass } from "@/components/ui/hud-tone";
+import { supporterClimate, supporterOccupancy } from "@/game/career-world";
 import { CLUBS } from "@/game/data/leagues";
-
 import { formatMoney } from "@/game/economy";
-
+import { gateIncome } from "@/game/events";
 import {
   OPERATING_PLAN_PRESETS,
   operatingPlanFor,
-  projectWeeklyFinance,
   updateOperatingPlan,
 } from "@/game/finance-forecast";
-
-import { useCareer } from "@/hooks/useCareer";
-
-import { supporterClimate, supporterOccupancy, worldFor } from "@/game/career-world";
-
-import { computeTable } from "@/game/season";
-
 import { financeLedgerFor, financialChange } from "@/game/financial-inputs";
+import type { CareerState } from "@/game/types";
+import { useCareer } from "@/hooks/useCareer";
+import { featureMessageLanguage, fillMessage } from "@/i18n/feature-messages";
+import { financeLeversMessages } from "@/i18n/finance-levers-messages";
+import { financeMessages } from "@/i18n/finance-messages";
+import { useT } from "@/i18n/provider";
+import "@/components/game/career-file.css";
+import "@/components/game/market/money-pages.css";
 
+const RISK_TONE: Record<string, Tone> = { estável: "good", atenção: "warn", crítico: "bad" };
+const SEATS = 5000;
+const expansionCost = (career: CareerState) => Math.round((career.capacity / 1000) * 0.6 * 10) / 10;
+
+/** The same career comes back when the club cannot pay for the work. */
+function expandStadium(career: CareerState): CareerState {
+  const cost = expansionCost(career);
+  const finances = financialChange(career, 0, cost);
+  const capacity = career.capacity + SEATS;
+  if (!finances || finances.budget < 0 || capacity > 1_000_000) return career;
+  const { season, round } = career;
+  return {
+    ...career,
+    capacity,
+    finances,
+    financeLedger: [
+      {
+        id: `stadium-${season}-${round}-${career.capacity}`,
+        season,
+        round,
+        kind: "infraestrutura" as const,
+        label: "Ampliação do estádio",
+        income: 0,
+        expense: cost,
+      },
+      ...financeLedgerFor(career),
+    ].slice(0, 96),
+    news: [
+      {
+        id: `exp-${season}-${round}`,
+        season,
+        round,
+        kind: "sistema" as const,
+        title: "Estádio ampliado",
+        body: `${CLUBS[career.clubId]!.name} agora comporta ${capacity.toLocaleString("pt-BR")} torcedores.`,
+      },
+      ...career.news,
+    ].slice(0, 60),
+  };
+}
+
+/** Why the money closes or not, how long it lasts, and what each change is worth. */
 export function FinancesPage() {
-  const { career, isLoading, update } = useCareer();
+  const { career: ready, settling, isLoading, saving, update } = useCareer();
+  const { lang } = useT();
+  const words = financeMessages(lang);
+  const copy = financeLeversMessages(lang);
+  const locale = featureMessageLanguage(lang);
+  const change = useCareerChange(update);
+  const [draft, setDraft] = useState<number | null>(null);
+  // Each choice saves the career; the page stays in place while it lands.
+  const career = ready ?? settling;
   if (!career) return <NoCareer loading={isLoading} />;
 
-  const club = CLUBS[career.clubId]!;
-  const table = computeTable(career);
-  const position = table.findIndex((row) => row.clubId === career.clubId) + 1 || career.objective;
-  const forecast = projectWeeklyFinance(career, { position, won: false, homeGame: true });
-  const plan = operatingPlanFor(career);
-  const expansionCost = Math.round((career.capacity / 1000) * 0.6 * 10) / 10;
+  const locked = saving || !ready;
+  const money = (value: number) => formatMoney(value, 1, locale);
+  const small = (value: number) => shortMoney(value, locale);
+  /** Null when the difference would be written as zero. */
+  const signed = (value: number) =>
+    Math.round(Math.abs(value) * 1000) ? `${value < 0 ? "-" : "+"}${small(value)}` : null;
+  const { finances, capacity } = career;
 
-  const setTicket = (price: number) =>
-    update({ ...career, ticketPrice: Math.max(15, Math.min(140, price)) });
+  const week = weekOf(career, true);
+  const away = weekOf(career, false);
+  const ahead = cashAhead(career);
+  const last = ahead.weeks.at(-1);
+  const drift = last ? last.closingCash - finances.budget : 0;
+  const weeksLeft = week.runwayWeeks === null ? null : Math.floor(week.runwayWeeks);
+  const state = week.net < 0 ? "short" : drift < 0 ? "drain" : "fine";
 
-  const expand = () => {
-    const finances = financialChange(career, 0, expansionCost);
-    if (!finances || finances.budget < 0 || career.capacity + 5000 > 1_000_000) return;
-    update({
-      ...career,
-      capacity: career.capacity + 5000,
-      finances,
-      financeLedger: [
-        {
-          id: `stadium-${career.season}-${career.round}-${career.capacity}`,
-          season: career.season,
-          round: career.round,
-          kind: "infraestrutura" as const,
-          label: "Ampliação do estádio",
-          income: 0,
-          expense: expansionCost,
-        },
-        ...financeLedgerFor(career),
-      ].slice(0, 96),
-      news: [
-        {
-          id: `exp-${career.season}-${career.round}`,
-          season: career.season,
-          round: career.round,
-          kind: "sistema" as const,
-          title: "Estádio ampliado",
-          body: `${club.name} agora comporta ${(career.capacity + 5000).toLocaleString("pt-BR")} torcedores.`,
-        },
-        ...career.news,
-      ].slice(0, 60),
-    });
-  };
-
-  const rows: [string, string][] = [
-    ["Caixa", formatMoney(career.finances.budget)],
-    ["Receitas na temporada", formatMoney(career.finances.income)],
-    ["Gastos na temporada", formatMoney(career.finances.spent)],
-    ["Folha salarial", `${formatMoney(forecast.costs.wages)}/sem`],
-    ["Custo do staff", `${formatMoney(forecast.costs.staff)}/sem`],
-    [
-      "Patrocínio e comercial",
-      `${formatMoney(forecast.revenue.sponsor + forecast.revenue.commercial)}/rodada`,
-    ],
-    [
-      "Bilheteria e dia de jogo",
-      `${formatMoney(forecast.revenue.ticketing + forecast.revenue.matchday)}/jogo em casa`,
-    ],
-    [
-      "Público estimado",
-      `${Math.round(career.capacity * supporterOccupancy(career)).toLocaleString("pt-BR")} pessoas`,
-    ],
-    ["Clima da torcida", supporterClimate(career)],
-    ["Capacidade", career.capacity.toLocaleString("pt-BR")],
+  const most = biggestExpense(week);
+  const bills = Object.fromEntries(
+    Object.keys(week.costs).map((name, i) => [name, words.bills.split("|")[i]!]),
+  );
+  const cutBy = Math.ceil((-week.net / week.costs.wages) * 100);
+  const cause = [
+    state === "short"
+      ? fillMessage(copy.shortText, { away: small(away.net) })
+      : state === "drain"
+        ? fillMessage(copy.drainText, { n: ahead.weeks.length, gap: small(drift) })
+        : fillMessage(copy.fineText, { gap: small(week.net) }),
+    state === "fine"
+      ? last && signed(drift)
+        ? fillMessage(copy.rises, { n: ahead.weeks.length, gap: small(drift) })
+        : ""
+      : fillMessage(copy.biggest, {
+          bill: bills[most]!.toLocaleLowerCase(locale),
+          cost: small(week.costs[most]),
+          n: Math.round((week.costs[most] / week.expense) * 100),
+        }),
+    state === "short" && most === "wages" && cutBy < 100
+      ? fillMessage(copy.cutBy, { n: cutBy })
+      : "",
   ];
 
-  const balance = forecast.net;
+  const plan = operatingPlanFor(career);
+  const preset = OPERATING_PLAN_PRESETS.find((option) =>
+    Object.entries(option.plan).every(([key, value]) => plan[key as keyof typeof plan] === value),
+  );
+  const worth = (next: CareerState) => signed(weekOf(next, true).net - week.net);
+  const planWorth = (next: (typeof OPERATING_PLAN_PRESETS)[number]) => {
+    const sum = worth(updateOperatingPlan(career, next.plan));
+    return sum ? fillMessage(copy.perWeek, { sum }) : copy.same;
+  };
+
+  const price = draft ?? career.ticketPrice;
+  const priced = { ...career, ticketPrice: price };
+  const moved = price !== career.ticketPrice;
+  const gate = signed(gateIncome(priced) - gateIncome(career));
+  const crowd = (of: CareerState) =>
+    Math.round(capacity * supporterOccupancy(of)).toLocaleString(locale);
+
+  const cost = expansionCost(career);
+  const fee = money(cost);
+  const bigger = weekOf({ ...career, capacity: capacity + SEATS }, true).net - week.net;
+  const afterWork = expandStadium(career);
+  const workEnds = afterWork === career ? null : cashAhead(afterWork).endsIn;
+
+  const flows = [
+    { title: words.comes, names: words.sources, amounts: week.revenue, total: week.income },
+    { title: words.goes, names: words.bills, amounts: week.costs, total: week.expense },
+  ].map(({ title, names, amounts, total }) => ({
+    title,
+    total,
+    rows: Object.values(amounts)
+      .map((amount, i) => ({ name: names.split("|")[i]!, amount }))
+      .filter(({ amount }) => amount > 0)
+      .sort((a, b) => b.amount - a.amount),
+  }));
+  const entries = financeLedgerFor(career).slice(0, 6);
+  const season = finances.income - finances.spent;
 
   return (
     <GameShell career={career}>
-      <ScreenHeader
-        title="Finanças do clube"
-        eyebrow="Gestão do orçamento"
-        description="Acompanhe o caixa, os custos da equipe e a receita do seu estádio."
-      />
-      <StatStrip
-        stats={[
-          {
-            label: "Caixa disponível",
-            value: formatMoney(career.finances.budget),
-            hint: "Orçamento atual do clube",
-          },
-          {
-            label: "Receitas",
-            value: formatMoney(career.finances.income),
-            hint: "Acumulado na temporada",
-          },
-          {
-            label: "Despesas",
-            value: formatMoney(career.finances.spent),
-            hint: "Acumulado na temporada",
-          },
-          {
-            label: "Saldo estimado",
-            value: formatMoney(balance),
-            hint: "Projeção de uma rodada em casa",
-          },
-        ]}
-      />
-      <div className="mt-6 grid grid-cols-1 gap-5 lg:grid-cols-2">
-        <section className="rounded-2xl border border-border/60 surface-card p-5">
-          <h2 className="font-display text-lg">Custos e receitas recorrentes</h2>
-          <dl className="mt-4 divide-y divide-border/40 text-sm">
-            {rows.slice(3).map(([k, v]) => (
-              <div key={k} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-3 py-3">
-                <dt className="text-muted-foreground">{k}</dt>
-                <dd className="text-end font-medium [overflow-wrap:anywhere]">{v}</dd>
-              </div>
-            ))}
-          </dl>
-        </section>
-
-        <section className="rounded-2xl border border-border/60 surface-card p-5">
-          <h2 className="font-display text-lg">Bilheteria e estádio</h2>
-          <label htmlFor="ticket" className="mt-4 block text-sm text-muted-foreground">
-            Preço do ingresso: €{career.ticketPrice}
-          </label>
-          <input
-            id="ticket"
-            type="range"
-            min={15}
-            max={140}
-            step={5}
-            value={career.ticketPrice}
-            onChange={(e) => setTicket(Number(e.target.value))}
-            className="mt-2 w-full accent-primary"
-          />
-          <p className="mt-1 text-xs text-muted-foreground">
-            Preços altos aumentam a receita, mas irritam a torcida.
+      <div className="file-page" lang={locale} dir="ltr">
+        <header className="file-head">
+          <h1>{words.title}</h1>
+          <p>
+            <strong className={`${toneClass[RISK_TONE[week.risk]!]} text-tone`}>
+              {words[week.risk]}
+            </strong>{" "}
+            {weeksLeft === null
+              ? words.growing
+              : fillMessage(weeksLeft === 1 ? words.runwayOne : words.runway, {
+                  n: weeksLeft,
+                })}{" "}
+            {ahead.endsIn === null ? null : fillMessage(copy.calendar, { n: ahead.endsIn })}
           </p>
-          <p className="mt-3 text-xs leading-relaxed text-muted-foreground">
-            {worldFor(career).fans.lastReaction} A confiança, a cobrança e o preço do ingresso
-            entram na estimativa de público.
-          </p>
-          <button
-            onClick={expand}
-            disabled={career.finances.budget < expansionCost}
-            className="mt-4 rounded-lg bg-primary px-4 py-2 font-display text-sm uppercase tracking-wider text-primary-foreground disabled:opacity-40"
-          >
-            Ampliar +5.000 lugares ({formatMoney(expansionCost)})
-          </button>
-        </section>
-      </div>
+        </header>
 
-      <section className="mt-5 rounded-2xl border border-border/60 surface-card p-5">
-        <div className="flex flex-wrap items-baseline justify-between gap-3">
+        <section
+          className={`file-decision ${toneClass[state === "short" ? "bad" : state === "drain" ? "warn" : "good"]}`}
+          aria-labelledby="finance-decision"
+        >
           <div>
-            <h2 className="font-display text-lg">Plano operacional</h2>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Base, medicina, scouting e comercial entram no caixa da rodada e mudam a evolução e a
-              prevenção de lesões.
-            </p>
+            <h2 id="finance-decision">
+              {state === "short"
+                ? fillMessage(copy.shortTitle, { gap: small(week.net) })
+                : state === "drain"
+                  ? copy.drainTitle
+                  : copy.fineTitle}
+            </h2>
+            <p>{cause.filter(Boolean).join(" ")}</p>
           </div>
-          <p
-            className={`rounded-full px-3 py-1 text-xs font-semibold uppercase tracking-wide ${
-              forecast.risk === "estável"
-                ? "bg-emerald-500/15 text-emerald-500"
-                : forecast.risk === "atenção"
-                  ? "bg-amber-500/15 text-amber-500"
-                  : "bg-destructive/15 text-destructive"
-            }`}
-          >
-            Risco {forecast.risk}
-          </p>
-        </div>
-        <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-3">
-          {OPERATING_PLAN_PRESETS.map((preset) => {
-            const selected = Object.entries(preset.plan).every(
-              ([key, value]) => plan[key as keyof typeof plan] === value,
-            );
-            return (
-              <button
-                key={preset.id}
-                type="button"
-                onClick={() => update(updateOperatingPlan(career, preset.plan))}
-                aria-pressed={selected}
-                className={`rounded-xl border p-3 text-left transition ${
-                  selected ? "border-primary bg-primary/15" : "border-border hover:bg-secondary"
-                }`}
-              >
-                <p className="font-display text-sm uppercase tracking-wide">{preset.label}</p>
-                <p className="mt-1 text-xs text-muted-foreground">{preset.description}</p>
-              </button>
-            );
-          })}
-        </div>
-        <div className="mt-4 grid grid-cols-1 gap-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
-          <Metric label="Receita projetada" value={`${formatMoney(forecast.income)}/sem`} />
-          <Metric label="Custo projetado" value={`${formatMoney(forecast.expense)}/sem`} />
-          <Metric label="Folha / receita" value={`${Math.round(forecast.wageRatio * 100)}%`} />
-          <Metric
-            label="Fôlego de caixa"
-            value={
-              forecast.runwayWeeks === null
-                ? "positivo"
-                : `${Math.floor(forecast.runwayWeeks)} sem.`
-            }
+          {state === "fine" ? null : (
+            <div className="file-decision-actions">
+              {most === "wages" ? (
+                <Link
+                  to="/transfers"
+                  className={buttonVariants()}
+                  onClick={() => askMarket({ kind: "wages" })}
+                >
+                  {copy.cut}
+                </Link>
+              ) : (
+                <Button type="button" onClick={() => focusTitle("finance-levers")}>
+                  {copy.seeLevers}
+                </Button>
+              )}
+            </div>
+          )}
+        </section>
+
+        <div className="file-ledger">
+          <LedgerEntry
+            label={words.cash}
+            value={<ChangingNumber value={finances.budget} format={money} />}
+            {...(last && {
+              hint: fillMessage(copy.cashHint, {
+                n: ahead.weeks.length,
+                cash: money(last.closingCash),
+              }),
+            })}
+          />
+          <LedgerEntry
+            label={words.net}
+            value={money(week.net)}
+            tone={week.net < 0 ? "bad" : "good"}
+            hint={fillMessage(copy.awayHint, { sum: money(away.net) })}
+          />
+          <LedgerEntry
+            label={copy.ratio}
+            value={`${Math.round(week.wageRatio * 100)}%`}
+            tone={week.wageRatio > 0.85 ? "bad" : week.wageRatio > 0.68 ? "warn" : "good"}
+            hint={copy.ratioHint}
+          />
+          <LedgerEntry
+            label={copy.season}
+            value={money(season)}
+            tone={season < 0 ? "bad" : "good"}
+            hint={fillMessage(copy.seasonHint, {
+              in: money(finances.income),
+              out: money(finances.spent),
+            })}
           />
         </div>
-      </section>
 
-      {(career.financeLedger ?? []).length > 0 ? (
-        <section className="mt-5 rounded-2xl border border-border/60 surface-card p-5">
-          <h2 className="font-display text-lg">Últimos lançamentos</h2>
-          <ul className="mt-3 divide-y divide-border/40 text-sm">
-            {(career.financeLedger ?? []).slice(0, 5).map((entry) => (
-              <li key={entry.id} className="flex flex-wrap justify-between gap-2 py-2">
-                <span className="text-muted-foreground">
-                  T{entry.season} · R{entry.round} · {entry.label}
-                </span>
-                <span
-                  className={
-                    entry.income - entry.expense >= 0 ? "text-emerald-500" : "text-destructive"
-                  }
+        <div className="file-stack">
+          {ahead.weeks.length ? <CashAhead cash={finances.budget} ahead={ahead} /> : null}
+
+          <SectionCard id="finance-levers" className="money-anchor" title={copy.levers}>
+            <div className="money-levers">
+              <div>
+                <h3>{words.ticket}</h3>
+                <RangeField
+                  label={words.price}
+                  value={price}
+                  text={`€${price}`}
+                  min={15}
+                  max={140}
+                  step={5}
+                  onChange={setDraft}
+                />
+                <div aria-live="polite" className="text-sm">
+                  <p>
+                    {moved
+                      ? fillMessage(gate ? copy.gate : copy.gateSame, {
+                          sum: gate ?? "",
+                          p: career.ticketPrice,
+                        })
+                      : fillMessage(copy.move, { p: career.ticketPrice })}
+                  </p>
+                  <p>
+                    {fillMessage(copy.crowd, {
+                      n: crowd(priced),
+                      total: capacity.toLocaleString(locale),
+                      now: crowd(career),
+                    })}
+                  </p>
+                </div>
+                <p className="file-note">
+                  {words.ticketHint} {words[supporterClimate(career)]}
+                </p>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="mt-3"
+                  disabled={locked || !moved}
+                  onClick={() => {
+                    if (update({ ...career, ticketPrice: Math.max(15, Math.min(140, price)) }))
+                      setDraft(null);
+                  }}
                 >
-                  {entry.income - entry.expense >= 0 ? "+" : ""}
-                  {formatMoney(entry.income - entry.expense)}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      ) : null}
-    </GameShell>
-  );
-}
+                  {words.usePrice}
+                </Button>
+              </div>
 
-function Metric({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="rounded-xl border border-border/50 bg-background/40 p-3">
-      <p className="text-[11px] uppercase tracking-wide text-muted-foreground">{label}</p>
-      <p className="mt-1 font-display text-lg">{value}</p>
-    </div>
+              <div>
+                <h3>{words.plan}</h3>
+                <ChoiceGroup
+                  label={words.planHint}
+                  locked={locked}
+                  value={preset?.id}
+                  options={OPERATING_PLAN_PRESETS.map((option) => ({
+                    value: option.id,
+                    title: words[option.id],
+                    hint: `${words[`${option.id}Hint`]} ${option === preset ? copy.now : planWorth(option)}`,
+                  }))}
+                  onChange={(id) => {
+                    const chosen = OPERATING_PLAN_PRESETS.find((option) => option.id === id)!;
+                    update(updateOperatingPlan(career, chosen.plan));
+                  }}
+                />
+              </div>
+
+              <div>
+                <h3>{words.stadium}</h3>
+                <p className="money-figure">
+                  {fillMessage(words.seats, { n: capacity.toLocaleString(locale) })}
+                </p>
+                <p className="mt-1 text-sm">
+                  {fillMessage(finances.budget < cost ? words.missing : words.expandCost, {
+                    fee,
+                    gap: small(cost - finances.budget),
+                  })}{" "}
+                  {signed(bigger) ? fillMessage(copy.perWeek, { sum: signed(bigger)! }) : copy.same}{" "}
+                  {bigger > 0.001
+                    ? fillMessage(copy.payback, {
+                        n: Math.ceil(cost / bigger).toLocaleString(locale),
+                      })
+                    : null}
+                </p>
+                {finances.budget < cost ? null : (
+                  <div className="money-actions mt-3">
+                    <AskFirst
+                      label={words.expand}
+                      variant="outline"
+                      yesVariant="outline"
+                      disabled={locked || afterWork === career}
+                      question={words.sure}
+                      detail={[
+                        fillMessage(words.sureText, {
+                          fee,
+                          n: (capacity + SEATS).toLocaleString(locale),
+                        }),
+                        fillMessage(copy.after, { cash: money(finances.budget - cost) }),
+                        workEnds === null ? "" : fillMessage(copy.ends, { n: workEnds }),
+                      ].join(" ")}
+                      yes={words.expand}
+                      no={words.keep}
+                      onYes={() => change(career, { apply: expandStadium, refused: words.refused })}
+                    />
+                  </div>
+                )}
+              </div>
+            </div>
+          </SectionCard>
+
+          <SectionCard title={words.week}>
+            <div className="grid gap-6 md:grid-cols-2">
+              {flows.map(({ title, rows, total }) => (
+                <div key={title}>
+                  <h3 className="money-split">
+                    {title} <span className="font-mono">{money(total)}</span>
+                  </h3>
+                  <ul className="file-rows">
+                    {rows.map(({ name, amount }) => (
+                      <li key={name}>
+                        <span className="flex-1">{name}</span>
+                        <span className="font-mono">{small(amount)}</span>
+                        <span className="money-share">{Math.round((amount / total) * 100)}%</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </div>
+          </SectionCard>
+
+          {entries.length ? (
+            <details className="file-more">
+              <summary>
+                <span className="min-w-0 flex-1">
+                  <strong>{words.entries}</strong>
+                  <small>{fillMessage(copy.entriesHint, { n: entries.length })}</small>
+                </span>
+                <ChevronDown size={18} aria-hidden="true" />
+              </summary>
+              <ul className="file-rows">
+                {entries.map((entry) => {
+                  const moved = entry.income - entry.expense;
+                  return (
+                    <li key={entry.id}>
+                      <span className="min-w-0 flex-1">
+                        {/* The game writes the detail in Portuguese only. */}
+                        <strong>{locale === "pt" ? entry.label : words[entry.kind]}</strong>
+                        <small>
+                          {fillMessage(words.when, { s: entry.season, n: entry.round })}
+                        </small>
+                      </span>
+                      <span
+                        className={`${toneClass[moved < 0 ? "bad" : "good"]} text-tone font-mono font-bold`}
+                      >
+                        {signed(moved) ?? money(0)}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+            </details>
+          ) : null}
+        </div>
+      </div>
+    </GameShell>
   );
 }

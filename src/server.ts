@@ -6,6 +6,9 @@ import { consumeLastCapturedError } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";
 import { publicPageRedirect } from "./lib/public-page-redirects";
 import { CSP_NONCE_HEADER, createCspNonce, secureResponse } from "./lib/security-headers";
+import { requestLanguage } from "./i18n/language-choice";
+import { prepareLanguage } from "./i18n/language-loader";
+import "./i18n/pages/server";
 
 type ServerEntry = {
   fetch: (request: Request, env: unknown, ctx: unknown) => Promise<Response> | Response;
@@ -64,6 +67,13 @@ function isH3SwallowedErrorBody(body: string): boolean {
   } catch {
     return false;
   }
+}
+
+/** The words follow the reader, so no shared cache may hand one language to everybody. */
+function deliverPage(response: Response, request: Request): Response {
+  if (response.headers.get("content-type")?.toLowerCase().startsWith("text/html"))
+    response.headers.append("vary", "Accept-Language");
+  return compressPublicHtml(response, request);
 }
 
 /**
@@ -162,11 +172,12 @@ export default {
         if (cached) {
           const hit = measured(protect(cached));
           hit.headers.set("x-jgm-edge-html-cache", "HIT");
-          return compressPublicHtml(hit, verifiedRequest);
+          return deliverPage(hit, verifiedRequest);
         }
       }
       const loadStart = performance.now();
       const handler = await getServerEntry();
+      await prepareLanguage(requestLanguage(verifiedRequest.headers));
       entryLoadMs = performance.now() - loadStart;
       const handlerStart = performance.now();
       const response = await handler.fetch(verifiedRequest, platform.env, platform.ctx);
@@ -178,7 +189,7 @@ export default {
         edgeCache.store(protectedResponse);
         protectedResponse.headers.set("x-jgm-edge-html-cache", "MISS");
       }
-      return compressPublicHtml(protectedResponse, verifiedRequest);
+      return deliverPage(protectedResponse, verifiedRequest);
     } catch (error) {
       console.error(error);
       const errorResponse = new Response(renderErrorPage(nonce), {

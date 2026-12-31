@@ -1,0 +1,96 @@
+import { featureMessages, type FeatureMessages } from "./feature-messages";
+import type { Lang } from "./locale-catalog";
+
+const pt = {
+  title: "Resultados e histórico",
+  line: "Temporada {season} · Jogos: {p} · Vitórias: {w} · Empates: {d} · Derrotas: {l} · Aproveitamento: {rate}%",
+  fresh: "Temporada {season}, rodada {round}. Nenhum jogo disputado ainda.",
+  last: "Último jogo",
+  scorers: "Gols: {list}",
+  noGoals: "Seu time não marcou.",
+  noSheet: "A súmula deste jogo não guardou os jogadores.",
+  best: "Melhor nota: {name}, {n}",
+  gone: "jogador que saiu",
+  form: "Últimos jogos, do mais antigo ao mais novo",
+  table: "Ver classificação",
+  first: "O primeiro jogo ainda vai começar",
+  firstHome:
+    "{club} recebe {rival} na rodada {round}. Depois do apito final, o placar, os gols e as notas ficam aqui.",
+  firstAway:
+    "{club} visita {rival} na rodada {round}. Depois do apito final, o placar, os gols e as notas ficam aqui.",
+  firstOff: "O placar, os gols e as notas ficam aqui depois do apito final.",
+  prematch: "Ver pré-jogo",
+  games: "Jogos da temporada",
+  season: "Temporada",
+  comp: "Competição",
+  all: "Todas",
+  rest: "Mostrar os outros jogos ({n})",
+  yours: "Suas temporadas",
+  now: "Temporada {season} em andamento: {n}º lugar, pontos: {points}. Meta: {goal}º ou melhor.",
+  nowFresh: "Temporada {season} em andamento. Meta: terminar em {goal}º ou melhor.",
+  noTitles: "Nenhum título ainda. O primeiro pode vir da liga ou de uma copa.",
+};
+
+const messages: FeatureMessages<keyof typeof pt> = {
+  pt,
+  en: {
+    title: "Results and history",
+    line: "Season {season} · Matches: {p} · Won: {w} · Drawn: {d} · Lost: {l} · Points won: {rate}%",
+    fresh: "Season {season}, round {round}. No match played yet.",
+    last: "Latest match",
+    scorers: "Goals: {list}",
+    noGoals: "Your team did not score.",
+    noSheet: "The record of this match did not keep the players.",
+    best: "Best rating: {name}, {n}",
+    gone: "a player who left",
+    form: "Latest matches, oldest first",
+    table: "See the table",
+    first: "The first match is still to come",
+    firstHome:
+      "{club} host {rival} in round {round}. After the final whistle, the score, the goals and the ratings stay here.",
+    firstAway:
+      "{club} visit {rival} in round {round}. After the final whistle, the score, the goals and the ratings stay here.",
+    firstOff: "The score, the goals and the ratings stay here after the final whistle.",
+    prematch: "See the build-up",
+    games: "Matches of the season",
+    season: "Season",
+    comp: "Competition",
+    all: "All",
+    rest: "Show the other matches ({n})",
+    yours: "Your seasons",
+    now: "Season {season} under way. Position: {n}, points: {points}. Target position: {goal} or better.",
+    nowFresh: "Season {season} under way. Target position: {goal} or better.",
+    noTitles: "No title yet. The first can come from the league or a cup.",
+  },
+  es: {
+    title: "Resultados e historial",
+    line: "Temporada {season} · Partidos: {p} · Victorias: {w} · Empates: {d} · Derrotas: {l} · Puntos ganados: {rate}%",
+    fresh: "Temporada {season}, jornada {round}. Ningún partido jugado todavía.",
+    last: "Último partido",
+    scorers: "Goles: {list}",
+    noGoals: "Tu equipo no marcó.",
+    noSheet: "El acta de este partido no guardó a los jugadores.",
+    best: "Mejor nota: {name}, {n}",
+    gone: "jugador que se fue",
+    form: "Últimos partidos, del más antiguo al más nuevo",
+    table: "Ver clasificación",
+    first: "El primer partido aún está por empezar",
+    firstHome:
+      "{club} recibe a {rival} en la jornada {round}. Tras el pitido final, el marcador, los goles y las notas quedan aquí.",
+    firstAway:
+      "{club} visita a {rival} en la jornada {round}. Tras el pitido final, el marcador, los goles y las notas quedan aquí.",
+    firstOff: "El marcador, los goles y las notas quedan aquí tras el pitido final.",
+    prematch: "Ver la previa",
+    games: "Partidos de la temporada",
+    season: "Temporada",
+    comp: "Competición",
+    all: "Todas",
+    rest: "Mostrar los otros partidos ({n})",
+    yours: "Tus temporadas",
+    now: "Temporada {season} en curso: {n}.º puesto, puntos: {points}. Meta: {goal}.º o mejor.",
+    nowFresh: "Temporada {season} en curso. Meta: terminar {goal}.º o mejor.",
+    noTitles: "Ningún título todavía. El primero puede llegar en la liga o en una copa.",
+  },
+};
+
+export const seasonResultsMessages = (lang: Lang) => featureMessages(lang, messages);

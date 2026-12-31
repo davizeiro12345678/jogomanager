@@ -9,7 +9,8 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("posthog-js/dist/module.slim.no-external.js", () => ({ default: mocks }));
-vi.mock("./firebase", () => ({ initFirebase: vi.fn() }));
+const firebase = vi.hoisted(() => ({ initFirebase: vi.fn(), stopFirebaseAnalytics: vi.fn() }));
+vi.mock("./firebase", () => firebase);
 
 let allowed = false;
 let decidedAt = "2026-11-27T00:00:00.000Z";
@@ -35,6 +36,32 @@ afterEach(() => {
 });
 
 describe("analytics consent and checkout privacy", () => {
+  it("stops Firebase when the choice is taken back, and starts it again when it returns", async () => {
+    firebase.initFirebase.mockResolvedValue({});
+    const { initAnalytics } = await import("./analytics");
+    allowed = true;
+    await initAnalytics();
+    await vi.waitFor(() => expect(firebase.initFirebase).toHaveBeenCalledOnce());
+    allowed = false;
+    await initAnalytics();
+    await vi.waitFor(() => expect(firebase.stopFirebaseAnalytics).toHaveBeenCalledOnce());
+    allowed = true;
+    await initAnalytics();
+    await vi.waitFor(() => expect(firebase.initFirebase).toHaveBeenCalledTimes(2));
+  });
+
+  it("stops Firebase when the choice is taken back while it is still starting", async () => {
+    let ready = (_app: unknown) => {};
+    firebase.initFirebase.mockReturnValue(new Promise((done) => (ready = done)));
+    const { initAnalytics } = await import("./analytics");
+    allowed = true;
+    await initAnalytics();
+    await vi.waitFor(() => expect(firebase.initFirebase).toHaveBeenCalledOnce());
+    allowed = false;
+    ready({});
+    await vi.waitFor(() => expect(firebase.stopFirebaseAnalytics).toHaveBeenCalledOnce());
+  });
+
   it("does not initialize or capture with a malformed stored consent date", async () => {
     allowed = true;
     decidedAt = "fixture";

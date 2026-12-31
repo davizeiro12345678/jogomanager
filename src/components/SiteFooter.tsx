@@ -3,6 +3,10 @@ import { Link } from "@tanstack/react-router";
 import { CREATOR } from "@/content/creator";
 import { shareDestinations } from "@/lib/share";
 import { DISCORD_INVITE } from "@/content/community";
+import { fillMessage } from "@/i18n/feature-messages";
+import { usePageMessages } from "@/i18n/page-messages";
+import { footerMessages } from "@/i18n/pages/footer";
+import { richText } from "@/i18n/rich-text";
 
 /**
  * Rodapé de confiança das páginas públicas.
@@ -12,120 +16,97 @@ import { DISCORD_INVITE } from "@/content/community";
  * fontes externas consultadas e botões de compartilhamento.
  */
 
-/** Data da última revisão editorial do conteúdo público. */
+/**
+ * Data da última revisão editorial do conteúdo público. Por extenso ela já vem
+ * escrita em cada idioma: montar a data aqui iniciaria o ICU em toda hidratação.
+ */
 export const CONTENT_UPDATED = "2026-10-23";
-// The editorial timestamp is fixed. Avoid initializing ICU on every hydration
-// and footer rerender; the regression verifies this copy against the ISO date.
-const CONTENT_UPDATED_LABEL = "23 de outubro de 2026";
 
+/** Na ordem de `sourceNames`, no catálogo do rodapé. */
 const SOURCES = [
-  {
-    href: "https://www.theifab.com/laws-of-the-game-documents/",
-    label: "IFAB — Regras do Jogo",
-  },
-  {
-    href: "https://www.cbf.com.br/futebol-brasileiro/tabelas/campeonato-brasileiro/serie-a",
-    label: "CBF — tabela do Brasileirão",
-  },
-  {
-    href: "https://www.thesportsdb.com/",
-    label: "TheSportsDB — escudos e elencos",
-  },
-  {
-    href: "https://www.football-data.org/",
-    label: "football-data.org — tabelas e calendários",
-  },
+  "https://www.theifab.com/laws-of-the-game-documents/",
+  "https://www.cbf.com.br/futebol-brasileiro/tabelas/campeonato-brasileiro/serie-a",
+  "https://www.thesportsdb.com/",
+  "https://www.football-data.org/",
 ];
 
+const linkClass =
+  "inline-flex min-h-11 min-w-11 items-center underline-offset-4 hover:text-foreground hover:underline";
+const headingClass = "font-sans text-sm font-semibold text-foreground";
+const external = { target: "_blank", rel: "noopener noreferrer" } as const;
+
 export function SiteFooter({ path = "/" }: { path?: string }) {
+  const words = usePageMessages(footerMessages);
   const url = `https://jogomanager.com${path}`;
 
   return (
-    <footer className="mt-14 border-t border-border/60 pt-8 text-sm text-muted-foreground">
-      <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
+    <footer className="border-t border-border pt-8 text-sm text-muted-foreground">
+      <div className="grid gap-8 sm:grid-cols-2">
         <section>
-          <h2 className="font-display text-xs uppercase tracking-[0.3em] text-primary">
-            Quem escreve
-          </h2>
-          <p className="mt-3">
-            Jogo e conteúdo criados por <strong className="text-foreground">{CREATOR.name}</strong>,
-            responsável pelo desenvolvimento deste jogo de gestão de futebol para navegador.
-          </p>
+          <h2 className={headingClass}>{words.writers}</h2>
           <p className="mt-2">
-            <Link to="/criador" className="underline underline-offset-4 hover:text-foreground">
-              Conheça o criador
-            </Link>
+            {richText(fillMessage(words.credit, { name: CREATOR.name }), {
+              b: (name) => <strong className="text-foreground">{name}</strong>,
+              time: (date) => <time dateTime={CONTENT_UPDATED}>{date}</time>,
+            })}
           </p>
-          <p className="mt-2">
-            <a
-              href={CREATOR.youtube}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="underline underline-offset-4 hover:text-foreground"
-            >
-              Canal no YouTube: {CREATOR.youtubeLabel}
-            </a>
-          </p>
-          <p className="mt-2">
-            Revisado em{" "}
-            <time dateTime={CONTENT_UPDATED} className="text-foreground">
-              {CONTENT_UPDATED_LABEL}
-            </time>
-          </p>
+          <ul className="mt-1">
+            <li>
+              <Link to="/criador" className={linkClass}>
+                {words.creator}
+              </Link>
+            </li>
+            <li>
+              <a href={CREATOR.youtube} {...external} className={linkClass}>
+                {fillMessage(words.channel, { channel: CREATOR.youtubeLabel })}
+              </a>
+            </li>
+          </ul>
         </section>
 
         <section>
-          <h2 className="font-display text-xs uppercase tracking-[0.3em] text-primary">
-            Institucional
-          </h2>
-          <ul className="mt-3 space-y-2">
+          <h2 className={headingClass}>{words.about}</h2>
+          <ul className="mt-1">
             <li>
-              <a
-                href={DISCORD_INVITE}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex min-h-11 items-center text-primary hover:underline"
-              >
-                Comunidade no Discord ↗
+              <a href={DISCORD_INVITE} {...external} className={linkClass}>
+                {words.discord}
               </a>
             </li>
             <li>
-              <Link to="/sobre" className="hover:text-foreground">
-                Sobre o jogo
+              <Link to="/sobre" className={linkClass}>
+                {words.about}
               </Link>
             </li>
             <li>
-              <Link to="/contato" className="hover:text-foreground">
-                Contato e suporte
+              <Link to="/contato" className={linkClass}>
+                {words.contact}
               </Link>
             </li>
             <li>
-              <Link to="/privacidade" className="hover:text-foreground">
-                Política de privacidade
+              <Link to="/privacidade" className={linkClass}>
+                {words.privacy}
               </Link>
             </li>
             <li>
-              <Link to="/termos" className="hover:text-foreground">
-                Termos de uso
+              <Link to="/termos" className={linkClass}>
+                {words.terms}
               </Link>
             </li>
           </ul>
         </section>
 
         <section>
-          <h2 className="font-display text-xs uppercase tracking-[0.3em] text-primary">
-            Fontes consultadas
-          </h2>
-          <ul className="mt-3 space-y-2">
-            {SOURCES.map((s) => (
-              <li key={s.href}>
+          <h2 className={headingClass}>{words.sources}</h2>
+          <ul className="mt-1">
+            {SOURCES.map((href, i) => (
+              <li key={href}>
                 <a
-                  href={s.href}
+                  href={href}
                   target="_blank"
                   rel="noopener noreferrer nofollow"
-                  className="hover:text-foreground"
+                  className={linkClass}
                 >
-                  {s.label}
+                  {words.sourceNames[i]}
                 </a>
               </li>
             ))}
@@ -133,40 +114,31 @@ export function SiteFooter({ path = "/" }: { path?: string }) {
         </section>
 
         <section>
-          <h2 className="font-display text-xs uppercase tracking-[0.3em] text-primary">
-            Compartilhar
-          </h2>
-          <ul className="mt-3 flex flex-wrap gap-2">
-            {shareDestinations(url).map((s) => (
+          <h2 className={headingClass}>{words.share}</h2>
+          <ul className="mt-1 flex flex-wrap gap-x-4">
+            {shareDestinations(url, words.shareText).map((s) => (
               <li key={s.id}>
                 <a
                   href={s.href}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label={`Compartilhar no ${s.label}`}
-                  className="inline-flex min-h-11 items-center rounded-lg border border-border/60 px-3 text-xs uppercase tracking-widest hover:border-primary hover:text-foreground"
+                  {...external}
+                  aria-label={fillMessage(words.shareOn, { network: s.label })}
+                  className={linkClass}
                 >
                   {s.label}
                 </a>
               </li>
             ))}
+            <li>
+              <Link to="/compartilhar" className={linkClass}>
+                {words.shareMore}
+              </Link>
+            </li>
           </ul>
-          <p className="mt-3">
-            <Link to="/compartilhar" className="text-primary underline underline-offset-4">
-              Ver todas as formas de compartilhar
-            </Link>
-          </p>
-          <p className="mt-4 text-xs">
-            Jogo gratuito, sem anúncios e sem obrigação de compra. Compras opcionais são processadas
-            pela Stripe.
-          </p>
         </section>
       </div>
 
-      <p className="mt-8 text-xs">
-        © {new Date().getFullYear()} Pro Football Manager 3D. Nomes de clubes e jogadores reais são
-        citados apenas como referência esportiva pública.
-      </p>
+      <p className="mt-6">{words.free}</p>
+      <p className="mt-2">{fillMessage(words.names, { year: new Date().getFullYear() })}</p>
     </footer>
   );
 }

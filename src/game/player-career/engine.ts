@@ -1,4 +1,6 @@
-import { seasonObjectiveSummary } from "./objectives";
+import { growFollowers } from "./followers";
+import { nicknameFrom } from "./nickname";
+import { seasonObjectiveSummary, seasonTotals } from "./objectives";
 import { CLUBS, getLeague, LEAGUES } from "@/game/data/leagues";
 import type { Club } from "@/game/types";
 import { ATTRIBUTES, ageGrowth, attrLabel, keyAttributes, overallFor } from "./attributes";
@@ -94,14 +96,19 @@ function news(state: PlayerCareerState, title: string, tone: NewsItem["tone"]): 
   return {
     id: `${state.season}-${state.week}-${state.news.length}-${hashSeed(title)}`,
     season: state.season,
-    week: state.week,
+    // The season closes after its last week: there is no week 39 of 38.
+    week: Math.min(state.week, seasonLength(state)),
     title,
     tone,
   };
 }
 
 function pushNews(state: PlayerCareerState, title: string, tone: NewsItem["tone"]) {
-  state.news = [news(state, title, tone), ...state.news].slice(0, 40);
+  const item = news(state, title, tone);
+  // A full list repeats the length part of the id; only then does it gain a suffix.
+  const base = item.id;
+  for (let n = 1; state.news.some((other) => other.id === item.id); n++) item.id = `${base}-${n}`;
+  state.news = [item, ...state.news].slice(0, 40);
 }
 
 // ---------- criação ----------
@@ -139,7 +146,7 @@ export function createAthlete(input: CreateAthleteInput, now = Date.now()): Play
     slot: input.slot,
     seed,
     name: input.name.trim().slice(0, 40),
-    nickname: input.nickname.trim().slice(0, 16) || input.name.split(" ")[0]!.slice(0, 16),
+    nickname: input.nickname.trim().slice(0, 16) || nicknameFrom(input.name),
     nation: input.nation,
     hometown: input.hometown.trim().slice(0, 40),
     position: input.position,
@@ -597,7 +604,9 @@ export function opponentFor(state: PlayerCareerState): { club: Club; home: boole
         .slice(0, 10)
         .filter((c) => c.id !== state.clubId);
   const idx = (state.week - 1) % pool.length;
-  return { club: pool[idx]!, home: state.week % 2 === 1 };
+  // The return leg swaps the venue; plain week parity repeats it when the pool is even.
+  const leg = Math.floor((state.week - 1) / pool.length);
+  return { club: pool[idx]!, home: (idx + leg) % 2 === 0 };
 }
 
 // ---------- semana ----------
@@ -654,7 +663,10 @@ function resolveMoments(
   let bad = 0;
   const reasons: string[] = [];
   for (const m of moments) {
-    const opt = m.options.find((o) => o.id === choices[m.id]) ?? m.options[m.options.length - 1]!;
+    const opt =
+      m.options.find((o) => o.id === choices[m.id]) ??
+      // Left to the game: the safest option, as the screen promises.
+      m.options.reduce((safest, o) => (o.risk < safest.risk ? o : safest));
     const skill = (state.attrs[opt.attr] ?? 40) / 100;
     const chance = clamp(skill * (1 - opt.risk) + 0.18 + (state.form - 50) / 400, 0.05, 0.92);
     const success = rnd() < chance;
@@ -688,7 +700,7 @@ function playMatch(
 ): MatchReport {
   const { club: opp, home } = opponentFor(state);
   const mine = clubOf(state)?.strength ?? 70;
-  const minutes =
+  const drawnMinutes =
     role === "titular"
       ? rnd() < 0.8
         ? 90
@@ -698,7 +710,8 @@ function playMatch(
           ? Math.round(10 + rnd() * 30)
           : 0
         : 0;
-  const played = minutes > 0;
+  const played = drawnMinutes > 0;
+  let minutes = drawnMinutes;
   let myGoals = 0;
   let myAssists = 0;
   let impact = 0;
@@ -707,6 +720,12 @@ function playMatch(
     const moments =
       state.pendingMoment?.week === state.week ? state.pendingMoment.moments : buildMoments(state);
     const usable = role === "titular" ? moments : moments.slice(-1);
+    // The moments were already shown and answered, so the athlete is on the
+    // pitch for them: a starter leaves after the last one, a substitute comes
+    // on before his.
+    const last = usable.at(-1)?.minute;
+    if (last !== undefined)
+      minutes = Math.min(90, Math.max(minutes, role === "titular" ? last : 90 - last));
     const choices = plan.choices ?? {};
     const r = resolveMoments(state, usable, choices, rnd);
     myGoals = r.goals;
@@ -796,8 +815,9 @@ export function advanceWeek(
     state.energy = clamp(state.energy - report.minutes * 0.25, 5, 100);
     state.form = clamp(state.form + ((report.rating ?? 6) - 6.5) * 6, 10, 99);
     state.trust = clamp(state.trust + ((report.rating ?? 6) - 6.4) * 4, 0, 100);
-    state.followers = Math.round(
-      state.followers * (1 + report.goals * 0.04 + (report.motm ? 0.05 : 0.005)),
+    state.followers = growFollowers(
+      state.followers,
+      report.goals * 0.04 + (report.motm ? 0.05 : 0.005),
     );
     state.reputation = clamp(
       state.reputation + (report.rating ?? 6) / 40 + report.goals * 0.3,
@@ -853,9 +873,13 @@ export function advanceWeek(
 
   // convocação: reputação alta e boa forma
   if (state.reputation > 35 && state.form > 70 && rnd() < 0.12) {
-    state.nationalCaps++;
-    if (rnd() < overall(state) / 250) state.nationalGoals++;
-    pushNews(state, `${state.nickname} é convocado para a seleção (${state.nation}).`, "good");
+    // Drawn even for an injured athlete, so the weeks that follow stay the same.
+    const scored = rnd() < overall(state) / 250;
+    if (!state.injury) {
+      state.nationalCaps++;
+      if (scored) state.nationalGoals++;
+      pushNews(state, `${state.nickname} é convocado para a seleção (${state.nation}).`, "good");
+    }
   }
 
   // janela de transferências no meio da temporada
@@ -899,6 +923,16 @@ export function generateOffers(state: PlayerCareerState, rnd: () => number, max 
   return offers;
 }
 
+function contractFrom(season: number, offer: Offer) {
+  return {
+    clubId: offer.clubId,
+    salary: offer.salary,
+    untilSeason: season + offer.years,
+    goalBonus: Math.round(offer.salary / 4),
+    releaseClause: offer.salary * 900,
+  };
+}
+
 export function acceptOffer(
   prev: PlayerCareerState,
   offerId: string,
@@ -908,17 +942,29 @@ export function acceptOffer(
   const club = offer ? CLUBS[offer.clubId] : undefined;
   if (!offer || !club) return prev;
   const state = structuredClone(prev);
+  // Renewing with his own club is not a move: only the contract changes. A loaned
+  // athlete keeps the old behaviour, because the offer then makes the loan permanent.
+  if (offer.clubId === prev.clubId && !offer.loan && !prev.loanFrom) {
+    state.contract = contractFrom(state.season, offer);
+    state.offers = [];
+    if (state.week > seasonLength(state)) state.week = seasonLength(state);
+    pushNews(state, `${state.nickname} renova o vínculo`, "good");
+    state.updatedAt = now;
+    return state;
+  }
   if (state.current.apps > 0) state.history.push({ ...state.current });
   state.current = emptyLine(state.season, state.age, club.id);
+  // On a second loan the athlete still belongs to the club that signed him.
+  if (offer.loan)
+    state.loanFrom ??= {
+      clubId: state.clubId,
+      leagueId: state.leagueId,
+      contract: state.contract,
+    };
+  else delete state.loanFrom;
   state.clubId = club.id;
   state.leagueId = club.league;
-  state.contract = {
-    clubId: club.id,
-    salary: offer.salary,
-    untilSeason: state.season + offer.years,
-    goalBonus: Math.round(offer.salary / 4),
-    releaseClause: offer.salary * 900,
-  };
+  state.contract = contractFrom(state.season, offer);
   state.trust = 35;
   state.chemistry = 30;
   state.offers = [];
@@ -962,8 +1008,14 @@ export function negotiateOffer(
   return { state, accepted };
 }
 
-export function declineOffer(prev: PlayerCareerState, offerId: string): PlayerCareerState {
+export function declineOffer(
+  prev: PlayerCareerState,
+  offerId: string,
+  now = Date.now(),
+): PlayerCareerState {
+  if (!prev.offers.some((o) => o.id === offerId)) return prev;
   const state = structuredClone(prev);
+  state.updatedAt = now;
   state.offers = state.offers.filter((o) => o.id !== offerId);
   if (state.personality === "leal") state.trust = clamp(state.trust + 3, 0, 100);
   return state;
@@ -983,7 +1035,7 @@ function endSeason(state: PlayerCareerState, rnd: () => number) {
     `Metas da temporada ${state.season}: ${summary.completed}/${summary.total} concluídas. ${summary.completed === summary.total ? "O clube reconhece sua evolução." : "O treinador vai cobrar evolução no próximo ano."}`,
     summary.completed === summary.total ? "good" : summary.completed === 0 ? "bad" : "neutral",
   );
-  const line = state.current;
+  const line = seasonTotals(state);
   const avg = line.apps ? line.ratingSum / line.apps : 0;
   if (line.goals >= 10 && !state.traits.includes("finalizador")) state.traits.push("finalizador");
   if (line.assists >= 8 && !state.traits.includes("construtor")) state.traits.push("construtor");
@@ -1004,7 +1056,7 @@ function endSeason(state: PlayerCareerState, rnd: () => number) {
   if (avg >= 8 && line.apps >= 20 && state.reputation > 70)
     state.awards.push(`Melhor do mundo — temporada ${state.season}`);
 
-  state.history.push({ ...line });
+  state.history.push({ ...state.current });
   pushNews(
     state,
     `Fim da temporada ${state.season}: ${line.apps} jogos, ${line.goals} gols, ${line.assists} assistências, nota média ${avg ? avg.toFixed(2) : "—"}.`,
@@ -1027,6 +1079,16 @@ function endSeason(state: PlayerCareerState, rnd: () => number) {
 
   state.season++;
   state.week = 1;
+  if (state.loanFrom && state.contract.untilSeason < state.season) {
+    const { clubId, leagueId, contract } = state.loanFrom;
+    Object.assign(state, { clubId, leagueId, contract });
+    delete state.loanFrom;
+    pushNews(
+      state,
+      `Fim do empréstimo: ${state.nickname} volta ao ${CLUBS[clubId]?.name ?? clubId}.`,
+      "neutral",
+    );
+  }
   state.current = emptyLine(state.season, state.age, state.clubId);
   state.energy = 100;
   state.form = 60;

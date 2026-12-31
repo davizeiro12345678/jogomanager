@@ -22,6 +22,25 @@ describe("checagem de temporada", () => {
     }));
     expect(checkSeasonIntegrity({ clubIds: ids, fixtures, table })).toEqual([]);
   });
+  it("alterna casa e fora em vez de deixar um clube o turno inteiro do mesmo lado", () => {
+    for (const size of [10, 19, 20, 24]) {
+      const ids = Array.from({ length: size }, (_, i) => `c${i}`);
+      const fixtures = generateFixtures("bra", `lado-${size}`, ids);
+      for (const id of ids) {
+        const home = fixtures
+          .filter((f) => f.home === id || f.away === id)
+          .map((f) => f.home === id);
+        expect(home.filter(Boolean)).toHaveLength(size - 1);
+        let run = 0;
+        let longest = 0;
+        home.forEach((here, i) => {
+          run = here === home[i - 1] ? run + 1 : 1;
+          longest = Math.max(longest, run);
+        });
+        expect(longest, `${size} clubes, ${id}`).toBeLessThanOrEqual(4);
+      }
+    }
+  });
   it("aponta pontos errados, jogos faltando e competição sem campeão", () => {
     const issues = checkSeasonIntegrity({
       clubIds: ["a", "b"],

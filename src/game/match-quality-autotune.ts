@@ -3,6 +3,26 @@ import type { FpsSample } from "./fps-meter";
 export type MatchGraphicsQuality = "baixa" | "media" | "alta";
 export type MatchQualityTrend = { slow: number; healthy: number };
 
+const STEPS: readonly MatchGraphicsQuality[] = ["baixa", "media", "alta"];
+
+/**
+ * A preset that already failed in this match stays off until the next one.
+ * Média at 78 FPS looks "healthy" on the very device where Alta runs at 26, so
+ * without this the match rebuilt its whole stadium up and down every few seconds.
+ */
+export function ceilingAfter(
+  ceiling: MatchGraphicsQuality,
+  from: MatchGraphicsQuality,
+  to: MatchGraphicsQuality,
+): MatchGraphicsQuality {
+  const failed = STEPS.indexOf(to) < STEPS.indexOf(from);
+  return failed && STEPS.indexOf(to) < STEPS.indexOf(ceiling) ? to : ceiling;
+}
+
+export function aboveCeiling(quality: MatchGraphicsQuality, ceiling: MatchGraphicsQuality) {
+  return STEPS.indexOf(quality) > STEPS.indexOf(ceiling);
+}
+
 const RESET: MatchQualityTrend = { slow: 0, healthy: 0 };
 
 /**

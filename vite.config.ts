@@ -14,6 +14,7 @@ import { protectThreeSourceTags } from "./scripts/r3f-source-compat.ts";
 import { rapierWasmAsset } from "./scripts/rapier-wasm-asset.ts";
 import { bundleModuleAudit } from "./scripts/bundle-module-audit.ts";
 import { postfxLookupAssets } from "./scripts/postfx-lookup-assets.ts";
+import { translatedWordsAsset } from "./scripts/translated-words-asset.ts";
 import { gpuBenchmarks } from "./scripts/gpu-benchmarks.ts";
 import { localStudioQaTextures } from "./scripts/local-studio-qa-textures.ts";
 import { modulePreloadPlan } from "./scripts/module-preload-plan.ts";
@@ -186,6 +187,7 @@ const projectConfig = defineConfig({
       imagetools(),
       compactShaderSource(),
       postfxLookupAssets(),
+      translatedWordsAsset(),
       gpuBenchmarks(),
       preloadPlan.plugin,
       rapierWasmAsset(),

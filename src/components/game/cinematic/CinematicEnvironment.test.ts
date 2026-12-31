@@ -4,22 +4,17 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { CinematicEnvironment } from "./CinematicEnvironment";
 
 const observed = vi.hoisted(() => ({
-  environments: [] as { resolution: number; frames: number }[],
+  environments: [] as { resolution: number }[],
   lights: [] as Record<string, unknown>[],
 }));
 
-vi.mock("@react-three/drei", () => ({
-  Environment: ({
-    children,
-    ...props
-  }: {
-    children: ReactNode;
-    resolution: number;
-    frames: number;
-  }) => {
+vi.mock("@/components/game/LightboxEnvironment", () => ({
+  LightboxEnvironment: ({ children, ...props }: { children: ReactNode; resolution: number }) => {
     observed.environments.push(props);
     return children;
   },
+}));
+vi.mock("@react-three/drei", () => ({
   Lightformer: (props: Record<string, unknown>) => {
     observed.lights.push(props);
     return null;
@@ -57,9 +52,7 @@ describe("cinematic environment capture", () => {
         observed.environments.length = 0;
         observed.lights.length = 0;
         renderToStaticMarkup(createElement(CinematicEnvironment, { quality, warm }));
-        expect(observed.environments).toEqual([
-          { resolution: quality === "alta" ? 96 : 64, frames: 1 },
-        ]);
+        expect(observed.environments).toEqual([{ resolution: quality === "alta" ? 96 : 64 }]);
         expect(observed.lights).toEqual([
           { position: [0, 6, 2], scale: [10, 3, 1], intensity: 2.2, color: warm },
           { position: [-6, 3, -4], scale: [6, 4, 1], intensity: 1.1, color: "#d6e5f4" },

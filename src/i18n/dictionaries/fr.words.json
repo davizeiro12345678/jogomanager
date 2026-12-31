@@ -1,0 +1,11 @@
+{
+  "Creation progress": "Progression de la création",
+  "Creation steps": "Étapes de la création",
+  "Offline, saved on this device": "Hors ligne, enregistré sur cet appareil",
+  "Saved on this device": "Enregistré sur cet appareil",
+  "Step {n} of {total}": "Étape {n} sur {total}",
+  "Synced": "Synchronisé",
+  "Syncing…": "Synchronisation…",
+  "Waiting to sync": "En attente de synchronisation",
+  "You are offline. Your game stays saved on this device and syncs when you reconnect.": "Vous êtes hors ligne. Votre partie reste enregistrée sur cet appareil et se synchronisera au retour du réseau."
+}

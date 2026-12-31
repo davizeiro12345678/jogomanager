@@ -24,25 +24,39 @@ export const primaryCompetitionId = (confederation: Confederation) =>
 export const secondaryCompetitionId = (confederation: Confederation) =>
   `secondary:${confederation}`;
 export const nationalCompetitionId = (country: string) => `national:${country}`;
+type League = (typeof LEAGUES)[number];
 let catalogIndex:
   | {
+      size: number;
+      last: League | undefined;
       countries: Map<string, string>;
-      topLeagues: Map<string, (typeof LEAGUES)[number]>;
+      topLeagues: Map<string, League>;
     }
   | undefined;
+/** A competition the user created lists clubs of other leagues: it never decides for them. */
+const userMade = (league: League) => league.id.startsWith("custom-");
 function competitionCatalog() {
-  if (!catalogIndex) {
+  const size = LEAGUES.length;
+  const last = LEAGUES[size - 1];
+  // Leagues can arrive after the first question (saved customizations, the database).
+  if (!catalogIndex || catalogIndex.size !== size || catalogIndex.last !== last) {
     const countries = new Map<string, string>();
-    const topLeagues = new Map<string, (typeof LEAGUES)[number]>();
-    for (const league of LEAGUES) {
+    const topLeagues = new Map<string, League>();
+    const home = new Set<string>();
+    // User competitions come second, so they only fill what nothing else answers.
+    for (const league of [...LEAGUES.filter((l) => !userMade(l)), ...LEAGUES.filter(userMade)]) {
       if (!topLeagues.has(league.country)) topLeagues.set(league.country, league);
-      for (const club of league.clubs) countries.set(club.id, league.country);
+      for (const club of league.clubs) {
+        if (userMade(league) ? countries.has(club.id) : home.has(club.id)) continue;
+        countries.set(club.id, league.country);
+        if (CLUBS[club.id]?.league === league.id) home.add(club.id);
+      }
     }
-    catalogIndex = { countries, topLeagues };
+    catalogIndex = { size, last, countries, topLeagues };
   }
   return catalogIndex;
 }
-const NORMAL_NAMES = new Map<string, string>();
+const NORMAL_NAMES = new Map<string, { name: string; normalized: string }>();
 export function countryOfClub(id: string): string | undefined {
   return (
     competitionCatalog().countries.get(id) ??
@@ -60,14 +74,15 @@ export function sameClub(a: string, b: string): boolean {
   const source = (id: string) => CLUBS[id]?.sourceTeamId ?? id.match(/_(\d{5,})$/)?.[1];
   if (source(a) && source(a) === source(b)) return true;
   const normalize = (id: string) => {
+    const name = CLUBS[id]?.name ?? id;
     const cached = NORMAL_NAMES.get(id);
-    if (cached) return cached;
-    const normalized = (CLUBS[id]?.name ?? id)
+    if (cached?.name === name) return cached.normalized;
+    const normalized = name
       .normalize("NFD")
       .replace(/[\u0300-\u036f]/g, "")
       .replace(/[^a-z0-9]/gi, "")
       .toLowerCase();
-    NORMAL_NAMES.set(id, normalized);
+    NORMAL_NAMES.set(id, { name, normalized });
     return normalized;
   };
   return normalize(a) === normalize(b);

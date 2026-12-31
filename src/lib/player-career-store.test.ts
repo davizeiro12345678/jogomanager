@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { CLUBS } from "@/game/data/leagues";
 import { createAthlete } from "@/game/player-career/engine";
+import { MAX_FOLLOWERS } from "@/game/player-career/followers";
 import {
   acknowledgeAthleteSync,
   archiveAthleteConflictBackup,
@@ -12,6 +13,7 @@ import {
   athleteSyncOperationId,
   athleteStorageKey,
   createAthleteSaveEnvelope,
+  createAthleteDeleteSyncEntry,
   createAthleteSaveSyncEntry,
   deferAthleteSync,
   deleteAthlete,
@@ -21,6 +23,7 @@ import {
   recordAthleteCloudRevision,
   dueAthleteSyncEntries,
   enqueueAthleteSync,
+  hydrateAthlete,
   listAthletes,
   migrateLegacyAthleteSave,
   normalizeAthleteSyncQueue,
@@ -194,6 +197,19 @@ describe("athlete cloud revisions and recoverable deletion", () => {
     expect(readAthleteCloudRevision(1, "bruno")).toBeNull();
   });
 
+  it("repairs an athlete that an older version left without a nickname or with endless followers", () => {
+    const broken = { ...athlete(1, "Rafa Lima"), name: " Rafa Lima", nickname: "" };
+    expect(hydrateAthlete(broken)?.nickname).toBe("Rafa");
+    expect(hydrateAthlete({ ...broken, followers: 1.9e25 })?.followers).toBe(MAX_FOLLOWERS);
+    // Infinity becomes null in a stored save.
+    expect(hydrateAthlete({ ...broken, followers: null })?.followers).toBe(MAX_FOLLOWERS);
+    const whole = athlete(1, "Rafa Lima");
+    expect(hydrateAthlete(whole)).toMatchObject({
+      nickname: whole.nickname,
+      followers: whole.followers,
+    });
+  });
+
   it("preserves a downloadable copy when an athlete is deleted locally", () => {
     const original = athlete(2, "Alice");
     writeAthlete(original, "alice");
@@ -292,6 +308,23 @@ describe("athlete sync queue", () => {
     expect(
       normalizeAthleteSyncQueue({ version: 1, entries: [first, newer, second, third] }).entries,
     ).toHaveLength(3);
+  });
+
+  it("remembers a deletion that a new athlete in the same slot replaced", () => {
+    const deletion = createAthleteDeleteSyncEntry(
+      { kind: "deleted", slot: 1, revision: 2, deletedAt: 20 },
+      20,
+    );
+    let queue = enqueueAthleteSync(enqueueAthleteSync(undefined, save(1, 1, 10)), deletion);
+    queue = enqueueAthleteSync(queue, save(1, 3, 30));
+    expect(queue.entries).toMatchObject([{ operation: "save", revision: 3, afterDelete: true }]);
+    queue = enqueueAthleteSync(queue, save(1, 4, 40));
+    // Stored and read again, as after closing the game.
+    queue = normalizeAthleteSyncQueue(JSON.parse(JSON.stringify(queue)));
+    expect(queue.entries).toMatchObject([{ operation: "save", revision: 4, afterDelete: true }]);
+    // An ordinary save, or one after the deletion was sent, has nothing to remember.
+    queue = acknowledgeAthleteSync(queue, queue.entries[0]!.operationId);
+    expect(enqueueAthleteSync(queue, save(1, 5, 50)).entries[0]).not.toHaveProperty("afterDelete");
   });
 
   it("orders due work deterministically and a late acknowledgement cannot remove a newer revision", () => {

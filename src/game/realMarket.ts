@@ -4,7 +4,8 @@
  * e o resultado é gravado direto no estado da carreira.
  */
 import { CLUBS } from "./data/leagues";
-import { valueFor, wageFor } from "./economy";
+import { keepsGoalkeeper, squadWithout } from "./career-departure";
+import { newsMoney, valueFor, wageFor } from "./economy";
 import { makeRng } from "./rng";
 import type { CareerState, Player, Position } from "./types";
 import { ownsRealPlayer } from "./player-identity";
@@ -19,6 +20,7 @@ import {
   validFinancialState,
   wageToEuros,
 } from "./financial-inputs";
+import { freshNews } from "./club-league";
 
 export interface RealTarget {
   id: string;
@@ -110,20 +112,22 @@ export function negotiate(
   if (!finiteAmount(offer) || !Number.isSafeInteger(attempt) || attempt < 0)
     return { status: "rejected", message: "Proposta financeira inválida." };
   const skill = (state.manager?.attrs.market ?? 3) / 10; // 0..0.5
-  const rnd = makeRng(`neg-${t.id}-${state.season}-${state.round}-${attempt}`);
-  const tolerance = 0.9 - skill * 0.25 + rnd() * 0.06;
+  const tolerance = (at: number) =>
+    0.9 - skill * 0.25 + makeRng(`neg-${t.id}-${state.season}-${state.round}-${at}`)() * 0.06;
 
   if (offer >= ask) {
     return { status: "accepted", message: `O ${clubName(t.clubId)} aceitou a proposta.` };
   }
-  if (offer >= ask * tolerance) {
+  if (offer >= ask * tolerance(attempt)) {
     return {
       status: "accepted",
       message: `Depois de conversar, o ${clubName(t.clubId)} aceitou €${offer}M.`,
     };
   }
   if (offer >= ask * 0.55 && attempt < 3) {
-    const counter = Math.round(Math.max(offer * 1.12, ask * (0.9 - skill * 0.15)) * 10) / 10;
+    // The price the club names is one it takes at the next offer.
+    const wanted = Math.min(ask, Math.max(offer * 1.12, ask * tolerance(attempt + 1)));
+    const counter = Math.ceil(wanted * 10 - 1e-9) / 10;
     return {
       status: "counter",
       counter,
@@ -304,6 +308,7 @@ export function signRealPlayer(state: CareerState, t: RealTarget, opts: SignOpti
       ...(t.identity_aliases ? { sourceIdentityAliases: t.identity_aliases } : {}),
       ...(t.birth_date ? { birthDate: t.birth_date } : {}),
       contractYears: opts.loan ? 1 : 2 + Math.floor(rnd() * 4),
+      ...(opts.loan ? { loan: { clubId: t.clubId, untilSeason: state.season } } : {}),
       ...(t.nationality ? { nationality: t.nationality } : {}),
       ...(t.photo ? { photo: t.photo } : {}),
     },
@@ -333,14 +338,16 @@ export function signRealPlayer(state: CareerState, t: RealTarget, opts: SignOpti
       ...(state.financeLedger ?? []),
     ].slice(0, 96),
     news: [
-      {
-        id: `real-sign-${t.id}-${state.round}`,
-        season: state.season,
-        round: state.round,
-        kind: "mercado" as const,
-        title: opts.loan ? `${t.name} chega por empréstimo` : `${t.name} é o novo reforço!`,
-        body: `${t.pos} de ${t.age} anos (OVR ${t.ovr}) vem do ${clubName(t.clubId)} por €${quote.fee}M, comissão de €${quote.agentFee}M e luvas de €${quote.signingBonus}M. Salário de €${player.wage}k/semana.`,
-      },
+      ...freshNews(state, [
+        {
+          id: `real-sign-${t.id}-${state.round}`,
+          season: state.season,
+          round: state.round,
+          kind: "mercado" as const,
+          title: opts.loan ? `${t.name} chega por empréstimo` : `${t.name} é o novo reforço!`,
+          body: `${t.pos} de ${t.age} anos (OVR ${t.ovr}) vem do ${clubName(t.clubId)} por ${newsMoney(quote.fee)}, comissão de ${newsMoney(quote.agentFee)} e luvas de ${newsMoney(quote.signingBonus)}. Salário de €${player.wage}k/semana.`,
+        },
+      ]),
       ...state.news,
     ].slice(0, 60),
   };
@@ -355,7 +362,9 @@ export function sellToClub(
 ): CareerState {
   if (!validFinancialState(state)) return state;
   const player = state.players[playerId];
-  if (!player || player.clubId !== state.clubId) return state;
+  // A loaned player belongs to another club.
+  if (!player || player.clubId !== state.clubId || player.loan) return state;
+  if (!keepsGoalkeeper(state, playerId)) return state;
   if (!CLUBS[buyerId] || buyerId === state.clubId || !finiteAmount(fee)) return state;
   if (
     Object.values(state.players).filter((candidate) => candidate.clubId === state.clubId).length <=
@@ -365,14 +374,10 @@ export function sellToClub(
 
   const finances = financialChange(state, fee, 0);
   if (!finances) return state;
-  const players = { ...state.players };
-  delete players[playerId];
 
   return {
     ...state,
-    players,
-    lineup: state.lineup.filter((id) => id !== playerId),
-    bench: state.bench.filter((id) => id !== playerId),
+    ...squadWithout(state, playerId),
     finances,
     financeLedger: [
       {
@@ -387,14 +392,16 @@ export function sellToClub(
       ...financeLedgerFor(state),
     ].slice(0, 96),
     news: [
-      {
-        id: `sold-${playerId}-${state.round}`,
-        season: state.season,
-        round: state.round,
-        kind: "mercado" as const,
-        title: `${player.name} vendido ao ${clubName(buyerId)}`,
-        body: `Negócio fechado por €${fee}M. O valor entra no caixa do clube.`,
-      },
+      ...freshNews(state, [
+        {
+          id: `sold-${playerId}-${state.round}`,
+          season: state.season,
+          round: state.round,
+          kind: "mercado" as const,
+          title: `${player.name} vendido ao ${clubName(buyerId)}`,
+          body: `Negócio fechado por ${newsMoney(fee)}. O valor entra no caixa do clube.`,
+        },
+      ]),
       ...state.news,
     ].slice(0, 60),
   };

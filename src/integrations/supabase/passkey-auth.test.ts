@@ -23,7 +23,7 @@ describe("passkey availability", () => {
 
 describe("passkey errors", () => {
   it("allows the player to retry after cancelling the platform prompt", () => {
-    expect(passkeyErrorMessage({ name: "NotAllowedError" })).toMatch(/cancelada.*Tente novamente/);
+    expect(passkeyErrorMessage({ name: "NotAllowedError" })).toMatch(/cancelado.*Tente novamente/);
   });
   it("explains a domain mismatch without disclosing credentials", () => {
     expect(passkeyErrorMessage({ name: "SecurityError" })).toMatch(/endereço do jogo/);
@@ -33,12 +33,16 @@ describe("passkey errors", () => {
   });
   it("explains a server CAPTCHA requirement and offers linked-account access", () => {
     expect(passkeyErrorMessage({ code: "captcha_failed" })).toMatch(
-      /serviço de acesso ainda exige.*conta vinculada/,
+      /verificação de segurança não foi aceita.*conta vinculada/,
     );
   });
   it("never displays raw server or credential details", () => {
     const message = passkeyErrorMessage(new Error("private credential: secret"));
     expect(message).toMatch(/ou entre com e-mail/);
     expect(message).not.toMatch(/private|secret/);
+  });
+  it("explains the failure in the language of the caller", () => {
+    expect(passkeyErrorMessage({ code: "passkey_disabled" }, "en")).toMatch(/unavailable/);
+    expect(passkeyErrorMessage({ code: "passkey_disabled" }, "es")).toMatch(/no están disponibles/);
   });
 });

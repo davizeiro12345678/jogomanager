@@ -26,6 +26,8 @@ export interface Kit {
   pattern: KitPattern;
   shorts: string;
   socks: string;
+  /** Costume trousers share the shorts' surface but not their side stripe. */
+  plainShorts?: boolean;
 }
 
 function hash(str: string) {
@@ -167,125 +169,146 @@ export function trimKitTextureCache(limitBytes = DEFAULT_CACHE_LIMIT): number {
   return removed;
 }
 
-/** Ruído fino de tecido — tira o aspecto de plástico liso. */
-function fabricNoise(ctx: CanvasRenderingContext2D, size: number, seed: number) {
-  let s = seed || 1;
-  const rnd = () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296;
-  ctx.save();
-  ctx.globalAlpha = 0.06;
-  for (let i = 0; i < size * 6; i++) {
-    const x = rnd() * size;
-    const y = rnd() * size;
-    ctx.fillStyle = rnd() > 0.5 ? "#ffffff" : "#000000";
-    ctx.fillRect(x, y, 1.5, 1.5);
+/** Radius of the chest, in millimetres, that a print is wrapped round. */
+const CHEST = 118;
+/** Height of the shirt that the atlas covers, in millimetres. */
+const DROP = 463;
+
+type Art = (ctx: CanvasRenderingContext2D) => void;
+
+/**
+ * Drawn flat in millimetres round its own centre, then wrapped round the chest: the
+ * atlas follows the angle, so letters painted straight on it came out squat in the
+ * middle and pinched at the ends. The print is also left slightly transparent,
+ * which the cloth reads as "sewn on top" (`CLOTH_RELIEF`).
+ */
+function applique(
+  ctx: CanvasRenderingContext2D,
+  size: number,
+  middle: number,
+  [x, y, w, h]: readonly [number, number, number, number],
+  art: Art,
+) {
+  const flat = document.createElement("canvas");
+  const scale = size / 400;
+  flat.width = Math.ceil(w * scale);
+  flat.height = Math.ceil(h * scale);
+  const pen = flat.getContext("2d");
+  if (!pen) return;
+  pen.scale(scale, scale);
+  pen.translate(w / 2, h / 2);
+  pen.textAlign = "center";
+  pen.textBaseline = "middle";
+  pen.lineJoin = "round";
+  art(pen);
+  const slices = 32;
+  const at = (slice: number) =>
+    Math.round(
+      size * (middle + Math.atan((x - w / 2 + (w * slice) / slices) / CHEST) / (Math.PI * 2)),
+    );
+  for (const pass of ["source-over", "destination-out"] as const) {
+    ctx.globalCompositeOperation = pass;
+    ctx.globalAlpha = pass === "source-over" ? 1 : 0.2;
+    for (let i = 0; i < slices; i++)
+      ctx.drawImage(
+        flat,
+        (i * flat.width) / slices,
+        0,
+        flat.width / slices,
+        flat.height,
+        at(i),
+        (size * (y - h / 2)) / DROP,
+        at(i + 1) - at(i),
+        (size * h) / DROP,
+      );
   }
-  ctx.restore();
+  ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = "source-over";
 }
 
-/** Formed stretch panels and lockstitch on the existing atlas. Keep high
- * frequency structure local to the hero kit so TV numbers stay legible. */
-function shirtConstruction(ctx: CanvasRenderingContext2D, size: number, hero: boolean) {
+/** Seams, side panels and piping, in atlas units, on the front and on the back. */
+function shirtConstruction(ctx: CanvasRenderingContext2D, size: number, piping: string) {
   ctx.save();
   ctx.scale(size, size);
-  for (const sign of [-1, 1]) {
-    const edge = sign < 0 ? 0 : 1;
-    const fold = ctx.createLinearGradient(edge, 0, edge - sign * 0.22, 0);
-    fold.addColorStop(0, "rgba(13,19,26,0.20)");
-    fold.addColorStop(0.45, "rgba(255,255,255,0.055)");
-    fold.addColorStop(1, "rgba(13,19,26,0)");
-    ctx.fillStyle = fold;
-    ctx.fillRect(sign < 0 ? 0 : 0.78, 0.14, 0.22, 0.82);
-    const seam = (offset: number) => {
-      const x = edge - sign * (0.1 + offset);
-      ctx.beginPath();
-      ctx.moveTo(x - sign * 0.055, 0.12);
-      ctx.bezierCurveTo(x + sign * 0.1, 0.34, x - sign * 0.055, 0.61, x, 0.925);
-      ctx.stroke();
-    };
-    ctx.lineWidth = 0.01;
-    ctx.strokeStyle = "rgba(5,9,14,0.22)";
-    seam(0);
-    if (hero) {
-      ctx.lineWidth = 0.003;
-      ctx.strokeStyle = "rgba(245,246,240,0.40)";
-      ctx.setLineDash([0.008, 0.005]);
-      seam(0.012);
-      ctx.setLineDash([]);
-    }
-  }
-  ctx.fillStyle = "rgba(5,10,15,0.26)";
-  ctx.fillRect(0, 0.916, 1, 0.013);
-  ctx.fillStyle = "rgba(247,247,239,0.20)";
-  ctx.fillRect(0, 0.907, 1, 0.005);
-  // Air mesh openings exist only under the arm panels, not over the badges.
-  if (hero) {
+  for (const flank of [0, 0.5, 1])
     for (const sign of [-1, 1]) {
-      for (let y = 0; y < 34; y++) {
-        for (let x = 0; x < 8; x++) {
-          const u = 0.033 + x * 0.014 + (y % 2) * 0.006;
-          const v = 0.27 + y * 0.015;
-          ctx.fillStyle = "rgba(10,15,20,0.24)";
-          ctx.fillRect(sign < 0 ? u : 1 - u, v, 0.005, 0.006);
-          ctx.fillStyle = "rgba(248,245,228,0.12)";
-          ctx.fillRect(sign < 0 ? u : 1 - u, v + 0.0055, 0.005, 0.002);
-        }
-      }
+      const edge = () => {
+        ctx.beginPath();
+        ctx.moveTo(flank, 0.26);
+        ctx.bezierCurveTo(
+          flank + sign * 0.085,
+          0.42,
+          flank + sign * 0.03,
+          0.7,
+          flank + sign * 0.062,
+          1,
+        );
+      };
+      // An open mesh under the arms, a shade deeper than the rest.
+      edge();
+      ctx.lineTo(flank, 1);
+      ctx.fillStyle = "rgba(6,10,16,0.2)";
+      ctx.fill();
+      edge();
+      ctx.strokeStyle = "rgba(4,8,14,0.5)";
+      ctx.lineWidth = 0.009;
+      ctx.stroke();
+      ctx.strokeStyle = piping;
+      ctx.lineWidth = 0.0045;
+      ctx.stroke();
     }
-  }
   ctx.restore();
 }
 
-/** Brasão bordado do clube: escudo com relevo, faixa diagonal e estrela. */
-function drawCrest(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number, kit: Kit) {
-  ctx.save();
-  ctx.translate(cx, cy);
-  ctx.shadowColor = "rgba(0,0,0,0.42)";
-  ctx.shadowBlur = r * 0.28;
-  ctx.shadowOffsetY = r * 0.12;
-  ctx.beginPath();
-  ctx.moveTo(-r, -r * 1.05);
-  ctx.lineTo(r, -r * 1.05);
-  ctx.lineTo(r, r * 0.35);
-  ctx.quadraticCurveTo(r, r * 1.15, 0, r * 1.35);
-  ctx.quadraticCurveTo(-r, r * 1.15, -r, r * 0.35);
-  ctx.closePath();
-  ctx.fillStyle = shade(kit.detail, 0.9);
-  ctx.fill();
-  ctx.shadowColor = "transparent";
-  ctx.lineWidth = r * 0.2;
-  ctx.strokeStyle = "rgba(0,0,0,0.62)";
-  ctx.stroke();
-  ctx.lineWidth = r * 0.08;
-  ctx.strokeStyle = "rgba(255,246,214,0.48)";
-  ctx.stroke();
-
-  ctx.save();
-  ctx.clip();
-  ctx.fillStyle = kit.base;
-  ctx.beginPath();
-  ctx.moveTo(-r * 1.2, r * 0.2);
-  ctx.lineTo(r * 1.2, -r * 0.6);
-  ctx.lineTo(r * 1.2, r * 0.1);
-  ctx.lineTo(-r * 1.2, r * 0.9);
-  ctx.closePath();
-  ctx.fill();
-  ctx.restore();
-
-  // estrela central
-  ctx.fillStyle = luminance(kit.detail) > 0.5 ? "#1b1f24" : "#f4d152";
-  ctx.beginPath();
-  for (let i = 0; i < 10; i++) {
-    const ang = (Math.PI / 5) * i - Math.PI / 2;
-    const rad = i % 2 === 0 ? r * 0.42 : r * 0.18;
-    const x = Math.cos(ang) * rad;
-    const y = Math.sin(ang) * rad - r * 0.15;
-    if (i === 0) ctx.moveTo(x, y);
-    else ctx.lineTo(x, y);
-  }
-  ctx.closePath();
-  ctx.fill();
-  ctx.restore();
-}
+/** The club's badge, invented from its colours: an embroidered shield, 62 mm wide. */
+const crestArt =
+  (kit: Kit): Art =>
+  (ctx) => {
+    const shield = (r: number) => {
+      ctx.beginPath();
+      ctx.moveTo(-r, -r * 1.12);
+      ctx.quadraticCurveTo(0, -r * 1.3, r, -r * 1.12);
+      ctx.lineTo(r, r * 0.25);
+      ctx.quadraticCurveTo(r * 0.95, r, 0, r * 1.36);
+      ctx.quadraticCurveTo(-r * 0.95, r, -r, r * 0.25);
+      ctx.closePath();
+    };
+    for (const [r, color] of [
+      [31, "#12161c"],
+      [29, "#ece2bd"],
+      [25.5, kit.detail],
+    ] as const) {
+      shield(r);
+      ctx.fillStyle = color;
+      ctx.fill();
+    }
+    ctx.save();
+    ctx.clip();
+    ctx.fillStyle = kit.base;
+    const cut = hash(kit.base + kit.detail) % 3;
+    if (cut === 0) ctx.fillRect(0, -40, 40, 80);
+    else if (cut === 1) for (const x of [-18, 0, 18]) ctx.fillRect(x - 4.5, -40, 9, 80);
+    else {
+      ctx.rotate(-0.5);
+      ctx.fillRect(-50, -8, 100, 16);
+      ctx.rotate(0.5);
+    }
+    // A dark chief carries the star on any pair of colours.
+    ctx.fillStyle = "#12161c";
+    ctx.fillRect(-30, -40, 60, 27);
+    ctx.fillStyle = "#ece2bd";
+    ctx.fillRect(-30, -13, 60, 2.4);
+    ctx.restore();
+    ctx.fillStyle = "#f4d152";
+    ctx.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const angle = (Math.PI / 5) * i - Math.PI / 2;
+      const r = i % 2 ? 3.6 : 8.6;
+      ctx.lineTo(Math.cos(angle) * r, Math.sin(angle) * r - 21);
+    }
+    ctx.closePath();
+    ctx.fill();
+  };
 
 /**
  * Nível de detalhe da camisa. `hero` (512², com nome e patrocínio) é para o
@@ -330,7 +353,7 @@ export function kitTexture(
   switch (kit.pattern) {
     case "stripes":
       ctx.fillStyle = dye.detail;
-      for (let i = 0; i < 8; i++) ctx.fillRect((i * 32 + 8) * s, 0, 16 * s, size);
+      for (let i = 0; i < 5; i++) ctx.fillRect((i * 51.2 + 12.8) * s, 0, 25.6 * s, size);
       break;
     case "pin":
       ctx.fillStyle = dye.detail;
@@ -338,20 +361,20 @@ export function kitTexture(
       break;
     case "hoops":
       ctx.fillStyle = dye.detail;
-      for (let i = 0; i < 6; i++) ctx.fillRect(0, (i * 42 + 10) * s, size, 20 * s);
+      // The hem that hangs below reads the atlas back upwards, so a hoop is centred
+      // on that edge; the first one stays clear of the yoke, plain as the sleeves.
+      for (let i = 0; i < 6; i++) ctx.fillRect(0, (i * 42 + 36) * s, size, 20 * s);
       break;
     case "sash":
       ctx.fillStyle = dye.detail;
-      ctx.save();
       ctx.beginPath();
-      ctx.moveTo(0, size * 0.35);
-      ctx.lineTo(size * 0.65, 0);
-      ctx.lineTo(size, size * 0.2);
-      ctx.lineTo(size * 0.35, size);
-      ctx.lineTo(0, size);
+      ctx.moveTo(size * 0.06, 0);
+      ctx.lineTo(size * 0.36, 0);
+      ctx.lineTo(size, size * 0.78);
+      ctx.lineTo(size, size);
+      ctx.lineTo(size * 0.87, size);
       ctx.closePath();
       ctx.fill();
-      ctx.restore();
       break;
     case "halves":
       ctx.fillStyle = dye.detail;
@@ -361,13 +384,14 @@ export function kitTexture(
       ctx.fillStyle = dye.detail;
       for (let y = 0; y < 8; y++)
         for (let x = 0; x < 8; x++)
-          if ((x + y) % 2 === 0) ctx.fillRect(x * 32 * s, y * 32 * s, 32 * s, 32 * s);
+          if ((x + y) % 2 === 0) ctx.fillRect(x * 32 * s, (y * 32 + 16) * s, 32 * s, 32 * s);
       break;
     case "band":
       ctx.fillStyle = dye.detail;
-      ctx.fillRect(0, size * 0.28, size, 44 * s);
-      ctx.fillRect(0, size * 0.28 - 8 * s, size, 4 * s);
-      ctx.fillRect(0, size * 0.28 + 48 * s, size, 4 * s);
+      // Behind the sponsor.
+      ctx.fillRect(0, 98 * s, size, 44 * s);
+      ctx.fillRect(0, 89 * s, size, 4 * s);
+      ctx.fillRect(0, 147 * s, size, 4 * s);
       break;
     case "sleeves":
       ctx.fillStyle = dye.detail;
@@ -445,31 +469,19 @@ export function kitTexture(
       break;
   }
 
-  // gola + vivos nos punhos
+  // Tone on tone, as today's shirts are knitted: seen only where light rakes them.
+  ctx.fillStyle = "rgba(0,0,0,0.045)";
+  for (let i = -8; i < 16; i++) {
+    ctx.beginPath();
+    ctx.moveTo(i * 32 * s, 0);
+    ctx.lineTo((i * 32 + 13) * s, 0);
+    ctx.lineTo((i * 32 + 141) * s, size);
+    ctx.lineTo((i * 32 + 128) * s, size);
+    ctx.fill();
+  }
+  // Under the ribbed collar.
   ctx.fillStyle = dye.detail;
-  ctx.fillRect(0, 0, size, 9 * s);
-  ctx.fillStyle = shade(dye.detail, 0.75);
-  ctx.fillRect(0, 9 * s, size, 2 * s);
-  ctx.fillStyle = dye.detail;
-  ctx.fillRect(0, size - 10 * s, size, 10 * s);
-  ctx.fillRect(0, size * 0.5 - 2 * s, 8 * s, size * 0.5);
-  ctx.fillRect(size - 8 * s, size * 0.5 - 2 * s, 8 * s, size * 0.5);
-
-  fabricNoise(ctx, size, hash(kit.base + kit.pattern));
-  shirtConstruction(ctx, size, detail === "hero");
-
-  // luz de cima e sombra de baixo (volume do torso)
-  const topLight = ctx.createLinearGradient(0, 0, 0, size * 0.4);
-  topLight.addColorStop(0, "rgba(255,255,255,0.14)");
-  topLight.addColorStop(1, "rgba(255,255,255,0)");
-  ctx.fillStyle = topLight;
-  ctx.fillRect(0, 0, size, size * 0.4);
-
-  const shadeGrad = ctx.createLinearGradient(0, size * 0.55, 0, size);
-  shadeGrad.addColorStop(0, "rgba(0,0,0,0)");
-  shadeGrad.addColorStop(1, "rgba(0,0,0,0.24)");
-  ctx.fillStyle = shadeGrad;
-  ctx.fillRect(0, 0, size, size);
+  ctx.fillRect(0, 0, size, 6 * s);
 
   // Front and back occupy separate halves of one atlas. A single drawing
   // previously put both the sponsor and the back number on every surface.
@@ -479,112 +491,65 @@ export function kitTexture(
   fabric.getContext("2d")?.drawImage(canvas, 0, 0);
   ctx.drawImage(fabric, 0, 0, size, size, 0, 0, size * 0.5, size);
   ctx.drawImage(fabric, 0, 0, size, size, size * 0.5, 0, size * 0.5, size);
-  // Piping and side ventilation on both halves. Keep lettering above the fabric.
-  ctx.save();
-  ctx.scale(size, size);
-  for (const mid of [0.25, 0.75]) {
-    for (const sign of [-1, 1]) {
-      ctx.beginPath();
-      ctx.moveTo(mid + 0.098 * sign, 0.01);
-      ctx.bezierCurveTo(
-        mid + 0.114 * sign,
-        0.12,
-        mid + 0.184 * sign,
-        0.14,
-        mid + 0.203 * sign,
-        0.32,
-      );
-      ctx.lineTo(mid + 0.185 * sign, 0.96);
-      ctx.strokeStyle = "rgba(4,9,17,0.33)";
-      ctx.lineWidth = 0.016;
-      ctx.stroke();
-      ctx.strokeStyle = dye.detail;
-      ctx.lineWidth = 0.006;
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.moveTo(mid + sign * 0.09, 0.055);
-      ctx.lineTo(mid + sign * 0.175, 0.112);
-      ctx.strokeStyle = "rgba(253,249,224,0.69)";
-      ctx.lineWidth = 0.011;
-      ctx.stroke();
-    }
-  }
-  ctx.restore();
-  drawCrest(ctx, size * 0.14, size * 0.25, size * 0.046, kit);
+  shirtConstruction(ctx, size, dye.detail);
 
-  // Subtle geometric kit-maker emblem on right chest & authenticity jock-tag at lower hem.
-  const chestInk = luminance(kit.base) > 0.5 ? "rgba(16,20,24,0.88)" : "rgba(255,255,255,0.92)";
+  // On a striped shirt the letters keep a border of the plain cloth.
+  const inks = (club: string, dyed: string) =>
+    luminance(club) > 0.5
+      ? (["#101418", dyed] as const)
+      : (["#ffffff", shade(dyed, 0.42)] as const);
+  const own = inks(kit.base, dye.base);
+  const lettering =
+    (
+      text: string,
+      height: number,
+      width: number,
+      weight: number,
+      [ink, border]: readonly [string, string],
+    ): Art =>
+    (pen) => {
+      pen.font = `${weight} ${height}px "Space Grotesk", system-ui, sans-serif`;
+      pen.lineWidth = height * 0.15;
+      pen.strokeStyle = border;
+      pen.strokeText(text, 0, 0, width);
+      pen.fillStyle = ink;
+      pen.fillText(text, 0, 0, width);
+    };
   if (detail === "hero") {
-    ctx.save();
-    ctx.translate(size * 0.355, size * 0.252);
-    ctx.fillStyle = chestInk;
-    ctx.beginPath();
-    ctx.moveTo(-size * 0.022, size * 0.008);
-    ctx.lineTo(0, -size * 0.015);
-    ctx.lineTo(size * 0.024, size * 0.008);
-    ctx.lineTo(size * 0.012, size * 0.008);
-    ctx.lineTo(0, -size * 0.004);
-    ctx.lineTo(-size * 0.01, size * 0.008);
-    ctx.closePath();
-    ctx.fill();
-    ctx.restore();
-
-    // Authenticity woven jock-tag near lower-right hem.
-    ctx.save();
-    ctx.fillStyle = "rgba(14,18,24,0.68)";
-    ctx.fillRect(size * 0.355, size * 0.875, size * 0.042, size * 0.019);
-    ctx.strokeStyle = "rgba(240,218,142,0.55)";
-    ctx.lineWidth = 0.9 * s;
-    ctx.strokeRect(size * 0.355, size * 0.875, size * 0.042, size * 0.019);
-    ctx.fillStyle = "rgba(240,218,142,0.8)";
-    ctx.fillRect(size * 0.362, size * 0.882, size * 0.028, size * 0.004);
-    ctx.restore();
+    // The heart is on the right for whoever looks at the shirt; the maker's own
+    // chevron sits across from it.
+    applique(ctx, size, 0.25, [66, 128, 64, 82], crestArt(kit));
+    applique(ctx, size, 0.25, [-66, 118, 46, 26], (pen) => {
+      pen.beginPath();
+      pen.moveTo(-16, 6);
+      pen.lineTo(0, -5);
+      pen.lineTo(16, 6);
+      for (const [width, color] of [
+        [11, own[1]],
+        [6, own[0]],
+      ] as const) {
+        pen.lineWidth = width;
+        pen.strokeStyle = color;
+        pen.stroke();
+      }
+    });
+    applique(
+      ctx,
+      size,
+      0.25,
+      [0, 217, 270, 60],
+      lettering(
+        "MANAGER 3D",
+        45,
+        250,
+        800,
+        kit.pattern === "band" ? inks(kit.detail, dye.detail) : own,
+      ),
+    );
+    const short = name?.split(" ").pop()!.toUpperCase().slice(0, 12);
+    if (short) applique(ctx, size, 0.75, [0, 92, 270, 70], lettering(short, 52, 240, 800, own));
   }
-
-  // patrocínio no peito
-  ctx.save();
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.font = `800 ${11.5 * s}px "Space Grotesk", system-ui, sans-serif`;
-  ctx.lineJoin = "round";
-  ctx.lineWidth = 1.6 * s;
-  ctx.strokeStyle = luminance(kit.base) > 0.5 ? "rgba(255,255,255,0.35)" : "rgba(0,0,0,0.45)";
-  ctx.fillStyle = chestInk;
-  ctx.strokeText("MANAGER 3D", size * 0.25, size * 0.47, size * 0.31);
-  ctx.fillText("MANAGER 3D", size * 0.25, size * 0.47, size * 0.31);
-  ctx.restore();
-
-  const ink = luminance(kit.base) > 0.5 ? "#101418" : "#ffffff";
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-
-  // sobrenome nas costas (ilegível na versão reduzida: fora)
-  if (name && detail === "hero") {
-    const short = name.split(" ").pop()!.toUpperCase().slice(0, 12);
-    ctx.save();
-    ctx.font = `800 ${17 * s}px "Space Grotesk", system-ui, sans-serif`;
-    ctx.lineJoin = "round";
-    ctx.lineWidth = 2.4 * s;
-    ctx.strokeStyle = "rgba(0,0,0,0.65)";
-    ctx.fillStyle = ink;
-    ctx.strokeText(short, size * 0.75, size * 0.25, size * 0.31);
-    ctx.fillText(short, size * 0.75, size * 0.25, size * 0.31);
-    ctx.restore();
-  }
-
-  // número nas costas
-  ctx.save();
-  ctx.font = `900 ${74 * s}px "Space Grotesk", system-ui, sans-serif`;
-  ctx.lineJoin = "round";
-  ctx.lineWidth = 3.4 * s;
-  ctx.strokeStyle = ink === "#ffffff" ? "rgba(0,0,0,0.68)" : "rgba(255,255,255,0.6)";
-  ctx.shadowColor = "rgba(0,0,0,0.35)";
-  ctx.shadowBlur = 2.5 * s;
-  ctx.shadowOffsetY = 1.5 * s;
-  ctx.fillStyle = ink;
-  ctx.strokeText(String(number), size * 0.75, size * 0.55, size * 0.3);
-  ctx.fillText(String(number), size * 0.75, size * 0.55, size * 0.3);
-  ctx.restore();
+  applique(ctx, size, 0.75, [0, 252, 270, 260], lettering(String(number), 245, 240, 900, own));
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;

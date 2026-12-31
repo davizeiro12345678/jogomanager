@@ -9,9 +9,6 @@ import {
   setOutputHeld,
 } from "@/game/composed-output";
 import { createOutputSwitch } from "@/game/output-switch";
-import { loadPostEffects } from "./preload-postfx";
-
-type PostEffectsModule = Awaited<ReturnType<typeof loadPostEffects>>;
 
 /** A positive priority takes over rendering, so the canvas draws nothing. */
 function HeldFrames() {
@@ -33,17 +30,26 @@ function HeldFrames() {
  *
  * The loaded module is handed over directly. React.lazy would need another
  * commit to reveal it, behind the athletes still being built.
+ *
+ * A cutscene also holds its first picture when it has no effects (`holdStart`),
+ * and waits for the pieces of its set before preparing them (`settled`).
  */
-export function ComposedOutput({
+export function ComposedOutput<Effects>({
   enabled,
+  load,
+  holdStart = false,
+  settled,
   children,
 }: {
   enabled: boolean;
-  children: (effects: PostEffectsModule) => ReactNode;
+  load: () => Promise<Effects>;
+  holdStart?: boolean;
+  settled?: Promise<unknown>;
+  children: (effects: Effects) => ReactNode;
 }) {
   const { gl, scene, camera, invalidate } = useThree();
-  const [effects, setEffects] = useState<PostEffectsModule | null>(null);
-  const [held, setHeld] = useState(() => enabled && gl.info.render.frame === 0);
+  const [effects, setEffects] = useState<Effects | null>(null);
+  const [held, setHeld] = useState(() => (enabled || holdStart) && gl.info.render.frame === 0);
   const [target] = useState(() => new WebGLRenderTarget(1, 1, { type: HalfFloatType }));
   const [output] = useState(() => {
     // The composer turns tone mapping off for the whole renderer while mounted.
@@ -54,27 +60,31 @@ export function ComposedOutput({
       restoreToneMapping: () => {
         gl.toneMapping = canvasToneMapping;
       },
-      ...createOutputSwitch<PostEffectsModule>(
+      ...createOutputSwitch<Effects>(
         {
-          load: loadPostEffects,
-          prepare: (kind, behindLoading, signal) =>
-            prepareOnLiveContext(gl.getContext(), gl.domElement, signal, () =>
+          load,
+          prepare: async (kind, behindLoading, signal) => {
+            if (behindLoading) await settled;
+            if (signal.aborted) return;
+            await prepareOnLiveContext(gl.getContext(), gl.domElement, signal, () =>
               prepareOutput(gl, live.scene, live.camera, signal, {
                 held: behindLoading,
                 ...(kind === "canvas"
                   ? { output: { target: null, toneMapping: canvasToneMapping } }
                   : {}),
               }),
-            ),
+            );
+          },
           compose: (composed) => setComposedTarget(gl, composed ? target : null),
           show: (module) => {
             if (module) canvasToneMapping = gl.toneMapping;
-            setEffects(module);
+            setEffects(() => module);
             setHeld(false);
           },
           release: () => setHeld(false),
         },
         held,
+        holdStart,
       ),
     };
   });

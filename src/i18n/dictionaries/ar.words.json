@@ -1,0 +1,11 @@
+{
+  "Creation progress": "تقدّم الإنشاء",
+  "Creation steps": "خطوات الإنشاء",
+  "Offline, saved on this device": "بلا اتصال، محفوظ على هذا الجهاز",
+  "Saved on this device": "محفوظ على هذا الجهاز",
+  "Step {n} of {total}": "الخطوة {n} من {total}",
+  "Synced": "تمت المزامنة",
+  "Syncing…": "جارٍ المزامنة…",
+  "Waiting to sync": "في انتظار المزامنة",
+  "You are offline. Your game stays saved on this device and syncs when you reconnect.": "أنت غير متصل بالإنترنت. تبقى لعبتك محفوظة على هذا الجهاز وتتزامن عند عودة الاتصال."
+}

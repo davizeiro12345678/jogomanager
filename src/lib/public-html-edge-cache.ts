@@ -2,6 +2,7 @@
  * Cache API is deliberately inside the Worker, never in front of authentication.
  * A hit must pass through the Worker to generate a fresh CSP nonce.
  */
+import { requestLanguage } from "@/i18n/language-choice";
 import { hasSensitiveCookie } from "./anonymous-cookie";
 
 declare const __JOGOMANAGER_BUILD_COMMIT__: string | null;
@@ -148,7 +149,10 @@ export function createAnonymousEdgeHtmlCache(
 
   const original = new URL(request.url);
   const keyUrl = new URL(original);
-  keyUrl.pathname = `/__jgm_ssr_cache_v1/${commit}${original.pathname}`;
+  // One copy per language; the Portuguese one keeps the key it always had.
+  const lang = requestLanguage(request.headers);
+  const version = lang === "pt-BR" ? commit : `${commit}/${lang}`;
+  keyUrl.pathname = `/__jgm_ssr_cache_v1/${version}${original.pathname}`;
   keyUrl.search = "";
   const key = new Request(keyUrl.toString(), { method: "GET" });
 

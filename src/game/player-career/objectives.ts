@@ -1,4 +1,4 @@
-import type { PlayerCareerState, PlayerPosition } from "./types";
+import type { PlayerCareerState, PlayerPosition, SeasonLine } from "./types";
 
 /** Metas sazonais são derivadas do save: não dependem do relógio ou de dados remotos. */
 export interface SeasonObjective {
@@ -13,8 +13,23 @@ export interface SeasonObjective {
   consequence: string;
 }
 
-const lineAverage = (state: PlayerCareerState) =>
-  state.current.apps > 0 ? state.current.ratingSum / state.current.apps : 0;
+/** The whole season: a transfer in the middle of it closes one club's line and opens another. */
+export function seasonTotals(state: PlayerCareerState): SeasonLine {
+  const lines = state.history.filter((line) => line.season === state.season);
+  // Retiring already moved the open line to the history.
+  if (!state.retired) lines.push(state.current);
+  const sum = (key: "apps" | "starts" | "goals" | "assists" | "ratingSum" | "motm") =>
+    lines.reduce((total, line) => total + line[key], 0);
+  return {
+    ...state.current,
+    apps: sum("apps"),
+    starts: sum("starts"),
+    goals: sum("goals"),
+    assists: sum("assists"),
+    ratingSum: sum("ratingSum"),
+    motm: sum("motm"),
+  };
+}
 
 function isDefensive(position: PlayerPosition): boolean {
   return position === "GOL" || position === "ZAG" || position === "LAT" || position === "VOL";
@@ -25,23 +40,24 @@ export function seasonObjectives(state: PlayerCareerState, seasonWeeks: number):
   const weeks = Math.max(10, Math.floor(seasonWeeks));
   const appsTarget = Math.min(12, Math.max(4, Math.round(weeks * 0.36)));
   const defensive = isDefensive(state.position);
+  const season = seasonTotals(state);
   const impactTarget = defensive
     ? Math.min(8, Math.max(3, Math.round(weeks * 0.23)))
     : Math.min(7, Math.max(2, Math.round(weeks * 0.18)));
-  const impact = defensive ? state.current.starts : state.current.goals + state.current.assists;
-  const average = lineAverage(state);
+  const impact = defensive ? season.starts : season.goals + season.assists;
+  const average = season.apps > 0 ? season.ratingSum / season.apps : 0;
   const ratingTarget = state.position === "GOL" ? 6.7 : defensive ? 6.75 : 6.9;
-  const sampleReady = state.current.apps >= 4;
+  const sampleReady = season.apps >= 4;
 
   return [
     {
       id: "minutos",
       title: "Ganhar espaço no elenco",
       detail: "Participe de partidas para conquistar a confiança do treinador.",
-      current: state.current.apps,
+      current: season.apps,
       target: appsTarget,
-      display: `${state.current.apps}/${appsTarget} jogos`,
-      complete: state.current.apps >= appsTarget,
+      display: `${season.apps}/${appsTarget} jogos`,
+      complete: season.apps >= appsTarget,
       consequence: "Mais confiança e moral se alcançar a meta; cobranças se ficar abaixo.",
     },
     {
@@ -66,7 +82,7 @@ export function seasonObjectives(state: PlayerCareerState, seasonWeeks: number):
       target: ratingTarget,
       display: sampleReady
         ? `Nota ${average.toFixed(2)} / alvo ${ratingTarget.toFixed(2)}`
-        : `Jogue ${Math.max(0, 4 - state.current.apps)} partida(s) para avaliar a média`,
+        : `Jogue ${Math.max(0, 4 - season.apps)} partida(s) para avaliar a média`,
       complete: sampleReady && average >= ratingTarget,
       consequence: "A regularidade melhora sua reputação e gera interesse de clubes.",
     },

@@ -19,7 +19,12 @@ export interface OutputSwitchHost<Effects> {
  * device must not freeze it. Every wait is bounded, because a download can hang
  * without failing.
  */
-export function createOutputSwitch<Effects>(host: OutputSwitchHost<Effects>, startsHeld: boolean) {
+export function createOutputSwitch<Effects>(
+  host: OutputSwitchHost<Effects>,
+  startsHeld: boolean,
+  /** A scene without effects also waits for its programs before the first picture. */
+  preparesPlainStart = false,
+) {
   let shown = false;
   let held = startsHeld;
   const release = () => {
@@ -37,6 +42,16 @@ export function createOutputSwitch<Effects>(host: OutputSwitchHost<Effects>, sta
     }
   };
 
+  /** Draws without effects, after the canvas programs when the scene asked for them. */
+  const releasePlain = async (signal: AbortSignal) => {
+    host.compose(false);
+    if (held && preparesPlainStart) {
+      await prepare("canvas", true, signal);
+      if (signal.aborted) return;
+    }
+    release();
+  };
+
   const enable = async (signal: AbortSignal) => {
     if (shown) return;
     const loading = host.load().then(
@@ -46,6 +61,7 @@ export function createOutputSwitch<Effects>(host: OutputSwitchHost<Effects>, sta
     // A running match draws on the canvas until the download ends, so nothing
     // may be prepared for the other output before that.
     let prepared = held;
+    let plain: Promise<void> | undefined;
     if (held) {
       host.compose(true);
       await prepare("composed", true, signal);
@@ -55,17 +71,17 @@ export function createOutputSwitch<Effects>(host: OutputSwitchHost<Effects>, sta
       ? setTimeout(() => {
           if (signal.aborted) return;
           prepared = false;
-          host.compose(false);
-          release();
+          plain = releasePlain(signal);
         }, EFFECTS_GRACE_MS)
       : undefined;
     const loaded = await loading;
     clearTimeout(grace);
+    // Two preparations at once would mix the programs of two outputs.
+    await plain;
     if (signal.aborted) return;
     if (!loaded) {
       // The match stays playable on the canvas without its effects.
-      host.compose(false);
-      release();
+      await releasePlain(signal);
       return;
     }
     if (!prepared) {
@@ -87,8 +103,7 @@ export function createOutputSwitch<Effects>(host: OutputSwitchHost<Effects>, sta
       host.show(null);
       return;
     }
-    host.compose(false);
-    release();
+    await releasePlain(signal);
   };
 
   return { set: (enabled: boolean, signal: AbortSignal) => (enabled ? enable : disable)(signal) };

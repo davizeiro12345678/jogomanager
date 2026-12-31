@@ -93,6 +93,7 @@ export function autoWeek(
   state: CareerState,
   evaluatedAt: number | string = Date.now(),
 ): AutoWeek | null {
+  if (state.sacked) return null;
   const roundFixtures = state.fixtures.filter((f) => f.round === state.round);
   const scheduled = roundFixtures.find((f) => f.home === state.clubId || f.away === state.clubId);
   const fixture = state.fixtures.find(

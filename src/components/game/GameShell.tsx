@@ -54,6 +54,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
+import { CareerMoments } from "@/components/ui/special-moments";
 import { useActiveTimeTracking } from "@/features/activity/useActiveTimeTracking";
 import { CLUBS } from "@/game/data/leagues";
 import { nextFixture } from "@/game/season";
@@ -63,10 +64,12 @@ import { useCareer, useSignedIn } from "@/hooks/useCareer";
 import { useAuthUserId } from "@/hooks/useAuthUserId";
 import { useServiceWorker } from "@/hooks/useServiceWorker";
 import { careerScreenMessages } from "@/i18n/career-screen-messages";
+import { fillMessage } from "@/i18n/feature-messages";
 import { useT } from "@/i18n/provider";
 import { useDrag } from "@use-gesture/react";
 import { CommandPalette } from "./CommandPalette";
 import { Crest } from "./Crest";
+import { revealInList } from "./reveal-in-list";
 import { ShortcutsDialog } from "./ShortcutsDialog";
 import "./career-interface.css";
 import { CareerMasthead } from "./CareerCover";
@@ -124,9 +127,12 @@ const GROUP_KEYS: Record<string, string> = {
 export function GameShell({
   career,
   children,
+  quiet = false,
 }: {
   career: CareerState | null;
   children: ReactNode;
+  /** A scene covers the page: the news waits for its end instead of passing behind it. */
+  quiet?: boolean;
 }) {
   const navigate = useNavigate();
   const pathname = useLocation({ select: (location) => location.pathname });
@@ -138,6 +144,7 @@ export function GameShell({
   const shell = useRef<HTMLDivElement>(null);
   const header = useRef<HTMLElement>(null);
   const bottomNav = useRef<HTMLElement>(null);
+  const sideNav = useRef<HTMLElement>(null);
   const menuTrigger = useRef<HTMLButtonElement | null>(null);
   const navigatingFromMenu = useRef(false);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -157,21 +164,21 @@ export function GameShell({
     setMenuOpen(false);
     setMenuQuery("");
   }, [pathname]);
+  // The list is taller than most screens; the page it is on is never left out of it.
   useEffect(() => {
-    // The notice precedes the outlet that contains this shell.
-    const previous = shell.current?.closest("#conteudo")?.previousElementSibling;
-    const consentBanner =
-      previous instanceof HTMLElement && previous.hasAttribute("data-pfm-consent-banner")
-        ? previous
-        : null;
+    if (sideNav.current)
+      revealInList(sideNav.current, sideNav.current.querySelector('[aria-current="page"]'));
+  }, [pathname]);
+  useEffect(() => {
     const measure = () => {
-      const footerHeight = `${bottomNav.current?.getBoundingClientRect().height ?? 0}px`;
       shell.current?.style.setProperty(
         "--career-header-height",
         `${header.current?.getBoundingClientRect().height ?? 0}px`,
       );
-      shell.current?.style.setProperty("--career-footer-height", footerHeight);
-      consentBanner?.style.setProperty("--pfm-career-nav-height", footerHeight);
+      shell.current?.style.setProperty(
+        "--career-footer-height",
+        `${bottomNav.current?.getBoundingClientRect().height ?? 0}px`,
+      );
     };
     measure();
     const observer =
@@ -182,7 +189,6 @@ export function GameShell({
     return () => {
       observer?.disconnect();
       window.removeEventListener("resize", measure);
-      consentBanner?.style.removeProperty("--pfm-career-nav-height");
     };
   }, []);
   const [density, setDensity] = useState<"comfortable" | "compact">("comfortable");
@@ -204,7 +210,9 @@ export function GameShell({
   }
   useServiceWorker();
   const club = career ? CLUBS[career.clubId] : undefined;
-  const fixture = career ? nextFixture(career) : undefined;
+  // Without a club there is no match to play; the way on is the board's offers.
+  const sacked = Boolean(career?.sacked);
+  const fixture = career && !sacked ? nextFixture(career) : undefined;
   const current = TABS.find((tab) => tab.to === pathname);
   const searchText = (value: string) =>
     value.normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase();
@@ -283,7 +291,7 @@ export function GameShell({
           <Link
             to="/dashboard"
             className="career-brand"
-            aria-label={`${club?.name ?? "Manager 3D"} — painel`}
+            aria-label={`${club?.name ?? "Manager 3D"}, ${t("nav.panel")}`}
           >
             {club && <Crest club={club} size={37} />}
             <div className="min-w-0">
@@ -305,7 +313,9 @@ export function GameShell({
                 ? t(current.key)
                 : pathname === "/pre-jogo" && fixture
                   ? `${CLUBS[fixture.home]?.short} × ${CLUBS[fixture.away]?.short}`
-                  : "Manager 3D"}
+                  : pathname === "/coletiva"
+                    ? screenCopy.press
+                    : "Manager 3D"}
             </strong>
           </nav>
           <div className="career-header-actions">
@@ -314,6 +324,7 @@ export function GameShell({
                 to: tab.to,
                 label: t(tab.key),
                 group: t(GROUP_KEYS[tab.group] ?? "group.extras"),
+                search: searchText(t(tab.key)),
               }))}
             />
             <div className="hidden sm:block">
@@ -324,7 +335,7 @@ export function GameShell({
               variant="ghost"
               size="icon"
               className="career-icon-button career-header-secondary"
-              aria-label="Abrir tutorial da carreira"
+              aria-label={screenCopy.tutorial}
               ref={tutorialTrigger}
               disabled={!career || tutorialOwner === undefined}
               onClick={() => setTutorialOpen(true)}
@@ -343,7 +354,7 @@ export function GameShell({
                 align="end"
                 className="career-preferences w-72 max-w-[calc(100vw-2rem)]"
               >
-                <p className="mb-3 text-sm font-semibold">Preferências e conta</p>
+                <p className="mb-3 text-sm font-semibold">{screenCopy.account}</p>
                 <p className="text-xs text-muted-foreground" id="career-density-label">
                   {t("shell.density")}
                 </p>
@@ -387,7 +398,7 @@ export function GameShell({
                       setSignOutError(null);
                       const { error } = await requestSignOut();
                       if (error) {
-                        setSignOutError(error.message);
+                        setSignOutError(screenCopy.signOutFailed);
                         return;
                       }
                       void navigate({ to: "/" });
@@ -421,6 +432,12 @@ export function GameShell({
                 <span>{t("action.play")}</span>
               </Link>
             )}
+            {sacked && pathname !== "/board" ? (
+              <Link to="/board" className="career-primary-button career-header-play">
+                <Briefcase size={15} aria-hidden="true" />
+                <span>{screenCopy.offers}</span>
+              </Link>
+            ) : null}
           </div>
         </div>
       </header>
@@ -432,7 +449,7 @@ export function GameShell({
 
       <div className="career-workspace">
         <aside className="career-sidebar" aria-label={t("nav.menu")}>
-          <nav aria-label={t("nav.menu")}>
+          <nav ref={sideNav} aria-label={t("nav.menu")}>
             {overview()}
             {NAV_GROUPS.filter((group) => group !== "Extras").map((group) => (
               <div key={group} className="career-nav-group">
@@ -450,17 +467,15 @@ export function GameShell({
               <UserRound size={18} />
             </span>
             <div>
-              <p>{career?.managerName ?? "Seu treinador"}</p>
+              <p>{career?.managerName ?? screenCopy.coach}</p>
               <span>
-                {career
-                  ? `Meta: ${career.objective}º ou melhor`
-                  : "Sua próxima conquista começa aqui"}
+                {career ? fillMessage(screenCopy.goal, { n: career.objective }) : screenCopy.start}
               </span>
             </div>
           </div>
         </aside>
         <div className="career-page">
-          {signedIn === false && (
+          {signedIn === false && career && (
             <div className="career-save-note" data-compact={pathname !== "/dashboard" || undefined}>
               <span>{t("shell.localSave")}</span>
               <Link to="/auth" search={{ next: pathname }}>
@@ -473,7 +488,6 @@ export function GameShell({
               <CareerMasthead
                 key={pathname + club.id}
                 path={pathname}
-                title={t(current.key)}
                 club={club}
                 career={career}
               />
@@ -483,6 +497,10 @@ export function GameShell({
         </div>
       </div>
 
+      {/* The season simulator tells its own story; a card per round would cover it. */}
+      {career && !quiet ? (
+        <CareerMoments career={career} told={pathname === "/temporada-automatica"} />
+      ) : null}
       <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
         <SheetContent
           side={dir === "rtl" ? "right" : "left"}
@@ -497,7 +515,7 @@ export function GameShell({
             navigatingFromMenu.current = false;
           }}
         >
-          <SheetTitle className="pe-10 font-display">{t("nav.menu")}</SheetTitle>
+          <SheetTitle className="pe-12 font-display">{t("nav.menu")}</SheetTitle>
           <SheetDescription>{t("nav.menuHint")}</SheetDescription>
           <input
             type="search"
@@ -507,7 +525,7 @@ export function GameShell({
             value={menuQuery}
             onChange={(e) => setMenuQuery(e.target.value)}
           />
-          <nav aria-label={t("nav.openMenu")} className="mt-5">
+          <nav aria-label={t("nav.openMenu")} className="mt-4">
             {matchingTabs.some((tab) => tab.to === "/dashboard") ? overview(true) : null}
             {NAV_GROUPS.filter((group) =>
               matchingTabs.some((tab) => tab.group === group && tab.to !== "/dashboard"),
@@ -555,7 +573,7 @@ export function GameShell({
         <Suspense
           fallback={
             <span role="status" className="sr-only">
-              Abrindo tutorial…
+              {screenCopy.openingTutorial}…
             </span>
           }
         >

@@ -406,7 +406,7 @@ export function Flag({
       viewBox="0 0 24 16"
       role="img"
       aria-hidden="true"
-      className="inline-block shrink-0 rounded-[2px] ring-1 ring-black/40 align-[-0.15em]"
+      className="inline-block shrink-0 rounded-sm ring-1 ring-black/40 align-[-0.15em]"
     >
       <defs>
         <clipPath id={clip}>

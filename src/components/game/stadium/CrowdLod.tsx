@@ -5,6 +5,12 @@ import { CROWD_MOTION_GLSL } from "@/game/crowd-motion";
 import { CROWD_CARD_VARIANTS, injectCrowdCardAtlasUv } from "@/game/crowd-card-variants";
 import { supporterCardGeometry, supporterGeometry } from "@/game/crowd-geometry";
 import { crowdLodMaterial } from "@/game/crowd-lod-material";
+import {
+  STAND_LIGHT_APPLY,
+  STAND_LIGHT_GLSL,
+  createStandLight,
+  type StandLight,
+} from "@/game/stadium-stand-light";
 
 import { resolveRuntimeSceneBudget, type RuntimeSceneBudget } from "@/game/runtime-scene-budget";
 import { censusRef } from "@/game/scene-census";
@@ -18,7 +24,7 @@ import { presentationWorkerCount } from "@/game/device-workload";
 import { prepareCrowdSeatUpload } from "@/game/prepare-crowd-seat-upload";
 import { acquirePresentationLanes } from "@/game/presentation-lanes";
 
-import type { CrowdReactionState } from "./crowd-reaction-context";
+import { feedCrowd } from "./crowd-reaction-context";
 type CrowdData = { positions: THREE.Vector3[]; colors: THREE.Color[]; skins: THREE.Color[] };
 type CrowdTile = { indices: number[]; sphere: THREE.Sphere; distance: number };
 type CrowdSeatUpload = Readonly<{
@@ -280,6 +286,7 @@ export function CrowdLod({
   budget,
   supporters,
   webgl2 = true,
+  light,
 }: {
   crowd: CrowdData;
   pulse: React.MutableRefObject<number>;
@@ -290,6 +297,7 @@ export function CrowdLod({
   supporters?: import("@/game/career-world-types").SupporterMatchday | undefined;
   /** Native WebGPU keeps the same instance pools, without GLSL-only motion hooks. */
   webgl2?: boolean;
+  light?: StandLight | undefined;
 }) {
   const capacity = Math.min(
     MAX_CROWD_INSTANCES,
@@ -368,37 +376,28 @@ export function CrowdLod({
   const data = useMemo(() => {
     const card = crowdCard(webgl2);
     const uniforms = {
-      time: { value: 0 },
-      pulse: { value: 0 },
-      wave: { value: 0 },
-      agitation: { value: 0 },
-      night: { value: 0 },
-      reactionOrigin: { value: 0 },
+      crowdTime: { value: 0 },
+      crowdPulse: { value: 0 },
+      crowdAgitation: { value: 0 },
+      crowdOla: { value: new THREE.Vector4(0, 0, 1, 0) },
     };
+    const standLight = light ?? createStandLight();
     const materials = [0, 1, 2].map((tier) => {
-      const legacy =
-        typeof location !== "undefined" &&
-        location.pathname.endsWith("/graphics-benchmark.html") &&
-        new URLSearchParams(location.search).get("crowdLighting") === "legacy";
-      const material = crowdLodMaterial(tier, card, legacy);
+      const material = crowdLodMaterial(tier, card);
       if (webgl2) {
-        material.customProgramCacheKey = () => `crowd-lod-v8:${tier}:${legacy ? "phys" : "lam"}`;
+        material.customProgramCacheKey = () => `crowd-lod-v14:${tier}`;
         material.onBeforeCompile = (shader) => {
-          shader.uniforms["crowdTime"] = uniforms.time;
-          shader.uniforms["crowdPulse"] = uniforms.pulse;
-          shader.uniforms["crowdWave"] = uniforms.wave;
-          shader.uniforms["crowdAgitation"] = uniforms.agitation;
-          shader.uniforms["crowdNight"] = uniforms.night;
-          shader.uniforms["crowdReactionOrigin"] = uniforms.reactionOrigin;
+          Object.assign(shader.uniforms, standLight, uniforms);
           shader.vertexShader = shader.vertexShader
             .replace(
               "#include <common>",
-              "#include <common>\nuniform float crowdTime; uniform float crowdPulse; uniform float crowdWave; uniform float crowdAgitation; uniform float crowdReactionOrigin; attribute vec3 crowdSkin; attribute vec2 crowdStyle; attribute float crowdRegion;\n" +
+              "#include <common>\nattribute vec3 crowdSkin; attribute vec2 crowdStyle; attribute float crowdRegion; varying vec2 vStandLight;\n" +
+                STAND_LIGHT_GLSL +
                 CROWD_MOTION_GLSL,
             )
             .replace(
               "#include <beginnormal_vertex>",
-              `#include <beginnormal_vertex>\n${tier < 2 ? "objectNormal = crowdArticulate(objectNormal, true);" : ""}`,
+              `#include <beginnormal_vertex>\ncrowdFeel();\n${tier < 2 ? "objectNormal = crowdArticulate(objectNormal, true);" : ""}`,
             )
             .replace(
               "#include <begin_vertex>",
@@ -423,32 +422,24 @@ export function CrowdLod({
               transformed.y += (crowdStyle.y - 0.5) * 0.21 * max(0.,position.y + 0.62);
               transformed.x += sin(crowdTime * (1.46 + 0.78*crowdStyle.x) + phase) * 0.042 * max(0.0, position.y + 0.6);
               transformed.z += sin(crowdTime * 5.4 + phase) * crowdAgitation * 0.058 * max(0.0, position.y + 0.6);
-              float ang = atan(instanceMatrix[3].z, instanceMatrix[3].x);
-              float sectorDist = abs(mod(ang - crowdReactionOrigin + 3.14159265, 6.2831853) - 3.14159265);
-              float reactionRipple = 0.65 + 0.35 * sin(crowdTime * 5.2 - sectorDist * 2.4);
-              transformed.y += abs(sin(crowdTime * (6.0 + crowdStyle.x) + phase)) * crowdPulse * 0.28 * reactionRipple;
-              // ola mexicana: corcova que viaja ao redor do anel (uma volta a
-              // cada ~28 s); sutil no jogo corrido, erupção quando sai o gol
-              float dw = abs(mod(ang - crowdWave + 3.14159265, 6.2831853) - 3.14159265);
-              transformed.y += exp(-dw * dw * 5.0) * (0.12 + crowdPulse * 0.72);`,
+              transformed.y += crowdLift();`,
             );
           if (tier === 2) {
             shader.vertexShader = injectCrowdCardAtlasUv(shader.vertexShader)
               .replace(
                 "#include <common>",
-                "#include <common>\nvarying vec2 crowdLocalUv; varying float crowdSeatPhase; varying float crowdUpperRim; varying vec3 crowdFace; varying vec3 crowdHair; varying vec3 crowdTrousers;",
+                "#include <common>\nvarying vec2 crowdLocalUv; varying float crowdSeatPhase; varying vec3 crowdFace; varying vec3 crowdHair; varying vec3 crowdTrousers;",
               )
               .replace(
                 "#include <begin_vertex>",
                 `#include <begin_vertex>
                 crowdLocalUv = uv;
-                crowdSeatPhase = instanceMatrix[3].x * 0.71 + instanceMatrix[3].z * 0.37;
-                crowdUpperRim = smoothstep(10.0, 22.0, instanceMatrix[3].y);`,
+                crowdSeatPhase = instanceMatrix[3].x * 0.71 + instanceMatrix[3].z * 0.37;`,
               );
             shader.fragmentShader = shader.fragmentShader
               .replace(
                 "#include <common>",
-                "#include <common>\nuniform float crowdTime; uniform float crowdNight; varying vec2 crowdLocalUv; varying float crowdSeatPhase; varying float crowdUpperRim; varying vec3 crowdFace; varying vec3 crowdHair; varying vec3 crowdTrousers;",
+                "#include <common>\nuniform float crowdTime; uniform vec4 standSun; varying vec2 crowdLocalUv; varying float crowdSeatPhase; varying vec3 crowdFace; varying vec3 crowdHair; varying vec3 crowdTrousers;",
               )
               // A card has four vertices, so garments must be resolved per pixel:
               // choosing them per vertex blended hair into trousers and hid the shirt.
@@ -459,7 +450,10 @@ export function CrowdLod({
                 diffuseColor.rgb = crowdTexel.r * vColor.rgb + crowdTexel.g * crowdFace + crowdTexel.b * crowdDark;
                 // Mipmapped edges carry premultiplied light; undo it before lighting.
                 diffuseColor.rgb /= max(crowdTexel.a, 0.35);
-                diffuseColor.a *= crowdTexel.a;`,
+                // Averaged levels thin the arms out below the cut: give it back.
+                vec2 crowdSize = vec2(textureSize(map, 0));
+                float crowdStep = max(length(dFdx(vMapUv) * crowdSize), length(dFdy(vMapUv) * crowdSize));
+                diffuseColor.a *= crowdTexel.a * clamp(1.0 + 0.22 * log2(max(crowdStep, 1.0)), 1.0, 1.6);`,
               )
               .replace("#include <color_fragment>", "")
               .replace(
@@ -469,9 +463,7 @@ export function CrowdLod({
                 float phoneSeat = step(0.93, fract(sin(crowdSeatPhase * 31.7) * 43758.5453));
                 float phone = 1.0 - smoothstep(0.012, 0.045, length(crowdLocalUv - vec2(0.7, 0.57)));
                 float twinkle = pow(max(0.0, sin(crowdTime * 1.3 + crowdSeatPhase)), 12.0);
-                outgoingLight += crowdNight * phoneSeat * phone * twinkle * vec3(0.36, 0.48, 0.66);
-                float rim = smoothstep(0.88, 0.99, crowdLocalUv.y) * crowdUpperRim;
-                outgoingLight += crowdNight * rim * vec3(0.032, 0.05, 0.08);
+                outgoingLight += standSun.w * phoneSeat * phone * twinkle * vec3(0.36, 0.48, 0.66);
                 #include <opaque_fragment>`,
               );
           }
@@ -489,33 +481,33 @@ export function CrowdLod({
              float bands = step(0.54, fract(position.x * 21.0 + crowdStyle.y * 2.0));
              vColor.rgb = mix(knit, mix(knit, vec3(0.76, 0.72, 0.65), 0.56), bands);
            }
-           float seatAo = mix(0.68, 1.0, smoothstep(-0.75, 0.35, position.y));
-           float roofAo = mix(1.0, 0.78, smoothstep(10.0, 22.0, instanceMatrix[3].y));
-           // Connected patches of shade across rows and a warm edge at the
-           // front of the stand. Same world-space tint for cards and meshes.
-           vec3 seatWorld = instanceMatrix[3].xyz;
-           float bay = dot(seatWorld.xz, vec2(0.153,0.129)) + seatWorld.y * 0.063;
-           float canopy = smoothstep(0.22,0.88, sin(bay) * 0.44 + 0.48);
-           vec3 daylight = mix(vec3(1.10,1.04,0.945), vec3(0.72,0.80,0.93), canopy);
-           vColor.rgb *= seatAo * roofAo * daylight * (0.79 + 0.35 * crowdStyle.x);`,
+           vColor.rgb *= 0.79 + 0.35 * crowdStyle.x;`,
             );
           else
             shader.vertexShader = shader.vertexShader.replace(
               "#include <color_vertex>",
               `#include <color_vertex>
-           float seatAo = mix(0.68, 1.0, smoothstep(-0.75, 0.35, position.y));
-           float roofAo = mix(1.0, 0.78, smoothstep(10.0, 22.0, instanceMatrix[3].y));
-           // Connected patches of shade across rows and a warm edge at the
-           // front of the stand. Same world-space tint for cards and meshes.
-           vec3 seatWorld = instanceMatrix[3].xyz;
-           float bay = dot(seatWorld.xz, vec2(0.153,0.129)) + seatWorld.y * 0.063;
-           float canopy = smoothstep(0.22,0.88, sin(bay) * 0.44 + 0.48);
-           vec3 daylight = mix(vec3(1.10,1.04,0.945), vec3(0.72,0.80,0.93), canopy);
-           vec3 crowdTone = seatAo * roofAo * daylight * (0.79 + 0.35 * crowdStyle.x);
+           float crowdTone = 0.79 + 0.35 * crowdStyle.x;
            vColor.rgb *= crowdTone;
            crowdFace = crowdSkin * crowdTone;
            crowdHair = mix(vec3(0.024, 0.014, 0.009), vec3(0.19, 0.095, 0.042), crowdStyle.y * crowdStyle.y) * crowdTone;
            crowdTrousers = mix(vec3(0.021, 0.035, 0.049), vec3(0.15, 0.18, 0.22), crowdStyle.x) * crowdTone;`,
+            );
+          shader.vertexShader = shader.vertexShader.replace(
+            "#include <color_vertex>",
+            `#include <color_vertex>
+           float crowdUp = smoothstep(-0.8, 0.0, position.y);
+           vStandLight = standLight(instanceMatrix[3].xyz) * mix(0.3, 1.0, crowdUp);`,
+          );
+          shader.fragmentShader = shader.fragmentShader
+            .replace(
+              "#include <common>",
+              "#include <common>\nvarying vec2 vStandLight; uniform vec3 standPitch;",
+            )
+            .replace(
+              "#include <lights_fragment_end>",
+              `${STAND_LIGHT_APPLY}
+              reflectedLight.indirectDiffuse += standPitch * 0.8 * diffuseColor.rgb;`,
             );
         };
       }
@@ -546,7 +538,7 @@ export function CrowdLod({
       dirtySlots: [0, 1, 2].map(() => [] as number[]),
       changed: [false, false, false],
     };
-  }, [webgl2, capacity]);
+  }, [webgl2, capacity, light]);
   useEffect(
     () => () => {
       data.geometries.forEach((geometry) => geometry.dispose());
@@ -567,27 +559,7 @@ export function CrowdLod({
   }, [crowd, data]);
   useFrame(({ camera, clock, size, scene }, dt) => {
     if (!seatUpload) return;
-    data.uniforms.time.value = clock.elapsedTime;
-    const reaction = scene.userData["crowdReactionState"] as
-      { reaction: React.MutableRefObject<CrowdReactionState>; night: boolean } | undefined;
-    const mood = reaction?.reaction.current;
-    const intensity = mood?.intensity ?? 0;
-    const surge =
-      mood?.mood === "erupt" ? 1 : mood?.mood === "chance" ? 0.8 : mood?.mood === "buzz" ? 0.18 : 0;
-    data.uniforms.night.value = reaction?.night ? 1 : 0;
-    data.uniforms.reactionOrigin.value = mood?.side === "away" ? Math.PI : 0;
-    data.uniforms.pulse.value = Math.max(pulse.current, intensity * surge);
-    data.uniforms.agitation.value =
-      supporters?.climate === "protesto"
-        ? supporters.intensity
-        : supporters?.climate === "cobrança"
-          ? supporters.intensity * 0.4
-          : 0;
-    data.uniforms.agitation.value = Math.max(
-      data.uniforms.agitation.value,
-      intensity * (mood?.mood === "protest" ? 1 : mood?.mood === "chance" ? 0.55 : 0.22),
-    );
-    data.uniforms.wave.value = (clock.elapsedTime * 0.22) % (Math.PI * 2);
+    feedCrowd(data.uniforms, scene, clock.elapsedTime, dt, pulse.current, supporters);
     elapsed.current += dt;
     if (elapsed.current < budget.crowdUpdateSeconds) return;
     elapsed.current = 0;

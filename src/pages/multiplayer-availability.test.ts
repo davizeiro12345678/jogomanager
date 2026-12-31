@@ -5,8 +5,8 @@ import { describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({ getClient: vi.fn() }));
 
 vi.mock("@tanstack/react-router", () => ({
-  Link: ({ to, children }: { to: string; children: ReactNode }) =>
-    createElement("a", { href: to }, children),
+  Link: ({ to, search, children }: { to: string; search?: object; children: ReactNode }) =>
+    createElement("a", { href: to, "data-search": JSON.stringify(search) }, children),
 }));
 
 vi.mock("@/hooks/useAuthUserId", () => ({ useAuthUserId: () => null }));
@@ -38,5 +38,7 @@ describe("signed-out multiplayer availability", () => {
     expect(markup).toContain("1×1 disponível");
     expect(markup).toContain('href="/auth"');
     expect(markup).not.toContain('href="/partida-rapida"');
+    // Whoever was invited by code comes back here, not to the career.
+    expect(markup).toContain("{&quot;next&quot;:&quot;/multiplayer&quot;}");
   });
 });

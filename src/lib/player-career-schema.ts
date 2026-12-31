@@ -16,6 +16,14 @@ const line = z.object({
   motm: integer,
 });
 
+const contract = z.object({
+  clubId: z.string().min(1).max(80),
+  salary: integer,
+  untilSeason: integer,
+  goalBonus: integer,
+  releaseClause: integer,
+});
+
 const match = z.object({
   week: integer,
   opponentId: z.string().min(1).max(80),
@@ -103,13 +111,14 @@ export const AthleteSaveSchema = z.object({
     .object({ label: short, weeksLeft: z.number().int().min(0).max(200) })
 
     .nullable(),
-  contract: z.object({
-    clubId: z.string().min(1).max(80),
-    salary: integer,
-    untilSeason: integer,
-    goalBonus: integer,
-    releaseClause: integer,
-  }),
+  contract,
+  loanFrom: z
+    .object({
+      clubId: z.string().min(1).max(80),
+      leagueId: z.string().min(1).max(80),
+      contract,
+    })
+    .optional(),
   money: z.number().finite(),
   followers: integer,
   reputation: percent,

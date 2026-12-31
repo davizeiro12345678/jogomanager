@@ -44,6 +44,10 @@ export async function initAnalytics(): Promise<PostHog | null> {
   const allowed = readConsent().analytics;
   if (gaId) Object.assign(window, { [`ga-disable-${gaId}`]: !allowed });
   if (!allowed) {
+    if (firebaseRequested) {
+      firebaseRequested = false;
+      void import("./firebase").then((module) => module.stopFirebaseAnalytics()).catch(() => {});
+    }
     if (client && !client.has_opted_out_capturing()) client.opt_out_capturing();
     return null;
   }
@@ -52,7 +56,10 @@ export async function initAnalytics(): Promise<PostHog | null> {
     firebaseRequested = true;
     void import("./firebase")
       .then(async (module) => {
-        if (readConsent().analytics && (await module.initFirebase({ analytics: true }))) return;
+        const started = readConsent().analytics && (await module.initFirebase({ analytics: true }));
+        // The choice may have been taken back while the service was starting.
+        if (!readConsent().analytics) await module.stopFirebaseAnalytics();
+        else if (started) return;
         firebaseRequested = false;
       })
       .catch(() => {

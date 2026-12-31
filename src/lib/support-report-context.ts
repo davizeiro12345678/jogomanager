@@ -1,3 +1,6 @@
+import { fillMessage } from "@/i18n/feature-messages";
+import type { supportMessages } from "@/i18n/support-messages";
+
 /**
  * Minimal report context transported to the existing authenticated support
  * ticket form. The room ID alone is not evidence or a membership assertion.
@@ -13,16 +16,16 @@ export function reportRoomFromSearch(search: string): string | null {
   }
 }
 
-export function reportPrefill(roomId: string | null) {
+export function reportPrefill(roomId: string | null, copy: ReturnType<typeof supportMessages>) {
   if (!roomId || !ROOM_ID.test(roomId)) return null;
   return {
     category: "report" as const,
-    subject: "Denúncia de comportamento no multiplayer",
+    subject: copy.reportSubject,
     message: [
-      `Sala: ${roomId.toLowerCase()}`,
-      "Tipo de ocorrência: descreva aqui o que aconteceu.",
-      "Horário aproximado, lance ou mensagem envolvida: ",
-      "Não compartilhe dados de contato do outro jogador nem informações privadas.",
+      fillMessage(copy.reportRoom, { room: roomId.toLowerCase() }),
+      copy.reportWhat,
+      `${copy.reportWhen} `,
+      copy.reportPrivacy,
     ].join("\n"),
   };
 }

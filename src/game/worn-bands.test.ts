@@ -27,14 +27,15 @@ it.each([
     };
     const p = proportionsFor(look);
     for (const radial of [8, 14, 24]) {
+      const hi = radial === 24;
       const mats = playerMaterials(look, kitFor("fla", "#cc1e32", "#161b21"), null, "alta");
       const skin = buildRigSkin(
         {
           P: p,
           look,
           mats,
-          hi: radial === 24,
-          portrait: radial === 24,
+          hi,
+          portrait: hi,
           segs: { radial, cap: 6 },
           handR: p.handR,
           handMat: mats.skin,
@@ -53,11 +54,11 @@ it.each([
       const arm = /^(arm|fore).*L$/;
       const leg = /^(leg|knee|ankle).*L$/;
       for (const [name, material, joint, limbBones, centerY, half, reach] of [
-        ["armband", armbandMaterial(), "armL", arm, -p.upperArm * 0.38, 0.015, p.armR * 1.9],
-        ["wrist tape", tapeMaterial(), "foreL", arm, -p.foreArm * 0.89, 0.011, p.armR * 1.2],
+        ["armband", armbandMaterial(hi), "armL", arm, -p.upperArm * 0.38, 0.015, p.armR * 1.9],
+        ["wrist tape", tapeMaterial(hi), "foreL", arm, -p.foreArm * 0.89, 0.011, p.armR * 1.2],
         [
           "sock tape",
-          tapeMaterial(),
+          tapeMaterial(hi),
           "kneeL",
           leg,
           -p.shin * (SOCK_TOP[sockHeight] + 0.06),

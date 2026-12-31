@@ -47,6 +47,43 @@ export function watchReducedMotion(onChange: (reduced: boolean) => void): () => 
   return () => stops.forEach((stop) => stop());
 }
 
+/** A video chip that shares the processor's memory and power. Browsers on
+ * Windows draw on it even in a laptop with a strong card beside it, and ignore
+ * `powerPreference`. Intel Arc and numbered Radeon RX cards are separate cards. */
+export function isIntegratedRenderer(renderer: string): boolean {
+  const name = renderer.toLowerCase();
+  if (/\barc\b|radeon(\(tm\))? (rx|pro)|geforce|nvidia|quadro|apple/.test(name)) return false;
+  return (
+    /intel.*(iris|uhd|\bhd\b|graphics)/.test(name) ||
+    /radeon(\(tm\))?( vega \d+)?( \d+m)? graphics|swiftshader|basic render|llvmpipe/.test(name)
+  );
+}
+
+let integrated: boolean | null = null;
+
+/** Asked once per page: a throwaway context costs a few milliseconds. Phones
+ * have their own presets and never pay for it. */
+export function hasIntegratedGpu(): boolean {
+  if (integrated !== null) return integrated;
+  if (typeof document === "undefined" || isCoarsePointer()) return false;
+  try {
+    const gl = document.createElement("canvas").getContext("webgl");
+    const info = gl?.getExtension("WEBGL_debug_renderer_info");
+    const name = gl && gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER);
+    gl?.getExtension("WEBGL_lose_context")?.loseContext();
+    integrated = typeof name === "string" && isIntegratedRenderer(name);
+  } catch {
+    integrated = false;
+  }
+  return integrated;
+}
+
+/** The highest preset the game may pick by itself. Alta models every seat and
+ * supporter: on an Iris Xe it ran at 26 FPS where Média holds 78. */
+export function automaticCeiling(): QualityLevel {
+  return hasIntegratedGpu() ? "media" : "alta";
+}
+
 /** Heurística: núcleos, memória e tipo de ponteiro. */
 export function detectQuality(): QualityLevel {
   if (typeof navigator === "undefined") return "media";
@@ -58,7 +95,7 @@ export function detectQuality(): QualityLevel {
 
   if (cores <= 4 || mem <= 3 || (mobile && small)) return "baixa";
   if (mobile || cores <= 6 || mem <= 6) return "media";
-  return cores >= 8 ? "alta" : "media";
+  return cores >= 8 ? automaticCeiling() : "media";
 }
 
 /**
@@ -102,7 +139,9 @@ export function detectQualityByGpu(): Promise<QualityLevel> {
       });
       if (tier.type === "BLOCKLISTED" || tier.tier <= 1) return "baixa";
       if (tier.tier === 2) return fallback === "baixa" ? "baixa" : "media";
-      return fallback === "baixa" ? "media" : "alta";
+      // The table was measured on a far lighter scene, so it cannot lift a
+      // shared chip above the ceiling.
+      return fallback === "baixa" ? "media" : automaticCeiling();
     } catch {
       return fallback;
     }

@@ -100,7 +100,7 @@ export function looseShirtHem(
       const from = start.length();
       const side = Math.sin(angle) ** 2;
       // Longer behind, cut up at the hips, like a real match shirt.
-      const end = -P.hipH * (LOOSE_HEM - side * 0.12 - 0.03 * (1 + Math.cos(angle)));
+      const end = -P.hipH * (LOOSE_HEM - side ** 2 * 0.13 - 0.035 * (1 + Math.cos(angle)));
       const y = top + (end - top) * t;
       const slot = ((Math.round((angle / (Math.PI * 2)) * columns) % columns) + columns) % columns;
       const over = reach[slot]! + 0.011;
@@ -108,14 +108,14 @@ export function looseShirtHem(
       const fall = THREE.MathUtils.smoothstep(t, 0.02, 0.62);
       const hang = THREE.MathUtils.lerp(from + 0.0009, Math.max(over, from * 0.97), fall);
       const folds =
-        (Math.cos(angle * 7 + phase + t * 0.8) * 0.0042 +
-          Math.cos(angle * 11 - phase * 1.7) * 0.0022) *
+        (Math.cos(angle * 5 + phase + t * 0.8) * 0.006 +
+          Math.cos(angle * 9 - phase * 1.7) * 0.0035) *
         THREE.MathUtils.smoothstep(t, 0.25, 1);
       const radius = Math.max(body, hang + folds, under ? 0 : over * fall) - (under ? 0.0045 : 0);
       positions.push(Math.sin(angle) * radius, y + (under ? 0.006 : 0), Math.cos(angle) * radius);
       uvs.push(column / columns, 1 - t);
       const stitch = level === levels || under ? 0.8 : level === levels - 1 ? 0.93 : 1;
-      const valley = 1 + folds * 26;
+      const valley = 1 + folds * 20;
       const inherited = THREE.MathUtils.lerp(seam[column]!.tint, 1, Math.min(1, t * 1.6));
       const tone = THREE.MathUtils.clamp(
         inherited * stitch * Math.min(1, valley) * (1 - t * 0.05),

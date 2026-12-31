@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
+import { underStands } from "./stand-shade";
 import { applyFinishes, finishSlot, pointAtFinish, type SurfaceFinish } from "./surface-finish";
 
 export interface RigidActorBatch {
@@ -102,7 +103,7 @@ export function batchRigidActors(root: THREE.Group): RigidActorBatch {
     geometry.setAttribute("uv", new THREE.Float32BufferAttribute(new Float32Array(count * 2), 2));
     const authored = material.vertexColors ? geometry.getAttribute("color") : undefined;
     const colors = new Float32Array(count * 3);
-    const indices = new Uint16Array(count * 4);
+    const indices = new Float32Array(count * 4);
     const weights = new Float32Array(count * 4);
     for (let vertex = 0; vertex < count; vertex++) {
       colors[vertex * 3] = material.color.r * (authored?.getX(vertex) ?? 1);
@@ -112,7 +113,7 @@ export function batchRigidActors(root: THREE.Group): RigidActorBatch {
       weights[vertex * 4] = 1;
     }
     geometry.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
-    geometry.setAttribute("skinIndex", new THREE.Uint16BufferAttribute(indices, 4));
+    geometry.setAttribute("skinIndex", new THREE.Float32BufferAttribute(indices, 4));
     geometry.setAttribute("skinWeight", new THREE.Float32BufferAttribute(weights, 4));
     let bucket = buckets.get(key);
     if (!bucket) {
@@ -132,7 +133,7 @@ export function batchRigidActors(root: THREE.Group): RigidActorBatch {
       );
     const geometry = mergeGeometries(bucket.parts)!;
     bucket.parts.forEach((part) => part.dispose());
-    const material = bucket.material.clone();
+    const material = underStands(bucket.material.clone());
     material.color.set("white");
     material.vertexColors = true;
     if (mixed) textures.push(applyFinishes(material, bucket.finishes));

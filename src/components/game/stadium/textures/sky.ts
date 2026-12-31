@@ -24,7 +24,7 @@ function rng(seed: number) {
 
 const STOPS: Record<SkyTime, [string, string, string]> = {
   dia: ["#1f589c", "#5895cb", "#d2e5f0"],
-  entardecer: ["#101a38", "#7d3f5e", "#ff9f54"],
+  entardecer: ["#14224a", "#5d4579", "#ffa85c"],
   noite: ["#01030a", "#071022", "#172947"],
 };
 
@@ -39,13 +39,15 @@ const CLOUD_LIGHT = {
   entardecer: [255, 190, 134],
   noite: [105, 122, 143],
 } as const;
+/** Storm cover blocks the low sun, so its lit edge turns grey instead of amber. */
+const STORM_LIGHT = { ...CLOUD_LIGHT, entardecer: [206, 184, 178] } as const;
 const CLOUD_SHADOW = {
   dia: [143, 164, 186],
   entardecer: [74, 70, 108],
   noite: [17, 26, 42],
 } as const;
 
-function build(time: SkyTime, overcast: boolean, w = 1024, h = 512) {
+function build(time: SkyTime, overcast: boolean, fine: boolean, w = 1024, h = 512) {
   if (typeof document === "undefined") return null;
   const c = document.createElement("canvas");
   c.width = w;
@@ -58,9 +60,11 @@ function build(time: SkyTime, overcast: boolean, w = 1024, h = 512) {
   const [top, mid, low] = (overcast ? OVERCAST_STOPS : STOPS)[time];
   const g = ctx.createLinearGradient(0, 0, 0, h);
   g.addColorStop(0, top);
-  g.addColorStop(0.24, mid);
+  // The stands hide the first degrees above the horizon and the camera rarely
+  // looks past twenty, so a sunset must turn from amber to violet inside that.
+  g.addColorStop(time === "entardecer" && !overcast ? 0.37 : 0.24, mid);
   if (time === "entardecer" && !overcast) {
-    g.addColorStop(0.39, "#df6c4f");
+    g.addColorStop(0.435, "#e2705a");
     g.addColorStop(0.5, low);
   } else {
     g.addColorStop(0.38, mid);
@@ -113,11 +117,13 @@ function build(time: SkyTime, overcast: boolean, w = 1024, h = 512) {
     if (sx + radius > w) paintHalo(sx - w);
   }
 
-  // One baked sky draw across both backends. Bake at a modest resolution
-  // and duplicate edge texels before filtering the cylindrical seam.
+  // One baked sky draw across both backends. A broadcast lens spans a ninth of
+  // the dome, which the modest bake covers with 28 texels; the fine one costs
+  // about 35 ms once, behind the loading screen. Edge texels are duplicated
+  // before filtering the cylindrical seam.
   const clouds = document.createElement("canvas");
-  const cw = 256;
-  const ch = 64;
+  const cw = fine ? 768 : 256;
+  const ch = fine ? 192 : 64;
   clouds.width = cw + 2;
   clouds.height = ch;
   const cloudCtx = clouds.getContext("2d");
@@ -128,7 +134,7 @@ function build(time: SkyTime, overcast: boolean, w = 1024, h = 512) {
       ch,
       overcast,
       Math.atan2(lz, lx) / (2 * Math.PI),
-      CLOUD_LIGHT[time],
+      (overcast ? STORM_LIGHT : CLOUD_LIGHT)[time],
       CLOUD_SHADOW[time],
     );
     const layer = cloudCtx.createImageData(cw + 2, ch);
@@ -184,9 +190,9 @@ function build(time: SkyTime, overcast: boolean, w = 1024, h = 512) {
 
 const cache = new OwnedTextureCache<string>(3);
 
-export function skyTexture(time: SkyTime, overcast = false) {
+export function skyTexture(time: SkyTime, overcast = false, fine = false) {
   if (typeof document === "undefined") return null;
-  return cache.get(`${time}:${overcast}`, () => build(time, overcast));
+  return cache.get(`${time}:${overcast}:${fine}`, () => build(time, overcast, fine));
 }
 
 export function retainSkyTexture(texture: THREE.Texture | null) {

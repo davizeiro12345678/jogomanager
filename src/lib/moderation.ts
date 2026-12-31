@@ -133,8 +133,20 @@ const PHRASE_TERMS = SQUASHED_TERMS.filter((_, i) => BLOCKED_TERMS[i]?.includes(
 const MIN_EMBEDDED_LENGTH = 5;
 
 /**
+ * Insults that also sit inside everyday words: "desviado", "aliviado",
+ * "invadia", "notário", "retardou". They count only where a word starts, alone
+ * or after a word people glue to them ("seuviado"), in every gender and number.
+ */
+const WORD_START_TERMS = new Set(["viado", "vadia", "otario", "retard"]);
+const WORD_START =
+  /^(?:[st]eus?|[st]uas?|que|umas?|um|uns|voce|vc)?(?:viad(?:[ao]|inh)|vadia|otari[ao]|retard(?:ad|ed|s?$))/;
+const EMBEDDED_TERMS = [...SINGLE_WORD_TERMS].filter(
+  (t) => t.length >= MIN_EMBEDDED_LENGTH && !WORD_START_TERMS.has(t),
+);
+
+/**
  * Ordinary words that contain a blocked term when squashed, so matching them
- * would mute fans for normal football talk ("Nigéria", "Níger", "retardar").
+ * would mute fans for normal football talk ("Nigéria", "Níger").
  */
 const BENIGN_WORDS = new Set([
   "niger",
@@ -143,8 +155,6 @@ const BENIGN_WORDS = new Set([
   "nigeriana",
   "nigerianos",
   "nigerianas",
-  "retardar",
-  "retardamento",
 ]);
 
 /** True when the text contains a blocked term, including disguised spellings. */
@@ -154,8 +164,9 @@ export function containsProfanity(text: string): boolean {
     (w) =>
       !BENIGN_WORDS.has(w) &&
       (SINGLE_WORD_TERMS.has(w) ||
+        WORD_START.test(w) ||
         // Glued to other letters inside one word: "seucaralho".
-        [...SINGLE_WORD_TERMS].some((t) => t.length >= MIN_EMBEDDED_LENGTH && w.includes(t))),
+        EMBEDDED_TERMS.some((t) => w.includes(t))),
   );
   if (found) return true;
   // Letter-by-letter spellings: "p.o.r.r.a", "p o r r a".
@@ -178,6 +189,24 @@ const LINK =
 const EMAIL = /[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/i;
 /** Eight or more digits, allowing spaces, dots, dashes and parentheses between them. */
 const PHONE = /(?:\d[\s().-]{0,4}){8,}/;
+/** Digits of football, not of a phone: a season ("2026-2027") or formations ("4-3-3 3-5-2"). */
+const SEASON_OR_FORMATIONS =
+  /(?:19|20)\d{2}-(?:19|20)\d{2}(?![\s().-]{0,4}\d)|\d(?:-\d){2,3}(?:\s+\d(?:-\d){2,3})*(?![\s().-]{0,4}\d)/g;
+
+/** Only following years and lines that add up to ten outfield players are left out. */
+function withoutFootballNumbers(text: string): string {
+  return text.replace(SEASON_OR_FORMATIONS, (match, at: number) => {
+    // More digits right before it: this is the end of a longer number.
+    if (/\d[\s().-]{0,4}$/.test(text.slice(0, at))) return match;
+    const football = match.split(/\s+/).every((part) => {
+      const numbers = part.split("-").map(Number);
+      return numbers.length === 2
+        ? numbers[1] === numbers[0]! + 1
+        : numbers.reduce((sum, n) => sum + n, 0) === 10;
+    });
+    return football ? " " : match;
+  });
+}
 
 /** Minimum letters before the all-caps rule applies, so "GOL!" is allowed. */
 const SHOUTING_MIN_LETTERS = 12;
@@ -196,7 +225,7 @@ export function moderateMessage(
   // Confusable letters can disguise phishing links and contacts as well as
   // offensive words; keep digits and @ unchanged for the contact detectors.
   const visible = visibleSafetyText(text);
-  if (EMAIL.test(visible) || PHONE.test(visible)) return "contact";
+  if (EMAIL.test(visible) || PHONE.test(withoutFootballNumbers(visible))) return "contact";
   if (LINK.test(visible)) return "link";
   const letters = text.replace(/[^\p{L}]/gu, "");
   if (

@@ -383,6 +383,32 @@ describe("offline service worker cache boundaries", () => {
     expect(requests).toBe(2);
   });
 
+  it("keeps the words of a language offline even after a long session of other assets", async () => {
+    let online = true;
+    const sw = worker(async (request) => {
+      if (!online) throw new Error("offline");
+      const words = request.url.endsWith(".json");
+      return response(
+        words ? '{"Play":"Jouer"}' : "chunk",
+        words ? "application/json" : "application/javascript",
+        { "cache-control": "public, max-age=31536000, immutable" },
+      );
+    });
+    await sw.dispatch("/assets/fr.words-B1HhvjWB.json");
+    for (let i = 0; i < 245; i++) await sw.dispatch(`/assets/chunk-${i}.js`);
+    expect(await sw.cached("/assets/chunk-0.js")).toBeNull();
+
+    online = false;
+    const words = await sw.dispatch("/assets/fr.words-B1HhvjWB.json");
+    expect(await words.response?.json()).toEqual({ Play: "Jouer" });
+
+    // Old releases do not pile up: the shelf holds the last four files.
+    online = true;
+    for (const hash of ["a", "b", "c", "d"]) await sw.dispatch(`/assets/fr.words-${hash}.json`);
+    expect(await sw.cached("/assets/fr.words-B1HhvjWB.json")).toBeNull();
+    expect(await sw.cached("/assets/fr.words-d.json")).toBe('{"Play":"Jouer"}');
+  });
+
   it("removes obsolete game caches while preserving unrelated Cache Storage", async () => {
     const sw = worker(async () => response("asset", "application/javascript"));
     await sw.storage.open("pfm3d-v9-assets");

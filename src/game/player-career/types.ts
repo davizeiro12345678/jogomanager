@@ -125,6 +125,8 @@ export interface PlayerCareerState {
   chemistry: number;
   injury: Injury | null;
   contract: Contract;
+  /** Only while on loan: where the athlete goes back to, on the terms already signed. */
+  loanFrom?: { clubId: string; leagueId: string; contract: Contract };
   money: number;
   followers: number;
   reputation: number;

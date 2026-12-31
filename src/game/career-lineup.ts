@@ -15,17 +15,46 @@ const COVER_ORDER: Record<Position, Position[]> = {
   FW: ["FW", "MF", "DF"],
 };
 
-export function pickLineup(players: Player[], formation: FormationKey, source?: AttributeSource) {
-  // Formação desconhecida (save antigo, tática corrompida): cai no 4-3-3 em vez
-  // de estourar e derrubar a tela inteira.
-  const slots = FORMATIONS[isCareerFormation(formation) ? formation : "4-3-3"];
+const slotsOf = (formation: FormationKey) =>
+  FORMATIONS[isCareerFormation(formation) ? formation : "4-3-3"];
+
+const fitByRating = (players: Player[], source?: AttributeSource) =>
   // Compute readiness once per eligible athlete. Recomputing inside sort
   // evaluated the same athlete repeatedly, especially with deep formations.
-  const available = players
+  players
     .filter((p) => !p.suspended && p.injuryWeeks === 0)
     .map((player) => ({ player, rating: selectionRating(player, source) }))
     .sort((a, b) => b.rating - a.rating || a.player.id.localeCompare(b.player.id))
     .map(({ player }) => player);
+
+/**
+ * The eleven after a starter leaves: the best fit reserve for that position takes the
+ * same place, because the order of the list is each player's place on the pitch.
+ */
+export function fillVacancy(
+  lineup: readonly string[],
+  playerId: string,
+  squad: Player[],
+  formation: FormationKey,
+  source?: AttributeSource,
+): string[] {
+  const index = lineup.indexOf(playerId);
+  if (index < 0) return [...lineup];
+  const pos = slotsOf(formation)[index]?.pos ?? "MF";
+  const free = fitByRating(
+    squad.filter((p) => p.id !== playerId && !lineup.includes(p.id)),
+    source,
+  );
+  const reserve =
+    COVER_ORDER[pos].map((cover) => free.find((p) => p.pos === cover)).find(Boolean) ?? free[0];
+  return lineup.flatMap((id) => (id !== playerId ? [id] : reserve ? [reserve.id] : []));
+}
+
+export function pickLineup(players: Player[], formation: FormationKey, source?: AttributeSource) {
+  // Formação desconhecida (save antigo, tática corrompida): cai no 4-3-3 em vez
+  // de estourar e derrubar a tela inteira.
+  const slots = slotsOf(formation);
+  const available = fitByRating(players, source);
   const taken = new Set<string>();
   const picks: Player[] = new Array(slots.length).fill(undefined);
 

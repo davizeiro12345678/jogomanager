@@ -88,3 +88,18 @@ export function canMutateCareer(status: CareerHydrationStatus): boolean {
 export function canResetCareer(status: CareerHydrationStatus): boolean {
   return status === "empty" || status === "ready";
 }
+
+/** The least a stored career needs for the screens to draw it, after migration. */
+export function isPlayableCareer(value: unknown): boolean {
+  const career = value as Partial<
+    Record<"clubId" | "season" | "round" | "players" | "fixtures", unknown>
+  > | null;
+  return Boolean(
+    career?.clubId &&
+    typeof career.clubId === "string" &&
+    Number(career.season) >= 1 &&
+    Number(career.round) >= 1 &&
+    Object.keys(career.players ?? {}).length &&
+    Array.isArray(career.fixtures),
+  );
+}

@@ -41,12 +41,34 @@ function finish(c: HTMLCanvasElement) {
 const _mosaic = new Map<string, THREE.Texture | null>();
 
 /**
- * Mosaico de cartolinas: milhares de quadradinhos formando faixas
- * diagonais nas cores do clube, com falhas (torcedor que não levantou
- * a cartolina) para não parecer impresso.
+ * Letters of a card mosaic: whether the card at these shares of the sheet, from
+ * the left and from its lowest row, belongs to one. `width` is what they may take
+ * of its 140 columns. Null without a canvas.
  */
-export function mosaicTexture(a: string, b: string) {
-  const key = `${a}|${b}`;
+export function cardLetters(text: string, width = 100) {
+  const made = cv(140, 36);
+  if (!made) return null;
+  const { ctx } = made;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  // A heavier cut closes the holes of an R once a person is a whole pixel.
+  ctx.font = "700 42px system-ui, sans-serif";
+  // Each letter keeps its own cell, or a tight F and L read as one.
+  const cell = width / text.length;
+  for (let i = 0; i < text.length; i++)
+    ctx.fillText(text[i]!.toUpperCase(), 70 + (i + 0.5) * cell - width / 2, 22, cell * 0.84);
+  const { data } = ctx.getImageData(0, 0, 140, 36);
+  return (across: number, up: number) =>
+    data[(Math.floor((1 - up) * 36) * 140 + Math.floor(across * 140)) * 4 + 3]! > 100;
+}
+
+/**
+ * Mosaico de cartolinas: milhares de quadradinhos formando a sigla do
+ * clube, com falhas (torcedor que não levantou a cartolina) para não
+ * parecer impresso.
+ */
+export function mosaicTexture(short: string, a: string, b: string) {
+  const key = `${short}|${a}|${b}`;
   const hit = _mosaic.get(key);
   if (hit !== undefined) return hit;
   const made = cv(256, 128);
@@ -55,6 +77,8 @@ export function mosaicTexture(a: string, b: string) {
     return null;
   }
   const { c, ctx } = made;
+  const letters = cardLetters(short);
+  const ink = bannerInk(a, b);
   const rand = rng(0x70f0);
   // Individual 0.5 m-ish cards in a raked tier. The canvas is transparent,
   // so gaps expose real stadium geometry and close-range spectators.
@@ -65,9 +89,8 @@ export function mosaicTexture(a: string, b: string) {
     for (let x = 0; x < 256; x += cardWidth) {
       const r = rand();
       if (r < 0.14) continue; // an empty seat or a supporter not holding a card
-      const band = Math.floor((x + y * 0.85) / 23) % 2 === 0;
-      const col = r < 0.16 ? "#20252b" : r < 0.19 ? "#e8e8e8" : band ? a : b;
-      ctx.fillStyle = col;
+      const inked = letters?.((x + 1.5) / 256, 1 - (y + 3.5) / 128);
+      ctx.fillStyle = r < 0.16 ? "#20252b" : inked ? ink : a;
       ctx.globalAlpha = 0.88 + rand() * 0.12;
       ctx.fillRect(x + 0.3 + (rand() - 0.5) * 0.35, y + 0.65 + (rand() - 0.5) * 0.45, 2.4, 5.7);
     }
@@ -80,9 +103,7 @@ export function mosaicTexture(a: string, b: string) {
 
 /* ------------------------------------------------------------------- faixa */
 
-const _banner = new Map<string, THREE.Texture | null>();
-
-const light = (color: THREE.Color) => 0.2126 * color.r + 0.7152 * color.g + 0.0722 * color.b;
+export const light = (color: THREE.Color) => 0.2126 * color.r + 0.7152 * color.g + 0.0722 * color.b;
 
 /** Club colours are picked to sit side by side, not to be read on each other:
  * red letters vanish on a green cloth. Then the letters turn white or black. */
@@ -92,40 +113,84 @@ export function bannerInk(cloth: string, letters: string): string {
     const own = light(new THREE.Color(ink));
     return (Math.max(own, ground) + 0.05) / (Math.min(own, ground) + 0.05);
   };
-  if (contrast(letters) >= 4.5) return letters;
-  return contrast("#ffffff") >= contrast("#101418") ? "#ffffff" : "#101418";
+  // Shade and night swallow dark letters: they stay only where white fails.
+  const pale = contrast("#ffffff") >= 3.5;
+  const lighter = light(new THREE.Color(letters)) > ground;
+  if (contrast(letters) >= 4.5 && (lighter || !pale)) return letters;
+  return pale ? "#ffffff" : "#101418";
 }
 
-/** Faixa horizontal de torcida organizada, com texto e barra de cor. */
-export function bannerTexture(text: string, bg: string, fg: string) {
-  const key = `${text}|${bg}|${fg}`;
-  const hit = _banner.get(key);
-  if (hit !== undefined) return hit;
-  const made = cv(512, 64);
-  if (!made) {
-    _banner.set(key, null);
-    return null;
-  }
+/** What supporters paint; the first cloth carries the name of the club. */
+const WORDS = [
+  "torcida fiel",
+  "aqui é nosso",
+  "amor eterno",
+  "raça e paixão",
+  "até o fim",
+  "nossa casa, nossa lei",
+  "sempre contigo",
+];
+export const BANNER_ROWS = WORDS.length + 1;
+
+/** Todas as faixas da torcida numa folha só: um material e um desenho. */
+export function bannerSheet(name: string, a: string, b: string) {
+  const made = cv(512, 64 * BANNER_ROWS);
+  if (!made) return null;
   const { c, ctx } = made;
-  ctx.fillStyle = bg;
-  ctx.fillRect(0, 0, 512, 64);
-  ctx.fillStyle = fg;
-  ctx.fillRect(0, 0, 512, 4);
-  ctx.fillRect(0, 60, 512, 4);
-  ctx.font = "bold 34px system-ui, sans-serif";
+  const rand = rng(0xba71);
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillStyle = bannerInk(bg, fg);
-  ctx.fillText(text.toUpperCase().slice(0, 26), 256, 34);
-  // sujeira e vinco do pano
-  const rand = rng(0xba71);
-  for (let i = 0; i < 36; i++) {
-    ctx.fillStyle = `rgba(0,0,0,${0.03 + rand() * 0.06})`;
-    ctx.fillRect(rand() * 512, 0, 1 + rand() * 2, 64);
-  }
-  const tex = finish(c);
-  _banner.set(key, tex);
-  return tex;
+  [name, ...WORDS].forEach((text, i) => {
+    const y = i * 64;
+    // Painted on club cloth, on a bed sheet or on black.
+    const ground = [a, b, "#e4e0d4", "#15171a"][i % 4]!;
+    const ink = bannerInk(ground, i % 4 === 1 ? a : b);
+    ctx.fillStyle = ground;
+    ctx.fillRect(0, y, 512, 64);
+    ctx.fillStyle = i % 4 === 2 ? a : ink;
+    ctx.fillRect(0, y + 3, 512, 4);
+    ctx.fillRect(0, y + 57, 512, 4);
+    ctx.font = `${i % 3 ? "italic " : ""}900 38px system-ui, sans-serif`;
+    ctx.fillStyle = ink;
+    ctx.fillText(text.toUpperCase(), 256, y + 34, 470);
+    // sujeira e vinco do pano
+    for (let k = 0; k < 36; k++) {
+      ctx.fillStyle = `rgba(0,0,0,${0.03 + rand() * 0.06})`;
+      ctx.fillRect(rand() * 512, y, 1 + rand() * 2, 64);
+    }
+  });
+  return finish(c);
+}
+
+/** Fita de telas do balcão: nome do clube, lema e setas nas cores da casa. */
+export function ribbonTexture(name: string, a: string, b: string) {
+  const made = cv(2048, 64);
+  if (!made) return null;
+  const { c, ctx } = made;
+  ctx.fillStyle = a;
+  ctx.fillRect(0, 0, 2048, 64);
+  // A screen keeps its ground dark, so the letters are what shines.
+  ctx.fillStyle = "rgba(0,0,0,0.5)";
+  ctx.fillRect(0, 0, 2048, 64);
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.font = "900 46px system-ui, sans-serif";
+  [name, "a nossa casa"].forEach((text, half) => {
+    const x = half * 1024;
+    for (let k = 0; k < 6; k++) {
+      ctx.fillStyle = k % 2 ? a : b;
+      ctx.beginPath();
+      [0, 26, 50, 26, 0, 24].forEach((dx, corner) =>
+        ctx.lineTo(x + 20 + k * 30 + dx, [0, 0, 32, 64, 64, 32][corner]!),
+      );
+      ctx.fill();
+    }
+    ctx.fillStyle = "#ffffff";
+    ctx.fillText(text.toUpperCase(), x + 620, 35, 760);
+  });
+  const texture = finish(c);
+  texture.wrapS = THREE.RepeatWrapping;
+  return texture;
 }
 
 /* -------------------------------------------------------------- bandeirão */

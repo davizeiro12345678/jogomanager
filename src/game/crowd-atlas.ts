@@ -61,6 +61,9 @@ export function paintCrowdAtlas(
       ctx.lineTo(shoulder - 1, 6);
       ctx.closePath();
       ctx.fill();
+      // Worn cloth, each a little different, instead of the pure club colour.
+      ctx.fillStyle = `rgba(48,46,44,${0.16 + ((clothing >>> 9) % 4) * 0.09})`;
+      ctx.fill();
       ctx.save();
       ctx.clip();
       // Knitted scarf, zippered warmup coat, ribbed jersey and alternate
@@ -151,18 +154,11 @@ export function paintCrowdAtlas(
   }
   ctx.resetTransform();
   ctx.scale(detail, detail);
-  // Horizontal riser shadow stripes and an upper-tier roof-overhang shadow
-  // add realistic stadium depth to distant grandstands without extra draws.
+  // Shadow of each riser and of the row in front. The roof is not painted here:
+  // the stand's own light darkens the back rows.
   ctx.fillStyle = "rgba(4,8,14,0.42)";
   for (let row = 0; row < rows; row++) {
     ctx.fillRect(0, 13.5 + row * 16, CROWD_ATLAS_WIDTH, 3.5);
-  }
-  const bands = 14;
-  for (let band = 0; band < bands; band++) {
-    const t = band / bands;
-    const alpha = ((1 - t) * (1 - t) * 0.66).toFixed(3);
-    ctx.fillStyle = `rgba(4,9,16,${alpha})`;
-    ctx.fillRect(0, band * 16, CROWD_ATLAS_WIDTH, 16);
   }
   // The canvas is reused: leave no scale behind for the next paint.
   ctx.resetTransform();

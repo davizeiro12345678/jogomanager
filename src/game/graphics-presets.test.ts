@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_VISUAL, resetVisual, setVisual } from "./visual-settings";
-import { activeGraphicsPreset, GRAPHICS_PRESETS, graphicsPresetPatch } from "./graphics-presets";
+import {
+  activeGraphicsPreset,
+  GRAPHICS_PRESETS,
+  graphicsPresetPatch,
+  untouchedGraphics,
+} from "./graphics-presets";
 
 describe("graphics profile changes", () => {
   it("preserves club scenery and broadcast choices while switching every quality profile", () => {
@@ -23,6 +28,12 @@ describe("graphics profile changes", () => {
       expect(changed.time).toBe("noite");
       expect(changed.showFps).toBe(true);
     }
+  });
+
+  it("does not call the game's own choice the player's settings", () => {
+    expect(untouchedGraphics({ ...DEFAULT_VISUAL, weather: "chuva", showFps: true })).toBe(true);
+    expect(untouchedGraphics({ ...DEFAULT_VISUAL, grassDensity: 0.4 })).toBe(false);
+    expect(untouchedGraphics({ ...DEFAULT_VISUAL, ...graphicsPresetPatch("cinema") })).toBe(false);
   });
 
   it("identifies a manually edited profile as custom and leaves preset definitions immutable", () => {

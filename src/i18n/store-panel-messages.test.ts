@@ -36,13 +36,20 @@ describe("store panel localization", () => {
     expect(copy.retryPayments).toBe("Comprobar pagos");
     expect(copy.bestValue).toBe("Destacado · mejor valor");
   });
-  it("never publishes an empty panel label in pt, en or es", () => {
+  it("never publishes an empty panel label in pt, en or es, nor a label no screen shows", () => {
+    const component = readFileSync(
+      new URL("../components/game/StorePanel.tsx", import.meta.url),
+      "utf8",
+    );
+    const used = [...component.matchAll(/panelCopy\.(\w+)/g)].map((match) => match[1]!);
+    const shown = [...new Set(used)].sort();
+    expect(shown.length).toBeGreaterThan(0);
     for (const lang of ["pt-BR", "en", "es"] as const) {
-      const strings = Object.values(storePanelMessages(lang));
-      expect(strings.length).toBeGreaterThan(25);
-      expect(strings.every((value) => typeof value === "string" && value.trim().length > 0)).toBe(
-        true,
-      );
+      const copy = storePanelMessages(lang);
+      expect(Object.keys(copy).sort()).toEqual(shown);
+      expect(
+        Object.values(copy).every((value) => typeof value === "string" && value.trim().length > 0),
+      ).toBe(true);
     }
   });
 });

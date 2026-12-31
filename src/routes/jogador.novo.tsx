@@ -7,12 +7,12 @@ export const Route = createFileRoute("/jogador/novo")({
   validateSearch: createAthleteSearch,
   head: () => ({
     meta: [
-      { title: "Criar atleta — Football Manager 3D" },
+      { title: "Criar atleta · Pro Football Manager 3D" },
       {
         name: "description",
         content: "Monte seu jogador: posição, físico, aparência, personalidade e origem.",
       },
-      { property: "og:title", content: "Criar atleta — Football Manager 3D" },
+      { property: "og:title", content: "Criar atleta · Pro Football Manager 3D" },
       {
         property: "og:description",
         content: "Escolha de onde você vem e comece sua carreira no futebol.",

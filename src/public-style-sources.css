@@ -7,6 +7,7 @@
 @source "./components/privacy/ConsentBanner.tsx";
 @source "./components/accessibility";
 @source "./components/ui/button.tsx";
+@source "./components/ui/button-variants.ts";
 @source "./components/ui/dialog.tsx";
 @source "./components/ui/switch.tsx";
 @source "./components/ui/slider.tsx";

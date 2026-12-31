@@ -5,9 +5,10 @@
  * possuem compartimentos independentes no IndexedDB e no espelho local. Saves
  * antigos, que não tinham dono ou geração, nunca são enviados silenciosamente.
  */
-import { clear, del, delMany, get, getMany, set, setMany, update } from "idb-keyval";
+import { del, delMany, get, getMany, set, setMany, update } from "idb-keyval";
 
 import type { CareerState } from "@/game/types";
+import { copyStampKey, readCopyStamp, writeCopyStamp } from "../career-copy-stamp";
 
 /** Chave de compatibilidade de saves locais sem dono (visitante). */
 export const LEGACY_KEY = "manager3d.career.v1";
@@ -66,6 +67,10 @@ export interface CareerOperationOptions {
   allowPendingBarrier?: boolean;
   /** Epoch of the career instance that originated this operation. */
   expectedEpoch?: number;
+  /** Copy mark the writer read; a save is refused once another tab moved it. */
+  expectedStamp?: string | null;
+  /** Receives the mark of the copy this save left stored. */
+  onStamp?: (stamp: string | null) => void;
 }
 
 export interface CareerLockResult<T> {
@@ -153,6 +158,11 @@ function idbKey(owner: LocalOwnerId | undefined, name: keyof typeof LEGACY_IDB) 
   return `${IDB_PREFIX}${localOwnerScope(owner)}.${name}`;
 }
 
+/** Copies the game replaced or could not open. They never rotate out. */
+export function asideKey(owner: LocalOwnerId | undefined) {
+  return `${IDB_PREFIX}${localOwnerScope(owner)}.aside`;
+}
+
 function localKey(owner: LocalOwnerId | undefined) {
   return `${LOCAL_PREFIX}${localOwnerScope(owner)}`;
 }
@@ -208,7 +218,12 @@ function localMirrorKeys(owner: LocalOwnerId | undefined) {
 }
 
 function localMetadataKeys(owner: LocalOwnerId | undefined) {
-  return [localGenerationKey(owner), localTombstoneKey(owner), localSyncBlockKey(owner)];
+  return [
+    localGenerationKey(owner),
+    localTombstoneKey(owner),
+    localSyncBlockKey(owner),
+    copyStampKey(owner),
+  ];
 }
 
 function idbCareerKeys(owner: LocalOwnerId | undefined) {
@@ -220,6 +235,7 @@ function idbCareerKeys(owner: LocalOwnerId | undefined) {
     idbKey(owner, "generation"),
     idbKey(owner, "tombstone"),
     idbKey(owner, "syncBlock"),
+    asideKey(owner),
   ];
   if (isGuest(owner)) {
     keys.push(
@@ -241,19 +257,14 @@ function idbCareerKeys(owner: LocalOwnerId | undefined) {
 
 export function readLocalCareer(owner: LocalOwnerId | undefined = null): CareerState | null {
   if (!isBrowser()) return null;
-  try {
-    const raw = window.localStorage.getItem(localKey(owner));
-    if (raw) {
-      const stored: unknown = JSON.parse(raw);
+  // Each key is read on its own: a broken new one must not hide the older one.
+  for (const key of localMirrorKeys(owner)) {
+    try {
+      const stored: unknown = JSON.parse(window.localStorage.getItem(key) ?? "null");
       if (isCareerRecord(stored)) return stored;
+    } catch {
+      /* Corrupt local data is ignored instead of blocking the game. */
     }
-    if (isGuest(owner)) {
-      const legacy = window.localStorage.getItem(LEGACY_KEY);
-      const stored: unknown = legacy ? JSON.parse(legacy) : null;
-      return isCareerRecord(stored) ? stored : null;
-    }
-  } catch {
-    /* Corrupt local data is ignored instead of blocking the game. */
   }
   return null;
 }
@@ -613,9 +624,15 @@ function removeMirrorAndVerify(owner: LocalOwnerId | undefined) {
 
 export async function loadLocalCareer(
   owner: LocalOwnerId | undefined = null,
+  onStamp?: CareerOperationOptions["onStamp"],
 ): Promise<CareerState | null> {
   if (!isBrowser()) return null;
   const migrationEpoch = readCareerEpoch(owner);
+  // Only the mirror took the last save: the database still holds the older one.
+  if (readCopyStamp(owner)?.where === "mirror") {
+    const newest = readLocalCareer(owner);
+    if (newest) return newest;
+  }
   try {
     const stored = await get<CareerState>(idbKey(owner, "career"));
     if (isCareerRecord(stored)) return stored;
@@ -628,7 +645,10 @@ export async function loadLocalCareer(
     const legacy = await get<CareerState>(LEGACY_IDB.career);
     if (isCareerRecord(legacy)) {
       if (migrationEpoch !== null)
-        await saveLocalCareer(legacy, "migração", null, { expectedEpoch: migrationEpoch });
+        await saveLocalCareer(legacy, "migração", null, {
+          expectedEpoch: migrationEpoch,
+          ...(onStamp ? { onStamp } : {}),
+        });
       return legacy;
     }
   } catch {
@@ -637,7 +657,10 @@ export async function loadLocalCareer(
   const legacy = readLocalCareer(null);
   if (legacy) {
     if (migrationEpoch !== null)
-      await saveLocalCareer(legacy, "migração", null, { expectedEpoch: migrationEpoch });
+      await saveLocalCareer(legacy, "migração", null, {
+        expectedEpoch: migrationEpoch,
+        ...(onStamp ? { onStamp } : {}),
+      });
     return legacy;
   }
   return null;
@@ -652,7 +675,7 @@ export async function localSavedAt(owner: LocalOwnerId | undefined = null): Prom
   }
 }
 
-function samePersistedValue(actual: unknown, expected: unknown): boolean {
+export function samePersistedValue(actual: unknown, expected: unknown): boolean {
   if (Object.is(actual, expected)) return true;
   if (actual instanceof Date || expected instanceof Date)
     return (
@@ -692,6 +715,7 @@ async function saveLocalCareerLocal(
   generation?: number,
   allowPendingBarrier = false,
   expectedEpoch?: number,
+  options?: CareerOperationOptions,
 ): Promise<boolean> {
   if (expectedEpoch !== undefined && readCareerEpoch(owner) !== expectedEpoch) return false;
   const block = await readLocalCareerSyncBlock(owner);
@@ -703,11 +727,29 @@ async function saveLocalCareerLocal(
     return false;
   if (generation !== undefined && parseGeneration(generation) === null) return false;
   if (expectedEpoch !== undefined && readCareerEpoch(owner) !== expectedEpoch) return false;
+  const stamp = isBrowser() ? readCopyStamp(owner) : null;
+  // Checked inside the lock, so no other tab can write between this and the save.
+  if (stamp && options?.expectedStamp !== undefined && stamp.id !== options.expectedStamp)
+    return false;
   let idbSaved = false;
+  // Saving what is already stored (two tabs reading the cloud) must not move the
+  // mark, or each would wake the other forever.
+  let unchanged = false;
   try {
     const now = Date.now();
+    const stored =
+      stamp?.where === "mirror"
+        ? undefined
+        : await get<CareerState>(idbKey(owner, "career")).catch(() => undefined);
+    // The mirror is JSON, so compare it with what JSON would keep of this state.
+    unchanged = stored
+      ? samePersistedValue(stored, state)
+      : samePersistedValue(readLocalCareer(owner), JSON.parse(JSON.stringify(state)));
     const list = (await get<Snapshot[]>(idbKey(owner, "snapshots"))) ?? [];
-    const next = [{ at: now, label, state }, ...list].slice(0, MAX_SNAPSHOTS);
+    const next =
+      unchanged && list.length
+        ? list
+        : [{ at: now, label, state }, ...list].slice(0, MAX_SNAPSHOTS);
     const entries: [IDBValidKey, unknown][] = [
       [idbKey(owner, "career"), state],
       [idbKey(owner, "savedAt"), now],
@@ -728,6 +770,13 @@ async function saveLocalCareerLocal(
       lockHeld: true,
       ...(expectedEpoch !== undefined ? { expectedEpoch } : {}),
     }));
+  if (idbSaved || mirrorSaved) {
+    const where = idbSaved ? (mirrorSaved ? "both" : "idb") : "mirror";
+    const kept = unchanged && stamp && (stamp.where === where || stamp.where === "both");
+    // Written first: an optional call would skip its argument without a listener.
+    const mark = kept ? stamp.id : writeCopyStamp(owner, where);
+    options?.onStamp?.(mark);
+  }
   return (
     (idbSaved || mirrorSaved) &&
     generationSaved &&
@@ -751,6 +800,7 @@ export async function saveLocalCareer(
         options?.generation,
         options?.allowPendingBarrier,
         options?.expectedEpoch,
+        options,
       ),
     false,
     options,
@@ -802,28 +852,6 @@ export async function clearLocalCareer(
     false,
     options,
   );
-}
-
-/** Explicit device-wide reset used only by the existing destructive settings action. */
-export async function wipeEverything() {
-  if (isBrowser()) {
-    try {
-      const keys = Array.from({ length: window.localStorage.length }, (_, index) =>
-        window.localStorage.key(index),
-      );
-      for (const key of keys) {
-        if (key === LEGACY_KEY || key?.startsWith(LOCAL_PREFIX))
-          window.localStorage.removeItem(key);
-      }
-    } catch {
-      /* ignore */
-    }
-  }
-  try {
-    await clear();
-  } catch {
-    /* ignore */
-  }
 }
 
 /* ------------------------------------------------------------------ *

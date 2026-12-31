@@ -1,0 +1,198 @@
+/*
+ * The pages about money: transfers, finances and scouting. A row says who, how
+ * much and compared with what; the buttons come last, in reach of the thumb.
+ */
+.file-rows .money-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-2) var(--space-3);
+  padding-block: var(--space-4);
+}
+.file-rows .money-row:first-child {
+  padding-block-start: 0;
+}
+.file-rows .money-row:last-child {
+  padding-block-end: 0;
+}
+.file-rows .money-row[data-level] {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
+.file-rows .money-row small {
+  font-size: var(--text-sm);
+}
+.money-facts {
+  display: grid;
+  grid-column: 2 / -1;
+  gap: var(--space-1);
+}
+.money-figure {
+  font-family: var(--font-mono);
+  font-size: var(--text-2xl);
+  font-weight: 700;
+  line-height: 1.2;
+}
+/* The words already say above or below; the colour only repeats them. */
+.file-rows .money-row .money-tone {
+  color: var(--hud-tone);
+  font-weight: 600;
+}
+.money-actions {
+  display: flex;
+  grid-column: 1 / -1;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+/* Inside a stack the gap is the stack's. */
+.file-stack > .file-ledger {
+  margin-block-end: 0;
+}
+/* Reached from another page, the title stays clear of the fixed header. */
+.money-anchor {
+  scroll-margin-block-start: calc(var(--career-header-height) + var(--space-4));
+}
+.money-split {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+/* The levers follow each other, from the quickest to the dearest. */
+.money-levers {
+  display: grid;
+  gap: var(--space-6);
+}
+.money-levers > div + div {
+  padding-block-start: var(--space-6);
+  border-block-start: 1px solid var(--border);
+}
+.money-levers h3 {
+  margin-block-end: var(--space-2);
+}
+.file-rows .money-share {
+  min-width: 3rem;
+  color: var(--muted-foreground);
+  font-family: var(--font-mono);
+  text-align: end;
+}
+
+/* Cash round by round: lying bars on a phone, standing ones where there is room. */
+.cash-ahead {
+  --cash-ink: color-mix(in oklab, var(--foreground) 62%, var(--card));
+  display: grid;
+  gap: var(--space-2);
+  margin-block-start: var(--space-4);
+}
+.cash-ahead li {
+  display: grid;
+  grid-template-columns: 5.5rem minmax(0, 1fr) 4.5rem;
+  align-items: center;
+  gap: 0 var(--space-3);
+  font-size: var(--text-sm);
+  line-height: 1.4;
+}
+.cash-ahead small {
+  display: block;
+  color: var(--muted-foreground);
+  font-size: var(--text-xs);
+}
+.cash-ahead strong {
+  font-family: var(--font-mono);
+  text-align: end;
+}
+.cash-ahead em {
+  grid-column: 1 / -1;
+  color: var(--danger);
+  font-style: normal;
+  font-weight: 600;
+}
+.cash-bar {
+  display: flex;
+  height: 1rem;
+  border-inline-start: 1px solid var(--input);
+}
+.cash-bar i {
+  width: calc(var(--share) * 100%);
+  background: var(--cash-ink);
+  border-start-end-radius: var(--radius-sm);
+  border-end-end-radius: var(--radius-sm);
+}
+.cash-ahead [data-out] strong {
+  color: var(--danger);
+}
+
+@container career-content (max-width: 40rem) {
+  .money-actions > button {
+    flex: 1 1 auto;
+  }
+}
+@container career-content (min-width: 40rem) {
+  .cash-ahead {
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+    gap: var(--space-2);
+  }
+  .cash-ahead li {
+    grid-template-rows: auto 7rem auto 2.5rem;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: end;
+    gap: var(--space-1);
+    text-align: center;
+  }
+  .cash-ahead li > span:first-child {
+    grid-row: 3;
+  }
+  .cash-ahead strong {
+    grid-row: 1;
+    text-align: center;
+  }
+  .cash-ahead em {
+    grid-row: 4;
+    align-self: start;
+  }
+  .cash-bar {
+    grid-row: 2;
+    align-items: end;
+    justify-content: center;
+    height: 100%;
+    border-block-end: 1px solid var(--input);
+    border-inline-start: 0;
+  }
+  .cash-bar i {
+    width: min(100%, 3rem);
+    height: calc(var(--share) * 100%);
+    border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+  }
+}
+@container career-content (min-width: 52rem) {
+  .file-rows .money-row {
+    grid-template-columns: auto minmax(0, 1.4fr) minmax(0, 1fr) auto;
+    align-items: center;
+  }
+  .file-rows .money-row[data-level] {
+    grid-template-columns: auto minmax(0, 1fr) minmax(0, 1.3fr) 4rem auto;
+  }
+  .money-row .money-facts,
+  .money-row .money-actions {
+    grid-column: auto;
+  }
+  .money-row[data-level] .money-facts {
+    order: 1;
+  }
+  .money-row[data-level] .file-score {
+    order: 2;
+  }
+  .money-row[data-level] .money-actions {
+    order: 3;
+  }
+  /* The question needs the whole row; it also moves the answer away from the pointer. */
+  .money-row .money-actions:has([role="group"]) {
+    grid-column: 1 / -1;
+  }
+}
+@media (forced-colors: active) {
+  .cash-bar i {
+    background: CanvasText;
+  }
+}

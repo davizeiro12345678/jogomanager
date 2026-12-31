@@ -1,4 +1,4 @@
-import { CLUBS, getLeague } from "./data/leagues";
+import { CLUBS, LEAGUES, getLeague } from "./data/leagues";
 import type { CareerState } from "./types";
 
 export type AchievementTier = "bronze" | "prata" | "ouro";
@@ -267,13 +267,14 @@ export function evaluateAchievements(state: CareerState): string[] {
   if (wins >= 50) unlock("cinquenta-vitorias");
   if (wins >= 100) unlock("cem-vitorias");
 
-  const league = getLeague(state.leagueId);
   const leagueTitles = state.history.filter((h) => h.position === 1).length;
   if (leagueTitles >= 1) unlock("campeao-liga");
   if (leagueTitles >= 2) unlock("bicampeao");
   if (state.history.some((h) => h.position === 2)) unlock("vice-campeao");
 
-  const cupTrophies = state.trophies.filter((t) => t.name !== league.name);
+  // Any league title, of this division or of one the club has left, is not a cup.
+  const leagueNames = new Set(LEAGUES.map(({ name }) => name));
+  const cupTrophies = state.trophies.filter((t) => !leagueNames.has(t.name));
   if (cupTrophies.some((t) => !CONTINENTAL_NAMES.has(t.name))) unlock("campeao-copa");
   if (cupTrophies.some((t) => CONTINENTAL_NAMES.has(t.name))) unlock("campeao-continental");
 

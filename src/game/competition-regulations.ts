@@ -1,5 +1,4 @@
 /** Regras versionadas. Não dependem do catálogo nem do estado do renderizador. */
-export const REGULATION_EDITION = "2026";
 export const REGULATION_BASE_YEAR = 2026;
 export type Confederation = "UEFA" | "CONMEBOL" | "CONCACAF" | "CAF" | "AFC" | "OFC";
 export type TieCriterion = "wins" | "goalDifference" | "goalsFor" | "headToHead" | "redCards";

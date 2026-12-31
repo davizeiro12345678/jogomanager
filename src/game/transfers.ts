@@ -1,6 +1,7 @@
 import { LEAGUES } from "./data/leagues";
 import { poolForLeague } from "./data/names";
-import { valueFor, wageFor } from "./economy";
+import { keepsGoalkeeper, squadWithout } from "./career-departure";
+import { newsMoney, valueFor, wageFor } from "./economy";
 import { makeRng } from "./rng";
 import type { CareerState, Player, Position } from "./types";
 import { quoteContract, roundMoney } from "./economy-contracts";
@@ -18,6 +19,7 @@ import {
   financialChange,
   validFinancialState,
 } from "./financial-inputs";
+import { freshNews } from "./club-league";
 
 export interface MarketEntry {
   key: string;
@@ -181,7 +183,7 @@ export function signPlayer(state: CareerState, entry: MarketEntry): CareerState 
         round: state.round,
         kind: "mercado" as const,
         title: `${entry.name} é o novo reforço!`,
-        body: `${entry.pos} de ${entry.age} anos (OVR ${entry.ovr}) chega por €${entry.price}M vindo da ${entry.fromLeague}.`,
+        body: `${entry.pos} de ${entry.age} anos (OVR ${entry.ovr}) chega por ${newsMoney(entry.price)} vindo da ${entry.fromLeague}.`,
       },
       ...state.news,
     ].slice(0, 60),
@@ -191,7 +193,8 @@ export function signPlayer(state: CareerState, entry: MarketEntry): CareerState 
 export function releasePlayer(state: CareerState, playerId: string): CareerState {
   if (!validFinancialState(state)) return state;
   const player = state.players[playerId];
-  if (!player || player.clubId !== state.clubId) return state;
+  if (!player || player.clubId !== state.clubId || player.loan) return state;
+  if (!keepsGoalkeeper(state, playerId)) return state;
   if (Object.values(state.players).filter((p) => p.clubId === state.clubId).length <= 16)
     return state;
 
@@ -200,14 +203,10 @@ export function releasePlayer(state: CareerState, playerId: string): CareerState
   const fee = roundMoney(player.value * 0.2);
   const finances = financialChange(state, 0, fee);
   if (!finances || finances.budget < 0) return state;
-  const players = { ...state.players };
-  delete players[playerId];
 
   return {
     ...state,
-    players,
-    lineup: state.lineup.filter((id) => id !== playerId),
-    bench: state.bench.filter((id) => id !== playerId),
+    ...squadWithout(state, playerId),
     finances,
     financeLedger: [
       {
@@ -222,14 +221,16 @@ export function releasePlayer(state: CareerState, playerId: string): CareerState
       ...financeLedgerFor(state),
     ].slice(0, 96),
     news: [
-      {
-        id: `release-${playerId}-${state.round}`,
-        season: state.season,
-        round: state.round,
-        kind: "mercado" as const,
-        title: `${player.name} deixa o clube`,
-        body: `Rescisão amigável com compensação de €${fee}M. O elenco agradece os serviços prestados.`,
-      },
+      ...freshNews(state, [
+        {
+          id: `release-${playerId}-${state.round}`,
+          season: state.season,
+          round: state.round,
+          kind: "mercado" as const,
+          title: `${player.name} deixa o clube`,
+          body: `Rescisão amigável com compensação de ${newsMoney(fee)}. O elenco agradece os serviços prestados.`,
+        },
+      ]),
       ...state.news,
     ].slice(0, 60),
   };

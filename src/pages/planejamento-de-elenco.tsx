@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 
 import { ArticleShell, Section } from "@/components/ArticleShell";
+import { ArticleTable } from "@/components/article-parts";
 import { PLANEJAMENTO_DE_ELENCO_PATH as PATH } from "@/lib/public-route-paths";
 
 const FAQ = [
@@ -25,7 +26,6 @@ const FAQ = [
 export function SquadPlanningPage() {
   return (
     <ArticleShell
-      kicker="Elenco e mercado"
       title="Scouting e transferências: monte um elenco sustentável"
       intro="Um reforço útil resolve uma necessidade sem comprometer as decisões seguintes. Este guia explica como ler os relatórios dos olheiros, comparar jogadores pela função e avaliar o custo da contratação e da folha no Pro Football Manager 3D."
       path={PATH}
@@ -58,10 +58,8 @@ export function SquadPlanningPage() {
         </p>
         <p>
           Se ainda estiver escolhendo a estrutura da equipe, consulte primeiro o guia de{" "}
-          <Link to="/taticas-e-formacoes" className="text-primary underline">
-            táticas e formações
-          </Link>
-          . A necessidade de elenco fica mais clara depois de saber quais funções seu plano exige.
+          <Link to="/taticas-e-formacoes">táticas e formações</Link>. A necessidade de elenco fica
+          mais clara depois de saber quais funções seu plano exige.
         </p>
       </Section>
 
@@ -98,64 +96,29 @@ export function SquadPlanningPage() {
           definiu, depois confira se o jogador pode entrar na equipe agora e se existe uma
           alternativa caso ele fique indisponível.
         </p>
-        <div className="overflow-x-auto rounded-xl border border-border">
-          <table className="w-full text-left text-sm">
-            <caption className="sr-only">Critérios para comparar reforços</caption>
-            <thead>
-              <tr>
-                <th scope="col" className="p-3">
-                  Critério
-                </th>
-                <th scope="col" className="p-3">
-                  Pergunta prática
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr className="border-t border-border">
-                <th scope="row" className="p-3">
-                  Adequação
-                </th>
-                <td className="p-3 text-muted-foreground">
-                  Ele ocupa a posição e cumpre a função que está faltando?
-                </td>
-              </tr>
-              <tr className="border-t border-border">
-                <th scope="row" className="p-3">
-                  Nível atual
-                </th>
-                <td className="p-3 text-muted-foreground">
-                  Ele melhora o titular, oferece rotação ou é uma aposta de desenvolvimento?
-                </td>
-              </tr>
-              <tr className="border-t border-border">
-                <th scope="row" className="p-3">
-                  Desenvolvimento
-                </th>
-                <td className="p-3 text-muted-foreground">
-                  O potencial informado comporta crescimento e o clube tem tempo para desenvolvê-lo?
-                </td>
-              </tr>
-              <tr className="border-t border-border">
-                <th scope="row" className="p-3">
-                  Sustentabilidade
-                </th>
-                <td className="p-3 text-muted-foreground">
-                  O custo inicial e o salário cabem sem eliminar a reserva necessária?
-                </td>
-              </tr>
-              <tr className="border-t border-border">
-                <th scope="row" className="p-3">
-                  Profundidade
-                </th>
-                <td className="p-3 text-muted-foreground">
-                  A contratação cobre uma ausência ou cria excesso numa posição que já está
-                  preenchida?
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
+        <ArticleTable
+          caption="Critérios para comparar reforços"
+          head={["Critério", "Pergunta prática"]}
+          rows={[
+            ["Adequação", "Ele ocupa a posição e cumpre a função que está faltando?"],
+            [
+              "Nível atual",
+              "Ele melhora o titular, oferece rotação ou é uma aposta de desenvolvimento?",
+            ],
+            [
+              "Desenvolvimento",
+              "O potencial informado comporta crescimento e o clube tem tempo para desenvolvê-lo?",
+            ],
+            [
+              "Sustentabilidade",
+              "O custo inicial e o salário cabem sem eliminar a reserva necessária?",
+            ],
+            [
+              "Profundidade",
+              "A contratação cobre uma ausência ou cria excesso numa posição que já está preenchida?",
+            ],
+          ]}
+        />
         <p>
           Compare pelo menos duas opções quando houver alternativas. Um nome mais famoso ou com OVR
           maior não é automaticamente a melhor decisão se não resolver a lacuna ou exigir uma folha
@@ -223,7 +186,7 @@ export function SquadPlanningPage() {
       </Section>
 
       <Section id="checklist" title="Checklist antes de assinar">
-        <ol className="list-decimal space-y-2 pl-5">
+        <ol>
           <li>Confirmei uma lacuna no time titular ou nas alternativas do banco.</li>
           <li>Comparei posição, OVR, potencial, idade e atributos úteis para a função.</li>
           <li>
@@ -237,10 +200,8 @@ export function SquadPlanningPage() {
         </ol>
         <p>
           Se ainda estiver organizando sua primeira temporada, volte ao{" "}
-          <Link to="/guias" className="text-primary underline">
-            guia de começo de carreira
-          </Link>
-          . Ele reúne o diagnóstico do clube, o primeiro plano tático e a rotina entre rodadas.
+          <Link to="/guias">guia de começo de carreira</Link>. Ele reúne o diagnóstico do clube, o
+          primeiro plano tático e a rotina entre rodadas.
         </p>
       </Section>
     </ArticleShell>

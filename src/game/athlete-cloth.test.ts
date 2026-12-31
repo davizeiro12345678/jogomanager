@@ -230,3 +230,37 @@ it("integrates breathing phase continuously when effort changes after a long mat
   cloth.advance(0, still);
   expect(cloth.breathPhase).toBe(paused);
 });
+
+it("bends an authored normal with the cloth instead of putting its own in place", () => {
+  const look = lookFor("lining", "MF", true);
+  const p = proportionsFor(look);
+  const kit = { base: "#c2202e", detail: "#15191f", pattern: "solid", shorts: "#eeeeee" };
+  const mats = playerMaterials(look, { ...kit, socks: "#c2202e" } as never, null, "alta");
+  const skin = buildRigSkin(
+    {
+      P: p,
+      look,
+      mats,
+      hi: true,
+      portrait: false,
+      segs: { radial: 24, cap: 4 },
+      jerseyInk: "#ffffff",
+      handR: p.handR,
+      handMat: mats.skin,
+    },
+    [0, 0, 0],
+  );
+  new AthleteCloth(skin, p);
+  const shorts = skin.groups.find((group) => group.material === mats.shorts)!.geometry;
+  const color = shorts.getAttribute("color");
+  let seen = 0;
+  // The lining is lit through the opening of the leg, across its own face.
+  for (let i = 0; i < color.count; i++) {
+    if (Math.abs(color.getX(i) - 0.85) > 1e-4 || Math.abs(color.getZ(i) - 0.85) > 1e-4) continue;
+    seen++;
+    for (const delta of shorts.morphAttributes["normal"]!)
+      expect(Math.hypot(delta.getX(i), delta.getY(i), delta.getZ(i))).toBeLessThan(0.25);
+  }
+  expect(seen).toBeGreaterThan(24);
+  skin.dispose();
+});

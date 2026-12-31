@@ -1,5 +1,7 @@
-import { Environment, Lightformer } from "@react-three/drei";
+import { Lightformer } from "@react-three/drei";
+import { LightboxEnvironment } from "@/components/game/LightboxEnvironment";
 import { memo } from "react";
+import { TYPICAL_REFLECTION } from "@/game/graphics/material-environment";
 import { matchLighting } from "@/game/match-lighting";
 import type { TimeOfDay, Weather } from "@/game/matchday";
 import type { Quality } from "./quality";
@@ -28,7 +30,10 @@ export const StadiumEnvironment = memo(function StadiumEnvironment({
   const lighting = matchLighting(time, weather, false);
   const floodlightActive = time === "noite" || time === "entardecer";
   return (
-    <Environment resolution={Math.round((quality === "alta" ? 128 : 64) * textureScale)} frames={1}>
+    <LightboxEnvironment
+      resolution={Math.round((quality === "alta" ? 128 : 64) * textureScale)}
+      environmentIntensity={TYPICAL_REFLECTION}
+    >
       <color attach="background" args={[lighting.sky]} />
       <Lightformer
         intensity={
@@ -85,6 +90,6 @@ export const StadiumEnvironment = memo(function StadiumEnvironment({
         rotation={[-Math.PI / 2, 0, 0]}
         scale={[120, 120, 1]}
       />
-    </Environment>
+    </LightboxEnvironment>
   );
 });

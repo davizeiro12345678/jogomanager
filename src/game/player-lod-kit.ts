@@ -1,3 +1,4 @@
+import { CLOTH_CREASE, CLOTH_RELIEF } from "./body-surface";
 import { PRINT_COLUMNS, PRINT_ROWS } from "./instanced-shirt-print";
 import * as THREE from "three";
 import type { KitPattern } from "./kits";
@@ -27,11 +28,12 @@ export function applyLowKitShader(
   material: THREE.MeshStandardMaterial,
   wet = 0,
   prints?: THREE.Texture,
+  folds = true,
 ) {
   const uniforms = { uLowWet: { value: THREE.MathUtils.clamp(wet, 0, 1) } };
   material.userData["lowKitUniforms"] = uniforms;
   material.customProgramCacheKey = () =>
-    prints ? "instanced-club-kit-print-v2" : "instanced-club-kit-v4";
+    prints ? `instanced-club-kit-print-v5${folds ? "-folds" : ""}` : "instanced-club-kit-v4";
   material.onBeforeCompile = (shader) => {
     shader.uniforms["uLowWet"] = uniforms.uLowWet;
     shader.vertexShader = shader.vertexShader
@@ -50,12 +52,13 @@ export function applyLowKitShader(
         `#include <color_fragment>
         float pattern = vLowKit.a;
         float stripe = 0.0;
-        float coordinate = vLowKitUv.x * 8.0;
-        if (pattern > 1.5 && pattern < 2.5) coordinate = vLowKitUv.y * 6.0;
-        float wave = sin(coordinate * 6.2831853);
+        float coordinate = vLowKitUv.x * 10.0;
+        if (pattern > 1.5 && pattern < 2.5) coordinate = vLowKitUv.y * 6.095;
+        float wave = cos(coordinate * 6.2831853);
         float filterWidth = max(fwidth(coordinate) * 6.2831853, 0.04);
         if (pattern > 0.5 && pattern < 2.5) stripe = smoothstep(-filterWidth, filterWidth, wave);
-        if (pattern > 2.5 && pattern < 3.5) stripe = 1.0 - smoothstep(0.12, 0.15, abs(vLowKitUv.y - 0.58));
+        if (pattern > 1.5) stripe *= 1.0 - step(0.88, vLowKitUv.y);
+        if (pattern > 2.5 && pattern < 3.5) stripe = 1.0 - smoothstep(0.08, 0.1, abs(vLowKitUv.y - 0.53));
         if (pattern > 3.5 && pattern < 4.5) stripe = 1.0 - smoothstep(0.08, 0.11, abs(vLowKitUv.y - vLowKitUv.x));
         if (pattern > 4.5 && pattern < 5.5) stripe = smoothstep(0.49, 0.51, vLowKitUv.x);
         if (pattern > 5.5 && pattern < 6.5) stripe = smoothstep(-filterWidth, filterWidth, sin(vLowKitUv.x * 12.56637) * sin(vLowKitUv.y * 12.56637));
@@ -68,9 +71,9 @@ export function applyLowKitShader(
         float hemBand = 1.0 - smoothstep(0.0, 0.03, vLowKitUv.y);
         diffuseColor.rgb = mix(diffuseColor.rgb, vLowKit.rgb, collar * 0.78);
         diffuseColor.rgb *= (1.0 - hemBand * 0.14 - sidePanel) * weave;
-        // Subtle front crest badge cue & back number panel break at broadcast scale.
-        float crest = exp(-pow(abs(vLowKitUv.x - 0.31) / 0.028, 2.0) - pow(abs(vLowKitUv.y - 0.72) / 0.036, 2.0));
-        diffuseColor.rgb = mix(diffuseColor.rgb, mix(vLowKit.rgb, vec3(0.96, 0.95, 0.9), 0.35), crest * 0.55);
+        vec2 crest = (vLowKitUv - vec2(0.085, 0.72)) / vec2(0.021, 0.04), foot = min(crest, 0.0);
+        float shield = max(crest.y, abs(crest.x) + foot.y * foot.y), rim = max(fwidth(shield), 0.08);
+        diffuseColor.rgb = mix(diffuseColor.rgb, mix(vLowKit.rgb * 0.5, vec3(0.62), smoothstep(0.7, 0.7 + rim, shield)), 0.8 * (1.0 - smoothstep(1.0, 1.0 + rim, shield)));
         // Athletic torso AO + rain darkening.
         float chestShade = 0.94 + 0.09 * sin(clamp(vLowKitUv.y, 0.0, 1.0) * 3.14159265);
         float torsoAo = mix(0.72, 1.06, smoothstep(0.05, 0.85, vLowKitUv.y)) * chestShade;
@@ -101,7 +104,16 @@ export function applyLowKitShader(
       shader.fragmentShader = shader.fragmentShader
         .replace(
           "#include <common>",
-          "#include <common>\nvarying vec4 vShirtPrint;uniform sampler2D uShirtPrint;",
+          `#include <common>
+varying vec4 vShirtPrint;uniform sampler2D uShirtPrint;${folds ? CLOTH_CREASE : ""}`,
+        )
+        // The same creases as the detailed athlete, so promotion shows no change.
+        .replace(
+          "#include <normal_fragment_maps>",
+          folds
+            ? `#include <normal_fragment_maps>
+          vec2 cloth=vLowKitUv+vec2(0.25,0.0);float load=0.15,kind=0.0,slack=0.0118*(1.0-smoothstep(0.86,0.95,vLowKitUv.y));${CLOTH_RELIEF}`
+            : "#include <normal_fragment_maps>",
         )
         .replace(
           "float chestShade =",

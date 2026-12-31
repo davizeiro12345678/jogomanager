@@ -201,10 +201,27 @@ describe("contexto e relógio", () => {
   });
 
   it("formata 45+2', 90+3' e PEN", () => {
-    expect(clockText("first", 47 * 60, 3, 4, 0)).toBe("45+2'");
-    expect(clockText("second", 93 * 60, 2, 4, 0)).toBe("90+3'");
-    expect(clockText("et1", 100 * 60, 2, 4, 1)).toBe("100'");
-    expect(clockText("shootout", 0, 0, 0, 0)).toBe("PEN");
+    expect(clockText("first", 47 * 60)).toBe("45+2'");
+    expect(clockText("second", 93 * 60)).toBe("90+3'");
+    expect(clockText("et1", 100 * 60)).toBe("100'");
+    expect(clockText("shootout", 0)).toBe("PEN");
+  });
+
+  it("anda até o apito, também depois dos acréscimos sorteados", () => {
+    for (const [phase, end] of [
+      ["first", 45],
+      ["second", 90],
+      ["et1", 105],
+      ["et2", 120],
+    ] as const)
+      for (let extra = 1; extra <= 9; extra += 1)
+        expect(clockText(phase, (end + extra) * 60)).toBe(`${end}+${extra}'`);
+  });
+
+  it("termina em 90' sem prorrogação, mesmo com acréscimos longos", () => {
+    expect(clockText("done", 99 * 60)).toBe("90'");
+    expect(clockText("done", 94 * 60)).toBe("90'");
+    expect(clockText("done", 121 * 60)).toBe("120'");
   });
 });
 

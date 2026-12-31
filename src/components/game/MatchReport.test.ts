@@ -58,10 +58,13 @@ it("retains the career destination and cloud saving for career matches", () => {
 });
 
 it("keeps sponsorship inside the report so it cannot cover the match log", () => {
-  for (const report of [renderReport(), renderReport({ mode: "quick" })]) {
-    expect(report).toContain("Patrocínio no relatório");
-    expect(report).not.toContain("Anúncio flutuante");
-  }
+  const report = renderReport();
+  expect(report).toContain("Patrocínio no relatório");
+  expect(report).not.toContain("Anúncio flutuante");
+});
+
+it("suggests nothing of the career after a quick match", () => {
+  expect(renderReport({ mode: "quick" })).not.toContain("Patrocínio no relatório");
 });
 
 it("renders the English quick report chrome and return action in one language", () => {
@@ -90,7 +93,7 @@ it("localizes the Spanish career report and its advancing state", () => {
   expect(report).toContain("Acta");
   expect(report).toContain("Posesión");
   expect(report).toContain("Volver al centro del club");
-  expect(renderReport({ advancing: true }, "es")).toContain("Procesando…");
+  expect(renderReport({ advancing: true }, "es")).toContain("Guardando el resultado…");
 });
 
 it("gives all postmatch tabs a labelled list and linked panels", () => {

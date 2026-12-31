@@ -3,8 +3,8 @@
   background: var(--card);
   background-image: none;
   border-color: var(--career-line);
-  border-radius: 16px;
-  box-shadow: 0 5px 20px #00000014;
+  border-radius: var(--radius-xl);
+  box-shadow: none;
   backdrop-filter: none;
 }
 .career-content .surface-card::before,
@@ -16,93 +16,17 @@
   text-transform: none;
   line-height: 1.4;
 }
-.career-content .stat-strip {
-  gap: 12px;
-}
-.career-content .stat-cell {
-  padding: 18px;
-}
-.career-content .stat-cell dt {
-  color: var(--muted-foreground);
-  font-size: 0.875rem;
-  letter-spacing: 0;
-  text-transform: none;
-}
-.career-content .stat-cell dd:first-of-type {
-  font-size: clamp(1.5rem, 2.2vw, 2rem);
-  letter-spacing: -0.03em;
-}
-.career-content .stat-cell dd + dd {
-  font-size: 0.875rem;
-  line-height: 1.6;
-  color: var(--muted-foreground);
-  margin-top: 7px;
-}
-.career-content .surface-card dl dd {
-  text-align: end;
-  white-space: nowrap;
-}
-.career-content .hud-card {
-  background: var(--card);
-  background-image: none;
-  border: 1px solid var(--career-line);
-  border-radius: 16px;
-  box-shadow: 0 5px 20px #00000014;
-  backdrop-filter: none;
-}
-.career-content .hud-card::before,
-.career-content .hud-card::after {
-  opacity: 0;
-}
-.career-content .hud-card-interactive:hover {
-  transform: none;
-  border-color: var(--input);
-  background: var(--muted);
-}
-.career-content .hud-card > header {
-  min-height: 54px;
-  gap: 12px;
-  border-bottom: 1px solid #ffffff0c;
-  padding-block: 16px;
-}
-.career-content .hud-label {
-  font-size: 0.875rem;
-  font-weight: 700;
-  letter-spacing: 0.11em;
-  color: var(--foreground);
-}
-.career-content .hud-card > header a {
-  color: var(--primary);
-  font-size: 0.875rem;
-}
+/* The same title as .file-head in career-file.css. */
 .career-content .screen-heading {
-  padding-bottom: 22px;
-  margin-bottom: 26px;
-  border-bottom: 1px solid var(--career-line);
-  gap: 20px;
-}
-/* Labels, numbers and hints share their baselines even when only one stat has
- * a hint. The old centred flex row lifted that column above its neighbours. */
-.screen-stats {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: auto;
-  align-items: start;
-  gap: 0.75rem 1.5rem;
-}
-.screen-stats > div + div {
-  padding-inline-start: 1.5rem;
-  border-inline-start: 1px solid var(--career-line);
+  padding: 0;
+  margin-block-end: var(--space-6);
+  border: 0;
 }
 .career-content .screen-heading h1 {
-  text-transform: none;
-  font-size: clamp(1.625rem, 2.5vw, 2.25rem);
-  font-weight: 750;
-  letter-spacing: -0.035em;
-  line-height: 1.15;
-}
-.career-content .screen-heading p {
-  line-height: 1.7;
+  margin: 0;
+  font-size: var(--text-4xl);
+  letter-spacing: -0.02em;
+  line-height: 1.1;
 }
 .career-content
   :where(
@@ -112,9 +36,9 @@
   ) {
   min-height: 44px;
   border-color: var(--input);
-  border-radius: 9px;
+  border-radius: var(--radius-lg);
   background-color: var(--card);
-  color: #e3edf6;
+  color: var(--foreground);
 }
 .career-content input::placeholder,
 .career-content textarea::placeholder {
@@ -125,16 +49,16 @@
   border-color: var(--primary);
 }
 .career-content input[type="range"] {
-  min-height: 32px;
+  min-height: 44px;
   accent-color: var(--primary);
 }
 .career-content textarea {
   border: 1px solid var(--input);
   background: var(--card);
-  border-radius: 9px;
+  border-radius: var(--radius-lg);
 }
 .career-content button:not([role="switch"]):not([role="checkbox"]):not([data-slot="slider-thumb"]) {
-  min-height: 40px;
+  min-height: 44px;
 }
 .career-content table {
   border-collapse: separate;
@@ -143,53 +67,30 @@
 }
 .career-content table th {
   color: var(--muted-foreground);
-  font-size: 0.875rem;
+  font-size: var(--text-sm);
   font-weight: 700;
   letter-spacing: 0.05em;
   white-space: nowrap;
   background: var(--card);
-  padding-block: 13px;
+  padding-block: var(--space-3);
   border-bottom: 1px solid var(--career-line);
 }
 .career-content table td {
-  padding-block: 14px;
+  padding-block: var(--space-3);
   border-bottom: 1px solid var(--career-line);
-  font-size: 0.875rem;
+  font-size: var(--text-sm);
 }
 .career-content table tbody tr:hover {
-  background: #ffffff04;
+  background: color-mix(in oklab, var(--foreground) 2%, transparent);
 }
 .career-content table tbody tr:last-child td {
   border-bottom: 0;
 }
-.career-table-scroll {
-  width: 100%;
-  max-width: 100%;
-  overflow-x: auto;
-  overscroll-behavior-x: contain;
-  scrollbar-width: thin;
-  scrollbar-color: var(--input) var(--card);
-  border-radius: 10px;
-}
-.career-table-scroll table {
-  min-width: 510px;
-}
-.career-table-hint {
-  display: none;
-}
 .career-shell[data-density="compact"] .career-content {
-  padding-top: 22px;
+  padding-top: var(--space-6);
 }
 .career-shell[data-density="compact"] .career-content table td {
-  padding-block: 9px;
-}
-.career-shell[data-density="compact"] .career-content .hud-card > header {
-  min-height: 46px;
-  padding-block: 12px;
-}
-.career-shell[data-density="compact"] .trainer-summary > a {
-  min-height: 116px;
-  padding-block: 15px;
+  padding-block: var(--space-2);
 }
 
 @media (max-width: 1399px) and (min-width: 1180px) {
@@ -200,22 +101,10 @@
     width: 192px;
   }
   .career-current-page {
-    padding-inline-start: 16px;
+    padding-inline-start: var(--space-4);
   }
   .career-content {
-    padding-inline: 26px;
-  }
-  .trainer-match-grid {
-    grid-template-columns: minmax(0, 1.4fr) minmax(260px, 1fr);
-  }
-  .trainer-summary > a {
-    padding-inline: 16px;
-  }
-  .trainer-summary strong {
-    font-size: 1.75rem;
-  }
-  .trainer-quick-actions {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding-inline: var(--space-6);
   }
 }
 @media (max-width: 1179px) {
@@ -224,7 +113,7 @@
   }
   .career-header-inner {
     min-height: 72px;
-    padding: 12px 22px;
+    padding: var(--space-3) var(--space-6);
   }
   .career-brand {
     width: auto;
@@ -233,10 +122,10 @@
     display: none;
   }
   .career-content {
-    padding: 28px 24px 112px;
+    padding: var(--space-6) var(--space-6) calc(var(--space-16) + var(--space-12));
   }
   .career-save-note {
-    padding-inline: 24px;
+    padding-inline: var(--space-6);
   }
   .career-bottom-nav {
     position: fixed;
@@ -247,12 +136,12 @@
     grid-template-columns: repeat(5, minmax(0, 1fr));
     min-height: var(--career-nav-height, 4.125rem);
     height: auto;
-    padding: 6px;
-    gap: 4px;
+    padding: var(--space-1);
+    gap: var(--space-1);
     border: 1px solid var(--career-line);
-    border-radius: 18px;
+    border-radius: var(--radius-2xl);
     background: color-mix(in srgb, var(--card) 94%, transparent);
-    box-shadow: 0 10px 32px #0006;
+    box-shadow: 0 10px 32px rgb(0 0 0 / 40%);
     backdrop-filter: blur(8px);
   }
   .career-bottom-nav :where(a, button) {
@@ -261,10 +150,10 @@
     flex-direction: column;
     justify-content: center;
     align-items: center;
-    gap: 5px;
-    border-radius: 11px;
+    gap: var(--space-1);
+    border-radius: var(--radius-lg);
     color: var(--muted-foreground);
-    font-size: 0.875rem;
+    font-size: var(--text-sm);
     min-width: 0;
     min-height: 48px;
   }
@@ -279,157 +168,48 @@
 @media (max-width: 767px) {
   .career-header-inner {
     min-height: 68px;
-    gap: 8px;
-    padding: 10px 16px;
+    gap: var(--space-2);
+    padding: var(--space-2) var(--space-4);
   }
   .career-header-actions {
-    gap: 4px;
+    gap: var(--space-1);
   }
   .career-brand {
-    gap: 8px;
+    gap: var(--space-2);
   }
   .career-brand > div > p:first-child {
-    font-size: 0.875rem;
+    font-size: var(--text-sm);
   }
   .career-season {
-    font-size: 0.875rem;
+    font-size: var(--text-sm);
   }
   .career-content {
-    padding: 24px 18px 112px;
+    padding: var(--space-6) var(--space-4) calc(var(--space-16) + var(--space-12));
   }
   .career-save-note {
-    padding-inline: 18px;
-    gap: 8px;
-    font-size: 0.875rem;
-  }
-  .trainer-heading {
-    display: block;
-    margin-bottom: 22px;
-  }
-  .trainer-heading h1 {
-    font-size: 1.8125rem;
-  }
-  .trainer-heading > div > p:last-child {
-    font-size: 0.875rem;
-    margin-top: 8px;
-  }
-  .trainer-league-link {
-    display: inline-flex;
-    margin-top: 16px;
-    padding: 9px 12px;
-    min-height: 40px;
-  }
-  .trainer-summary {
-    gap: 10px;
-    margin-bottom: 18px;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .trainer-summary > a {
-    min-height: 126px;
-    padding: 16px;
-    border-radius: 13px;
-  }
-  .trainer-summary strong {
-    font-size: 1.75rem;
-    flex-wrap: wrap;
-    gap: 2px;
-  }
-  .trainer-summary small {
-    font-size: 0.875rem;
-  }
-  .trainer-summary p {
-    font-size: 0.875rem;
-  }
-  .trainer-match-grid {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 16px;
-  }
-  .trainer-match-card,
-  .trainer-preparation {
-    padding: 20px;
-    border-radius: 16px;
-  }
-  .trainer-match-teams {
-    padding: 26px 0;
-    min-height: 185px;
-    grid-template-columns: minmax(0, 1fr) 48px minmax(0, 1fr);
-    gap: 8px;
-  }
-  .trainer-match-teams h3 {
-    font-size: 1rem;
-  }
-  .trainer-match-footer > div {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-  }
-  .trainer-match-footer .career-primary-button {
-    min-width: 0;
-    margin: 0;
-  }
-  .trainer-quick-actions {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 10px;
-    margin-block: 18px;
-  }
-  .trainer-quick-actions a {
-    padding: 13px 11px;
-    gap: 9px;
-  }
-  .trainer-quick-actions a > svg:last-child {
-    display: none;
-  }
-  .trainer-overview-heading {
-    margin-top: 26px;
-  }
-  .career-table-hint {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    padding: 10px 0;
-    color: var(--muted-foreground);
-    font-size: 0.875rem;
+    padding-inline: var(--space-4);
+    gap: var(--space-2);
+    font-size: var(--text-sm);
   }
   .career-content table td {
-    padding-block: 13px;
+    padding-block: var(--space-3);
   }
   .career-content
     button:not([role="switch"]):not([role="checkbox"]):not([data-slot="slider-thumb"]) {
     min-height: 44px;
   }
   .career-shell[data-density="compact"] .career-content table td {
-    padding-block: 13px;
-  }
-}
-@media (max-width: 767px) {
-  .screen-stats {
-    grid-auto-flow: row;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    align-items: stretch;
-    gap: 1px;
-    width: 100%;
-    overflow: hidden;
-    border: 1px solid var(--career-line);
-    border-radius: 12px;
-    background: var(--career-line);
-  }
-  .screen-stats > div,
-  .screen-stats > div + div {
-    padding: 0.7rem 0.875rem;
-    border: 0;
-    background: var(--card);
-  }
-  .screen-stats > :last-child:nth-child(odd) {
-    grid-column: 1 / -1;
+    padding-block: var(--space-3);
   }
 }
 @media (max-width: 479px) {
   .career-header-inner {
-    padding-inline: 10px;
-    gap: 4px;
+    padding-inline: var(--space-2);
+    gap: var(--space-1);
   }
   .career-brand > div > p:first-child {
     max-width: 110px;
-    font-size: 0.875rem;
+    font-size: var(--text-sm);
   }
   .career-brand > svg,
   .career-brand > img {
@@ -437,7 +217,7 @@
   }
   .career-header-play {
     min-width: 44px;
-    padding: 10px;
+    padding: var(--space-2);
   }
   .career-header-play span {
     display: none;
@@ -453,74 +233,20 @@
     min-width: 40px;
   }
   .career-content {
-    padding-inline: 14px;
+    padding-inline: var(--space-3);
   }
   .career-save-note {
-    padding-inline: 14px;
+    padding-inline: var(--space-3);
     flex-wrap: wrap;
     justify-content: space-between;
   }
-  .trainer-heading h1 {
-    font-size: 1.6875rem;
-  }
-  .trainer-summary > a:nth-child(n + 3) {
-    display: none;
-  }
-  .trainer-summary > a {
-    padding: 14px 12px;
-  }
-  .trainer-summary > a > span {
-    font-size: 0.875rem;
-  }
-  .trainer-summary strong {
-    font-size: 1.625rem;
-  }
-  .trainer-summary strong small {
-    margin-inline-start: 6px;
-  }
-  .trainer-match-card,
-  .trainer-preparation {
-    padding: 17px;
-  }
-  .trainer-match-top {
-    align-items: flex-start;
-    gap: 8px;
-  }
-  .trainer-match-top > span {
-    max-width: 130px;
-    line-height: 1.5;
-  }
-  .trainer-match-teams h3 {
-    font-size: 0.9375rem;
-  }
-  .trainer-match-footer > div {
-    grid-template-columns: 1fr;
-  }
-  .trainer-match-footer .career-primary-button {
-    order: -1;
-  }
-  .trainer-match-footer .career-secondary-button {
-    min-height: 44px;
-  }
-  .trainer-quick-actions strong {
-    font-size: 0.875rem;
-  }
-  .trainer-quick-actions small {
-    font-size: 0.875rem;
-  }
   .career-bottom-nav {
     inset-inline: 10px;
-    border-radius: 16px;
-    gap: 2px;
+    border-radius: var(--radius-xl);
+    gap: var(--space-1);
   }
   .career-bottom-nav span {
-    font-size: 0.875rem;
-  }
-  .trainer-attention {
-    padding: 14px;
-  }
-  .trainer-attention a {
-    margin-inline-start: 0;
+    font-size: var(--text-sm);
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -532,8 +258,7 @@
 @media (forced-colors: active) {
   .career-nav-item[aria-current="page"],
   .career-bottom-nav [aria-current="page"],
-  .career-primary-button,
-  .trainer-summary > a {
+  .career-primary-button {
     border: 1px solid Highlight;
   }
   .career-shell :focus-visible {

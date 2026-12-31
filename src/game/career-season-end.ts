@@ -1,4 +1,5 @@
 import { CLUBS, getLeague } from "./data/leagues";
+import { boardObjective } from "./career-objective";
 import { seasonPrize } from "./economy";
 import { updatedSeasonComposition } from "./catalog-season";
 import { makeRng } from "./rng";
@@ -39,7 +40,8 @@ export function endSeason(state: CareerState): CareerState {
   const league = getLeague(state.leagueId);
 
   const prize = seasonPrize(position, club.strength);
-  const metObjective = position <= state.objective;
+  // Old saves can hold a target that even the last club reaches.
+  const metObjective = position <= boardObjective(state.objective, table.length);
   const approval = Math.max(
     5,
     Math.min(100, state.approval + (metObjective ? 18 : -14) + (position === 1 ? 10 : 0)),
@@ -76,7 +78,6 @@ export function endSeason(state: CareerState): CareerState {
         age: p.age + 1,
         goals: 0,
         assists: 0,
-        apps: 0,
         yellows: 0,
         suspended: false,
         condition: 88 + Math.floor(rnd() * 10),
@@ -85,12 +86,29 @@ export function endSeason(state: CareerState): CareerState {
     ]),
   );
 
-  // aposentadorias e garotos da base
+  // fim dos empréstimos: o jogador volta ao dono e pode reaparecer no mercado
+  const returned = Object.entries(aged).filter(
+    ([, p]) => p.loan && p.loan.untilSeason <= state.season,
+  );
+  for (const [id, p] of returned) {
+    delete aged[id];
+    news.push({
+      id: `loan-end-${id}-${state.season}`,
+      season: state.season,
+      round: state.round,
+      kind: "mercado",
+      title: `${p.name} volta ao ${CLUBS[p.loan!.clubId]?.name ?? "clube de origem"}`,
+      body: `O empréstimo terminou com a temporada ${state.season}.`,
+    });
+  }
+  const returnedSources = new Set(returned.map(([, p]) => p.sourcePlayerId));
+
+  // aposentadorias e garotos da base; os jogos da temporada só zeram depois da despedida
   const regen = applyRegens(aged, state.clubId, state.season, state.round);
   const roster = new Map(
     Object.entries(regen.players).map(([id, p]) => [
       id,
-      withDevelopmentBase(p, state.developmentRulesVersion === 2 ? 2 : 1),
+      withDevelopmentBase({ ...p, apps: 0 }, state.developmentRulesVersion === 2 ? 2 : 1),
     ]),
   );
   news.push(...regen.news);
@@ -190,7 +208,11 @@ export function endSeason(state: CareerState): CareerState {
         round: state.round,
         kind: "sistema",
         title: `Subiram / Caíram · ${upper} ↔ ${lower}`,
-        body: `Subiram: ${change.promoted.map((id) => CLUBS[id]?.name ?? id).join(", ")}. Caíram: ${change.relegated.map((id) => CLUBS[id]?.name ?? id).join(", ")}.`,
+        // State leagues send clubs up and take none back.
+        body: [["Subiram", change.promoted] as const, ["Caíram", change.relegated] as const]
+          .filter(([, ids]) => ids.length)
+          .map(([word, ids]) => `${word}: ${ids.map((id) => CLUBS[id]?.name ?? id).join(", ")}.`)
+          .join(" "),
       });
     }
   }
@@ -253,6 +275,25 @@ export function endSeason(state: CareerState): CareerState {
       : {}),
     lineup,
     bench,
+    ...(returned.length
+      ? { transferredIn: (state.transferredIn ?? []).filter((id) => !returnedSources.has(id)) }
+      : {}),
+    objective: boardObjective(
+      state.objective,
+      (nextLeagueClubs?.[nextLeagueId] ?? getLeague(nextLeagueId).clubs).length,
+    ),
+    // Offers are for the window that closed. A promise keeps the matches it had left.
+    offers: [],
+    jobOffers: [],
+    promises: (state.promises ?? [])
+      .filter((promise) => players[promise.pid])
+      .map((promise) => ({
+        ...promise,
+        untilRound: 1 + Math.max(0, promise.untilRound - state.round),
+      })),
+    brokenPromises: [],
+    rejectedOffers: [],
+    pressRound: undefined,
     results: [],
     cups: [],
     finances: {

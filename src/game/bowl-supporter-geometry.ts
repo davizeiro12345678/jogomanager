@@ -48,22 +48,16 @@ function lofted(rings: readonly Ring[], radial: number, cap: boolean): THREE.Buf
 /**
  * A chair and the person using it, in one instance. The vertex shader folds the
  * person away on an empty seat, so attendance costs no draw and no upload.
- * Regions: 0 shirt, 1 skin, 2 trousers, 3 hair and shoes, 4 scarf, 5 chair.
+ * Regions: 0 shirt, 1 skin, 2 trousers, 3 shoes, 4 scarf, 5 chair.
  */
 export function bowlSupporterGeometry(detail: SupporterDetail): THREE.BufferGeometry {
   const near = detail === "near";
   const parts: THREE.BufferGeometry[] = [];
-  const add = (
-    geometry: THREE.BufferGeometry,
-    region: number | ((y: number, z: number) => number),
-    limb = 0,
-    side = 0,
-  ) => {
+  const add = (geometry: THREE.BufferGeometry, region: number, limb = 0, side = 0) => {
     const position = geometry.getAttribute("position");
-    const regions = new Float32Array(position.count);
+    const regions = new Float32Array(position.count).fill(region);
     const limbs = new Float32Array(position.count * 2);
     for (let i = 0; i < position.count; i++) {
-      regions[i] = typeof region === "number" ? region : region(position.getY(i), position.getZ(i));
       limbs[i * 2] = side;
       limbs[i * 2 + 1] = limb;
     }
@@ -111,10 +105,8 @@ export function bowlSupporterGeometry(detail: SupporterDetail): THREE.BufferGeom
         [0.44, 0.1, 0.118, 0, 0.01],
         [0.6, 0.062, 0.074],
       ];
-  // Hair starts lower at the nape than at the forehead.
-  add(lofted(skull, near ? 10 : 5, true), (y, z) =>
-    y > (z > 0.03 ? 0.545 : z > -0.02 ? 0.5 : 0.4) ? 3 : 1,
-  );
+  // Hair, caps and features are drawn on the skin by the material.
+  add(lofted(skull, near ? 10 : 5, true), 1);
   // What stays when the scene is under pressure; limbs follow in the index.
   const essentialIndices = parts.reduce((total, part) => total + part.index!.count, 0);
   if (near) {

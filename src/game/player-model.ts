@@ -367,7 +367,9 @@ export function proportionsFor(look: PlayerLook): Proportions {
   const thigh = rawThigh * metricScale;
   const shin = rawShin * metricScale;
   const footH = rawFootH * metricScale;
-  const headR = rawHeadR * metricScale;
+  // An adult is seven and a half to eight heads tall. What the skull gives up
+  // goes to the rib cage; the legs keep the length the stride is built on.
+  const headR = rawHeadR * metricScale * 0.97;
   // Breadth varies independently from stature, but short, strong athletes
   // still need a human shoulder span. Bound the whole frame together so
   // deltoids, torso and pelvis keep their relative widths.
@@ -382,12 +384,12 @@ export function proportionsFor(look: PlayerLook): Proportions {
     hipW: 0.232 * frameScale,
     hipH: rawHipH * metricScale,
     spineLen: rawSpineLen * metricScale,
-    chestLen: rawChestLen * metricScale,
+    chestLen: (rawChestLen + rawHeadR * 0.054) * metricScale,
     chestW: 0.196 * frameScale,
     chestD: 0.116 * frameScale * (look.bodyType === "strong" ? 1.04 : 1),
-    shoulderW: 0.35 * build.shoulder * frameScale,
+    shoulderW: 0.362 * build.shoulder * frameScale,
     neckLen: rawNeckLen * metricScale,
-    neckR: 0.056 * g * (look.role === "DF" || look.role === "GK" ? 1.06 : 1) * metricScale,
+    neckR: 0.057 * g ** 0.7 * (look.role === "DF" || look.role === "GK" ? 1.04 : 1) * metricScale,
     headR,
     headH: headR * 2.28,
     headW: headR * faceWide * 0.87,
@@ -396,10 +398,13 @@ export function proportionsFor(look: PlayerLook): Proportions {
     chinFwd: headR * (0.12 + (faceLong - 0.94) * 0.5),
     upperArm: 0.3 * h * metricScale * armSpan,
     foreArm: 0.255 * h * metricScale * armSpan,
-    armR: 0.058 * frameScale,
+    // A lean arm measures 33 cm round the biceps and 28 at the elbow.
+    armR: 0.0548 * frameScale,
     armSpan,
     posture,
-    handR: 0.057 * Math.sqrt(g) * metricScale,
+    // From the wrist to the middle fingertip a hand is a tenth of the stature.
+    // The rig thickens a gloved one by a quarter.
+    handR: (look.gloves ? 0.06 : 0.068) * Math.sqrt(g) * metricScale,
     thigh,
     shin,
     legR: 0.071 * frameScale,

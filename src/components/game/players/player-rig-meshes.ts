@@ -14,6 +14,7 @@ import {
 import type { LodLevel, PlayerLook, Proportions } from "@/game/player-model";
 import { finishOrDispose, runBuildInSlices } from "@/game/build-slices";
 import { finishBuild } from "@/game/build-steps";
+import { finishMatchRig } from "@/game/finish-match-rig";
 import { buildRigSkin, rebindRigSkinMaterials, rigSkinSteps, type RigSkin } from "@/game/rig-skin";
 import { reportSilent } from "@/lib/silent-errors";
 import {
@@ -28,6 +29,7 @@ import type React from "react";
 import { createElement, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import type { Quality } from "./player-rig-contract";
+import { OVER_SHADOWS } from "./pitch-casters";
 
 const stagedCloth = new WeakMap<RigSkin, AthleteCloth>();
 
@@ -128,7 +130,7 @@ export function usePlayerRigMeshes({
     // Prepare the retained immutable morph buffers before applying the dormant
     // byte budget. Mounted owners construct their own dynamics and bindings.
     finishOrDispose(createSkin(), (skin) =>
-      stagedCloth.set(skin, new AthleteCloth(skin, P, hi && clothPhysics)),
+      stagedCloth.set(skin, finishMatchRig(skin, P, hi && clothPhysics)),
     );
   const poolKey = JSON.stringify([
     player.id,
@@ -270,6 +272,7 @@ export function usePlayerRigMeshes({
     if (!skin) return [];
     return skin.groups.map((group, index) => {
       const mesh = new THREE.SkinnedMesh(group.geometry, group.material);
+      if (!group.material.transparent) mesh.renderOrder = OVER_SHADOWS;
       // The portrait camera can sit beside an overhead glove, far outside
       // that detail bucket's rest-pose bounds. The single inspected athlete
       // stays visible; ordinary match players retain frustum culling.

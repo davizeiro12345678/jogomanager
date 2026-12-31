@@ -32,7 +32,7 @@ it("keeps the upper shorts front and seat continuous instead of a deep centre cl
 
 it("rolls mirrored shoulder domes into the torso above their pivot without separate muscle parts", () => {
   const p = proportionsFor(lookFor("shoulder-silhouette", "MF"));
-  for (const side of [-1, 1]) {
+  for (const side of [-1, 1] as const) {
     const cap = shoulderSleeve(p.upperArm, p.armR, 16, side);
     cap.computeBoundingBox();
     const top = cap.boundingBox!.max.y;

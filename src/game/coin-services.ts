@@ -14,23 +14,36 @@ import {
 
 const POTENTIAL_CAP = 99;
 
+/**
+ * On the old development rules a player without saved potential trains with no fixed
+ * ceiling, so writing one down could only hold him back: there is nothing to sell.
+ */
+function canRaiseCeiling(career: CareerState, player: Player): boolean {
+  return (
+    (career.developmentRulesVersion === 2 || player.potential !== undefined) &&
+    growthCeiling(player) < POTENTIAL_CAP
+  );
+}
+
 /** Youth players of the managed club who can still receive a potential boost. */
 export function youthBoostCandidates(career: CareerState) {
   return Object.values(career.players)
     .filter(
       (p) =>
         p.clubId === career.clubId &&
+        // A paid boost on a loaned player would leave with him.
+        !p.loan &&
         p.age <= YOUTH_BOOST_MAX_AGE &&
-        (p.potential ?? p.ovr) < POTENTIAL_CAP,
+        canRaiseCeiling(career, p),
     )
-    .sort((a, b) => (b.potential ?? b.ovr) - (a.potential ?? a.ovr));
+    .sort((a, b) => growthCeiling(b) - growthCeiling(a));
 }
 
 export function applyYouthBoost(career: CareerState, playerId: string): CareerState {
   const player = career.players[playerId];
   if (!player || player.clubId !== career.clubId || player.age > YOUTH_BOOST_MAX_AGE) return career;
-  const base = player.potential ?? player.ovr;
-  if (base >= POTENTIAL_CAP) return career;
+  if (!canRaiseCeiling(career, player)) return career;
+  const base = growthCeiling(player);
   return {
     ...career,
     players: {
@@ -54,7 +67,8 @@ export function applyStadiumUpgrade(career: CareerState): CareerState {
 }
 import { CLUBS } from "./data/leagues";
 import { computeTable, nextFixture } from "./season";
-import type { CareerState } from "./types";
+import { growthCeiling } from "./player-development";
+import type { CareerState, Player } from "./types";
 
 export function applyInjuryRecovery(career: CareerState, playerId: string): CareerState {
   const player = career.players[playerId];
@@ -82,8 +96,9 @@ export interface OpponentReport {
   goalsAgainstAvg: number;
   secondHalfGoalShare: number | null;
   strengthGap: number;
-  approach: string;
-  advice: string;
+  /** Which sentence the card shows; the words live in service-messages.ts. */
+  approach: "initiative" | "counter" | "even";
+  advice: "attack" | "midfield" | "close" | "press";
 }
 
 const avg = (total: number, n: number) => (n > 0 ? Math.round((total / n) * 10) / 10 : 0);
@@ -123,20 +138,15 @@ export function opponentReport(career: CareerState): OpponentReport | null {
   const strengthGap = (CLUBS[opponentId]?.strength ?? 70) - (CLUBS[career.clubId]?.strength ?? 70);
   const goalsForAvg = avg(gf, played.length);
   const goalsAgainstAvg = avg(ga, played.length);
-  const approach =
-    strengthGap >= 4
-      ? "Deve tomar a iniciativa, ficar com a bola e pressionar alto."
-      : strengthGap <= -4
-        ? "Deve se fechar atrás e apostar no contra-ataque."
-        : "Jogo equilibrado: deve alternar posse e transições rápidas.";
+  const approach = strengthGap >= 4 ? "initiative" : strengthGap <= -4 ? "counter" : "even";
   const advice =
     goalsAgainstAvg >= 1.6
-      ? "A defesa deles sofre muito: vale uma mentalidade ofensiva."
+      ? "attack"
       : goalsForAvg >= 1.8
-        ? "O ataque deles é perigoso: reforce o meio e evite deixar espaço nas costas."
+        ? "midfield"
         : strengthGap >= 4
-          ? "Feche os espaços e saia rápido quando recuperar a bola."
-          : "Pressione a saída de bola para forçar erros.";
+          ? "close"
+          : "press";
   return {
     opponentId,
     opponentName: CLUBS[opponentId]?.name ?? "Adversário",
@@ -156,13 +166,15 @@ export function opponentReport(career: CareerState): OpponentReport | null {
 /** Players of the managed club whose contract can still be extended, shortest first. */
 export function contractRenewalCandidates(career: CareerState) {
   return Object.values(career.players)
-    .filter((p) => p.clubId === career.clubId && (p.contractYears ?? 2) < CONTRACT_MAX_YEARS)
+    .filter(
+      (p) => p.clubId === career.clubId && !p.loan && (p.contractYears ?? 2) < CONTRACT_MAX_YEARS,
+    )
     .sort((a, b) => (a.contractYears ?? 2) - (b.contractYears ?? 2) || b.ovr - a.ovr);
 }
 
 export function applyContractRenewal(career: CareerState, playerId: string): CareerState {
   const player = career.players[playerId];
-  if (!player || player.clubId !== career.clubId) return career;
+  if (!player || player.clubId !== career.clubId || player.loan) return career;
   const years = player.contractYears ?? 2;
   if (years >= CONTRACT_MAX_YEARS) return career;
   return {

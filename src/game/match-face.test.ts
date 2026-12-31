@@ -2,8 +2,10 @@ import { describe, expect, it } from "vitest";
 import * as THREE from "three";
 
 import { deepenMatchHead, matchFaceParts } from "./match-face";
+import { HAIR_COLORS, SKIN_TONES } from "./kits";
 import { lookFor, proportionsFor } from "./player-model";
 import { skinAlbedo } from "./player-morphology";
+import { bodyHairTone } from "./rig-materials";
 
 // The match skin reads authored pigment; without this flag parts drop it.
 const skinMaterial = () => new THREE.MeshStandardMaterial({ vertexColors: true });
@@ -59,5 +61,16 @@ describe("match face", () => {
     expect(Math.max(...first)).toBeLessThanOrEqual(1.000001);
     expect(Math.min(...first)).toBeGreaterThan(0.2);
     expect(shaded()).toEqual(first);
+  });
+
+  it("keeps brows and beard darker than the complexion under bleached hair", () => {
+    const light = ({ r, g, b }: THREE.Color) => r * 0.3 + g * 0.6 + b * 0.1;
+    for (const skin of SKIN_TONES)
+      for (const hair of [...HAIR_COLORS, "#f0d77a", "#ffffff"])
+        expect(light(bodyHairTone(skin, hair))).toBeLessThan(
+          light(new THREE.Color(skinAlbedo(skin))) * 0.45,
+        );
+    // Hair that is already dark enough stays as it is.
+    expect(bodyHairTone("#f0c9a4", "#1a120d").getHexString()).toBe("1a120d");
   });
 });

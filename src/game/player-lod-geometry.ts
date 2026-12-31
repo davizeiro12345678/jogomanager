@@ -17,12 +17,13 @@ function lowSleeve(radial: number, samples: number): THREE.BufferGeometry {
   // contour. The inset top enters the deltoid; the cuff stays open.
   return anatomicalSection(
     [
-      // Loose hem, then a deltoid that slopes into the neckline. The former
-      // near-full width at the cap drew football shoulder pads from distance.
-      { y: -0.5, width: 0.475, depth: 0.485, centerDepth: 0.01 },
-      { y: 0.06, width: 0.445, depth: 0.455 },
-      { y: 0.3, width: 0.335, depth: 0.35 },
-      { y: 0.5, width: 0.095, depth: 0.12 },
+      // Loose hem, then a deltoid that closes just above the joint, where the
+      // shirt comes down to meet it. A cap as high as the collar stood beside the
+      // neck like a shoulder pad.
+      { y: -0.5, width: 0.443, depth: 0.492, centerDepth: 0.005 },
+      { y: 0.04, width: 0.44, depth: 0.455 },
+      { y: 0.26, width: 0.38, depth: 0.405 },
+      { y: 0.42, width: 0.25, depth: 0.28 },
     ],
     radial,
     1,
@@ -61,6 +62,8 @@ function lowHand(radial: number, rows: number) {
     positions.setY(i, y - grip * 0.1);
     positions.setZ(i, positions.getZ(i) * (0.44 + grip * 0.06) + grip * 0.16);
   }
+  // The hand unit is that of a real hand, fingers apart: a closed one is slimmer.
+  geometry.translate(0, -0.17, 0).scale(0.86, 0.9, 0.86).translate(0, 0.17, 0);
   geometry.computeVertexNormals();
   return geometry;
 }
@@ -89,13 +92,13 @@ function distantFace(x: number, y: number, z: number): readonly [number, number,
     Math.exp(-(((value - centre) / width) ** 2));
   const front = THREE.MathUtils.smoothstep(z / 0.5, 0.25, 0.7);
   const side = Math.abs(x);
-  const eye = front * bell(side, 0.17, 0.045) * bell(y, 0.075, 0.02);
-  const brow = front * bell(side, 0.18, 0.085) * bell(y, 0.15, 0.018);
-  const socket = front * bell(side, 0.17, 0.1) * bell(y, 0.09, 0.06);
+  const eye = front * bell(side, 0.17, 0.045) * bell(y, 0.022, 0.02);
+  const brow = front * bell(side, 0.18, 0.085) * bell(y, 0.104, 0.018);
+  const socket = front * bell(side, 0.17, 0.1) * bell(y, 0.036, 0.06);
   const nose =
     front *
-    (bell(side, 0.085, 0.035) * bell(y, -0.06, 0.09) + bell(x, 0, 0.08) * bell(y, -0.17, 0.02));
-  const lips = front * bell(x, 0, 0.1) * bell(y, -0.25, 0.026);
+    (bell(side, 0.085, 0.035) * bell(y, -0.11, 0.09) + bell(x, 0, 0.08) * bell(y, -0.23, 0.02));
+  const lips = front * bell(x, 0, 0.1) * bell(y, -0.328, 0.026);
   const under = THREE.MathUtils.smoothstep(-y, 0.38, 0.56);
   const base = 1.03 - socket * 0.26 - nose * 0.2 - under * 0.3;
   const dark = 1 - 0.82 * eye - 0.6 * brow;
@@ -134,9 +137,11 @@ export function createLowPlayerGeometries(
               : [{ y: -0.5, width: 0.385, depth: 0.37, centerDepth: 0.015 }]),
             { y: -0.15, width: 0.415, depth: 0.443, centerDepth: -0.02 },
             { y: 0.22, width: 0.475, depth: 0.5, centerDepth: -0.025 },
-            { y: 0.365, width: 0.48, depth: 0.43, centerDepth: -0.024 },
-            { y: 0.44, width: 0.365, depth: 0.345, centerDepth: -0.018 },
-            { y: 0.5, width: 0.175, depth: 0.255 },
+            // The shoulder line runs out under the sleeve. Where it stopped short, a
+            // raised arm left the cap floating beside the shirt.
+            { y: 0.365, width: 0.51, depth: 0.43, centerDepth: -0.024 },
+            { y: 0.44, width: 0.515, depth: 0.35, centerDepth: -0.018 },
+            { y: 0.5, width: 0.2, depth: 0.255 },
           ],
           compact ? 8 : ultra ? 22 : 10,
           1,
@@ -157,11 +162,10 @@ export function createLowPlayerGeometries(
         const front = Math.max(0, z / 0.5);
         if (ultra) return distantFace(x, y, z);
         const socket =
-          front *
-          (Math.exp(-(((Math.abs(x) - 0.16) / 0.1) ** 2 + ((y - 0.05) / 0.09) ** 2)) * 0.18);
+          front * (Math.exp(-(((Math.abs(x) - 0.16) / 0.1) ** 2 + (y / 0.09) ** 2)) * 0.18);
         const underChin = THREE.MathUtils.smoothstep(-y, 0.2, 0.56) * 0.18;
         const cheekFlush =
-          front * Math.exp(-(((Math.abs(x) - 0.18) / 0.14) ** 2 + ((y + 0.08) / 0.12) ** 2)) * 0.05;
+          front * Math.exp(-(((Math.abs(x) - 0.18) / 0.14) ** 2 + ((y + 0.14) / 0.12) ** 2)) * 0.05;
         const base = THREE.MathUtils.clamp(1.02 - socket - underChin, 0.72, 1.04);
         return [base + cheekFlush, base - cheekFlush * 0.25, base - cheekFlush * 0.4];
       },
@@ -201,7 +205,7 @@ export function createLowPlayerGeometries(
       },
     ),
     hands: bakeVertexColor(
-      lowHand(compact ? 5 : ultra ? 12 : 6, compact ? 3 : ultra ? 8 : 4),
+      lowHand(compact ? 5 : ultra ? 10 : 6, compact ? 3 : ultra ? 7 : 4),
       (_x, y) => {
         const v = 0.92 + (0.5 - y) * 0.08;
         return [v, v, v];
@@ -209,7 +213,8 @@ export function createLowPlayerGeometries(
     ),
     sleeves: bakeVertexColor(lowSleeve(radial, samples), (_x, y) => {
       const cuff = THREE.MathUtils.smoothstep(-y, 0.2, 0.5) * 0.1;
-      const v = 1.0 - cuff;
+      // The lid of the cap lies in the crook of the shoulder, not in the sun.
+      const v = 1.0 - cuff - THREE.MathUtils.smoothstep(y, 0.26, 0.42) * 0.3;
       return [v, v, v];
     }),
     neck: bakeVertexColor(new THREE.CylinderGeometry(0.4, 0.5, 1, radial, 1, compact), (_x, y) => {

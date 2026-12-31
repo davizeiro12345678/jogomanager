@@ -5,6 +5,7 @@ import type { Cast } from "@/game/cast";
 import type { ManagerLook } from "@/game/types";
 import type { QualityLevel } from "@/game/device";
 import { cinematicDelta } from "@/game/cinematic-performance";
+import { isOutputHeld } from "@/game/composed-output";
 import type { CinematicManner } from "@/game/cinematic-actor";
 import type { CinematicCue } from "@/game/cinematic-cue";
 import type { CinematicVoiceClockRef } from "@/game/cutscene-visemes";
@@ -58,8 +59,9 @@ export function CinematicRuntime({
     }),
     [quality, look, cast, stopped, reduced, focus, manner, cue, voiceClockRef, voicePlayingRef],
   );
-  useFrame((_, raw) => {
-    clock.current.dt = cinematicDelta(raw, stopped || reduced);
+  useFrame(({ gl }, raw) => {
+    // Nobody sees the scene while its materials are prepared: it starts with the picture.
+    clock.current.dt = cinematicDelta(raw, stopped || reduced || isOutputHeld(gl));
     if (previousCue.current !== cue?.id) {
       previousCue.current = cue?.id;
       clock.current.lineTime = 0;

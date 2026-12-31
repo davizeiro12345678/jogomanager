@@ -4,11 +4,16 @@
  */
 import * as THREE from "three";
 import { expressionFor } from "@/game/animation-extra3";
-import { eyelidRotationFor, facialPoseAt, type FacialPose } from "@/game/facial-animation";
+import {
+  LIDS_MEET,
+  eyelidRotationFor,
+  facialPoseAt,
+  type FacialPose,
+} from "@/game/facial-animation";
 import type { ClipName } from "@/game/animation";
 import type { RigSkin } from "@/game/rig-skin";
 import type { Proportions } from "@/game/player-model";
-import type { FaceMorphology } from "@/game/player-morphology";
+import { FACE, type FaceMorphology } from "@/game/player-morphology";
 
 export interface FacialPresentation {
   speed: number;
@@ -80,14 +85,16 @@ export function applyRigFacialPresentation({
     const response = previewAt !== undefined ? 1 : 1 - Math.exp(-12 * adt);
     const sideSign = side === "L" ? 1 : -1;
     brow.position.y +=
-      (P.headR * (0.31 + facialShape.browAsymmetry * sideSign) + browLift - brow.position.y) *
+      (P.headR * (FACE.brow + facialShape.browAsymmetry * sideSign) + browLift - brow.position.y) *
       response;
     brow.rotation.z += ((side === "L" ? 1 : -1) * browTilt - brow.rotation.z) * response;
   }
   // Jaw, orbital hinges and saccades share the match clock and freeze with the pose.
   if (jaw) {
     const vocalTension = celebrating ? 0.035 : protesting ? 0.024 : effort * 0.008;
-    jaw.rotation.x += (Math.min(0.33, facePose.jaw + vocalTension) - jaw.rotation.x) * faceResponse;
+    // Lips meet at rest: the few hundredths of a calm breath are not a gap.
+    const open = Math.max(0, facePose.jaw + vocalTension - 0.032);
+    jaw.rotation.x += (Math.min(0.33, open * 1.08) - jaw.rotation.x) * faceResponse;
   }
   if (eyes) {
     eyes.position.x += (facePose.eyeX * P.headR * 0.034 - eyes.position.x) * faceResponse;
@@ -98,7 +105,10 @@ export function applyRigFacialPresentation({
     eyes.rotation.x += (-facePose.eyeY * 0.005 - eyes.rotation.x) * faceResponse;
   }
   const exertionSquint = Math.min(0.1, effort * 0.045 + (protesting ? 0.025 : 0));
-  const lidClosure = Math.min(1, facePose.lidClosure + exertionSquint);
+  // The lids are authored at rest over the top of the iris, so an awake eye
+  // needs no closure of its own: only blinks, squints and tired lids add to it.
+  // They meet well before the end of the hinge, and past it they cross.
+  const lidClosure = Math.min(LIDS_MEET, facePose.lidClosure + exertionSquint);
   const upperLidRotation = eyelidRotationFor(lidClosure, true);
   const lowerLidRotation = eyelidRotationFor(lidClosure, false);
   for (const lid of [upperLeft, upperRight])

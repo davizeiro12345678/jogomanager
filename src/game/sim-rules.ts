@@ -472,30 +472,25 @@ export type MatchPhase =
   "first" | "half" | "second" | "et1" | "etBreak" | "et2" | "shootout" | "done";
 
 /** texto do relógio: 45+2', 90+3', 105', 120', PEN */
-export function clockText(
-  phase: MatchPhase,
-  time: number,
-  added1: number,
-  added2: number,
-  etAdded: number,
-): string {
+export function clockText(phase: MatchPhase, time: number): string {
   const t = Math.floor(time / 60);
   if (phase === "shootout" || phase === "done") {
     if (phase === "shootout") return "PEN";
-    const base = etAdded > 0 || t > 95 ? 120 : 90;
-    return `${base}'`;
+    // The added time of an extra time is drawn for every match, played or not:
+    // only the time on the clock says that this one went beyond ninety minutes.
+    return t >= 105 ? "120'" : "90'";
   }
   if (phase === "first" || phase === "half") {
     if (t <= 45) return `${t}'`;
-    return `45+${Math.min(t - 45, added1)}'`;
+    return `45+${t - 45}'`;
   }
   if (phase === "second") {
     if (t <= 90) return `${t}'`;
-    return `90+${Math.min(t - 90, added2)}'`;
+    return `90+${t - 90}'`;
   }
   // tempo corrido contínuo: o relógio só formata (acréscimos incluídos)
-  if (phase === "et1") return t <= 105 ? `${t}'` : `105+${Math.min(t - 105, etAdded)}'`;
-  return t <= 120 ? `${t}'` : `120+${Math.min(t - 120, etAdded)}'`;
+  if (phase === "et1") return t <= 105 ? `${t}'` : `105+${t - 105}'`;
+  return t <= 120 ? `${t}'` : `120+${t - 120}'`;
 }
 
 /* -------------------------------------------------------------------------- */

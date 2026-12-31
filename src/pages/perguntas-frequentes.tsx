@@ -1,125 +1,87 @@
 import { Link } from "@tanstack/react-router";
-import { useDeferredValue, useState } from "react";
-import { Search } from "lucide-react";
+import { useDeferredValue, useMemo, useState } from "react";
 
-import { FAQ_COUNT, FAQ_GROUPS, searchFaq } from "@/content/faq";
-
-import { PublicLinks } from "@/components/PublicLinks";
-
+import { ArticleHome, ArticleQuestions } from "@/components/article-parts";
 import { CommunityInvite } from "@/components/CommunityInvite";
+import { PublicLinks } from "@/components/PublicLinks";
+import { buttonVariants } from "@/components/ui/button-variants";
+import { Field } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { FAQ_COUNT, faqGroups, searchFaq } from "@/content/faq";
+import { featureMessageLanguage, fillMessage } from "@/i18n/feature-messages";
+import { useT } from "@/i18n/context";
+import guide from "@/i18n/pages/guide-perguntas-frequentes";
+import { GuideProse } from "@/i18n/guide-text";
+import { usePageMessages } from "@/i18n/page-messages";
 import { PERGUNTAS_FREQUENTES_PATH as PATH } from "@/lib/public-route-paths";
 
 export function Page() {
+  const words = usePageMessages(guide);
+  const locale = featureMessageLanguage(useT().lang);
+  const all = useMemo(() => faqGroups(words, locale), [words, locale]);
   const [query, setQuery] = useState("");
   const deferred = useDeferredValue(query);
-  const groups = searchFaq(deferred);
+  const groups = searchFaq(deferred, all);
   const found = groups.reduce((n, g) => n + g.questions.length, 0);
+  const searching = deferred.trim() !== "";
+  const answered = found === 0 ? words.none : found === 1 ? words.foundOne : words.found;
   return (
-    <main className="pitch-bg min-h-dvh px-4 py-14">
-      <article className="mx-auto max-w-3xl">
-        <p className="font-display text-xs uppercase tracking-[0.4em] text-primary">Ajuda</p>
-        <h1 className="mt-3 font-display text-4xl leading-tight sm:text-5xl">
-          Perguntas frequentes sobre o jogo
-        </h1>
-        <p className="mt-4 text-muted-foreground">
-          Entenda como começar, escolher o clube, acompanhar partidas em 3D, proteger o progresso da
-          carreira e resolver problemas. As respostas explicam o que verificar; a disponibilidade de
-          cada recurso pode variar com a versão e o modo de jogo. São {FAQ_COUNT} respostas em{" "}
-          {FAQ_GROUPS.length} temas.
+    <main className="article-page">
+      <article className="article">
+        <ArticleHome />
+        <h1>{words.title}</h1>
+        <p className="article-intro">
+          {fillMessage(words.intro, { n: FAQ_COUNT, themes: all.length })}
         </p>
 
-        <section aria-labelledby="faq-search-title" className="mt-8">
-          <h2 id="faq-search-title" className="font-display text-lg">
-            Buscar nas perguntas
-          </h2>
-          <label className="mt-3 flex min-h-12 items-center gap-3 overflow-hidden rounded-xl border border-border/60 surface-card px-4 transition-colors focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/60">
-            <Search size={18} aria-hidden className="shrink-0 text-muted-foreground" />
-            <span className="sr-only">Digite uma palavra, como save, moedas ou celular</span>
-            <input
-              type="search"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder="Ex.: save, moedas, celular, formação"
-              style={{ outline: "none" }}
-              className="min-w-0 w-full bg-transparent py-3 text-base outline-none focus:outline-none focus-visible:outline-none placeholder:text-muted-foreground"
-            />
-          </label>
-          <p role="status" className="mt-2 text-xs text-muted-foreground">
-            {deferred.trim()
-              ? found === 0
-                ? "Nenhuma resposta encontrada. Tente outra palavra ou fale com o suporte."
-                : `${found} ${found === 1 ? "resposta encontrada" : "respostas encontradas"}`
-              : "Digite para filtrar as respostas na hora."}
-          </p>
-        </section>
+        <Field label={words.search} hint={words.searchHint}>
+          <Input
+            type="search"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder={words.searchExample}
+          />
+        </Field>
+        <p role="status" className="article-note">
+          {searching ? fillMessage(answered, { n: found }) : null}
+        </p>
 
-        <nav
-          aria-label="Navegar por assuntos"
-          className="mt-8 rounded-xl border border-border/60 surface-card p-5"
-        >
-          <h2 className="font-display text-lg">Encontre o assunto</h2>
-          <ul className="mt-3 grid gap-2 sm:grid-cols-2">
-            {FAQ_GROUPS.map((group) => (
-              <li key={group.id}>
-                <a
-                  href={`#${group.id}`}
-                  className="text-sm text-primary underline underline-offset-4"
-                >
-                  {group.title}
-                </a>
-              </li>
-            ))}
-          </ul>
-        </nav>
+        {searching ? null : (
+          <nav aria-label={words.subjects}>
+            <ul>
+              {all.map((group) => (
+                <li key={group.id}>
+                  <a href={`#${group.id}`}>{group.title}</a>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        )}
 
         {groups.map((group) => (
-          <section id={group.id} key={group.id} className="mt-12 scroll-mt-24">
-            <h2 className="font-display text-2xl">{group.title}</h2>
-            <p className="mt-2 text-sm text-muted-foreground">{group.intro}</p>
-            <dl className="mt-5 space-y-4">
-              {group.questions.map(({ q, a }) => (
-                <div key={q} className="rounded-xl border border-border/60 surface-card p-4">
-                  <dt className="font-display text-lg">{q}</dt>
-                  <dd className="mt-2 text-sm leading-relaxed text-muted-foreground">{a}</dd>
-                </div>
-              ))}
-            </dl>
+          <section id={group.id} key={group.id}>
+            <h2>{group.title}</h2>
+            <p>{group.intro}</p>
+            <ArticleQuestions items={group.questions} open={searching} />
           </section>
         ))}
 
-        <section className="mt-12 rounded-xl border border-primary/30 surface-card p-5">
-          <h2 className="font-display text-xl">Guias para ir além das respostas rápidas</h2>
-          <p className="mt-2 text-sm text-muted-foreground">
-            Veja exemplos de escalação, scouting e planejamento financeiro. Para sua primeira
-            temporada, siga os passos do guia completo e compare as principais formações.
-          </p>
-          <div className="mt-3 flex flex-wrap gap-4 text-sm">
-            <Link className="text-primary underline" to="/guias">
-              Guias do treinador
-            </Link>
-            <Link className="text-primary underline" to="/melhores-formacoes">
-              Táticas e formações
-            </Link>
-            <Link className="text-primary underline" to="/jogar-offline">
-              Salvamento offline
-            </Link>
-            <Link className="text-primary underline" to="/contato">
-              Contato e suporte
-            </Link>
-          </div>
+        <section>
+          <h2>{words.moreTitle}</h2>
+          <p>{words.more}</p>
+          <ul>
+            <GuideProse words={words} of="links" as="li" />
+          </ul>
         </section>
 
-        <div className="mt-10">
-          <Link
-            to="/new"
-            className="inline-flex rounded-lg bg-primary px-6 py-3 font-display text-sm uppercase tracking-widest text-primary-foreground"
-          >
-            Começar a jogar
+        <div className="article-actions">
+          <Link to="/new" className={buttonVariants({ size: "lg" })}>
+            {words.start}
           </Link>
         </div>
-        <CommunityInvite compact />
-        <PublicLinks exclude={PATH} />
       </article>
+      <CommunityInvite compact />
+      <PublicLinks exclude={PATH} />
     </main>
   );
 }

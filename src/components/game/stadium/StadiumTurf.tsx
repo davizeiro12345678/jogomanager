@@ -4,30 +4,26 @@ import {
 } from "@/components/game/runtime-budget-context";
 import { roofPitchShade } from "@/game/broadcast-surface";
 import { createGrassBladeMaterial } from "@/game/grass-material";
-import { updateGrassWindResponse } from "@/game/grass-wind-response";
-import {
-  createPitchSurfaceMaterial,
-  pitchSurfaceUniforms,
-  type PitchUniforms,
-} from "@/game/pitch-material";
+import { createPitchSurfaceMaterial, pitchSurfaceUniforms } from "@/game/pitch-material";
 import { resolveRuntimeSceneBudget, sceneGeometryBudget } from "@/game/runtime-scene-budget";
 import type { SimView } from "@/game/sim-contracts";
 import { FIELD_X, FIELD_Z } from "@/game/sim-rules";
+import type { SunwardEdge } from "@/game/stadium-structure";
+import { underStands } from "@/game/stand-shade";
 import { ktx2, needsKtx2ProceduralFallback, onKtx2Ready } from "@/game/textures/ktx2";
 import { pitchTextureSelection } from "@/game/textures/pitch-texture-selection";
+import { bakeTurfField } from "@/game/turf-field";
 import { useResolvedVisual, useVisual } from "@/game/visual-settings";
-import { useFrame } from "@react-three/fiber";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useFrame, useThree } from "@react-three/fiber";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import type { Quality } from "../Stadium3D";
 import { GrassChunks } from "./GrassChunks";
 import { GrassTufts } from "./GrassTufts";
 import { Puddles } from "./Puddles";
-import { presentationBall } from "./stadium-ball";
 import { CornerFlags, Goal } from "./StadiumGoals";
 import {
   grassAlbedo,
-  grassMicroRoughness,
   grassNormal,
   grassRoughness,
   retainGrassMaps,
@@ -43,31 +39,25 @@ const FULL_SWARD = sceneGeometryBudget("alta", 0, false).grassBladesPerChunk;
 
 /**
  * Desktop Alta and Cinema plant the ultra sward. Once planted it stays: under
- * pressure it only draws fewer leaves, because swapping back to the chunks
- * would compile their program in the middle of a match that is already slow.
+ * pressure it only draws fewer leaves. Every other WebGL2 preset reads its
+ * leaves from the pitch shader alone. The few hundred it used to scatter over
+ * the grass stood too far apart to be one: they looked like litter.
  */
 export function Sward({
   sim,
   surface,
   snow,
-  webgl2,
-  wet,
-  night,
 }: {
   sim: SimView;
   surface: THREE.Material;
   snow: boolean;
-  webgl2: boolean;
-  wet: number;
-  night: boolean;
 }) {
   const { geometry, grassDensity } = useRuntimeSceneBudget();
   const density = useVisual().grassDensity;
-  const wanted = webgl2 && geometry.detail === "ultra";
+  const wanted = geometry.detail === "ultra";
   const [planted, setPlanted] = useState(wanted);
   if (wanted && !planted) setPlanted(true);
-  if (!webgl2 || !(planted || wanted))
-    return <GrassField sim={sim} webgl2={webgl2} wet={wet} night={night} />;
+  if (!planted && !wanted) return null;
   return (
     <GrassTufts
       sim={sim}
@@ -78,54 +68,18 @@ export function Sward({
   );
 }
 
-function useBladeMaterial(color: string, webgl2: boolean, wet: number) {
-  const data = useMemo(
-    () => createGrassBladeMaterial(color, { webgl2, wet }),
-    [color, webgl2, wet],
-  );
-  return { mat: data.material, uniforms: data.uniforms };
-}
-
-export function GrassField({
-  sim,
-  webgl2,
-  wet,
-  night = false,
-}: {
-  sim: SimView;
-  webgl2: boolean;
-  wet: number;
-  night?: boolean;
-}) {
+/** Standing leaves for native WebGPU, which cannot run the sward's GLSL. */
+export function GrassField({ wet }: { wet: number }) {
   const vis = useVisual();
   const pressure = useQualityPressure();
   const budget = useRuntimeSceneBudget();
-  const { mat, uniforms } = useBladeMaterial("#46824b", webgl2, wet);
-  const activeRef = useRef(false);
-  const density = vis.grassDensity * budget.grassDensity;
-  useEffect(() => {
-    uniforms.uLightTint.value.set(night ? "#dcebff" : "#fff4df");
-  }, [uniforms, night]);
-  useEffect(() => () => mat.dispose(), [mat]);
-  useFrame(({ camera, clock }, dt) => {
-    if (!webgl2) return;
-    const heightLimit = activeRef.current ? 25 : 22;
-    const active = density > 0 && camera.position.y < heightLimit;
-    activeRef.current = active;
-    if (!active) return;
-    const visualBall = presentationBall(sim);
-    uniforms.uTime.value = clock.elapsedTime;
-    uniforms.uBall.value.set(visualBall.x, visualBall.height, visualBall.z);
-    updateGrassWindResponse(uniforms, sim.wind, dt);
-  });
+  const material = useMemo(() => createGrassBladeMaterial("#46824b", wet), [wet]);
+  useEffect(() => () => material.dispose(), [material]);
   return (
     <GrassChunks
-      sim={sim}
-      uniforms={uniforms}
-      webgl2={webgl2}
       pressure={pressure}
-      material={mat}
-      density={density}
+      material={material}
+      density={vis.grassDensity * budget.grassDensity}
       capacityDensity={vis.grassDensity * resolveRuntimeSceneBudget(budget.tier).grassDensity}
       maxVisibleChunks={budget.grassChunks}
     />
@@ -152,25 +106,21 @@ const NEUTRAL_PITCH_ALBEDO = constantPitchMap(
 );
 const NEUTRAL_PITCH_ROUGHNESS = constantPitchMap([255, 255, 255, 255], "pitch-neutral-roughness");
 const FLAT_PITCH_NORMAL = constantPitchMap([128, 128, 255, 255], "pitch-neutral-normal");
-const NEUTRAL_PITCH_MICRO_ROUGHNESS = constantPitchMap(
-  [128, 128, 128, 255],
-  "pitch-neutral-micro-roughness",
-);
 
+/** WebGL2 draws stripes, leaves and paint by itself and loads none of these. */
 function resolvePitchMaps(
   mow: MowPattern,
   quality: Quality,
-  compressed: boolean,
-  tiled: boolean,
+  webgl2: boolean,
   albedoName: ReturnType<typeof pitchTextureSelection>["albedo"],
   roughnessName: ReturnType<typeof pitchTextureSelection>["roughness"],
 ) {
+  if (webgl2) return { tex: null, rough: null, norm: null };
+  const compressed = quality === "alta";
   const tex = albedoName
     ? (ktx2(albedoName) ??
       (needsKtx2ProceduralFallback(albedoName) ? grassAlbedo(mow) : NEUTRAL_PITCH_ALBEDO))
     : grassAlbedo(mow);
-  // The procedural sward draws its own stripes, leaves and roughness.
-  if (tiled) return { tex, rough: null, norm: null, microRoughness: null };
   const rough = roughnessName
     ? (ktx2(roughnessName) ??
       (needsKtx2ProceduralFallback(roughnessName) ? grassRoughness(mow) : NEUTRAL_PITCH_ROUGHNESS))
@@ -182,13 +132,7 @@ function resolvePitchMaps(
         ? (ktx2("grassDetailNormal") ??
           (needsKtx2ProceduralFallback("grassDetailNormal") ? grassNormal(mow) : FLAT_PITCH_NORMAL))
         : grassNormal(mow);
-  const microRoughness = compressed
-    ? (ktx2("grassDetailRough") ??
-      (needsKtx2ProceduralFallback("grassDetailRough")
-        ? grassMicroRoughness()
-        : NEUTRAL_PITCH_MICRO_ROUGHNESS))
-    : null;
-  return { tex, rough, norm, microRoughness };
+  return { tex, rough, norm };
 }
 
 function swapSurfaceSlot(
@@ -213,7 +157,7 @@ export function Pitch({
   mow,
   webgl2,
   lightVector,
-  standRings,
+  sunEdge,
   shadeStrength,
   night = false,
   floodlightGlow = night ? 1 : 0,
@@ -227,27 +171,26 @@ export function Pitch({
   mow: MowPattern;
   webgl2: boolean;
   lightVector: readonly [number, number, number];
-  standRings: number;
+  sunEdge: SunwardEdge;
   shadeStrength: number;
   night?: boolean;
   floodlightGlow?: number;
   goalPulse?: React.MutableRefObject<number>;
   goalColor?: string;
 }) {
-  const compressed = quality === "alta";
-  // Native WebGPU ignores the GLSL sward and keeps the baked maps.
-  const tiled = webgl2 && quality !== "baixa";
+  const compressed = quality === "alta" && !webgl2;
+  const low = quality === "baixa";
   const { albedo: albedoName, roughness: roughnessName } = pitchTextureSelection(mow, compressed);
   const initialMaps = useMemo(
-    () => resolvePitchMaps(mow, quality, compressed, tiled, albedoName, roughnessName),
-    [mow, quality, compressed, tiled, albedoName, roughnessName],
+    () => resolvePitchMaps(mow, quality, webgl2, albedoName, roughnessName),
+    [mow, quality, webgl2, albedoName, roughnessName],
   );
-  const { tex, rough, norm, microRoughness } = initialMaps;
+  const { tex, rough, norm } = initialMaps;
   const normalScale = useMemo(
     () => new THREE.Vector2(quality === "alta" ? 0.64 : 0.28, quality === "alta" ? 0.64 : 0.28),
     [quality],
   );
-  const wear = useMemo(() => (quality === "baixa" ? null : pitchWearTexture()), [quality]);
+  const wear = useMemo(() => (webgl2 || low ? null : pitchWearTexture()), [webgl2, low]);
   useEffect(() => retainPitchWearTexture(wear), [wear]);
 
   // Tom e desgaste do gramado escolhidos em /visual (global ou por clube).
@@ -259,26 +202,28 @@ export function Pitch({
   // A textura de desgaste mantém fibras e zonas de uso, mas nunca deve virar
   // uma camada de lama em uma partida seca vista da transmissão.
   const wearOpacity = 0.08 + vis.grassWear * 0.38;
-  const markings = useMemo(() => (tiled ? null : pitchLinesTexture()), [tiled]);
+  const markings = useMemo(() => (webgl2 ? null : pitchLinesTexture()), [webgl2]);
   useEffect(() => retainPitchLinesTexture(markings), [markings]);
   const [lx, ly, lz] = lightVector;
+  // The low preset draws neither the stands' shade nor what they shade.
+  const shaded = low ? 0 : shadeStrength;
   const dynamicParams = useRef({
     wearOpacity,
-    shadeStrength,
+    shaded,
     lx,
     ly,
     lz,
-    standRings,
+    sunEdge,
     floodlightGlow,
     goalColor,
   });
   dynamicParams.current = {
     wearOpacity,
-    shadeStrength,
+    shaded,
     lx,
     ly,
     lz,
-    standRings,
+    sunEdge,
     floodlightGlow,
     goalColor,
   };
@@ -287,11 +232,8 @@ export function Pitch({
     return createPitchSurfaceMaterial({
       albedo: tex,
       roughness: rough,
-      microRoughness,
       normal: norm,
       normalScale,
-      markings,
-      wear,
       wearOpacity: p.wearOpacity,
       tint,
       wet,
@@ -299,63 +241,59 @@ export function Pitch({
       high: quality === "alta",
       floodlightGlow: p.floodlightGlow,
       ...(p.goalColor ? { goalColor: p.goalColor } : {}),
-      mergeLayers: webgl2,
-      ...(tiled
+      ...(webgl2
         ? {
             broadcastSurface: {
               mow,
-              lines: true,
+              lean: low,
               tile: NEUTRAL_TURF_TILE,
               fieldHalf: [FIELD_X + 5, FIELD_Z + 5] as const,
               light: [p.lx, p.ly, p.lz] as const,
-              shade: roofPitchShade(
-                [p.lx, p.ly, p.lz],
-                [FIELD_X, FIELD_Z],
-                p.standRings,
-                p.shadeStrength,
-              ),
+              shade: roofPitchShade([p.lx, p.ly, p.lz], p.sunEdge, p.shaded),
             },
           }
         : {}),
     });
-  }, [
-    tex,
-    rough,
-    microRoughness,
-    norm,
-    normalScale,
-    markings,
-    wear,
-    tint,
-    wet,
-    snow,
-    quality,
-    webgl2,
-    tiled,
-    mow,
-  ]);
+  }, [tex, rough, norm, normalScale, tint, wet, snow, quality, low, webgl2, mow]);
+  const gl = useThree((state) => state.gl);
+  const invalidate = useThree((state) => state.invalidate);
+  // Before the first frame: a pitch without its field has no stripes.
+  useLayoutEffect(() => {
+    if (!webgl2 || !low) return undefined;
+    let field = bakeTurfField(gl, surface, snow);
+    // One drawn while the graphics context was lost came out blank.
+    const redraw = () => {
+      field.dispose();
+      field = bakeTurfField(gl, surface, snow);
+      invalidate();
+    };
+    const canvas = gl.domElement;
+    canvas.addEventListener("webglcontextrestored", redraw);
+    return () => {
+      canvas.removeEventListener("webglcontextrestored", redraw);
+      field.dispose();
+    };
+  }, [gl, invalidate, surface, webgl2, low, snow]);
   useEffect(() => {
-    if (!tiled) return undefined;
+    if (!webgl2) return undefined;
     const uniforms = pitchSurfaceUniforms(surface);
     return retainTurfTile((tile) => {
       uniforms.turfTile.value = tile;
     });
-  }, [surface, tiled]);
+  }, [surface, webgl2]);
   useEffect(() => {
+    if (webgl2) return undefined;
     let releaseGrass = retainGrassMaps(tex, rough);
-    let releaseDetail = retainTurfDetail(norm, microRoughness);
+    let releaseDetail = retainTurfDetail(norm, null);
     const refresh = () => {
-      const next = resolvePitchMaps(mow, quality, compressed, tiled, albedoName, roughnessName);
+      const next = resolvePitchMaps(mow, quality, webgl2, albedoName, roughnessName);
       swapSurfaceSlot(surface, "map", next.tex);
       swapSurfaceSlot(surface, "roughnessMap", next.rough);
       swapSurfaceSlot(surface, "normalMap", next.norm);
-      const uniforms: PitchUniforms = pitchSurfaceUniforms(surface);
-      uniforms.pitchDetailRoughness.value = next.microRoughness;
-      if (next.tex) uniforms.turfAlbedo.value = next.tex;
       const nextReleaseGrass = retainGrassMaps(next.tex, next.rough);
       releaseGrass();
       releaseGrass = nextReleaseGrass;
-      const nextReleaseDetail = retainTurfDetail(next.norm, next.microRoughness);
+      const nextReleaseDetail = retainTurfDetail(next.norm, null);
       releaseDetail();
       releaseDetail = nextReleaseDetail;
     };
@@ -366,24 +304,13 @@ export function Pitch({
       releaseGrass();
       releaseDetail();
     };
-  }, [
-    surface,
-    tex,
-    rough,
-    norm,
-    microRoughness,
-    mow,
-    quality,
-    compressed,
-    tiled,
-    albedoName,
-    roughnessName,
-  ]);
+  }, [surface, tex, rough, norm, mow, quality, compressed, webgl2, albedoName, roughnessName]);
   useEffect(() => {
     const uniforms = surface.userData["pitchUniforms"] as
       | {
           pitchWearOpacity?: { value: number };
           pitchShadeStrength?: { value: number };
+          pitchShadeTurn?: { value: number };
           pitchShade?: { value: THREE.Vector4 };
           pitchKeyDirection?: { value: THREE.Vector3 };
           pitchFloodlight?: { value: number };
@@ -396,8 +323,9 @@ export function Pitch({
         0,
         0.75,
       );
-    const shade = roofPitchShade([lx, ly, lz], [FIELD_X, FIELD_Z], standRings, shadeStrength);
+    const shade = roofPitchShade([lx, ly, lz], sunEdge, shaded);
     if (uniforms.pitchShadeStrength) uniforms.pitchShadeStrength.value = shade.strength;
+    if (uniforms.pitchShadeTurn) uniforms.pitchShadeTurn.value = shade.turn;
     uniforms.pitchShade?.value.set(shade.edgeX, shade.edgeZ, shade.sideX, shade.sideZ);
     uniforms.pitchKeyDirection?.value.set(lx, ly, lz).normalize();
     if (uniforms.pitchFloodlight) {
@@ -412,20 +340,21 @@ export function Pitch({
     if (goalColor && goalUniforms?.pitchGoalColor) {
       goalUniforms.pitchGoalColor.value.set(goalColor);
     }
-  }, [surface, wearOpacity, shadeStrength, lx, ly, lz, standRings, floodlightGlow, goalColor]);
-  useFrame(() => {
-    const uniforms = surface.userData["pitchUniforms"] as
-      { pitchGoalFlash?: { value: number } } | undefined;
-    if (uniforms?.pitchGoalFlash) {
-      const next = goalPulse ? THREE.MathUtils.clamp(goalPulse.current, 0, 1) : 0;
-      if (uniforms.pitchGoalFlash.value !== next) uniforms.pitchGoalFlash.value = next;
-    }
+  }, [surface, wearOpacity, shaded, lx, ly, lz, sunEdge, floodlightGlow, goalColor]);
+  useFrame(({ clock }) => {
+    const uniforms = pitchSurfaceUniforms(surface);
+    uniforms.pitchTime.value = clock.elapsedTime;
+    uniforms.pitchPlayed.value = THREE.MathUtils.clamp(sim.minute() / 90, 0, 1);
+    uniforms.pitchGoalFlash.value = goalPulse ? THREE.MathUtils.clamp(goalPulse.current, 0, 1) : 0;
   });
   useEffect(() => () => surface.dispose(), [surface]);
 
   const apronGeo = useMemo(() => {
     const w = FIELD_X * 2 + 34;
     const h = FIELD_Z * 2 + 30;
+    // GLSL paints the surround by its distance from the turf. Only native
+    // WebGPU still needs the colours in the vertices.
+    if (webgl2) return new THREE.PlaneGeometry(w, h);
     const g = new THREE.PlaneGeometry(w, h, 16, 12);
     const pos = g.getAttribute("position");
     const colors = new Float32Array(pos.count * 3);
@@ -445,18 +374,18 @@ export function Pitch({
     }
     g.setAttribute("color", new THREE.BufferAttribute(colors, 3));
     return g;
-  }, []);
+  }, [webgl2]);
   useEffect(() => () => apronGeo.dispose(), [apronGeo]);
   const apronMat = useMemo(() => {
     const mat = new THREE.MeshStandardMaterial({
-      vertexColors: true,
+      vertexColors: !webgl2,
       roughness: 0.9 - wet * 0.28,
-      color: night ? "#3b4c5c" : "#8f9ca8",
+      color: webgl2 ? (night ? "#c9cfd4" : "#e9ecee") : night ? "#3b4c5c" : "#8f9ca8",
     });
     if (webgl2) {
       const halfFieldX = (FIELD_X + 5).toFixed(2);
       const halfFieldZ = (FIELD_Z + 5).toFixed(2);
-      mat.customProgramCacheKey = () => "stadium-apron-track-v2";
+      mat.customProgramCacheKey = () => "stadium-apron-track-v3";
       mat.onBeforeCompile = (shader) => {
         shader.uniforms["uWetApron"] = { value: wet };
         shader.vertexShader = shader.vertexShader
@@ -475,20 +404,17 @@ export function Pitch({
             float dx = aPos.x - ${halfFieldX};
             float dz = aPos.y - ${halfFieldZ};
             float outside = max(dx, dz);
-            // Drainage grate collar immediately surrounding the pitch turf.
-            float drainStrip = (1.0 - smoothstep(0.15, 0.55, abs(outside - 0.55))) * step(-0.2, outside);
-            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.06, 0.08, 0.1), drainStrip * 0.7);
-            // Subtle synthetic track & warm-up lane lines behind goals and touchlines.
-            float laneA = 1.0 - smoothstep(0.05, 0.16, abs(outside - 2.35));
-            float laneB = 1.0 - smoothstep(0.05, 0.16, abs(outside - 5.15));
-            float endBay = smoothstep(0.0, 1.0, dx) * (1.0 - smoothstep(14.0, 17.5, aPos.y));
-            float dash = step(0.45, fract(vApronXZ.y * 0.45 + vApronXZ.x * 0.45));
-            float trackLines = clamp(laneA * 0.55 + laneB * 0.45 + endBay * dash * (1.0 - smoothstep(0.05, 0.16, abs(dx - 3.7))) * 0.4, 0.0, 1.0);
-            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.42, 0.48, 0.52), trackLines * 0.42);
-            // Fine rubber/concrete grain prevents flat grey slab appearance behind goals.
+            // About a metre of synthetic grass, then washed concrete. Both stay
+            // darker than the turf: neither may pass for more pitch or frame it
+            // in a pale ring.
+            diffuseColor.rgb *= mix(vec3(0.040, 0.100, 0.034), vec3(0.075, 0.079, 0.083),
+              smoothstep(0.92, 1.08, outside));
+            // Drainage grate where the green ends: a wide one framed the pitch in black.
+            float drainStrip = 1.0 - smoothstep(0.08, 0.16, abs(outside - 1.0));
+            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.020, 0.024, 0.028), drainStrip * 0.7);
+            // Grain prevents a flat grey slab behind the goals.
             float grain = sin(vApronXZ.x * 4.3 + sin(vApronXZ.y * 3.1)) * cos(vApronXZ.y * 4.7 - vApronXZ.x * 2.3);
-            float microGrain = sin(vApronXZ.x * 16.0 - vApronXZ.y * 12.0) * cos(vApronXZ.y * 15.0 + vApronXZ.x * 9.0);
-            diffuseColor.rgb *= (0.91 + grain * 0.08 + microGrain * 0.03) * mix(1.0, 0.78, uWetApron);`,
+            diffuseColor.rgb *= (0.94 + grain * 0.08) * mix(1.0, 0.78, uWetApron);`,
           )
           .replace(
             "#include <opaque_fragment>",
@@ -501,6 +427,7 @@ export function Pitch({
             #include <opaque_fragment>`,
           );
       };
+      underStands(mat);
     }
     return mat;
   }, [night, webgl2, wet]);
@@ -508,14 +435,19 @@ export function Pitch({
 
   return (
     <group>
+      {/* Three draws solid things by the age of their material, not by distance.
+          A new quality rebuilds the turf alone: from then on it came last, shaded
+          again over its surround and over what lies on the grass. Keep the order
+          of a fresh match: leaves (-1), turf, what the turf hides, all the rest. */}
       <mesh
         rotation={[-Math.PI / 2, 0, 0]}
         position={[0, -0.04, 0]}
         geometry={apronGeo}
         material={apronMat}
+        renderOrder={-0.25}
         receiveShadow
       />
-      <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} renderOrder={-0.5} receiveShadow>
         <planeGeometry args={[FIELD_X * 2 + 10, FIELD_Z * 2 + 10]} />
         <primitive object={surface} attach="material" />
       </mesh>
@@ -551,21 +483,16 @@ export function Pitch({
           />
         </mesh>
       ) : null}
-      {quality !== "baixa" && (
-        <Sward sim={sim} surface={surface} snow={snow} webgl2={webgl2} wet={wet} night={night} />
+      {low ? null : webgl2 ? (
+        <Sward sim={sim} surface={surface} snow={snow} />
+      ) : (
+        <GrassField wet={wet} />
       )}
-      {quality !== "baixa" && wet > 0.52 ? (
-        <Puddles wet={wet} webgl2={webgl2} night={night} />
-      ) : null}
-      <Goal side={1} quality={quality} sim={sim} />
-      <Goal side={-1} quality={quality} sim={sim} />
+      {/* WebGL2 floods the worn turf inside the pitch shader. */}
+      {!webgl2 && !low && wet > 0.52 ? <Puddles wet={wet} night={night} /> : null}
+      <Goal side={1} quality={quality} sim={sim} webgl2={webgl2} />
+      <Goal side={-1} quality={quality} sim={sim} webgl2={webgl2} />
       <CornerFlags sim={sim} webgl2={webgl2} />
     </group>
   );
 }
-
-/**
- * Chuva e neve: partículas instanciadas que caem num volume em volta da
- * câmera, inclinadas pelo vento. Nada de física — só movimento contínuo com
- * recolocação ao chegar ao chão, o que mantém o custo baixíssimo.
- */

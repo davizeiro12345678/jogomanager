@@ -1,0 +1,167 @@
+import { featureMessages, type FeatureMessages } from "./feature-messages";
+import type { Lang } from "./locale-catalog";
+
+const pt = {
+  title: "Finanças",
+  estável: "As contas estão em dia.",
+  atenção: "As contas pedem atenção.",
+  crítico: "As contas estão em risco.",
+  runway: "Contando só jogos em casa, o caixa dura {n} semanas.",
+  runwayOne: "Contando só jogos em casa, o caixa dura 1 semana.",
+  growing: "Uma semana com jogo em casa fecha no positivo.",
+
+  cash: "Caixa",
+  net: "Saldo da semana",
+
+  plan: "Plano de gastos",
+  planHint: "Vale para todas as semanas até você mudar.",
+  prudente: "Prudente",
+  prudenteHint: "Protege o caixa e corta os olheiros.",
+  equilibrado: "Equilibrado",
+  equilibradoHint: "Mantém base, medicina, olheiros e comercial.",
+  crescimento: "Crescimento",
+  crescimentoHint: "Gasta mais para evoluir jovens e evitar lesões.",
+
+  ticket: "Ingresso",
+  price: "Preço",
+  ticketHint: "Ingresso caro rende mais por pessoa e afasta a torcida.",
+  usePrice: "Usar este preço",
+  apoio: "A torcida está com o time.",
+  cobrança: "A torcida cobra resultados.",
+  protesto: "A torcida protesta.",
+
+  stadium: "Estádio",
+  seats: "{n} lugares",
+  expand: "Ampliar 5.000 lugares",
+  expandCost: "A obra custa {fee}.",
+  missing: "A obra custa {fee}. Faltam {gap} no caixa.",
+  sure: "Ampliar o estádio?",
+  sureText: "O clube paga {fee} agora e passa a ter {n} lugares. A obra não tem volta.",
+  keep: "Agora não",
+  refused: "A obra não foi possível agora. Confira o caixa e tente de novo.",
+
+  week: "Uma semana com jogo em casa",
+  comes: "Entra",
+  goes: "Sai",
+  sources: "Televisão|Desempenho|Patrocínio|Bilheteria|Bar e loja|Comercial",
+  bills: "Salários|Comissão técnica|Base|Medicina|Olheiros|Comercial|Viagens|Estádio",
+
+  entries: "Últimos lançamentos",
+  when: "Temporada {s}, rodada {n}",
+  operacao: "Semana do clube",
+  mercado: "Transferência",
+  infraestrutura: "Estrutura",
+  premio: "Prêmio",
+};
+
+const messages: FeatureMessages<keyof typeof pt> = {
+  pt,
+  en: {
+    title: "Finances",
+    estável: "The books are healthy.",
+    atenção: "The books need attention.",
+    crítico: "The books are at risk.",
+    runway: "Counting home matches only, your cash lasts {n} weeks.",
+    runwayOne: "Counting home matches only, your cash lasts 1 week.",
+    growing: "A week with a home match ends in the black.",
+
+    cash: "Cash",
+    net: "Weekly balance",
+
+    plan: "Spending plan",
+    planHint: "Applies every week until you change it.",
+    prudente: "Careful",
+    prudenteHint: "Protects your cash and cuts scouting.",
+    equilibrado: "Balanced",
+    equilibradoHint: "Keeps youth, medical, scouting and commercial going.",
+    crescimento: "Growth",
+    crescimentoHint: "Spends more to develop youth and prevent injuries.",
+
+    ticket: "Tickets",
+    price: "Price",
+    ticketHint: "A dear ticket earns more per person and keeps fans away.",
+    usePrice: "Use this price",
+    apoio: "The fans are behind the team.",
+    cobrança: "The fans want results.",
+    protesto: "The fans are protesting.",
+
+    stadium: "Stadium",
+    seats: "{n} seats",
+    expand: "Add 5,000 seats",
+    expandCost: "The work costs {fee}.",
+    missing: "The work costs {fee}. You are {gap} short.",
+    sure: "Expand the stadium?",
+    sureText: "The club pays {fee} now and will have {n} seats. The work cannot be undone.",
+    keep: "Not now",
+    refused: "The work was not possible now. Check your cash and try again.",
+
+    week: "A week with a home match",
+    comes: "Comes in",
+    goes: "Goes out",
+    sources: "Television|Performance|Sponsor|Gate|Bar and shop|Commercial",
+    bills: "Wages|Coaching staff|Youth|Medical|Scouting|Commercial|Travel|Stadium",
+
+    entries: "Latest entries",
+    when: "Season {s}, round {n}",
+    operacao: "Club week",
+    mercado: "Transfer",
+    infraestrutura: "Facilities",
+    premio: "Prize",
+  },
+  es: {
+    title: "Finanzas",
+    estável: "Las cuentas están al día.",
+    atenção: "Las cuentas piden atención.",
+    crítico: "Las cuentas están en riesgo.",
+    runway: "Contando solo partidos en casa, la caja dura {n} semanas.",
+    runwayOne: "Contando solo partidos en casa, la caja dura 1 semana.",
+    growing: "Una semana con partido en casa cierra en positivo.",
+
+    cash: "Caja",
+    net: "Saldo semanal",
+
+    plan: "Plan de gastos",
+    planHint: "Vale para todas las semanas hasta que lo cambies.",
+    prudente: "Prudente",
+    prudenteHint: "Protege la caja y recorta los ojeadores.",
+    equilibrado: "Equilibrado",
+    equilibradoHint: "Mantiene cantera, medicina, ojeadores y comercial.",
+    crescimento: "Crecimiento",
+    crescimentoHint: "Gasta más para desarrollar jóvenes y evitar lesiones.",
+
+    ticket: "Entradas",
+    price: "Precio",
+    ticketHint: "Una entrada cara rinde más por persona y aleja a la afición.",
+    usePrice: "Usar este precio",
+    apoio: "La afición está con el equipo.",
+    cobrança: "La afición exige resultados.",
+    protesto: "La afición protesta.",
+
+    stadium: "Estadio",
+    seats: "{n} asientos",
+    expand: "Ampliar 5.000 asientos",
+    expandCost: "La obra cuesta {fee}.",
+    missing: "La obra cuesta {fee}. Faltan {gap} en la caja.",
+    sure: "¿Ampliar el estadio?",
+    sureText:
+      "El club paga {fee} ahora y pasa a tener {n} asientos. La obra no tiene vuelta atrás.",
+    keep: "Ahora no",
+    refused: "La obra no fue posible ahora. Revisa la caja e inténtalo de nuevo.",
+
+    week: "Una semana con partido en casa",
+    comes: "Entra",
+    goes: "Sale",
+    sources: "Televisión|Rendimiento|Patrocinio|Taquilla|Bar y tienda|Comercial",
+    bills: "Salarios|Cuerpo técnico|Cantera|Medicina|Ojeadores|Comercial|Viajes|Estadio",
+
+    entries: "Últimos movimientos",
+    when: "Temporada {s}, jornada {n}",
+    operacao: "Semana del club",
+    mercado: "Traspaso",
+    infraestrutura: "Instalaciones",
+    premio: "Premio",
+  },
+};
+
+export type FinanceMessages = Readonly<Record<keyof typeof pt, string>>;
+export const financeMessages = (lang: Lang) => featureMessages(lang, messages);

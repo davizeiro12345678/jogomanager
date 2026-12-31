@@ -38,8 +38,9 @@ export const AmbientLife = memo(function AmbientLife({ time }: { time: TimeOfDay
     for (let i = 0; i < BIRDS; i++) {
       birdSeeds.set(
         [
-          38 + (i % 3) * 14 + ((i * 7) % 9),
-          48 + ((i * 13) % 12),
+          // Outside the ground: over the pitch they crossed the high cameras.
+          88 + (i % 3) * 12 + ((i * 7) % 9),
+          34 + ((i * 13) % 14),
           (0.05 + (i % 4) * 0.012) * (i % 2 ? 1 : -1),
           (i / BIRDS) * Math.PI * 2,
         ],
@@ -78,7 +79,8 @@ export const AmbientLife = memo(function AmbientLife({ time }: { time: TimeOfDay
     moth.setAttribute("position", new THREE.BufferAttribute(mothPositions, 3));
     moth.setAttribute("ambientSeed", new THREE.BufferAttribute(mothSeeds, 4));
     const birdMaterial = new THREE.MeshBasicMaterial({ color: "#cfd7df", side: THREE.DoubleSide });
-    const paperMaterial = new THREE.MeshBasicMaterial({ color: "#e8e4d8", side: THREE.DoubleSide });
+    // Unlit: a grey that passes for white paper in the shade of the roof too.
+    const paperMaterial = new THREE.MeshBasicMaterial({ color: "#8f8b82", side: THREE.DoubleSide });
     const mothMaterial = new THREE.PointsMaterial({
       ...POINT_CAP,
       color: "#ffe9b8",

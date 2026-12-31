@@ -1,4 +1,4 @@
-import { createFileRoute, Link, notFound } from "@tanstack/react-router";
+import { createFileRoute, notFound } from "@tanstack/react-router";
 
 import { leagueFaq } from "@/lib/league-faq";
 
@@ -8,6 +8,7 @@ import { LEAGUE_LABELS } from "@/lib/league-labels";
 
 import { getLeagueTable } from "@/lib/real-football.functions";
 import { LeaguePage } from "@/pages/tabelas.$slug";
+import { LeagueNotFound, LeagueUnavailable } from "@/components/LeagueFailure";
 
 export const Route = createFileRoute("/tabelas/$slug")({
   loader: async ({ params }) => {
@@ -33,7 +34,7 @@ export const Route = createFileRoute("/tabelas/$slug")({
     const scorer = table?.scorers[0];
     const path = `/tabelas/${params.slug}`;
     const title = `Tabela ${label.name}${season ? ` ${season}` : ""}: classificação, artilharia e análise`;
-    const description = `Classificação da ${label.name} (${label.country})${leader ? ` com ${leader} na liderança` : ""}${scorer ? `, artilharia (${scorer.name}, ${scorer.goals} gols)` : ""}, promessas, casa x fora e desfalques.`;
+    const description = `Classificação: ${label.name} (${label.country})${leader ? ` com ${leader} na liderança` : ""}${scorer ? `, artilharia (${scorer.name}, gols: ${scorer.goals})` : ""}, promessas, casa x fora e desfalques.`;
     const faq = table ? leagueFaq(table, label.name) : [];
     return {
       meta: seoMeta({ title, description, path, type: "article" }),
@@ -63,22 +64,7 @@ export const Route = createFileRoute("/tabelas/$slug")({
       ],
     };
   },
-  notFoundComponent: () => (
-    <main className="pitch-bg min-h-dvh px-4 py-20 text-center">
-      <h1 className="font-display text-3xl">Liga não encontrada</h1>
-      <Link to="/tabelas" className="mt-6 inline-block text-primary underline">
-        Ver todas as tabelas
-      </Link>
-    </main>
-  ),
-  errorComponent: () => (
-    <main className="pitch-bg min-h-dvh px-4 py-20 text-center">
-      <h1 className="font-display text-3xl">Não foi possível carregar a tabela</h1>
-      <p className="mt-3 text-muted-foreground">Tente novamente em alguns instantes.</p>
-      <Link to="/tabelas" className="mt-6 inline-block text-primary underline">
-        Voltar às tabelas
-      </Link>
-    </main>
-  ),
+  notFoundComponent: LeagueNotFound,
+  errorComponent: LeagueUnavailable,
   component: LeaguePage,
 });

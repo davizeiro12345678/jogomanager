@@ -12,7 +12,8 @@ const normalScale = [0.255, 0.14, 0.255] as const;
  * It retains one garment/draw for the team without custom renderer shaders. */
 export function lowShortsGeometry(ultra = false) {
   const geometry = footballShorts(
-    template,
+    // Few facets cut the corners of the cloth more than those of the thigh.
+    ultra ? template : { ...template, legR: 0.365 },
     ultra ? 16 : 8,
     ultra ? { waistRows: 6, legRows: 5 } : { waistRows: 4, legRows: 2 },
   );

@@ -1,21 +1,28 @@
-/** Visual only. The shade faux-occlusion uses the same front roof edge and
- * height as StadiumRoof, when there isn't a dynamic shadow pass. */
+import { BOWL_FRONT } from "./stadium-bowl-layout";
+import type { SunwardEdge } from "./stadium-structure";
+
+const FRONT_ROW = 3.2;
+
+/** Visual only. The ground outwards of where the sun clears `edge`, the roof or
+ * the back of the stands that are drawn, lies in their shade. */
 export function roofPitchShade(
   key: readonly [number, number, number],
-  field: readonly [number, number],
-  rings: number,
+  edge: SunwardEdge,
   strength: number,
 ) {
   const [x, y, z] = key;
-  const outer = 9 + rings * 1.5;
-  const roofHeight = 9 + rings * 1.45;
-  const reach = Math.max(1, y);
+  const throwX = Math.abs(x) / Math.max(1, y);
+  const throwZ = Math.abs(z) / Math.max(1, y);
+  const rooms = edge.rooms ? edge.rooms.z - edge.rooms.y * throwZ : Infinity;
   return {
-    edgeX: field[0] + outer - 2 - (roofHeight * Math.abs(x)) / reach,
-    edgeZ: field[1] + outer - 2 - (roofHeight * Math.abs(z)) / reach,
+    // A sun steeper than the rake clears the back of an open stand and still
+    // meets the heads of its front row.
+    edgeX: Math.min(edge.x - edge.y * throwX, BOWL_FRONT.x - FRONT_ROW * throwX),
+    edgeZ: Math.min(edge.z - edge.y * throwZ, rooms, BOWL_FRONT.z - FRONT_ROW * throwZ),
+    turn: edge.turn,
     sideX: Math.sign(x),
     sideZ: Math.sign(z),
-    strength: Math.max(0, Math.min(0.52, strength)),
+    strength: Math.max(0, Math.min(1, strength)),
   };
 }
 

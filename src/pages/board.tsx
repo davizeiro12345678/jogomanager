@@ -1,180 +1,250 @@
+import { Link } from "@tanstack/react-router";
+
+import { AskFirst } from "@/components/game/AskFirst";
+import { useCareerChange } from "@/components/game/career-change";
 import { Crest } from "@/components/game/Crest";
-
 import { GameShell } from "@/components/game/GameShell";
-
-import { NoCareer, ScreenHeader, SectionCard } from "@/components/game/screen-kit";
-
+import { LedgerEntry } from "@/components/game/LedgerEntry";
+import { shortMoney } from "@/components/game/market/money-week";
+import { NoCareer, SectionCard } from "@/components/game/screen-kit";
+import { toneFor } from "@/components/ui/hud-tone";
+import { useListMotion } from "@/components/ui/use-list-motion";
 import { resign, takeJob, upgradeStaff } from "@/game/career";
-
+import { seasonStanding } from "@/game/career-desk";
+import { staffUpgradeCost } from "@/game/career-staff";
 import { CLUBS, getLeague } from "@/game/data/leagues";
-
 import { formatMoney } from "@/game/economy";
-
-import { staffBill } from "@/game/events";
-
-import { useCareer } from "@/hooks/useCareer";
-
-import { panelMessages } from "@/i18n/panel-messages";
-
-import { useT } from "@/i18n/provider";
-
+import { staffBill, staffCost } from "@/game/events";
 import type { Staff } from "@/game/types";
+import { useCareer } from "@/hooks/useCareer";
+import { boardMessages } from "@/i18n/board-messages";
+import { featureMessageLanguage, fillMessage } from "@/i18n/feature-messages";
+import { useT } from "@/i18n/provider";
+import "@/components/game/career-file.css";
 
-const STAFF_LABEL: Record<keyof Staff, string> = {
-  assistente: "Treinador auxiliar",
-  preparador: "Preparador físico",
-  medico: "Departamento médico",
-  olheiro: "Olheiros",
-};
+const ROLES = [
+  "assistente",
+  "preparador",
+  "medico",
+  "olheiro",
+] as const satisfies readonly (keyof Staff)[];
+const TOP_LEVEL = 5;
+const riskOf = (pressure: number) => (pressure >= 80 ? "bad" : pressure >= 50 ? "warn" : "good");
 
+/** What the board thinks of you, who works with you, and who wants you. */
 export function BoardPage() {
+  const { career: ready, settling, isLoading, saving, update } = useCareer();
   const { lang } = useT();
-  const text = panelMessages(lang);
-  const { career, update, isLoading } = useCareer();
+  const words = boardMessages(lang);
+  const locale = featureMessageLanguage(lang);
+  const invitations = useListMotion<HTMLUListElement>();
+  const change = useCareerChange(update);
+  // Each choice saves the career; the page stays in place while it lands.
+  const career = ready ?? settling;
   if (!career) return <NoCareer loading={isLoading} />;
 
+  const locked = saving || !ready;
   const club = CLUBS[career.clubId]!;
-  const risk = career.pressure >= 80 ? "alto" : career.pressure >= 50 ? "médio" : "baixo";
+  const standing = seasonStanding(career);
+  const risk = riskOf(career.pressure);
+  const money = (value: number, digits = 1) => formatMoney(value, digits, locale);
+  const { budget } = career.finances;
+
+  const offers = career.jobOffers.filter((offer) => CLUBS[offer.clubId]);
+  const invites = (
+    <SectionCard title={words.offers}>
+      {offers.length ? (
+        <ul ref={invitations} className="file-rows">
+          {offers.map((offer) => {
+            const suitor = CLUBS[offer.clubId]!;
+            return (
+              <li key={offer.id} className="flex-wrap">
+                <Crest club={suitor} size={40} />
+                <span className="min-w-0 flex-1">
+                  <strong>{suitor.name}</strong>
+                  <small>
+                    {fillMessage(words.offer, {
+                      league: getLeague(offer.leagueId).name,
+                      budget: money(offer.budget),
+                      n: offer.objective,
+                    })}
+                  </small>
+                </span>
+                <AskFirst
+                  label={words.sign}
+                  subject={suitor.name}
+                  // The only way back to work is the one thing to do on this page.
+                  variant={career.sacked && offers.length === 1 ? "default" : "outline"}
+                  yesVariant="default"
+                  disabled={locked}
+                  question={fillMessage(words.askJob, { club: suitor.name })}
+                  detail={fillMessage(words.askJobText, {
+                    budget: money(offer.budget),
+                    n: offer.objective,
+                  })}
+                  yes={words.yesJob}
+                  no={words.notNow}
+                  onYes={() =>
+                    change(career, {
+                      apply: (now) => takeJob(now, offer.id),
+                      refused: words.refusedJob,
+                      focus: "board-head",
+                    })
+                  }
+                />
+              </li>
+            );
+          })}
+        </ul>
+      ) : (
+        <p className="text-sm">
+          <strong>{words.noOffers}</strong>{" "}
+          <span className="text-muted-foreground">{words.noOffersHint}</span>
+        </p>
+      )}
+    </SectionCard>
+  );
 
   return (
     <GameShell career={career}>
-      <div className="grid gap-4 lg:grid-cols-2">
-        <SectionCard className="rounded-2xl border border-border/60 surface-card p-5">
-          <ScreenHeader title="Sala da diretoria" />
-          <p className="mt-1 text-sm text-muted-foreground">
-            {club.name} espera terminar em {career.objective}º ou melhor.
+      <div className="file-page" lang={locale} dir="ltr">
+        <header id="board-head" className="file-head">
+          <h1>{words.title}</h1>
+          <p>
+            {career.sacked ? (
+              words.noClub
+            ) : (
+              <>
+                {fillMessage(words.goal, { club: club.name, n: career.objective })}{" "}
+                {standing.started && standing.position
+                  ? fillMessage(words.place, { n: standing.position })
+                  : null}
+              </>
+            )}
           </p>
-          <dl className="mt-4 grid grid-cols-2 gap-3 text-sm">
-            <div>
-              <dt className="text-muted-foreground">Aprovação diretoria</dt>
-              <dd className="font-display text-xl">{career.approval}%</dd>
-            </div>
-            <div>
-              <dt className="text-muted-foreground">Aprovação torcida</dt>
-              <dd className="font-display text-xl">{career.fanApproval}%</dd>
-            </div>
-            <div>
-              <dt className="text-muted-foreground">Pressão</dt>
-              <dd className="font-display text-xl">{career.pressure}%</dd>
-            </div>
-            <div>
-              <dt className="text-muted-foreground">Risco de demissão</dt>
-              <dd className="font-display text-xl capitalize">{risk}</dd>
-            </div>
-          </dl>
+        </header>
 
-          {!career.sacked ? (
-            <button
-              onClick={() => update(resign(career))}
-              className="mt-4 rounded-lg border border-destructive/60 px-4 py-2 font-display text-sm uppercase tracking-wider text-destructive hover:bg-destructive/10"
-            >
-              Pedir demissão
-            </button>
-          ) : (
-            <p className="mt-4 rounded-lg bg-destructive/10 p-3 text-sm text-destructive">
-              Você está sem clube. Escolha um convite abaixo para voltar a trabalhar.
-            </p>
-          )}
-        </SectionCard>
+        {career.sacked ? (
+          invites
+        ) : (
+          <>
+            <div className="file-ledger">
+              <LedgerEntry
+                label={words.trust}
+                value={`${Math.round(career.approval)}%`}
+                tone={toneFor(career.approval, { good: 55, warn: 35 })}
+                hint={words.trustHint}
+              />
+              <LedgerEntry
+                label={words.fans}
+                value={`${Math.round(career.fanApproval)}%`}
+                tone={toneFor(career.fanApproval, { good: 55, warn: 35 })}
+                hint={words.fansHint}
+              />
+              <LedgerEntry
+                label={words.pressure}
+                value={`${Math.round(career.pressure)}%`}
+                tone={risk}
+                hint={words[`risk_${risk}`]}
+              />
+              <LedgerEntry
+                to="/finances"
+                label={words.staffCost}
+                value={money(staffBill(career), 2)}
+                hint={words.staffCostHint}
+              />
+            </div>
 
-        <SectionCard className="rounded-2xl border border-border/60 surface-card p-5">
-          <h2 className="font-display text-xl uppercase tracking-wide">Comissão técnica</h2>
-          <p className="text-xs text-muted-foreground">
-            Custo semanal: {formatMoney(staffBill(career))}
-          </p>
-          <ul className="mt-3 space-y-2">
-            {(Object.keys(STAFF_LABEL) as (keyof Staff)[]).map((role) => (
-              <li
-                key={role}
-                className="flex items-center gap-3 rounded-xl border border-border/40 bg-background/40 p-3"
-              >
-                <div>
-                  <p className="text-sm font-medium">{STAFF_LABEL[role]}</p>
-                  <p className="text-xs text-muted-foreground">Nível {career.staff[role]}/5</p>
+            <div className="file-stack">
+              <div className="file-stack file-pair items-start">
+                <SectionCard id="board-staff" title={words.staff}>
+                  <ul className="file-rows">
+                    {ROLES.map((role) => {
+                      const level = career.staff[role];
+                      const price = staffUpgradeCost(level);
+                      const week = shortMoney(staffCost(level + 1) - staffCost(level), locale);
+                      // Once the next step is out of reach, this row has no button to go back to.
+                      const again =
+                        level + 1 < TOP_LEVEL && budget - price >= staffUpgradeCost(level + 1);
+                      return (
+                        <li key={role} className="flex-wrap">
+                          <span className="min-w-0 flex-1">
+                            <strong>{words[role]}</strong>
+                            <small>
+                              {level < TOP_LEVEL
+                                ? fillMessage(words.level, { n: level, week })
+                                : null}{" "}
+                              {role === "olheiro" ? words.olheiroHint : null}
+                            </small>
+                          </span>
+                          {level >= TOP_LEVEL ? (
+                            <span className="file-note">{words.top}</span>
+                          ) : budget < price ? (
+                            <span className="file-note">
+                              {fillMessage(words.short, { gap: money(price - budget) })}
+                            </span>
+                          ) : (
+                            <AskFirst
+                              label={fillMessage(words.improve, { fee: money(price) })}
+                              subject={words[role]}
+                              variant="outline"
+                              yesVariant="default"
+                              disabled={locked}
+                              question={fillMessage(words.askStaff, {
+                                role: words[role].toLocaleLowerCase(locale),
+                              })}
+                              detail={fillMessage(words.askStaffText, {
+                                from: level,
+                                to: level + 1,
+                                fee: money(price),
+                                week,
+                              })}
+                              yes={words.yesStaff}
+                              no={words.notNow}
+                              onYes={() =>
+                                change(career, {
+                                  apply: (now) => upgradeStaff(now, role),
+                                  refused: words.refusedStaff,
+                                  focus: again ? undefined : "board-staff",
+                                })
+                              }
+                            />
+                          )}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </SectionCard>
+                {invites}
+              </div>
+
+              <SectionCard title={words.post}>
+                <p className="file-note">{words.postHint}</p>
+                <div className="mt-2 flex flex-wrap items-center gap-4">
+                  <Link to="/perfil" className="file-card-link">
+                    {words.profile}
+                  </Link>
+                  <AskFirst
+                    label={words.resign}
+                    variant="outline"
+                    disabled={locked}
+                    question={fillMessage(words.askResign, { club: club.name })}
+                    detail={words.askResignText}
+                    yes={words.yesResign}
+                    no={words.stay}
+                    onYes={() =>
+                      change(career, {
+                        apply: resign,
+                        refused: words.refusedResign,
+                        focus: "board-head",
+                      })
+                    }
+                  />
                 </div>
-                <button
-                  disabled={career.staff[role] >= 5}
-                  onClick={() => update(upgradeStaff(career, role))}
-                  className="ml-auto rounded-md bg-secondary px-3 py-1.5 text-xs uppercase tracking-wider disabled:opacity-40"
-                >
-                  {text.improve} ({formatMoney((career.staff[role] + 1) * 1.2, 1, lang)})
-                </button>
-              </li>
-            ))}
-          </ul>
-        </SectionCard>
-
-        <SectionCard className="rounded-2xl border border-border/60 surface-card p-5 lg:col-span-2">
-          <h2 className="font-display text-xl uppercase tracking-wide">
-            Clubes interessados em você
-          </h2>
-          {career.jobOffers.length === 0 ? (
-            <p className="mt-2 text-sm text-muted-foreground">
-              Nenhum convite no momento. Bons resultados atraem propostas.
-            </p>
-          ) : (
-            <ul className="mt-3 grid gap-2 md:grid-cols-2">
-              {career.jobOffers.map((j) => {
-                const c = CLUBS[j.clubId];
-                if (!c) return null;
-                return (
-                  <li
-                    key={j.id}
-                    className="flex items-center gap-3 rounded-xl border border-border/40 bg-background/40 p-3"
-                  >
-                    <Crest club={c} size={40} />
-                    <div>
-                      <p className="font-medium">{c.name}</p>
-                      <p className="text-xs text-muted-foreground">
-                        {getLeague(j.leagueId).name} · orçamento {formatMoney(j.budget)} · objetivo{" "}
-                        {j.objective}º
-                      </p>
-                    </div>
-                    <button
-                      onClick={() => update(takeJob(career, j.id))}
-                      className="ml-auto shrink-0 whitespace-nowrap rounded-md bg-primary px-3 py-1.5 text-xs uppercase tracking-wider text-primary-foreground"
-                    >
-                      Assinar
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </SectionCard>
-
-        <SectionCard className="rounded-2xl border border-border/60 surface-card p-5 lg:col-span-2">
-          <h2 className="font-display text-xl uppercase tracking-wide">Carreira do treinador</h2>
-          <ul className="mt-3 space-y-2 text-sm">
-            {career.managerHistory.map((h, i) => {
-              const c = CLUBS[h.clubId];
-              return (
-                <li key={i} className="flex items-center gap-3">
-                  {c ? <Crest club={c} size={26} /> : null}
-                  <span className="font-medium">{c?.name ?? h.clubId}</span>
-                  <span className="text-muted-foreground">
-                    Temporada {h.from}
-                    {h.to ? `–${h.to}` : " · atual"} · {h.note}
-                  </span>
-                </li>
-              );
-            })}
-          </ul>
-          {career.trophies.length > 0 ? (
-            <div className="mt-4">
-              <h3 className="font-display text-sm uppercase tracking-widest text-muted-foreground">
-                Sala de troféus
-              </h3>
-              <ul className="mt-2 flex flex-wrap gap-2 text-sm">
-                {career.trophies.map((t, i) => (
-                  <li key={i} className="rounded-lg bg-yellow-500/15 px-3 py-1 text-yellow-400">
-                    🏆 {t.name} · T{t.season}
-                  </li>
-                ))}
-              </ul>
+              </SectionCard>
             </div>
-          ) : null}
-        </SectionCard>
+          </>
+        )}
       </div>
     </GameShell>
   );

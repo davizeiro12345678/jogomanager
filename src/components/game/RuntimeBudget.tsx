@@ -3,6 +3,7 @@ import { useFrame } from "@react-three/fiber";
 
 import { useEffect, useMemo, useRef } from "react";
 
+import { isOutputHeld } from "@/game/composed-output";
 import { GRAPHICS_PROFILES, type GraphicsTier } from "@/game/contracts/graphics-profile";
 
 import { QualityGovernor } from "@/game/quality-governor";
@@ -10,6 +11,11 @@ import { Performance120Governor, type Performance120State } from "@/game/perform
 import type { FrameTarget } from "@/game/visual-settings";
 import { isCoarsePointer } from "@/game/device";
 import { MOBILE_TARGET_P95_MS } from "@/game/mobile-render-budget";
+
+/** Seconds of play before a desktop match is judged. Shaders compile and the
+ * first athletes are built in them: that stall cost the picture a third of its
+ * sharpness, and a 60 FPS match has too little headroom to earn it back. */
+const DESKTOP_WARMUP_SECONDS = 4;
 
 export function RuntimeBudget({
   tier,
@@ -45,6 +51,7 @@ export function RuntimeBudget({
   const previous = useRef(0);
   const previous120 = useRef<Performance120State | null>(null);
   const resume = useRef(false);
+  const warmup = useRef(isCoarsePointer() ? 0 : DESKTOP_WARMUP_SECONDS);
   useEffect(() => {
     previous.current = 0;
     onChange(0);
@@ -72,10 +79,15 @@ export function RuntimeBudget({
     governor120?.resetWindow();
     resume.current = true;
   }, [governor, governor120, suspended]);
-  useFrame((_, dt) => {
-    if (!enabled || suspended || document.hidden) return;
+  useFrame(({ gl }, dt) => {
+    // Nothing is drawn while the programs are prepared, so nothing is judged yet.
+    if (!enabled || suspended || document.hidden || isOutputHeld(gl)) return;
     if (resume.current) {
       resume.current = false;
+      return;
+    }
+    if (warmup.current > 0) {
+      warmup.current -= dt;
       return;
     }
     if (governor120 && onPerformance120Change) {

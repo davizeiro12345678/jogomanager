@@ -9,7 +9,9 @@ export function calculatePlayerRatings(
 ): PlayerRating[] {
   const all = [...players, ...subsOut];
   return all.map((p) => {
-    const mins = Math.max(1, p.minutes + (subsOut.includes(p) ? 0 : minute - p.onSince));
+    // A dismissal closes the count. A checkpoint from before that rule has zero there.
+    const left = subsOut.includes(p) || (p.sentOff && p.minutes > 0);
+    const mins = Math.max(1, p.minutes + (left ? 0 : minute - p.onSince));
     const scored = stats[p.side].goals;
     const conceded = stats[p.side === "home" ? "away" : "home"].goals;
     let r = 6.1;

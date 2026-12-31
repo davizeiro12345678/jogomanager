@@ -17,10 +17,10 @@
 // ============================================================================
 
 import * as THREE from "three";
-import { FOOTBALL_BOOT_PROFILE, bootCrossSectionAt } from "./boot-profile";
+import { FOOTBALL_BOOT_PROFILE } from "./boot-profile";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { rigSectionData } from "./rig-geometry-worker-client";
 import {
+  generateRigSectionFallback,
   rigSectionIndices,
   rigSectionVertexCount,
   type RigSectionInput,
@@ -172,11 +172,7 @@ export function anatomicalSection(
     roundness,
     caps: capBits,
   };
-  // The synchronous fallback is always available. When the measured Rust gate
-  // is accepted, the same flat input can be warmed in the bounded worker and
-  // reused here without changing topology, UVs or the first rendered frame.
-  const packed = rigSectionData(packedInput);
-  return rigSectionGeometry(packedInput, packed);
+  return rigSectionGeometry(packedInput, generateRigSectionFallback(packedInput));
 }
 
 export function rigSectionGeometry(
@@ -228,29 +224,71 @@ export function refreshSurfaceNormals(geometry: THREE.BufferGeometry) {
   }
 }
 
-/** Sternomastoid contours and a small larynx live on the neck surface itself. */
-export function neckSurface(geometry: THREE.BufferGeometry, radius: number, length: number) {
-  const position = geometry.getAttribute("position");
-  for (let i = 0; i < position.count; i++) {
-    const x = position.getX(i) / radius,
-      y = position.getY(i) / length;
-    const z = position.getZ(i);
-    if (z <= 0) continue;
-    const envelope = Math.sin(Math.min(1, Math.max(0, y / 1.25)) * Math.PI);
-    const collarBase = Math.exp(-(((y - 0.13) / 0.22) ** 2));
+const smooth = THREE.MathUtils.smoothstep;
+const bell = (value: number, centre: number, width: number) =>
+  Math.exp(-(((value - centre) / width) ** 2));
 
-    const tendon = Math.exp(-(((Math.abs(x) - 0.33 - y * 0.3) / 0.18) ** 2));
-    const larynx = Math.exp(-((x / 0.32) ** 2) - ((y - 0.6) / 0.17) ** 2);
-    position.setZ(
-      i,
-      z + radius * envelope * (tendon * 0.033 + larynx * 0.061 + collarBase * 0.023),
-    );
+/** The two cords that run from behind the ears to the notch of the breastbone,
+ * the larynx between them, the trapezius that opens into the shoulders and the
+ * furrow of the nape: one surface, with the shade the jaw and collar cast. */
+export function neckSurface(
+  geometry: THREE.BufferGeometry,
+  radius: number,
+  length: number,
+  // A bare section keeps its breadth; under a head it spreads into the shoulders.
+  spread = false,
+) {
+  const position = geometry.getAttribute("position");
+  const colors = new Float32Array(position.count * 3);
+  // A ridge thinner than the columns are apart breaks up into dents.
+  const uv = geometry.getAttribute("uv");
+  const fine = Math.max(0.25, uv.getX(1) * 5);
+  for (let i = 0; i < position.count; i++) {
+    const x = position.getX(i),
+      y = position.getY(i) / length,
+      z = position.getZ(i);
+    const bearing = Math.abs(Math.atan2(x, z + radius * 0.12));
+    const visible = smooth(y, -0.1, 0.1);
+    const cord = 0.2 + 1.5 * Math.max(0, y) ** 1.1;
+    const hollow =
+      bell(bearing, cord + 0.6, 0.32) * bell(y, 0.18, 0.26) * 0.07 +
+      bell(bearing, cord * 0.45, fine * 0.8) * bell(y, 0.3, 0.3) * 0.055 +
+      bell(bearing, Math.PI, 0.16) * bell(y, 0.75, 0.5) * 0.06;
+    const lift =
+      bell(bearing, cord, fine) * (1 - 0.6 * smooth(y, 0.5, 1)) * 0.085 +
+      bell(bearing, 0, fine * 1.2) * (bell(y, 0.62, 0.13) * 0.1 + bell(y, 0.36, 0.09) * 0.045) +
+      bell(bearing, 2, 0.6) * Math.max(0, 1 - y / 0.75) ** 2 * 0.2 +
+      bell(bearing, 2.7, 0.28) * bell(y, 0.7, 0.5) * 0.05 -
+      hollow;
+    const reach = Math.max(radius * 0.1, Math.hypot(x, z));
+    const scale = 1 + (visible * lift * radius) / reach;
+    if (spread) position.setX(i, x * scale);
+    position.setZ(i, z * scale);
+    const shade =
+      1 -
+      hollow * 1.7 -
+      0.2 * (1 - smooth(y, -0.05, 0.22)) -
+      smooth(y, 0.55, 1.1) * (0.12 + 0.12 * bell(bearing, 0, 1));
+    colors.set([shade, shade * (0.94 + 0.06 * shade), shade * (0.9 + 0.1 * shade)], i * 3);
   }
+  // Turn the diagonals where a cord would cross them: there its crest broke into steps.
+  const index = geometry.getIndex()!;
+  const radial = Math.round(1 / uv.getX(1));
+  const across = (i: number) => Math.abs(position.getX(i));
+  for (let i = 0; i < index.count - radial * 6; i += 6) {
+    const a = index.getX(i),
+      b = index.getX(i + 2);
+    if (b - a !== radial + 1 || across(a + 1) <= across(a) !== position.getZ(a) < 0) continue;
+    index.setX(i + 2, b + 1);
+    index.setX(i + 3, a);
+  }
+  geometry.setAttribute("color", new THREE.BufferAttribute(colors, 3));
   refreshSurfaceNormals(geometry);
   return geometry;
 }
 
-/** Thenar volume and dorsal tendons refine the palm without changing knuckle pivots. */
+/** The ball of the thumb, the heel of the hand, the creases between them and, on
+ * the back, a tendon to every knuckle. The knuckle pivots do not move. */
 export function palmSurface(
   geometry: THREE.BufferGeometry,
   radius: number,
@@ -258,46 +296,64 @@ export function palmSurface(
   wrist?: { width: number; depth: number },
 ) {
   const position = geometry.getAttribute("position");
-  if (wrist)
-    for (let i = 0; i < position.count; i++) {
-      // The palm is a squared section and the forearm an ellipse. Meeting them
-      // directly left four corners standing proud of the wrist as a step.
-      const t = THREE.MathUtils.smoothstep(position.getY(i) / radius, -0.5, -0.04);
-      const x = position.getX(i),
-        z = position.getZ(i);
-      const reach = Math.hypot(x / wrist.width, z / wrist.depth);
-      if (t <= 0 || reach < 1e-4) continue;
-      const scale = THREE.MathUtils.lerp(1, 1 / reach, t);
-      position.setX(i, x * scale);
-      position.setZ(i, z * scale);
-    }
+  const colors = new Float32Array(position.count * 3);
   for (let i = 0; i < position.count; i++) {
-    const x = position.getX(i) / radius,
-      y = position.getY(i) / radius,
+    let x = position.getX(i),
       z = position.getZ(i);
-    const envelope = Math.sin(Math.min(1, Math.max(0, (y + 1.5) / 1.58)) * Math.PI);
-    const thenar = Math.exp(-(((x * side - 0.36) / 0.34) ** 2) - ((y + 0.62) / 0.44) ** 2);
-    const hypothenar = Math.exp(-(((x * side + 0.38) / 0.28) ** 2) - ((y + 0.72) / 0.46) ** 2);
-    const tendon =
-      (0.5 + Math.cos((x * Math.PI) / 0.36) * 0.5) * Math.exp(-(((y + 0.85) / 0.48) ** 2));
-    // The dorsal side carries four shallow extensor runs that converge at the
-    // wrist. They make an open hand read as a palm and knuckle plane rather
-    // than a rounded mitten, while remaining in the same merged skin mesh.
-    const dorsal = Math.max(0, -z / Math.max(radius * 0.1, Math.abs(z)));
-    const knuckleBand = Math.exp(-(((y + 1.28) / 0.16) ** 2));
-    const extensor =
-      (0.5 + 0.5 * Math.cos((x * Math.PI * 3.7) / 0.9)) * Math.exp(-(((y + 0.82) / 0.5) ** 2));
-    position.setZ(
+    const y = position.getY(i) / radius;
+    // The palm is a squared section and the forearm an ellipse. Meeting them
+    // directly left four corners standing proud of the wrist as a step.
+    const t = wrist ? smooth(y, -0.5, -0.04) : 0;
+    const reach = wrist ? Math.hypot(x / wrist.width, z / wrist.depth) : 0;
+    if (t > 0 && reach > 1e-4) {
+      const scale = THREE.MathUtils.lerp(1, 1 / reach, t);
+      x *= scale;
+      z *= scale;
+    }
+    const across = (x * side) / radius;
+    const envelope = Math.sin(Math.min(1, Math.max(0, (y + 1.6) / 1.7)) * Math.PI);
+    const palmar = smooth(z / radius, -0.12, 0.12);
+    const thenar = bell(y, -0.56, 0.36) * smooth(across, 0.02, 0.5);
+    const heel = bell(across, -0.45, 0.26) * bell(y, -0.6, 0.5);
+    // Four tendons run apart from the wrist to the knuckles.
+    const spread = 0.12 + 0.215 * smooth(-y, 0, 1.2);
+    const nearest = across / spread - 0.5;
+    const tendon = bell(nearest - Math.round(nearest), 0, 0.22) * bell(y, -0.95, 0.4);
+    const life = bell(across, 0.3 - 0.55 * (y + 0.95) ** 2, 0.045) * bell(y, -0.8, 0.4);
+    const line = bell(y, -1.04 + across * 0.16, 0.035) * bell(across, -0.1, 0.5);
+    const crease = palmar * (life + line);
+    z +=
+      radius *
+      envelope *
+      (palmar * (thenar * (wrist ? 0.2 : 0.06) + heel * 0.08 - bell(across, 0, 0.25) * 0.04) -
+        (1 - palmar) * tendon * 0.05 -
+        crease * 0.03);
+    if (wrist) x += side * radius * thenar * (0.1 + 0.05 * palmar);
+    position.setXYZ(i, x, position.getY(i), z);
+    const shade = 1 - crease * 0.22 - palmar * bell(y, -1.5, 0.13) * 0.16;
+    colors.set([shade + palmar * 0.03, shade, shade], i * 3);
+  }
+  geometry.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+  refreshSurfaceNormals(geometry);
+  return geometry;
+}
+
+/** Lightens what faces the palm. `radius` marks a palm, which fades to the wrist. */
+export function palePalm(geometry: THREE.BufferGeometry, pale: number, radius?: number) {
+  const color = geometry.getAttribute("color"),
+    normal = geometry.getAttribute("normal");
+  for (let i = 0; i < color.count; i++) {
+    const wrist = radius
+      ? smooth(-geometry.getAttribute("position").getY(i) / radius, 0.05, 0.5)
+      : 1;
+    const lift = pale * wrist * smooth(normal.getZ(i), -0.1, 0.6);
+    color.setXYZ(
       i,
-      z +
-        radius *
-          envelope *
-          (z > 0
-            ? thenar * 0.082 + hypothenar * 0.036
-            : -tendon * 0.024 - dorsal * (extensor * 0.022 + knuckleBand * 0.036)),
+      color.getX(i) * (1 + lift),
+      color.getY(i) * (1 + lift * 1.05),
+      color.getZ(i) * (1 + lift * 1.15),
     );
   }
-  refreshSurfaceNormals(geometry);
   return geometry;
 }
 
@@ -463,69 +519,85 @@ export function tailoredJerseySurface(geometry: THREE.BufferGeometry, width: num
   return geometry;
 }
 
-/** Tapered phalanges with a soft fingertip and articulated knuckle rings. */
+/** Two phalanges and a pad: narrow at the waist of each bone, wide at the joints,
+ * the last one bent a little to the palm. The root runs on into the hand, so
+ * the knuckle stands over the palm instead of a peg standing in it. */
 export function anatomicalFinger(radius: number, length: number, subdivisions = 4) {
+  const end = length * 0.5;
   const geometry = anatomicalSection(
-    [
-      { y: -length * 0.5 - radius * 0.68, width: radius * 0.14, depth: radius * 0.14 },
-      { y: -length * 0.5 - radius * 0.46, width: radius * 0.58, depth: radius * 0.55 },
-      { y: -length * 0.5 + radius * 0.1, width: radius * 0.86, depth: radius * 0.81 },
-      { y: length * 0.12, width: radius, depth: radius * 0.95 },
-      { y: length * 0.42, width: radius * 0.98, depth: radius * 0.88 },
-      { y: length * 0.5 + radius * 0.5, width: radius * 0.32, depth: radius * 0.35 },
-    ],
-    8,
+    (
+      [
+        [-end - radius * 0.62, 0.16, 0.14],
+        [-end - radius * 0.36, 0.6, 0.5],
+        [-end + radius * 0.45, 0.84, 0.76],
+        [-length * 0.2, 0.86, 0.82],
+        [length * 0.02, 0.98, 0.94],
+        [length * 0.27, 0.96, 0.95],
+        [end + radius * 0.2, 1.02, 0.98],
+        [end + radius * 2.5, 0.5, 0.1],
+      ] as const
+    ).map(([y, width, depth]) => ({ y, width: radius * width, depth: radius * depth })),
+    10,
     1,
-    true,
+    "bottom",
     subdivisions,
   );
-  const position = geometry.getAttribute("position");
-  for (let i = 0; i < position.count; i++) {
-    const x = position.getX(i);
-    const y = position.getY(i);
-    const z = position.getZ(i);
-    // Root is at u=1 and the fingertip is at u=0.  Two restrained dorsal
-    // knuckle pads and a tendon ridge keep fingers slender without looking
-    // like four identical capsules in the portrait and hand closeups.
-    const u = THREE.MathUtils.clamp(y / Math.max(0.001, length) + 0.5, 0, 1);
-    const dorsal = Math.max(0, -z / Math.max(radius * 0.1, Math.abs(z)));
-    const distalKnuckle = Math.exp(-(((u - 0.36) / 0.11) ** 2));
-    const proximalKnuckle = Math.exp(-(((u - 0.73) / 0.12) ** 2));
-    const tendon = Math.exp(-(((u - 0.57) / 0.3) ** 2)) * (1 - Math.abs(x) / (radius + 1e-6));
-    const contour = dorsal * (distalKnuckle * 0.06 + proximalKnuckle * 0.075 + tendon * 0.025);
-    position.setZ(i, z - radius * contour);
-    position.setX(i, x * (1 + dorsal * (distalKnuckle + proximalKnuckle) * 0.035));
-  }
-  refreshSurfaceNormals(geometry);
-  return geometry;
-}
-
-/** Fitted dorsal nail bed, merged into the existing finger material/draw. */
-export function anatomicalNail(radius: number, length: number, radial = 16) {
-  const geometry = new THREE.CircleGeometry(1, radial);
   const position = geometry.getAttribute("position");
   const colors = new Float32Array(position.count * 3);
   for (let i = 0; i < position.count; i++) {
     const x = position.getX(i),
-      y = position.getY(i);
-    position.setXYZ(
+      z = position.getZ(i);
+    const u = position.getY(i) / length + 0.5;
+    const back = smooth(-z / radius, -0.2, 0.6);
+    const joint = bell(u, 0.24, 0.05) + bell(u, 0.53, 0.06);
+    const knuckle = bell(u, 1.03, 0.12);
+    const pad = (1 - back) * bell(u, 0.08, 0.12);
+    // The last joint gives towards the palm; the knuckle stands over the back.
+    const bend = Math.max(0, 0.36 - u) ** 2 * length * 0.62;
+    position.setX(i, x * (1 + joint * 0.05));
+    position.setZ(
       i,
-      x * radius * 0.54,
-      -length * 0.34 + y * length * 0.15,
-      -radius * (0.83 + 0.03 * (1 - x * x)),
+      z +
+        bend +
+        radius * (pad * 0.12 - back * (joint * 0.07 + knuckle * 0.1) + (1 - back) * joint * -0.06),
     );
-    colors.set([1.05, 0.96, 0.95], i * 3);
-  }
-  const indices = geometry.getIndex()!;
-  for (let i = 0; i < indices.count; i += 3) {
-    const a = indices.getX(i);
-    indices.setX(i, indices.getX(i + 2));
-    indices.setX(i + 2, a);
+    const shade = 1 - joint * (0.09 + 0.12 * (1 - back));
+    const flush = back * joint * 0.05 + pad * 0.04;
+    colors.set([shade + flush * 0.6, shade - flush, shade - flush], i * 3);
   }
   geometry.setAttribute("color", new THREE.BufferAttribute(colors, 3));
   refreshSurfaceNormals(geometry);
   return geometry;
 }
+
+/** Fitted dorsal nail, merged into the existing finger material/draw. */
+export function anatomicalNail(radius: number, length: number, radial = 16) {
+  const geometry = new THREE.CircleGeometry(1, radial);
+  const position = geometry.getAttribute("position");
+  const colors = new Float32Array(position.count * 3);
+  for (let i = 0; i < position.count; i++) {
+    // A rounded square, curved across as the finger is and bent as its tip is.
+    const x = Math.sign(position.getX(i)) * Math.abs(position.getX(i)) ** 0.7,
+      y = Math.sign(position.getY(i)) * Math.abs(position.getY(i)) ** 0.7;
+    const along = -length * 0.5 + radius * (0.55 + y * 0.6);
+    const bend = Math.max(0, -0.14 - along / length) ** 2 * length * 0.62;
+    position.setXYZ(
+      i,
+      -x * radius * 0.56,
+      along,
+      bend - radius * (0.88 - 0.24 * x * x - (y < 0 ? 0.16 * y * y : 0)),
+    );
+    // Pale at the free edge, and in shade where the skin folds over its root.
+    const tone = y < -0.75 ? 1.4 : 1.2;
+    colors.set([tone, tone * 0.92, tone * 0.92], i * 3);
+  }
+  geometry.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+  refreshSurfaceNormals(geometry);
+  return geometry;
+}
+
+/** The ring that arm, forearm and long sleeve share, in arm radii. */
+const ELBOW = [0.8, 0.81] as const;
 
 /** Full cloth sleeve with an inset, rounded shoulder cap and the same elbow
  * ellipse as the forearm. The upper opening no longer forms a flat ledge. */
@@ -533,14 +605,14 @@ export function tailoredSleeve(length: number, radius: number, radial: number, s
   const geometry = clothSurface(
     anatomicalSection(
       [
-        { y: -length, width: radius * 0.75, depth: radius * 0.78 },
-        { y: -length * 0.84, width: radius * 0.8, depth: radius * 0.84 },
+        { y: -length, width: radius * ELBOW[0], depth: radius * ELBOW[1] },
+        { y: -length * 0.84, width: radius * 0.83, depth: radius * 0.85 },
         { y: -length * 0.55, width: radius * 0.99, depth: radius * 1.06 },
-        { y: -length * 0.24, width: radius * 1.13, depth: radius * 1.12 },
-        { y: -length * 0.1, width: radius * 0.99, depth: radius * 1.03 },
-        { y: -length * 0.02, width: radius * 0.76, depth: radius * 0.84 },
-        { y: length * 0.035, width: radius * 0.45, depth: radius * 0.53 },
-        { y: length * 0.07, width: radius * 0.12, depth: radius * 0.12 },
+        { y: -length * 0.26, width: radius * 1.11, depth: radius * 1.12 },
+        { y: -length * 0.13, width: radius * 0.97, depth: radius * 1.02 },
+        { y: -length * 0.045, width: radius * 0.75, depth: radius * 0.83 },
+        { y: length * 0.02, width: radius * 0.47, depth: radius * 0.54 },
+        { y: length * 0.065, width: radius * 0.12, depth: radius * 0.12 },
       ],
       radial,
       1,
@@ -550,50 +622,74 @@ export function tailoredSleeve(length: number, radius: number, radial: number, s
   );
   // Cloth folds must not separate the elbow seam from the authored forearm.
   const position = geometry.getAttribute("position");
+  const shade = geometry.getAttribute("color");
   for (let i = 0; i < position.count; i++) {
+    // The cloth goes on into the forearm: this end is no hem to darken.
+    if (position.getY(i) < -length * 0.86) shade.setXYZ(i, 1, 1, 1);
     const cap = THREE.MathUtils.smoothstep(position.getY(i) / length, -0.25, 0.07);
     position.setX(i, position.getX(i) - side * radius * 1.55 * cap ** 3);
   }
   for (let i = 0; i <= radial; i++) {
     const angle = (i / radial) * Math.PI * 2;
-    position.setXYZ(i, Math.sin(angle) * radius * 0.75, -length, Math.cos(angle) * radius * 0.78);
+    position.setXYZ(
+      i,
+      Math.sin(angle) * radius * ELBOW[0],
+      -length,
+      Math.cos(angle) * radius * ELBOW[1],
+    );
   }
   refreshSurfaceNormals(geometry);
   // The lower ring joins the authored forearm's radial surface normals.
   const normal = geometry.getAttribute("normal");
   for (let i = 0; i <= radial; i++) {
     const n = new THREE.Vector3(
-      position.getX(i) / (radius * 0.75) ** 2,
+      position.getX(i) / (radius * ELBOW[0]) ** 2,
       0,
-      position.getZ(i) / (radius * 0.78) ** 2,
+      position.getZ(i) / (radius * ELBOW[1]) ** 2,
     ).normalize();
     normal.setXYZ(i, n.x, 0, n.z);
   }
   return geometry;
 }
 
-/** A deltoid dome rolls inward into the torso. Its lower cuff retains the
- * existing upper-arm envelope and all parts merge into the same jersey draw. */
-export function shoulderSleeve(length: number, radius: number, radial: number, side = 1) {
+/** A deltoid dome rolls inward into the torso; the cloth falls straight from it
+ * and keeps a finger of air over whatever arm is underneath. */
+export function shoulderSleeve(length: number, radius: number, radial: number, side: -1 | 1 = 1) {
   const geometry = anatomicalSection(
     [
-      // Clear the sculpted upper-arm bicep and compression undershirt envelope
-      // cleanly at the cuff while flowing smoothly up into the deltoid cap.
-      { y: -length * 0.48, width: radius * 1.14, depth: radius * 1.27 },
-      { y: -length * 0.3, width: radius * 1.17, depth: radius * 1.25 },
+      // Widest over the deltoid. Wider at the cuff than at the shoulder, every
+      // sleeve was a balloon.
+      { y: -length * 0.5, width: radius, depth: radius * 1.09 },
+      { y: -length * 0.34, width: radius * 1.03, depth: radius * 1.1 },
       // The deltoid falls away in one curve. Holding full width up to the
       // joint gave every athlete the square corners of shoulder pads.
-      { y: -length * 0.17, width: radius * 1.115, depth: radius * 1.17 },
-      { y: -length * 0.08, width: radius * 0.95, depth: radius * 1.03 },
-      { y: -length * 0.015, width: radius * 0.73, depth: radius * 0.83 },
-      { y: length * 0.03, width: radius * 0.47, depth: radius * 0.56 },
+      { y: -length * 0.2, width: radius * 1.02, depth: radius * 1.08 },
+      { y: -length * 0.11, width: radius * 0.86, depth: radius * 0.97 },
+      { y: -length * 0.04, width: radius * 0.6, depth: radius * 0.78 },
+      { y: length * 0.018, width: radius * 0.4, depth: radius * 0.54 },
       { y: length * 0.06, width: radius * 0.12, depth: radius * 0.12 },
     ],
     radial,
   );
   const positions = geometry.getAttribute("position");
   const armhole = new Float32Array(positions.count * 3);
+  const arm = anatomicalLimb("upperArm", length, radius, radial, false, undefined, side);
+  const skin = arm.getAttribute("position");
+  arm.dispose();
   for (let i = 0; i < positions.count; i++) {
+    const column = i % (radial + 1);
+    let row = column;
+    while (row + radial + 1 < skin.count && skin.getY(row) < positions.getY(i)) row += radial + 1;
+    const reach = Math.hypot(positions.getX(i), positions.getZ(i));
+    // The caps close the tube; only its wall has an arm to clear, left or right.
+    const bare = THREE.MathUtils.smoothstep(-positions.getY(i) / length, 0.26, 0.42);
+    if (reach > radius && bare > 0) {
+      const wide = (at: number) => Math.hypot(skin.getX(at), skin.getZ(at));
+      const under = Math.max(wide(row), wide(row + radial - 2 * column));
+      const clear = 1 + bare * Math.max(0, (under + 0.0045) / reach - 1);
+      positions.setX(i, positions.getX(i) * clear);
+      positions.setZ(i, positions.getZ(i) * clear);
+    }
     // Bury the upper seam inside the torso instead of closing a rounded cap
     // directly above the arm pivot. The cuff and skinning pivots stay fixed.
     const cap = THREE.MathUtils.smoothstep(positions.getY(i) / length, -0.22, 0.06);
@@ -604,7 +700,7 @@ export function shoulderSleeve(length: number, radius: number, radial: number, s
     const y = positions.getY(i);
     // A low lift lets the deltoid fall away from the neck; a higher one read
     // as a separate padded cap sitting beside the shirt.
-    positions.setY(i, y + radius * cap * (1 - cap) * (0.2 + 0.08 * outer));
+    positions.setY(i, y + radius * cap * (1 - cap) * 0.08);
     // Contact shade where the sleeve is sewn into the armhole. It ties the
     // plain sleeve fabric to the patterned chest without another draw.
     const shade = 1 - 0.3 * THREE.MathUtils.smoothstep(cap, 0.5, 0.94);
@@ -709,15 +805,82 @@ export function wrappedBand(
   return band;
 }
 
-const bootWidthFinish = (x: number, z: number, height: number, side: number) => {
-  const medial = THREE.MathUtils.clamp((-side * x) / (height * 0.65), 0, 1);
-  const outer = THREE.MathUtils.clamp((side * x) / (height * 0.65), 0, 1);
-  const arch = Math.exp(-(((z + 0.025) / 0.16) ** 2));
-  const toe = Math.exp(-(((z - 0.42) / 0.15) ** 2));
-  return 1 - arch * medial * 0.14 + toe * medial * 0.035 - toe * outer * 0.055;
-};
+/** The upper from the toe to the ankle. Upright sections as far as the instep;
+ * from there they fan about the throat, so the last one is the collar and the
+ * heel stands up behind it. Each row: where the section starts on top and ends
+ * below or behind (z over the length, y over the height), its half width on the
+ * outer and the inner side, and how square it is above and below. */
+const BOOT_LAST = [
+  [0.607, -0.49, 0.607, -0.494, 0.002, 0.002, 1, 1],
+  [0.597, -0.4, 0.597, -0.57, 0.19, 0.23, 0.75, 0.5],
+  [0.555, -0.325, 0.555, -0.585, 0.35, 0.4, 0.85, 0.5],
+  [0.48, -0.26, 0.48, -0.59, 0.51, 0.555, 0.9, 0.45],
+  [0.375, -0.17, 0.36, -0.59, 0.625, 0.645, 0.95, 0.45],
+  [0.275, -0.05, 0.24, -0.59, 0.69, 0.68, 1, 0.45],
+  [0.2, 0.09, 0.1, -0.55, 0.575, 0.53, 1, 0.45],
+  [0.17, 0.2, -0.06, -0.51, 0.51, 0.47, 1, 0.45],
+  [0.16, 0.27, -0.2, -0.565, 0.5, 0.5, 1, 0.5],
+  [0.16, 0.28, -0.285, -0.555, 0.48, 0.49, 1, 0.6],
+  [0.16, 0.285, -0.3, -0.34, 0.48, 0.49, 1, 0.85],
+  [0.162, 0.29, -0.262, -0.05, 0.49, 0.49, 1, 1],
+  [0.165, 0.29, -0.205, 0.23, 0.5, 0.5, 1, 1],
+  [0.135, 0.21, -0.16, 0.13, 0.4, 0.4, 1, 1],
+] as const;
 
-/** Height on the handed upper, used only while constructing its details. */
+type BootSection = [number, number, number, number, number, number, number, number];
+const bootSectionAt: BootSection = [0, 0, 0, 0, 0, 0, 0, 0];
+let bootSectionRow = -1;
+
+/** Catmull-Rom through the authored sections. A boot asks for one section some
+ * forty times in a row, so the last one is kept. */
+function bootSection(at: number): BootSection {
+  if (at === bootSectionRow) return bootSectionAt;
+  const last = BOOT_LAST.length - 1;
+  const from = Math.floor(at);
+  const t = at - from;
+  const before = BOOT_LAST[Math.max(0, from - 1)]!,
+    start = BOOT_LAST[from]!,
+    end = BOOT_LAST[Math.min(last, from + 1)]!,
+    after = BOOT_LAST[Math.min(last, from + 2)]!;
+  for (let i = 0; i < 8; i++) {
+    const a = before[i]!,
+      b = start[i]!,
+      c = end[i]!,
+      d = after[i]!;
+    bootSectionAt[i] =
+      b + 0.5 * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a)));
+  }
+  bootSectionRow = at;
+  return bootSectionAt;
+}
+
+/** One point of the upper: `row` counts sections from the toe, `bearing` turns
+ * from the lacing (0) over the outer side (positive) to the sole or heel (PI).
+ * `lift` stands it off the leather, in boot heights. */
+export function bootPoint(
+  length: number,
+  height: number,
+  row: number,
+  bearing: number,
+  side: number,
+  lift = 0,
+) {
+  const at = Math.max(0, Math.min(BOOT_LAST.length - 1 - 1e-6, row));
+  const [topZ, topY, endZ, endY, outer, inner, crown, base] = bootSection(at);
+  const along = Math.cos(bearing);
+  const across = Math.sin(bearing);
+  const share = along > 0 ? 0.42 + 0.58 * along ** crown : 0.42 * (1 - (-along) ** base);
+  // The collar dips under the ankle bones and rises at the tongue and the heel.
+  const collar = smooth(at, 10.5, 12) * (0.05 * along * along - 0.12 * across * across);
+  const grow = 1 + lift / Math.max(0.3, outer);
+  return new THREE.Vector3(
+    side * height * (across * (across > 0 ? outer : inner) * grow - 0.03 * smooth(topZ, 0.3, 0.6)),
+    height * (endY + (topY - endY) * share + collar + lift * along * smooth(12 - at, 0, 6)),
+    length * (endZ + (topZ - endZ) * share) - (at > 7 && along < 0 ? lift * height * -along : 0),
+  );
+}
+
+/** Height on the handed upper over a point of the sole. */
 export function footballBootUpperY(
   length: number,
   height: number,
@@ -725,101 +888,182 @@ export function footballBootUpperY(
   z: number,
   side: number,
 ) {
-  const section = bootCrossSectionAt(z / length);
-  let authoredX = x;
-  for (let pass = 0; pass < 3; pass++)
-    authoredX = x / bootWidthFinish(authoredX, z / length, height, side);
-  const normalizedX = authoredX / Math.max(0.0001, section.width * height);
-  return (
-    height *
-    (-section.centerDepth + section.depth * Math.sqrt(Math.max(0, 1 - normalizedX * normalizedX)))
-  );
+  let row = 5,
+    bearing = 0,
+    y = 0;
+  for (let pass = 0; pass < 60; pass++) {
+    const point = bootPoint(length, height, row, bearing, side);
+    row = Math.max(0, Math.min(8, row + ((point.z - z) / length) * 6));
+    bearing += ((x - point.x) * side) / height;
+    y = point.y;
+  }
+  return y;
 }
 
-/** A continuous last with a fitted heel, instep and flattened toe box. */
+/** A surface from rows of points: position, uv and, if it has one, shade. */
+function sheet(
+  rows: number,
+  columns: number,
+  at: (row: number, column: number) => readonly [THREE.Vector3, number, number, number],
+  mirrored = false,
+) {
+  const positions: number[] = [],
+    uv: number[] = [],
+    colors: number[] = [],
+    indices: number[] = [];
+  for (let row = 0; row <= rows; row++)
+    for (let column = 0; column <= columns; column++) {
+      const [point, u, v, shade] = at(row, column);
+      positions.push(point.x, point.y, point.z);
+      uv.push(u, v);
+      colors.push(shade, shade, shade);
+      if (!row || column === columns) continue;
+      const b = row * (columns + 1) + column;
+      const a = b - columns - 1;
+      if (mirrored) indices.push(a, b, a + 1, a + 1, b, b + 1);
+      else indices.push(a, a + 1, b, a + 1, b + 1, b);
+    }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+  geometry.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
+  geometry.setIndex(indices);
+  return geometry;
+}
+
+/** The upper, or the plate under it. The plate keeps the shared ground envelope
+ * below; above it turns up round the leather and draws in under the arch. */
 export function footballBoot(
   length: number,
   height: number,
   radial = 12,
   sole = false,
-  subdivisions?: number,
+  subdivisions = radial >= 12 ? 6 : 4,
   side: -1 | 1 = 1,
+  // The upper is cut in two colours along one of its sections: the heel, or the rest.
+  heel?: boolean,
 ) {
-  const geometry = anatomicalSection(
-    FOOTBALL_BOOT_PROFILE.map((section) => ({
-      y: section.z * length,
-      width: section.width * height,
-      depth: height * (sole ? 0.045 : section.depth),
-      centerDepth: height * (sole ? 0.64 : section.centerDepth),
-    })),
-    radial,
-    1,
-    true,
-    subdivisions,
-  );
-  geometry.rotateX(Math.PI / 2);
-  if (!sole) {
-    // A football last is handed: inset the medial arch, retain the lateral
-    // forefoot and give the hallux side a fuller toe shoulder. Heel/toe sole
-    // contact landmarks stay on the shared FOOTBALL_BOOT_PROFILE envelope.
-    const positions = geometry.getAttribute("position");
-    for (let i = 0; i < positions.count; i++) {
-      const x = positions.getX(i),
-        z = positions.getZ(i) / length;
-      positions.setX(i, x * bootWidthFinish(x, z, height, side));
-      // The upper rests inside the sole band. Hermite depth transitions at
-      // the instep must not push leather through the ground-contact envelope.
-      positions.setY(i, Math.max(positions.getY(i), -height * 0.64));
+  if (sole) {
+    const plate = anatomicalSection(
+      FOOTBALL_BOOT_PROFILE.map(({ z, width }) => ({
+        y: z * length,
+        width: width * height,
+        depth: height * 0.045,
+        centerDepth: height * 0.64,
+      })),
+      Math.min(radial, 32),
+      1,
+      true,
+      3,
+    );
+    plate.rotateX(Math.PI / 2);
+    const position = plate.getAttribute("position");
+    for (let i = 0; i < position.count; i++) {
+      const x = position.getX(i),
+        y = position.getY(i) / height;
+      const z = position.getZ(i) / length;
+      const arch = bell(z, 0.01, 0.13);
+      const up = THREE.MathUtils.clamp((y + 0.64) / 0.045, 0, 1);
+      const back = smooth(-z, 0.02, 0.16);
+      position.setX(i, x * (1 - arch * 0.17) * (1 - back * (0.18 + up * 0.06)));
+      position.setZ(i, length * Math.min(z, 0.602));
+      position.setY(i, height * (y + arch * 0.12 + Math.min(up, 0.5) * 0.17));
     }
-    refreshSurfaceNormals(geometry);
+    refreshSurfaceNormals(plate);
+    return plate;
+  }
+  // The distant boot has as few rows as it always had.
+  const rows = subdivisions * 8;
+  const geometry = sheet(
+    rows,
+    radial,
+    (row, column) => {
+      const at = row === rows ? 13 : (row / (rows - 1)) * 12;
+      const turn = (column / radial) * 2 - 1;
+      const point = bootPoint(length, height, at, turn * Math.PI, side);
+      // Unrolled from the lacing down each side: wrapped round, the grain of
+      // the leather was drawn together into a pucker at the toe.
+      const run = Math.abs(point.x) + bootPoint(length, height, at, 0, side).y - point.y;
+      return [
+        point,
+        0.5 + (Math.sign(turn) * run) / (height * 3.4),
+        0.33 + point.z / length,
+        // Shade where the leather meets the plate, and inside the collar.
+        (0.62 + 0.38 * smooth(point.y / height, -0.62, -0.38)) * (at > 12.4 ? 0.4 : 1),
+      ];
+    },
+    side < 0,
+  );
+  geometry.userData["surfaceSeams"] = Array.from({ length: rows + 1 }, (_, row) => [
+    row * (radial + 1),
+    row * (radial + 1) + radial,
+  ]);
+  refreshSurfaceNormals(geometry);
+  if (heel !== undefined) {
+    const from = Math.round((rows - 1) * 0.635) * radial * 6,
+      to = (rows - 1) * radial * 6;
+    const index = Array.from(geometry.getIndex()!.array);
+    const panel = index.splice(from, to - from);
+    geometry.setIndex(heel ? panel : index);
   }
   return geometry;
 }
 
-/** A continuous padded tongue lies between the lacing rails, tracking the
- * actual instep down to the toe panel rather than reading as a bulging pill. */
-export function footballBootTongue(length: number, height: number, side: -1 | 1) {
-  const positions: number[] = [],
-    uv: number[] = [],
-    indices: number[] = [];
-  const sections = [
-    [-0.105, 0.15, 0.042],
-    [-0.035, 0.23, 0.047],
-    [0.07, 0.225, 0.041],
-    [0.18, 0.2, 0.029],
-    [0.29, 0.13, 0.016],
-    [0.34, 0.065, 0.003],
-  ] as const;
-  for (let row = 0; row < sections.length; row++) {
-    const [along, width, lift] = sections[row]!;
-    const z = along * length;
-    for (const flank of [-1, 0, 1]) {
-      const x = width * flank * height;
-      positions.push(
-        x,
-        footballBootUpperY(length, height, x, z, side) + height * (flank ? 0.005 : lift),
-        z,
-      );
-      uv.push(0.5 + flank * width * 0.3, (along + 0.3) / 0.91);
-    }
-    if (row === 0) continue;
-    const prev = (row - 1) * 3;
-    for (const a of [prev, prev + 1]) indices.push(a, a + 3, a + 1, a + 1, a + 3, a + 4);
-  }
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
-  geometry.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
-  geometry.setIndex(indices);
+/** A strip laid on the upper: a lace, a seam, a facing or a panel of the second
+ * colour. `path` gives the section, the bearing and the half width along it. */
+export function bootStrip(
+  length: number,
+  height: number,
+  side: -1 | 1,
+  steps: number,
+  lift: number,
+  path: (v: number) => readonly [number, number, number],
+  tone = 1,
+) {
+  const geometry = sheet(
+    steps,
+    4,
+    (step, column) => {
+      const v = step / steps;
+      const edge = [-1, -0.8, 0, 0.8, 1][column]!;
+      const [row, bearing, half] = path(v);
+      const [nextRow, nextBearing] = path(v + 0.01);
+      // Square to its own run: a section is a third of the boot's height from
+      // the next, and a radian about three fifths of it.
+      const along = (nextRow - row) / 3,
+        round = (nextBearing - bearing) * 0.6;
+      const wide = (edge * half) / Math.hypot(along, round);
+      return [
+        bootPoint(
+          length,
+          height,
+          row - wide * round * 3,
+          bearing + (wide * along) / 0.6,
+          side,
+          // Cord is tucked into the leather; a printed panel lies on it whole.
+          column % 4 ? lift * (1.35 - 0.35 * edge * edge) : lift < 0.02 ? lift * 0.6 : 0,
+        ),
+        column / 4,
+        v,
+        tone,
+      ];
+    },
+    side < 0,
+  );
   geometry.computeVertexNormals();
   return geometry;
 }
+
+/** A padded tongue lies between the lacing rails, down to the toe panel. */
+export const footballBootTongue = (length: number, height: number, side: -1 | 1) =>
+  bootStrip(length, height, side, 3, 0.03, (v) => [4.9 + v * 3.1, 0, 0.15 + v * 0.07]);
 
 /** Mirrored moulded studs. Axial offsets follow a boot last, not a rectangular
  * grid. Their bases intersect the sole and tips fit inside its turf clearance. */
 export function footballBootStuds(length: number, height: number, side: -1 | 1) {
   const lowerPlate = -height * 0.685;
   const depth = Math.min(0.006, height * 0.07);
-  const inset = height * 0.08;
+  const inset = height * 0.15;
   return (
     [
       [-0.36, 0.43, 0.115, 0.82],
@@ -876,6 +1120,108 @@ function smoothRingSeams(geometry: THREE.BufferGeometry, radial: number) {
   }
 }
 
+/**
+ * Muscles of a footballer's limbs as swellings and furrows of one surface:
+ * height, position along the limb, its spread, bearing from the front (positive
+ * towards the other leg), its spread, and how far it winds round the limb from
+ * end to end. Height is a fraction of the limb radius, bearings are radians.
+ */
+type Muscle = readonly [number, number, number, number, number, number?];
+const BACK = Math.PI;
+const MUSCLES: Record<LimbProfile, readonly Muscle[]> = {
+  thigh: [
+    // Rectus, the long sweep outside it, and the teardrop over the knee.
+    [0.2, 0.42, 0.27, -0.06, 0.55, 0.3],
+    [0.19, 0.55, 0.25, -1.15, 0.55, 0.5],
+    [0.1, 0.77, 0.09, -0.82, 0.34],
+    [0.25, 0.81, 0.085, 0.86, 0.4, -1.2],
+    [-0.1, 0.66, 0.17, -0.52, 0.13, 0.6],
+    [-0.11, 0.68, 0.16, 0.4, 0.15, 0.7],
+    [-0.1, 0.87, 0.05, 0, 0.34],
+    // Adductors, then the two hamstrings that end as cords beside the hollow.
+    [0.08, 0.3, 0.22, 1.5, 0.6],
+    [-0.09, 0.6, 0.26, -1.72, 0.17],
+    [-0.09, 0.62, 0.24, 1.62, 0.2],
+    [0.17, 0.5, 0.25, BACK - 0.5, 0.44],
+    [0.18, 0.5, 0.25, BACK + 0.52, 0.42],
+    [-0.08, 0.6, 0.25, BACK, 0.16],
+    [0.1, 0.9, 0.08, BACK - 0.78, 0.2],
+    [0.11, 0.9, 0.08, BACK + 0.8, 0.2],
+  ],
+  calf: [
+    // The inner head hangs lower and fuller than the outer one.
+    [0.3, 0.33, 0.13, BACK - 0.8, 0.66],
+    [0.25, 0.27, 0.12, BACK + 0.88, 0.62],
+    [0.17, 0.3, 0.13, BACK, 0.7],
+    [-0.1, 0.36, 0.13, BACK, 0.17],
+    [-0.07, 0.49, 0.045, BACK - 0.5, 0.5],
+    [0.09, 0.52, 0.13, BACK - 1.15, 0.36],
+    [0.09, 0.5, 0.13, BACK + 1.15, 0.36],
+    [-0.08, 0.72, 0.17, BACK - 0.62, 0.26],
+    [-0.08, 0.72, 0.17, BACK + 0.62, 0.26],
+    // The shin is an edge between a flat of bone and the muscle beside it.
+    [0.1, 0.27, 0.17, -0.55, 0.34, 0.4],
+    [0.03, 0.45, 0.3, 0.1, 0.32],
+    [-0.06, 0.4, 0.25, 0.7, 0.34],
+    [0.07, 0.955, 0.03, 1.5, 0.4],
+    [0.07, 0.96, 0.03, -1.6, 0.4],
+  ],
+  upperArm: [
+    [0.2, 0.56, 0.17, 0.04, 0.52],
+    [0.07, 0.72, 0.13, -1.05, 0.4],
+    [0.17, 0.36, 0.2, BACK + 0.55, 0.5],
+    [0.15, 0.42, 0.2, BACK - 0.5, 0.5],
+    [-0.08, 0.6, 0.2, 1.28, 0.2, 0.3],
+    [-0.09, 0.56, 0.18, -1.36, 0.19, -0.5],
+    [-0.07, 0.7, 0.12, BACK, 0.34],
+    [0.05, 0.2, 0.18, -1.57, 0.7],
+  ],
+  forearm: [
+    [0.16, 0.19, 0.15, -1.05, 0.52, 1],
+    [0.12, 0.24, 0.16, 1, 0.52, -0.4],
+    [0.09, 0.27, 0.16, BACK + 0.85, 0.42, 0.8],
+    [-0.08, 0.2, 0.17, -0.1, 0.24, 0.5],
+    [-0.07, 0.36, 0.22, BACK - 0.35, 0.18],
+    [-0.05, 0.36, 0.2, BACK + 0.3, 0.16],
+    [0.05, 0.05, 0.05, BACK, 0.4],
+    // Tendons of the wrist, and the head of the ulna.
+    [0.035, 0.84, 0.11, 0.1, 0.11],
+    [0.03, 0.84, 0.11, -0.4, 0.11],
+    [0.055, 0.93, 0.035, BACK - 0.75, 0.34],
+  ],
+};
+/** The knee belongs to both segments: position counts from the joint itself, so
+ * the last ring of the thigh and the first of the shin stay the same ring. */
+const KNEE: readonly Muscle[] = [
+  // Kneecap and its two dimples, the tendon below it and the hollow behind.
+  [0.17, 0, 0.055, 0, 0.42],
+  [-0.1, 0, 0.055, 0.85, 0.27],
+  [-0.1, 0, 0.055, -0.85, 0.27],
+  [0.085, 0.13, 0.04, 0, 0.24],
+  [0.04, 0, 0.07, 1.5, 0.45],
+  [0.04, 0, 0.07, -1.5, 0.45],
+  [-0.1, 0, 0.09, BACK, 0.42],
+];
+
+/** How far the muscles lift the surface, and how deep the furrows are there. */
+function muscleRelief(muscles: readonly Muscle[], u: number, bearing: number) {
+  let relief = 0,
+    furrow = 0;
+  // By index: this runs for every vertex of four limbs, and unpacking each row
+  // through its iterator was a tenth of the time it takes to build an athlete.
+  for (let i = 0; i < muscles.length; i++) {
+    const muscle = muscles[i]!;
+    const off = u - muscle[1];
+    if (Math.abs(off) > muscle[2] * 2.4) continue;
+    const turn = Math.abs(bearing - muscle[3] - (muscle[5] ?? 0) * off) % (Math.PI * 2);
+    const apart = Math.min(turn, Math.PI * 2 - turn);
+    const part = muscle[0] * Math.exp(-((off / muscle[2]) ** 2) - (apart / muscle[4]) ** 2);
+    relief += part;
+    furrow += Math.min(0, part);
+  }
+  return [relief, furrow] as const;
+}
+
 /** Shared tapered anatomy for both skinned and instanced players. The pivot
  * is at the proximal joint and the segment extends down to -length.
  * Skinned ends share blended rings. Rigid instances need rounded, overlapping
@@ -891,32 +1237,32 @@ export function anatomicalLimb(
 ) {
   const profiles: Record<LimbProfile, readonly [number, number, number][]> = {
     upperArm: [
-      [0, 1.05, 0.96],
-      [0.24, 1.1, 1.02],
-      [0.55, 0.98, 1.06],
-      [0.84, 0.79, 0.82],
-      [1, 0.75, 0.78],
+      [0, 1.03, 0.96],
+      [0.24, 1.02, 0.97],
+      [0.55, 0.89, 0.95],
+      [0.84, 0.76, 0.77],
+      [1, ...ELBOW],
     ],
     forearm: [
-      [0, 0.75, 0.78],
-      [0.2, 0.846, 0.84],
-      [0.46, 0.775, 0.733],
-      [0.8, 0.59, 0.51],
+      [0, ...ELBOW],
+      [0.2, 0.86, 0.83],
+      [0.46, 0.77, 0.73],
+      [0.8, 0.56, 0.47],
       [1, 0.55, 0.43],
     ],
     thigh: [
       [0, 1.18, 1.12],
-      [0.24, 1.22, 1.16],
-      [0.52, 1.08, 1.13],
-      [0.85, 0.82, 0.87],
-      [1, 0.75, 0.8],
+      [0.27, 1.21, 1.21],
+      [0.46, 1.16, 1.21],
+      [0.85, 0.79, 0.86],
+      [1, 0.7, 0.79],
     ],
     calf: [
-      [0, 0.75, 0.8],
-      [0.24, 0.8, 0.88],
-      [0.36, 0.856, 0.955],
-      [0.7, 0.54, 0.62],
-      [1, 0.42, 0.52],
+      [0, 0.7, 0.79],
+      [0.3, 0.78, 0.84],
+      [0.46, 0.7, 0.75],
+      [0.75, 0.46, 0.55],
+      [1, 0.41, 0.52],
     ],
   };
   const profile = profiles[kind];
@@ -966,109 +1312,47 @@ export function anatomicalLimb(
         (kind === "calf" && front < 0 ? upperJoint * 0.032 : 0) +
         (kind === "forearm" && front > 0 ? upperJoint * 0.028 : 0));
     complexion.set([1 - crease, 1 - warmth - crease, 1 - warmth * 1.35 - crease], i * 3);
-    const bulge =
-      kind === "upperArm"
-        ? (front > 0 ? 0.12 : 0.095) * Math.exp(-(((u - 0.46) / 0.24) ** 2))
-        : kind === "thigh"
-          ? (front > 0 ? 0.135 : 0.075) * Math.exp(-(((u - 0.5) / 0.3) ** 2))
-          : kind === "calf"
-            ? (front > 0 ? 0.0 : 0.21) * Math.exp(-(((u - 0.31) / 0.2) ** 2))
-            : 0.068 * Math.exp(-(((u - 0.31) / 0.28) ** 2));
-    const angular = Math.abs(z) / Math.max(radius * 0.1, Math.hypot(x, z));
-    position.setZ(i, z + front * radius * bulge * envelope * angular);
-    // Athletic tibia stays straight anteriorly while twin gastrocnemius heads
-    // bulge posteriorly and taper cleanly into the Achilles tendon & ankle.
-    const lateral = Math.abs(x) / Math.max(radius * 0.1, Math.hypot(x, z));
-    if (kind === "calf") {
-      const shin = Math.exp(-(((u - 0.58) / 0.3) ** 2)) * (1 - lateral) ** 3;
-      const heads = Math.exp(-(((u - 0.3) / 0.17) ** 2)) * lateral * (1 - lateral) * 4;
-      const soleus = Math.exp(-(((u - 0.55) / 0.2) ** 2)) * lateral * (1 - lateral) * 4;
-      const posteriorShift = -radius * 0.065 * envelope * Math.exp(-(((u - 0.32) / 0.22) ** 2));
-      position.setZ(
-        i,
-        position.getZ(i) +
-          posteriorShift +
-          radius * envelope * (front > 0 ? shin * 0.024 : -heads * 0.068 - soleus * 0.022) +
-          (front > 0
-            ? radius *
-              0.068 *
-              Math.sqrt(Math.max(0, Math.sin(Math.PI * THREE.MathUtils.clamp(u, 0, 1)))) *
-              Math.exp(-(((u - 0.075) / 0.11) ** 2)) *
-              angular ** 2
-            : 0),
-      );
-    } else if (kind === "forearm") {
-      position.setX(i, x * (1 + envelope * lateral * 0.078 * Math.exp(-(((u - 0.27) / 0.2) ** 2))));
-    } else if (kind === "thigh" && front > 0) {
-      const teardrop = Math.exp(-(((u - 0.79) / 0.12) ** 2)) * lateral;
-      const rectus = Math.exp(-(((u - 0.48) / 0.26) ** 2)) * (1 - lateral) ** 2;
-      const separation = Math.exp(-(((lateral - 0.56) / 0.11) ** 2) - ((u - 0.58) / 0.27) ** 2);
-      const quadricepsTendon =
-        Math.exp(-((x / Math.max(radius * 0.1, radius * 0.36)) ** 2) - ((u - 0.9) / 0.1) ** 2) *
-        angular;
-      position.setZ(
-        i,
-        position.getZ(i) +
-          radius *
-            envelope *
-            angular *
-            (teardrop * 0.112 + rectus * 0.062 + quadricepsTendon * 0.02 - separation * 0.038),
-      );
-    } else if (kind === "upperArm") {
-      const deltoid = Math.exp(-(((u - 0.2) / 0.17) ** 2));
-      const flexor = Math.exp(-(((u - 0.55) / 0.235) ** 2));
-      const extensor = Math.exp(-(((u - 0.44) / 0.26) ** 2));
-      position.setX(i, x * (1 + envelope * lateral * deltoid * 0.078));
-      position.setZ(
-        i,
-        position.getZ(i) *
-          (1 + envelope * angular * (front > 0 ? flexor * 0.085 : extensor * 0.056)),
-      );
-    }
-    // Medial quadriceps/calf heads and the forearm flexors mirror across the
-    // body. Their envelope vanishes at both joints, preserving bind seams.
-    const medial = THREE.MathUtils.clamp((-x * side) / radius, -1, 1);
-    if (kind !== "upperArm") {
-      const landmark = kind === "thigh" ? 0.72 : kind === "calf" ? 0.32 : 0.3;
-      const relief = Math.exp(-(((u - landmark) / 0.21) ** 2));
-      const reliefStrength = kind === "thigh" ? 0.045 : kind === "calf" ? 0.035 : 0.035;
-      position.setZ(
-        i,
-        position.getZ(i) +
-          radius *
-            reliefStrength *
-            envelope *
-            relief *
-            medial *
-            angular *
-            (kind === "calf" ? -1 : 1),
-      );
-    }
-    // Quadriceps sweep widens the athletic thigh; calves keep a lean athletic front silhouette.
-    if (kind === "thigh" || kind === "calf")
-      position.setX(
-        i,
-        position.getX(i) *
-          (1 +
-            envelope *
-              (kind === "thigh" ? 0.068 : 0.015) *
-              Math.exp(-(((u - (kind === "thigh" ? 0.43 : 0.33)) / 0.23) ** 2))),
-      );
+    const around = Math.hypot(x, z);
+    if (around < radius * 0.1) continue;
+    const bearing = Math.atan2(-x * side, z);
+    const [muscle, dip] = muscleRelief(MUSCLES[kind], u, bearing);
+    const [knee, hollow] =
+      kind === "thigh" || kind === "calf"
+        ? muscleRelief(KNEE, kind === "thigh" ? u - 1 : u, bearing)
+        : [0, 0];
+    // Nothing of a muscle reaches the joints: both segments end on one ring.
+    const ends = smooth(u, 0, 0.12) * (1 - smooth(u, 0.93, 1));
+    const swell = 1 + ((muscle * ends + knee) * radius) / around;
+    // The Achilles tendon turns back into the heel. A leg that came straight
+    // down into the boot left the counter behind it like a slipper.
+    const tendon =
+      kind === "calf" && front < 0 ? (radius * 0.36 * z * smooth(u, 0.84, 1.03)) / around : 0;
+    position.setXYZ(i, x * swell, position.getY(i), z * swell + tendon);
+    // A furrow holds shade that no lamp of the stadium reaches.
+    const shade = 1 + (dip * ends + hollow) * 2;
+    for (let c = 0; c < 3; c++) complexion[i * 3 + c]! *= shade;
   }
   geometry.setAttribute("color", new THREE.BufferAttribute(complexion, 3));
   refreshSurfaceNormals(geometry);
   smoothRingSeams(geometry, radial);
-  if (rigidEnds) return geometry;
-  // Matching ellipse, weights and radial normals on both sides of a joint.
-  const normals = geometry.getAttribute("normal");
-  const rows = geometry.getAttribute("position").count / (radial + 1);
-  for (const row of [0, rows - 1])
-    for (let side = 0; side <= radial; side++) {
-      const i = row * (radial + 1) + side;
-      const n = new THREE.Vector3(normals.getX(i), 0, normals.getZ(i)).normalize();
-      normals.setXYZ(i, n.x, n.y, n.z);
-    }
+  if (!rigidEnds) ringNormals(geometry, radial, [0, position.count / (radial + 1) - 1]);
   return geometry;
+}
+
+/** Both segments of a joint end on one ring. Its normals come from the ring
+ * alone: taken from the faces on either side, they drew a line across it. */
+function ringNormals(geometry: THREE.BufferGeometry, radial: number, rows: readonly number[]) {
+  const position = geometry.getAttribute("position");
+  for (const row of rows)
+    for (let step = 0; step <= radial; step++) {
+      const from = row * (radial + 1);
+      const next = from + ((step + 1) % radial),
+        last = from + ((step + radial - 1) % radial);
+      const x = position.getZ(last) - position.getZ(next),
+        z = position.getX(next) - position.getX(last);
+      const size = Math.hypot(x, z);
+      geometry.getAttribute("normal").setXYZ(from + step, x / size, 0, z / size);
+    }
 }
 
 /** A fitted, rear-facing ink patch sampled from the same sculpted forearm
@@ -1172,6 +1456,8 @@ export function fittedLimbCover(
 ) {
   const limb = anatomicalLimb(kind, length, radius, radial, false, subdivisions, side);
   const source = limb.getAttribute("position");
+  const pigment = limb.getAttribute("color");
+  const colors: number[] = [];
   const rows = source.count / (radial + 1);
   const opening = -length * from;
   const bottom = -length * to;
@@ -1198,6 +1484,10 @@ export function fittedLimbCover(
       const r = Math.max(1e-6, Math.hypot(x, z));
       positions.push(x + (x / r) * offset, y, z + (z / r) * offset);
       uv.push(side / radial, (y - bottom) / (opening - bottom));
+      for (let c = 0; c < 3; c++)
+        colors.push(
+          THREE.MathUtils.lerp(pigment.getComponent(a, c), pigment.getComponent(b, c), t),
+        );
     }
   }
   for (let row = 0; row < heights.length - 1; row++)
@@ -1210,13 +1500,55 @@ export function fittedLimbCover(
   const cover = new THREE.BufferGeometry();
   cover.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
   cover.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+  cover.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
   cover.setIndex(indices);
   cover.userData["surfaceSeams"] = heights.map((_, row) => [
     row * (radial + 1),
     row * (radial + 1) + radial,
   ]);
   refreshSurfaceNormals(cover);
+  // Bare skin, not a garment: it ends on the ring of the next segment.
+  if (!offset) ringNormals(cover, radial, [0]);
   return cover;
+}
+
+/** Straight cloth trousers: they hang from the seat, clear the knee and break
+ * on the shoe. Cut from the limb itself they showed every muscle, like tights. */
+export function trouserLeg(
+  kind: "thigh" | "calf",
+  length: number,
+  radius: number,
+  radial: number,
+): THREE.BufferGeometry {
+  const rings =
+    kind === "thigh"
+      ? [
+          [1.03, 1, 1.05],
+          [0.7, 1.1, 1.15],
+          [0.42, 1.22, 1.24],
+          // Its open end starts inside the seat.
+          [0.2, 1.2, 1.22],
+          [0, 0.98, 1],
+        ]
+      : [
+          [1.02, 0.86, 1.04],
+          [0.75, 0.86, 1.01],
+          [0.35, 0.95, 1.06],
+          [0, 1, 1.05],
+        ];
+  return clothSurface(
+    anatomicalSection(
+      rings.map(([u, width, depth]) => ({
+        y: -length * u!,
+        width: radius * width!,
+        depth: radius * depth!,
+      })),
+      radial,
+      1,
+      false,
+    ),
+    0.0016,
+  );
 }
 
 /** Continuous skin under the cuff, inset only where the garment covers it. */
@@ -1240,11 +1572,14 @@ export function footballThigh(
   );
   const position = geometry.getAttribute("position");
   for (let i = 0; i < position.count; i++) {
-    const inset = 0.72 + 0.28 * THREE.MathUtils.smoothstep(-position.getY(i) / length, 0, 0.4);
+    const u = -position.getY(i) / length;
+    // Past the knee it only lines the shin, for the frame in which one bends.
+    const inset = u > 1.01 ? 0.9 : 0.72 + 0.28 * smooth(u, 0, 0.4);
     position.setX(i, position.getX(i) * inset);
     position.setZ(i, position.getZ(i) * inset);
   }
   refreshSurfaceNormals(geometry);
+  ringNormals(geometry, radial, [1]);
   return geometry;
 }
 

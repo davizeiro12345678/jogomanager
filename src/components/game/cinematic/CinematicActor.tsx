@@ -12,7 +12,7 @@ import {
 import { compactCinematicSkin } from "@/game/cinematic-skin";
 import { cinematicGestureAt } from "@/game/cinematic-cue";
 import { cinematicExpressionAt, CinematicGaze } from "@/game/cinematic-expression";
-import { eyelidRotationFor } from "@/game/facial-animation";
+import { LIDS_MEET, eyelidRotationFor } from "@/game/facial-animation";
 import {
   cinematicAttentionYaw,
   cinematicCurlAt,
@@ -22,7 +22,7 @@ import {
 } from "@/game/cinematic-action";
 import { emptyPose, mixPose } from "@/game/animation-core";
 import { proportionsFor } from "@/game/player-model";
-import { faceMorphology } from "@/game/player-morphology";
+import { FACE, faceMorphology } from "@/game/player-morphology";
 import {
   detailTextureNames,
   playerMaterials,
@@ -84,7 +84,9 @@ export function CinematicActor({
 }) {
   const runtime = useCinematicRuntime();
   const staff = costume === "staff" || Boolean(role && role !== "captain" && role !== "fan");
-  const formal = role === "president" || role === "agent";
+  // The manager wears what the creator showed: a suit, or the club's training top.
+  const formal =
+    role === "president" || role === "agent" || (role === "manager" && runtime.look?.outfit === 0);
   const identity =
     role === "manager" ? runtime.look : role ? runtime.cast?.[role]?.look : undefined;
   const look = useMemo(
@@ -105,6 +107,8 @@ export function CinematicActor({
       socks: shorts,
       detail: color,
       pattern: "solid",
+      // Suits and tracksuits wear this cloth too, down to the ankle.
+      plainShorts: true,
     }),
     [color, shorts, formal],
   );
@@ -345,8 +349,9 @@ export function CinematicActor({
       1,
       syncedMouth ? 1 + syncedMouth.round * 0.06 : 1,
     );
-    const upperLidRotation = eyelidRotationFor(expression.blink, true);
-    const lowerLidRotation = eyelidRotationFor(expression.blink, false);
+    const lidClosure = Math.min(LIDS_MEET, expression.blink);
+    const upperLidRotation = eyelidRotationFor(lidClosure, true);
+    const lowerLidRotation = eyelidRotationFor(lidClosure, false);
     b.eyelidUpperL.rotation.x = upperLidRotation;
     b.eyelidUpperR.rotation.x = upperLidRotation;
     b.eyelidLowerL.rotation.x = lowerLidRotation;
@@ -355,7 +360,7 @@ export function CinematicActor({
     for (const left of [true, false]) {
       const brow = b[left ? "browL" : "browR"];
       brow.position.y =
-        p.headR * (0.31 + facialShape.browAsymmetry * (left ? 1 : -1)) + expression.browLift;
+        p.headR * (FACE.brow + facialShape.browAsymmetry * (left ? 1 : -1)) + expression.browLift;
       brow.rotation.z = (left ? 1 : -1) * expression.browTilt;
       const wrist = b[left ? "handL" : "handR"];
       if (exercise) wrist.rotation.set(0, 0, (left ? 1 : -1) * 0.06);

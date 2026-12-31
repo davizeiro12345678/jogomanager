@@ -3,6 +3,9 @@ import { migrateSquadRatings } from "./squad-rating-migration";
 import { repairCareer } from "./career-repair";
 import { withCareerWorld } from "./career-world";
 import { developedPlayer, withDevelopmentBase } from "./attributes";
+import { isJobOfferEligible } from "./career-jobs";
+import { freeAgentOffers } from "./events";
+import { makeRng } from "./rng";
 import { generateFixtures } from "./season";
 import { completeSquad } from "./squad";
 import type { CareerState, Player } from "./types";
@@ -14,7 +17,7 @@ export function migrateCareer(raw: unknown): CareerState {
   const repaired = migrateSquadRatings(restored);
   const catalogState = upgradeCatalog(repaired);
   const state = withCareerWorld({
-    ...catalogState,
+    ...withOpenDoors(catalogState),
     players: Object.fromEntries(
       Object.entries(catalogState.players).map(([id, p]) => [
         id,
@@ -43,6 +46,20 @@ export function migrateCareer(raw: unknown): CareerState {
       ...state.news,
     ],
   };
+}
+
+/**
+ * Two dead ends of older saves. A sacked manager could hold only invitations he could
+ * not accept; promises were stored but never settled, so the overdue ones are dropped
+ * instead of all breaking in the next round.
+ */
+function withOpenDoors(state: CareerState): CareerState {
+  const promises = (state.promises ?? []).filter((promise) => promise.untilRound > state.round);
+  const kept = promises.length === (state.promises ?? []).length ? state : { ...state, promises };
+  if (!kept.sacked || (kept.jobOffers ?? []).some((job) => isJobOfferEligible(kept, job)))
+    return kept;
+  const rnd = makeRng(`open-door-${kept.clubId}-${kept.season}-${kept.round}`);
+  return { ...kept, jobOffers: freeAgentOffers(kept, rnd) };
 }
 
 export function upgradeCatalog(state: CareerState): CareerState {

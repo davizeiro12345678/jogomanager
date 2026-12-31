@@ -1,4 +1,6 @@
 import { migrateAthleteAppearance } from "@/game/player-career/appearance";
+import { realFollowers } from "@/game/player-career/followers";
+import { nicknameFrom } from "@/game/player-career/nickname";
 import type { PlayerCareerState } from "@/game/player-career/types";
 import { localOwnerScope, type LocalOwnerId } from "@/lib/offline/store";
 
@@ -35,15 +37,28 @@ export function readAthleteCloudRevision(slot: AthleteSlot, owner: LocalOwnerId)
     : null;
 }
 
+/** The copy on this device that the account is known to hold, by its local revision. */
+export function readAthleteSentRevision(slot: AthleteSlot, owner: LocalOwnerId): number | null {
+  if (!owner) return null;
+  const value = parseJson(getStorageValue(CLOUD_REVISION_KEY(owner))) as {
+    sent?: Record<string, unknown>;
+  } | null;
+  const revision = value?.sent?.[slot];
+  return typeof revision === "number" && Number.isSafeInteger(revision) ? revision : null;
+}
+
+/** `sent` is the local revision of the copy that is the same in the account now. */
 export function recordAthleteCloudRevision(
   slot: AthleteSlot,
   revision: number,
   owner: LocalOwnerId,
+  sent?: number,
 ): boolean {
   if (!owner || !Number.isSafeInteger(revision) || revision < 0) return false;
   const key = CLOUD_REVISION_KEY(owner);
   const previous = parseJson(getStorageValue(key)) as {
     slots?: Record<string, unknown>;
+    sent?: Record<string, unknown>;
   } | null;
   const known = readAthleteCloudRevision(slot, owner);
   // An old tab cannot reduce the last server-acknowledged revision.
@@ -51,6 +66,7 @@ export function recordAthleteCloudRevision(
   return setStorageValue(key, {
     version: 1,
     slots: { ...(previous?.slots ?? {}), [slot]: revision },
+    sent: { ...(previous?.sent ?? {}), ...(sent === undefined ? {} : { [slot]: sent }) },
   });
 }
 
@@ -107,6 +123,8 @@ export interface AthleteSyncEntry {
   attempts: number;
   nextAttemptAt: number;
   state?: PlayerCareerState;
+  /** The slot held another athlete, deleted here before the account knew about it. */
+  afterDelete?: true;
 }
 
 export interface AthleteSyncQueue {
@@ -184,7 +202,12 @@ export function hydrateAthlete(value: unknown): PlayerCareerState | null {
   ) {
     return null;
   }
-  return migrateAthleteAppearance(state as PlayerCareerState);
+  const athlete = migrateAthleteAppearance(state as PlayerCareerState);
+  return {
+    ...athlete,
+    nickname: athlete.nickname || nicknameFrom(athlete.name ?? ""),
+    followers: realFollowers(athlete.followers),
+  };
 }
 
 function indexEntryFromEnvelope(envelope: AthleteSaveEnvelope): AthleteSavedIndexEntry {
@@ -560,6 +583,7 @@ function normalizeAthleteSyncEntry(value: unknown): AthleteSyncEntry | null {
     attempts?: unknown;
     nextAttemptAt?: unknown;
     state?: unknown;
+    afterDelete?: unknown;
   };
   if (
     entry.version !== ATHLETE_SYNC_QUEUE_VERSION ||
@@ -600,6 +624,7 @@ function normalizeAthleteSyncEntry(value: unknown): AthleteSyncEntry | null {
     attempts: entry.attempts,
     nextAttemptAt: entry.nextAttemptAt,
     state: { ...state, slot: entry.slot },
+    ...(entry.afterDelete === true ? { afterDelete: true } : {}),
   };
 }
 
@@ -644,6 +669,9 @@ export function enqueueAthleteSync(queue: unknown, candidate: AthleteSyncEntry):
   if (!entry) return current;
   const previous = current.entries.find((value) => value.slot === entry.slot);
   if (previous && !shouldReplaceQueuedEntry(previous, entry)) return current;
+  // One operation per slot is kept, so the save also carries the deletion it replaces.
+  if (entry.operation === "save" && (previous?.operation === "delete" || previous?.afterDelete))
+    entry.afterDelete = true;
   return normalizeAthleteSyncQueue({
     version: ATHLETE_SYNC_QUEUE_VERSION,
     entries: [...current.entries.filter((value) => value.slot !== entry.slot), entry],

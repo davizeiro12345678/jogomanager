@@ -3,7 +3,7 @@ import * as THREE from "three";
 import { emptyPose, JOINTS } from "./animation-core";
 import { shoulderPose } from "./athlete-posture";
 import { refineGoalkeeperAction } from "./goalkeeper-motion";
-import { handPoseAt } from "./player-hands";
+import { handPoseAt } from "./hand-gestures";
 import { lookFor, proportionsFor } from "./player-model";
 import { playerMaterials } from "./player-materials";
 import { spineRollForAction, updateRigCorrectives } from "./rig-correctives";

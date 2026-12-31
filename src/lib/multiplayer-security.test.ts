@@ -19,8 +19,16 @@ const functionsSource = await readFile(
   "utf8",
 );
 const pageSource = await readFile(new URL("../pages/multiplayer.tsx", import.meta.url), "utf8");
+const waitingRoomSource = await readFile(
+  new URL("../features/multiplayer/WaitingRoom.tsx", import.meta.url),
+  "utf8",
+);
 const liveRoomSource = await readFile(
   new URL("../features/multiplayer/LiveRoom.tsx", import.meta.url),
+  "utf8",
+);
+const settlementSource = await readFile(
+  new URL("../features/multiplayer/use-room-settlement.ts", import.meta.url),
   "utf8",
 );
 
@@ -62,6 +70,7 @@ describe("server-managed multiplayer results", () => {
   it("uses a public presentation seed and replaces the displayed score with server replay", () => {
     expect(liveRoomSource).toContain('seed: ["multiplayer-view", room.id].join(":")');
     expect(pageSource).not.toContain("seed: room.seed");
+    expect(waitingRoomSource).not.toContain("room.seed");
     expect(liveRoomSource).not.toContain("seed: room.seed");
     expect(liveRoomSource).toContain("authoritativeResult.current = true");
     expect(liveRoomSource).toContain(
@@ -81,7 +90,6 @@ describe("server-managed multiplayer results", () => {
     expect(liveRoom).toBeLessThan(offlineFallback);
     expect(pageSource).toContain("online={online}");
     expect(liveRoomSource).toContain("controller.pause(document.hidden || !onlineRef.current)");
-    expect(liveRoomSource).toContain("published.current = false;");
   });
 
   it("claims a single settling state before replaying and protects that claim from leave", () => {
@@ -166,8 +174,10 @@ describe("server-managed multiplayer results", () => {
     expect(leave).toContain("isSettlementLeaseExpired(room.updated_at)");
     expect(leave).toContain('.eq("status", "settling")');
     expect(leave).toContain('.lt("updated_at", settlementLeaseCutoff())');
-    expect(liveRoomSource).toContain('retryReason === "settling"');
-    expect(liveRoomSource).toContain("MATCH_SETTLEMENT_LEASE_MS + 1000");
-    expect(pageSource).toContain("isSettlementLeaseExpired(room.updated_at)");
+    expect(settlementSource).toContain('reason === "settling"');
+    expect(settlementSource).toContain("MATCH_SETTLEMENT_LEASE_MS + 1000");
+    expect(waitingRoomSource).toContain(
+      "disabled={!online || (settling && !isSettlementLeaseExpired(room.updated_at))}",
+    );
   });
 });

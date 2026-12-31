@@ -2,6 +2,8 @@ import * as React from "react";
 import useEmblaCarousel, { type UseEmblaCarouselType } from "embla-carousel-react";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 
+import { useT } from "@/i18n/context";
+import { uiPartMessages } from "@/i18n/ui-part-messages";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 
@@ -195,7 +197,7 @@ const CarouselPrevious = React.forwardRef<HTMLButtonElement, React.ComponentProp
         {...props}
       >
         <ArrowLeft className="h-4 w-4" />
-        <span className="sr-only">Previous slide</span>
+        <span className="sr-only">{uiPartMessages(useT().lang).previousSlide}</span>
       </Button>
     );
   },
@@ -223,7 +225,7 @@ const CarouselNext = React.forwardRef<HTMLButtonElement, React.ComponentProps<ty
         {...props}
       >
         <ArrowRight className="h-4 w-4" />
-        <span className="sr-only">Next slide</span>
+        <span className="sr-only">{uiPartMessages(useT().lang).nextSlide}</span>
       </Button>
     );
   },

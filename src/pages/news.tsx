@@ -1,74 +1,161 @@
+import { Link } from "@tanstack/react-router";
+import { useId, useState } from "react";
+
+import { ChoiceGroup } from "@/components/game/ChoiceGroup";
 import { GameShell } from "@/components/game/GameShell";
-
 import {
-  EmptyState,
-  NoCareer,
-  PrimaryLink,
-  ScreenHeader,
-  SectionCard,
-} from "@/components/game/screen-kit";
-
+  isRelegation,
+  leadStory,
+  newsAction,
+  newsRounds,
+  type NewsSubject,
+  pressStories,
+  type Story,
+  SUBJECT,
+} from "@/components/game/record/news-order";
+import { SavedText } from "@/components/game/SavedText";
+import { EmptyState, NoCareer, PrimaryLink } from "@/components/game/screen-kit";
+import { Button } from "@/components/ui/button";
+import { type Tone, toneClass } from "@/components/ui/hud-tone";
 import { NativeSponsoredCard } from "@/features/ads/AdZones";
-
-import { useCareer } from "@/hooks/useCareer";
-
 import type { NewsKind } from "@/game/types";
+import { useCareer } from "@/hooks/useCareer";
+import { featureMessageLanguage, fillMessage } from "@/i18n/feature-messages";
+import { newsRoomMessages } from "@/i18n/news-room-messages";
+import { useT } from "@/i18n/provider";
+import { recordMessages } from "@/i18n/record-messages";
+import "@/components/game/career-file.css";
+import "@/components/game/record-pages.css";
 
-const KIND_STYLE: Record<NewsKind, { label: string; cls: string }> = {
-  resultado: { label: "Resultado", cls: "bg-primary/20 text-primary" },
-  mercado: { label: "Mercado", cls: "bg-amber-400/20 text-amber-400" },
-  lesao: { label: "Lesão", cls: "bg-destructive/20 text-destructive" },
-  cartao: { label: "Disciplina", cls: "bg-amber-400/20 text-amber-400" },
-  sistema: { label: "Clube", cls: "bg-secondary text-foreground" },
-  premio: { label: "Prêmio", cls: "bg-yellow-500/20 text-yellow-400" },
-  vestiario: { label: "Vestiário", cls: "bg-emerald-400/20 text-emerald-400" },
-  coletiva: { label: "Coletiva", cls: "bg-sky-400/20 text-sky-300" },
-};
+const TONE: Partial<Record<NewsKind, Tone>> = { lesao: "bad", cartao: "warn", premio: "good" };
+const SUBJECTS: readonly NewsSubject[] = ["results", "market", "absences", "club"];
+/** Rounds drawn at first, and added by each press. */
+const PAGE = 3;
 
+/** One headline, then the rounds, the latest first. */
 export function NewsPage() {
   const { career, isLoading } = useCareer();
+  const { lang } = useT();
+  const words = newsRoomMessages(lang);
+  const record = recordMessages(lang);
+  const [subject, setSubject] = useState<NewsSubject | "all">("all");
+  const [shown, setShown] = useState(PAGE);
+  const headline = useId();
   if (!career) return <NoCareer loading={isLoading} />;
+
+  const stories = pressStories(career.news);
+  const lead = leadStory(stories, career);
+  const rest = stories.filter((story) => story !== lead);
+  const about = (wanted: NewsSubject) => rest.filter((story) => SUBJECT[story.kind] === wanted);
+  const rounds = newsRounds(subject === "all" ? rest : about(subject), career);
+  const when = ({ season, round }: { season: number; round: number }) =>
+    season === career.season
+      ? fillMessage(words.round, { n: round })
+      : fillMessage(record.when, { season, round });
+  const tag = (story: Story) => (
+    <span
+      className={`file-tag ${toneClass[isRelegation(story) ? "bad" : (TONE[story.kind] ?? "neutral")]}`}
+    >
+      {isRelegation(story) ? record.sistema : (record[story.kind] ?? record.sistema)}
+    </span>
+  );
+  const action = lead && newsAction(lead, career);
 
   return (
     <GameShell career={career}>
-      <SectionCard className="mx-auto max-w-3xl rounded-2xl border border-border/60 surface-card p-5">
-        <ScreenHeader title="Central de notícias" />
-        {career.news.length === 0 ? (
-          <EmptyState
-            icon="📰"
-            title="Nenhuma notícia ainda"
-            hint="As notícias da sua carreira aparecem aqui a cada rodada."
-            action={<PrimaryLink to="/carreira">Jogar a primeira rodada</PrimaryLink>}
-          />
-        ) : (
-          <ul className="mt-4 space-y-3">
-            {career.news.map((n, index) => {
-              const style = KIND_STYLE[n.kind] ?? KIND_STYLE.sistema;
-              return (
-                <li key={n.id} className="contents">
-                  {index > 0 && index % 4 === 0 ? (
-                    <NativeSponsoredCard context="news" placement="feed" />
-                  ) : null}
-                  <article className="rounded-xl border border-border/40 bg-background/40 p-4">
-                    <div className="flex items-center gap-2">
-                      <span
-                        className={`rounded px-2 py-0.5 text-[11px] font-medium uppercase tracking-wider ${style.cls}`}
-                      >
-                        {style.label}
-                      </span>
-                      <span className="text-xs text-muted-foreground">
-                        Temporada {n.season} · Rodada {n.round}
-                      </span>
-                    </div>
-                    <p className="mt-2 font-medium">{n.title}</p>
-                    <p className="mt-1 text-sm text-muted-foreground">{n.body}</p>
-                  </article>
-                </li>
-              );
+      <div className="file-page" lang={featureMessageLanguage(lang)} dir="ltr">
+        <header className="file-head">
+          <h1>{record.news}</h1>
+          <p>
+            {fillMessage(words.line, {
+              season: career.season,
+              round: career.round,
+              n: stories.length,
             })}
-          </ul>
+          </p>
+        </header>
+        {lead ? (
+          <article className="news-lead" aria-labelledby={headline}>
+            <p className="file-note">
+              {tag(lead)} {when(lead)}
+            </p>
+            <h2 id={headline}>
+              <SavedText>{lead.title}</SavedText>
+            </h2>
+            <p>
+              <SavedText>{lead.body}</SavedText>
+            </p>
+            {action ? <PrimaryLink to={action.to}>{words[action.does]}</PrimaryLink> : null}
+          </article>
+        ) : (
+          <EmptyState
+            title={record.noNews}
+            hint={record.noNewsHint}
+            action={<PrimaryLink to="/carreira">{record.playFirst}</PrimaryLink>}
+          />
         )}
-      </SectionCard>
+        {rest.length ? (
+          <ChoiceGroup
+            compact
+            className="news-subjects"
+            label={words.subject}
+            value={subject}
+            onChange={(next) => {
+              setSubject(next);
+              setShown(PAGE);
+            }}
+            options={[
+              { value: "all" as const, title: `${words.all} (${rest.length})` },
+              ...SUBJECTS.flatMap((value) => {
+                const n = about(value).length;
+                return n ? [{ value, title: `${words[value]} (${n})` }] : [];
+              }),
+            ]}
+          />
+        ) : null}
+        {rounds.slice(0, shown).map((group, index) => (
+          <section key={`${group.spell}-${group.season}-${group.round}`} className="news-round">
+            <h2>{when(group)}</h2>
+            <ul>
+              {group.stories.map((story) => {
+                const does = newsAction(story, career);
+                return (
+                  <li key={story.id}>
+                    <div>
+                      <h3>
+                        <SavedText>{story.title}</SavedText>
+                      </h3>
+                      {tag(story)}
+                    </div>
+                    <p>
+                      <SavedText>{story.body}</SavedText>
+                    </p>
+                    {does ? (
+                      <Link to={does.to} className="file-card-link">
+                        {words[does.does]}
+                      </Link>
+                    ) : null}
+                  </li>
+                );
+              })}
+            </ul>
+            {/* One for the whole page, and never the last thing on it. */}
+            {index === 0 && rounds.length > 1 ? (
+              <NativeSponsoredCard context="news" placement="feed" className="mt-4" />
+            ) : null}
+          </section>
+        ))}
+        {rounds.length > shown ? (
+          <Button
+            type="button"
+            variant="outline"
+            className="mt-6"
+            onClick={() => setShown(shown + PAGE)}
+          >
+            {words.older}
+          </Button>
+        ) : null}
+      </div>
     </GameShell>
   );
 }

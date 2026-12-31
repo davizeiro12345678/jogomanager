@@ -11,7 +11,7 @@
 //   - falta/cartão   → protesto: agito curto e denso;
 //   - bola no ataque → zumbido: brilho baixo e constante.
 //
-//  Custo: 3 nuvens de pontos + 6 sprites de fumaça, todos reciclados. Nenhum
+//  Custo: 1 nuvem de pontos + 6 sprites de fumaça, todos reciclados. Nenhum
 //  objeto é criado durante a partida — o lixo de memória derruba o quadro mais
 //  do que qualquer shader.
 // ============================================================================
@@ -40,20 +40,23 @@ import {
   CrowdMood,
   CrowdReactionContext,
   CrowdReactionState,
+  CrowdSceneState,
   EMPTY,
 } from "@/components/game/stadium/crowd-reaction-context";
 import type { SupporterMatchday } from "@/game/career-world-types";
+import { olaPlans, setOla } from "@/game/crowd-motion";
+import { useReducedMotionRef } from "./crowd-reduced-motion";
 
 const POINT_CAP = capPointSize(14);
 export const FLASH_POOL_CAPACITY = 240;
-const FLASH_PHASES = [0, 0.37, 0.71] as const;
 
 /** Decaimento por segundo de cada humor. */
 const DECAY: Record<CrowdMood, number> = {
   idle: 0.6,
   buzz: 0.9,
   chance: 0.55,
-  erupt: 0.22,
+  // Ten seconds on their feet; the kick-off finds them still singing.
+  erupt: 0.1,
   protest: 0.75,
 };
 
@@ -167,88 +170,85 @@ function useReactionTracker(sim: SimView, supporters?: SupporterMatchday) {
   return ref;
 }
 
-/** Sprites de fumaça/foguete: seis no máximo, reciclados por fila. */
+/** Nuvens de fumaça de um gol: todas saem juntas. */
 const PUFFS = 6;
 
+/** Flares of the supporters who scored: coloured smoke that leaves their own rows. */
 function SmokePlumes({
   reaction,
   color,
-  enabled,
+  rival,
+  night,
 }: {
   reaction: React.MutableRefObject<CrowdReactionState>;
   color: string;
-  enabled: boolean;
+  rival: string;
+  night: boolean;
 }) {
-  const group = useRef<THREE.Group>(null);
   const sprites = useRef<(THREE.Sprite | null)[]>([]);
-  const life = useRef<number[]>(new Array(PUFFS).fill(0));
-  const origin = useRef<number[]>(new Array(PUFFS).fill(0));
+  const burst = useRef({ life: 0, home: true });
 
   const texture = useMemo(() => {
     if (typeof document === "undefined") return null;
-    const size = 64;
+    const size = 128;
     const canvas = document.createElement("canvas");
     canvas.width = size;
     canvas.height = size;
     const ctx = canvas.getContext("2d");
     if (!ctx) return null;
-    const grad = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
-    grad.addColorStop(0, "rgba(255,255,255,0.85)");
-    grad.addColorStop(0.5, "rgba(255,255,255,0.28)");
-    grad.addColorStop(1, "rgba(255,255,255,0)");
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, size, size);
+    // Rolls of smoke in a sunflower spiral, the outer ones thinner and darker.
+    for (let roll = 0; roll < 11; roll++) {
+      const x = size / 2 + Math.cos(roll * 2.4) * roll * 3.6;
+      const y = size / 2 + Math.sin(roll * 2.4) * roll * 3.6;
+      const grad = ctx.createRadialGradient(x, y, 0, x, y, 32 - roll);
+      grad.addColorStop(0, `hsla(0,0%,${100 - roll * 4}%,0.5)`);
+      grad.addColorStop(1, "hsla(0,0%,90%,0)");
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, size, size);
+    }
     const tex = new THREE.CanvasTexture(canvas);
     tex.colorSpace = THREE.SRGBColorSpace;
     return tex;
   }, []);
   useEffect(() => () => texture?.dispose(), [texture]);
 
-  useFrame((state, dt) => {
-    if (!enabled) return;
-    const reactionState = reaction.current;
-    // dispara uma leva quando o gol acontece
-    if (
-      reactionState.mood === "erupt" &&
-      reactionState.intensity > 0.85 &&
-      life.current.every((v) => v <= 0)
-    ) {
-      const side = reactionState.side === "home" ? 1 : -1;
-      for (let i = 0; i < PUFFS; i++) {
-        life.current[i] = 1;
-        origin.current[i] = side;
-      }
+  useFrame((_, dt) => {
+    const { mood, intensity, side } = reaction.current;
+    const state = burst.current;
+    if (mood === "erupt" && intensity > 0.85 && state.life <= 0) {
+      state.life = 1;
+      state.home = side === "home";
+      for (const sprite of sprites.current)
+        // Dyed smoke is chalky; a black club's would pass for a hole in the night.
+        sprite?.material.color
+          .set(state.home ? color : rival)
+          .lerp(SMOKE_CHALK, 0.4)
+          .multiplyScalar(night ? 0.55 : 1);
     }
+    state.life = Math.max(0, state.life - dt * 0.13);
     for (let i = 0; i < PUFFS; i++) {
       const sprite = sprites.current[i];
       if (!sprite) continue;
-      const l = life.current[i]!;
-      if (l <= 0) {
-        sprite.visible = false;
-        continue;
-      }
-      const next = Math.max(0, l - dt * 0.22);
-      life.current[i] = next;
-      sprite.visible = true;
-      const age = 1 - next;
-      const side = origin.current[i]!;
-      const spread = (i - (PUFFS - 1) / 2) * 3.4;
-      sprite.position.set(
-        side * (FIELD_X * 0.72) + spread,
-        7 + age * 16,
-        (i % 2 === 0 ? 1 : -1) * FIELD_Z * (0.55 + (i % 3) * 0.12),
-      );
-      const scale = 3 + age * 9;
-      sprite.scale.set(scale, scale, 1);
-      const material = sprite.material as THREE.SpriteMaterial;
-      material.opacity = Math.sin(Math.min(1, age * 1.4) * Math.PI) * 0.5;
+      // One flare after another, each with its own life.
+      const age = (1 - state.life) * 1.5 - i * 0.08;
+      sprite.visible = state.life > 0 && age > 0 && age < 1;
+      if (!sprite.visible) continue;
+      // Behind the home goal, or in the visitors' corner at the other end.
+      const end = state.home ? 1 : -1;
+      const row = (i % 3) * 2.4;
+      const spread = i - (PUFFS - 1) / 2;
+      const z = state.home ? spread * 8 : spread * 2.4 - 27;
+      // It climbs, leans over the pitch and thins out.
+      sprite.position.set(end * (FIELD_X + 11 + row - age * 5), 5 + row + age * 9, z + age * 3);
+      sprite.scale.set(3.4 + age * 9, 4.6 + age * 15, 1);
+      sprite.material.rotation = Math.sin(i * 1.9) * 0.4 + age * 0.3;
+      sprite.material.opacity = Math.sin(Math.sqrt(age) * Math.PI) * 0.62;
     }
-    void state;
   });
 
-  if (!enabled || !texture) return null;
+  if (!texture) return null;
   return (
-    <group ref={group}>
+    <group>
       {Array.from({ length: PUFFS }, (_, i) => (
         <sprite
           key={`puff-${i}`}
@@ -258,122 +258,98 @@ function SmokePlumes({
           visible={false}
           renderOrder={5}
         >
-          <spriteMaterial
-            map={texture}
-            color={color}
-            transparent
-            opacity={0}
-            depthWrite={false}
-            blending={THREE.AdditiveBlending}
-            toneMapped={false}
-          />
+          <spriteMaterial map={texture} transparent opacity={0} depthWrite={false} />
         </sprite>
       ))}
     </group>
   );
 }
+const SMOKE_CHALK = new THREE.Color("#c9ced2");
 
 /**
- * Flashes de celular na arquibancada. Três nuvens com fases diferentes dão a
- * impressão de milhares de pontos sem um único ponto novo durante a partida.
+ * Flashes de celular na arquibancada: um desenho só, e cada ponto acende
+ * sozinho e por um instante. Em bloco, a arquibancada inteira piscava junta.
  */
 function FlashBursts({
   reaction,
   count,
   seed,
-  enabled,
   fixtureKey,
 }: {
   reaction: React.MutableRefObject<CrowdReactionState>;
   count: number;
-  seed: number | string;
-  enabled: boolean;
+  seed: string;
   fixtureKey: string;
 }) {
-  const groups = useRef<(THREE.Object3D | null)[]>([]);
-  const phases = FLASH_PHASES;
-
-  const clouds = useMemo(() => {
-    const per = FLASH_POOL_CAPACITY / phases.length;
-    return phases.map((_, index) => {
-      const positions = new Float32Array(per * 3);
-      for (let i = 0; i < per; i++) {
-        // anel da arquibancada: atrás dos gols e nas laterais
-        const rand = createStadiumCosmeticRng(fixtureKey, "crowd-flash", seed, index, i);
-        const along = rand() * 2 - 1;
-        const side = rand() < 0.5 ? -1 : 1;
-        const depth = 0.86 + rand() * 0.22;
-        positions[i * 3] = along * FIELD_X * 0.96;
-        positions[i * 3 + 1] = 6 + rand() * 12;
-        positions[i * 3 + 2] = side * FIELD_Z * depth;
-      }
-      const geometry = new THREE.BufferGeometry();
-      geometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
-      return geometry;
-    });
-  }, [fixtureKey, phases, seed]);
-  useEffect(() => () => clouds.forEach((geometry) => geometry.dispose()), [clouds]);
-
-  useFrame((state) => {
-    if (!enabled) return;
-    const reactionState = reaction.current;
-    const t = state.clock.elapsedTime;
-    for (let g = 0; g < groups.current.length; g++) {
-      const points = groups.current[g];
-      if (!points) continue;
-      const pointCloud = points as THREE.Points;
-      pointCloud.geometry.setDrawRange(
-        0,
-        poolVisibleCount(Math.floor(count / phases.length), FLASH_POOL_CAPACITY / phases.length),
-      );
-      const material = pointCloud.material as THREE.PointsMaterial;
-      const phase = phases[g]!;
-      // pisca rápido e irregular: três fases bastam para não parecer um só flash
-      const flicker = 0.5 + 0.5 * Math.sin(t * 9 + phase * 12) * Math.sin(t * 3.7 + phase * 5);
-      const base =
-        reactionState.mood === "erupt"
-          ? 1
-          : reactionState.mood === "chance"
-            ? 0.45
-            : reactionState.mood === "protest"
-              ? 0.18
-              : reactionState.mood === "buzz"
-                ? 0.12
-                : 0.05;
-      material.opacity = Math.min(1, base * reactionState.intensity * flicker * 1.6);
-      points.visible = material.opacity > 0.01;
+  const ref = useRef<THREE.Points>(null);
+  const time = useMemo(() => ({ value: 0 }), []);
+  const cloud = useMemo(() => {
+    const positions = new Float32Array(FLASH_POOL_CAPACITY * 3);
+    for (let i = 0; i < FLASH_POOL_CAPACITY; i++) {
+      const rand = createStadiumCosmeticRng(fixtureKey, "crowd-flash", seed, i);
+      const along = rand() * 2 - 1;
+      const side = rand() < 0.5 ? -1 : 1;
+      // Sobre as cabeças do anel inferior, que sobe quase um metro por metro.
+      const back = rand() * 8;
+      const end = rand() < 0.36;
+      positions[i * 3] = end ? side * (FIELD_X + 10 + back) : along * FIELD_X;
+      positions[i * 3 + 1] = 3.4 + back * 0.967;
+      positions[i * 3 + 2] = end ? along * FIELD_Z : side * (FIELD_Z + 7 + back);
     }
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+    return geometry;
+  }, [fixtureKey, seed]);
+  useEffect(() => () => cloud.dispose(), [cloud]);
+  const compile = useMemo<THREE.PointsMaterial["onBeforeCompile"]>(
+    () => (shader) => {
+      shader.uniforms["flashTime"] = time;
+      POINT_CAP.onBeforeCompile(shader);
+      shader.vertexShader = shader.vertexShader
+        .replace("#include <common>", "#include <common>\nuniform float flashTime;")
+        .replace(
+          "#include <fog_vertex>",
+          `#include <fog_vertex>
+float flashSeat = fract(position.x * 7.13 + position.z * 3.71);
+float flashNow = smoothstep(0.93, 1.0, sin(flashTime * (1.1 + flashSeat) + flashSeat * 97.0));
+gl_PointSize *= flashNow;
+// Some drivers draw a point of size zero as one pixel: send it off the picture.
+if (flashNow <= 0.0) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);`,
+        );
+    },
+    [time],
+  );
+
+  useFrame(({ clock }) => {
+    const points = ref.current;
+    if (!points) return;
+    time.value = clock.elapsedTime;
+    points.geometry.setDrawRange(0, count);
+    const { mood, intensity } = reaction.current;
+    const base = mood === "erupt" ? 1.5 : mood === "chance" ? 0.7 : 0.2;
+    const material = points.material as THREE.PointsMaterial;
+    material.opacity = Math.min(1, base * intensity);
+    points.visible = material.opacity > 0.01;
   });
 
-  if (!enabled) return null;
   return (
-    <group>
-      {clouds.map((geometry, index) => (
-        <points
-          key={`flash-${index}`}
-          geometry={geometry}
-          ref={(node) => {
-            groups.current[index] = node;
-          }}
-          frustumCulled={false}
-          renderOrder={6}
-        >
-          <pointsMaterial
-            {...POINT_CAP}
-            size={0.55}
-            sizeAttenuation
-            color="#ffffff"
-            transparent
-            opacity={0}
-            depthWrite={false}
-            blending={THREE.AdditiveBlending}
-            toneMapped={false}
-          />
-        </points>
-      ))}
-    </group>
+    <points ref={ref} geometry={cloud} frustumCulled={false} renderOrder={6}>
+      <pointsMaterial
+        size={0.55}
+        sizeAttenuation
+        color="#ffffff"
+        transparent
+        opacity={0}
+        depthWrite={false}
+        blending={THREE.AdditiveBlending}
+        toneMapped={false}
+        onBeforeCompile={compile}
+        customProgramCacheKey={FLASH_PROGRAM_KEY}
+      />
+    </points>
   );
 }
+const FLASH_PROGRAM_KEY = () => "crowd-flash-v4";
 
 /**
  * Reação completa. `night` liga os flashes (de dia eles não fazem sentido) e
@@ -397,14 +373,24 @@ export const CrowdReaction = memo(function CrowdReaction({
   const budget = useRuntimeSceneBudget();
   const reaction = useReactionTracker(sim, supporters);
   const scene = useThree((state) => state.scene);
+  const reducedMotion = useReducedMotionRef();
+  const plans = useMemo(() => olaPlans(createStadiumCosmeticRng(fixtureKey, "ola")), [fixtureKey]);
+  const shared = useMemo<CrowdSceneState>(
+    () => ({ reaction, ola: { x: 0, y: 0 }, still: false }),
+    [reaction],
+  );
   useEffect(() => {
-    const state = { reaction, night };
-    scene.userData["crowdReactionState"] = state;
+    scene.userData["crowdReactionState"] = shared;
     return () => {
-      if (scene.userData["crowdReactionState"] === state)
+      if (scene.userData["crowdReactionState"] === shared)
         delete scene.userData["crowdReactionState"];
     };
-  }, [scene, reaction, night]);
+  }, [scene, shared]);
+  useFrame(({ clock }) => {
+    shared.still = reducedMotion.current === true;
+    setOla(shared.ola, plans, clock.elapsedTime);
+    if (shared.still) shared.ola.y = 0;
+  }, -1);
 
   const flashes =
     quality === "baixa" || budget.stage >= 7
@@ -423,11 +409,12 @@ export const CrowdReaction = memo(function CrowdReaction({
             reaction={reaction}
             count={flashes}
             seed={`stadium-crowd:${sim.home.clubId}:${sim.away.clubId}`}
-            enabled
             fixtureKey={fixtureKey}
           />
         ) : null}
-        {smoke ? <SmokePlumes reaction={reaction} color={color} enabled /> : null}
+        {smoke ? (
+          <SmokePlumes reaction={reaction} color={color} rival={sim.away.primary} night={night} />
+        ) : null}
       </group>
     </CrowdReactionContext.Provider>
   );

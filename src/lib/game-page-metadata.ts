@@ -33,7 +33,55 @@ const ROUTE_LABELS: Record<string, string> = {
   "/partida-rapida": "quick.title",
 };
 
+/** Pages outside the menu, in Portuguese, English and Spanish. */
+const TITLES: Record<string, readonly [string, string, string]> = {
+  "/pre-jogo": ["Pré-jogo", "Match build-up", "Previa del partido"],
+  "/coletiva": ["Coletiva de imprensa", "Press conference", "Rueda de prensa"],
+  "/carreiras": ["Minhas carreiras", "My careers", "Mis carreras"],
+  "/new": [
+    "Crie seu treinador e escolha seu clube",
+    "Create your manager and choose your club",
+    "Crea tu entrenador y elige tu club",
+  ],
+  "/clube/novo": ["Criar seu clube", "Create your club", "Crear tu club"],
+  "/jogador": ["Carreira de jogador", "Player career", "Carrera de jugador"],
+  "/jogador/novo": ["Criar atleta", "Create a player", "Crear jugador"],
+  "/jogador/painel": ["Painel do atleta", "Player dashboard", "Panel del jugador"],
+};
+
 const DESCRIPTIONS: Record<string, readonly [string, string]> = {
+  "/pre-jogo": [
+    "Escalações, forma recente e narração antes do apito inicial.",
+    "Line-ups, recent form and commentary before kick-off.",
+  ],
+  "/coletiva": [
+    "Enfrente a imprensa antes do jogo: 5 perguntas, 3 tons de resposta e a manchete do dia seguinte.",
+    "Face the press before the match: 5 questions, 3 tones of answer and the next day's headline.",
+  ],
+  "/carreiras": [
+    "Retome suas carreiras de treinador e jogador neste aparelho.",
+    "Go on with your manager and player careers on this device.",
+  ],
+  "/new": [
+    "Crie sua identidade, personalize seu treinador e encontre o clube para a sua próxima história no futebol.",
+    "Create your identity, customize your manager and find the club for your next football story.",
+  ],
+  "/clube/novo": [
+    "Crie um clube próprio com nome, escudo, uniformes, estádio e torcida para iniciar uma carreira personalizada.",
+    "Create your own club with a name, crest, kits, stadium and fans to start a custom career.",
+  ],
+  "/jogador": [
+    "Crie seu atleta, evolua da base ao auge e escreva sua história no futebol.",
+    "Create your player, grow from the academy to the top and write your football story.",
+  ],
+  "/jogador/novo": [
+    "Monte seu jogador: posição, físico, aparência, personalidade e origem.",
+    "Build your player: position, physique, looks, personality and background.",
+  ],
+  "/jogador/painel": [
+    "Treino da semana, lances decisivos, contrato, propostas e histórico do seu jogador.",
+    "Weekly training, key moments, contract, offers and history of your player.",
+  ],
   "/scouting": [
     "Consulte relatórios dos olheiros e compare alvos para reforçar seu elenco.",
     "Review scouting reports and compare transfer targets for your squad.",
@@ -162,13 +210,15 @@ export function socialLocale(lang: Lang): string | null {
 export function gamePageMetadata(pathname: string, lang: Lang, translate: (key: string) => string) {
   const path = pathname.split(/[?#]/)[0]!;
   const key = ROUTE_LABELS[path];
-  if (!key) return null;
+  const own = TITLES[path];
+  if (!key && !own) return null;
+  const name = own ? own[lang.startsWith("pt") ? 0 : lang === "es" ? 2 : 1] : translate(key!);
   const text = DESCRIPTIONS[path] ?? [
     "Gerencie seu clube, acompanhe o elenco e prepare a próxima conquista da sua carreira.",
     "Manage your club, follow your squad and prepare your next career achievement.",
   ];
   return {
-    title: `${translate(key)} · ${SITE_NAME}`,
+    title: `${name} · ${SITE_NAME}`,
     description: text[lang.startsWith("pt") ? 0 : 1]!,
     locale: socialLocale(lang),
   };

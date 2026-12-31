@@ -13,11 +13,18 @@ it("retains every material surface in three core draws without incompatible geom
     expect(core).toHaveLength(3);
     expect(new Set(core.map((group) => group.material))).toEqual(new Set(materials));
     expect(skin.groups.some((group) => group.lod === "near")).toBe(true);
+    // Shorts, socks, boots and hair share one dark material: nothing may paint
+    // it brighter than its own pigment, as the latex of a glove once did.
+    const dark = core.find((group) => group.material === materials[2])!;
+    const colors = dark.geometry.getAttribute("color");
+    for (let i = 0; i < colors.count; i++) expect(colors.getX(i)).toBeLessThanOrEqual(1.05);
     for (const group of skin.groups) {
       expect(group.geometry.index!.count).toBeGreaterThan(0);
       expect(Array.from(group.geometry.getAttribute("position").array).every(Number.isFinite)).toBe(
         true,
       );
+      for (const attribute of Object.values(group.geometry.attributes))
+        expect(attribute.array).toBeInstanceOf(Float32Array);
       const weight = group.geometry.getAttribute("skinWeight");
       for (let i = 0; i < weight.count; i++) {
         expect(weight.getX(i) + weight.getY(i) + weight.getZ(i) + weight.getW(i)).toBeCloseTo(1);

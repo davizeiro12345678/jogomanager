@@ -5,18 +5,26 @@ import type { Pose } from "./animation-core";
 import type { GroundContactResult } from "./ground-contact";
 import { lookFor, lookWithPhysique, proportionsFor } from "./player-model";
 import type { PlayerMaterials } from "./player-materials";
+import { applyClothSurface, applySkinSurface } from "./body-surface";
+import { underStands } from "./stand-shade";
 import { officialShirt, type OfficialRole } from "./official-presentation";
 
 /** The production official keeps anatomy, planted gait and three core draws.
  * All parts use vertex colours so joint/face geometry can safely share a
  * material, including surfaces with authored skin and hair shading. */
-export function buildOfficialRig(role: OfficialRole, homeColor: string, awayColor: string) {
+export function buildOfficialRig(
+  role: OfficialRole,
+  homeColor: string,
+  awayColor: string,
+  hi = true,
+) {
   const look = {
     ...lookWithPhysique(lookFor(`official-${role}`, "MF"), {
       height: role === "ref" ? 181 : 177,
       weight: 74,
     }),
-    hairStyle: "short" as const,
+    // Cut into the scalp itself: a coarse shell of hair sat on him like a cap.
+    hairStyle: hi ? ("buzz" as const) : ("short" as const),
     beard: "none" as const,
     sleeves: "short" as const,
     captain: false,
@@ -43,6 +51,11 @@ export function buildOfficialRig(role: OfficialRole, homeColor: string, awayColo
     roughness: 0.78,
     vertexColors: true,
   });
+  if (hi) {
+    applyClothSurface(shirt, [0, 0.4, 0, 0]);
+    applySkinSurface(skinMaterial);
+  }
+  for (const material of [shirt, skinMaterial, dark]) underStands(material, hi);
   // Material identity lets the actual skin builder merge core anatomy.
   const mats: PlayerMaterials = {
     skin: skinMaterial,
@@ -64,7 +77,10 @@ export function buildOfficialRig(role: OfficialRole, homeColor: string, awayColo
       P: p,
       look,
       mats,
-      segs: { radial: 8, cap: 3 },
+      // Fine enough to stand next to a player in a close shot; `hi` would give
+      // him the separate eyes, tapes and hems that each cost a draw.
+      segs: { radial: hi ? 12 : 8, cap: 3 },
+      headSampling: hi ? { columns: 44, rows: 36 } : undefined,
       hi: false,
       handR: p.handR,
       handMat: mats.skin,
@@ -81,7 +97,7 @@ export function buildOfficialRig(role: OfficialRole, homeColor: string, awayColo
   ) => {
     const group = skin.groups.find((part) => part.material === material && part.lod === "core")!;
     const count = geometry.getAttribute("position").count;
-    const index = new Uint16Array(count * 4);
+    const index = new Float32Array(count * 4);
     const weight = new Float32Array(count * 4);
     const colors = new Float32Array(count * 3).fill(1);
     for (let i = 0; i < count; i++) {
@@ -94,7 +110,7 @@ export function buildOfficialRig(role: OfficialRole, homeColor: string, awayColo
         colors[i * 3 + 2] = 0.85 / Math.max(0.01, material.color.b);
       }
     }
-    geometry.setAttribute("skinIndex", new THREE.Uint16BufferAttribute(index, 4));
+    geometry.setAttribute("skinIndex", new THREE.Float32BufferAttribute(index, 4));
     geometry.setAttribute("skinWeight", new THREE.Float32BufferAttribute(weight, 4));
     geometry.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
     geometry.applyMatrix4(rigRestMatrix(skin, joint));
@@ -111,21 +127,20 @@ export function buildOfficialRig(role: OfficialRole, homeColor: string, awayColo
   // Badge, chest radio, sports watch and earpiece are attached to real posed
   // bones and baked into the three existing core materials.
   attachEquipment(
-    new THREE.BoxGeometry(0.056, 0.072, 0.006).translate(
-      -p.chestW * 0.44,
-      p.chestLen * 0.52,
-      p.chestD * 0.96,
-    ),
+    // Turned with the chest, which curves away under it.
+    new THREE.BoxGeometry(0.056, 0.072, 0.006)
+      .rotateX(-0.28)
+      .rotateY(-0.3)
+      .translate(-p.chestW * 0.44, p.chestLen * 0.55, p.chestD * 0.962),
     "chest",
     shirt,
     true,
   );
   attachEquipment(
-    new THREE.BoxGeometry(0.028, 0.06, 0.012).translate(
-      p.chestW * 0.47,
-      p.chestLen * 0.56,
-      p.chestD * 0.97,
-    ),
+    new THREE.BoxGeometry(0.028, 0.06, 0.012)
+      .rotateX(-0.28)
+      .rotateY(0.3)
+      .translate(p.chestW * 0.47, p.chestLen * 0.57, p.chestD * 0.96),
     "chest",
     dark,
   );
@@ -139,7 +154,7 @@ export function buildOfficialRig(role: OfficialRole, homeColor: string, awayColo
     dark,
   );
   attachEquipment(
-    new THREE.SphereGeometry(0.016, 6, 4).translate(p.headW * 0.99, 0, p.headD * 0.04),
+    new THREE.SphereGeometry(0.009, 6, 4).translate(p.headW * 0.9, -p.headR * 0.08, p.headD * 0.1),
     "face",
     dark,
   );

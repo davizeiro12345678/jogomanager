@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { CAREER_SERVICES } from "@/lib/wallet-rules";
-import { applyStadiumUpgrade, applyYouthBoost, canUpgradeStadium } from "./coin-services";
+import {
+  applyStadiumUpgrade,
+  applyYouthBoost,
+  canUpgradeStadium,
+  youthBoostCandidates,
+} from "./coin-services";
+import { growthCeiling } from "./player-development";
 import type { CareerState, Player } from "./types";
 
 const player = (id: string, age: number, potential: number): Player =>
@@ -36,6 +42,33 @@ describe("youth boost", () => {
   });
   it("never exceeds 99", () => {
     expect(applyYouthBoost(career(), "top").players["top"]?.potential).toBe(99);
+  });
+});
+
+describe("youth boost on a signing without saved potential", () => {
+  const signed = {
+    id: "signed",
+    clubId: "c1",
+    age: 17,
+    ovr: 60,
+    name: "signed",
+    developmentBase: { ovr: 60 },
+  } as Player;
+  const withSigned = (developmentRulesVersion?: 2) =>
+    career({ players: { signed }, developmentRulesVersion });
+
+  it("never lowers the ceiling the player already had", () => {
+    const boosted = applyYouthBoost(withSigned(2), "signed").players["signed"]!;
+    expect(growthCeiling(signed)).toBe(66);
+    expect(boosted.potential).toBe(68);
+  });
+  it("keeps a player who already has potential as before", () => {
+    expect(growthCeiling(player("young", 19, 80))).toBe(80);
+  });
+  it("is not sold on old rules, where his training has no fixed ceiling", () => {
+    const old = withSigned();
+    expect(youthBoostCandidates(old)).toEqual([]);
+    expect(applyYouthBoost(old, "signed")).toBe(old);
   });
 });
 

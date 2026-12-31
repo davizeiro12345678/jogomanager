@@ -12,6 +12,7 @@
 import { makeRng } from "./rng";
 import { recordPlayerConversation, worldFor } from "./career-world";
 import type { CareerState, NewsItem, Personality, Player } from "./types";
+import { freshNews } from "./club-league";
 
 export type UnhappyReason = "minutos" | "oferta" | "salario" | "moral" | "promessa";
 
@@ -22,14 +23,6 @@ export interface Grievance {
   level: 1 | 2 | 3;
   detail: string;
 }
-
-export const REASON_LABEL: Record<UnhappyReason, string> = {
-  minutos: "Sem minutos",
-  oferta: "Quer sair",
-  salario: "Salário defasado",
-  moral: "Moral baixa",
-  promessa: "Promessa quebrada",
-};
 
 /** Detecta os insatisfeitos do elenco a partir dos fatos da carreira. */
 export function detectUnhappy(state: CareerState): Grievance[] {
@@ -94,13 +87,6 @@ export function detectUnhappy(state: CareerState): Grievance[] {
 }
 
 export type TalkAction = "elogiar" | "prometer" | "multar" | "liberar";
-
-export const TALK_LABEL: Record<TalkAction, string> = {
-  elogiar: "Elogiar em público",
-  prometer: "Prometer titularidade",
-  multar: "Multar e cobrar",
-  liberar: "Liberar para negociar",
-};
 
 export interface TalkResult {
   ok: boolean;
@@ -208,8 +194,15 @@ export function applyTalk(
   if (!p) return state;
   const players = {
     ...state.players,
-    [pid]: { ...p, morale: Math.max(10, Math.min(99, p.morale + result.moraleDelta)) },
+    [pid]: {
+      ...p,
+      morale: Math.max(10, Math.min(99, p.morale + result.moraleDelta)),
+      ...(result.ok ? { unhappy: false } : {}),
+    },
   };
+  // A talk that worked closes the old complaint; one that failed leaves it open.
+  const open = (ids: string[] | undefined) =>
+    result.ok ? (ids ?? []).filter((id) => id !== pid) : (ids ?? []);
   const news: NewsItem[] = [];
   let promises = state.promises ?? [];
   if (action === "prometer" && result.ok) {
@@ -230,7 +223,14 @@ export function applyTalk(
   }
   return recordPlayerConversation(
     state,
-    { ...state, players, promises, news: [...news, ...state.news].slice(0, 60) },
+    {
+      ...state,
+      players,
+      promises,
+      rejectedOffers: open(state.rejectedOffers),
+      brokenPromises: open(state.brokenPromises),
+      news: [...freshNews(state, news), ...state.news].slice(0, 60),
+    },
     pid,
     action,
     result.ok,
@@ -240,21 +240,33 @@ export function applyTalk(
 /**
  * Cobra as promessas no fim da rodada: quem foi titular soma; quem estourou o
  * prazo sem os jogos vira "promessa quebrada" (moral despenca e vira notícia).
- * Chamado pelo advanceRound com as atuações da rodada.
+ * Chamado pelo advanceRound com os titulares da rodada. `counts` diz se a rodada
+ * vale para ele: folga, lesão e suspensão empurram o prazo em vez de quebrar a palavra.
  */
-export function settlePromises(state: CareerState, starters: readonly string[]): CareerState {
+export function settlePromises(
+  state: CareerState,
+  starters: readonly string[],
+  counts: (pid: string) => boolean = () => true,
+): CareerState {
   const promises = state.promises ?? [];
   if (!promises.length) return state;
-  const players = { ...state.players };
+  // The names come from a save, so they are only looked up, never written by key.
+  const changed = new Map<string, CareerState["players"][string]>();
   const news: NewsItem[] = [];
   let broken = state.brokenPromises ?? [];
   const kept: typeof promises = [];
   for (const pr of promises) {
-    const p = players[pr.pid];
+    const own = Object.hasOwn(state.players, pr.pid) ? state.players[pr.pid] : undefined;
+    const p = changed.get(pr.pid) ?? own;
     if (!p) continue;
+    if (!counts(pr.pid)) {
+      kept.push({ ...pr, untilRound: pr.untilRound + 1 });
+      continue;
+    }
     const starts = pr.starts + (starters.includes(pr.pid) ? 1 : 0);
     if (starts >= pr.target) {
-      players[pr.pid] = { ...p, morale: Math.min(99, p.morale + 5) };
+      broken = broken.filter((id) => id !== pr.pid);
+      changed.set(pr.pid, { ...p, morale: Math.min(99, p.morale + 5) });
       news.push({
         id: `promok-${pr.pid}-${state.round}`,
         season: state.season,
@@ -266,7 +278,7 @@ export function settlePromises(state: CareerState, starters: readonly string[]):
       continue;
     }
     if (state.round >= pr.untilRound) {
-      players[pr.pid] = { ...p, morale: Math.max(10, p.morale - 15) };
+      changed.set(pr.pid, { ...p, morale: Math.max(10, p.morale - 15) });
       if (!broken.includes(pr.pid)) broken = [...broken, pr.pid];
       news.push({
         id: `prombad-${pr.pid}-${state.round}`,
@@ -282,9 +294,9 @@ export function settlePromises(state: CareerState, starters: readonly string[]):
   }
   return {
     ...state,
-    players,
+    players: { ...state.players, ...Object.fromEntries(changed) },
     promises: kept,
     brokenPromises: broken,
-    news: [...news, ...state.news].slice(0, 60),
+    news: [...freshNews(state, news), ...state.news].slice(0, 60),
   };
 }

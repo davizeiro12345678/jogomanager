@@ -10,6 +10,12 @@ const CORNER_X = FIELD_X + 2;
 const CORNER_Z = FIELD_Z - 1;
 const CORNER_RADIUS = 7.25;
 const CORNER_SEGMENTS = 10;
+/** Front rail of the first row on both axes, and the radius of its corners. */
+export const BOWL_FRONT = {
+  x: CORNER_X + CORNER_RADIUS,
+  z: CORNER_Z + CORNER_RADIUS,
+  radius: CORNER_RADIUS,
+};
 export const BOWL_ROW_DEPTH = 0.75;
 export const BOWL_ROW_RISE = 0.725;
 const BOWL_BASE = 2;
@@ -294,21 +300,11 @@ export function bowlSeatTaken(seat: number, row: number, block: number, share: n
 /** Centre and size of a box that repeats on both long sides of the pitch. */
 export type SideBox = Readonly<{ y: number; z: number; height: number; depth: number }>;
 
-/** The canopy over the long sides and the lit strip under its front edge. */
-export function roofCanopyBoxes(rings: number): { slab: SideBox; strip: SideBox } {
-  const y = 7 + rings * 1.45;
-  const z = FIELD_Z + 11 + rings * 1.5;
-  return {
-    slab: { y, z, height: 0.28, depth: 5.8 },
-    strip: { y: y - 0.16, z: z - 2.55, height: 0.08, depth: 0.08 },
-  };
-}
-
-/** The balcony of a two-tier bowl fills the old place of the press boxes. There
- * they stand lower, behind its last row and behind the lit edge of the roof. */
+/** Rooms for the press along both long sides: over the parapet of the modelled
+ * bowl, behind its last row, and among the back rows of the boxed terraces. */
 export function pressBox(rings: number, modelled: boolean): SideBox {
-  const bowl = modelled ? bowlLayout(rings) : null;
-  return bowl?.rows.some((row) => row.tier === 1)
-    ? { y: bowl.topY + 1.5, z: FIELD_Z + 10.3 + bowl.maxOffset, height: 2.2, depth: 2.34 }
+  const { topY, maxOffset } = bowlLayout(rings);
+  return modelled
+    ? { y: topY + 2.4, z: FIELD_Z + 7.8 + maxOffset, height: 2.6, depth: 2.34 }
     : { y: 0.8 + rings * 1.45, z: FIELD_Z + 5 + rings * 1.5, height: 3, depth: 3.2 };
 }

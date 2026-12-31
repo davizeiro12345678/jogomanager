@@ -9,6 +9,9 @@ import {
   settlementLeaseCutoff,
 } from "@/lib/multiplayer-settlement";
 
+/** 90 minutes on the live clock take 15 real ones; the rest is slack for the browsers. */
+const SHORTEST_MATCH_MS = 14 * 60_000;
+
 // Load the club catalogue only for authenticated, validated multiplayer requests.
 async function hasKnownClub(clubId: string): Promise<boolean> {
   const { CLUBS } = await import("@/game/data/leagues");
@@ -117,7 +120,8 @@ export const startMatchRoom = createServerFn({ method: "POST" })
       .update({
         status: "live",
         minute: 0,
-        state: {},
+        // Every later write moves updated_at, so the kick-off is kept on its own.
+        state: { kickoff: new Date().toISOString() },
         updated_at: new Date().toISOString(),
       })
       .eq("id", data.roomId)
@@ -192,12 +196,14 @@ export const finishMatchRoom = createServerFn({ method: "POST" })
     const { data: room, error } = await supabaseAdmin
       .from("match_rooms")
       .select(
-        "id, host_id, guest_club, host_club, contact_physics_revision, settlement_authority, server_seeded, status, state, updated_at",
+        "id, host_id, guest_id, guest_club, host_club, contact_physics_revision, settlement_authority, server_seeded, status, state, updated_at",
       )
       .eq("id", data.roomId)
       .maybeSingle();
     if (error || !room) return { ok: false, reason: "not_found" };
-    if (room.host_id !== context.userId) return { ok: false, reason: "not_host" };
+    // Either player may ask: the host may be gone. The lease below picks one.
+    if (room.host_id !== context.userId && room.guest_id !== context.userId)
+      return { ok: false, reason: "not_participant" };
     if (room.settlement_authority === "websocket") return { ok: false, reason: "authority_only" };
     if (room.status === "done") {
       if (!room.server_seeded) return { ok: false, reason: "room_closed" };
@@ -221,6 +227,12 @@ export const finishMatchRoom = createServerFn({ method: "POST" })
       return { ok: false, reason: "invalid_room" };
     }
 
+    // A browser with a wrong clock, or a guest in a hurry, must not end the match for
+    // the opponent. Rooms started before the kick-off was recorded pass.
+    const { kickoff } = (room.state ?? {}) as { kickoff?: unknown };
+    if (typeof kickoff === "string" && Date.now() - Date.parse(kickoff) < SHORTEST_MATCH_MS)
+      return { ok: false, reason: "too_early" };
+
     // Claim publication before the expensive full replay. The same CAS also
     // reclaims a stale settling lease. Repeated finish clicks therefore either
     // observe the active lease or atomically replace an expired one.
@@ -229,7 +241,6 @@ export const finishMatchRoom = createServerFn({ method: "POST" })
       .from("match_rooms")
       .update({ status: "settling", updated_at: new Date().toISOString() })
       .eq("id", room.id)
-      .eq("host_id", context.userId)
       .eq("server_seeded", true)
       .not("guest_id", "is", null)
       .not("guest_club", "is", null)
@@ -263,7 +274,6 @@ export const finishMatchRoom = createServerFn({ method: "POST" })
         .from("match_rooms")
         .update({ updated_at: new Date().toISOString() })
         .eq("id", room.id)
-        .eq("host_id", context.userId)
         .eq("status", "settling")
         .eq("server_seeded", true)
         .eq("updated_at", expectedLease)
@@ -280,7 +290,6 @@ export const finishMatchRoom = createServerFn({ method: "POST" })
         .from("match_rooms")
         .update({ status: "live", updated_at: new Date().toISOString() })
         .eq("id", room.id)
-        .eq("host_id", context.userId)
         .eq("status", "settling")
         .eq("server_seeded", true)
         .eq("updated_at", lease.currentLease());
@@ -357,7 +366,6 @@ export const finishMatchRoom = createServerFn({ method: "POST" })
           updated_at: new Date().toISOString(),
         })
         .eq("id", room.id)
-        .eq("host_id", context.userId)
         .eq("status", "settling")
         .eq("server_seeded", true)
         .eq("updated_at", lease.currentLease())

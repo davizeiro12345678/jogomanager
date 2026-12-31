@@ -17,34 +17,37 @@ export function lowHairFamily(style: HairStyle): LowHairFamily {
  * Material batching stays independent of the number of players. */
 export function lowHairGeometry(family: LowHairFamily, ultra = false) {
   const P = { headR: 0.5, headW: 0.5, headD: 0.5 };
-  const style =
-    family === "textured"
-      ? "curly"
-      : family === "tied"
-        ? "bun"
-        : family === "crest"
-          ? "mohawk"
-          : "short";
+  const style = family === "textured" ? "curly" : family === "tied" ? "bun" : "short";
   const look = { ...lookFor("lod-hair", "MF"), hairStyle: style as HairStyle, hairVolume: 1 };
   const material = new THREE.MeshBasicMaterial();
-  const parts = [
-    rigPart(
-      sculptedHair(P, look, false, ultra ? { columns: 22, rows: 10 } : { columns: 12, rows: 6 }),
-      material,
-    ),
-  ];
+  // The crest stands on a shaved scalp, drawn by the cropped family.
+  const parts =
+    family === "crest"
+      ? []
+      : [
+          rigPart(
+            sculptedHair(
+              P,
+              look,
+              false,
+              ultra ? { columns: 22, rows: 10 } : { columns: 12, rows: 6 },
+            ),
+            material,
+          ),
+        ];
   if (family === "tied")
     parts.push(
       rigPart(new THREE.SphereGeometry(0.15, 8, 6), material, {
-        position: [0, 0.24, -0.47],
-        scale: [1, 0.88, 0.8],
+        // A knot on the crown, a tail and plaits share it: tall, and behind.
+        position: [0, 0.44, -0.4],
+        scale: [0.95, 2, 0.75],
       }),
     );
   if (family === "crest")
     parts.push(
       rigPart(new THREE.SphereGeometry(0.375, 10, 8), material, {
-        position: [0, 0.455, -0.05],
-        scale: [0.18, 0.43, 1.12],
+        position: [0, 0.5, -0.05],
+        scale: [0.24, 0.74, 1.14],
       }),
     );
   const geometry = mergeRigParts(parts)[0]!.geometry;

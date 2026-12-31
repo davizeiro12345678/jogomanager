@@ -67,6 +67,8 @@ vi.mock("react", async (importOriginal) => {
   };
 });
 
+vi.mock("@/i18n/context", () => ({ useT: () => ({ lang: "pt-BR", t: (key: string) => key }) }));
+
 import { LiveMinimap } from "./LiveMinimap";
 
 function flushEffects() {

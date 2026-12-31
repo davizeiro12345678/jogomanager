@@ -3,7 +3,8 @@ import * as THREE from "three";
 /**
  * One moulded stadium chair, 34 triangles. Origin on the tread at the middle of
  * its row, local +Z towards the pitch, seat pan at thigh height of a supporter.
- * The far version keeps the outline of shell and pan in 10 triangles.
+ * The far version keeps the outline of shell and pan in 10 triangles and gives
+ * the shell a second face, because its material draws one side only.
  */
 export function stadiumChairGeometry(detail: "near" | "far" = "near"): THREE.BufferGeometry {
   const positions: number[] = [];
@@ -39,6 +40,10 @@ export function stadiumChairGeometry(detail: "near" | "far" = "near"): THREE.Buf
     ];
     for (let i = 1; i < rows.length; i++)
       quad(rows[i - 1]![0]!, rows[i - 1]![1]!, rows[i]![1]!, rows[i]![0]!);
+    // Own vertices: shared ones would average two opposite normals to nothing.
+    const behind = [row(0.41, -0.265, 0.62), row(0.7, -0.325, 0.9), row(0.79, -0.34, 1, 0.18)];
+    for (let i = 1; i < 3; i++)
+      quad(behind[i]![0]!, behind[i]![1]!, behind[i - 1]![1]!, behind[i - 1]![0]!);
     // One dark post under the pan keeps the chair off the concrete.
     const post = [vertex(-0.05, 0.4, -0.12, 0.3), vertex(0.05, 0.4, -0.12, 0.3)];
     quad(vertex(-0.05, 0.02, -0.12, 0.22), vertex(0.05, 0.02, -0.12, 0.22), post[1]!, post[0]!);

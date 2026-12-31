@@ -22,8 +22,11 @@ import {
   readAthleteEnvelope,
   readAthleteBackup,
   readAthleteCloudRevision,
+  readAthleteConflictBackup,
+  readAthleteSentRevision,
   recordAthleteCloudRevision,
   writeAthlete,
+  type AthleteSlot,
 } from "@/lib/player-career-store";
 import {
   deleteAthleteCloud,
@@ -33,6 +36,51 @@ import {
 
 const ATHLETE_SYNC_POLL_MS = 30_000;
 const ATHLETE_SYNC_DEBOUNCE_MS = 1_500;
+
+/** The database gives the fields back in its own order, so order cannot tell two saves apart. */
+function inFieldOrder(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(inFieldOrder);
+  if (!value || typeof value !== "object") return value;
+  return Object.fromEntries(
+    Object.entries(value)
+      .sort(([a], [b]) => (a < b ? -1 : 1))
+      .map(([key, field]) => [key, inFieldOrder(field)]),
+  );
+}
+
+/**
+ * How this device's athlete, with nothing waiting to be sent, stands next to the
+ * account's. "behind" is only what the account already had and another device
+ * played on from; everything else that differs is for the player to decide. A copy
+ * that could not enter the queue, on a full disk, never reached the account.
+ */
+function compareWithCloud(
+  local: PlayerCareerState,
+  cloud: PlayerCareerState,
+  known: number | null,
+  revision: number,
+  owner: string,
+): "same" | "behind" | "staleAnswer" | "conflict" {
+  if (JSON.stringify(inFieldOrder(local)) === JSON.stringify(inFieldOrder(cloud))) return "same";
+  if (known === null || known === revision) return "conflict";
+  if (revision < known) return "staleAnswer";
+  const reached =
+    cloud.season > local.season || (cloud.season === local.season && cloud.week >= local.week);
+  const kept = localRevision(cloud.slot, owner);
+  const sent = kept !== undefined && kept === readAthleteSentRevision(cloud.slot, owner);
+  return cloud.seed === local.seed && reached && sent ? "behind" : "conflict";
+}
+
+const localRevision = (slot: AthleteSlot, owner: string) =>
+  readAthleteEnvelope(slot, owner)?.revision;
+
+/** Follows the account's athlete. A copy the player already chose to keep stays. */
+function catchUp(cloud: PlayerCareerState, slot: AthleteSlot, revision: number, owner: string) {
+  if (!readAthleteConflictBackup(slot, owner) && !archiveAthleteConflictBackup(slot, owner))
+    return false;
+  const envelope = writeAthlete(cloud, owner);
+  return !!envelope && recordAthleteCloudRevision(slot, revision, owner, envelope.revision);
+}
 
 type AthleteFlushResult = { pending: boolean; failed: boolean; conflict: boolean };
 const pendingFlushes = new Map<string, Promise<AthleteFlushResult>>();
@@ -71,18 +119,28 @@ function flushAthleteSync(owner: string): Promise<AthleteFlushResult> {
           expectedRevision = 0;
         }
 
-        const result =
-          entry.operation === "save"
-            ? await saveAthleteCloud({
-                data: {
-                  slot: entry.slot,
-                  state: entry.state!,
-                  expectedRevision,
-                },
-              })
-            : await deleteAthleteCloud({
-                data: { slot: entry.slot, expectedRevision },
-              });
+        const { slot, state } = entry;
+        const save = (expectedRevision: number) =>
+          saveAthleteCloud({ data: { slot, state: state!, expectedRevision } });
+        const remove = (expectedRevision: number) =>
+          deleteAthleteCloud({ data: { slot, expectedRevision } });
+
+        let result = await (entry.operation === "save" ? save : remove)(expectedRevision);
+        // Refused though no other device changed it: the slot still holds the
+        // athlete that was deleted here, so that deletion goes first.
+        if (
+          entry.afterDelete &&
+          result.status === "conflict" &&
+          result.revision === expectedRevision
+        ) {
+          result = await remove(expectedRevision);
+          if (result.status === "applied") {
+            if (!recordAthleteCloudRevision(slot, result.revision, owner)) {
+              throw new Error("Unable to persist cloud acknowledgement");
+            }
+            result = await save(result.revision);
+          }
+        }
 
         if (result.status === "conflict") {
           conflict = true;
@@ -90,7 +148,8 @@ function flushAthleteSync(owner: string): Promise<AthleteFlushResult> {
           deferQueuedAthleteSync(entry.operationId, owner);
           continue;
         }
-        if (!recordAthleteCloudRevision(entry.slot, result.revision, owner)) {
+        const sent = entry.operation === "save" ? entry.revision : undefined;
+        if (!recordAthleteCloudRevision(entry.slot, result.revision, owner, sent)) {
           throw new Error("Unable to persist cloud acknowledgement");
         }
         acknowledgeQueuedAthleteSync(entry.operationId, owner);
@@ -111,6 +170,21 @@ function flushAthleteSync(owner: string): Promise<AthleteFlushResult> {
   return flush;
 }
 
+/** What happened to the slots; the screens say it in the reader's language. */
+export type AthleteSlotsNotice =
+  | "conflict"
+  | "cloudDeleted"
+  | "cloudInvalid"
+  | "localWrite"
+  | "cloudUnreachable"
+  | "removePending"
+  | "notQueued"
+  | "removeConflict"
+  | "noBackup"
+  | "restoreFailed"
+  | "restoredOffline"
+  | "restoredConflict";
+
 /** Lista os 3 espaços de atleta. A nuvem só substitui o local se for mais nova. */
 export function useAthleteSlots() {
   const userId = useAuthUserId();
@@ -119,7 +193,7 @@ export function useAthleteSlots() {
   currentUser.current = userId;
   const epoch = useRef(0);
   const [slots, setSlots] = useState<(PlayerCareerState | null)[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<AthleteSlotsNotice | null>(null);
 
   const refresh = useCallback(
     (requestedOwner = owner) => {
@@ -154,18 +228,14 @@ export function useAthleteSlots() {
           if (pending) {
             // Never update the CAS baseline while a local offline mutation is waiting.
             if (readAthleteCloudRevision(row.slot, userId) === null) {
-              setError(
-                "Há uma carreira offline pendente e outra versão na nuvem. O progresso local foi preservado; resolva o conflito antes de sincronizar.",
-              );
+              setError("conflict");
             }
             continue;
           }
           if (row.deleted) {
             const knownRevision = readAthleteCloudRevision(row.slot, userId);
             if (local || (locallyDeleted && knownRevision !== row.revision)) {
-              setError(
-                "Carreira excluída na nuvem. O arquivo local não foi alterado automaticamente.",
-              );
+              setError("cloudDeleted");
             } else {
               recordAthleteCloudRevision(row.slot, row.revision, userId);
             }
@@ -176,35 +246,44 @@ export function useAthleteSlots() {
           try {
             parsed = JSON.parse(row.state);
           } catch {
-            setError("Um save da nuvem está inválido; a cópia local foi preservada.");
+            setError("cloudInvalid");
             continue;
           }
           const cloud = hydrateAthlete(parsed);
           if (!cloud || cloud.slot !== row.slot) {
-            setError("Um save da nuvem está inválido; a cópia local foi preservada.");
+            setError("cloudInvalid");
             continue;
           }
           if (!local && !locallyDeleted) {
             const persisted = writeAthlete(cloud, userId);
             if (!persisted) {
-              setError("Não foi possível gravar uma cópia local do atleta da nuvem.");
+              setError("localWrite");
               continue;
             }
-            recordAthleteCloudRevision(row.slot, row.revision, userId);
-          } else if (local && JSON.stringify(local) === JSON.stringify(cloud)) {
-            recordAthleteCloudRevision(row.slot, row.revision, userId);
-          } else {
-            setError(
-              "A carreira local e a versão da nuvem são diferentes. Nenhuma delas foi sobrescrita. Exporte a cópia local antes de resolver o conflito.",
-            );
+            recordAthleteCloudRevision(row.slot, row.revision, userId, persisted.revision);
+            continue;
           }
+          const known = readAthleteCloudRevision(row.slot, userId);
+          const copy = local
+            ? compareWithCloud(local, cloud, known, row.revision, userId)
+            : "conflict";
+          if (copy === "same")
+            recordAthleteCloudRevision(
+              row.slot,
+              row.revision,
+              userId,
+              localRevision(row.slot, userId),
+            );
+          else if (copy === "conflict") setError("conflict");
+          else if (copy === "behind" && !catchUp(cloud, row.slot, row.revision, userId))
+            setError("localWrite");
         }
 
         for (const slot of ATHLETE_SLOTS) {
           if (remoteSlots.has(slot) || hasQueuedAthleteSync(slot, userId)) continue;
           const existingRevision = readAthleteCloudRevision(slot, userId);
           if (existingRevision !== null && existingRevision !== 0) {
-            setError("Um slot já sincronizado desapareceu da nuvem. A cópia local foi preservada.");
+            setError("cloudDeleted");
             continue;
           }
           const envelope = readAthleteEnvelope(slot, userId);
@@ -216,9 +295,7 @@ export function useAthleteSlots() {
       })
       .catch(() => {
         if (!disposed && currentUser.current === userId) {
-          setError(
-            "Não foi possível buscar seus atletas na nuvem. Os salvos no aparelho continuam disponíveis.",
-          );
+          setError("cloudUnreachable");
         }
       });
     return () => {
@@ -236,9 +313,7 @@ export function useAthleteSlots() {
       if (!removeUser) return;
       if (!tombstone || !queueAthleteDelete(tombstone, removeUser)) {
         if (currentUser.current === removeUser) {
-          setError(
-            "Não foi possível registrar a remoção para sincronização. A cópia local foi atualizada.",
-          );
+          setError("notQueued");
         }
         return;
       }
@@ -249,11 +324,7 @@ export function useAthleteSlots() {
         conflict: false,
       }));
       if (currentUser.current === removeUser && (result.pending || result.failed)) {
-        setError(
-          result.conflict
-            ? "A exclusão encontrou um conflito na nuvem. A cópia local foi preservada como exclusão pendente."
-            : "A remoção será repetida quando a conexão com a nuvem voltar.",
-        );
+        setError(result.conflict ? "removeConflict" : "removePending");
       }
     },
     [owner, refresh, userId],
@@ -264,30 +335,28 @@ export function useAthleteSlots() {
       if (userId === undefined || !isAthleteSlot(slot)) return;
       const backup = readAthleteBackup(slot, owner);
       if (!backup) {
-        setError("Não há backup local disponível neste espaço.");
+        setError("noBackup");
         return;
       }
       const envelope = writeAthlete(backup, owner);
       if (!envelope) {
-        setError("O backup não pôde ser restaurado neste aparelho.");
+        setError("restoreFailed");
         return;
       }
       if (userId && !queueAthleteSave(envelope, userId)) {
-        setError("Backup restaurado localmente, mas a sincronização não pôde ser registrada.");
+        setError("notQueued");
       }
       refresh(owner);
       if (userId) {
         void flushAthleteSync(userId)
           .then((result) => {
             if (currentUser.current === userId && result.conflict) {
-              setError(
-                "Backup restaurado no aparelho. Há conflito com a nuvem; nada foi sobrescrito.",
-              );
+              setError("restoredConflict");
             }
           })
           .catch(() => {
             if (currentUser.current === userId) {
-              setError("Backup recuperado neste aparelho, mas a nuvem ainda está indisponível.");
+              setError("restoredOffline");
             }
           });
       }
@@ -306,7 +375,15 @@ export function useAthlete(slot: number) {
   const [state, setState] = useState<PlayerCareerState | null | undefined>(undefined);
   const [syncError, setSyncError] = useState(false);
   const [syncConflict, setSyncConflict] = useState(false);
+  /** The last progress is only on the screen: this device had no room for it. */
+  const [saveFailed, setSaveFailed] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /** The stored copy this screen goes on from; another tab may have saved a newer one. */
+  const seen = useRef<number | null>(null);
+  const stored = useCallback(
+    () => (userId !== undefined && isAthleteSlot(slot) ? readAthleteEnvelope(slot, owner) : null),
+    [owner, slot, userId],
+  );
 
   useEffect(() => {
     if (timer.current) {
@@ -315,6 +392,7 @@ export function useAthlete(slot: number) {
     }
     setSyncError(false);
     setSyncConflict(false);
+    setSaveFailed(false);
     if (userId === undefined) {
       setState(undefined);
       return;
@@ -327,6 +405,23 @@ export function useAthlete(slot: number) {
       }
     };
   }, [owner, slot, userId]);
+
+  // Whatever put this athlete on the screen, the disk holds the same copy now.
+  useEffect(() => {
+    seen.current = stored()?.revision ?? null;
+  }, [state, stored]);
+
+  // Another tab saved, created or deleted him: read him again instead of going on behind.
+  useEffect(() => {
+    const onStorage = () => {
+      const kept = stored();
+      if ((kept?.revision ?? null) === seen.current) return;
+      setSaveFailed(false);
+      setState(kept?.state ?? null);
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, [stored]);
 
   useEffect(() => {
     if (!userId || !isAthleteSlot(slot)) return;
@@ -369,13 +464,23 @@ export function useAthlete(slot: number) {
           return;
         }
         if (!local && !hasAthleteLocalDeletion(slot, userId)) {
-          if (writeAthlete(cloud, userId)) {
-            recordAthleteCloudRevision(slot, row.revision, userId);
+          const envelope = writeAthlete(cloud, userId);
+          if (envelope) {
+            recordAthleteCloudRevision(slot, row.revision, userId, envelope.revision);
             setState(cloud);
           } else setSyncError(true);
-        } else if (local && JSON.stringify(local) === JSON.stringify(cloud)) {
-          recordAthleteCloudRevision(slot, row.revision, userId);
-        } else {
+          return;
+        }
+        const known = readAthleteCloudRevision(slot, userId);
+        const copy = local
+          ? compareWithCloud(local, cloud, known, row.revision, userId)
+          : "conflict";
+        if (copy === "same") {
+          recordAthleteCloudRevision(slot, row.revision, userId, localRevision(slot, userId));
+        } else if (copy === "behind") {
+          if (catchUp(cloud, slot, row.revision, userId)) setState(cloud);
+          else setSyncError(true);
+        } else if (copy === "conflict") {
           setSyncConflict(true);
           setSyncError(true);
         }
@@ -413,17 +518,29 @@ export function useAthlete(slot: number) {
     };
   }, [userId]);
 
+  /** False when this device could not store it, or another tab went on without this one. */
   const commit = useCallback(
-    (next: PlayerCareerState) => {
-      if (userId === undefined) return;
+    (next: PlayerCareerState): boolean => {
+      if (userId === undefined) return false;
       const commitOwner = owner;
       const commitUser = userId;
+      const kept = stored();
+      if (next.slot === slot && (kept?.revision ?? null) !== seen.current) {
+        setState(kept?.state ?? null);
+        void import("@/lib/career-save-recovery")
+          .then(({ warnCareerCopy }) => warnCareerCopy("otherTab"))
+          .catch(() => undefined);
+        return false;
+      }
       const envelope = writeAthlete(next, commitOwner);
+      if (envelope && next.slot === slot) seen.current = envelope.revision;
       setState(envelope?.state ?? next);
-      if (!commitUser) return;
-      if (!envelope || !queueAthleteSave(envelope, commitUser)) {
+      setSaveFailed(!envelope);
+      if (!envelope) return false;
+      if (!commitUser) return true;
+      if (!queueAthleteSave(envelope, commitUser)) {
         setSyncError(true);
-        return;
+        return true;
       }
 
       setSyncError(true);
@@ -441,8 +558,9 @@ export function useAthlete(slot: number) {
             if (currentUser.current === commitUser) setSyncError(true);
           });
       }, ATHLETE_SYNC_DEBOUNCE_MS);
+      return true;
     },
-    [owner, userId],
+    [owner, slot, stored, userId],
   );
 
   const resolveWithCloud = useCallback(async (): Promise<boolean> => {
@@ -500,12 +618,14 @@ export function useAthlete(slot: number) {
         }
         setState(envelope.state);
       }
-      if (!recordAthleteCloudRevision(slot, remote.revision, userId)) {
+      const sent = remote.deleted ? undefined : localRevision(slot, userId);
+      if (!recordAthleteCloudRevision(slot, remote.revision, userId, sent)) {
         setSyncError(true);
         return false;
       }
       setSyncConflict(false);
       setSyncError(false);
+      setSaveFailed(false);
       return true;
     } catch {
       setSyncError(true);
@@ -513,5 +633,13 @@ export function useAthlete(slot: number) {
     }
   }, [slot, userId]);
 
-  return { state, commit, syncError, syncConflict, resolveWithCloud, signedIn: !!userId };
+  return {
+    state,
+    commit,
+    saveFailed,
+    syncError,
+    syncConflict,
+    resolveWithCloud,
+    signedIn: !!userId,
+  };
 }

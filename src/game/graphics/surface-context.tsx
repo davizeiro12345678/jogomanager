@@ -52,7 +52,8 @@ export const MatchSurfaceProvider = memo(function MatchSurfaceProvider({
 
   useEffect(() => {
     // Uma amostra por segundo: suor não muda mais rápido que isso e cada
-    // mudança de degrau custa material novo (e recompilação de shader).
+    // mudança de degrau custa material novo. Os programas de shader são os
+    // mesmos: todo tecido já nasce com verniz (DRY_COAT, player-materials.ts).
     const tick = () => {
       const next = surfaceState({ minute: sim.minute(), weather, intensity, quality });
       const nextSteps = surfaceSteps(next);

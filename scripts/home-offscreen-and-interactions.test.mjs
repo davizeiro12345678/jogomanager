@@ -14,7 +14,7 @@ test("offscreen Home sections skip style/layout work without hiding SSR destinat
   );
   assert.match(styles, /contain-intrinsic-(?:block-)?size:\s*auto\s+\d+px;/);
   assert.match(home, /<section id="modos"/);
-  assert.match(home, /<DeferredTacticalPreview\s*\/>/);
+  assert.match(home, /<DeferredTacticalPreview words=\{words\.board\} \/>/);
   assert.doesNotMatch(
     source("src/components/home/home-first-paint.css"),
     /\.home-hero\s*\{[^}]*content-visibility:\s*auto/s,

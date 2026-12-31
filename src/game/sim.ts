@@ -52,6 +52,7 @@ import { pitchCondition, windFor, type WindVector } from "./ball-climate";
 import { planGroundPass } from "./v3-pass-trajectory";
 import { athleteContact, athleteRemainder, restoreAthleteRemainder } from "./athlete-dynamics";
 import { HIGH_FIDELITY_PHYSICS_STEP } from "./physics-quality";
+import { goalSentence } from "./match-landmarks";
 import type { Player, MatchEventLog } from "./types";
 import { type VersionedVisualData } from "./visual-context";
 import type { CanonicalBallPhysicsState } from "./visual-ball";
@@ -793,6 +794,10 @@ export class MatchSim {
     this.subsOut.push(out);
     setup.bench = setup.bench!.filter((player) => player.id !== incoming.id);
     if (this.ball.holder === out.id) this.ball.holder = fresh.id;
+    // Whoever comes on takes the kick that was waiting for the player who left. Friends'
+    // rooms pin revision 2, whose recorded meaning cannot change under them.
+    if (this.setPiece?.takerId === out.id && this.#contactPhysicsRevision !== 2)
+      this.setPiece.takerId = fresh.id;
     if (this.#rulesState?.restart?.takerId === out.id) this.#rulesState.restart.takerId = fresh.id;
     if (
       this.#rulesState?.indirect?.takerId === out.id &&
@@ -960,7 +965,7 @@ export class MatchSim {
 
   /** texto do relógio: 45+2', 90+3', 105', 120', PEN */
   clock(): string {
-    return clockText(this.phase, this.time, this.added1, this.added2, this.addedET);
+    return clockText(this.phase, this.time);
   }
 
   /** fim do período atual em segundos de jogo, com acréscimos e dívida */
@@ -1975,11 +1980,8 @@ export class MatchSim {
         bigChance,
         bodyPart,
       });
-    this.scorers.push({
-      minute: this.minute(),
-      side,
-      name: shooter?.name ?? (ownGoal ? "Gol contra" : ""),
-    });
+    const scorer = shooter?.name ?? (ownGoal ? "Gol contra" : "");
+    this.scorers.push({ minute: this.minute(), side, name: scorer });
     const celeb = this.rnd();
     this.trigger(
       shooter,
@@ -1995,9 +1997,7 @@ export class MatchSim {
       minute: this.minute(),
       type: "goal",
       side,
-      text: ownGoal
-        ? `GOL CONTRA! O ${this.setup(side).short} é beneficiado pelo desvio da defesa.`
-        : `GOL! ${shooter?.name ?? "O atacante"} marca para o ${this.setup(side).short}!`,
+      text: goalSentence(scorer, this.setup(side).short),
     });
     if (this.solidGoals) {
       this.pendingShot = null;

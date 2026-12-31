@@ -19,6 +19,9 @@ export interface FacialPose {
 export const emptyFacialPose = (): FacialPose => ({ jaw: 0, lidClosure: 0.001, eyeX: 0, eyeY: 0 });
 
 /** The upper lid sweeps down and the lower lid rises around orbital hinges. */
+/** Where the lids meet. Past it the upper lash line sinks into the lower lid. */
+export const LIDS_MEET = 0.84;
+
 export function eyelidRotationFor(lidClosure: number, upper: boolean): number {
   const closure = clamp(lidClosure, 0, 1);
   return closure * (upper ? 0.58 : -0.34);
@@ -55,7 +58,8 @@ export function facialPoseAt(
     Math.sin(t * (3.5 + clamp(effort, 0, 1) * 2.5) + actor) * 0.012 * clamp(effort, 0, 1);
   const talking =
     expression.jaw > 0.3 && expression.jaw < 0.7 ? Math.sin(t * 9 + actor) * 0.015 : 0;
-  out.jaw = clamp(0.015 + expression.jaw * 0.24 + breathing + talking, 0.008, 0.29);
+  // A runner parts his lips; opened twice as far, a whole team looked startled.
+  out.jaw = clamp(0.012 + expression.jaw * 0.11 + breathing + talking, 0.008, 0.29);
   // Short fixation intervals with small saccades; sustained attention follows the ball.
   const fixation = t / (0.24 + noise(actor, 3) * 0.16);
   const index = Math.floor(fixation),

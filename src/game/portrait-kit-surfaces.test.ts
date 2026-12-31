@@ -35,7 +35,7 @@ describe("portrait and broadcast surface art", () => {
     let point = -1;
     for (let i = 0; i < p.count; i++) {
       if (p.getZ(i) <= 0) continue;
-      const target = Math.hypot(p.getX(i) / body.headW - alarX, p.getY(i) / body.headR + 0.302);
+      const target = Math.hypot(p.getX(i) / body.headW - alarX, p.getY(i) / body.headR + 0.418);
       if (target < distance) {
         distance = target;
         point = i;

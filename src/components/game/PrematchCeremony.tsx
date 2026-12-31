@@ -15,8 +15,20 @@
 import { CinematicActor } from "./cinematic/CinematicActor";
 import { CinematicContext, type CinematicRuntimeState } from "./cinematic/cinematic-runtime";
 import { capPointSize } from "@/game/point-size-guard";
-import { memo, useEffect, useMemo, useRef, useState, type RefObject } from "react";
-import { Canvas, useFrame } from "@react-three/fiber";
+import {
+  createContext,
+  memo,
+  useCallback,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from "react";
+import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 
 import { featureMessages } from "@/i18n/feature-messages";
@@ -24,6 +36,9 @@ import { useT } from "@/i18n/provider";
 import { prefersReducedMotion } from "@/game/device";
 import { storeCeremony } from "@/game/ceremony-prefs";
 import { createCeremonyCompletion } from "@/game/ceremony-completion";
+import { isOutputHeld, PREPARE_TIMEOUT_MS } from "@/game/composed-output";
+import { MatchRendererStatus } from "@/components/game/MatchLoading";
+import { ComposedOutput } from "@/components/game/post/ComposedOutput";
 import { ClubFlag, TifoBanner, type ClubColors } from "@/components/game/stadium/ClubIdentity";
 import { StadiumExterior } from "@/components/game/stadium/StadiumExterior";
 
@@ -38,6 +53,59 @@ const BEAT_LEN = [5, 5, 5, 4.5, 4.5];
 const QUICK = [2, 2.5, 2];
 const QUICK_CAM = [0, 5, 1];
 const TOTAL = BEAT_LEN.reduce((a, b) => a + b, 0);
+
+type RoomLight = {
+  position: [number, number, number];
+  color: string;
+  intensity: number;
+  distance: number;
+};
+const NO_LIGHT: RoomLight = { position: [0, 3, 0], color: "#ffffff", intensity: 0, distance: 1 };
+/** Lamps of the tunnel (1) and the dressing room (5), floodlights of the others. */
+const ROOM_LIGHTS: Record<number, readonly [RoomLight, RoomLight]> = {
+  1: [
+    { position: [0, 2.8, -3], color: "#d7e9ff", intensity: 10, distance: 7 },
+    { position: [0, 2.8, 3.5], color: "#fff1cf", intensity: 22, distance: 12 },
+  ],
+  2: [
+    { position: [-7, 7, 7], color: "#e6f0ff", intensity: 90, distance: 30 },
+    { position: [7, 7, 7], color: "#fff3dc", intensity: 90, distance: 30 },
+  ],
+  3: [
+    { position: [-6, 7, 1], color: "#e6f0ff", intensity: 110, distance: 26 },
+    { position: [6, 7, 1], color: "#fff3dc", intensity: 110, distance: 26 },
+  ],
+  4: [
+    { position: [5, 5, 4], color: "#fff3dc", intensity: 55, distance: 20 },
+    { position: [-5, 6, 2], color: "#e6f0ff", intensity: 45, distance: 20 },
+  ],
+  5: [{ position: [0, 2.75, 1.1], color: "#ffe8c1", intensity: 9, distance: 7 }, NO_LIGHT],
+};
+
+/**
+ * Two lamps in every beat, dark where a beat has none. The number of lamps is
+ * part of each program, so a cut that changed it rebuilt every material and
+ * stopped the page.
+ */
+export function RoomLights({ beat }: { beat: number }) {
+  return (ROOM_LIGHTS[beat] ?? [NO_LIGHT, NO_LIGHT]).map((light, k) => (
+    <pointLight key={k} {...light} />
+  ));
+}
+
+const BeatShown = createContext(true);
+/**
+ * Every beat stands in the scene from the start, hidden until its cut, so all
+ * their programs are ready before the first picture.
+ */
+function Beat({ shown, children }: { shown: boolean; children: ReactNode }) {
+  return (
+    <group visible={shown}>
+      <BeatShown.Provider value={shown}>{children}</BeatShown.Provider>
+    </group>
+  );
+}
+const noEffects = () => Promise.resolve(null);
 
 function beatAt(time: number, lengths = BEAT_LEN): { index: number; progress: number } {
   let acc = 0;
@@ -89,10 +157,13 @@ const smooth = (p: number) => p * p * (3 - 2 * p);
 /** Diretor: relógio único, corte por beat e travelling dentro do beat. */
 function Director({
   short,
+  story,
   onBeat,
   onDone,
 }: {
   short: boolean;
+  /** Seconds since the first picture. It stands still in a hidden tab. */
+  story: RefObject<number>;
   onBeat: (b: number) => void;
   onDone: () => void;
 }) {
@@ -104,10 +175,10 @@ function Director({
   const fast = useMemo(() => prefersReducedMotion(), []);
   const look = useMemo(() => new THREE.Vector3(), []);
 
-  const story = useRef(0);
-  useFrame(({ clock, camera, size }, dt) => {
+  useFrame(({ gl, camera, size }, dt) => {
+    if (isOutputHeld(gl)) return;
     if (!document.hidden) story.current += Math.min(dt, 0.08);
-    const time = (short ? story.current : clock.elapsedTime) * (fast ? 2.6 : 1);
+    const time = story.current * (fast ? 2.6 : 1);
     if (time >= (short ? 6.5 : TOTAL)) {
       doneRef.current();
       return;
@@ -297,8 +368,6 @@ const Walkout = memo(function Walkout({ home, away }: { home: ClubColors; away: 
           </mesh>
         </group>
       ))}
-      <pointLight position={[0, 2.8, -3]} color="#d7e9ff" intensity={10} distance={7} />
-      <pointLight position={[0, 2.8, 3.5]} color="#fff1cf" intensity={22} distance={12} />
       <mesh position={[0, 5, 24]}>
         <planeGeometry args={[64, 13]} />
         <meshBasicMaterial color="#83a5c1" />
@@ -346,17 +415,101 @@ const Walkout = memo(function Walkout({ home, away }: { home: ClubColors; away: 
   );
 });
 
+const STAND = { rows: 9, seats: 64, width: 46 } as const;
+
+/** A full stand in the club's colours: steps, people and a row of floodlights. */
+const NightStand = memo(function NightStand({ club }: { club: ClubColors }) {
+  const steps = useRef<THREE.InstancedMesh>(null);
+  const people = useRef<THREE.InstancedMesh>(null);
+  useLayoutEffect(() => {
+    const put = new THREE.Object3D();
+    const color = new THREE.Color();
+    const shirts = [club.primary, club.primary, club.secondary, "#e9ecef", "#27313d"];
+    let k = 0;
+    for (let row = 0; row < STAND.rows; row++) {
+      put.scale.set(STAND.width, 0.55, 0.95);
+      put.position.set(0, 0.28 + row * 0.52, -row * 0.9);
+      put.updateMatrix();
+      steps.current?.setMatrixAt(row, put.matrix);
+      for (let seat = 0; seat < STAND.seats; seat++) {
+        // A fixed scatter: the same crowd in every match, nobody in a perfect grid.
+        const chance = Math.abs(Math.sin(row * 91.7 + seat * 47.3) * 9973) % 1;
+        const size = 0.8 + chance * 0.35;
+        put.scale.set(size, size, size);
+        put.position.set(
+          (seat / (STAND.seats - 1) - 0.5) * (STAND.width - 1) + (chance - 0.5) * 0.3,
+          0.86 + row * 0.52 + chance * 0.12,
+          -row * 0.9 + 0.1,
+        );
+        put.updateMatrix();
+        people.current?.setMatrixAt(k, put.matrix);
+        people.current?.setColorAt(k++, color.set(shirts[Math.floor(chance * 50) % 5]!));
+      }
+    }
+    for (const mesh of [steps.current, people.current])
+      if (mesh) mesh.instanceMatrix.needsUpdate = true;
+    if (people.current?.instanceColor) people.current.instanceColor.needsUpdate = true;
+  }, [club.primary, club.secondary]);
+  const top = STAND.rows * 0.52 + 2.6;
+  return (
+    <group>
+      <instancedMesh ref={steps} args={[undefined, undefined, STAND.rows]} frustumCulled={false}>
+        <boxGeometry />
+        <meshStandardMaterial color="#1b2431" roughness={0.95} />
+      </instancedMesh>
+      <instancedMesh
+        ref={people}
+        args={[undefined, undefined, STAND.rows * STAND.seats]}
+        frustumCulled={false}
+      >
+        <capsuleGeometry args={[0.17, 0.32, 2, 6]} />
+        <meshStandardMaterial roughness={0.85} />
+      </instancedMesh>
+      <mesh position={[0, top, -STAND.rows * 0.45]}>
+        <boxGeometry args={[STAND.width + 2, 0.3, STAND.rows]} />
+        <meshStandardMaterial color="#1b2431" roughness={0.95} />
+      </mesh>
+      {[-18, -10.8, -3.6, 3.6, 10.8, 18].map((x) => (
+        <mesh key={x} position={[x, top - 0.2, 0.1]}>
+          <boxGeometry args={[3.2, 0.22, 0.12]} />
+          <meshBasicMaterial color="#eef6ff" />
+        </mesh>
+      ))}
+    </group>
+  );
+});
+
+/** Mown turf: broad stripes, as on the match pitch. */
+function MownTurf() {
+  return (
+    <group>
+      <mesh rotation={[-Math.PI / 2, 0, 0]}>
+        <planeGeometry args={[60, 44]} />
+        <meshStandardMaterial color="#2f7440" roughness={0.95} />
+      </mesh>
+      {[-24, -16, -8, 0, 8, 16, 24].map((x) => (
+        <mesh key={x} rotation={[-Math.PI / 2, 0, 0]} position={[x, 0.004, 0]}>
+          <planeGeometry args={[4, 44]} />
+          <meshStandardMaterial color="#285f36" roughness={0.95} />
+        </mesh>
+      ))}
+    </group>
+  );
+}
+
+const REFEREE = { shirt: "#101318", shorts: "#0b0e12" } as const;
+
 /** Beat 2: fileiras perfiladas, bandeiras e flashes da imprensa. */
 const Lineup = memo(function Lineup({ home, away }: { home: ClubColors; away: ClubColors }) {
   const flashes = useRef<(THREE.Mesh | null)[]>([]);
   const spots = useMemo(
     () =>
       [
-        [-9, 6, -10],
-        [7, 7.5, -12],
-        [0, 5, -14],
-        [12, 4, -6],
-        [-13, 5.5, -4],
+        [-9, 3, -12.2],
+        [7, 4, -14],
+        [0, 1.95, -10.4],
+        [12, 3.5, -13.1],
+        [-13, 1.45, -9.5],
       ] as Array<[number, number, number]>,
     [],
   );
@@ -369,42 +522,66 @@ const Lineup = memo(function Lineup({ home, away }: { home: ClubColors; away: Cl
       m.visible = on;
     }
   });
-  const row = (club: ClubColors, z: number, flip: boolean) =>
-    Array.from({ length: 11 }, (_, k) => (
-      <group key={k} position={[-11 + k * 2.2, 0, z]} rotation={[0, flip ? Math.PI : 0, 0]}>
+  const runtime = useOpeningRuntime();
+  // One line facing the lens, a team on each side of the referee; the captains stand by him.
+  const team = (club: ClubColors, side: -1 | 1) =>
+    Array.from({ length: 10 }, (_, k) => (
+      <group key={k} position={[side * (1.95 + k * 0.82), 0, 0]}>
         <MiniPlayer
           shirt={club.primary}
           shorts={club.secondary}
-          skin={SKINS[(k * 3 + (flip ? 1 : 0)) % SKINS.length]!}
+          skin={SKINS[(k * 3 + (side + 1) / 2) % SKINS.length]!}
         />
       </group>
     ));
   return (
     <group>
-      <mesh rotation={[-Math.PI / 2, 0, 0]}>
-        <planeGeometry args={[60, 40]} />
-        <meshStandardMaterial color="#1d7a3a" roughness={0.95} />
-      </mesh>
+      <MownTurf />
+      <group position={[0, 0, -9]}>
+        <NightStand club={home} />
+      </group>
       {/* faixa central */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.01, 0]}>
-        <planeGeometry args={[0.3, 34]} />
+        <planeGeometry args={[0.14, 34]} />
         <meshBasicMaterial color="#e8f2e8" transparent opacity={0.85} />
       </mesh>
-      {row(home, -1.6, false)}
-      {row(away, 1.6, true)}
-      {/* árbitro com a bola */}
-      <group position={[0, 0, 4.6]}>
-        <MiniPlayer shirt="#101318" shorts="#0b0e12" skin={SKINS[0]!} />
-        <mesh position={[0.35, 0.16, 0.3]}>
-          <sphereGeometry args={[0.16, 12, 12]} />
-          <meshStandardMaterial color="#f2f4f6" roughness={0.5} />
-        </mesh>
-      </group>
-      <ClubFlag club={home} position={[-13.5, 0, -2]} scale={1.3} />
-      <ClubFlag club={away} position={[13.5, 0, -2]} scale={1.3} />
+      {team(home, -1)}
+      {team(away, 1)}
+      <CinematicContext.Provider value={runtime}>
+        <CinematicActor
+          x={-1.1}
+          z={0.1}
+          seed={29}
+          costume="player"
+          color={home.primary}
+          shorts={home.secondary}
+        />
+        <CinematicActor
+          x={0}
+          z={0.3}
+          seed={53}
+          costume="player"
+          color={REFEREE.shirt}
+          shorts={REFEREE.shorts}
+        />
+        <CinematicActor
+          x={1.1}
+          z={0.1}
+          seed={71}
+          costume="player"
+          color={away.primary}
+          shorts={away.secondary}
+        />
+      </CinematicContext.Provider>
+      <mesh position={[0.36, 0.13, 0.75]}>
+        <sphereGeometry args={[0.11, 16, 12]} />
+        <meshStandardMaterial color="#f2f4f6" roughness={0.5} />
+      </mesh>
+      <ClubFlag club={home} position={[-10.6, 0, -2]} scale={1.3} />
+      <ClubFlag club={away} position={[10.6, 0, -2]} scale={1.3} />
       {spots.map((p, k) => (
         <mesh key={k} ref={(el) => void (flashes.current[k] = el)} position={p} visible={false}>
-          <planeGeometry args={[1.6, 1.1]} />
+          <circleGeometry args={[0.24, 12]} />
           <meshBasicMaterial color="#ffffff" transparent opacity={0.9} />
         </mesh>
       ))}
@@ -471,13 +648,10 @@ const Tifo = memo(function Tifo({ home }: { home: ClubColors }) {
   });
   return (
     <group>
-      {/* arquibancada escura atrás */}
-      {[-2, 0, 2, 4].map((y, k) => (
-        <mesh key={k} position={[0, 1.2 + y * 0.9, -9 - k * 1.1]}>
-          <boxGeometry args={[30, 1.1, 1.2]} />
-          <meshStandardMaterial color="#12161e" roughness={0.95} />
-        </mesh>
-      ))}
+      <MownTurf />
+      <group position={[0, 0, -8.2]}>
+        <NightStand club={home} />
+      </group>
       <TifoBanner club={home} width={17} height={3.4} position={[0, 4.6, -7]} />
       <instancedMesh ref={cards} args={[undefined, undefined, 64]} frustumCulled={false}>
         <boxGeometry args={[1.1, 0.8, 0.06]} />
@@ -508,12 +682,18 @@ const Tifo = memo(function Tifo({ home }: { home: ClubColors }) {
 });
 
 /** Beat 4: moeda ao ar no círculo central. */
-const CoinToss = memo(function CoinToss({ home, away }: { home: ClubColors; away: ClubColors }) {
+const CoinToss = memo(function CoinToss({
+  home,
+  away,
+  story,
+}: {
+  home: ClubColors;
+  away: ClubColors;
+  story: RefObject<number>;
+}) {
   const coin = useRef<THREE.Mesh>(null);
-  const headH = useRef<THREE.Group>(null);
-  const headA = useRef<THREE.Group>(null);
-  useFrame(({ clock }) => {
-    const t = clock.elapsedTime;
+  useFrame(() => {
+    const t = story.current;
     // a moeda gira durante o beat e cai no último segundo
     const local = (t - (TOTAL - BEAT_LEN[4]!)) / BEAT_LEN[4]!;
     if (coin.current) {
@@ -523,41 +703,14 @@ const CoinToss = memo(function CoinToss({ home, away }: { home: ClubColors; away
       const bounce = land < 1 ? 0 : Math.abs(Math.sin((local - 1) * 40)) * 0.06 * (1 - land);
       coin.current.position.y = 1.75 - smooth(land) * 1.6 + bounce;
     }
-    // capitães assentem quando a moeda cai
-    const nod = local > 0.75 ? Math.sin(t * 9) * 0.09 : 0;
-    if (headH.current) headH.current.rotation.x = nod;
-    if (headA.current) headA.current.rotation.x = -nod;
   });
-  const captain = (
-    club: ClubColors,
-    x: number,
-    flip: boolean,
-    head: RefObject<THREE.Group | null>,
-  ) => (
-    <group position={[x, 0, 0]} rotation={[0, flip ? -Math.PI / 2 : Math.PI / 2, 0]}>
-      <mesh position={[0, 1.08, 0]}>
-        <capsuleGeometry args={[0.17, 0.42, 3, 8]} />
-        <meshStandardMaterial color={club.primary} roughness={0.8} />
-      </mesh>
-      <group ref={head} position={[0, 1.64, 0]}>
-        <mesh>
-          <sphereGeometry args={[0.115, 10, 10]} />
-          <meshStandardMaterial color={SKINS[0]!} roughness={0.85} />
-        </mesh>
-      </group>
-      {/* braçadeira */}
-      <mesh position={[flip ? -0.19 : 0.19, 1.25, 0]}>
-        <torusGeometry args={[0.075, 0.022, 6, 12]} />
-        <meshStandardMaterial color="#e8b93c" roughness={0.5} />
-      </mesh>
-    </group>
-  );
+  const runtime = useOpeningRuntime();
   return (
     <group>
-      <mesh rotation={[-Math.PI / 2, 0, 0]}>
-        <circleGeometry args={[14, 40]} />
-        <meshStandardMaterial color="#1e7c3c" roughness={0.95} />
-      </mesh>
+      <MownTurf />
+      <group position={[-7.4, 0, -10.3]} rotation={[0, 0.62, 0]}>
+        <NightStand club={home} />
+      </group>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.01, 0]}>
         <ringGeometry args={[1.9, 2.05, 48]} />
         <meshBasicMaterial color="#e8f2e8" transparent opacity={0.9} />
@@ -566,11 +719,35 @@ const CoinToss = memo(function CoinToss({ home, away }: { home: ClubColors; away
         <sphereGeometry args={[0.16, 12, 12]} />
         <meshStandardMaterial color="#f2f4f6" roughness={0.5} />
       </mesh>
-      {captain(home, -1.1, false, headH)}
-      {captain(away, 1.1, true, headA)}
-      <group position={[0, 0, -1.5]}>
-        <MiniPlayer shirt="#101318" shorts="#0b0e12" skin={SKINS[3]!} />
-      </group>
+      <CinematicContext.Provider value={runtime}>
+        <CinematicActor
+          x={-0.95}
+          z={0}
+          rot={1.05}
+          seed={29}
+          costume="player"
+          color={home.primary}
+          shorts={home.secondary}
+        />
+        <CinematicActor
+          x={0.95}
+          z={-0.1}
+          rot={-0.75}
+          seed={71}
+          costume="player"
+          color={away.primary}
+          shorts={away.secondary}
+        />
+        <CinematicActor
+          x={0}
+          z={-0.95}
+          rot={0.4}
+          seed={53}
+          costume="player"
+          color={REFEREE.shirt}
+          shorts={REFEREE.shorts}
+        />
+      </CinematicContext.Provider>
       <mesh ref={coin} position={[0, 1.75, 0]}>
         <cylinderGeometry args={[0.14, 0.14, 0.03, 20]} />
         <meshStandardMaterial color="#e8b93c" metalness={0.85} roughness={0.25} />
@@ -643,8 +820,10 @@ function useOpeningRuntime() {
     }),
     [],
   );
+  const shown = useContext(BeatShown);
+  const gl = useThree((state) => state.gl);
   useFrame((_, dt) => {
-    runtime.clock.dt = Math.min(0.05, dt);
+    runtime.clock.dt = shown && !isOutputHeld(gl) ? Math.min(0.05, dt) : 0;
     runtime.clock.time += runtime.clock.dt;
     runtime.clock.lineTime = runtime.clock.time;
   }, -1);
@@ -654,7 +833,6 @@ function TeamRoom({ home }: { home: ClubColors }) {
   const runtime = useOpeningRuntime();
   return (
     <group>
-      <pointLight position={[0, 2.75, 1.1]} intensity={9} color="#ffe8c1" distance={7} />
       <mesh position={[0, -0.1, 0]}>
         <boxGeometry args={[16, 0.2, 14]} />
         <meshStandardMaterial color="#303338" />
@@ -712,6 +890,12 @@ export function PrematchCeremony({
 }) {
   const { t, lang } = useT();
   const [beat, setBeat] = useState(0);
+  const [drawn, setDrawn] = useState(false);
+  const story = useRef(0);
+  const cut = useCallback((next: number) => {
+    setBeat(next);
+    setDrawn(true);
+  }, []);
   const doneRef = useRef(onDone);
   doneRef.current = onDone;
   const [fading, setFading] = useState(false);
@@ -723,6 +907,7 @@ export function PrematchCeremony({
     const completion = createCeremonyCompletion(
       () => doneRef.current(),
       Math.ceil((short ? QUICK : BEAT_LEN).reduce((sum, duration) => sum + duration, 0) * 1000) +
+        PREPARE_TIMEOUT_MS +
         6_000,
     );
     completionRef.current = completion;
@@ -731,6 +916,9 @@ export function PrematchCeremony({
       completion.cancel();
     };
   }, [short]);
+  const skipRef = useRef<HTMLButtonElement>(null);
+  // The keyboard starts inside the dialog, on what it asks: skip or watch.
+  useEffect(() => skipRef.current?.focus({ preventScroll: true }), []);
   const finishCeremony = () => completionRef.current?.complete();
 
   // Enter/Espaço pula a cerimônia; a saída tem um fade rápido
@@ -760,7 +948,7 @@ export function PrematchCeremony({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-[#04070c]"
+      className="fixed inset-0 z-50 bg-black"
       role="dialog"
       aria-modal="true"
       aria-label={t("ceremony.pregame")}
@@ -769,73 +957,107 @@ export function PrematchCeremony({
         dpr={[1, 1.75]}
         gl={{ antialias: true }}
         camera={{ fov: 55, near: 0.1, far: 220, position: [-24, 10, 57] }}
+        onCreated={({ gl }) => {
+          // Reading the log of each program waits for the driver.
+          if (!import.meta.env.DEV) gl.debug.checkShaderErrors = false;
+        }}
       >
         <color attach="background" args={[beat === 0 ? "#172b49" : "#04070c"]} />
         <fog attach="fog" args={[beat === 0 ? "#314a68" : "#04070c", 55, 160]} />
         <hemisphereLight args={["#8fb4ff", "#0a0f0a", beat === 0 ? 1.6 : 0.65]} />
         <directionalLight position={[18, 30, 14]} intensity={1.6} color="#fff2d9" />
         <directionalLight position={[-14, 22, -10]} intensity={0.5} color="#9fc0ff" />
-        {beat === 5 ? <TeamRoom home={home} /> : null}
-        <Director short={short} onBeat={setBeat} onDone={finishCeremony} />
-        {beat === 0 ? <StadiumExterior club={home} /> : null}
-        {beat === 1 ? <Walkout home={home} away={away} /> : null}
-        {beat === 2 ? <Lineup home={home} away={away} /> : null}
-        {beat === 3 ? <Tifo home={home} /> : null}
-        {beat === 4 ? <CoinToss home={home} away={away} /> : null}
+        <RoomLights beat={beat} />
+        <Director short={short} story={story} onBeat={cut} onDone={finishCeremony} />
+        <Beat shown={beat === 0}>
+          <StadiumExterior club={home} />
+        </Beat>
+        <Beat shown={beat === 1}>
+          <Walkout home={home} away={away} />
+        </Beat>
+        {short ? (
+          <Beat shown={beat === 5}>
+            <TeamRoom home={home} />
+          </Beat>
+        ) : (
+          <>
+            <Beat shown={beat === 2}>
+              <Lineup home={home} away={away} />
+            </Beat>
+            <Beat shown={beat === 3}>
+              <Tifo home={home} />
+            </Beat>
+            <Beat shown={beat === 4}>
+              <CoinToss home={home} away={away} story={story} />
+            </Beat>
+          </>
+        )}
+        <ComposedOutput enabled={false} load={noEffects} holdStart>
+          {() => null}
+        </ComposedOutput>
       </Canvas>
+
+      {drawn ? null : (
+        <p
+          role="status"
+          className="absolute inset-0 flex items-center justify-center px-6 text-center text-sm text-white/80"
+        >
+          <MatchRendererStatus phase="starting3D" />
+        </p>
+      )}
 
       {/* corte seco: flash de 120ms a cada beat */}
       <div
         aria-hidden="true"
-        className={`pointer-events-none absolute inset-0 bg-black transition-opacity duration-150 ${fading ? "opacity-60" : "opacity-0"}`}
+        className={`pointer-events-none absolute inset-0 bg-black transition-opacity duration-[var(--motion-press)] ${fading ? "opacity-60" : "opacity-0"}`}
       />
 
       {/* placar do confronto */}
       <div className="absolute inset-x-0 top-4 flex justify-center">
-        <div className="flex items-center gap-3 rounded-full border border-white/10 bg-black/60 px-5 py-2 backdrop-blur">
-          <span className="h-3 w-3 rounded-full" style={{ background: home.primary }} />
-          <span className="font-display text-sm uppercase tracking-widest text-white">
-            {home.short}
-          </span>
-          <span className="rounded bg-white/10 px-2 py-0.5 text-[11px] uppercase tracking-widest text-white/70">
-            {t("ceremony.pregame")}
-          </span>
-          <span className="font-display text-sm uppercase tracking-widest text-white">
-            {away.short}
-          </span>
-          <span className="h-3 w-3 rounded-full" style={{ background: away.primary }} />
+        <div className="flex items-center gap-3 rounded-full bg-black/75 px-6 py-2 text-white">
+          <span
+            className="h-3 w-3 rounded-full ring-1 ring-white/60"
+            style={{ background: home.primary }}
+          />
+          <span className="font-semibold">{home.short}</span>
+          <span className="text-xs text-white/75">{t("ceremony.pregame")}</span>
+          <span className="font-semibold">{away.short}</span>
+          <span
+            className="h-3 w-3 rounded-full ring-1 ring-white/60"
+            style={{ background: away.primary }}
+          />
         </div>
       </div>
 
       {/* legenda + progresso + ações */}
-      <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 to-transparent p-5 pt-10">
-        <p
-          key={beat}
-          className="text-center font-display text-lg uppercase tracking-wide text-white md:text-xl"
-        >
+      <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 to-transparent p-6 pt-12">
+        <p key={beat} className="text-center font-display text-xl text-white md:text-2xl">
           {beat === 5 ? featureMessages(lang, DRESSING_ROOM).name : t(`ceremony.beat${beat}`)}
         </p>
-        <div className="mt-3 flex justify-center gap-1.5" aria-hidden="true">
+        <div className="mt-3 flex justify-center gap-2" aria-hidden="true">
           {(short ? QUICK : BEAT_LEN).map((_, k) => (
             <span
               key={k}
-              className={`h-1.5 w-8 rounded-full ${k <= (short ? QUICK_CAM.indexOf(beat) : beat) ? "bg-primary" : "bg-white/25"}`}
+              className={`h-1 w-8 rounded-full ${k <= (short ? QUICK_CAM.indexOf(beat) : beat) ? "bg-primary" : "bg-white/25"}`}
             />
           ))}
         </div>
         <div className="mt-3 flex justify-center gap-2">
           <button
+            ref={skipRef}
+            type="button"
             onClick={finishCeremony}
-            className="min-h-11 rounded-full border border-white/20 bg-black/70 px-4 py-2 text-xs uppercase tracking-widest text-white/85 backdrop-blur"
+            className="min-h-11 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground"
           >
             {t("ceremony.skip")}
           </button>
           <button
+            type="button"
             onClick={() => {
               storeCeremony(false);
               finishCeremony();
             }}
-            className="min-h-11 rounded-full border border-white/20 bg-black/75 px-4 py-2 text-xs uppercase tracking-widest text-white/90 backdrop-blur"
+            className="min-h-11 rounded-lg border border-white/30 bg-black/75 px-4 text-sm font-semibold text-white"
           >
             {t("ceremony.hide")}
           </button>

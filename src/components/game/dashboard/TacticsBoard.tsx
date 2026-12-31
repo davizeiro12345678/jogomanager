@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
+import { ArrowRight } from "lucide-react";
 
-import { HudCard, HudChip } from "@/components/ui/hud";
+import { HudChip } from "@/components/ui/hud";
 import { CLUBS } from "@/game/data/leagues";
 import { FORMATIONS } from "@/game/formations";
 import {
@@ -22,8 +23,11 @@ import { FIELD_X, FIELD_Z } from "@/game/sim-rules";
 import type { CareerState, Player } from "@/game/types";
 import { useCareer } from "@/hooks/useCareer";
 import { deskMessages } from "@/i18n/desk-messages";
+import { featureMessageLanguage } from "@/i18n/feature-messages";
 import { useT } from "@/i18n/provider";
+import { placeName } from "@/i18n/tactics-messages";
 
+import { SectionCard } from "../screen-parts";
 import { useElementWidth, useReducedMotion } from "./desk-hooks";
 import { Segment } from "./desk-parts";
 
@@ -111,12 +115,16 @@ function markings(view: BoardView): { turf: string; lines: string; bands: string
 const surname = (player: Player) => player.name.split(" ").slice(-1)[0] ?? player.name;
 
 export function TacticsBoard({ career }: { career: CareerState }) {
-  const text = deskMessages(useT().lang);
+  const { lang } = useT();
+  const text = deskMessages(lang);
   const { update, saving, settling } = useCareer();
   // The page keeps showing the old plan until the new one is stored.
   const storing = settling !== null;
   const club = CLUBS[career.clubId]!;
   const slots = FORMATIONS[career.tactics.formation];
+  /** The short name of a place, as the tactics page writes it. */
+  const spot = (index: number) =>
+    placeName(slots[index]?.label ?? "", featureMessageLanguage(lang));
   const lineup = useMemo(
     () => slots.map((_, index) => career.players[career.lineup[index] ?? ""]),
     [career.lineup, career.players, slots],
@@ -319,19 +327,17 @@ export function TacticsBoard({ career }: { career: CareerState }) {
   const ink = inkOn(club.primary);
 
   return (
-    <HudCard
+    <SectionCard
       title={text.board}
-      tone="neutral"
-      interactive={false}
       className="desk-board"
-      badge={<HudChip>{career.tactics.formation}</HudChip>}
       action={
-        <Link
-          to="/tactics"
-          className="inline-flex min-h-11 items-center text-xs font-bold uppercase text-tone"
-        >
-          {text.lineup}
-        </Link>
+        <div className="flex items-center gap-3">
+          <HudChip>{career.tactics.formation}</HudChip>
+          <Link to="/tactics" className="file-card-link">
+            {text.lineup}
+            <ArrowRight size={16} aria-hidden="true" />
+          </Link>
+        </div>
       }
     >
       <p className="desk-lead">{text.boardLead}</p>
@@ -350,7 +356,7 @@ export function TacticsBoard({ career }: { career: CareerState }) {
                 moveBall(event);
               }}
               role="group"
-              aria-label={`Campo com a formação ${career.tactics.formation}`}
+              aria-label={text.pitch(career.tactics.formation)}
             >
               <path ref={turf} className="desk-turf" />
               <path ref={bands} className="desk-bands" />
@@ -394,7 +400,7 @@ export function TacticsBoard({ career }: { career: CareerState }) {
                       ? {
                           role: "button",
                           tabIndex: 0,
-                          "aria-label": `Passar para ${player?.name ?? slot.label}, ${slot.label}`,
+                          "aria-label": text.passTo(player.name, spot(index)),
                           onClick: () => passTo(index),
                           onKeyDown: (event: React.KeyboardEvent) => {
                             if (event.key !== "Enter" && event.key !== " ") return;
@@ -407,7 +413,7 @@ export function TacticsBoard({ career }: { career: CareerState }) {
                           {
                             role: "img",
                             tabIndex: -1,
-                            "aria-label": `Com a bola: ${player?.name ?? slot.label}`,
+                            "aria-label": text.onBall(player?.name ?? spot(index)),
                           }
                         : { "aria-hidden": true })}
                   >
@@ -427,7 +433,7 @@ export function TacticsBoard({ career }: { career: CareerState }) {
                     </text>
                     {(listed || !upright) && (
                       <text y={26} className="desk-name">
-                        {player ? surname(player) : slot.label}
+                        {player ? surname(player) : spot(index)}
                       </text>
                     )}
                   </g>
@@ -517,7 +523,7 @@ export function TacticsBoard({ career }: { career: CareerState }) {
           <div className="desk-holder">
             {phase === "attack" ? (
               <>
-                <p className="hud-label">{text.ballWith}</p>
+                <p className="text-sm font-semibold">{text.ballWith}</p>
                 <p className="desk-holder-name" aria-live="polite">
                   {owner?.name ?? text.pickPlayers}
                   {owner && <span className="hud-num">{Math.round(owner.ovr)}</span>}
@@ -536,7 +542,7 @@ export function TacticsBoard({ career }: { career: CareerState }) {
                         >
                           <i data-level={option.level} aria-hidden="true" />
                           <span>
-                            <strong>{mate?.name ?? slots[option.index]?.label}</strong>
+                            <strong>{mate?.name ?? spot(option.index)}</strong>
                             <small>
                               {text.passes[option.level]} · {`${option.metres} m`}
                               {option.forward > 6 ? ` ${text.forward}` : ""}
@@ -550,7 +556,7 @@ export function TacticsBoard({ career }: { career: CareerState }) {
               </>
             ) : (
               <>
-                <p className="hud-label">{text.withoutBall}</p>
+                <p className="text-sm font-semibold">{text.withoutBall}</p>
                 <p className="desk-lead">
                   {text.press(text.pressings[plan.pressing]?.toLowerCase() ?? "", metrics.line)}
                 </p>
@@ -611,6 +617,6 @@ export function TacticsBoard({ career }: { career: CareerState }) {
           </div>
         </div>
       </div>
-    </HudCard>
+    </SectionCard>
   );
 }

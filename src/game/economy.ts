@@ -100,5 +100,13 @@ export function formatMoney(v: number, decimals = 1, locale = "pt-BR"): string {
 }
 
 export function formatWage(v: number, locale = "pt-BR"): string {
-  return `€${v.toLocaleString(locale)}k/${/^(?:pt|es)/.test(locale) ? "sem" : "week"}`;
+  // A squad's wages pass a thousand thousands: €6,76M, not €6.759k.
+  const amount =
+    Math.abs(v) >= 1000
+      ? `${(v / 1000).toLocaleString(locale, { maximumFractionDigits: 2 })}M`
+      : `${v.toLocaleString(locale)}k`;
+  return `€${amount}/${/^(?:pt|es)/.test(locale) ? "sem" : "week"}`;
 }
+
+/** Millions of euros inside a saved sentence: one decimal, or two for less than a million. */
+export const newsMoney = (v: number) => `€${v.toFixed(Math.abs(v) < 1 ? 2 : 1)}M`;

@@ -10,9 +10,9 @@ import {
 import { buildRigSkin, countRigSkin } from "./rig-skin";
 import { HERO_MESH_COST } from "./draw-budget";
 import { lookFor, proportionsFor, type HairStyle } from "./player-model";
-import { faceMorphology, skinAlbedo } from "./player-morphology";
+import { FACE, faceMorphology, skinAlbedo } from "./player-morphology";
 import { playerMaterials } from "./player-materials";
-import { beardAlbedo } from "./rig-materials";
+import { beardAlbedo, eyeWhiteMaterial } from "./rig-materials";
 import {
   buildSculptedFace,
   eyelidSurface,
@@ -52,7 +52,7 @@ describe("sculpted football player", () => {
         const iris = new THREE.Mesh(face.eyes[side < 0 ? 0 : 4]!.geometry, material);
         iris.updateMatrixWorld(true);
         const x = side * p.headW * morphology.eyeSpacing,
-          y = p.headR * (0.14 + side * morphology.eyeAsymmetry);
+          y = p.headR * (FACE.eye + side * morphology.eyeAsymmetry);
         for (const upper of [true, false]) {
           const lid = new THREE.Mesh(eyelidSurface(p, side, athlete.seed, upper), material);
           lid.updateMatrixWorld(true);
@@ -84,15 +84,19 @@ describe("sculpted football player", () => {
       expect(geometry.groups).toHaveLength(0);
       const uv = geometry.getAttribute("uv");
       const heights = new Map<number, { low: number; high: number }>();
+      // The whiskers use a patch of the beard's map, from one tip to the other.
+      const from = uv.getX(0),
+        across = uv.getX(uv.count - 1) - from;
       for (let i = 0; i < positions.count; i++) {
         const projection =
           positions.getZ(i) - faceSurfaceZ(P, positions.getX(i), positions.getY(i), look.seed);
         expect(projection).toBeGreaterThan(0);
         expect(projection).toBeLessThan(P.headR * 0.018);
-        expect(positions.getY(i)).toBeGreaterThan(-P.headR * 0.455);
-        expect(positions.getY(i)).toBeLessThan(-P.headR * 0.32);
+        // Between the base of the nose and the middle of the upper lip.
+        expect(positions.getY(i)).toBeGreaterThan(-P.headR * 0.606);
+        expect(positions.getY(i)).toBeLessThan(-P.headR * 0.47);
         expect(normals.getZ(i)).toBeGreaterThan(0.1);
-        const u = uv.getX(i),
+        const u = Math.round(((uv.getX(i) - from) / across) * 1000) / 1000,
           y = positions.getY(i);
         const extent = heights.get(u) ?? { low: Infinity, high: -Infinity };
         extent.low = Math.min(extent.low, y);
@@ -175,7 +179,7 @@ describe("sculpted football player", () => {
         complexion = new THREE.Color(skinAlbedo(skin));
       for (let i = 0; i < positions.count; i++) {
         if (Math.abs(positions.getX(i)) < P.headR * 0.035)
-          expect(positions.getY(i)).toBeLessThan(-P.headR * 0.57);
+          expect(positions.getY(i)).toBeLessThan(-P.headR * 0.72);
         if (uv.getY(i) === 1) {
           expect(colors.getX(i) * tone.r).toBeCloseTo(complexion.r, 6);
           expect(colors.getY(i) * tone.g).toBeCloseTo(complexion.g, 6);
@@ -380,9 +384,7 @@ describe("sculpted football player", () => {
   it("embeds almond eyes in the sculpted sockets instead of floating eyeballs", () => {
     const mats = playerMaterials(look, kit, null, "alta");
     const face = buildSculptedFace(P, look, mats, true);
-    const lenses = face.face.filter(
-      (part) => (part.material as THREE.MeshStandardMaterial).color?.getHexString() === "c9c3b8",
-    );
+    const lenses = face.face.filter((part) => part.material === eyeWhiteMaterial(true));
     expect(lenses).toHaveLength(2);
     for (const lens of lenses) {
       const points = lens.geometry.getAttribute("position");
@@ -407,9 +409,7 @@ describe("sculpted football player", () => {
 
     const mats = playerMaterials(look, kit, null, "alta");
     const face = buildSculptedFace(P, look, mats, true);
-    const eyePatches = face.face.filter(
-      (part) => (part.material as THREE.MeshStandardMaterial).color?.getHexString() === "c9c3b8",
-    );
+    const eyePatches = face.face.filter((part) => part.material === eyeWhiteMaterial(true));
     expect(eyePatches).toHaveLength(2);
     const centers = eyePatches.map((part) => {
       const points = part.geometry.getAttribute("position");
@@ -423,12 +423,10 @@ describe("sculpted football player", () => {
 
   it("keeps the fitted frontal hairline above the eyes in every haircut", () => {
     const styles: HairStyle[] = [
-      "buzz",
       "short",
       "medium",
       "curly",
       "afro",
-      "mohawk",
       "bun",
       "ponytail",
       "dreads",

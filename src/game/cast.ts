@@ -120,16 +120,18 @@ function fullName(rng: () => number, female = false): string {
  * Rosto determinístico por papel. Terno para cartolas, agasalho para a
  * comissão, casual para torcida e imprensa de rua.
  */
-function lookFor(role: Speaker, rng: () => number): ManagerLook {
+function lookFor(role: Speaker, rng: () => number, female = false): ManagerLook {
   const suit: Speaker[] = ["president", "agent", "press"];
   const tracksuit: Speaker[] = ["assistant", "doctor", "scout", "referee", "captain"];
-  return {
+  const look: ManagerLook = {
     skin: Math.floor(rng() * 6),
     hair: Math.floor(rng() * 7),
     hairColor: HAIR_COLORS[Math.floor(rng() * HAIR_COLORS.length)]!,
     beard: role === "press" && rng() < 0.3 ? 0 : Math.floor(rng() * 5),
     outfit: suit.includes(role) ? 0 : tracksuit.includes(role) ? 1 : 2,
   };
+  // After the draws, so the rest of the cast stays the same: long hair for a bald draw.
+  return female ? { ...look, beard: 0, hair: look.hair || 3 } : look;
 }
 
 /**
@@ -142,7 +144,7 @@ export function castFor(clubId: string, season: number, managerName: string): Ca
   const member = (role: Speaker, title: string, female = false): CastMember => ({
     name: fullName(rng, female),
     role: title,
-    look: lookFor(role, rng),
+    look: lookFor(role, rng, female),
   });
   const managerLook: ManagerLook = {
     skin: Math.floor(rng() * 6),

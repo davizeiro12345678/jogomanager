@@ -6,7 +6,7 @@ import {
   RuntimeSceneBudgetContext,
 } from "@/components/game/runtime-budget-context";
 import { GRAPHICS_PROFILES } from "@/game/contracts/graphics-profile";
-import { resolveRuntimeSceneBudget } from "@/game/runtime-scene-budget";
+import { resolveRuntimeSceneBudget, sharedChipPixelRatio } from "@/game/runtime-scene-budget";
 
 import { Canvas } from "@react-three/fiber";
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -19,7 +19,7 @@ import type { CanvasStatus } from "./canvas-lifecycle";
 import { CompressedTextures, PausedCameraFrames } from "./stadium/StadiumDemandFrames";
 import { createWebGPURenderer, detectWebGPU, webgpuEnabled, type GpuBackend } from "./renderer";
 import type { CameraMode } from "@/game/camera-modes";
-import { dprFor, isCoarsePointer } from "@/game/device";
+import { dprFor, hasIntegratedGpu, isCoarsePointer } from "@/game/device";
 import type { SupporterMatchday } from "@/game/career-world-types";
 import { matchLook } from "@/game/matchday";
 import type { SimView } from "@/game/sim-contracts";
@@ -65,14 +65,14 @@ const FpsHud = memo(function FpsHud({
   useEffect(() => subscribe((sample) => setFps(sample)), [subscribe]);
   if (!fps || fps.measurementKey !== measurementKey) return null;
   return (
-    <div className="pointer-events-none absolute left-2 top-2 rounded-lg bg-black/55 px-2 py-1 font-mono text-[11px] leading-tight text-white/85">
+    <div className="pointer-events-none absolute left-2 top-2 rounded-lg bg-black/55 px-2 py-1 font-mono text-xs leading-tight text-white/85">
       <span className="text-white">{Math.round(fps.fps)} fps</span>
       <span className="ml-2 text-white/60">med {Math.round(fps.avg)}</span>
       <span className="ml-2 text-white/60">p95 {fps.p95FrameMs.toFixed(1)} ms</span>
       <span className="ml-2 text-white/60">1% {Math.round(fps.onePercentLow)}</span>
       <span className="ml-2 text-white/60">{fps.frameMs.toFixed(1)} ms</span>
       <span className="ml-2 uppercase text-white/60">{fps.backend}</span>
-      {scale3dLabel ? <span className="ml-2 text-emerald-300">{scale3dLabel}</span> : null}
+      {scale3dLabel ? <span className="ml-2 text-success">{scale3dLabel}</span> : null}
       <span className="ml-2 text-white/60">{fps.triangles.toLocaleString("pt-BR")} tri</span>
       <span className="ml-2 text-white/60">{fps.drawCalls} draws</span>
       {fps.memoryMb ? <span className="ml-2 text-white/60">{fps.memoryMb} MB</span> : null}
@@ -151,6 +151,10 @@ function Stadium3DImpl({
   const [pressure, setPressure] = useState(0);
   const [perf120State, setPerf120State] = useState<Performance120State>(INITIAL_PERF_120);
   const sceneTier = vis.quality === "cinema" ? "cinema" : quality;
+  // A quality picked by hand keeps its resolution and its full effects; only the
+  // automatic one is trimmed.
+  const [sharedGpu] = useState(hasIntegratedGpu);
+  const lean = sharedGpu && vis.quality === "auto";
   const isPerf120 =
     pixelRatio === undefined &&
     vis.frameTarget === 120 &&
@@ -160,8 +164,8 @@ function Stadium3DImpl({
     () =>
       isPerf120
         ? highRefreshBudget(perf120State, mode)
-        : resolveRuntimeSceneBudget(sceneTier, pressure, isCoarsePointer()),
-    [sceneTier, pressure, isPerf120, perf120State, mode],
+        : resolveRuntimeSceneBudget(sceneTier, pressure, isCoarsePointer(), lean),
+    [sceneTier, pressure, isPerf120, perf120State, mode, lean],
   );
 
   // Sombras: preferência explícita do jogador vence a decisão automática.
@@ -175,6 +179,10 @@ function Stadium3DImpl({
       return Math.max(0.8, Math.min(1, perf120State.scale3d));
     }
     const base = dprFor(eff);
+    if (lean && eff !== "baixa") {
+      const wanted = Array.isArray(base) ? base[1] : base;
+      return sharedChipPixelRatio(wanted * vis.resolutionScale, sceneBudget.resolutionScale);
+    }
     const s = vis.resolutionScale * sceneBudget.resolutionScale;
     const cap = GRAPHICS_PROFILES[sceneTier].maxPixelRatio;
     return Array.isArray(base)
@@ -187,6 +195,7 @@ function Stadium3DImpl({
     vis.resolutionScale,
     sceneBudget.resolutionScale,
     sceneTier,
+    lean,
   ]);
 
   // Explicit DPR is a fixed physical capture request (the isolated graphics benchmark);
@@ -311,8 +320,9 @@ function Stadium3DImpl({
   }, [backend, eff, vis.postFx]);
 
   useEffect(() => {
-    if (vis.postFx && eff !== "baixa" && backend === "webgl2") preloadPostFX();
-  }, [vis.postFx, eff, backend]);
+    if (vis.postFx && (!lean || eff === "media") && eff !== "baixa" && backend === "webgl2")
+      preloadPostFX();
+  }, [vis.postFx, eff, backend, lean]);
 
   if (!backend)
     return (

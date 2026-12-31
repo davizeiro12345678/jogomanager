@@ -1,12 +1,11 @@
 import { featureMessages, type FeatureMessages } from "./feature-messages";
 import type { Lang } from "./locale-catalog";
 
-export const MATCH_LOADING_TIPS = [
-  "cameraTip",
+export const MATCH_LOADING_TIPS = ["cameraTip", "graphicsTip", "speedTip"] as const;
+export const CAREER_LOADING_TIPS = [
+  ...MATCH_LOADING_TIPS,
   "halftimeTip",
   "substitutionsTip",
-  "graphicsTip",
-  "speedTip",
 ] as const;
 
 type LoadingMessage =
@@ -17,7 +16,7 @@ type LoadingMessage =
   | "tip"
   | "starting3D"
   | "failed3D"
-  | (typeof MATCH_LOADING_TIPS)[number];
+  | (typeof CAREER_LOADING_TIPS)[number];
 
 const messages: FeatureMessages<LoadingMessage> = {
   pt: {

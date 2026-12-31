@@ -55,7 +55,9 @@ import {
   markLocalCareerTombstone,
   readLocalCareerSyncBlock,
   withCareerLock,
+  listSnapshots,
 } from "./store";
+import { readCopyStamp } from "../career-copy-stamp";
 import { resetCareerSafely } from "../career-reset";
 
 class MemoryStorage implements Storage {
@@ -519,5 +521,53 @@ describe("offline career owner boundary", () => {
     const invalidJson = await readLocalCareerSyncBlock("alice-id");
     expect(invalidJson).not.toBeNull();
     expect(invalidJson?.reason).toBe("unknown");
+  });
+});
+
+describe("copy mark", () => {
+  beforeEach(() => {
+    indexed.clear();
+    failSetMany.value = false;
+    failSet.value = false;
+    failGet.value = false;
+    cloneOnRead.value = false;
+    vi.stubGlobal("window", { localStorage: new MemoryStorage() });
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("opens the mirror when only the mirror took the last save", async () => {
+    await saveLocalCareer(career("Old"));
+    failSetMany.value = true;
+    expect(await saveLocalCareer(career("New"))).toBe(true);
+    expect((await loadLocalCareer())?.managerName).toBe("New");
+    expect(readCopyStamp()?.where).toBe("mirror");
+  });
+
+  it("reads the older key when the new one is broken", () => {
+    window.localStorage.setItem("manager3d.career.v2.guest", "{broken");
+    window.localStorage.setItem(LEGACY_KEY, JSON.stringify(career("Legacy")));
+    expect(readLocalCareer()?.managerName).toBe("Legacy");
+  });
+
+  it("does not move the mark or spend a snapshot on the copy already stored", async () => {
+    await saveLocalCareer(career("Same"));
+    const mark = readCopyStamp();
+    await saveLocalCareer(career("Same"), "nuvem");
+    expect(readCopyStamp()).toEqual(mark);
+    expect(await listSnapshots()).toHaveLength(1);
+  });
+
+  it("refuses a writer whose read is older than the stored copy", async () => {
+    let seen: string | null = null;
+    await saveLocalCareer(career("A"), "auto", null, { onStamp: (mark) => (seen = mark) });
+    await saveLocalCareer(career("B"), "auto", null, { expectedStamp: seen });
+    expect(await saveLocalCareer(career("C"), "auto", null, { expectedStamp: seen })).toBe(false);
+    expect((await loadLocalCareer())?.managerName).toBe("B");
+  });
+
+  it("is removed with the career", async () => {
+    await saveLocalCareer(career("A"));
+    expect(await clearLocalCareer()).toBe(true);
+    expect(readCopyStamp()).toBeNull();
   });
 });

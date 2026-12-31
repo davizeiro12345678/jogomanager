@@ -4,21 +4,21 @@ import { resolveValidatedStripePrice, type ServerStoreProduct } from "./store-pr
 
 function product(overrides: Partial<ServerStoreProduct> = {}): ServerStoreProduct {
   return {
-    key: "theme_pack",
-    name: "Pacote de temas",
-    description: "Cosméticos sem vantagem competitiva",
-    priceCents: 1990,
+    key: "scout_pack",
+    name: "Pacote de olheiro",
+    description: "10 relatórios de olheiro",
+    priceCents: 1490,
     currency: "brl",
-    kind: "cosmetic",
+    kind: "scout",
     active: true,
-    stripeLookupKey: "theme_pack",
+    stripeLookupKey: "scout_pack",
     contents: {
       coins: 0,
-      scoutReports: 0,
+      scoutReports: 10,
       trainingBoosts: 0,
       injuryTreatments: 0,
       opponentReports: 0,
-      themes: ["premium_gold"],
+      themes: [],
     },
     salePercentOff: 0,
     ...overrides,
@@ -26,7 +26,10 @@ function product(overrides: Partial<ServerStoreProduct> = {}): ServerStoreProduc
 }
 
 describe("server checkout package policy gate", () => {
-  it("blocks an unreviewed package kind before Stripe price lookup", async () => {
+  it.each([
+    ["mystery_box", "lootbox"],
+    ["theme_pack", "cosmetic"],
+  ])("blocks %s before the Stripe price lookup", async (key, kind) => {
     const list = vi.fn();
     const stripe = { prices: { list } } as never;
 
@@ -34,8 +37,8 @@ describe("server checkout package policy gate", () => {
       resolveValidatedStripePrice(
         stripe,
         product({
-          key: "mystery_box",
-          kind: "lootbox",
+          key,
+          kind,
           contents: {
             coins: 10,
             scoutReports: 0,
@@ -51,16 +54,16 @@ describe("server checkout package policy gate", () => {
     expect(list).not.toHaveBeenCalled();
   });
 
-  it("keeps a purely cosmetic product eligible for validated checkout price lookup", async () => {
+  it("keeps an approved product eligible for validated checkout price lookup", async () => {
     const list = vi.fn().mockResolvedValue({
-      data: [{ lookup_key: "theme_pack", unit_amount: 1990, currency: "brl" }],
+      data: [{ lookup_key: "scout_pack", unit_amount: 1490, currency: "brl" }],
     });
     const stripe = { prices: { list } } as never;
 
     await expect(resolveValidatedStripePrice(stripe, product())).resolves.toMatchObject({
-      lookup_key: "theme_pack",
-      unit_amount: 1990,
+      lookup_key: "scout_pack",
+      unit_amount: 1490,
     });
-    expect(list).toHaveBeenCalledWith({ lookup_keys: ["theme_pack"], active: true, limit: 2 });
+    expect(list).toHaveBeenCalledWith({ lookup_keys: ["scout_pack"], active: true, limit: 2 });
   });
 });

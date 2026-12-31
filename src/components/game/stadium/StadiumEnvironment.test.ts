@@ -1,24 +1,18 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Children, createElement, isValidElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { TYPICAL_REFLECTION } from "@/game/graphics/material-environment";
 import type { TimeOfDay, Weather } from "@/game/matchday";
 import { StadiumEnvironment } from "./StadiumEnvironment";
 
 const observed = vi.hoisted(() => ({
-  environments: [] as { resolution: number; frames: number }[],
+  environments: [] as { resolution: number }[],
   backgrounds: [] as unknown[],
   lights: [] as Record<string, unknown>[],
 }));
 
-vi.mock("@react-three/drei", () => ({
-  Environment: ({
-    children,
-    ...props
-  }: {
-    children: ReactNode;
-    resolution: number;
-    frames: number;
-  }) => {
+vi.mock("@/components/game/LightboxEnvironment", () => ({
+  LightboxEnvironment: ({ children, ...props }: { children: ReactNode; resolution: number }) => {
     observed.environments.push(props);
     return Children.toArray(children).filter((child) => {
       if (isValidElement(child) && child.type === "color") {
@@ -28,6 +22,8 @@ vi.mock("@react-three/drei", () => ({
       return true;
     });
   },
+}));
+vi.mock("@react-three/drei", () => ({
   Lightformer: (props: Record<string, unknown>) => {
     observed.lights.push(props);
     return null;
@@ -49,12 +45,12 @@ describe("stadium environment capture", () => {
   });
 
   it.each([
-    ["dia", "seco", "alta", 1, 128, "#8fbfe8", "#fff6e0", 1.44, "#243d2b", "#d5e3ef"],
-    ["dia", "molhado", "media", 1, 64, "#8fbfe8", "#fff6e0", 1.38, "#243d2b", "#d5e3ef"],
+    ["dia", "seco", "alta", 1, 128, "#8fbfe8", "#fff3dc", 1.44, "#243d2b", "#d5e3ef"],
+    ["dia", "molhado", "media", 1, 64, "#8fbfe8", "#fff3dc", 1.38, "#243d2b", "#d5e3ef"],
     ["dia", "chuva", "alta", 0.75, 96, "#708895", "#e4edf3", 1.55, "#203027", "#d5e3ef"],
     ["dia", "neve", "media", 0.5, 32, "#9aa8b4", "#e4edf3", 1.55, "#50636e", "#d5e3ef"],
-    ["entardecer", "seco", "alta", 1, 128, "#63566b", "#ffd8ab", 1.45, "#243d2b", "#ff9b5c"],
-    ["entardecer", "molhado", "media", 1, 64, "#63566b", "#ffd8ab", 1.45, "#243d2b", "#ff9b5c"],
+    ["entardecer", "seco", "alta", 1, 128, "#63566b", "#ffcf9a", 1.45, "#243d2b", "#ff9b5c"],
+    ["entardecer", "molhado", "media", 1, 64, "#63566b", "#ffcf9a", 1.45, "#243d2b", "#ff9b5c"],
     ["entardecer", "chuva", "alta", 1, 128, "#56616c", "#e4edf3", 1.55, "#203027", "#d5e3ef"],
     ["entardecer", "neve", "media", 1, 64, "#56616c", "#e4edf3", 1.55, "#50636e", "#d5e3ef"],
     ["noite", "seco", "alta", 1, 128, "#050a14", "#eaf2ff", 1.05, "#08131a", "#d5e3ef"],
@@ -67,7 +63,10 @@ describe("stadium environment capture", () => {
       renderToStaticMarkup(
         createElement(StadiumEnvironment, { time, weather, quality, textureScale }),
       );
-      expect(observed.environments).toEqual([{ resolution, frames: 1 }]);
+      expect(observed.environments).toEqual([
+        // Held by the environment, which applies it again on every new capture.
+        { resolution, environmentIntensity: TYPICAL_REFLECTION },
+      ]);
       expect(observed.backgrounds).toEqual([{ attach: "background", args: [sky] }]);
       const sideOrCorner =
         time === "dia"

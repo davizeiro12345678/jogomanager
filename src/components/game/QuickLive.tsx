@@ -21,21 +21,33 @@ import {
 import { MatchLoading } from "@/components/game/MatchLoading";
 import { MatchReport } from "@/components/game/MatchReport";
 import { MatchScoreLine } from "@/features/match/MatchScoreLine";
+import { SkippingNote } from "@/features/match/SkippingNote";
 import { Stadium3D, type CameraMode, type Quality } from "@/components/game/Stadium3D";
 import { detectQuality } from "@/game/device";
+import { eventPlayer, eventTeam } from "@/game/event-player";
 import type { NarrationEvent } from "@/game/narrator";
 import { type RefereeWhistle, refereeWhistlePattern } from "@/game/referee-whistle";
 import { unreadMatchEvents } from "@/game/match-event-cursor";
 import { useMatchNarration } from "@/hooks/useMatchNarration";
+import { useCommentary } from "@/hooks/useSavedText";
 import { NarrationSettings } from "@/components/accessibility/NarrationSettings";
+import { GoalMoments } from "@/components/ui/special-moments";
 import { ShortcutsDialog } from "./ShortcutsDialog";
 import { aiTactics, buildTeamSetup, type Difficulty } from "@/game/quickMatch";
 import { WorkerMatchView } from "@/game/live-match";
-import { createLiveMatchController, type LiveMatchController } from "@/game/simWorkerClient";
+import {
+  createLiveMatchController,
+  type LiveMatchController,
+  type MatchTrouble,
+} from "@/game/simWorkerClient";
 import { safeClub } from "@/game/squad";
 import { CAMERA_OPTIONS } from "@/game/camera-modes";
+import { cameraNames } from "@/i18n/camera-messages";
 import { resetCameraInteraction } from "@/game/camera-interaction";
 import { useT } from "@/i18n/provider";
+import { fillMessage } from "@/i18n/feature-messages";
+import { gamePartMessages } from "@/i18n/game-part-messages";
+import { matchTroubleMessages } from "@/i18n/match-trouble-messages";
 import { quickMatchEventCopy } from "@/i18n/quick-match-events";
 import type { MatchEventLog } from "@/game/types";
 import "./match-interface.css";
@@ -98,6 +110,7 @@ export default function QuickLive({
   const sim = useMemo(() => new WorkerMatchView(setups.home, setups.away), [setups]);
 
   const { t, lang } = useT();
+  const tell = useCommentary();
   const [quality] = useState<Quality>(() => {
     // `?q=baixa|media|alta` força o nível gráfico (testes, suporte e aparelhos fracos)
     if (typeof window !== "undefined") {
@@ -112,6 +125,7 @@ export default function QuickLive({
   const [done, setDone] = useState(false);
   const [showEvents, setShowEvents] = useState(false);
   const [showTools, setShowTools] = useState(false);
+  const [skipping, setSkipping] = useState(false);
   const [dialogOpen, setDialogOpen] = useState(false);
   const overlayPausesMatch = showTools || dialogOpen;
   const paused = pausedManually || overlayPausesMatch;
@@ -138,8 +152,15 @@ export default function QuickLive({
   const [renderReadyView, setRenderReadyView] = useState<WorkerMatchView | null>(null);
   const [runtimeWarning, setRuntimeWarning] = useState<{
     view: WorkerMatchView;
-    message: string;
+    kind: MatchTrouble;
   } | null>(null);
+  const warning = runtimeWarning?.view === sim ? runtimeWarning.kind : null;
+  const stopped = warning === "stopped";
+  useEffect(() => {
+    if (!warning || stopped) return;
+    const timer = setTimeout(() => setRuntimeWarning(null), 8000);
+    return () => clearTimeout(timer);
+  }, [runtimeWarning, warning, stopped]);
   const controllerRef = useRef<LiveMatchController | null>(null);
 
   const speedRef = useRef(speed);
@@ -202,11 +223,13 @@ export default function QuickLive({
           : snap.minute >= 65
             ? "pressure"
             : "routine";
-      n.speak(ev, e.side === "away" ? sim.away.short : sim.home.short, {
+      const player = eventPlayer(e);
+      n.speak(ev, sim[eventTeam(e)].short, {
         minute: e.minute,
         homeGoals: snap.hg,
         awayGoals: snap.ag,
         importance,
+        ...(player ? { player } : {}),
       });
     }
   }, [snap, sim, narratorRef]);
@@ -219,11 +242,17 @@ export default function QuickLive({
       onSnapshot: (view) => setSnap(snapshot(view)),
       onFinished: (view) => {
         setSnap(snapshot(view));
+        setSkipping(false);
         setDone(true);
       },
-      onError: (message) => setRuntimeWarning({ view: sim, message }),
+      onError: (kind) => {
+        // A match that goes on also goes on with its skip.
+        if (kind !== "continued") setSkipping(false);
+        setRuntimeWarning({ view: sim, kind });
+      },
     });
     controllerRef.current = controller;
+    setSkipping(false);
     const onVisibility = () => controller.pause(document.hidden || pausedRef.current);
     document.addEventListener("visibilitychange", onVisibility);
     return () => {
@@ -254,7 +283,7 @@ export default function QuickLive({
         return;
       if (event.code === "Space") {
         event.preventDefault();
-        if (!overlayPausesMatch) setPausedManually((p) => !p);
+        if (!overlayPausesMatch && !stopped) setPausedManually((p) => !p);
       }
       if (event.key.toLowerCase() === "c")
         setCamera(
@@ -264,14 +293,16 @@ export default function QuickLive({
             ]!.id,
         );
       if (event.key.toLowerCase() === "n") setNarrating((v) => !v);
-      if (["1", "2", "3", "4"].includes(event.key)) setSpeed([1, 2, 4, 8][Number(event.key) - 1]!);
+      if (!stopped && ["1", "2", "3", "4"].includes(event.key))
+        setSpeed([1, 2, 4, 8][Number(event.key) - 1]!);
     };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
-  }, [overlayPausesMatch, setNarrating, showEvents, showTools]);
+  }, [overlayPausesMatch, setNarrating, showEvents, showTools, stopped]);
 
   const skip = useCallback(() => {
     setShowTools(false);
+    setSkipping(true);
     controllerRef.current?.skip();
   }, []);
 
@@ -310,8 +341,21 @@ export default function QuickLive({
         {paused ? t("match.paused") : ""}
       </p>
       <h1 ref={matchHeading} tabIndex={-1} className="sr-only">
-        {t("quick.title")}: {home.name} x {away.name}
+        {fillMessage(gamePartMessages(lang).quickHeading, {
+          title: t("quick.title"),
+          home: home.name,
+          away: away.name,
+        })}
       </h1>
+      <SkippingNote skipping={skipping} />
+      <GoalMoments
+        match={`quick:${setups.seed}`}
+        minute={snap.minute}
+        finished={snap.finished}
+        side="home"
+        scorers={sim.scorers}
+        name={home.name}
+      />
 
       <div className="match-quick-score-wrap">
         <div
@@ -331,7 +375,7 @@ export default function QuickLive({
             style={{ backgroundColor: away.primary }}
           >
             <div
-              className="h-full w-full origin-left transition-transform duration-[var(--motion-enter,240ms)]"
+              className="h-full w-full origin-left transition-transform duration-[var(--motion-enter)]"
               style={{
                 transform: `scaleX(${snap.poss[0] / 100})`,
                 backgroundColor: home.primary,
@@ -349,10 +393,15 @@ export default function QuickLive({
               {t("match.possession")} {snap.poss[1]}%
             </span>
           </div>
-          {runtimeWarning?.view === sim ? (
-            <p role="alert" className="match-quick-runtime-warning">
-              {runtimeWarning.message}
-            </p>
+          {warning ? (
+            <div className="match-quick-runtime-warning">
+              <p role="alert">{matchTroubleMessages(lang)[warning]}</p>
+              {stopped ? (
+                <button type="button" onClick={onExit}>
+                  {t("match.back")}
+                </button>
+              ) : null}
+            </div>
           ) : null}
         </div>
       </div>
@@ -379,14 +428,15 @@ export default function QuickLive({
           {[...snap.events].reverse().map((event, index) => {
             const team = event.side === "neutral" ? null : event.side === "home" ? home : away;
             const copy = quickMatchEventCopy(lang, event.type);
+            const sentence = tell(event.text);
             return (
               <div
                 key={snap.eventSeq - index}
                 className={`match-quick-event ${event.type === "goal" ? "font-display text-primary" : ""}`}
               >
-                <span className="w-8 shrink-0 tabular-nums text-white/45">{event.minute}'</span>
-                {lang.startsWith("pt") ? (
-                  <span lang="pt-BR">{event.text}</span>
+                <span className="w-8 shrink-0 tabular-nums text-white/70">{event.minute}'</span>
+                {sentence ? (
+                  <span>{sentence}</span>
                 ) : (
                   <details>
                     <summary>
@@ -422,7 +472,7 @@ export default function QuickLive({
         )}
         <button
           onClick={() => setPausedManually((p) => !p)}
-          disabled={overlayPausesMatch}
+          disabled={overlayPausesMatch || stopped}
           aria-label={t(paused ? "match.resume" : "match.pause")}
           aria-pressed={paused}
           className="grid h-11 w-11 place-items-center rounded-full bg-primary text-primary-foreground"
@@ -432,6 +482,7 @@ export default function QuickLive({
         <select
           value={speed}
           onChange={(e) => setSpeed(Number(e.target.value))}
+          disabled={stopped}
           aria-label={t("match.speed")}
           className="match-quick-speed"
         >
@@ -443,14 +494,13 @@ export default function QuickLive({
         </select>
         <select
           aria-label={t("match.camera")}
-          title={CAMERA_OPTIONS.find((option) => option.id === camera)?.description}
           value={camera}
           onChange={(event) => setCamera(event.target.value as CameraMode)}
           className="match-quick-camera"
         >
           {CAMERA_OPTIONS.map((option) => (
             <option key={option.id} value={option.id}>
-              {option.label}
+              {cameraNames(lang)[option.id]}
             </option>
           ))}
         </select>
@@ -526,7 +576,7 @@ export default function QuickLive({
           className="match-tool-action"
           onOpenChange={setDialogOpen}
         />
-        <button type="button" className="match-tool-action" onClick={skip}>
+        <button type="button" className="match-tool-action" onClick={skip} disabled={stopped}>
           <SkipForward size={18} aria-hidden="true" />
           {t("match.skip")}
         </button>

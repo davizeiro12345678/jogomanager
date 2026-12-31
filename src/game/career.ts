@@ -17,6 +17,7 @@ export {
   type QuickSimContext,
   type QuickSimEvent,
 } from "./career-quick-sim";
+import { objectiveForStrength } from "./career-objective";
 import { CLUBS, getLeague } from "./data/leagues";
 import { stadiumStyleFor } from "./customStyle";
 import { valueFor } from "./economy";
@@ -38,7 +39,10 @@ export function initCareer(
   managerName: string,
   profile?: ManagerProfile,
 ): CareerState {
-  const club = CLUBS[clubId]!;
+  const club = CLUBS[clubId];
+  // An unknown league would become the first one: a season this club does not play.
+  if (!club || getLeague(leagueId).id !== leagueId)
+    throw new Error("O clube ou a liga não existe neste jogo.");
   const squad = withCustomPlayers(
     clubId,
     withRealPlayers(clubId, buildSquad(clubId).map(enrichPlayer)),
@@ -55,7 +59,7 @@ export function initCareer(
   });
   const formation: FormationKey = "4-3-3";
   const { lineup, bench } = pickLineup(squad, formation);
-  const objective = Math.max(1, Math.min(15, Math.round((96 - club.strength) / 4)));
+  const objective = objectiveForStrength(club.strength, getLeague(leagueId).clubs.length);
   const base = defaultV3(club);
   // The custom stadium was registered before creating the save. Preserve its
   // capacity, rather than deriving a different number from club strength.

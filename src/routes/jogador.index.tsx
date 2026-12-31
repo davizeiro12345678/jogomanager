@@ -4,12 +4,12 @@ export const Route = createFileRoute("/jogador/")({
   ssr: false,
   head: () => ({
     meta: [
-      { title: "Carreira de jogador — Football Manager 3D" },
+      { title: "Carreira de jogador · Pro Football Manager 3D" },
       {
         name: "description",
         content: "Crie seu atleta, evolua da base ao auge e escreva sua história no futebol.",
       },
-      { property: "og:title", content: "Carreira de jogador — Football Manager 3D" },
+      { property: "og:title", content: "Carreira de jogador · Pro Football Manager 3D" },
       {
         property: "og:description",
         content: "Da base à aposentadoria: treinos, contratos, seleção e prêmios.",

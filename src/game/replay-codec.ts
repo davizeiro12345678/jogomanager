@@ -1,6 +1,6 @@
 import { actionCode, actionFromByte } from "./live-match-buffer";
 import type { PlayerAction } from "./animation";
-import type { Replay, ReplayFrame, ReplayPlayerMeta } from "./replay";
+import type { Replay, ReplayCastChange, ReplayFrame, ReplayPlayerMeta } from "./replay";
 import type { TeamSetup } from "./sim";
 import type { VersionedVisualData } from "./visual-context";
 import { validExecutionContract, type MatchExecutionContract } from "./match-execution-contract";
@@ -19,6 +19,8 @@ export type StoredReplayV3 = {
   home: TeamSetup;
   away: TeamSetup;
   meta: ReplayPlayerMeta[];
+  /** Optional, so that every match stored before it, and by an older version, opens. */
+  cast?: ReplayCastChange[];
   score: [number, number];
   frames: {
     timesMs: Uint32Array;
@@ -88,6 +90,7 @@ export function encodeReplay(replay: Replay): StoredReplayV3 {
     home: replay.home,
     away: replay.away,
     meta: replay.meta,
+    ...(replay.cast ? { cast: replay.cast } : {}),
     score: replay.score,
     frames: {
       timesMs,
@@ -150,6 +153,7 @@ function decodeV3(raw: StoredReplayV3): Replay {
     home: raw.home,
     away: raw.away,
     meta: raw.meta,
+    ...(raw.cast ? { cast: raw.cast } : {}),
     frames,
     score: raw.score,
   };
@@ -168,6 +172,8 @@ export function decodeReplay(raw: unknown): Replay {
 }
 
 const MAX_REPLAY_FRAMES = 40_000;
+/** Five for each side. */
+const MAX_REPLAY_CHANGES = 10;
 function validateReplayInput(raw: object): void {
   const replay = raw as Record<string, unknown>;
   const fail = () => {
@@ -193,7 +199,7 @@ function validateReplayInput(raw: object): void {
     fail();
   const meta = replay["meta"] as ReplayPlayerMeta[];
   const ids = new Set<string>();
-  for (const player of meta) {
+  const checkPlayer = (player: ReplayPlayerMeta | undefined) => {
     if (
       !player ||
       typeof player.id !== "string" ||
@@ -207,7 +213,26 @@ function validateReplayInput(raw: object): void {
       !Number.isInteger(player.number)
     )
       fail();
-    ids.add(player.id);
+    ids.add(player!.id);
+  };
+  meta.forEach(checkPlayer);
+  const cast = replay["cast"];
+  if (cast !== undefined) {
+    if (!Array.isArray(cast) || cast.length > MAX_REPLAY_CHANGES) fail();
+    let from = 0;
+    for (const change of cast as (ReplayCastChange | undefined)[]) {
+      if (
+        !change ||
+        !Number.isInteger(change.frame) ||
+        change.frame < from ||
+        !Number.isInteger(change.index) ||
+        change.index < 0 ||
+        change.index >= meta.length
+      )
+        fail();
+      from = change!.frame;
+      checkPlayer(change!.player);
+    }
   }
   if (replay["version"] === 3) {
     const frames = replay["frames"] as StoredReplayV3["frames"] | undefined;
@@ -291,6 +316,7 @@ export function estimateReplayBytes(replay: Replay, stored: StoredReplayV3) {
     home: stored.home,
     away: stored.away,
     meta: stored.meta,
+    cast: stored.cast,
     score: stored.score,
     visual: stored.frames.visual === undefined ? undefined : [],
   };

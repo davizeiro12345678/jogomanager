@@ -16,6 +16,11 @@ describe("store coin packs", () => {
     }
   });
 
+  it("lists no visual pack while the game does not apply the looks", () => {
+    expect(STORE_PACKS.filter((p) => p.kind === "cosmetic")).toEqual([]);
+    expect(JSON.stringify(STORE_PACKS)).not.toMatch(/tema dourado|cosmético|comemoraç|gramado/i);
+  });
+
   it("charges the annual pass as 10 months of the monthly pass", () => {
     const monthly = STORE_PACKS.find((p) => p.key === "season_pass")!;
     const annual = STORE_PACKS.find((p) => p.key === "season_pass_annual")!;

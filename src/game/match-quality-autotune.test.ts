@@ -1,6 +1,11 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { evaluateMatchQuality, type MatchQualityTrend } from "./match-quality-autotune";
+import {
+  aboveCeiling,
+  ceilingAfter,
+  evaluateMatchQuality,
+  type MatchQualityTrend,
+} from "./match-quality-autotune";
 
 describe("automatic match graphics quality", () => {
   const fresh = (): MatchQualityTrend => ({ slow: 0, healthy: 0 });
@@ -29,6 +34,15 @@ describe("automatic match graphics quality", () => {
       state = result.trend;
     }
     expect(evaluateMatchQuality("baixa", { now: 60, avg: 58 }, state, true).quality).toBe("media");
+  });
+
+  it("never climbs back to a preset that already failed in the match", () => {
+    const ceiling = ceilingAfter("alta", "alta", "media");
+    expect(ceiling).toBe("media");
+    expect(aboveCeiling("alta", ceiling)).toBe(true);
+    expect(aboveCeiling("media", ceiling)).toBe(false);
+    // Coming back up from a lower preset is not a failure.
+    expect(ceilingAfter(ceiling, "baixa", "media")).toBe("media");
   });
 
   it("ignores cinematics and pause time and resets the streak", () => {

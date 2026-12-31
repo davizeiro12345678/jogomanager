@@ -1,10 +1,36 @@
+import { Link } from "@tanstack/react-router";
+import { ArrowRight } from "lucide-react";
 import { useMemo, useState } from "react";
-import { ArrowRight, Check, LoaderCircle } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { applyWeekAction, WEEK_ACTIONS, type WeekActionId } from "@/game/season-mode";
-import { summarizeCoachSquad, suggestedWeekAction } from "@/game/coach-office";
-import type { CareerState } from "@/game/types";
 
+import { ChoiceGroup } from "@/components/game/ChoiceGroup";
+import { Alert, AlertContent } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button-variants";
+import { coachDecision } from "@/game/coach-decisions";
+import { suggestedWeekAction, summarizeCoachSquad } from "@/game/coach-office";
+import { applyWeekAction, WEEK_ACTIONS, type WeekActionId } from "@/game/season-mode";
+import type { CareerState } from "@/game/types";
+import { coachMessages, weekActionWords } from "@/i18n/coach-messages";
+import { coachWeekMessages } from "@/i18n/coach-week-messages";
+import { featureMessageLanguage, fillMessage } from "@/i18n/feature-messages";
+import { useT } from "@/i18n/provider";
+import "@/components/game/career-file.css";
+
+/** The figure `suggestedWeekAction` looked at, for the sentence that explains it. */
+const reason = (
+  action: WeekActionId,
+  summary: ReturnType<typeof summarizeCoachSquad>,
+  pressure: number,
+) =>
+  Math.round(
+    action === "descanso" ? summary.condition : action === "conversa" ? summary.morale : pressure,
+  );
+
+/**
+ * The advised focus arrives chosen. What it does and the button that plays the
+ * round share one bar: at the top of the week on a computer, held above the
+ * bottom menu on a phone (coach-office.css), so neither is ever out of reach.
+ */
 export function CoachWeekPlanner({
   career,
   busy,
@@ -16,90 +42,122 @@ export function CoachWeekPlanner({
   error: string;
   onRun: (action: WeekActionId) => void;
 }) {
+  const { lang } = useT();
+  const words = coachMessages(lang);
+  const week = coachWeekMessages(lang);
+  const locale = featureMessageLanguage(lang);
   const summary = useMemo(() => summarizeCoachSquad(career), [career]);
   const suggestion = suggestedWeekAction(summary, career.pressure);
-  const [selected, setSelected] = useState<WeekActionId | null>(null);
-  const actionId = selected ?? suggestion;
-  const action = WEEK_ACTIONS.find((item) => item.id === actionId);
-  const preview = useMemo(() => {
-    const prepared = applyWeekAction(career, actionId);
+  const [selected, setSelected] = useState<WeekActionId>(suggestion);
+  const effects = useMemo(() => {
+    const prepared = applyWeekAction(career, selected);
     const next = summarizeCoachSquad(prepared);
     return [
-      ["Moral", next.morale - summary.morale],
-      ["Condição", next.condition - summary.condition],
-      ["Forma", next.form - summary.form],
-      ["Pressão", prepared.pressure - career.pressure],
+      ["dMorale", summary.morale, next.morale],
+      ["dCondition", summary.condition, next.condition],
+      ["dForm", summary.form, next.form],
+      ["dPressure", career.pressure, prepared.pressure],
     ] as const;
-  }, [career, actionId, summary]);
+  }, [career, selected, summary]);
+  // Only one solid button at a time: while the desk waits for an answer, its
+  // own button is the main one. Moving on without answering stays allowed.
+  const deskWaits = useMemo(() => coachDecision(career) !== null, [career]);
+  const why = `why_${suggestion}`;
 
+  const title = (
+    // The page sends the keyboard here when a new week begins.
+    <h2 id="coach-week" tabIndex={-1}>
+      {words.week}
+    </h2>
+  );
+  if (career.sacked)
+    return (
+      <section className="coach-week coach-week-over" aria-labelledby="coach-week">
+        {title}
+        <p role="status">{words.sacked}</p>
+        <Link to="/board" className={buttonVariants()}>
+          {words.board} <ArrowRight aria-hidden="true" />
+        </Link>
+      </section>
+    );
+  const [chosen] = weekActionWords(
+    WEEK_ACTIONS.find(({ id }) => id === selected)!,
+    locale,
+  );
   return (
-    <section
-      id="coach-week"
-      className="coach-office-band"
-      aria-labelledby="coach-week-title"
-      aria-busy={busy}
-    >
-      <h2 id="coach-week-title">Trabalho da semana</h2>
-      <p className="text-muted-foreground">
-        Escolha o foco; avançar resolve automaticamente a próxima rodada.
-      </p>
-      <div className="coach-action-grid" role="group" aria-label="Foco da semana">
-        {WEEK_ACTIONS.map((item) => (
-          <Button
-            key={item.id}
-            variant="outline"
-            className="coach-action"
-            aria-pressed={actionId === item.id}
-            disabled={busy || career.sacked}
-            onClick={() => setSelected(item.id)}
-          >
-            <span className="coach-action-title">
-              {item.label}
-              {actionId === item.id ? <Check size={16} aria-hidden="true" /> : null}
-            </span>
-            <span className="text-muted-foreground">{item.desc}</span>
-            {suggestion === item.id ? (
-              <span className="text-primary">Indicado para o elenco atual</span>
-            ) : null}
-          </Button>
-        ))}
-      </div>
-      <div className="coach-week-confirm">
-        <div>
-          <strong>{action?.label}</strong>
-          <p className="text-muted-foreground">
-            Efeito antes da partida; o resultado e o desgaste ainda podem alterar estes valores.
-          </p>
-          <dl className="coach-effect-list">
-            {preview.map(([label, delta]) => (
-              <div key={label}>
-                <dt>{label}</dt>
-                <dd>
-                  {delta > 0 ? "+" : ""}
-                  {Math.round(delta)}
-                </dd>
-              </div>
-            ))}
-          </dl>
-        </div>
-        <Button disabled={busy || career.sacked} onClick={() => onRun(actionId)}>
-          {busy ? (
-            <LoaderCircle className="animate-spin motion-reduce:animate-none" size={16} />
-          ) : (
-            <ArrowRight size={16} />
-          )}
-          {busy ? "Resolvendo rodada…" : "Aplicar foco e avançar rodada"}
-        </Button>
-      </div>
-      {career.sacked ? (
-        <p role="status">
-          Você está sem clube. Consulte as propostas na diretoria para voltar ao comando.
+    <section className="coach-week" aria-labelledby="coach-week" aria-busy={busy}>
+      {title}
+      {why in week ? (
+        <p className="file-note">
+          {fillMessage(week[why as keyof typeof week], {
+            n: reason(suggestion, summary, career.pressure),
+          })}
         </p>
       ) : null}
-      {busy ? <p role="status">Simulando a rodada. Sua escolha está sendo processada.</p> : null}
+      <div className="coach-week-plan">
+        <div className="coach-week-chosen" aria-live="polite">
+          <p>
+            <small>{week.chosen}</small>
+            <strong>{chosen}</strong>
+          </p>
+          <dl>
+            {effects.map(([key, from, to]) => {
+              const [a, b] = [Math.round(from), Math.round(to)];
+              return (
+                <div key={key}>
+                  <dt>{words[key]}</dt>
+                  <dd>
+                    {b > a ? "+" : ""}
+                    {b - a}
+                    <small>{fillMessage(week.fromTo, { a, b })}</small>
+                  </dd>
+                </div>
+              );
+            })}
+          </dl>
+        </div>
+        <Button
+          type="button"
+          size="lg"
+          variant={deskWaits ? "outline" : "default"}
+          loading={busy}
+          onClick={() => onRun(selected)}
+        >
+          {busy ? words.running : week.advance}
+        </Button>
+      </div>
       {error ? (
-        <p role="alert" className="text-destructive">
-          {error}
+        <Alert variant="destructive">
+          <AlertContent>{error}</AlertContent>
+        </Alert>
+      ) : null}
+      <ChoiceGroup
+        label={words.focus}
+        options={WEEK_ACTIONS.map((item) => {
+          const [name, hint] = weekActionWords(item, locale);
+          return {
+            value: item.id,
+            title:
+              suggestion === item.id ? (
+                <strong>
+                  {name} <b className="file-tag">{week.advised}</b>
+                </strong>
+              ) : (
+                name
+              ),
+            hint,
+          };
+        })}
+        value={selected}
+        onChange={setSelected}
+        locked={busy}
+      />
+      <p className="file-note">
+        {week.pressureNote} {words.effectHint}
+      </p>
+      {busy ? (
+        <p role="status" className="sr-only">
+          {words.running}
         </p>
       ) : null}
     </section>

@@ -31,7 +31,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     title: "Mundo do jogo maior",
     items: [
       "Mais de 100 ligas e mais de 1.300 clubes com escudos, uniformes e cores próprias.",
-      "39 idiomas com detecção automática pelo navegador.",
+      "Mais de 20 idiomas com detecção automática pelo navegador.",
       "Narração ao vivo em português, inglês e espanhol.",
     ],
   },

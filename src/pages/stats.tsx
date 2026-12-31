@@ -1,218 +1,329 @@
+import { Link } from "@tanstack/react-router";
+import { ArrowRight, ChevronDown } from "lucide-react";
 import { useState } from "react";
 
+import { ChoiceGroup } from "@/components/game/ChoiceGroup";
 import { GameShell } from "@/components/game/GameShell";
-
-import { DataTable, NoCareer, ScreenHeader, SectionCard } from "@/components/game/screen-kit";
-
+import { LedgerEntry } from "@/components/game/LedgerEntry";
+import {
+  averageRatings,
+  type Leader,
+  type Rating,
+  seasonLeaders,
+} from "@/components/game/record/season-leaders";
+import { clubMatches, tallyOf } from "@/components/game/record/season-matches";
+import { DataTable, NoCareer, SectionCard } from "@/components/game/screen-kit";
+import { Field } from "@/components/ui/field";
+import { NativeSelect } from "@/components/ui/native-select";
+import { Progress } from "@/components/ui/progress";
 import { formOf, potentialOf } from "@/game/events";
-
+import { playerForDisplay } from "@/game/player-development";
+import type { CareerState, Player, Position } from "@/game/types";
+import { detectUnhappy } from "@/game/unhappy";
 import { useCareer } from "@/hooks/useCareer";
+import { usePositionCodes } from "@/hooks/usePositionCodes";
+import { AREAS, areaNames } from "@/i18n/attribute-messages";
+import { featureMessageLanguage, fillMessage, fixedDecimals } from "@/i18n/feature-messages";
+import { useT } from "@/i18n/provider";
+import { recordMessages } from "@/i18n/record-messages";
+import { seasonLeadersMessages } from "@/i18n/season-leaders-messages";
+import "@/components/game/career-file.css";
+import "@/components/game/record-pages.css";
 
-import type { CareerState, Player } from "@/game/types";
+type Ratings = ReadonlyMap<string, Rating>;
+const POSITIONS = ["GK", "DF", "MF", "FW"] as const satisfies readonly Position[];
 
-import { Crest } from "@/components/game/Crest";
+/** Two short tables instead of one that only fits a phone sideways. */
+const VIEWS = {
+  season: ["apps", "goals", "assists", "average"],
+  profile: ["ovr", "potential", "form", "age"],
+} as const;
+type View = keyof typeof VIEWS;
+type Column = (typeof VIEWS)[View][number];
+const FIRST_SORT: Record<View, Column> = { season: "goals", profile: "ovr" };
 
-import { CLUBS } from "@/game/data/leagues";
+const COLUMNS: Record<Column, (p: Player, ratings: Ratings) => number | null> = {
+  apps: (p) => p.apps,
+  goals: (p) => p.goals,
+  assists: (p) => p.assists,
+  average: (p, ratings) => ratings.get(p.id)?.average ?? null,
+  ovr: (p) => p.ovr,
+  potential: potentialOf,
+  form: formOf,
+  age: (p) => p.age,
+};
 
-type SortKey = "ovr" | "goals" | "assists" | "apps" | "form" | "potential" | "age";
-
-const COLUMNS: { key: SortKey; label: string; get: (p: Player) => number }[] = [
-  { key: "ovr", label: "OVR", get: (p) => p.ovr },
-  { key: "potential", label: "POT", get: (p) => potentialOf(p) },
-  { key: "age", label: "Idade", get: (p) => p.age },
-  { key: "apps", label: "Jogos", get: (p) => p.apps },
-  { key: "goals", label: "Gols", get: (p) => p.goals },
-  { key: "assists", label: "Assist.", get: (p) => p.assists },
-  { key: "form", label: "Forma", get: (p) => formOf(p) },
-];
-
+/** Who is deciding, first; then the squad in numbers, and two players side by side. */
 export function StatsPage() {
   const { career, isLoading } = useCareer();
-  const [sort, setSort] = useState<SortKey>("goals");
-  const [compare, setCompare] = useState<string[]>([]);
-
+  const { lang } = useT();
   if (!career) return <NoCareer loading={isLoading} />;
-
-  const col = COLUMNS.find((c) => c.key === sort)!;
-  const players = Object.values(career.players).sort((a, b) => col.get(b) - col.get(a));
-  const selected = compare.map((id) => career.players[id]).filter(Boolean) as Player[];
-
-  const toggle = (id: string) =>
-    setCompare((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id].slice(-2)));
+  const words = seasonLeadersMessages(lang);
+  const matches = clubMatches(career).filter((m) => m.season === career.season);
+  const { played, scored, conceded } = tallyOf(matches);
+  const ratings = averageRatings(matches);
+  // The same figures as the player's file, and the same complaints as the dressing room.
+  const players = Object.values(career.players).map((player) => playerForDisplay(player, career));
+  const leaders = seasonLeaders(players, ratings);
 
   return (
     <GameShell career={career}>
-      <ScreenHeader title="Estatísticas" />
-
-      <MatchHistory career={career} />
-
-      {selected.length === 2 ? (
-        <SectionCard className="mt-4 rounded-2xl border border-border/60 surface-card p-4">
-          <h2 className="font-display text-sm uppercase tracking-widest text-muted-foreground">
-            Comparação
-          </h2>
-          <div className="mt-3 space-y-2">
-            {(
-              [
-                ["Ritmo", "pace"],
-                ["Finalização", "shooting"],
-                ["Passe", "passing"],
-                ["Defesa", "defending"],
-                ["Físico", "physical"],
-              ] as const
-            ).map(([label, key]) => {
-              const a = selected[0]![key];
-              const b = selected[1]![key];
-              return (
-                <div key={key} className="flex items-center gap-2 text-xs">
-                  <span className="w-8 text-right font-display text-sm">{a}</span>
-                  <div className="flex h-2 flex-1 justify-end rounded-full bg-secondary">
-                    <div className="h-2 rounded-full bg-primary" style={{ width: `${a}%` }} />
-                  </div>
-                  <span className="w-24 text-center text-muted-foreground">{label}</span>
-                  <div className="h-2 flex-1 rounded-full bg-secondary">
-                    <div className="h-2 rounded-full bg-amber-400" style={{ width: `${b}%` }} />
-                  </div>
-                  <span className="w-8 font-display text-sm">{b}</span>
-                </div>
-              );
+      <div className="file-page" lang={featureMessageLanguage(lang)} dir="ltr">
+        <header className="file-head">
+          <h1>{recordMessages(lang).stats}</h1>
+          <p>
+            {fillMessage(words.line, {
+              season: career.season,
+              p: played,
+              a: scored,
+              b: conceded,
             })}
-            <p className="text-xs text-muted-foreground">
-              {selected[0]!.name} vs {selected[1]!.name}
-            </p>
-          </div>
-        </SectionCard>
-      ) : null}
-
-      <SectionCard className="mt-4 overflow-x-auto rounded-2xl border border-border/60 surface-card">
-        <DataTable label="Estatísticas dos jogadores" className="w-full text-sm">
-          <thead>
-            <tr className="border-b border-border/40 text-left text-xs uppercase tracking-wider text-muted-foreground">
-              <th className="p-3">Jogador</th>
-              {COLUMNS.map((c) => (
-                <th
-                  key={c.key}
-                  className="p-3"
-                  aria-sort={sort === c.key ? "descending" : undefined}
-                >
-                  <button
-                    type="button"
-                    onClick={() => setSort(c.key)}
-                    className={`-mx-2 min-h-9 px-2 font-[inherit] uppercase tracking-[inherit] ${
-                      sort === c.key ? "text-primary" : "hover:text-foreground"
-                    }`}
-                  >
-                    {c.label}
-                    {sort === c.key && <span aria-hidden="true"> ↓</span>}
-                  </button>
-                </th>
-              ))}
-              <th className="p-3">Comparar</th>
-            </tr>
-          </thead>
-          <tbody>
-            {players.map((p) => (
-              <tr key={p.id} className="border-b border-border/20">
-                <td className="p-3">
-                  <span className="font-medium">{p.name}</span>
-                  <span className="ml-2 text-xs text-muted-foreground">{p.pos}</span>
-                  {p.unhappy ? (
-                    <span className="ml-2 text-xs text-destructive">insatisfeito</span>
-                  ) : null}
-                </td>
-                {COLUMNS.map((c) => (
-                  <td key={c.key} className="p-3">
-                    {Math.round(c.get(p))}
-                  </td>
-                ))}
-                <td className="p-3">
-                  <label className="-m-2 grid size-10 cursor-pointer place-items-center">
-                    <input
-                      type="checkbox"
-                      aria-label={`Comparar ${p.name}`}
-                      checked={compare.includes(p.id)}
-                      onChange={() => toggle(p.id)}
-                      className="size-5 accent-primary"
-                    />
-                  </label>
-                </td>
-              </tr>
+          </p>
+        </header>
+        <div className="file-heading mt-0">
+          <h2>{words.lead}</h2>
+          <Link to={leaders.length ? "/history" : "/pre-jogo"} className="file-card-link">
+            {leaders.length ? words.games : words.prematch}
+            <ArrowRight size={16} aria-hidden="true" />
+          </Link>
+        </div>
+        {leaders.length ? (
+          <div className="file-ledger">
+            {leaders.map((leader) => (
+              <LeaderEntry key={leader.kind} leader={leader} />
             ))}
-          </tbody>
-        </DataTable>
-      </SectionCard>
+          </div>
+        ) : (
+          <p className="file-note mb-6">{words.none}</p>
+        )}
+        <SquadTable career={career} players={players} ratings={ratings} />
+        <div className="mt-8">
+          <Comparison players={players} />
+        </div>
+      </div>
     </GameShell>
   );
 }
 
-/** Histórico partida a partida do clube do usuário. */
-function MatchHistory({ career }: { career: CareerState }) {
-  const [open, setOpen] = useState<number | null>(null);
-  const log = career.matchLog ?? [];
-  if (!log.length) return null;
+function LeaderEntry({ leader: { kind, player, value, next } }: { leader: Leader }) {
+  const { lang } = useT();
+  const words = seasonLeadersMessages(lang);
+  const digits = kind === "rating" ? 1 : 0;
+  // Compared as they are read: two players who show the same figure are level.
+  const shown = (n: number) => Number(n.toFixed(digits));
+  const ahead = next ? shown(shown(value) - shown(next.value)) : 0;
+  return (
+    <LedgerEntry
+      label={words[kind]}
+      value={fixedDecimals(value, digits, lang)}
+      note={player.name}
+      hint={
+        !next
+          ? words.alone
+          : ahead > 0
+            ? fillMessage(words.ahead, {
+                n: fixedDecimals(ahead, digits, lang),
+                name: next.player.name,
+              })
+            : fillMessage(words.level, { name: next.player.name })
+      }
+    />
+  );
+}
+
+function SquadTable({
+  career,
+  players,
+  ratings,
+}: {
+  career: CareerState;
+  players: readonly Player[];
+  ratings: Ratings;
+}) {
+  const { lang } = useT();
+  const words = seasonLeadersMessages(lang);
+  const record = recordMessages(lang);
+  const codes = usePositionCodes();
+  const [view, setView] = useState<View>("season");
+  const [position, setPosition] = useState<Position | "ALL">("ALL");
+  const [sort, setSort] = useState<Column>(FIRST_SORT.season);
+  const read = (p: Player, column: Column) => COLUMNS[column](p, ratings);
+  const rows = players
+    .filter((p) => position === "ALL" || p.pos === position)
+    .sort((a, b) => (read(b, sort) ?? -1) - (read(a, sort) ?? -1) || b.ovr - a.ovr);
+  const unhappy = new Set(detectUnhappy(career).map((complaint) => complaint.pid));
+  const shorts = (view === "season" ? words.shorts : words.profileShorts).split("|");
 
   return (
-    <SectionCard className="mt-4 rounded-2xl border border-border/60 surface-card p-4">
-      <h2 className="font-display text-sm uppercase tracking-widest text-muted-foreground">
-        Partida a partida
-      </h2>
-      <ul className="mt-3 space-y-2">
-        {log.slice(0, 20).map((m, i) => {
-          const club = CLUBS[m.opponentId];
-          const win = m.gf > m.ga;
-          const draw = m.gf === m.ga;
-          const scorers = m.players.filter((p) => p.goals > 0 || p.assists > 0);
-          return (
-            <li key={`${m.season}-${m.round}-${i}`} className="rounded-xl border border-border/40">
-              <button
-                onClick={() => setOpen(open === i ? null : i)}
-                className="flex w-full items-center gap-3 px-3 py-2 text-left"
-                aria-expanded={open === i}
-              >
-                <span
-                  className={`inline-flex h-6 w-6 items-center justify-center rounded-md font-display text-xs ${
-                    win
-                      ? "bg-emerald-500/20 text-emerald-400"
-                      : draw
-                        ? "bg-secondary text-muted-foreground"
-                        : "bg-destructive/20 text-destructive"
-                  }`}
-                >
-                  {win ? "V" : draw ? "E" : "D"}
-                </span>
-                {club ? <Crest club={club} size={22} detail="simple" /> : null}
-                <span className="min-w-0 flex-1 truncate text-sm">
-                  {m.home ? "vs" : "em"} {club?.name ?? m.opponentId}
-                </span>
-                <span className="text-xs text-muted-foreground">{m.comp}</span>
-                <span className="font-display tabular-nums">
-                  {m.gf}–{m.ga}
-                </span>
-              </button>
-              {open === i ? (
-                <div className="animate-fade-in border-t border-border/40 px-3 py-2 text-xs text-muted-foreground">
-                  {scorers.length ? (
-                    <ul className="space-y-1">
-                      {scorers.map((p) => (
-                        <li key={p.pid}>
-                          {career.players[p.pid]?.name ?? "—"}
-                          {p.goals ? ` · ${p.goals} gol${p.goals > 1 ? "s" : ""}` : ""}
-                          {p.assists
-                            ? ` · ${p.assists} assistência${p.assists > 1 ? "s" : ""}`
-                            : ""}
-                          {` · nota ${p.rating.toFixed(1)}`}
-                        </li>
-                      ))}
-                    </ul>
-                  ) : (
-                    <p>Sem gols ou assistências nesta partida.</p>
-                  )}
-                </div>
-              ) : null}
-            </li>
-          );
-        })}
-      </ul>
+    <>
+      <div className="file-heading">
+        <h2>{words.squad}</h2>
+      </div>
+      <div className="stats-choices">
+        <ChoiceGroup
+          compact
+          label={words.view}
+          value={view}
+          onChange={(next) => {
+            setView(next);
+            setSort(FIRST_SORT[next]);
+          }}
+          options={[
+            { value: "season", title: words.season },
+            { value: "profile", title: words.profile },
+          ]}
+        />
+        <ChoiceGroup
+          compact
+          label={words.position}
+          value={position}
+          onChange={setPosition}
+          options={(["ALL", ...POSITIONS] as const).map((value) => ({
+            value,
+            title: words[value],
+          }))}
+        />
+      </div>
+      <DataTable label={words.table} fit="pin" className="stats-table">
+        <thead>
+          <tr>
+            <th scope="col">{record.player}</th>
+            {VIEWS[view].map((key, i) => {
+              const name = key === "average" ? words.average : record[key];
+              return (
+                <th key={key} scope="col" aria-sort={sort === key ? "descending" : undefined}>
+                  <button type="button" onClick={() => setSort(key)}>
+                    {/* The whole name is always there to be heard; the phone draws the short one. */}
+                    <span className="stats-name">{name}</span>
+                    <span className="stats-short" aria-hidden="true">
+                      {shorts[i]}
+                    </span>
+                    <ChevronDown size={16} aria-hidden="true" />
+                  </button>
+                </th>
+              );
+            })}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((p) => (
+            <tr key={p.id}>
+              <th scope="row">
+                <strong>{p.name}</strong> <span className="file-note">{codes[p.pos]}</span>
+                {unhappy.has(p.id) ? (
+                  <span className="file-tag tone-warn ms-2">{record.unhappy}</span>
+                ) : null}
+              </th>
+              {VIEWS[view].map((key) => {
+                const value = read(p, key);
+                return (
+                  <td key={key}>
+                    {value === null ? (
+                      <>
+                        <span aria-hidden="true">–</span>
+                        <span className="sr-only">{words.unrated}</span>
+                      </>
+                    ) : key === "average" ? (
+                      fixedDecimals(value, 1, lang)
+                    ) : (
+                      Math.round(value)
+                    )}
+                  </td>
+                );
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </DataTable>
+    </>
+  );
+}
+
+function Comparison({ players }: { players: readonly Player[] }) {
+  const { lang } = useT();
+  const words = seasonLeadersMessages(lang);
+  const record = recordMessages(lang);
+  const [first, setFirst] = useState("");
+  const [second, setSecond] = useState("");
+  const byName = [...players].sort((x, y) => x.name.localeCompare(y.name));
+  const a = players.find((p) => p.id === first);
+  const b = players.find((p) => p.id === second);
+  const names = areaNames(featureMessageLanguage(lang));
+  const ahead = (x: Player, y: Player) => AREAS.filter((area) => x[area] > y[area]).length;
+  const option = (p: Player) => (
+    <option key={p.id} value={p.id}>
+      {p.name}
+    </option>
+  );
+  const chooseFirst = (id: string) => {
+    setFirst(id);
+    // A goalkeeper beside a striker says nothing about either of them.
+    if (b && (b.id === id || b.pos !== players.find((p) => p.id === id)?.pos)) setSecond("");
+  };
+
+  return (
+    <SectionCard title={record.compare}>
+      <p className="file-note mb-4">{words.why}</p>
+      <div className="grid grid-cols-2 gap-4">
+        <Field label={record.first}>
+          <NativeSelect value={first} onChange={(e) => chooseFirst(e.target.value)}>
+            <option value="">{record.pick}</option>
+            {POSITIONS.map((pos) => (
+              <optgroup key={pos} label={words[pos]}>
+                {byName.filter((p) => p.pos === pos).map(option)}
+              </optgroup>
+            ))}
+          </NativeSelect>
+        </Field>
+        <Field label={record.second} disabled={!a}>
+          <NativeSelect value={second} onChange={(e) => setSecond(e.target.value)}>
+            <option value="">{record.pick}</option>
+            {byName.filter((p) => p.pos === a?.pos && p.id !== a.id).map(option)}
+          </NativeSelect>
+        </Field>
+      </div>
+      {a && b ? (
+        <div role="status">
+          <p className="mt-6 font-semibold">
+            <Verdict a={a} b={b} x={ahead(a, b)} y={ahead(b, a)} />
+          </p>
+          <ul className="stats-duel">
+            {AREAS.map((area, i) => {
+              const label = `${names[i]!}. ${fillMessage(record.versus, {
+                a: a.name,
+                x: a[area],
+                b: b.name,
+                y: b[area],
+              })}`;
+              return (
+                <li key={area}>
+                  <strong data-ahead={a[area] > b[area] || undefined}>{a[area]}</strong>
+                  <span>
+                    {names[i]}
+                    <span className="stats-duel-bars" aria-hidden="true">
+                      <Progress value={a[area]} aria-label={label} />
+                      <Progress value={b[area]} aria-label={label} />
+                    </span>
+                  </span>
+                  <strong data-ahead={b[area] > a[area] || undefined}>{b[area]}</strong>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ) : null}
     </SectionCard>
   );
+}
+
+/** The one who wins more areas is named first. */
+function Verdict({ a, b, x, y }: { a: Player; b: Player; x: number; y: number }) {
+  const words = seasonLeadersMessages(useT().lang);
+  const n = AREAS.length;
+  const level = n - x - y;
+  const verdict = fillMessage(
+    words.verdict,
+    x >= y ? { a: a.name, x, n, b: b.name, y } : { a: b.name, x: y, n, b: a.name, y: x },
+  );
+  return level ? `${verdict} ${fillMessage(words.equal, { n: level })}` : verdict;
 }

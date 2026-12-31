@@ -103,12 +103,17 @@ describe("reserve generation work and deterministic ownership", () => {
 
   it("preserves complete baseline output with ties, duplicate IDs, invalid ratings and exhausted shirts", () => {
     const outputs: string[] = [];
+    // Names are left out: a reserve whose name was taken used to be "Felipe Freitas 2" and now
+    // has the next surname. Everything else is the output from before that change.
+    const withoutName = (key: string, value: unknown) => (key === "name" ? undefined : value);
     for (const clubId of ["fla", "pal", "bot", "rma", "bay", "psg", "missing-reserve-club"])
       for (const input of reserveCases(clubId))
-        outputs.push(JSON.stringify(completeSquad(clubId, input.existing, input.minimum)));
+        outputs.push(
+          JSON.stringify(completeSquad(clubId, input.existing, input.minimum), withoutName),
+        );
     expect(outputs).toHaveLength(98);
     expect(createHash("sha256").update(outputs.join("\n")).digest("hex")).toBe(
-      "bae47da66d9d2e1c3dae7a44d927214dd52c1946dc78093b549e4f13d3385d1e",
+      "78b7ec006b3f634c66618e17accdbb961f48b68c03f5f4394959e8f9bf1bbf98",
     );
   });
 
