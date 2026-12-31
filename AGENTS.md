@@ -13,7 +13,7 @@
 
 ## Game architecture
 
-- Keep national promotion/relegation tier links explicit in `src/game/pyramid.ts` and resolve all exchanges from one season snapshot; this preserves club counts, deterministic saves, and simultaneous moves across grouped divisions.
+- Keep national promotion/relegation tier links explicit in `src/game/pyramid-tiers.ts` (`pyramid.ts` re-exports them) and resolve all exchanges from one season snapshot; this preserves club counts, deterministic saves, and simultaneous moves across grouped divisions.
 - Treat synced career JSON as a personal, untrusted save: only server-attested progress can grant durable achievements; multiplayer final scores must come from server replay, not client fields, to prevent fabricated wins.
 
 - Keep season simulation sequential inside a dedicated Web Worker, not split across threads: each week depends on the preceding save; this preserves deterministic results without blocking rendering.
@@ -64,3 +64,8 @@
 - Keep career pages mounted with `ready ?? settling` while their own save lands and hold their controls with `locked`; unmounting them loses filters, focus and the message that confirms the change.
 - A 3D match keeps the career object it began with (`src/features/match/match-session.ts`) and adds the round to the newest save at the end; a background reread of the save must never restart the match, and a refused save keeps the report open with its error.
 - Treat an unreadable replay gallery as an error, never as an empty one: `saveReplay` would write over the stored matches.
+- The clubs of a league in a career come from `leagueClubIds(state, id)`, never from the catalog: a correction of the catalog waits for the next season, so a save never loses the clubs on its calendar.
+- A correction that takes a club out of its only league keeps its identity in `src/game/data/former-clubs.ts`, at the end of `CLUBS`; careers that manage it must still finish their season.
+- Offer a job, or hand over a club, only when `playsThisSeason` is true: Série D changes its clubs every year, and a club without matches can never close a season.
+- Await `loadMoreLeagues()` before listing leagues, opening a save or computing a season; page and worker must see the same leagues, or one seed gives two seasons. Late leagues stay out of online rooms and out of the first download.
+- Free play lives in its own device slot (`src/lib/career-slot.ts`): it never reaches the account, coins, achievements, rankings or the normal save, and a save marked `sandbox` stays marked.

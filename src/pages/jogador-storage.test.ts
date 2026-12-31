@@ -8,6 +8,8 @@ const page = vi.hoisted(() => ({
   cells: null as unknown[] | null,
   at: 0,
 }));
+const slot = vi.hoisted(() => ({ free: false }));
+vi.mock("@/hooks/useSandboxSlot", () => ({ useSandboxSlot: () => slot.free }));
 /** The creation page is called by itself, so that its button can be pressed. */
 vi.mock("react", async (importOriginal) => {
   const react = await importOriginal<typeof import("react")>();
@@ -40,6 +42,7 @@ vi.mock("@tanstack/react-router", () => ({
 vi.mock("@/i18n/provider", () => ({ useT: () => ({ lang: "pt-BR" }) }));
 vi.mock("@/hooks/useAthlete", () => ({ useAthlete: () => page.athlete }));
 
+import { bandMessages } from "@/features/sandbox/band-messages";
 import { createAthlete } from "@/game/player-career/engine";
 import { athleteCreationMessages } from "@/i18n/athlete-creation-messages";
 import { athletePanelMessages } from "@/i18n/athlete-panel-messages";
@@ -68,6 +71,7 @@ const athlete = () =>
   );
 
 beforeEach(() => {
+  slot.free = false;
   page.cells = null;
   page.navigate.mockClear();
 });
@@ -83,6 +87,18 @@ it("says in the panel that the last progress is not stored, before anything abou
   expect(lost).toContain(text.saveFailed);
   // That sentence says the progress is stored on this device.
   expect(lost).not.toContain(text.syncPending);
+});
+
+it("sends to the normal game in free play, where nothing done to an athlete is kept", () => {
+  slot.free = true;
+  page.athlete = { state: null, saveFailed: false, syncError: false, syncConflict: false };
+  for (const shown of [CreateAthletePage, AthletePanelPage].map((each) =>
+    renderToStaticMarkup(createElement(each)),
+  )) {
+    expect(shown).toContain(bandMessages("pt-BR").athletesOpen);
+    expect(shown).not.toContain("<input");
+    expect(shown).not.toContain(athleteCreationMessages("pt-BR").notStored);
+  }
 });
 
 type Element = { type: unknown; props: Record<string, unknown> };
@@ -105,8 +121,11 @@ it("stays on the creation page when the new athlete could not be stored", () => 
   page.cells = [];
   const draw = () => {
     page.at = 0;
-    const form = elements(CreateAthletePage()).find((node) => typeof node.type === "function")!;
-    return elements((form.type as (props: unknown) => ReactNode)(form.props));
+    const call = (node: Element) =>
+      elements((node.type as (props: unknown) => ReactNode)(node.props));
+    const component = (nodes: Element[]) => nodes.find((node) => typeof node.type === "function")!;
+    // The page in the normal game, and inside it the form.
+    return call(component(call(component(elements(CreateAthletePage())))));
   };
   const press = (className: string) =>
     (

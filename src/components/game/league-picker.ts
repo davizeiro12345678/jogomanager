@@ -1,5 +1,5 @@
 import { countrySearchKey } from "@/game/career-countries";
-import { pyramidTiers } from "@/game/pyramid";
+import { pyramidTiers } from "@/game/pyramid-tiers";
 import type { League } from "@/game/types";
 import { fillMessage } from "@/i18n/feature-messages";
 import { leaguePickerMessages } from "@/i18n/league-picker-messages";

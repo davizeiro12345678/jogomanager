@@ -1167,9 +1167,10 @@ export const BUNDLED_LEAGUES: readonly League[] = Object.freeze(
 
 export const LEAGUES: League[] = current;
 export const CLUBS: Record<string, Club> = {
-  ...Object.fromEntries(FORMER_CLUBS.map((c) => [c.id, c])),
   ...legacyClubs,
   ...Object.fromEntries(LEAGUES.flatMap((l) => l.clubs).map((c) => [c.id, c])),
+  // Last: the first clubs of this list are the ones a draw without a league falls back to.
+  ...Object.fromEntries(FORMER_CLUBS.map((c) => [c.id, c])),
 };
 
 /** The clubs as the game ships them, kept while the open world changes them, to put them back. */
