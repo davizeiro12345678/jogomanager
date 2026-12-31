@@ -35,6 +35,18 @@ describe("the leagues of the world, by country and division", () => {
     expect(brazil!.groups[0]!.leagues.map(({ id }) => id)).toEqual(["bra"]);
   });
 
+  it("orders the groups of a division, and says other leagues only beside a division", () => {
+    const labels = (name: string) => countries.find(({ label }) => label === name)!.groups;
+    const third = labels("Itália").find(({ label }) => label === "3ª divisão")!;
+    expect(third.leagues.map(({ label }) => label)).toEqual([
+      "Serie C Grupo A",
+      "Serie C Grupo B",
+      "Serie C Grupo C",
+    ]);
+    expect(labels("Brasil").at(-1)!.label).toBe("Outras ligas");
+    expect(labels("Andorra").map(({ label }) => label)).toEqual(["Ligas"]);
+  });
+
   it("never lists a country twice, however the catalogue spells it", () => {
     const names = countries.map(({ label }) => label);
     expect(new Set(names).size).toBe(names.length);

@@ -1,4 +1,5 @@
 import { CLUBS } from "./data/leagues";
+import { leagueClubIds } from "./league-clubs";
 import type { CareerState, NewsItem } from "./types";
 
 /**
@@ -16,6 +17,15 @@ export function leagueOfClub(
       ([, ids]) => Array.isArray(ids) && ids.includes(clubId),
     )?.[0] ?? club.league
   );
+}
+
+/**
+ * Whether a club is in a league this season. Série D changes its clubs every year, so one that
+ * lost its place keeps a name and no matches: whoever took it over could not finish the season.
+ */
+export function playsThisSeason(state: CareerState, clubId: string): boolean {
+  const leagueId = leagueOfClub(state, clubId);
+  return !!leagueId && leagueClubIds(state, leagueId).includes(clubId);
 }
 
 /**

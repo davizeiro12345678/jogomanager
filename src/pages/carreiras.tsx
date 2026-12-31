@@ -11,6 +11,7 @@ import FreePlayBand from "@/features/sandbox/FreePlayBand";
 import { nextAthleteDecision, summarizeCoachCareer } from "@/game/career-hub";
 import { useAthleteSlots } from "@/hooks/useAthlete";
 import { useCareer } from "@/hooks/useCareer";
+import { useSandboxSlot } from "@/hooks/useSandboxSlot";
 import { careersMessages } from "@/i18n/careers-messages";
 import { useT } from "@/i18n/context";
 import { featureMessageLanguage, fillMessage } from "@/i18n/feature-messages";
@@ -28,6 +29,7 @@ export function CareersHub() {
   const text = careersMessages(lang);
   const { career, isLoading, signedIn, sync, status, retry } = useCareer();
   const { slots, error } = useAthleteSlots();
+  const freePlay = useSandboxSlot();
   const coach = summarizeCoachCareer(career);
   const state = syncState(sync, signedIn);
   const SyncIcon = state === "synced" || state === "syncing" ? Cloud : CloudOff;
@@ -48,7 +50,7 @@ export function CareersHub() {
           {text[`sync_${state}`]}
         </p>
       </header>
-      {career?.sandbox ? <FreePlayBand /> : null}
+      {freePlay ? <FreePlayBand /> : null}
       {error ? (
         <Alert variant="warning">
           <AlertContent>{text[`err_${error}`]}</AlertContent>

@@ -61,6 +61,7 @@ import { nextFixture } from "@/game/season";
 import { useClubTheme } from "@/game/theme";
 import type { CareerState } from "@/game/types";
 import { useCareer, useSignedIn } from "@/hooks/useCareer";
+import { useSandboxSlot } from "@/hooks/useSandboxSlot";
 import { useAuthUserId } from "@/hooks/useAuthUserId";
 import { useServiceWorker } from "@/hooks/useServiceWorker";
 import { careerScreenMessages } from "@/i18n/career-screen-messages";
@@ -215,10 +216,12 @@ export function GameShell({
   // Without a club there is no match to play; the way on is the board's offers.
   const sacked = Boolean(career?.sacked);
   const fixture = career && !sacked ? nextFixture(career) : undefined;
+  const freePlay = useSandboxSlot();
+  const tabs = freePlay ? TABS.filter((tab) => !NOT_IN_FREE_PLAY.has(tab.to)) : TABS;
   const current = TABS.find((tab) => tab.to === pathname);
   const searchText = (value: string) =>
     value.normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase();
-  const matchingTabs = TABS.filter((tab) =>
+  const matchingTabs = tabs.filter((tab) =>
     searchText(`${t(tab.key)} ${tab.to}`).includes(searchText(menuQuery)),
   );
   useClubTheme(club);
@@ -232,29 +235,30 @@ export function GameShell({
   }
 
   function navigationLinks(group: string, closeMenu = false) {
-    return TABS.filter(
-      (tab) =>
-        tab.group === group &&
-        tab.to !== "/dashboard" &&
-        !(career?.sandbox && NOT_IN_FREE_PLAY.has(tab.to)) &&
-        (!closeMenu || matchingTabs.includes(tab)),
-    ).map((tab) => {
-      const Icon = tab.icon;
-      return (
-        <Link
-          key={tab.to}
-          to={tab.to}
-          preload="intent"
-          onClick={closeMenu ? closeMenuForLink : undefined}
-          aria-current={pathname === tab.to ? "page" : undefined}
-          className="career-nav-item"
-        >
-          <Icon size={17} aria-hidden="true" />
-          <span>{t(tab.key)}</span>
-          {pathname === tab.to && <ChevronRight size={14} aria-hidden="true" />}
-        </Link>
-      );
-    });
+    return tabs
+      .filter(
+        (tab) =>
+          tab.group === group &&
+          tab.to !== "/dashboard" &&
+          (!closeMenu || matchingTabs.includes(tab)),
+      )
+      .map((tab) => {
+        const Icon = tab.icon;
+        return (
+          <Link
+            key={tab.to}
+            to={tab.to}
+            preload="intent"
+            onClick={closeMenu ? closeMenuForLink : undefined}
+            aria-current={pathname === tab.to ? "page" : undefined}
+            className="career-nav-item"
+          >
+            <Icon size={17} aria-hidden="true" />
+            <span>{t(tab.key)}</span>
+            {pathname === tab.to && <ChevronRight size={14} aria-hidden="true" />}
+          </Link>
+        );
+      });
   }
 
   const overview = (closeMenu = false) => (
@@ -323,7 +327,7 @@ export function GameShell({
           </nav>
           <div className="career-header-actions">
             <CommandPalette
-              items={TABS.map((tab) => ({
+              items={tabs.map((tab) => ({
                 to: tab.to,
                 label: t(tab.key),
                 group: t(GROUP_KEYS[tab.group] ?? "group.extras"),
@@ -480,7 +484,7 @@ export function GameShell({
           </div>
         </aside>
         <div className="career-page">
-          {career?.sandbox ? (
+          {freePlay ? (
             <Suspense fallback={null}>
               <FreePlayBand />
             </Suspense>

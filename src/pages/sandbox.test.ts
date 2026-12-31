@@ -8,6 +8,8 @@ import { LeaguePanel } from "@/features/sandbox/LeaguePanel";
 import type { PanelProps } from "@/features/sandbox/panel";
 import { SquadPanel } from "@/features/sandbox/SquadPanel";
 import { TimePanel } from "@/features/sandbox/TimePanel";
+import { leaguesByCountry } from "@/components/game/league-picker";
+import { LEAGUES } from "@/game/data/leagues";
 import { autoSeason } from "@/game/autoplay";
 import { initCareer } from "@/game/career";
 import { leagueClubIds } from "@/game/league-clubs";
@@ -102,8 +104,13 @@ describe("the free-play page", () => {
 
   it("offers any league to a new free play", () => {
     Object.assign(state, { career: null, status: "empty" });
-    const options = page().match(/<option/g)!.length;
-    expect(options).toBeGreaterThan(300);
+    // The country is chosen first, so every league has to be behind one of the countries shown.
+    const countries = leaguesByCountry(LEAGUES, "pt-BR");
+    const reachable = countries.flatMap(({ groups }) => groups.flatMap((group) => group.leagues));
+    expect(new Set(reachable.map(({ id }) => id)).size).toBe(LEAGUES.length);
+    expect(LEAGUES.length).toBeGreaterThanOrEqual(300);
+    const shown = page();
+    for (const { key } of countries) expect(shown).toContain(`<option value="${key}"`);
     for (const waiting of ["loading", "failed"]) {
       leagues.state = waiting;
       expect(page()).not.toContain("<option");

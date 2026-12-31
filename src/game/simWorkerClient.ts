@@ -760,8 +760,18 @@ async function withPendingSwaps(career: CareerState): Promise<CareerState> {
 
 /** Imported and created leagues, which the worker has no other way to know. */
 async function luggage(career: CareerState) {
-  const leagues = (await import("./travelling-leagues")).travellingLeagues(career);
-  return leagues.length ? { leagues } : {};
+  const [{ travellingClubs, travellingLeagues }, { moreLeaguesReady }] = await Promise.all([
+    import("./travelling-leagues"),
+    import("./data/more-leagues"),
+  ]);
+  const leagues = travellingLeagues(career);
+  const clubs = travellingClubs(career);
+  return {
+    ...(leagues.length ? { leagues } : {}),
+    ...(clubs.length ? { clubs } : {}),
+    // Offline this page may be without the pack, and a career that does not need it goes on.
+    ...(moreLeaguesReady() ? {} : { withoutPack: true }),
+  };
 }
 
 /** Avança a rodada da carreira fora da thread da interface. */

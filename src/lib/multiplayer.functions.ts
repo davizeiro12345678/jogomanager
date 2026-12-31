@@ -12,14 +12,11 @@ import {
 /** 90 minutes on the live clock take 15 real ones; the rest is slack for the browsers. */
 const SHORTEST_MATCH_MS = 14 * 60_000;
 
-// Load the club catalogue only for authenticated, validated multiplayer requests.
+// Load the club catalogue only for authenticated, validated multiplayer requests. The late
+// leagues are not offered online: the opponent's page and the match authority do not have them.
 async function hasKnownClub(clubId: string): Promise<boolean> {
-  const [{ CLUBS }, { loadMoreLeagues }] = await Promise.all([
-    import("@/game/data/leagues"),
-    import("@/game/data/more-leagues"),
-  ]);
-  await loadMoreLeagues();
-  return Object.hasOwn(CLUBS, clubId);
+  const { isOnlineClub } = await import("@/lib/online-clubs");
+  return isOnlineClub(clubId);
 }
 
 export interface MultiplayerRoomRecord {

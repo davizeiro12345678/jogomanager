@@ -117,6 +117,10 @@ export type LiveWorkerRequest =
       id: number;
       type: "autoSeason";
       leagues?: import("./types").League[];
+      /** Clubs of the calendar that only the database has. */
+      clubs?: import("./types").Club[];
+      /** The page does not have the late leagues, so neither may the worker. */
+      withoutPack?: boolean;
       career: import("./types").CareerState;
       maxWeeks: number;
       evaluatedAt: number;
@@ -126,6 +130,10 @@ export type LiveWorkerRequest =
       type: "advance";
       /** The league of the career, when the game does not ship it. */
       leagues?: import("./types").League[];
+      /** Clubs of the calendar that only the database has. */
+      clubs?: import("./types").Club[];
+      /** The page does not have the late leagues, so neither may the worker. */
+      withoutPack?: boolean;
       evaluatedAt: number;
       career: import("./types").CareerState;
       result: { hg: number; ag: number };

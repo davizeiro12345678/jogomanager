@@ -55,9 +55,11 @@ export function endSeason(state: CareerState): CareerState {
   const row = table[position - 1]!;
   const championId =
     knockout?.champion ??
+    // Série C ends in a final too, except in the years the divisions change size.
+    (state.leagueId === "bra3" ? move?.knockouts["bra-serie-c"]?.champion : undefined) ??
     regional.cups.find((c) => c.competitionId === `regional:${state.leagueId}`)?.winner ??
     table[0]!.clubId;
-  const champion = CLUBS[championId]!;
+  const championName = CLUBS[championId]?.name ?? championId;
   const league = getLeague(state.leagueId);
   /** The groups of Série D have a leader; the champion is of the whole competition. */
   const competition = (knockout && format?.name) || league.name;
@@ -77,7 +79,7 @@ export function endSeason(state: CareerState): CareerState {
       round: state.round,
       kind: "premio",
       title: `Fim da temporada ${state.season}: ${position}º lugar`,
-      body: `${champion.name} conquistou a ${competition}. Premiação de €${prize}M. ${metObjective ? "A diretoria aprova o trabalho!" : "A diretoria esperava mais..."}`,
+      body: `${championName} conquistou a ${competition}. Premiação de €${prize}M. ${metObjective ? "A diretoria aprova o trabalho!" : "A diretoria esperava mais..."}`,
     },
   ];
   if (championId === state.clubId) {

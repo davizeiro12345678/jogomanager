@@ -25,6 +25,10 @@ const es: SandboxPageText = {
   apply: "Aplicar",
   saved: "Cambio guardado.",
   busy: "El último guardado aún no terminó. Inténtalo de nuevo.",
+  notStored: "El dispositivo no guardó el último cambio",
+  notStoredHint:
+    "El juego libre volvió a como estaba antes. Libera espacio en el dispositivo e inténtalo de nuevo.",
+  retry: "Intentar de nuevo",
   range: "De {min} a {max}.",
   rival: "Dificultad",
   rival_n12: "Muy fácil",

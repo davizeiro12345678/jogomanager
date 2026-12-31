@@ -485,12 +485,15 @@ export function applyRegionalEntries(
   );
   const second = (knockout?.ties ?? []).filter((t) => t.stage === "d-b");
   const mine = current.includes(state.clubId);
+  // Saves from before could carry the championship of the club the manager left.
+  const regional =
+    state.regionalLeagueId && clubsOf(state.regionalLeagueId).includes(state.clubId)
+      ? state.regionalLeagueId
+      : undefined;
   // A manager who came from a state championship can fall back to it; any other club has no
   // league below, so it keeps its place.
   const safe =
-    mine &&
-    (!state.regionalLeagueId ||
-      second.some((t) => t.home === state.clubId || t.away === state.clubId));
+    mine && (!regional || second.some((t) => t.home === state.clubId || t.away === state.clubId));
 
   const chosen: string[] = [];
   const admit = (id: string) => {
@@ -520,7 +523,7 @@ export function applyRegionalEntries(
   };
   const group = SERIE_D_IDS.find((_, i) => groups[i]!.includes(state.clubId));
   return {
-    leagueId: group ?? (mine && state.regionalLeagueId ? state.regionalLeagueId : state.leagueId),
+    leagueId: group ?? (mine && regional ? regional : state.leagueId),
     leagueClubs,
     admitted: groups.flat().filter((id) => !current.includes(id)),
   };

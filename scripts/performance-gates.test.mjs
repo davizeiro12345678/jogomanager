@@ -680,6 +680,7 @@ test("browser-only gameplay routes cannot pull page and 3D graphs into SSR eager
     "carreiras",
     "conquistas",
     "temporada-automatica",
+    "sandbox",
     "assistente",
     "auth",
     "loja",

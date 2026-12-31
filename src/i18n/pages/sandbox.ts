@@ -25,6 +25,10 @@ const pt = {
   apply: "Aplicar",
   saved: "Mudança salva.",
   busy: "O último salvamento ainda não terminou. Tente de novo.",
+  notStored: "O aparelho não guardou a última mudança",
+  notStoredHint:
+    "O jogo livre voltou a como estava antes dela. Libere espaço no aparelho e tente de novo.",
+  retry: "Tentar de novo",
   range: "De {min} a {max}.",
   rival: "Dificuldade",
   rival_n12: "Muito fácil",

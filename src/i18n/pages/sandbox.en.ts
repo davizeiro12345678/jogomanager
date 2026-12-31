@@ -26,6 +26,10 @@ const en: SandboxPageText = {
   apply: "Apply",
   saved: "Change saved.",
   busy: "The last save has not finished yet. Try again.",
+  notStored: "The device did not store the last change",
+  notStoredHint:
+    "Free play went back to how it was before it. Free up space on the device and try again.",
+  retry: "Try again",
   range: "From {min} to {max}.",
   rival: "Difficulty",
   rival_n12: "Very easy",

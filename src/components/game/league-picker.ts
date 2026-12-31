@@ -51,9 +51,17 @@ export function leaguesByCountry(leagues: readonly ListedLeague[], lang: Lang): 
           rank === WOMEN
             ? words.women
             : rank === OTHERS
-              ? words.others
+              ? // "Other" than what, where no league has a known division?
+                [...ranks.keys()].some((known) => known < OTHERS)
+                ? words.others
+                : words.only
               : fillMessage(words.level, { n: rank }),
-        leagues: own.map(({ id, name }) => ({ id, label: leagueName(name, lang) })),
+        leagues: own
+          .map(({ id, name }) => ({ id, label: leagueName(name, lang) }))
+          // The groups of one division: A, B, C, and 2 before 10.
+          .sort((a, b) =>
+            rank < OTHERS ? a.label.localeCompare(b.label, "pt-BR", { numeric: true }) : 0,
+          ),
       })),
   }));
 }

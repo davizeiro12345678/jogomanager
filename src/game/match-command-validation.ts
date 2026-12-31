@@ -33,7 +33,21 @@ const side = (v: unknown) => v === "home" || v === "away";
 const validControlExpiry = (value: unknown) =>
   validCareerEvaluationTime(value) && value <= Date.now() + LIVE_CONTROL_RESPONSE_TIMEOUT_MS;
 
-/** Leagues that travel with a career because the worker does not ship them. */
+const validClub = (club: unknown) =>
+  object(club) && id(club["id"]) && text(club["name"], 200) && finite(club["strength"], 0, 100);
+
+/** Leagues and clubs that travel with a career because the worker does not ship them. */
+function validLuggage(command: Record<string, unknown>): boolean {
+  const clubs = command["clubs"];
+  const pack = command["withoutPack"];
+  if (
+    clubs !== undefined &&
+    !(Array.isArray(clubs) && clubs.length <= 512 && clubs.every(validClub))
+  )
+    return false;
+  return (pack === undefined || typeof pack === "boolean") && validLeagues(command["leagues"]);
+}
+
 function validLeagues(value: unknown): boolean {
   if (value === undefined) return true;
   return (
@@ -45,14 +59,9 @@ function validLeagues(value: unknown): boolean {
         id(league["id"]) &&
         text(league["name"], 200) &&
         Array.isArray(league["clubs"]) &&
-        league["clubs"].length <= 128 &&
-        league["clubs"].every(
-          (club) =>
-            object(club) &&
-            id(club["id"]) &&
-            text(club["name"], 200) &&
-            finite(club["strength"], 0, 100),
-        ),
+        // The biggest imported competition has 158.
+        league["clubs"].length <= 200 &&
+        league["clubs"].every(validClub),
     )
   );
 }
@@ -270,7 +279,7 @@ export function validMatchCommand(v: unknown): v is LiveWorkerRequest {
       return true;
     case "autoSeason":
       return (
-        validLeagues(v["leagues"]) &&
+        validLuggage(v) &&
         validCareerEnvelope(v["career"], { allowUnavailableLineup: true }) &&
         integer(v["maxWeeks"], 1, 60) &&
         validCareerEvaluationTime(v["evaluatedAt"])
@@ -279,7 +288,7 @@ export function validMatchCommand(v: unknown): v is LiveWorkerRequest {
       const career = v["career"];
       const performances = v["performances"];
       if (
-        !validLeagues(v["leagues"]) ||
+        !validLuggage(v) ||
         !validCareerEnvelope(career) ||
         !validCareerEvaluationTime(v["evaluatedAt"]) ||
         !object(v["result"]) ||

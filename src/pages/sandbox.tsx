@@ -1,10 +1,11 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { GameShell } from "@/components/game/GameShell";
 import { NoCareer } from "@/components/game/screen-kit";
 import { ScreenTabs, SectionCard } from "@/components/game/screen-parts";
 import { Button } from "@/components/ui/button";
+import { ErrorPanel } from "@/components/ui/content-state";
 import { ClubPanel } from "@/features/sandbox/ClubPanel";
 import { CreateSandbox } from "@/features/sandbox/CreateSandbox";
 import { eraseSandboxLeftovers } from "@/features/sandbox/erase";
@@ -29,7 +30,19 @@ type Tab = "club" | "squad" | "leagues" | "time";
 export function SandboxPage() {
   const text = usePageMessages(sandboxMessages);
   const { lang } = useT();
-  const { career: ready, settling, status, saving, isLoading, sync, update, reset } = useCareer();
+  const opened = useCareer();
+  const { career: ready, settling, status, saving, isLoading, sync, update, reset, retry } = opened;
+  // Seasons take a while, and the career may be read again meanwhile: what is kept at the end
+  // goes to the career of that moment.
+  const latest = useRef(opened);
+  useEffect(() => {
+    latest.current = opened;
+  });
+  // The device refused the change and the career went back to what it was.
+  const refused = status === "error" && !saving;
+  useEffect(() => {
+    if (refused) toast.dismiss(NOTICE.id);
+  }, [refused]);
   const free = isSandboxSlot();
   const [tab, setTab] = useState<Tab>("club");
   const [running, setRunning] = useState<number | null>(null);
@@ -73,7 +86,12 @@ export function SandboxPage() {
         onSeason: setRunning,
         stopped: () => stop.current,
       });
-      if (next !== ready && !update(next)) toast.error(text.busy, NOTICE);
+      const now = latest.current;
+      const same =
+        now.career?.clubId === ready.clubId &&
+        now.career.season === ready.season &&
+        now.career.round === ready.round;
+      if (next !== ready && !(same && now.update(next))) toast.error(text.busy, NOTICE);
     } catch {
       toast.error(text.simFailed, NOTICE);
     } finally {
@@ -105,6 +123,14 @@ export function SandboxPage() {
           <p role="alert" className="mb-4 text-sm text-danger">
             {text.blocked}
           </p>
+        ) : null}
+        {free && career && refused ? (
+          <ErrorPanel
+            title={text.notStored}
+            hint={text.notStoredHint}
+            retryLabel={text.retry}
+            onRetry={() => void retry()}
+          />
         ) : null}
         {!free ? (
           <SectionCard>

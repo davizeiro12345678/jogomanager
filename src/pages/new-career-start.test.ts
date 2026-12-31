@@ -2,6 +2,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 
 /** One mounted page: its states keep their place between renders. */
 const cells = vi.hoisted(() => ({ list: [] as unknown[], at: 0 }));
+vi.mock("@/hooks/useSandboxSlot", () => ({ useSandboxSlot: () => false }));
 vi.mock("react", async (importOriginal) => ({
   ...(await importOriginal<typeof import("react")>()),
   useState: (initial: unknown) => {

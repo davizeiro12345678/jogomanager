@@ -1,6 +1,7 @@
-import { BUNDLED_LEAGUES, CLUBS, LEAGUES } from "./data/leagues";
+import { BUNDLED_LEAGUES, CLUBS, LEAGUES, LEGACY_LEAGUES } from "./data/leagues";
+import { FORMER_CLUBS } from "./data/former-clubs";
 import { MORE_LEAGUE_IDS } from "./data/more-leagues";
-import type { CareerState, League } from "./types";
+import type { CareerState, Club, League } from "./types";
 
 /**
  * The simulation worker only knows the leagues the game ships. One that came from the
@@ -11,6 +12,30 @@ export function travellingLeagues(career: CareerState): League[] {
   const league = LEAGUES.find((candidate) => candidate.id === career.leagueId);
   if (!league || MORE_LEAGUE_IDS.has(league.id)) return [];
   return BUNDLED_LEAGUES.some((bundled) => bundled.id === league.id) ? [] : [league];
+}
+
+let shipped: Set<string> | undefined;
+
+/** The same for single clubs: a save made with a longer list can have some from the database. */
+export function travellingClubs(career: CareerState): Club[] {
+  const known = (shipped ??= new Set(
+    [...BUNDLED_LEAGUES, ...LEGACY_LEAGUES]
+      .flatMap((league) => league.clubs)
+      .concat(FORMER_CLUBS)
+      .map((club) => club.id),
+  ));
+  const ids = new Set([
+    ...Object.values(career.leagueClubs ?? {}).flat(),
+    ...career.fixtures.flatMap((fixture) => [fixture.home, fixture.away]),
+  ]);
+  return [...ids].flatMap((id) => {
+    const club = known.has(id) ? undefined : CLUBS[id];
+    return club && !MORE_LEAGUE_IDS.has(club.league) ? [club] : [];
+  });
+}
+
+export function installTravellingClubs(clubs: readonly Club[]): void {
+  for (const club of clubs) CLUBS[club.id] = { ...CLUBS[club.id], ...club };
 }
 
 /** Worker side. The copy that travelled last wins: the player may have edited the league. */

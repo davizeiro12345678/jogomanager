@@ -183,7 +183,8 @@ export function Perfil() {
     try {
       const read = importCareerFile(await file.text());
       // The account keeps whichever went further, so an older copy would only seem to open.
-      if (signedIn && isStaleSave(career, read)) setTransfer("importOld");
+      // Free play never goes there, and this copy is the only one it has.
+      if (signedIn && !isSandboxSlot() && isStaleSave(career, read)) setTransfer("importOld");
       else {
         setTransfer("");
         setCopyFile(read);

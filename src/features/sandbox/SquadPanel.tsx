@@ -40,8 +40,10 @@ function PlayerForm({
       <div className="creation-pair">
         {FIELDS.map(([key, min, max]) => {
           const typed = draft[key] ?? player[key] ?? min;
-          // Nobody is better than his own potential.
-          const value = key === "potential" ? Math.max(typed, draft.ovr ?? player.ovr) : typed;
+          // Nobody is better than his own potential. The weeks leave fractions behind.
+          const value = Math.round(
+            key === "potential" ? Math.max(typed, draft.ovr ?? player.ovr) : typed,
+          );
           return (
             <RangeField
               key={key}
@@ -79,7 +81,11 @@ export function SquadPanel({ career, text, locked, change }: PanelProps) {
   );
   const full = squad.length >= sandbox.SQUAD.max;
   const about = (player: Player) =>
-    fillMessage(text.player, { pos: codes[player.pos], age: player.age, ovr: player.ovr });
+    fillMessage(text.player, {
+      pos: codes[player.pos],
+      age: player.age,
+      ovr: Math.round(player.ovr),
+    });
 
   return (
     <div className="file-stack">

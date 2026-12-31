@@ -33,6 +33,8 @@ import { useAthlete } from "@/hooks/useAthlete";
 import { athleteCreationMessages } from "@/i18n/athlete-creation-messages";
 import { athleteMessages } from "@/i18n/athlete-messages";
 import { featureMessageLanguage, fillMessage } from "@/i18n/feature-messages";
+import { AthleteAway } from "@/features/sandbox/AthleteAway";
+import { useSandboxSlot } from "@/hooks/useSandboxSlot";
 import { useT } from "@/i18n/provider";
 import { markCareerCreatedThisSession } from "@/lib/career-analytics-id";
 import { leagueCountry } from "@/lib/league-options";
@@ -70,6 +72,10 @@ const MIN_CLUBS = 6;
 const LAST_STEP = 2;
 
 export function CreateAthletePage() {
+  return useSandboxSlot() ? <AthleteAway /> : <NewAthlete />;
+}
+
+function NewAthlete() {
   const { slot } = Route.useSearch();
   const { lang } = useT();
   const text = athleteCreationMessages(lang);

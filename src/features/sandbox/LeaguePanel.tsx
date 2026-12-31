@@ -16,7 +16,11 @@ export function LeaguePanel({ career, text, locked, change }: PanelProps) {
   const rivals = (id: string) => clubIds(id).filter((each) => each !== career.clubId);
   const firstOf = (leagueId: string, ids = clubIds) => ({ leagueId, clubId: ids(leagueId)[0]! });
 
-  const [strong, setStrong] = useState(() => firstOf(career.leagueId, rivals));
+  const [picked, setStrong] = useState(() => firstOf(career.leagueId, rivals));
+  // A swap may have taken the club out of the league it was chosen from.
+  const strong = rivals(picked.leagueId).includes(picked.clubId)
+    ? picked
+    : firstOf(picked.leagueId, rivals);
   const original = CLUBS[strong.clubId]?.strength ?? 70;
   const kept = career.sandbox?.strength?.[strong.clubId] ?? original;
   const [draft, setDraft] = useState<number | null>(null);

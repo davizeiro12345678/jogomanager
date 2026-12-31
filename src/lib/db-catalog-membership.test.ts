@@ -196,6 +196,25 @@ describe("a career that already plays in a league no longer offered", () => {
     expect(JSON.parse(stored.get("db-catalog-v4")!).kept).toEqual(["af205"]);
   });
 
+  it("is kept when the daily refresh was already on its way", async () => {
+    const game = await world();
+    let release = () => {};
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    request.mockImplementation(async (input) => {
+      const kept = answer(input);
+      if (!decodeURIComponent(String(input)).includes("af205")) await gate;
+      return kept;
+    });
+    const refresh = game.loadDbCatalog();
+    await vi.waitFor(() => expect(request).toHaveBeenCalled(), { timeout: 5000 });
+    expect(await game.ensureImportedLeague("af205")).toBe(true);
+    release();
+    await refresh;
+    const saved = JSON.parse(stored.get("db-catalog-v4")!);
+    expect(saved.kept).toEqual(["af205"]);
+    expect(saved.leagues.some(([id]: [string]) => id === "af205")).toBe(true);
+  });
+
   it("says so when the league cannot be read, instead of opening another one", async () => {
     request.mockRejectedValue(new Error("offline"));
     const game = await world();

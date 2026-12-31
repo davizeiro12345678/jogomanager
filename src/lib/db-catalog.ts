@@ -320,7 +320,10 @@ export function loadDbCatalog(): Promise<void> {
     // Its clubs must exist before their crests arrive. Without it the rest still works.
     .then(() => loadMoreLeagues().catch(() => undefined))
     .then(() => fetchAll([...new Set([...(cache?.kept ?? []), ...wanted])]))
-    .then((fresh) => {
+    .then(async (first) => {
+      // A career opened while this was on its way asked for a league that is not in it.
+      const late = first && [...wanted].some((id) => !first.kept.includes(id));
+      const fresh = late ? ((await fetchAll([...first.kept, ...wanted])) ?? first) : first;
       if (!fresh) return;
       writeCache(fresh);
       apply(fresh);

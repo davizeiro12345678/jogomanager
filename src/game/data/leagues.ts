@@ -4,6 +4,7 @@ import { ACCESS_LEAGUES } from "./leagues-access";
 import { EXTRA_LEAGUES } from "./leagues-extra";
 import { WORLD_LEAGUES } from "./leagues-world";
 import { applyLeagueFill } from "./leagues-fill";
+import { FORMER_CLUBS } from "./former-clubs";
 import { applyMembership, CATALOG_ALIASES } from "./league-memberships";
 import { SERIE_D_IDS } from "./serie-d";
 
@@ -1166,6 +1167,7 @@ export const BUNDLED_LEAGUES: readonly League[] = Object.freeze(
 
 export const LEAGUES: League[] = current;
 export const CLUBS: Record<string, Club> = {
+  ...Object.fromEntries(FORMER_CLUBS.map((c) => [c.id, c])),
   ...legacyClubs,
   ...Object.fromEntries(LEAGUES.flatMap((l) => l.clubs).map((c) => [c.id, c])),
 };

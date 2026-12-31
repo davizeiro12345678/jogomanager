@@ -28,6 +28,7 @@ import { bandMessages } from "@/features/sandbox/band-messages";
 import { preloadCareerOpening, useCareerStart } from "@/hooks/useCareerStart";
 import { useMoreLeagues } from "@/hooks/useMoreLeagues";
 import { useT } from "@/i18n/context";
+import { useSandboxSlot } from "@/hooks/useSandboxSlot";
 import { featureMessageLanguage, fillMessage } from "@/i18n/feature-messages";
 import { managerCreationMessages } from "@/i18n/manager-creation-messages";
 import { leagueCountry, leagueLabel } from "@/lib/league-options";
@@ -73,7 +74,10 @@ async function warmUpSquad(clubId: string) {
   }
 }
 
+const FreePlayBand = lazy(() => import("@/features/sandbox/FreePlayBand"));
+
 export function NewCareer() {
+  const freePlay = useSandboxSlot();
   const navigate = useNavigate();
   const { lang } = useT();
   const text = managerCreationMessages(lang);
@@ -220,6 +224,11 @@ export function NewCareer() {
 
   return (
     <main className="career-create" lang={featureMessageLanguage(lang)} dir="ltr">
+      {freePlay ? (
+        <Suspense fallback={null}>
+          <FreePlayBand />
+        </Suspense>
+      ) : null}
       <header className="career-top">
         <Link to="/" className="creation-link">
           <ArrowLeft size={16} aria-hidden="true" />
