@@ -37,8 +37,13 @@ import { recoverMatch } from "./match-recovery";
 import { LIVE_CONTROL_RESPONSE_TIMEOUT_MS, validMatchCommand } from "./match-command-validation";
 import { MAX_PENDING_SIMULATION_COMMANDS } from "./sequential-worker-queue";
 import { initializeMatchExecution } from "./match-execution";
+import {
+  MATCH_WORKER_STARTUP_NAME,
+  isMatchWorkerStartupRequested,
+  markMatchWorkerStartup,
+} from "./match-worker-startup";
 import { getMatchEligibilityFailure } from "./match-eligibility";
-import type { MatchRulesRevision } from "./match-execution-contract";
+import type { ContactPhysicsRevision, MatchRulesRevision } from "./match-execution-contract";
 
 let worker: Worker | null = null;
 let seq = 0;
@@ -194,11 +199,13 @@ interface LiveMatchOptions {
   away: TeamSetup;
   seed: string;
   rulesRevision?: MatchRulesRevision | undefined;
-  contactPhysicsRevision?: 2 | undefined;
+  contactPhysicsRevision?: ContactPhysicsRevision | undefined;
   knockout?: boolean;
   weather?: WeatherKind;
   view?: WorkerMatchView;
   onSnapshot: (view: WorkerMatchView) => void;
+  /** Runs once after the first applied worker or fallback snapshot, not the bootstrap pose. */
+  onFirstFrame?: (view: WorkerMatchView) => void;
   onFinished: (view: WorkerMatchView) => void;
   onError?: (message: string) => void;
   telemetry?: LiveMatchTelemetryOptions;
@@ -210,9 +217,13 @@ type LiveWorkerCommand = LiveWorkerRequest extends infer Request
     : never
   : never;
 
-function createLiveMatchWorker(telemetry: boolean) {
+function createLiveMatchWorker(telemetry: boolean, startupTrace: boolean) {
   return new Worker(new URL("./match.worker.ts", import.meta.url), {
-    ...(telemetry ? { name: LIVE_MATCH_WORKER_TELEMETRY_NAME } : {}),
+    ...(startupTrace
+      ? { name: MATCH_WORKER_STARTUP_NAME }
+      : telemetry
+        ? { name: LIVE_MATCH_WORKER_TELEMETRY_NAME }
+        : {}),
     type: "module",
   });
 }
@@ -241,8 +252,12 @@ export function createLiveMatchController(options: LiveMatchOptions): LiveMatchC
   if (setupFailure) throw new Error(setupFailure.message);
   if (!validMatchCommand({ ...options, id: 0, type: "startLive" }))
     throw new Error("Comando de simulação inválido");
+  const startupTrace =
+    !options.telemetry && isMatchWorkerStartupRequested(globalThis.location?.search);
   const view = options.view ?? new WorkerMatchView(options.home, options.away);
+  markMatchWorkerStartup(startupTrace, "client-bootstrap-start");
   bootstrapView(view, options);
+  markMatchWorkerStartup(startupTrace, "client-bootstrap-finished");
   let liveWorker: Worker | null = null;
   let startupTimer: ReturnType<typeof setTimeout> | null = null;
   let startupPending = false;
@@ -303,7 +318,9 @@ export function createLiveMatchController(options: LiveMatchOptions): LiveMatchC
         // O consumidor é opcional e externo à simulação.
       }
     }
+    const firstFrame = latestState === null;
     latestState = state;
+    if (firstFrame) options.onFirstFrame?.(view);
     options.onSnapshot(view);
     if (state.finished) options.onFinished(view);
   };
@@ -512,7 +529,8 @@ export function createLiveMatchController(options: LiveMatchOptions): LiveMatchC
 
   if (typeof Worker !== "undefined") {
     try {
-      liveWorker = createLiveMatchWorker(Boolean(options.telemetry));
+      markMatchWorkerStartup(startupTrace, "client-worker-create");
+      liveWorker = createLiveMatchWorker(Boolean(options.telemetry), startupTrace);
       liveWorker.onmessage = (event: MessageEvent<LiveWorkerResponse>) => {
         const message = event.data;
         if (!message || !message.ok) {
@@ -533,8 +551,10 @@ export function createLiveMatchController(options: LiveMatchOptions): LiveMatchC
           startFallback(message && "error" in message ? message.error : undefined);
           return;
         }
-        if (message.type === "ready" && message.id === 1) clearStartupDeadline();
-        else if (message.type === "command") settleTactics(message.id, message.result === true);
+        if (message.type === "ready" && message.id === 1) {
+          markMatchWorkerStartup(startupTrace, "client-ready-received");
+          clearStartupDeadline();
+        } else if (message.type === "command") settleTactics(message.id, message.result === true);
         else if (message.type === "recovery") {
           if (snapshotTelemetry) recoveryBytes += estimateSerializedCloneBytes(message.checkpoint);
           checkpoints.set(message.checkpointSeq, message.checkpoint);
@@ -582,12 +602,14 @@ export function createLiveMatchController(options: LiveMatchOptions): LiveMatchC
       };
       startupPending = true;
       startupTimer = setTimeout(() => {
+        markMatchWorkerStartup(startupTrace, "client-timeout");
         reportSilent("match-worker", "Startup acknowledgement timed out", {
           class: "degradation",
           code: "startup-timeout",
         });
         startFallback("O Worker não iniciou; simulação local ativada.");
       }, 15_000);
+      markMatchWorkerStartup(startupTrace, "client-start-dispatched");
       send({
         type: "startLive",
         compact: true,

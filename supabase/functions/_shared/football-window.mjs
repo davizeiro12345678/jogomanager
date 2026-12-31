@@ -47,6 +47,31 @@ export function footballProviderRateError(response) {
     : "provider_rate_wait";
 }
 
+function validStandingRow(row) {
+  if (
+    !Number.isSafeInteger(row?.rank) ||
+    row.rank < 1 ||
+    !Number.isSafeInteger(row.team?.id) ||
+    row.team.id < 1 ||
+    typeof row.team.name !== "string" ||
+    !row.team.name.trim() ||
+    !Number.isSafeInteger(row.points) ||
+    !Number.isSafeInteger(row.goalsDiff)
+  )
+    return false;
+
+  return [row.all, row.home, row.away].every((stats) =>
+    [
+      stats?.played,
+      stats?.win,
+      stats?.draw,
+      stats?.lose,
+      stats?.goals?.for,
+      stats?.goals?.against,
+    ].every((value) => Number.isSafeInteger(value) && value >= 0),
+  );
+}
+
 export function validateFootballPage(body, job) {
   if (!body || typeof body !== "object") throw new Error("provider_reported_error");
   if (body.errors && Object.keys(body.errors).length) {
@@ -65,9 +90,8 @@ export function validateFootballPage(body, job) {
     !(job.kind === "team_stats" && body.response && typeof body.response === "object")
   )
     throw new Error("provider_invalid_list");
-  const expected = Number(
-    new URL(job.path, "https://provider.invalid").searchParams.get("page") ?? 1,
-  );
+  const parameters = new URL(job.path, "https://provider.invalid").searchParams;
+  const expected = Number(parameters.get("page") ?? 1);
   if (
     body.paging &&
     (!Number.isSafeInteger(body.paging.current) ||
@@ -76,8 +100,25 @@ export function validateFootballPage(body, job) {
       body.paging.total < expected)
   )
     throw new Error("provider_page_mismatch");
+  if (job.kind === "standings") {
+    // Old seasons may legitimately have no provider table. Keep this a
+    // no-op for materialization, while retrying an empty current table.
+    if (body.response.length === 0 && job.meta?.current === false) return body;
+    const league = body.response[0]?.league;
+    const groups = league?.standings;
+    if (
+      body.response.length !== 1 ||
+      String(league?.id) !== parameters.get("league") ||
+      String(league?.season) !== parameters.get("season") ||
+      !Array.isArray(groups) ||
+      groups.length === 0 ||
+      !groups.every(
+        (group) => Array.isArray(group) && group.length > 0 && group.every(validStandingRow),
+      )
+    )
+      throw new Error("provider_invalid_standings");
+  }
   if (job.kind === "fixtures" || job.kind === "fixture_detail") {
-    const parameters = new URL(job.path, "https://provider.invalid").searchParams;
     const league = parameters.get("league");
     const season = parameters.get("season");
     const requestedIds = new Set(parameters.get("ids")?.split("-") ?? []);
@@ -142,7 +183,7 @@ export function footballErrorCode(error) {
     error && typeof error === "object" && typeof error.message === "string"
       ? error.message
       : "unknown_error";
-  return /^(football_(daily_|minute_)?quota_wait|provider_(rate_wait|daily_quota|http_[0-9]{3}|reported_error(?:_(?:token|plan|requests|parameters|time|query|subscription))?|invalid_list|page_mismatch|invalid_fixture)|window_budget|database_[A-Za-z0-9_]+|invalid_provider_path)$/.test(
+  return /^(football_(daily_|minute_)?quota_wait|provider_(rate_wait|daily_quota|http_[0-9]{3}|reported_error(?:_(?:token|plan|requests|parameters|time|query|subscription))?|invalid_list|page_mismatch|invalid_fixture|invalid_standings)|window_budget|database_[A-Za-z0-9_]+|invalid_provider_path)$/.test(
     value,
   )
     ? value

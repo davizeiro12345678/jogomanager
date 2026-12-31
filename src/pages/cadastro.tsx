@@ -54,8 +54,20 @@ function readImage(file: File, size: number): Promise<string> {
   });
 }
 
+function clampNumber(
+  n: number,
+  min: number,
+  max: number,
+  fallback: number,
+  integer = false,
+): number {
+  if (!Number.isFinite(n)) return fallback;
+  const clamped = Math.min(max, Math.max(min, n));
+  return integer ? Math.round(clamped) : clamped;
+}
+
 const inputCls =
-  "w-full rounded-lg border border-input surface-card px-3 py-2 text-sm outline-none focus:border-primary";
+  "w-full rounded-lg border border-input surface-card px-3 py-2 text-sm focus:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary";
 
 const labelCls = "text-xs uppercase tracking-wide text-muted-foreground";
 
@@ -71,7 +83,7 @@ export function CadastroPage() {
   const refresh = () => setData(readCustom());
 
   return (
-    <div className="pitch-bg min-h-dvh px-4 py-10">
+    <main className="pitch-bg min-h-dvh px-4 py-10">
       <div className="mx-auto max-w-4xl">
         <ScreenHeader title="Meus dados" />
         <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
@@ -104,7 +116,7 @@ export function CadastroPage() {
           )}
         </ScreenTabs>
       </div>
-    </div>
+    </main>
   );
 }
 
@@ -251,7 +263,13 @@ function ClubTab({ data, onChange }: { data: CustomData; onChange: () => void })
               className={inputCls}
               onChange={async (e) => {
                 const f = e.target.files?.[0];
-                if (f) setBadge(await readImage(f, 128));
+                if (!f) return;
+                try {
+                  setBadge(await readImage(f, 128));
+                  setMsg("");
+                } catch {
+                  setMsg("Não foi possível carregar o escudo. Escolha outra imagem.");
+                }
               }}
             />
           </div>
@@ -259,6 +277,7 @@ function ClubTab({ data, onChange }: { data: CustomData; onChange: () => void })
 
         <div className="mt-5 flex items-center gap-3">
           <button
+            type="button"
             onClick={save}
             className="rounded-lg bg-primary px-5 py-2 font-display text-sm uppercase tracking-widest text-primary-foreground transition hover:brightness-110"
           >
@@ -266,6 +285,7 @@ function ClubTab({ data, onChange }: { data: CustomData; onChange: () => void })
           </button>
           {data.clubs[clubId] && (
             <button
+              type="button"
               onClick={() => {
                 removeClub(clubId);
                 setMsg("Personalização removida.");
@@ -276,7 +296,11 @@ function ClubTab({ data, onChange }: { data: CustomData; onChange: () => void })
               Restaurar original
             </button>
           )}
-          {msg && <span className="text-xs text-muted-foreground">{msg}</span>}
+          {msg && (
+            <span role="status" aria-live="polite" className="text-xs text-muted-foreground">
+              {msg}
+            </span>
+          )}
         </div>
       </div>
 
@@ -307,11 +331,13 @@ function ClubTab({ data, onChange }: { data: CustomData; onChange: () => void })
             <li key={c.id} className="flex items-center justify-between gap-2">
               <span className="truncate">{c.name}</span>
               <button
+                type="button"
+                aria-label={`Remover ${c.name}`}
                 onClick={() => {
                   removeClub(c.id);
                   onChange();
                 }}
-                className="text-xs text-muted-foreground hover:text-foreground"
+                className="inline-flex min-h-11 items-center px-2 text-xs text-muted-foreground hover:text-foreground"
               >
                 remover
               </button>
@@ -350,16 +376,21 @@ function PlayerTab({ data, onChange }: { data: CustomData; onChange: () => void 
       setMsg("Informe o nome do jogador.");
       return;
     }
+    const safeAge = clampNumber(age, 15, 44, 24, true);
+    const safeOvr = clampNumber(ovr, 35, 99, 78, true);
+    const safeContractYears = clampNumber(contractYears, 1, 6, 3, true);
+    const safeWage = clampNumber(wage, 0, 1000, 0.3);
+    const safeValue = clampNumber(value, 0, 10000, 20);
     const player: CustomPlayer = {
       id: `custom-${clubId}-${Date.now().toString(36)}`,
       clubId,
       name: name.trim(),
       pos,
-      age,
-      ovr,
-      contractYears,
-      wage,
-      value,
+      age: safeAge,
+      ovr: safeOvr,
+      contractYears: safeContractYears,
+      wage: safeWage,
+      value: safeValue,
       ...(photo ? { photo } : {}),
     };
     upsertPlayer(player);
@@ -516,7 +547,13 @@ function PlayerTab({ data, onChange }: { data: CustomData; onChange: () => void 
               className={inputCls}
               onChange={async (e) => {
                 const f = e.target.files?.[0];
-                if (f) setPhoto(await readImage(f, 160));
+                if (!f) return;
+                try {
+                  setPhoto(await readImage(f, 160));
+                  setMsg("");
+                } catch {
+                  setMsg("Não foi possível carregar a foto. Escolha outra imagem.");
+                }
               }}
             />
           </div>
@@ -524,12 +561,17 @@ function PlayerTab({ data, onChange }: { data: CustomData; onChange: () => void 
 
         <div className="mt-5 flex items-center gap-3">
           <button
+            type="button"
             onClick={save}
             className="rounded-lg bg-primary px-5 py-2 font-display text-sm uppercase tracking-widest text-primary-foreground transition hover:brightness-110"
           >
             Cadastrar jogador
           </button>
-          {msg && <span className="text-xs text-muted-foreground">{msg}</span>}
+          {msg && (
+            <span role="status" aria-live="polite" className="text-xs text-muted-foreground">
+              {msg}
+            </span>
+          )}
         </div>
       </div>
 
@@ -555,11 +597,13 @@ function PlayerTab({ data, onChange }: { data: CustomData; onChange: () => void 
                 </p>
               </div>
               <button
+                type="button"
+                aria-label={`Remover ${p.name}`}
                 onClick={() => {
                   removePlayer(p.id);
                   onChange();
                 }}
-                className="text-xs text-muted-foreground hover:text-foreground"
+                className="inline-flex min-h-11 items-center px-2 text-xs text-muted-foreground hover:text-foreground"
               >
                 remover
               </button>

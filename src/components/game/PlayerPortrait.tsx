@@ -18,7 +18,7 @@ export function PlayerPortrait({
   primary = "#0a8f3c",
   secondary = "#ffffff",
 }: {
-  player: Player;
+  player: Pick<Player, "id" | "name" | "number" | "photo">;
   size?: number;
   primary?: string;
   secondary?: string;

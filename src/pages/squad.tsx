@@ -19,6 +19,10 @@ import { formatMoney, formatWage, wageBill } from "@/game/economy";
 
 import { useCareer } from "@/hooks/useCareer";
 
+import { usePaidCareerChanges } from "@/hooks/usePaidCareerChanges";
+
+import { NearViewport } from "@/components/ui/near-viewport";
+
 import {
   applyTalk,
   detectUnhappy,
@@ -38,18 +42,20 @@ import { CareerUpgradesCard } from "@/components/game/services/CareerUpgradesCar
 function statusBadge(p: Player) {
   if (p.injuryWeeks > 0)
     return (
-      <span className="rounded bg-destructive/20 px-1.5 py-0.5 text-[10px] uppercase text-destructive">
+      <span className="rounded bg-destructive/20 px-1.5 py-0.5 text-[11px] uppercase text-destructive">
         Lesionado {p.injuryWeeks}r
       </span>
     );
   if (p.suspended)
     return (
-      <span className="rounded bg-amber-400/20 px-1.5 py-0.5 text-[10px] uppercase text-amber-400">
+      <span className="rounded bg-amber-400/20 px-1.5 py-0.5 text-[11px] uppercase text-amber-400">
         Suspenso
       </span>
     );
   return null;
 }
+
+const loadSquadMap = () => import("@/components/game/dashboard/SquadMapCard");
 
 type SortKey = "ovr" | "age" | "value" | "goals" | "condition";
 
@@ -62,14 +68,18 @@ const SORT_LABEL: Record<SortKey, string> = {
 };
 
 export function SquadPage() {
-  const { career, update } = useCareer();
+  const { career: ready, settling, update, saving, status, isLoading } = useCareer();
+  const paid = usePaidCareerChanges({ career: ready, saving, status, update });
+  const { locked } = paid;
+  // Swapping a starter saves the career; keep the page in place meanwhile.
+  const career = ready ?? settling;
   const [sheet, setSheet] = useState<Player | null>(null);
   const [query, setQuery] = useState("");
   const [sector, setSector] = useState<"ALL" | "GK" | "DF" | "MF" | "FW">("ALL");
   const [sortKey, setSortKey] = useState<SortKey>("ovr");
   const [sortDir, setSortDir] = useState<1 | -1>(-1);
   useMarkOnboardingVisit(career?.clubId, "squad");
-  if (!career) return <NoCareer />;
+  if (!career) return <NoCareer loading={isLoading} />;
 
   const players = Object.values(career.players)
     .filter((p) => p.clubId === career.clubId)
@@ -137,7 +147,7 @@ export function SquadPage() {
             </p>
           )}
         </div>
-        <div className="flex flex-wrap items-center gap-4">
+        <div className="screen-stats">
           <HudStat label="OVR médio" value={Math.round(avgOvr)} tone={toneFor(avgOvr)} />
           <HudStat label="Idade média" value={avgAge.toFixed(1)} />
           <HudStat
@@ -156,7 +166,7 @@ export function SquadPage() {
         </HudCard>
         <HudCard title="Faixa etária" badge={<HudChip>{players.length} atletas</HudChip>}>
           <SparkBars data={ageBuckets} height={72} />
-          <div className="mt-2 flex justify-between text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+          <div className="mt-2 flex justify-between text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
             <span>≤21</span>
             <span>22–25</span>
             <span>26–29</span>
@@ -169,7 +179,11 @@ export function SquadPage() {
         </HudCard>
       </div>
 
-      <DressingRoom career={career} update={update} />
+      <NearViewport
+        className="mt-4 min-h-[34rem]"
+        load={loadSquadMap}
+        props={{ players, starters: career.lineup, onOpen: setSheet }}
+      />
 
       <div className="mt-4 grid items-start gap-4 hud-stagger lg:grid-cols-[1.1fr_1fr]">
         <HudCard
@@ -194,7 +208,7 @@ export function SquadPage() {
                   <span className="flex h-9 w-9 items-center justify-center rounded-full bg-primary font-display text-sm text-primary-foreground shadow">
                     {p.number}
                   </span>
-                  <span className="mt-1 max-w-20 truncate rounded bg-black/60 px-1 text-[10px] text-white">
+                  <span className="mt-1 max-w-20 truncate rounded bg-black/60 px-1 text-[11px] text-white">
                     {p.name.split(" ").slice(-1)[0]}
                   </span>
                 </div>
@@ -219,13 +233,13 @@ export function SquadPage() {
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Buscar jogador…"
               aria-label="Buscar jogador"
-              className="min-h-[36px] min-w-0 flex-1 rounded-lg border border-input bg-background/60 px-3 text-sm"
+              className="min-h-11 min-w-0 flex-1 rounded-lg border border-input bg-background/60 px-3 text-sm"
             />
             <select
               value={sector}
               onChange={(e) => setSector(e.target.value as typeof sector)}
               aria-label="Filtrar por setor"
-              className="min-h-[36px] rounded-lg border border-input bg-background/60 px-2 text-xs"
+              className="min-h-11 rounded-lg border border-input bg-background/60 px-2 text-xs"
             >
               <option value="ALL">Todos</option>
               <option value="GK">Goleiros</option>
@@ -237,7 +251,7 @@ export function SquadPage() {
               value={sortKey}
               onChange={(e) => setSortKey(e.target.value as SortKey)}
               aria-label="Ordenar por"
-              className="min-h-[36px] rounded-lg border border-input bg-background/60 px-2 text-xs"
+              className="min-h-11 rounded-lg border border-input bg-background/60 px-2 text-xs"
             >
               {(Object.keys(SORT_LABEL) as SortKey[]).map((k) => (
                 <option key={k} value={k}>
@@ -249,7 +263,7 @@ export function SquadPage() {
               type="button"
               onClick={() => setSortDir((d) => (d === 1 ? -1 : 1))}
               aria-label={sortDir === 1 ? "Ordem crescente" : "Ordem decrescente"}
-              className="min-h-[36px] rounded-lg border border-input bg-background/60 px-2.5 text-sm"
+              className="min-h-11 rounded-lg border border-input bg-background/60 px-2.5 text-sm"
             >
               {sortDir === 1 ? "↑" : "↓"}
             </button>
@@ -263,7 +277,7 @@ export function SquadPage() {
           >
             <DataTable label="Jogadores do elenco" className="w-full text-sm">
               <caption className="sr-only">Jogadores titulares e reservas do clube</caption>
-              <thead className="sticky top-0 z-10 bg-card/95 text-[10px] uppercase tracking-wider text-muted-foreground backdrop-blur">
+              <thead className="sticky top-0 z-10 bg-card/95 text-[11px] uppercase tracking-wider text-muted-foreground backdrop-blur">
                 <tr>
                   <th className="p-2 text-left">Jogador</th>
                   <th className="p-2">Pos</th>
@@ -324,7 +338,7 @@ export function SquadPage() {
 
                         {p.yellows > 0 ? (
                           <span
-                            className="ml-1 text-[10px] text-amber-400"
+                            className="ml-1 text-[11px] text-amber-400"
                             title={`${p.yellows} cartão(ões) amarelo(s)`}
                           >
                             {"🟨".repeat(p.yellows)}
@@ -333,7 +347,7 @@ export function SquadPage() {
                         <div className="mt-0.5 flex gap-1">{statusBadge(p)}</div>
                       </td>
                       <td className="p-2 text-center">
-                        <span className="hud-num rounded-md border border-border px-1.5 py-0.5 text-[10px] font-bold uppercase text-muted-foreground">
+                        <span className="hud-num rounded-md border border-border px-1.5 py-0.5 text-[11px] font-bold uppercase text-muted-foreground">
                           {p.pos}
                         </span>
                       </td>
@@ -351,18 +365,18 @@ export function SquadPage() {
                           <div className="hud-bar">
                             <div className="hud-bar-fill" style={{ width: `${p.condition}%` }} />
                           </div>
-                          <p className="hud-num mt-1 text-center text-[10px] font-bold text-tone">
+                          <p className="hud-num mt-1 text-center text-[11px] font-bold text-tone">
                             {p.condition}%
                           </p>
                         </div>
                       </td>
                       <td className="hud-num p-2 text-center text-xs text-muted-foreground">
                         {formatMoney(p.value)}
-                        <div className="text-[10px]">{formatWage(p.wage)}</div>
+                        <div className="text-[11px]">{formatWage(p.wage)}</div>
                       </td>
                       <td className="p-2 text-right">
                         {starting ? (
-                          <span className="rounded bg-primary/20 px-1.5 py-0.5 text-[10px] uppercase text-primary">
+                          <span className="rounded bg-primary/20 px-1.5 py-0.5 text-[11px] uppercase text-primary">
                             Titular
                           </span>
                         ) : unavailable ? (
@@ -370,8 +384,9 @@ export function SquadPage() {
                         ) : (
                           <select
                             aria-label={`Substituir titular por ${p.name}`}
-                            className="min-h-[36px] rounded-lg border border-input bg-background/60 px-2 text-xs"
+                            className="min-h-11 rounded-lg border border-input bg-background/60 px-2 text-xs disabled:opacity-50"
                             value=""
+                            disabled={locked}
                             onChange={(e) => e.target.value && swap(e.target.value, p.id)}
                           >
                             <option value="">Entrar por…</option>
@@ -391,8 +406,9 @@ export function SquadPage() {
           </div>
         </HudCard>
       </div>
-      <InjuryRecoveryCard career={career} onApply={update} />
-      <CareerUpgradesCard career={career} onApply={update} />
+      <DressingRoom career={career} update={update} locked={locked} />
+      <InjuryRecoveryCard career={career} paid={paid} />
+      <CareerUpgradesCard career={career} paid={paid} />
       {sheet ? <PlayerSheet player={sheet} career={career} onClose={() => setSheet(null)} /> : null}
     </GameShell>
   );
@@ -405,9 +421,21 @@ type Career = NonNullable<ReturnType<typeof useCareer>["career"]>;
  * único por rodada (sem clicar até dar sorte) e promessa quebrada volta para
  * cobrar — com juros.
  */
-function DressingRoom({ career, update }: { career: Career; update: (s: Career) => void }) {
+function DressingRoom({
+  career,
+  update,
+  locked,
+}: {
+  career: Career;
+  update: (s: Career) => boolean;
+  /** A save is on its way, and the talk could not be recorded yet. */
+  locked: boolean;
+}) {
   const [result, setResult] = useState<{ pid: string; message: string; ok: boolean } | null>(null);
+  const [expanded, setExpanded] = useState(false);
   const grievances = detectUnhappy(career);
+  // Seven open complaints used to push the line-up two screens down.
+  const visible = expanded ? grievances : grievances.slice(0, 3);
   const promises = career.promises ?? [];
   const world = worldFor(career);
   const talkStamp = `${career.clubId}:${career.season}:${career.round}`;
@@ -418,8 +446,8 @@ function DressingRoom({ career, update }: { career: Career; update: (s: Career) 
     if (!p || !g) return;
     if (world.relationships[pid]?.lastTalk === talkStamp) return;
     const res = talkTo(career, p, g, action);
+    if (!update(applyTalk(career, pid, action, res))) return;
     setResult({ pid, message: res.message, ok: res.ok });
-    update(applyTalk(career, pid, action, res));
   }
 
   return (
@@ -427,7 +455,7 @@ function DressingRoom({ career, update }: { career: Career; update: (s: Career) 
       <div className="flex flex-wrap items-center gap-3">
         <h2 className="font-display text-xl uppercase tracking-wide">Vestiário</h2>
         <span
-          className={`rounded-full px-2.5 py-1 text-[10px] uppercase tracking-wider ${
+          className={`rounded-full px-2.5 py-1 text-[11px] uppercase tracking-wider ${
             grievances.length === 0
               ? "bg-primary/20 text-primary"
               : "bg-destructive/20 text-destructive"
@@ -450,8 +478,8 @@ function DressingRoom({ career, update }: { career: Career; update: (s: Career) 
           futebol ela dura pouco.
         </p>
       ) : (
-        <ul className="mt-3 space-y-2">
-          {grievances.map((g) => {
+        <ul id="dressing-room-list" className="mt-3 space-y-2">
+          {visible.map((g) => {
             const p = career.players[g.pid];
             if (!p) return null;
             const bond = world.relationships[g.pid];
@@ -492,7 +520,7 @@ function DressingRoom({ career, update }: { career: Career; update: (s: Career) 
                   {(Object.keys(TALK_LABEL) as TalkAction[]).map((a) => (
                     <button
                       key={a}
-                      disabled={alreadyTalked}
+                      disabled={alreadyTalked || locked}
                       onClick={() => talk(g.pid, a)}
                       className="min-h-11 rounded-md bg-secondary px-3 py-2 text-[11px] uppercase tracking-wider transition hover:brightness-125 disabled:opacity-40"
                     >
@@ -505,6 +533,18 @@ function DressingRoom({ career, update }: { career: Career; update: (s: Career) 
           })}
         </ul>
       )}
+
+      {grievances.length > 3 ? (
+        <button
+          type="button"
+          aria-expanded={expanded}
+          aria-controls="dressing-room-list"
+          onClick={() => setExpanded((value) => !value)}
+          className="mt-3 min-h-11 w-full rounded-xl border border-border/60 px-4 text-sm font-semibold transition-colors hover:bg-foreground/[0.04]"
+        >
+          {expanded ? "Mostrar só os mais urgentes" : `Ver os ${grievances.length} insatisfeitos`}
+        </button>
+      ) : null}
 
       {promises.length > 0 ? (
         <div className="mt-3 rounded-xl border border-amber-400/30 bg-amber-400/5 p-3 text-xs">

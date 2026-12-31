@@ -5,6 +5,8 @@
  * trusted TanStack server only after the external host and Atlas
  * static-IP allowlist are verified. No browser bundles or client state.
  */
+import { getServerEnv } from "./cloudflare-env.server";
+
 export type AuxiliaryMatchResult = {
   hg: number;
   ag: number;
@@ -13,7 +15,7 @@ export type AuxiliaryMatchResult = {
 };
 
 function configured(): boolean {
-  return Boolean(process.env["MATCH_AUX_URL"]?.trim());
+  return Boolean(getServerEnv("MATCH_AUX_URL")?.trim());
 }
 
 export function matchAuxEnabled(): boolean {
@@ -26,8 +28,8 @@ export async function simulateOnMatchAux(input: {
   awayClub: string;
   seed: string;
 }): Promise<AuxiliaryMatchResult> {
-  const base = process.env["MATCH_AUX_URL"];
-  const key = process.env["MATCH_AUX_SIGNING_KEY"];
+  const base = getServerEnv("MATCH_AUX_URL");
+  const key = getServerEnv("MATCH_AUX_SIGNING_KEY");
   if (!base || !key || key.length < 32) throw new Error("match_aux_not_configured");
   const url = new URL("/v1/simulate", base);
   if (url.protocol !== "https:") throw new Error("match_aux_https_required");
@@ -46,6 +48,7 @@ export async function simulateOnMatchAux(input: {
   const signature = Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
   const response = await fetch(url, {
     method: "POST",
+    redirect: "manual",
     headers: {
       "content-type": "application/json",
       "x-pfm-timestamp": timestamp,

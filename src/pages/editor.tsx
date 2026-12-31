@@ -6,6 +6,7 @@
 // ============================================================================
 
 import { lazy, Suspense, useState } from "react";
+import { Link } from "@tanstack/react-router";
 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
@@ -36,6 +37,12 @@ export function EditorPage() {
 
   return (
     <main className="mx-auto max-w-6xl px-4 py-8">
+      <Link
+        to="/dashboard"
+        className="mb-4 inline-flex min-h-11 items-center rounded-lg px-2 text-sm text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+      >
+        Voltar ao dashboard
+      </Link>
       <h1 className="font-display text-3xl uppercase tracking-wide">Editor e customização</h1>
       <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
         Edite elencos, clubes e competições do jogo. Tudo fica salvo no seu navegador e é aplicado

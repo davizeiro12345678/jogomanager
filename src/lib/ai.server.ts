@@ -5,6 +5,8 @@
 // It deliberately has no Chat Completions fallback: a misconfigured migration
 // must fail closed instead of silently calling a different model or API shape.
 
+import { getServerEnvObject } from "./cloudflare-env.server";
+
 export type AiErrorKind = "rate_limit" | "no_credits" | "unavailable" | "unknown";
 
 export class AiError extends Error {
@@ -76,7 +78,7 @@ type Environment = Record<string, string | undefined>;
  * legacy OpenAI-compatible variables out of this path prevents accidental
  * provider fallback after migration.
  */
-export function resolveAnthropicConfig(env: Environment = process.env): AnthropicConfig {
+export function resolveAnthropicConfig(env: Environment = getServerEnvObject()): AnthropicConfig {
   const apiKey = env["ANTHROPIC_API_KEY"]?.trim();
   const url = (env["ANTHROPIC_MESSAGES_URL"] ?? DEFAULT_ANTHROPIC_MESSAGES_URL).trim();
   const model = (env["ANTHROPIC_MODEL"] ?? DEFAULT_ANTHROPIC_MODEL).trim();
@@ -387,6 +389,7 @@ export async function* callModelStream(messages: ChatMessage[]): AsyncGenerator<
         accept: "text/event-stream",
       },
       body: JSON.stringify(request),
+      redirect: "manual",
       // No artificial fixed timeout: callers may cancel their own request, and
       // streaming prevents a long valid answer from being killed at 30 seconds.
     });

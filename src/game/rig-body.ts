@@ -18,9 +18,10 @@ import * as THREE from "three";
 
 import type { Proportions, PlayerLook } from "./player-model";
 import type { PlayerMaterials } from "./player-materials";
-import { buildSculptedFace } from "./player-sculpt";
-import { footballShorts } from "./player-shorts";
-import { FINGER_CENTERS_Y, FINGER_LENGTHS, fingerX } from "./player-hands";
+import { looseShirtHem, shadeUnderHem } from "./loose-shirt";
+import { sculptedFaceSteps } from "./player-sculpt";
+import { footballShorts, SHORTS_HEM } from "./player-shorts";
+import { FINGER_CENTERS_Y, FINGER_LENGTHS, FINGER_RADII, fingerX } from "./player-hands";
 import {
   armbandMaterial,
   studMaterial,
@@ -34,6 +35,7 @@ import {
   anatomicalNail,
   tailoredSleeve,
   shoulderSleeve,
+  wrappedBand,
   anatomicalSection,
   neckSurface,
   palmSurface,
@@ -45,12 +47,15 @@ import {
   forearmTattooSurface,
   footballBoot,
   footballBootUpperY,
+  footballBootStuds,
+  footballBootTongue,
   mergeRigParts,
   rigPart,
   refreshSurfaceNormals,
   type RigMesh,
   type RigPart,
 } from "./rig-geometry";
+import { finishBuild, type BuildSteps } from "./build-steps";
 import { withRigGeometryContext } from "./rig-geometry-worker-client";
 
 /** Segmentação por qualidade, como no rig original. */
@@ -59,6 +64,13 @@ export interface RigSegments {
   cap: number;
 }
 
+export type MatchFace = (
+  head: RigPart[],
+  P: Proportions,
+  look: PlayerLook,
+  skin: THREE.Material,
+) => BuildSteps<void>;
+
 export interface RigBodyContext {
   P: Proportions;
   look: PlayerLook;
@@ -66,6 +78,9 @@ export interface RigBodyContext {
   /** qualidade alta: detalhes finos de rosto, músculos e mechas de cabelo */
   hi: boolean;
   portrait?: boolean;
+  /** Paints eyes, brows and mouth on a match head. Portraits and cutscenes own
+   * an animated face instead, so their download leaves this module out. */
+  matchFace?: MatchFace | undefined;
   /** Optional bounded facial tessellation for narrative close-ups. */
   headSampling?: { columns: number; rows: number } | undefined;
   /** Staff actors reuse the athlete skeleton with full-length cloth trousers. */
@@ -248,8 +263,12 @@ function garmentTopstitch(geometry: THREE.BufferGeometry, value: number) {
   return geometry;
 }
 
+/** Most players let the shirt hang; a stable minority tucks it in. */
+export const wearsShirtLoose = (look: Pick<PlayerLook, "seed">) => (look.seed >>> 3) % 7 !== 0;
+
 /** Constrói o corpo completo. Devolve malhas já mescladas por junta. */
-function buildRigBodyUnprepared(ctx: RigBodyContext): RigBody {
+/** The whole body, pausing between parts so a live match can build it in slices. */
+export function* rigBodySteps(ctx: RigBodyContext): BuildSteps<RigBody> {
   const { P, look, segs, hi, mats, handR, handMat } = ctx;
   const portrait = ctx.portrait ?? true;
   const skin = mats.skin;
@@ -297,46 +316,60 @@ function buildRigBodyUnprepared(ctx: RigBodyContext): RigBody {
     ),
   ];
   if (!ctx.trousers) {
-    // Bake the waistband into the same hips mesh as the shorts.
+    // Bake a snug elastic waistband into the same hips mesh so the tucked
+    // jersey meets the shorts flush without a floating gap or z-fighting.
     hips.push(
       rigPart(
         withOpeningLeg(
           ellipticalGarmentRing(
-            P.hipW * 0.62,
+            P.hipW * 0.618,
             P.chestD * 0.87,
-            Math.max(P.hipH * 0.024, 0.002),
+            Math.max(P.hipH * 0.026, 0.0022),
             Math.max(12, segs.radial),
             hi ? 5 : 4,
           ),
           1,
         ),
         shorts,
-        { position: [0, P.hipH * 0.49, 0] },
+        { position: [0, P.hipH * 0.495, 0] },
         cast,
       ),
     );
     if (hi) {
-      const shortsHemY = -P.hipH * 0.4 - P.thigh * 0.49;
-      const shortsHemTube = Math.max(P.legR * 0.026, 0.0016);
+      const panel = hips[0]!.geometry;
+      const cloth = panel.getAttribute("position");
+      const owner = panel.getAttribute("openingLeg");
+      const hemY = -P.hipH * 0.4 - P.thigh * SHORTS_HEM;
       for (const side of SIDES) {
-        // A short curved outseam anchors the waistband to each leg opening.
-        // It is marked with the same femur identity as the opening, so a
-        // stride carries the stitch with its own shorts panel rather than
-        // shearing it through the centre seam.
+        // Sew the outseam onto the outermost vertex of each cloth ring. A curve
+        // through fixed landmarks floated clear of the hip as two loose wires.
+        // Interpolate at z = 0: snapping to the nearest vertex made it zigzag.
+        const rings = new Map<number, { front: THREE.Vector3; back: THREE.Vector3 }>();
+        for (let i = 0; i < cloth.count; i++) {
+          const y = cloth.getY(i);
+          const z = cloth.getZ(i);
+          if (cloth.getX(i) * side < P.hipW * 0.36 || owner.getX(i) === -side || y < hemY - 1e-5)
+            continue;
+          const key = Math.round(y * 1e4);
+          const point = new THREE.Vector3(cloth.getX(i), y, z);
+          const ring = rings.get(key) ?? { front: point, back: point };
+          if (z >= 0 && (ring.front.z < 0 || z < ring.front.z)) ring.front = point;
+          if (z <= 0 && (ring.back.z > 0 || z > ring.back.z)) ring.back = point;
+          rings.set(key, ring);
+        }
+        const points = [...rings.values()]
+          .map(({ front, back }) => {
+            const span = front.z - back.z;
+            return back.clone().lerp(front, span > 1e-6 ? -back.z / span : 0);
+          })
+          .sort((p, q) => q.y - p.y)
+          .filter((point) => point.y < P.hipH * 0.46 && point.y > hemY + P.hipH * 0.02);
         const outseam = withOpeningLeg(
           garmentTopstitch(
             new THREE.TubeGeometry(
-              new THREE.CatmullRomCurve3([
-                new THREE.Vector3(side * P.hipW * 0.48, P.hipH * 0.42, P.chestD * 0.76),
-                new THREE.Vector3(side * P.hipW * 0.53, -P.hipH * 0.15, P.legR * 1.24),
-                new THREE.Vector3(
-                  side * (P.hipW * 0.36 + P.legR * 0.9),
-                  shortsHemY + shortsHemTube * 1.5,
-                  P.legR * 1.19,
-                ),
-              ]),
-              6,
-              Math.max(P.hipH * 0.007, 0.0008),
+              new THREE.CatmullRomCurve3(points),
+              11,
+              Math.max(P.hipH * 0.0065, 0.0008),
               3,
               false,
             ),
@@ -357,26 +390,42 @@ function buildRigBodyUnprepared(ctx: RigBodyContext): RigBody {
             athleticTorsoSurface(
               anatomicalSection(
                 [
-                  { y: -P.hipH * 0.12, width: P.hipW * 0.59, depth: P.chestD * 0.85 },
-                  { y: P.spineLen * 0.4, width: P.chestW * 0.73, depth: P.chestD * 0.9 },
-                  { y: P.spineLen * 1.06, width: P.chestW * 0.98, depth: P.chestD * 1.025 },
+                  // Hidden tucked tail stays safely inside the shorts rise; the
+                  // waist ring right at y ≈ 0 meets the shorts waistband flush.
+                  { y: -P.hipH * 0.12, width: P.hipW * 0.555, depth: P.chestD * 0.765 },
+                  { y: P.hipH * 0.03, width: P.hipW * 0.606, depth: P.chestD * 0.854 },
+                  {
+                    y: P.spineLen * 0.4,
+                    width: P.chestW * 0.85,
+                    depth: P.chestD * 0.9,
+                    centerDepth: P.chestD * 0.055,
+                  },
+                  {
+                    y: P.spineLen * 1.06,
+                    width: P.chestW * 0.925,
+                    depth: P.chestD * 0.97,
+                    centerDepth: -P.chestD * 0.035,
+                  },
                   {
                     y: P.spineLen + P.chestLen * 0.4,
-                    width: P.chestW * 1.015,
-                    depth: P.chestD * 1.025,
+                    width: P.chestW * (look.bodyType === "strong" ? 1.055 : 1.021),
+                    depth: P.chestD * 1.035,
+                    centerDepth: -P.chestD * 0.025,
                   },
                   {
                     y: P.spineLen + P.chestLen * 0.73,
-                    width: P.shoulderW * 0.54,
-                    depth: P.chestD * 0.885,
+                    width: P.shoulderW * 0.525,
+                    depth: P.chestD * 0.84,
+                    centerDepth: -P.chestD * 0.046,
                   },
                   {
                     y: P.spineLen + P.chestLen * 0.87,
                     // Carry the clavicle towards the sleeve before turning
                     // into the neck. The former early taper left a visible
                     // hollow beside a separate rounded deltoid cap.
-                    width: P.shoulderW * 0.475,
-                    depth: P.chestD * 0.76,
+                    width: P.shoulderW * 0.435,
+                    depth: P.chestD * 0.72,
+                    centerDepth: -P.chestD * 0.024,
                   },
                   {
                     y: P.spineLen + P.chestLen * 0.96,
@@ -394,6 +443,7 @@ function buildRigBodyUnprepared(ctx: RigBodyContext): RigBody {
               ),
               P.chestW,
               torsoHeight,
+              portrait,
             ),
             P.chestW,
           ),
@@ -411,37 +461,87 @@ function buildRigBodyUnprepared(ctx: RigBodyContext): RigBody {
   // on every club kit.
   spine.push(
     rigPart(
-      ellipticalGarmentRing(
-        P.hipW * 0.605,
-        P.chestD * 0.865,
-        Math.max(P.hipH * 0.021, 0.0019),
-        Math.max(12, segs.radial),
-        hi ? 5 : 4,
+      shirtUv(
+        ellipticalGarmentRing(
+          P.hipW * 0.608,
+          P.chestD * 0.858,
+          Math.max(P.hipH * 0.017, 0.0016),
+          Math.max(12, segs.radial),
+          hi ? 5 : 4,
+        ).translate(0, P.hipH * 0.032, 0),
       ),
       jersey,
-      { position: [0, torsoBottom + P.hipH * 0.012, 0] },
+      undefined,
       cast,
     ),
   );
+  if (hi && !ctx.trousers && wearsShirtLoose(look)) {
+    const hem = looseShirtHem(P, spine[0]!.geometry, hips[0]!.geometry, look.seed);
+    const position = hem.getAttribute("position");
+    const uv = hem.getAttribute("uv");
+    // Below the printed panel the atlas is read back upwards, so stripes and
+    // plain colours simply continue to the hem.
+    for (let i = 0; i < uv.count; i++)
+      uv.setXY(
+        i,
+        shirtPanelU(position.getX(i), position.getZ(i)),
+        Math.abs((position.getY(i) - torsoBottom) / torsoHeight),
+      );
+    shadeUnderHem(hips[0]!.geometry, P.hipH);
+    spine.push(rigPart(hem, jersey, undefined, cast));
+  }
   if (hi) {
+    // Follow the sewn shirt surface, not fixed coordinates that float when
+    // an athlete's chest or shoulder outline changes. Use the shirt atlas
+    // again so the thin stitch cannot pick up an unrelated crest or number.
+    const shirt = spine[0]!.geometry;
+    const position = shirt.getAttribute("position");
+    const rows = shirt.userData["surfaceSeams"] as readonly (readonly [number, number])[];
     for (const side of SIDES) {
+      const points: THREE.Vector3[] = [];
+      for (const v of [0.035, 0.22, 0.46, 0.62, 0.75, 0.85]) {
+        const y = torsoBottom + torsoHeight * v;
+        let r = 0;
+        while (r < rows.length - 2 && position.getY(rows[r + 1]![0]) < y) r++;
+        const [low, end] = rows[r]!;
+        const [high] = rows[r + 1]!;
+        const a = ((side === 1 ? 0.19 : 0.81) + side * v * 0.016) * (end - low);
+        const col = Math.floor(a);
+        const u = a - col;
+        const t = THREE.MathUtils.clamp(
+          (y - position.getY(low)) / (position.getY(high) - position.getY(low)),
+          0,
+          1,
+        );
+        const point = new THREE.Vector3();
+        for (const axis of [0, 2] as const)
+          point.setComponent(
+            axis,
+            THREE.MathUtils.lerp(
+              THREE.MathUtils.lerp(
+                position.getComponent(low + col, axis),
+                position.getComponent(low + col + 1, axis),
+                u,
+              ),
+              THREE.MathUtils.lerp(
+                position.getComponent(high + col, axis),
+                position.getComponent(high + col + 1, axis),
+                u,
+              ),
+              t,
+            ),
+          );
+        point.multiplyScalar(1.002).setY(y);
+        points.push(point);
+      }
       const seam = new THREE.TubeGeometry(
-        new THREE.CatmullRomCurve3([
-          new THREE.Vector3(side * P.hipW * 0.6, torsoBottom + P.hipH * 0.018, P.chestD * 0.33),
-          new THREE.Vector3(side * P.chestW * 0.76, P.spineLen * 0.4, P.chestD * 0.36),
-          new THREE.Vector3(side * P.chestW * 1.0, P.spineLen + P.chestLen * 0.3, P.chestD * 0.4),
-          new THREE.Vector3(
-            side * P.shoulderW * 0.58,
-            P.spineLen + P.chestLen * 0.72,
-            P.chestD * 0.31,
-          ),
-        ]),
+        new THREE.CatmullRomCurve3(points),
         8,
-        Math.max(P.hipH * 0.012, 0.0012),
+        Math.max(P.hipH * 0.009, 0.0011),
         3,
         false,
       );
-      spine.push(rigPart(garmentTopstitch(seam, 0.87), jersey, undefined, cast));
+      spine.push(rigPart(shirtUv(garmentTopstitch(seam, 0.87)), jersey, undefined, cast));
     }
   }
 
@@ -458,6 +558,7 @@ function buildRigBodyUnprepared(ctx: RigBodyContext): RigBody {
       trim,
     ),
   ];
+  yield;
   if (look.collar === "v") {
     chest.push(
       rigPart(new THREE.BoxGeometry(P.neckR * 1.1, P.neckR * 1.1, P.neckR * 0.16), trim, {
@@ -542,8 +643,18 @@ function buildRigBodyUnprepared(ctx: RigBodyContext): RigBody {
         anatomicalSection(
           [
             { y: -P.neckLen * 0.12, width: P.neckR * 1.3, depth: P.neckR * 1.12 },
-            { y: P.neckLen * 0.16, width: P.neckR * 1.11, depth: P.neckR * 0.98 },
-            { y: P.neckLen * 0.65, width: P.neckR * 0.87, depth: P.neckR * 0.82 },
+            {
+              y: P.neckLen * 0.16,
+              width: P.neckR * 1.095,
+              depth: P.neckR * 1.015,
+              centerDepth: -P.neckR * 0.05,
+            },
+            {
+              y: P.neckLen * 0.65,
+              width: P.neckR * 0.945,
+              depth: P.neckR * 0.84,
+              centerDepth: -P.neckR * 0.035,
+            },
             { y: P.neckLen * 1.25, width: P.neckR * 0.93, depth: P.neckR * 0.86 },
           ],
           segs.radial,
@@ -559,8 +670,10 @@ function buildRigBodyUnprepared(ctx: RigBodyContext): RigBody {
 
   /* --------------------------------------------------------------- rosto */
 
-  const sculpt = buildSculptedFace(P, look, mats, hi, portrait, ctx.headSampling);
+  yield;
+  const sculpt = yield* sculptedFaceSteps(P, look, mats, hi, portrait, ctx.headSampling);
   const { head, face, eyes, jaw, eyelidUpperL, eyelidLowerL, eyelidUpperR, eyelidLowerR } = sculpt;
+  if (hi && !portrait && ctx.matchFace) yield* ctx.matchFace(head, P, look, skin);
   const hairParts = sculpt.hair;
   const hairSecondaryParts = sculpt.hairSecondary;
 
@@ -615,46 +728,50 @@ function buildRigBodyUnprepared(ctx: RigBodyContext): RigBody {
         cast,
       ),
     );
-    if (look.sleeves === "short")
-      arm.push(
-        rigPart(
-          clothSurface(shoulderSleeve(P.upperArm, P.armR, segs.radial, side), 0.001),
-          jerseyPlain,
-          undefined,
-          cast,
-        ),
-      );
+    const shortSleeve =
+      look.sleeves === "short"
+        ? clothSurface(shoulderSleeve(P.upperArm, P.armR, segs.radial, side), 0.001)
+        : undefined;
+    if (shortSleeve) arm.push(rigPart(shortSleeve, jerseyPlain, undefined, cast));
     if (look.sleeves === "short")
       arm.push(
         rigPart(
           ellipticalGarmentRing(
-            P.armR * 1.08,
-            P.armR * 0.98,
-            Math.max(P.armR * 0.026, 0.0012),
+            P.armR * 1.14,
+            P.armR * 1.27,
+            Math.max(P.armR * 0.028, 0.0014),
             Math.max(10, segs.radial),
             hi ? 5 : 4,
           ),
           jerseyPlain,
-          { position: [0, -P.upperArm * 0.475, 0] },
+          { position: [0, -P.upperArm * 0.478, 0] },
           cast,
         ),
       );
     if (look.captain && isLeft)
       arm.push(
         rigPart(
-          new THREE.CylinderGeometry(P.armR * 1.16, P.armR * 1.15, 0.04, segs.radial),
+          wrappedBand(
+            shortSleeve ?? arm[0]!.geometry,
+            -P.upperArm * 0.38,
+            0.042,
+            P.armR * 0.05,
+            segs.radial,
+          ),
           armbandMaterial(),
-          { position: [0, -P.upperArm * 0.39, 0] },
         ),
       );
-    fore.push(
-      rigPart(
-        anatomicalLimb("forearm", P.foreArm, P.armR, segs.radial, false, undefined, side),
-        sleeveMat,
-        undefined,
-        cast,
-      ),
+    yield;
+    const forearm = anatomicalLimb(
+      "forearm",
+      P.foreArm,
+      P.armR,
+      segs.radial,
+      false,
+      undefined,
+      side,
     );
+    fore.push(rigPart(forearm, sleeveMat, undefined, cast));
     if (look.sleeves === "long")
       fore.push(
         rigPart(
@@ -674,9 +791,8 @@ function buildRigBodyUnprepared(ctx: RigBodyContext): RigBody {
     if (taped)
       fore.push(
         rigPart(
-          new THREE.CylinderGeometry(P.armR * 0.64, P.armR * 0.58, 0.032, segs.radial),
+          wrappedBand(forearm, -P.foreArm * 0.89, 0.032, P.armR * 0.05, segs.radial),
           tapeMaterial(),
-          { position: [0, -P.foreArm * 0.89, 0] },
         ),
       );
     const inked =
@@ -690,15 +806,34 @@ function buildRigBodyUnprepared(ctx: RigBodyContext): RigBody {
         ),
       );
 
+    yield;
     /* A flattened palm, four separate fingers and an opposed thumb. */
     hand.push(
       rigPart(
         palmSurface(
           anatomicalSection(
             [
-              { y: -handR * 1.5, width: handR * 0.67, depth: handR * 0.27 },
-              { y: -handR * 0.85, width: handR * 0.77, depth: handR * 0.34 },
-              { y: -handR * 0.25, width: handR * 0.59, depth: handR * 0.32 },
+              // Taper the distal edge inside the finger roots. A flat, thick
+              // cap casts a black strip across the knuckles in a relaxed pose.
+              {
+                y: -handR * 1.53,
+                width: handR * 0.608,
+                depth: handR * 0.065,
+                centerDepth: handR * 0.02,
+              },
+              {
+                y: -handR * 1.36,
+                width: handR * 0.668,
+                depth: handR * 0.19,
+                centerDepth: handR * 0.014,
+              },
+              { y: -handR * 0.85, width: handR * 0.69, depth: handR * 0.325 },
+              { y: -handR * 0.36, width: handR * 0.595, depth: handR * 0.37 },
+              {
+                y: -handR * 0.06,
+                width: P.armR * (look.gloves ? 0.59 : 0.54),
+                depth: P.armR * (look.gloves ? 0.47 : 0.42),
+              },
               {
                 y: handR * 0.08,
                 width: P.armR * (look.gloves ? 0.6 : 0.55),
@@ -717,6 +852,7 @@ function buildRigBodyUnprepared(ctx: RigBodyContext): RigBody {
           ),
           handR,
           side,
+          look.gloves ? undefined : { width: P.armR * 0.538, depth: P.armR * 0.42 },
         ),
         handMat,
         undefined,
@@ -755,15 +891,15 @@ function buildRigBodyUnprepared(ctx: RigBodyContext): RigBody {
       );
     }
     const thumbTransform = {
-      position: [-side * handR * 0.08, -handR * 0.27, handR * 0.08] as const,
-      rotation: [0.18, 0, -side * 0.55] as const,
+      position: [side * handR * 0.127, -handR * 0.32, handR * 0.119] as const,
+      rotation: [-0.3, -side * 0.32, side * 0.45] as const,
     };
     // The old capsule made every thumb look like a smooth peg beside the
     // articulated fingers. Reuse the tapered phalanx and its normal detail;
     // it stays inside the existing thumb joint/material draw.
     thumb.push(
       rigPart(
-        anatomicalFinger(handR * 0.195, handR * 0.62, portrait ? 4 : 2),
+        anatomicalFinger(handR * 0.195, handR * 0.82, portrait ? 4 : 2),
         handMat,
         thumbTransform,
         cast,
@@ -772,34 +908,32 @@ function buildRigBodyUnprepared(ctx: RigBodyContext): RigBody {
     if (hi && !look.gloves)
       thumb.push(
         rigPart(
-          anatomicalNail(handR * 0.195, handR * 0.62, portrait ? 16 : 8),
+          anatomicalNail(handR * 0.195, handR * 0.82, portrait ? 16 : 8),
           handMat,
           thumbTransform,
           cast,
         ),
       );
-    for (let i = 0; i < 4; i++) {
-      handDetail.push(
-        rigPart(
-          anatomicalFinger(handR * 0.15, handR * FINGER_LENGTHS[i]!, portrait ? 4 : 2),
-          handMat,
-          {
-            position: [fingerX(i, handR, side), -handR * FINGER_CENTERS_Y[i]!, handR * 0.05],
-            rotation: [0.28, 0, side * (i - 1.5) * 0.035],
-          },
-        ),
-      );
-      if (hi && !look.gloves)
-        handDetail.push(
-          rigPart(
-            anatomicalNail(handR * 0.15, handR * FINGER_LENGTHS[i]!, portrait ? 16 : 8),
-            handMat,
-            {
-              position: [fingerX(i, handR, side), -handR * FINGER_CENTERS_Y[i]!, handR * 0.05],
-              rotation: [0.28, 0, side * (i - 1.5) * 0.035],
-            },
-          ),
+    for (const i of [0, 1, 2, 3] as const) {
+      yield;
+      const radius = handR * FINGER_RADII[i];
+      const length = handR * FINGER_LENGTHS[i];
+      const transform = {
+        position: [fingerX(i, handR, side), -handR * FINGER_CENTERS_Y[i], handR * 0.02],
+        rotation: [-0.055, 0, side * (i - 1.5) * 0.039],
+      } as const;
+      const addDigit = (geometry: THREE.BufferGeometry) => {
+        // Carry the authored identity through the material merge; nails and
+        // finger edges must follow their own digit, even past an X midpoint.
+        const count = geometry.getAttribute("position").count;
+        geometry.setAttribute(
+          "fingerOwner",
+          new THREE.Uint8BufferAttribute(new Uint8Array(count).fill(i), 1),
         );
+        handDetail.push(rigPart(geometry, handMat, transform));
+      };
+      addDigit(anatomicalFinger(radius, length, portrait ? 4 : 2));
+      if (hi && !look.gloves) addDigit(anatomicalNail(radius, length, portrait ? 16 : 8));
     }
 
     // Retain the hidden upper thigh. Cutting it at 43% left an open window
@@ -808,6 +942,7 @@ function buildRigBodyUnprepared(ctx: RigBodyContext): RigBody {
     const thigh = ctx.trousers
       ? anatomicalLimb("thigh", P.thigh, P.legR, segs.radial, false, undefined, side)
       : footballThigh(P.thigh, P.legR, segs.radial, undefined, side);
+    yield;
     leg.push(rigPart(thigh, ctx.trousers ? shorts : skin, undefined, cast));
 
     /* Socks follow the real calf and taper into the ankle, including the
@@ -815,16 +950,16 @@ function buildRigBodyUnprepared(ctx: RigBodyContext): RigBody {
     const sockTop = ctx.trousers
       ? 0
       : look.sockHeight === "low"
-        ? 0.62
+        ? 0.46
         : look.sockHeight === "high"
-          ? 0.15
-          : 0.38;
+          ? 0.14
+          : 0.26;
     const calfProfile = [
-      [0, 0.76, 0.78],
-      [0.22, 0.84, 0.94],
-      [0.4, 0.86, 1.02],
-      [0.74, 0.56, 0.63],
-      [1, 0.41, 0.5],
+      [0, 0.75, 0.8],
+      [0.24, 0.8, 0.88],
+      [0.36, 0.82, 0.91],
+      [0.7, 0.54, 0.62],
+      [1, 0.42, 0.52],
     ];
     const calfAt = (u: number) => {
       const i = Math.max(0, calfProfile.findIndex((r) => r[0]! >= u) - 1);
@@ -833,6 +968,23 @@ function buildRigBodyUnprepared(ctx: RigBodyContext): RigBody {
       const t = THREE.MathUtils.clamp((u - a[0]!) / (b[0]! - a[0]!), 0, 1);
       return [a[1]! + (b[1]! - a[1]!) * t, a[2]! + (b[2]! - a[2]!) * t];
     };
+    const calfPosteriorShiftAt = (u: number) =>
+      -P.legR *
+      0.065 *
+      Math.sin(THREE.MathUtils.clamp(u, 0, 1) * Math.PI) ** 2 *
+      Math.exp(-(((u - 0.32) / 0.22) ** 2));
+    yield;
+    const sock = fittedLimbCover(
+      "calf",
+      P.shin,
+      P.legR,
+      segs.radial,
+      sockTop,
+      0.0024,
+      1.035,
+      undefined,
+      side,
+    );
     knee.push(
       rigPart(
         anatomicalLimb("calf", P.shin, P.legR, segs.radial, false, undefined, side),
@@ -840,52 +992,32 @@ function buildRigBodyUnprepared(ctx: RigBodyContext): RigBody {
         undefined,
         cast,
       ),
-      rigPart(
-        fittedLimbCover(
-          "calf",
-          P.shin,
-          P.legR,
-          segs.radial,
-          sockTop,
-          0.002,
-          1.035,
-          undefined,
-          side,
-        ),
-        ctx.trousers ? shorts : socks,
-        undefined,
-        cast,
-      ),
+      rigPart(sock, ctx.trousers ? shorts : socks, undefined, cast),
     );
     const [cuffW, cuffD] = calfAt(sockTop);
+    const cuffShiftZ = calfPosteriorShiftAt(sockTop);
     knee.push(
       rigPart(
-        new THREE.CylinderGeometry(
-          P.legR * cuffW! + 0.003,
-          P.legR * cuffW! + 0.003,
-          0.012,
-          segs.radial,
+        ellipticalGarmentRing(
+          P.legR * cuffW! + 0.0032,
+          P.legR * cuffD! + 0.0038,
+          Math.max(P.legR * 0.072, 0.0046),
+          Math.max(12, segs.radial),
+          hi ? 6 : 4,
         ),
         ctx.trousers ? shorts : socks,
-        { position: [0, -P.shin * sockTop, 0], scale: [1, 1, cuffD! / cuffW!] },
+        { position: [0, -P.shin * sockTop, cuffShiftZ] },
       ),
     );
-    if (look.sockTape) {
-      const [w, d] = calfAt(sockTop + 0.06);
+    if (look.sockTape)
       knee.push(
         rigPart(
-          new THREE.CylinderGeometry(
-            P.legR * w! + 0.0035,
-            P.legR * w! + 0.0035,
-            0.014,
-            segs.radial,
-          ),
+          wrappedBand(sock, -P.shin * (sockTop + 0.06), 0.015, 0.0024, segs.radial),
           tapeMaterial(),
-          { position: [0, -P.shin * (sockTop + 0.06), 0], scale: [1, 1, d! / w!] },
         ),
       );
-    }
 
+    yield;
     /* The boot is one sculpted last rather than three spheres and a box. */
     const upperPoint = (x: number, z: number, lift = P.footH * 0.017) =>
       new THREE.Vector3(x, footballBootUpperY(P.footLen, P.footH, x, z, side) + lift, z);
@@ -905,25 +1037,26 @@ function buildRigBodyUnprepared(ctx: RigBodyContext): RigBody {
       rigPart(footballBoot(P.footLen, P.footH, segs.radial, true), sole, undefined, cast),
     );
     if (hi) {
-      // A padded tongue and an open heel-counter seam turn the sculpted last
-      // into a recognisable football boot in close-ups.  Both use materials
-      // the ankle already owns, keeping the visible draw count unchanged.
+      // A snug knit boot ankle collar, sleek flat tongue, and heel-counter seam
+      // turn the sculpted last into a modern pro football boot without extra draws.
       ankle.push(
         rigPart(
-          new THREE.CapsuleGeometry(P.footH * 0.14, P.footLen * 0.22, 2, 6),
+          ellipticalGarmentRing(
+            P.legR * 0.435,
+            P.legR * 0.505,
+            Math.max(P.footH * 0.032, 0.002),
+            Math.max(12, segs.radial),
+            portrait ? 6 : 4,
+          ),
           boot,
-          {
-            position: [
-              0,
-              footballBootUpperY(P.footLen, P.footH, 0, P.footLen * 0.16, side) - P.footH * 0.03,
-              P.footLen * 0.16,
-            ],
-            rotation: [Math.PI / 2, 0, 0],
-            scale: [1, 0.72, 1],
-          },
+          { position: [0, P.footH * 0.04, 0] },
           cast,
         ),
       );
+      // A padded tongue and an open heel-counter seam turn the sculpted last
+      // into a recognisable football boot in close-ups.  Both use materials
+      // the ankle already owns, keeping the visible draw count unchanged.
+      ankle.push(rigPart(footballBootTongue(P.footLen, P.footH, side), boot, undefined, cast));
       ankle.push(
         rigPart(
           new THREE.TubeGeometry(
@@ -949,9 +1082,11 @@ function buildRigBodyUnprepared(ctx: RigBodyContext): RigBody {
         uv: number[] = [],
         index: number[] = [];
       for (let row = 0; row <= 4; row++) {
-        const z = P.footLen * (0.03 + row * 0.065);
+        const z = P.footLen * (-0.035 + row * 0.088);
         for (const edge of [-1, 1]) {
-          const x = P.footH * (bootSide * (0.46 + row * 0.012) + edge * 0.018);
+          const taper = Math.sin((row / 4) * Math.PI);
+          const sweep = 0.42 + row * 0.034 - taper * 0.08;
+          const x = P.footH * (bootSide * sweep + edge * (0.013 + taper * 0.065));
           const point = upperPoint(x, z, P.footH * 0.01);
           positions.push(point.x, point.y, point.z);
           uv.push((edge + 1) / 2, row / 4);
@@ -979,9 +1114,9 @@ function buildRigBodyUnprepared(ctx: RigBodyContext): RigBody {
         rigPart(
           new THREE.TubeGeometry(
             new THREE.CatmullRomCurve3([
-              upperPoint(-P.footH * 0.25, laceZ),
+              upperPoint(-P.footH * 0.25, laceZ - P.footLen * 0.022 * (i % 2 ? 1 : -1)),
               upperPoint(0, laceZ + P.footLen * 0.012, P.footH * 0.036),
-              upperPoint(P.footH * 0.25, laceZ),
+              upperPoint(P.footH * 0.25, laceZ + P.footLen * 0.022 * (i % 2 ? 1 : -1)),
             ]),
             portrait ? 8 : 4,
             P.footH * 0.022,
@@ -1011,22 +1146,18 @@ function buildRigBodyUnprepared(ctx: RigBodyContext): RigBody {
         bootAccent,
       ),
     );
-    for (const [sx, sz] of [
-      [-0.3, 0.36],
-      [0.3, 0.36],
-      [-0.32, 0.02],
-      [0.32, 0.02],
-      [0, -0.28],
-    ] as const) {
+    for (const stud of footballBootStuds(P.footLen, P.footH, side)) {
       bootDetail.push(
-        rigPart(new THREE.ConeGeometry(0.011, 0.022, 5), studMaterial(), {
-          position: [sx * P.footH, -P.footH * 0.78, sz * P.footLen],
-          rotation: [Math.PI, 0, 0],
-        }),
+        rigPart(
+          new THREE.CylinderGeometry(stud.radius, stud.radius * 0.56, stud.height, 5),
+          studMaterial(),
+          { position: [stud.x, stud.y, stud.z] },
+        ),
       );
     }
   }
 
+  yield;
   /* ------------------------------------------------------------- merge */
 
   const merged = {
@@ -1103,7 +1234,7 @@ export function buildRigBody(ctx: RigBodyContext): RigBody {
     ...(ctx.headSampling ? [`head-${ctx.headSampling.columns}x${ctx.headSampling.rows}`] : []),
   ].join(":");
   return withRigGeometryContext(String(ctx.look.seed), style, lod, () =>
-    buildRigBodyUnprepared(ctx),
+    finishBuild(rigBodySteps(ctx)),
   );
 }
 

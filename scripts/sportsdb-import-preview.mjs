@@ -66,9 +66,16 @@ createServer(async (request, response) => {
       );
       response.writeHead(200, { "Content-Type": "application/json" });
       response.end(JSON.stringify(values));
-    } else if (url.pathname === "/api/rows" && tables.includes(url.searchParams.get("table"))) {
+    } else if (url.pathname === "/api/rows") {
+      const tableIndex = tables.indexOf(url.searchParams.get("table") ?? "");
+      if (tableIndex < 0) {
+        response.writeHead(404);
+        response.end();
+        return;
+      }
+      const tableName = tables[tableIndex];
       const r = await fetch(
-        `${base}/${url.searchParams.get("table")}?select=*&order=source_id&limit=8`,
+        `${base}/${encodeURIComponent(tableName)}?select=*&order=source_id&limit=8`,
         { headers },
       );
       response.writeHead(r.status, { "Content-Type": "application/json" });
@@ -80,9 +87,9 @@ createServer(async (request, response) => {
       response.writeHead(404);
       response.end();
     }
-  } catch (error) {
+  } catch {
     response.writeHead(503, { "Content-Type": "application/json" });
-    response.end(JSON.stringify({ error: String(error) }));
+    response.end(JSON.stringify({ error: "Preview query failed" }));
   }
 }).listen(4339, "127.0.0.1", () =>
   console.log("Read-only import verification: http://127.0.0.1:4339"),

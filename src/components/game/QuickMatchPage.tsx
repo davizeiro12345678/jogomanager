@@ -1,6 +1,17 @@
 import { Link } from "@tanstack/react-router";
-import { Play, Shuffle } from "lucide-react";
-import { lazy, memo, Suspense, useId, useRef, useState } from "react";
+import { Play, Shuffle, ArrowLeftRight } from "lucide-react";
+import {
+  type CSSProperties,
+  lazy,
+  memo,
+  Suspense,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 
 import AccessibilitySettings from "@/components/accessibility/AccessibilitySettings";
 import { Crest } from "@/components/game/Crest";
@@ -14,28 +25,61 @@ import {
   DEFAULT_QUICK_MATCH_LEAGUE,
   preloadQuickMatchCatalog,
   quickMatchLeagueGroups,
+  quickMatchLeagueOptionLabel,
   QUICK_MATCH_LEAGUE_DIRECTORY,
   type QuickMatchLeagueGroup,
 } from "@/game/quick-match-catalog";
+import { RefereeWhistle } from "@/game/referee-whistle";
+import { refereeWhistleMessages } from "@/i18n/referee-whistle";
+import { featureMessages } from "@/i18n/feature-messages";
 import { useT } from "@/i18n/provider";
+import { quickMatchStrengthMessages } from "@/i18n/quick-match-strength";
 import { existingCareerAnalyticsId } from "@/lib/career-analytics-id";
 
 const QuickLive = lazy(loadQuickLive);
 const preloadQuickLive = () => loadQuickLive().catch(() => undefined);
 const DIFFS: Difficulty[] = ["facil", "normal", "dificil"];
+// Keep the native action disabled during SSR and until its event handlers exist.
+const subscribeHydration = () => () => {};
+const serverHydrated = () => false;
+const clientHydrated = () => true;
+
+const SWAP_TEAMS = {
+  pt: { label: "Inverter times" },
+  en: { label: "Swap teams" },
+  es: { label: "Intercambiar equipos" },
+};
 
 export function QuickMatchPage() {
   const { t, lang } = useT();
+  const hydrated = useSyncExternalStore(subscribeHydration, clientHydrated, serverHydrated);
   const [leagueId, setLeagueId] = useState(DEFAULT_QUICK_MATCH_LEAGUE.id);
   const [league, setLeague] = useState<League>(DEFAULT_QUICK_MATCH_LEAGUE);
   const [myClub, setMyClub] = useState(DEFAULT_QUICK_MATCH_LEAGUE.clubs[0]!.id);
   const [oppClub, setOppClub] = useState(DEFAULT_QUICK_MATCH_LEAGUE.clubs[1]!.id);
   const [difficulty, setDifficulty] = useState<Difficulty>("normal");
   const [started, setStarted] = useState(false);
+  const startButton = useRef<HTMLButtonElement>(null);
+  const restoreStartFocus = useRef(false);
+  useLayoutEffect(() => {
+    if (!started && restoreStartFocus.current && startButton.current) {
+      restoreStartFocus.current = false;
+      startButton.current.focus();
+    }
+  }, [started]);
   const [seed, setSeed] = useState(() => `quick-${Date.now()}`);
   const [catalogLoading, setCatalogLoading] = useState(false);
   const [catalogError, setCatalogError] = useState(false);
   const catalogRequest = useRef(0);
+  const [whistleEnabled, setWhistleEnabled] = useState(false);
+  const whistle = useRef<RefereeWhistle | null>(null);
+  useEffect(
+    () => () => {
+      whistle.current?.dispose();
+      whistle.current = null;
+    },
+    [],
+  );
 
   async function chooseLeague(id: string) {
     const request = ++catalogRequest.current;
@@ -95,34 +139,48 @@ export function QuickMatchPage() {
 
   if (started) {
     return (
-      <Suspense fallback={<MatchLoading />}>
-        <QuickLive
-          myId={myClub}
-          oppId={oppClub}
-          difficulty={difficulty}
-          seed={seed}
-          onExit={() => {
-            setSeed(`quick-${Date.now()}`);
-            setStarted(false);
-          }}
-        />
-      </Suspense>
+      <main>
+        <Suspense fallback={<MatchLoading />}>
+          <QuickLive
+            myId={myClub}
+            oppId={oppClub}
+            difficulty={difficulty}
+            seed={seed}
+            whistle={whistle.current}
+            onExit={() => {
+              whistle.current?.dispose();
+              whistle.current = null;
+              setSeed(`quick-${Date.now()}`);
+              restoreStartFocus.current = true;
+              setStarted(false);
+            }}
+          />
+        </Suspense>
+      </main>
     );
   }
 
   const leagueGroups = quickMatchLeagueGroups(lang);
+  const swapLabel = featureMessages(lang, SWAP_TEAMS).label;
+  const home = league.clubs.find((c) => c.id === myClub);
+  const away = league.clubs.find((c) => c.id === oppClub);
   const selectedLeagueSummary =
     QUICK_MATCH_LEAGUE_DIRECTORY.find((entry) => entry.id === leagueId) ?? league;
 
   return (
-    <main className="min-h-dvh bg-background px-4 py-6 sm:px-8 sm:py-10">
+    <main className="jm-quick min-h-dvh bg-background px-4 py-6 sm:px-8 sm:py-10">
       <div className="mx-auto max-w-5xl">
         {/* Keep the reading control in its column when the detected language
             changes the title width; reserve the mobile title's two lines. */}
-        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-4">
-          <h1 className="min-h-[2lh] font-display text-4xl uppercase tracking-wide sm:min-h-0">
-            {t("quick.title")}
-          </h1>
+        <div className="jm-quick-title grid grid-cols-[minmax(0,1fr)_auto] items-start gap-4">
+          <div>
+            <div className="jm-duel-score" aria-live="polite" aria-atomic="true">
+              {home?.short} <span>×</span> {away?.short}
+            </div>
+            <h1 className="min-h-[2lh] font-display text-4xl uppercase tracking-wide sm:min-h-0">
+              {t("quick.title")}
+            </h1>
+          </div>
           <AccessibilitySettings />
         </div>
         <p className="mt-1 text-sm text-muted-foreground">{t("quick.description")}</p>
@@ -168,7 +226,7 @@ export function QuickMatchPage() {
                 {t("screen.error")}
               </p>
             )}
-            <div className="mt-5 grid gap-3 sm:grid-cols-2 sm:gap-4">
+            <div className="jm-duel mt-5 grid items-center">
               <TeamPicker
                 title={t("quick.home")}
                 clubs={league.clubs}
@@ -176,6 +234,18 @@ export function QuickMatchPage() {
                 onChange={setMyClub}
                 disabled={oppClub}
               />
+              <button
+                type="button"
+                className="jm-exchange"
+                aria-label={swapLabel}
+                title={swapLabel}
+                onClick={() => {
+                  setMyClub(oppClub);
+                  setOppClub(myClub);
+                }}
+              >
+                <ArrowLeftRight size={19} aria-hidden="true" />
+              </button>
               <TeamPicker
                 title={t("quick.away")}
                 clubs={league.clubs}
@@ -218,8 +288,19 @@ export function QuickMatchPage() {
           >
             <Shuffle size={14} aria-hidden="true" /> {t("quick.random")}
           </button>
+          <label className="flex min-h-11 items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={whistleEnabled}
+              onChange={(e) => setWhistleEnabled(e.target.checked)}
+            />
+            {refereeWhistleMessages(lang).label}
+          </label>
           <button
+            ref={startButton}
             onClick={() => {
+              whistle.current?.dispose();
+              whistle.current = whistleEnabled ? RefereeWhistle.create() : null;
               setStarted(true);
               const careerId = existingCareerAnalyticsId();
               window.__lovableEvents?.track?.("project.match_started", {
@@ -230,7 +311,8 @@ export function QuickMatchPage() {
             }}
             onPointerEnter={preloadQuickLive}
             onFocus={preloadQuickLive}
-            disabled={catalogLoading || myClub === oppClub}
+            disabled={!hydrated || catalogLoading || myClub === oppClub}
+            aria-busy={!hydrated}
             className="flex min-h-12 items-center justify-center gap-2 rounded-lg bg-primary px-6 py-2 font-display text-base uppercase tracking-wide text-primary-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-40 sm:ms-auto"
           >
             <Play size={17} aria-hidden="true" /> {t("quick.start")}
@@ -260,26 +342,34 @@ function TeamPicker({
   onChange: (id: string) => void;
   disabled: string;
 }) {
+  const { lang } = useT();
+  const strengthMessages = quickMatchStrengthMessages(lang);
   const pickerId = useId();
   const selected = clubs.find((club) => club.id === value) ?? clubs[0]!;
   return (
-    <section className="min-w-0 overflow-hidden rounded-2xl border border-border bg-card">
+    <section
+      className="jm-side min-w-0 overflow-hidden rounded-2xl border border-border bg-card"
+      style={{ "--kit": selected.primary } as CSSProperties}
+    >
       <div aria-hidden="true" className="h-1" style={{ backgroundColor: selected.primary }} />
       <div className="p-4 sm:p-5">
         <h2 className="text-sm font-semibold text-muted-foreground">
           <label htmlFor={pickerId}>{title}</label>
         </h2>
         <div className="mt-3 grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3">
-          <Crest club={selected} size={40} detail="full" />
+          <Crest club={selected} size={56} detail="full" />
           <span className="min-w-0 break-words font-display text-lg leading-tight">
             {selected.name}
           </span>
           <span
             className="rounded-md border border-border px-2 py-1 text-xs tabular-nums"
-            aria-label={`Força de referência ${selected.strength}`}
+            aria-label={`${strengthMessages.accessibleLabel} ${selected.strength}`}
           >
-            Força {selected.strength}
+            {strengthMessages.label} {selected.strength}
           </span>
+        </div>
+        <div className="jm-strength" aria-hidden="true">
+          <i style={{ width: Math.min(100, Math.max(0, selected.strength)) + "%" }} />
         </div>
         <select
           id={pickerId}
@@ -305,7 +395,7 @@ const LeagueOptions = memo(function LeagueOptions({
     <optgroup key={country} label={country}>
       {leagues.map((entry) => (
         <option key={entry.id} value={entry.id}>
-          {entry.name}
+          {quickMatchLeagueOptionLabel(entry)}
         </option>
       ))}
     </optgroup>

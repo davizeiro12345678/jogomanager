@@ -163,8 +163,16 @@ export function observeStaticHierarchy(root: THREE.Group, onChange?: () => void)
       if (closed) return revision;
       // Tags can change directly without a hierarchy event. Reconnect at the
       // first changed boundary; subsequent reads settle any other boundaries.
+      // Static nodes have static parents inside the observed tree.
+      // Only the root may inherit a dynamic tag from outside this tree.
       for (const [object, wasDynamic] of nodes)
-        if (wasDynamic !== dynamic(object)) {
+        if (
+          wasDynamic !==
+          (object === root
+            ? dynamic(object)
+            : object.userData["cinematicDynamic"] === true ||
+              object.userData["staticBatchDynamic"] === true)
+        ) {
           detach(object);
           attach(object);
           mark();

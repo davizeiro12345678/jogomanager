@@ -32,7 +32,11 @@ const faces = new Map<number, Readonly<FaceMorphology>>();
 export function skinAlbedo(color: string): string {
   const hex = color.replace("#", "");
   const rgb = [0, 2, 4].map((start) => parseInt(hex.slice(start, start + 2), 16));
-  const corrected = [rgb[0]! * 0.96, rgb[1]! * 0.94, rgb[2]! * 0.91 + 20];
+  // Filmic tone mapping and the match grade push warm mid-tones to orange:
+  // pull the pigment a little towards its own luminance before they act.
+  const luminance = rgb[0]! * 0.3 + rgb[1]! * 0.59 + rgb[2]! * 0.11;
+  const muted = rgb.map((channel) => channel + (luminance - channel) * 0.16);
+  const corrected = [muted[0]! * 0.97, muted[1]! * 0.955, muted[2]! * 0.93 + 16];
   return (
     "#" +
     corrected
@@ -43,6 +47,36 @@ export function skinAlbedo(color: string): string {
       )
       .join("")
   );
+}
+
+const CLOTH_CEILING = 226;
+
+/** Even new white cotton returns about four fifths of the light. A pure white
+ * albedo clipped under the stadium key and erased every fold and shadow. */
+export function clothAlbedo(color: string): string {
+  const match = /^#([0-9a-f]{6})$/i.exec(color);
+  if (!match) return color;
+  const channels = [0, 2, 4].map((start) => parseInt(match[1]!.slice(start, start + 2), 16));
+  const brightest = Math.max(...channels);
+  if (brightest <= CLOTH_CEILING) return color;
+  return `#${channels
+    .map((value) =>
+      Math.round((value * CLOTH_CEILING) / brightest)
+        .toString(16)
+        .padStart(2, "0"),
+    )
+    .join("")}`;
+}
+
+/** What covers an arm below the short sleeve: a long sleeve, a thermal layer or
+ * nothing. The distant athlete painted only long forearms and forgot the
+ * thermal layer, so an arm changed colour when the camera came closer. */
+export function armAlbedo(
+  look: { sleeves: string; undershirt: boolean; undershirtColor: string; skin: string },
+  shirt: string,
+): string {
+  if (look.sleeves === "long") return clothAlbedo(shirt);
+  return look.undershirt ? clothAlbedo(look.undershirtColor) : skinAlbedo(look.skin);
 }
 
 /** A separate random stream preserves the saved athlete's skin, physique,

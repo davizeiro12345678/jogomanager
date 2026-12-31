@@ -32,6 +32,31 @@ describe("football choreography", () => {
       expect(pose).toEqual(before);
     }
   });
+  it("mirrors the ball contact between feet and never pushes the boot off the ball", () => {
+    const p = proportionsFor(lookFor("foot-contact", "MF"));
+    const hip = p.hipW * 0.36;
+    for (const action of ["pass", "shotPower", "cross", "trap"] as const) {
+      const contact = footballContactAt(action);
+      const rolls: number[] = [];
+      for (const offset of [-0.2, -0.1, 0.1, 0.2]) {
+        const target = { z: 0.45, height: 0.11 };
+        const left = sample(action, contact, "left");
+        const right = sample(action, contact, "right");
+        refineBallFootContact(left, action, contact, p, "left", { ...target, x: hip + offset });
+        refineBallFootContact(right, action, contact, p, "right", {
+          ...target,
+          x: -hip - offset,
+        });
+        expect(right.legRRoll).toBeCloseTo(-left.legLRoll, 6);
+        expect(right.legRPitch).toBeCloseTo(left.legLPitch, 6);
+        rolls.push(right.legRRoll);
+      }
+      // The ball moves toward -x here, and leg roll shares one sign convention
+      // on both sides (positive is +x), so the right boot has to follow it.
+      expect(rolls).toEqual([...rolls].sort((a, b) => b - a));
+      expect(rolls[0]! - rolls[3]!).toBeGreaterThan(0.1);
+    }
+  });
   it("keeps a slide near the turf instead of balancing it like a standing kick", () => {
     for (const foot of ["left", "right"] as const) {
       const p = proportionsFor(lookFor("sliding-athlete", "DF"));

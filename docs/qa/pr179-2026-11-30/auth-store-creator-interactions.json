@@ -1,0 +1,472 @@
+[
+  {
+    "name": "creator",
+    "path": "/new",
+    "errors": [],
+    "responses": [],
+    "events": [
+      "cookie-essentials",
+      "advance-unfilled"
+    ],
+    "before": {
+      "url": "/new",
+      "title": "Crie seu treinador e escolha seu clube · Pro Football Manager 3D",
+      "main": 1,
+      "h1": [
+        "Novo treinador"
+      ],
+      "buttons": [
+        {
+          "label": "1\nIdentidade",
+          "disabled": false
+        },
+        {
+          "label": "2",
+          "disabled": true
+        },
+        {
+          "label": "3",
+          "disabled": true
+        },
+        {
+          "label": "4",
+          "disabled": true
+        },
+        {
+          "label": "Brasil",
+          "disabled": false
+        },
+        {
+          "label": "África do Sul",
+          "disabled": false
+        },
+        {
+          "label": "🇦🇱\nAlbânia",
+          "disabled": false
+        },
+        {
+          "label": "Alemanha",
+          "disabled": false
+        },
+        {
+          "label": "🇦🇩\nAndorra",
+          "disabled": false
+        },
+        {
+          "label": "🇦🇴\nAngola",
+          "disabled": false
+        },
+        {
+          "label": "Arábia Saudita",
+          "disabled": false
+        },
+        {
+          "label": "🇩🇿\nArgélia",
+          "disabled": false
+        },
+        {
+          "label": "Argentina",
+          "disabled": false
+        },
+        {
+          "label": "🇦🇲\nArmênia",
+          "disabled": false
+        },
+        {
+          "label": "Austrália",
+          "disabled": false
+        },
+        {
+          "label": "Áustria",
+          "disabled": false
+        },
+        {
+          "label": "🇦🇿\nAzerbaijão",
+          "disabled": false
+        },
+        {
+          "label": "Bélgica",
+          "disabled": false
+        },
+        {
+          "label": "Bielorrússia",
+          "disabled": false
+        },
+        {
+          "label": "Bolívia",
+          "disabled": false
+        },
+        {
+          "label": "🇧🇦\nBósnia e Herzegovina",
+          "disabled": false
+        },
+        {
+          "label": "🇧🇬\nBulgária",
+          "disabled": false
+        },
+        {
+          "label": "🇨🇲\nCamarões",
+          "disabled": false
+        },
+        {
+          "label": "Canadá",
+          "disabled": false
+        },
+        {
+          "label": "Catar",
+          "disabled": false
+        },
+        {
+          "label": "🇰🇿\nCazaquistão",
+          "disabled": false
+        },
+        {
+          "label": "Chile",
+          "disabled": false
+        },
+        {
+          "label": "🇨🇳\nChina",
+          "disabled": false
+        },
+        {
+          "label": "🇨🇾\nChipre",
+          "disabled": false
+        },
+        {
+          "label": "Colômbia",
+          "disabled": false
+        },
+        {
+          "label": "Congo - Kinshasa",
+          "disabled": false
+        },
+        {
+          "label": "Coreia do Sul",
+          "disabled": false
+        }
+      ],
+      "fields": [
+        {
+          "type": "text",
+          "name": "",
+          "placeholder": "Como você quer ser chamado?",
+          "required": false
+        },
+        {
+          "type": "range",
+          "name": "",
+          "placeholder": "",
+          "required": false
+        },
+        {
+          "type": "text",
+          "name": "",
+          "placeholder": "Buscar país",
+          "required": false
+        }
+      ],
+      "canvas": 0,
+      "body": "Pular para o conteúdo\nInício\nPRO FOOTBALL MANAGER 3D\nEntrar na conta\n\nUM NOVO CAPÍTULO\n\nNovo treinador\n\nO próximo clube vai conhecer o seu nome.\n\nQuer viver a carreira dentro de campo? Criar carreira de jogador.\n\n1\nIdentidade\n2\n3\n4\nMANAGER\n\nSEU TREINADOR\n\nTécnico\n\nBrasil · 38 anos\n\nMotivador\n\nPronto para um novo projeto.\n\nPASSO 1 DE 4 · Identidade\n\nSua história começa com você.\n\nComo a torcida vai chamar o novo treinador?\n\nNome do treinador\nIdade\n38 anos\nPaís de origem\nBrasil\nÁfrica do Sul\n🇦🇱\nAlbânia\nAlemanha\n🇦🇩\nAndorra\n🇦🇴\nAngola\nArábia Saudita\n🇩🇿\nArgélia\nArgentina\n🇦🇲\nArmênia\nAustrália\nÁustria\n🇦🇿\nAzerbaijão\nBélgica\nBielorrússia\nBolívia\n🇧🇦\nBósnia e Herzegovina\n🇧🇬\nBulgária\n🇨🇲\nCamarões\nCanadá\nCatar\n🇰🇿\nCazaquistão\nChile\n🇨🇳\nChina\n🇨🇾\nChipre\nColômbia\nCongo - Kinshasa\nCoreia do Sul\n🇨🇮\nCosta do Marfim\n🇨🇷\nCosta Rica\nCroácia\nDinamarca\nEgito\nEmirados Árabes Unidos\nEquador"
+    },
+    "after": {
+      "url": "/new",
+      "main": 1,
+      "h1": [
+        "Novo treinador"
+      ],
+      "canvas": 0,
+      "buttons": [
+        "2\nAparência",
+        "3",
+        "4",
+        "Tom 1",
+        "Tom 2",
+        "Tom 3",
+        "Tom 4",
+        "Tom 5",
+        "Tom 6",
+        "Careca",
+        "Curto",
+        "Volumoso",
+        "Longo",
+        "Ondulado",
+        "Coque",
+        "Repartido",
+        "Cabelo castanho escuro",
+        "Cabelo preto",
+        "Cabelo castanho",
+        "Cabelo loiro escuro",
+        "Cabelo loiro claro",
+        "Cabelo grisalho"
+      ],
+      "body": "Pular para o conteúdo\nInício\nPRO FOOTBALL MANAGER 3D\nEntrar na conta\n\nUM NOVO CAPÍTULO\n\nNovo treinador\n\nO próximo clube vai conhecer o seu nome.\n\nQuer viver a carreira dentro de campo? Criar carreira de jogador.\n\n2\nAparência\n3\n4\nMANAGER\n\nSEU TREINADOR\n\nTécnico\n\nBrasil · 38 anos\n\nMotivador\n\nPronto para um novo projeto.\n\nPASSO 2 DE 4 · Aparência\n\nUm rosto para a sua história.\n\nPersonalize o treinador que vai representar você no clube.\n\nTom de pele\nTom 1\nTom 2\nTom 3\nTom 4\nTom 5\nTom 6\nCabelo\nCareca\nCurto\nVolumoso\nLongo\nOndulado\nCoque\nRepartido\nCor do cabelo\nBarba\nSem barba\nBigode\nCurta\nCompleta\nPor fazer\nRoupa\nTerno\nAgasalho\nCasual\nVoltar\nContinuar"
+    }
+  },
+  {
+    "name": "auth",
+    "path": "/auth",
+    "errors": [],
+    "responses": [],
+    "events": [
+      "cookie-essentials"
+    ],
+    "before": {
+      "url": "/auth",
+      "title": "Entrar ou criar conta · Pro Football Manager 3D",
+      "main": 1,
+      "h1": [
+        "Entrar e continuar"
+      ],
+      "buttons": [
+        {
+          "label": "Continuar com Google",
+          "disabled": false
+        },
+        {
+          "label": "Microsoft",
+          "disabled": false
+        },
+        {
+          "label": "Discord",
+          "disabled": false
+        },
+        {
+          "label": "Facebook",
+          "disabled": false
+        },
+        {
+          "label": "GitHub",
+          "disabled": false
+        },
+        {
+          "label": "LinkedIn",
+          "disabled": false
+        },
+        {
+          "label": "Spotify",
+          "disabled": false
+        },
+        {
+          "label": "Figma",
+          "disabled": false
+        },
+        {
+          "label": "Twitch",
+          "disabled": false
+        },
+        {
+          "label": "Entrar com chave de acesso",
+          "disabled": false
+        },
+        {
+          "label": "Mostrar senha",
+          "disabled": false
+        },
+        {
+          "label": "Entrar com e-mail",
+          "disabled": false
+        },
+        {
+          "label": "Entrar por link ou código de e-mail",
+          "disabled": false
+        },
+        {
+          "label": "Esqueci minha senha",
+          "disabled": false
+        },
+        {
+          "label": "Não tem conta? Cadastre-se",
+          "disabled": false
+        },
+        {
+          "label": "Aceitar",
+          "disabled": false
+        },
+        {
+          "label": "Só o essencial",
+          "disabled": false
+        }
+      ],
+      "fields": [
+        {
+          "type": "email",
+          "name": "",
+          "placeholder": "",
+          "required": true
+        },
+        {
+          "type": "password",
+          "name": "",
+          "placeholder": "",
+          "required": true
+        }
+      ],
+      "canvas": 0,
+      "body": "Pular para o conteúdo\n← VOLTAR AO JOGO\n\nNUVEM DO TREINADOR\n\nEntrar e continuar\n\nEscolha como entrar para continuar sua carreira.\n\nContinuar com Google\nMicrosoft\nDiscord\nFacebook\nGitHub\nLinkedIn\nSpotify\nFigma\nTwitch\n\nou continue com e-mail\n\nEntrar com chave de acesso\n\nUse uma chave já cadastrada. Para cadastrar a primeira, entre na conta e abra seu perfil.\n\nE-mail\nSenha\n\nUse a senha da sua conta.\n\nEntrar com e-mail\nEntrar por link ou código de e-mailEsqueci minha senhaNão tem conta? Cadastre-se\n\nAo criar uma conta, você concorda com os Termos de uso e a Política de privacidade.\n\nVocê também pode começar uma carreira como convidado.\n\nUsamos só o essencial para salvar seu jogo. Quer ajudar a melhorar o desempenho com dados anônimos? Saiba mais\n\nAceitar\nSó o essencial"
+    },
+    "after": {
+      "url": "/auth",
+      "main": 1,
+      "h1": [
+        "Entrar e continuar"
+      ],
+      "canvas": 0,
+      "buttons": [
+        "Continuar com Google",
+        "Microsoft",
+        "Discord",
+        "Facebook",
+        "GitHub",
+        "LinkedIn",
+        "Spotify",
+        "Figma",
+        "Twitch",
+        "Entrar com chave de acesso",
+        "Mostrar senha",
+        "Entrar com e-mail",
+        "Entrar por link ou código de e-mail",
+        "Esqueci minha senha",
+        "Não tem conta? Cadastre-se"
+      ],
+      "body": "Pular para o conteúdo\n← VOLTAR AO JOGO\n\nNUVEM DO TREINADOR\n\nEntrar e continuar\n\nEscolha como entrar para continuar sua carreira.\n\nContinuar com Google\nMicrosoft\nDiscord\nFacebook\nGitHub\nLinkedIn\nSpotify\nFigma\nTwitch\n\nou continue com e-mail\n\nEntrar com chave de acesso\n\nUse uma chave já cadastrada. Para cadastrar a primeira, entre na conta e abra seu perfil.\n\nE-mail\nSenha\n\nUse a senha da sua conta.\n\nEntrar com e-mail\nEntrar por link ou código de e-mailEsqueci minha senhaNão tem conta? Cadastre-se\n\nAo criar uma conta, você concorda com os Termos de uso e a Política de privacidade.\n\nVocê também pode começar uma carreira como convidado."
+    }
+  },
+  {
+    "name": "store",
+    "path": "/loja",
+    "errors": [],
+    "responses": [
+      {
+        "code": 503,
+        "host": "jogomanager.com",
+        "resource": "other"
+      }
+    ],
+    "events": [
+      "cookie-essentials",
+      "store-login-navigation"
+    ],
+    "before": {
+      "url": "/loja",
+      "title": "Loja · Pro Football Manager 3D",
+      "main": 0,
+      "h1": [
+        "LOJA"
+      ],
+      "buttons": [
+        {
+          "label": "Verificar pagamentos",
+          "disabled": false
+        },
+        {
+          "label": "Aceitar",
+          "disabled": false
+        },
+        {
+          "label": "Só o essencial",
+          "disabled": false
+        }
+      ],
+      "fields": [],
+      "canvas": 0,
+      "body": "Pular para o conteúdo\n← PAINEL\nLOJA\n\nMoedas, olheiros, treinos, visuais e o passe de temporada. Todo pacote vem com bônus extras, e quanto maior o pacote, mais você ganha por real.\n\nPagamento seguro\nEntrega imediata\nBônus em todo pacote\n\nEntre na sua conta para comprar\n\nEntre grátis para comprar, salvar sua carreira na nuvem, usar o chat, jogar online e ganhar conquistas.\n\nEntrar ou criar conta\n\nA compra por e-mail está temporariamente indisponível. Entre na sua conta para ver as opções disponíveis.\n\nVerificar pagamentos\n\nCatálogo atual. O checkout seguro confirma o total e a disponibilidade antes do pagamento.\n\nMOEDAS INICIAIS\nMoedas\nUm punhado pequeno de moedas para testar relatórios, impulsos de treino e temas.\n\nNA SUA CARREIRA\n\nReforça o caixa da sua carreira para usar quando precisar.\n\n200 moedas\nDá para trocar por 1 relatório de olheiro.\n\nEquivale a 200 moedas na troca dentro do jo"
+    },
+    "after": {
+      "url": "/auth",
+      "main": 1,
+      "h1": [
+        "Entrar e continuar"
+      ],
+      "canvas": 0,
+      "buttons": [
+        "Continuar com Google",
+        "Microsoft",
+        "Discord",
+        "Facebook",
+        "GitHub",
+        "LinkedIn",
+        "Spotify",
+        "Figma",
+        "Twitch",
+        "Entrar com chave de acesso",
+        "Mostrar senha",
+        "Entrar com e-mail",
+        "Entrar por link ou código de e-mail",
+        "Esqueci minha senha",
+        "Não tem conta? Cadastre-se"
+      ],
+      "body": "Pular para o conteúdo\n← VOLTAR AO JOGO\n\nNUVEM DO TREINADOR\n\nEntrar e continuar\n\nEscolha como entrar para continuar sua carreira.\n\nContinuar com Google\nMicrosoft\nDiscord\nFacebook\nGitHub\nLinkedIn\nSpotify\nFigma\nTwitch\n\nou continue com e-mail\n\nEntrar com chave de acesso\n\nUse uma chave já cadastrada. Para cadastrar a primeira, entre na conta e abra seu perfil.\n\nE-mail\nSenha\n\nUse a senha da sua conta.\n\nEntrar com e-mail\nEntrar por link ou código de e-mailEsqueci minha senhaNão tem conta? Cadastre-se\n\nAo criar uma conta, você concorda com os Termos de uso e a Política de privacidade.\n\nVocê também pode começar uma carreira como convidado."
+    }
+  },
+  {
+    "name": "quick",
+    "path": "/partida-rapida",
+    "errors": [],
+    "responses": [],
+    "events": [
+      "cookie-essentials"
+    ],
+    "before": {
+      "url": "/partida-rapida",
+      "title": "Partida rápida · Pro Football Manager 3D",
+      "main": 1,
+      "h1": [
+        "PARTIDA RÁPIDA"
+      ],
+      "buttons": [
+        {
+          "label": "Leitura e acessibilidade",
+          "disabled": false
+        },
+        {
+          "label": "FÁCIL",
+          "disabled": false
+        },
+        {
+          "label": "NORMAL",
+          "disabled": false
+        },
+        {
+          "label": "DIFÍCIL",
+          "disabled": false
+        },
+        {
+          "label": "SORTEAR CONFRONTO",
+          "disabled": false
+        },
+        {
+          "label": "JOGAR",
+          "disabled": false
+        },
+        {
+          "label": "Aceitar",
+          "disabled": false
+        },
+        {
+          "label": "Só o essencial",
+          "disabled": false
+        }
+      ],
+      "fields": [],
+      "canvas": 0,
+      "body": "Pular para o conteúdo\nPARTIDA RÁPIDA\n\nEscolha seu time e o adversário. O computador comanda o outro lado. Sua carreira não é afetada.\n\nLiga\nBrasileirão Série A\nBrasileirão Série B\nBrasileirão Série C\nCampeonato Acreano\nCampeonato Amapaense\nCampeonato Brasiliense\nCampeonato Baiano\nCampeonato Capixaba\nCampeonato Mato-Grossense\nCampeonato Paraibano\nCampeonato Paraense\nCampeonato Paranaense\nCampeonato Piauiense\nCampeonato Sergipano\nCampeonato Roraimense\nCampeonato Sul-Mato-Grossense\nCampeonato Tocantinense\nBrasileirão Série D · Grupo A1\nBrasileirão Série D · Grupo A2\nBrasileirão Série D · Grupo A3\nBrasileirão Série D · Grupo A4\nBrasileirão Série D · Grupo A5\nBrasileirão Série D · Grupo A6\nBrasileirão Série D · Grupo A7\nBrasileirão Série D · Grupo A8\nBrasileirão Série D · Grupo A9\nBrasileirão Série D · Grupo A10\nBrasileirão Série D · Grupo A11\nBrasileirão Série D · Grupo A12\nBrasileirão Série"
+    },
+    "after": {
+      "url": "/partida-rapida",
+      "main": 1,
+      "h1": [
+        "PARTIDA RÁPIDA"
+      ],
+      "canvas": 0,
+      "buttons": [
+        "Leitura e acessibilidade",
+        "FÁCIL",
+        "NORMAL",
+        "DIFÍCIL",
+        "SORTEAR CONFRONTO",
+        "JOGAR"
+      ],
+      "body": "Pular para o conteúdo\nPARTIDA RÁPIDA\n\nEscolha seu time e o adversário. O computador comanda o outro lado. Sua carreira não é afetada.\n\nLiga\nBrasileirão Série A\nBrasileirão Série B\nBrasileirão Série C\nCampeonato Acreano\nCampeonato Amapaense\nCampeonato Brasiliense\nCampeonato Baiano\nCampeonato Capixaba\nCampeonato Mato-Grossense\nCampeonato Paraibano\nCampeonato Paraense\nCampeonato Paranaense\nCampeonato Piauiense\nCampeonato Sergipano\nCampeonato Roraimense\nCampeonato Sul-Mato-Grossense\nCampeonato Tocantinense\nBrasileirão Série D · Grupo A1\nBrasileirão Série D · Grupo A2\nBrasileirão Série D · Grupo A3\nBrasileirão Série D · Grupo A4\nBrasileirão Série D · Grupo A5\nBrasileirão Série D · Grupo A6\nBrasileirão Série D · Grupo A7\nBrasileirão Série D · Grupo A8\nBrasileirão Série D · Grupo A9\nBrasileirão Série D · Grupo A10\nBrasileirão Série D · Grupo A11\nBrasileirão Série D · Grupo A12\nBrasileirão Série D · Grupo A13\nBrasileirão Série D · Grupo A14\nBrasileirão Série D · Grupo A15\nBrasileirão Série D · Grupo A16\nBetway Premiership\nKategoria Superiore\nBundesliga\n2. Bundesliga\nGermany Liga 3\nGerman Reg"
+    }
+  }
+]

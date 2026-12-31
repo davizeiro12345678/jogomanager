@@ -6,8 +6,10 @@ import { emptyPose } from "@/game/animation-core";
 import { gaitPoseAt } from "@/game/gait-kinematics";
 import { clampPoseAnatomy, solveGroundContact } from "@/game/ground-contact";
 import { shoulderPose } from "@/game/athlete-posture";
-import { updateRigCorrectives } from "@/game/rig-correctives";
+import { RELAXED_PRONATION, updateRigCorrectives } from "@/game/rig-correctives";
 import {
+  FOUL_MARK,
+  foulMarkTurn,
   officialCue,
   officialGestureWeight,
   officialTrackingTarget,
@@ -64,6 +66,7 @@ export function OfficialRig({
       phase: 0,
       rootY: 0,
       sprayUntil: 0,
+      homeFouls: 0,
       time: 0,
     };
   }, [role, sim.home.primary, sim.away.primary]);
@@ -100,9 +103,11 @@ export function OfficialRig({
       data.duration = data.remaining;
       if (cue === "foul" && spray.current) {
         spray.current.position.set(ball.x, 0.019, ball.z);
+        spray.current.rotation.z = foulMarkTurn(data.homeFouls, h.fouls);
         data.sprayUntil = data.time + 8;
       }
     }
+    data.homeFouls = h.fouls;
     data.remaining = Math.max(0, data.remaining - dt);
     const showing = data.remaining > 0;
     const signaling = showing && (role === "ref" || data.cue === "offside");
@@ -178,6 +183,9 @@ export function OfficialRig({
     b.armR.rotation.set(right.armPitch, right.armYaw, right.armRoll);
     b.foreL.rotation.x = pose.elbowL;
     b.foreR.rotation.x = pose.elbowR;
+    b.handL.rotation.y = -RELAXED_PRONATION;
+    // The referee turns the palm out to show a card; assistants keep their flag square.
+    b.handR.rotation.y = role === "ref" ? RELAXED_PRONATION * (1 - gestureWeight) : 0;
     applyOfficialLegPose(b, pose, contact);
     updateRigCorrectives(b);
     if (card.current) {
@@ -203,11 +211,10 @@ export function OfficialRig({
         if (mesh.name === "official-near") mesh.visible = near;
       });
     }
-    const cast = quality === "alta" && cameraDistance < 34;
-    if (cast !== data.cast) {
-      data.cast = cast;
+    if (data.cast) {
+      data.cast = false;
       data.meshes.forEach((mesh) => {
-        mesh.castShadow = cast;
+        mesh.castShadow = false;
       });
     }
   });
@@ -249,7 +256,9 @@ export function OfficialRig({
       </group>
       {role === "ref" ? (
         <mesh ref={spray} rotation={[-Math.PI / 2, 0, 0]} visible={false}>
-          <planeGeometry args={[3.2, 0.14]} />
+          <ringGeometry
+            args={[FOUL_MARK.inner, FOUL_MARK.outer, 20, 1, FOUL_MARK.start, FOUL_MARK.length]}
+          />
           <meshBasicMaterial color="#f4f7fa" transparent opacity={0.7} depthWrite={false} />
         </mesh>
       ) : null}

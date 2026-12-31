@@ -11,7 +11,8 @@ export function matchRigSegments(
   match = false,
   mobile = false,
 ) {
-  if (quality === "alta" && (match || !dense)) return { radial: 16, cap: 6 };
+  if (quality === "alta" && match) return { radial: 20, cap: 6 };
+  if (quality === "alta" && !dense) return { radial: 16, cap: 6 };
   if (quality === "alta" && mobile) return { radial: 24, cap: 6 };
   return segmentsFor(quality === "alta" ? 0 : quality === "media" ? 1 : 2);
 }

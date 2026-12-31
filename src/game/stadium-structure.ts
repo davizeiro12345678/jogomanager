@@ -4,13 +4,20 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 /** Closed steel box sections, authored in metres and baked into one draw.
  * Cantilevers terminate over the front rows; their rear columns meet the
  * ground instead of hanging several metres above the terrace. */
-export function stadiumRoofStructure(rings: number, fieldX: number, fieldZ: number) {
+export function stadiumRoofStructure(
+  rings: number,
+  fieldX: number,
+  fieldZ: number,
+  part: "all" | "permanent" | "camera-side" = "all",
+) {
   const pieces: THREE.BufferGeometry[] = [];
   const outer = 9 + rings * 1.5;
   const terrace = 2 + rings * 1.45;
   const roof = terrace + 7;
   const up = new THREE.Vector3(0, 1, 0);
-  const beam = (a: THREE.Vector3, b: THREE.Vector3, thickness: number) => {
+  const beam = (a: THREE.Vector3, b: THREE.Vector3, thickness: number, nearCamera = false) => {
+    if (part === "camera-side" && !nearCamera) return;
+    if (part === "permanent" && nearCamera) return;
     const delta = b.clone().sub(a);
     const geometry = new THREE.BoxGeometry(thickness, delta.length(), thickness);
     geometry.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(up, delta.normalize()));
@@ -18,6 +25,10 @@ export function stadiumRoofStructure(rings: number, fieldX: number, fieldZ: numb
     pieces.push(geometry);
   };
   const truss = (along: number, sign: number, endStand: boolean) => {
+    // The camera-facing +Z cantilever can occlude the TV lens independently
+    // of its roof slab. Keep it visible for all other camera positions.
+    const beamTruss = (a: THREE.Vector3, b: THREE.Vector3, thickness: number) =>
+      beam(a, b, thickness, sign === 1 && !endStand);
     const point = (across: number, y: number) =>
       endStand
         ? new THREE.Vector3(sign * (fieldX + outer + across), y, along)
@@ -25,15 +36,15 @@ export function stadiumRoofStructure(rings: number, fieldX: number, fieldZ: numb
     const rear = point(3.5, roof - 0.6);
     const lower = point(3.5, roof - 2.7);
     const tip = point(-2, roof - 0.6);
-    beam(point(3.5, 0), rear, 0.34);
-    beam(rear, tip, 0.18);
-    beam(lower, tip, 0.18);
+    beamTruss(point(3.5, 0), rear, 0.34);
+    beamTruss(rear, tip, 0.18);
+    beamTruss(lower, tip, 0.18);
     // The intermediate vertical and two triangles transmit the cantilever load.
     const middleTop = point(0.7, roof - 0.6);
     const middleBottom = point(0.7, roof - 1.6);
-    beam(middleTop, middleBottom, 0.12);
-    beam(lower, middleTop, 0.12);
-    beam(rear, middleBottom, 0.12);
+    beamTruss(middleTop, middleBottom, 0.12);
+    beamTruss(lower, middleTop, 0.12);
+    beamTruss(rear, middleBottom, 0.12);
   };
   for (const sign of [-1, 1]) {
     for (let i = -5; i <= 5; i++) truss((i * (fieldX * 2 + 20)) / 10, sign, false);
@@ -42,6 +53,7 @@ export function stadiumRoofStructure(rings: number, fieldX: number, fieldZ: numb
       new THREE.Vector3(-fieldX - 10, roof - 0.6, sign * (fieldZ + outer - 2)),
       new THREE.Vector3(fieldX + 10, roof - 0.6, sign * (fieldZ + outer - 2)),
       0.14,
+      sign === 1,
     );
     beam(
       new THREE.Vector3(sign * (fieldX + outer - 2), roof - 0.6, -fieldZ - 7),

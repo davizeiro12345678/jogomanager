@@ -24,6 +24,7 @@ import {
   type ReactNode,
 } from "react";
 import { cn } from "@/lib/utils";
+import { careerScreenMessages } from "@/i18n/career-screen-messages";
 import { useT } from "@/i18n/provider";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
@@ -36,11 +37,18 @@ const TOUCH = "min-h-11";
  * Estado padrão de "sem carreira": navegação do jogo + cartão com explicação
  * e caminho para começar. Substitui os 18 blocos artesanais espalhados.
  */
-export function NoCareer({ hint }: { hint?: string }) {
-  const { t } = useT();
+export function NoCareer({ hint, loading = false }: { hint?: string; loading?: boolean }) {
+  const { t, lang } = useT();
+  if (loading) {
+    return (
+      <GameShell career={null}>
+        <SkeletonRows label={careerScreenMessages(lang).loadingCareer} />
+      </GameShell>
+    );
+  }
   return (
     <GameShell career={null}>
-      <div className="mx-auto flex min-h-[70vh] w-full max-w-md flex-col items-center justify-center px-6 text-center">
+      <div className="mx-auto flex min-h-[calc(100dvh-19rem)] w-full max-w-md flex-col items-center justify-center px-6 py-6 pb-28 text-center xl:min-h-[70vh] xl:pb-8">
         <p
           aria-hidden="true"
           className="grid h-16 w-16 place-items-center rounded-2xl bg-primary/15 font-display text-3xl"
@@ -162,7 +170,7 @@ export function StatStrip({ stats }: { stats: { label: string; value: string; hi
           key={stat.label}
           className="stat-cell surface-card rounded-xl border border-border/70 px-4 py-3"
         >
-          <dt className="font-display text-[10px] uppercase tracking-[0.2em] text-muted-foreground">
+          <dt className="font-display text-[11px] uppercase tracking-[0.2em] text-muted-foreground">
             {stat.label}
           </dt>
           <dd className="mt-0.5 font-display text-xl tabular-nums">{stat.value}</dd>

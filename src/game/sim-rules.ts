@@ -17,6 +17,7 @@ import type { MatchRulesRevision } from "./match-execution-contract";
 
 export const FIELD_X = 52.5;
 export const FIELD_Z = 34;
+export const THROW_IN_BOUNDARY_Z = FIELD_Z - 0.5;
 export const GOAL_Z = 3.66;
 export const GOAL_H = 2.44;
 /** distância da marca do pênalti até a linha de fundo */

@@ -358,6 +358,25 @@ test("closes public methods and fixes root cache policy", async () => {
   assert.equal(method.headers.get("Cache-Control"), "no-store");
   assert.equal(root.status, 200);
   assert.equal(root.headers.get("Cache-Control"), "no-store");
+  assert.equal(root.headers.get("Content-Security-Policy"), "default-src 'none'");
+  assert.equal(root.headers.get("X-Frame-Options"), "DENY");
+});
+
+test("escapes SQLite LIKE wildcards in public search endpoints", async () => {
+  const database = catalogDb([]);
+  const response = await Worker.fetch(
+    request("/api/search/teams?name=100%25_FC%5Ctest", {
+      headers: { "CF-Connecting-IP": "198.51.100.31" },
+    }),
+    env({ SPORTS_DB: database }),
+    {},
+  );
+
+  assert.equal(response.status, 200, await response.clone().text());
+  const searchQuery = database.queries.find((query) => query.sql.includes("FROM sportsdb_teams"));
+  assert.ok(searchQuery, "expected team search query");
+  assert.match(searchQuery.sql, /strTeam LIKE \? ESCAPE '\\'/);
+  assert.equal(searchQuery.args[0], "%100\\%\\_FC\\\\test%");
 });
 
 test("rate limits public catalog requests without affecting private routes", async () => {

@@ -22,7 +22,7 @@ test("privileged workflow_run publication only accepts a successful push on this
 });
 
 test("the privileged workflow never checks out an arbitrary event ref", () => {
-  assert.match(workflow, /\n          ref: main\n/);
+  assert.match(workflow, /\r?\n          ref: main\r?\n/);
   assert.doesNotMatch(workflow, /ref: \$\{\{\s*github\.event\.workflow_run\.head_sha\s*\}\}/);
   assert.match(workflow, /persist-credentials: false/);
 });

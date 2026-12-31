@@ -1,0 +1,170 @@
+.jm-quick .jm-quick-title {
+  min-height: clamp(164px, 28svh, 330px);
+  align-items: end;
+  isolation: isolate;
+  position: relative;
+  overflow: hidden;
+  border-radius: 20px;
+  margin-block: 18px;
+  padding: clamp(18px, 4vw, 44px);
+  background:
+    linear-gradient(65deg, #061417 16%, #061720cd 47%, transparent 95%),
+    radial-gradient(ellipse at 91% 2%, #40755e, #11383b 54%, #162333);
+  color: white;
+  box-shadow: inset 0 -2px #aaf0bc;
+}
+.jm-quick .jm-quick-title::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -38% -8% -34% 49%;
+  transform: perspective(670px) rotateX(42deg) rotateZ(-24deg);
+  border: 2px solid #94feba85;
+  background:
+    radial-gradient(
+      circle at center,
+      #c5ffd8 0 3px,
+      transparent 4px 19%,
+      #baffd884 19.2% 19.55%,
+      transparent 19.8%
+    ),
+    linear-gradient(90deg, transparent 49.7%, #baffd884 49.8% 50.2%, transparent 50.3%),
+    repeating-linear-gradient(90deg, #58cd9238 0 9%, #61bb861c 9% 18%);
+  mask-image: linear-gradient(90deg, transparent, black 43%);
+}
+.jm-quick .jm-quick-title .preference-launcher {
+  align-self: start;
+}
+.jm-duel-score {
+  font-size: 1rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  margin-bottom: 12px;
+  color: #defde8;
+}
+.jm-duel-score span {
+  color: #70ffa3;
+  margin-inline: 5px;
+}
+.jm-duel {
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: 14px;
+}
+.jm-exchange {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  height: 46px;
+  width: 46px;
+  background: #173331;
+  color: #c0ffce;
+  border: 1px solid #346954;
+  cursor: pointer;
+}
+.jm-exchange:hover,
+.jm-exchange:focus-visible {
+  background: #a4f3c6;
+  color: #071c16;
+}
+.jm-side {
+  background-image: linear-gradient(
+    112deg,
+    color-mix(in srgb, var(--kit) 25%, transparent),
+    transparent 66%
+  );
+  border-color: color-mix(in srgb, var(--kit) 38%, var(--border));
+}
+.jm-side:focus-within {
+  outline: 2px solid var(--primary);
+  outline-offset: 3px;
+}
+.jm-side h2 {
+  font-size: 0.8rem;
+  color: var(--foreground);
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+}
+.jm-side select {
+  font-size: 1rem;
+  cursor: pointer;
+}
+.jm-strength {
+  background: color-mix(in srgb, var(--foreground) 13%, transparent);
+  margin-block-start: 16px;
+  border-radius: 6px;
+  overflow: hidden;
+}
+.jm-strength i {
+  display: block;
+  height: 5px;
+  background: linear-gradient(90deg, #37ac80, #caff8e);
+  border-radius: 6px;
+}
+@media (min-width: 780px) and (prefers-reduced-motion: no-preference) {
+  .jm-strength i {
+    transition: width 0.32s ease;
+  }
+  .jm-side,
+  .jm-exchange {
+    transition:
+      background-color 0.2s,
+      border-color 0.2s;
+  }
+}
+@media (max-width: 779px) {
+  .jm-duel {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+  .jm-exchange {
+    transform: rotate(90deg);
+    justify-self: center;
+    margin-block: -6px;
+    position: relative;
+    z-index: 1;
+  }
+  .jm-side > div:nth-child(2) {
+    padding: 14px;
+  }
+  .jm-side h2 {
+    font-size: 0.74rem;
+  }
+  .jm-side > div > div:nth-child(2) {
+    gap: 8px;
+    margin-block-start: 4px;
+  }
+  .jm-strength {
+    margin-block-start: 9px;
+  }
+}
+/* No text-shadow: browsers add the blur to the painted size of the title, which
+   then becomes the largest element again once hydration translates it. */
+.jm-quick .jm-quick-title h1 {
+  font-size: clamp(2rem, 5vw, 4.75rem);
+  line-height: 1;
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+}
+@media (max-width: 600px) {
+  .jm-quick .jm-quick-title {
+    min-height: 0;
+    margin-top: 0;
+    padding: 24px 18px;
+    gap: 14px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .jm-quick .jm-duel-score {
+    animation: quick-arrival 180ms ease-out both;
+  }
+}
+@keyframes quick-arrival {
+  from {
+    opacity: 0;
+    transform: translateY(9px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}

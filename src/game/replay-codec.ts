@@ -36,7 +36,9 @@ export type StoredReplay = StoredReplayV2 | StoredReplayV3;
 
 /** Quantize once, then saturate the signed 16-bit replay coordinate. */
 export function quantizeReplayComponent(value: number): number {
-  const rounded = Math.round(value * QUANTIZE);
+  // Same integer as Math.round for every recorded centimetre, and one CPU
+  // instruction less in a loop that runs two million times per replay.
+  const rounded = Math.floor(value * QUANTIZE + 0.5);
   if (rounded < -32_768) return -32_768;
   if (rounded > 32_767) return 32_767;
   return rounded;
@@ -69,13 +71,9 @@ export function encodeReplay(replay: Replay): StoredReplayV3 {
     score[frameIndex * 2] = Math.max(0, Math.min(65_535, frame.hg));
     score[frameIndex * 2 + 1] = Math.max(0, Math.min(65_535, frame.ag));
     possession[frameIndex] = frame.poss === "away" ? 1 : 0;
+    for (let source = 0; source < playerCount * 4; source += 1)
+      positions[positionBase + source] = quantizeReplayComponent(framePositions[source] ?? 0);
     for (let playerIndex = 0; playerIndex < playerCount; playerIndex += 1) {
-      const source = playerIndex * 4;
-      const target = positionBase + source;
-      positions[target] = quantizeReplayComponent(framePositions[source] ?? 0);
-      positions[target + 1] = quantizeReplayComponent(framePositions[source + 1] ?? 0);
-      positions[target + 2] = quantizeReplayComponent(framePositions[source + 2] ?? 0);
-      positions[target + 3] = quantizeReplayComponent(framePositions[source + 3] ?? 0);
       const action = frameActions[playerIndex];
       if (action) actions[actionBase + playerIndex] = actionCode(action);
     }
@@ -104,6 +102,8 @@ export function encodeReplay(replay: Replay): StoredReplayV3 {
 }
 
 function decodeV3(raw: StoredReplayV3): Replay {
+  // Same loop as main on purpose: the rewrite in 5f070748, which preallocated
+  // this list, took twice as long in 20 of 25 CI benchmark runs; this one never did.
   const frames: ReplayFrame[] = [];
   const playerCount = raw.meta.length;
   const { timesMs, ball, positions, actions, score, possession, visual } = raw.frames;
@@ -265,7 +265,16 @@ function validateReplayInput(raw: object): void {
 
 export function estimateReplayBytes(replay: Replay, stored: StoredReplayV3) {
   const text = new TextEncoder();
-  const v2Bytes = text.encode(JSON.stringify(replay)).byteLength;
+  // Replay histories are plain data and may contain tens of thousands of frames.
+  // Count their UTF-8 JSON bytes one element at a time rather than allocating a
+  // second full-history string and Uint8Array (hundreds of MiB for a long match).
+  const jsonBytes = (value: unknown) => text.encode(JSON.stringify(value) ?? "null").byteLength;
+  const arrayPayloadBytes = (items: readonly unknown[]) => {
+    let bytes = Math.max(0, items.length - 1); // commas; brackets are in the envelope
+    for (let i = 0; i < items.length; i++) bytes += jsonBytes(items[i]);
+    return bytes;
+  };
+  const v2Bytes = jsonBytes({ ...replay, frames: [] }) + arrayPayloadBytes(replay.frames);
   const arrays = [
     stored.frames.timesMs,
     stored.frames.ball,
@@ -283,11 +292,12 @@ export function estimateReplayBytes(replay: Replay, stored: StoredReplayV3) {
     away: stored.away,
     meta: stored.meta,
     score: stored.score,
-    visual: stored.frames.visual,
+    visual: stored.frames.visual === undefined ? undefined : [],
   };
   const v3Bytes =
     arrays.reduce((sum, value) => sum + value.byteLength, 0) +
-    text.encode(JSON.stringify(envelope)).byteLength;
+    jsonBytes(envelope) +
+    (stored.frames.visual === undefined ? 0 : arrayPayloadBytes(stored.frames.visual));
   return {
     frameCount: replay.frames.length,
     v2Bytes,

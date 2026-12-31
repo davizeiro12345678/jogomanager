@@ -517,6 +517,69 @@ test("API-Football classifies provider body rate limits without recording error 
   );
 });
 
+const standingsJob = {
+  kind: "standings",
+  path: "/standings?league=71&season=2026",
+  meta: { current: true },
+  lease_token: "test-standings-lease",
+};
+
+const standingStats = { played: 1, win: 1, draw: 0, lose: 0, goals: { for: 2, against: 0 } };
+const standingRow = {
+  rank: 1,
+  team: { id: 127, name: "Flamengo" },
+  points: 3,
+  goalsDiff: 2,
+  all: standingStats,
+  home: standingStats,
+  away: standingStats,
+};
+const standingsPage = (league = {}) => ({
+  ...page,
+  response: [{ league: { id: 71, season: 2026, standings: [[standingRow]], ...league } }],
+});
+
+test("API-Football accepts a valid standings table with multiple competition groups", () => {
+  const grouped = standingsPage({ standings: [[standingRow], [{ ...standingRow, points: -1 }]] });
+  assert.equal(validateFootballPage(grouped, standingsJob), grouped);
+});
+
+test("API-Football keeps a missing historical table as a no-op", () => {
+  assert.equal(validateFootballPage(page, { ...standingsJob, meta: { current: false } }), page);
+});
+
+test("API-Football rejects mismatched and incomplete standings before catalog writes", () => {
+  for (const invalid of [
+    page,
+    standingsPage({ id: 72 }),
+    standingsPage({ season: 2025 }),
+    standingsPage({ standings: [] }),
+    standingsPage({ standings: [[]] }),
+    standingsPage({ standings: [[null]] }),
+    standingsPage({ standings: [[{ ...standingRow, home: null }]] }),
+    standingsPage({ standings: [[{ ...standingRow, away: { ...standingStats, goals: null } }]] }),
+  ]) {
+    assert.throws(
+      () => validateFootballPage(invalid, standingsJob),
+      (error) => footballErrorCode(error) === "provider_invalid_standings",
+    );
+  }
+});
+
+test("API-Football counts the provider request but leaves invalid standings out of the job cache", async () => {
+  const calls = [];
+  await assert.rejects(
+    () =>
+      loadFootballJobPage(standingsJob, {
+        beforeRequest: async () => {},
+        requestPage: async () => standingsPage({ id: 72 }),
+        rpc: async (name) => calls.push(name),
+      }),
+    /provider_invalid_standings/,
+  );
+  assert.deepEqual(calls, ["football_queue_reserve_job"]);
+});
+
 test("API-Football parses bounded Retry-After delta-seconds", () => {
   assert.equal(parseRetryAfterMs(" 5 ", 0), 5_000);
   assert.equal(parseRetryAfterMs("0", 0), 0);

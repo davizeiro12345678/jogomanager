@@ -7,6 +7,7 @@ import { GuestSignInButton } from "@/components/store/GuestSignInNotice";
 import { applyInjuryRecovery } from "@/game/coin-services";
 import type { CareerState } from "@/game/types";
 import { useAuthUserId } from "@/hooks/useAuthUserId";
+import { PAID_CHANGE_LOST, type PaidCareer } from "@/hooks/usePaidCareerChanges";
 import { useStoredServices } from "@/hooks/useStoredServices";
 import { spendCoinsOnService } from "@/lib/coin-services.functions";
 import { CAREER_SERVICES, INJURY_RECOVERY_WEEKS } from "@/lib/wallet-rules";
@@ -14,13 +15,7 @@ import { CAREER_SERVICES, INJURY_RECOVERY_WEEKS } from "@/lib/wallet-rules";
 const { cost, weeklyLimit } = CAREER_SERVICES.injury_recovery;
 
 /** Medical department: spend coins to shorten one player's injury. */
-export function InjuryRecoveryCard({
-  career,
-  onApply,
-}: {
-  career: CareerState;
-  onApply: (next: CareerState) => void;
-}) {
+export function InjuryRecoveryCard({ career, paid }: { career: CareerState; paid: PaidCareer }) {
   const userId = useAuthUserId();
   const spend = useServerFn(spendCoinsOnService);
   const queryClient = useQueryClient();
@@ -32,12 +27,12 @@ export function InjuryRecoveryCard({
   if (injured.length === 0) return null;
 
   async function treat(playerId: string) {
-    if (busy) return;
+    if (busy || paid.locked) return;
     setBusy(playerId);
     try {
-      const result = await spend({
-        data: { service: "injury_recovery", requestId: crypto.randomUUID() },
-      });
+      const result = await paid.charge(() =>
+        spend({ data: { service: "injury_recovery", requestId: crypto.randomUUID() } }),
+      );
       if (!result.ok) {
         toast.error(
           result.reason === "not_enough_coins"
@@ -48,8 +43,12 @@ export function InjuryRecoveryCard({
         );
         return;
       }
-      onApply(applyInjuryRecovery(career, playerId));
+      const applied = await paid.apply(career, (c) => applyInjuryRecovery(c, playerId));
       await queryClient.invalidateQueries({ queryKey: ["wallet"] });
+      if (!applied) {
+        toast.error(PAID_CHANGE_LOST);
+        return;
+      }
       toast.success(
         result.paidWith === "stored_item"
           ? `Tratamento feito: −${INJURY_RECOVERY_WEEKS} semanas de lesão. Usado 1 tratamento guardado.`
@@ -96,7 +95,7 @@ export function InjuryRecoveryCard({
             </span>
             <button
               type="button"
-              disabled={!userId || busy !== null}
+              disabled={!userId || busy !== null || paid.locked}
               onClick={() => void treat(p.id)}
               className="min-h-11 shrink-0 rounded-lg border border-primary/50 px-3 text-xs font-semibold text-primary disabled:opacity-50"
             >

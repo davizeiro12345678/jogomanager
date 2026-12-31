@@ -8,6 +8,7 @@ vi.mock("@react-three/fiber", () => ({
     return effect.stop;
   },
 }));
+import { setOutputHeld } from "@/game/composed-output";
 import { subscribeRenderedFrames } from "./graphics-probe";
 
 describe("completed renderer frame probes", () => {
@@ -35,6 +36,56 @@ describe("completed renderer frame probes", () => {
     expect(sample.mock.calls[0]![0]).toMatchObject({ draws: 19, programs: 3, triangles: 1200 });
     effect.run!();
     expect(sample).toHaveBeenCalledOnce();
+    release();
+  });
+  it("does not report environment captures as match frames while the output is held", () => {
+    const gl = {
+      info: {
+        autoReset: true,
+        render: { frame: 0, calls: 0, triangles: 0 },
+        memory: { geometries: 4, textures: 7 },
+        programs: [1],
+        reset: () => {
+          gl.info.render.calls = gl.info.render.triangles = 0;
+        },
+      },
+      domElement: { width: 1280, height: 720 },
+      getPixelRatio: () => 1,
+    };
+    const sample = vi.fn();
+    const release = subscribeRenderedFrames(gl as unknown as WebGLRenderer, sample);
+    setOutputHeld(gl, true);
+    Object.assign(gl.info.render, { frame: 6, calls: 6 });
+    effect.run!();
+    expect(sample).not.toHaveBeenCalled();
+    setOutputHeld(gl, false);
+    Object.assign(gl.info.render, { frame: 7, calls: 171 });
+    effect.run!();
+    expect(sample).toHaveBeenCalledOnce();
+    expect(sample.mock.calls[0]![0]).toMatchObject({ draws: 171 });
+    release();
+  });
+  it("keeps counting after a restored context replaces the renderer info", () => {
+    const info = () => ({
+      autoReset: true,
+      render: { frame: 0, calls: 0, triangles: 0 },
+      memory: { geometries: 4, textures: 7 },
+      programs: [1],
+      reset: vi.fn(),
+    });
+    const gl = {
+      info: info(),
+      domElement: { width: 1280, height: 720 },
+      getPixelRatio: () => 1,
+    };
+    const sample = vi.fn();
+    const release = subscribeRenderedFrames(gl as unknown as WebGLRenderer, sample);
+    gl.info = info();
+    Object.assign(gl.info.render, { frame: 0, calls: 90 });
+    effect.run!();
+    expect(sample).toHaveBeenCalledOnce();
+    expect(sample.mock.calls[0]![0]).toMatchObject({ draws: 90 });
+    expect(gl.info.autoReset).toBe(false);
     release();
   });
   it("counts all passes once, skips a paused Canvas, and restores ownership after the final subscriber", () => {

@@ -15,7 +15,7 @@ export function lowHairFamily(style: HairStyle): LowHairFamily {
 
 /** Four immutable meshes cover the haircut silhouettes of the whole team.
  * Material batching stays independent of the number of players. */
-export function lowHairGeometry(family: LowHairFamily) {
+export function lowHairGeometry(family: LowHairFamily, ultra = false) {
   const P = { headR: 0.5, headW: 0.5, headD: 0.5 };
   const style =
     family === "textured"
@@ -27,7 +27,12 @@ export function lowHairGeometry(family: LowHairFamily) {
           : "short";
   const look = { ...lookFor("lod-hair", "MF"), hairStyle: style as HairStyle, hairVolume: 1 };
   const material = new THREE.MeshBasicMaterial();
-  const parts = [rigPart(sculptedHair(P, look, false, { columns: 12, rows: 6 }), material)];
+  const parts = [
+    rigPart(
+      sculptedHair(P, look, false, ultra ? { columns: 22, rows: 10 } : { columns: 12, rows: 6 }),
+      material,
+    ),
+  ];
   if (family === "tied")
     parts.push(
       rigPart(new THREE.SphereGeometry(0.15, 8, 6), material, {

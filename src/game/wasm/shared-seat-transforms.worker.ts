@@ -1,6 +1,14 @@
 import { validSeatTransformRequest, type SeatTransformRequest } from "./seat-transform-contract";
 let received = false;
-self.onmessage = async ({ data }: MessageEvent<SeatTransformRequest>) => {
+self.onmessage = async (event: MessageEvent<SeatTransformRequest>) => {
+  if (
+    event.isTrusted === false ||
+    (typeof event.origin === "string" &&
+      event.origin !== "" &&
+      event.origin !== self.location?.origin)
+  )
+    return;
+  const data = event.data;
   try {
     if (received || !validSeatTransformRequest(data))
       throw new Error("Invalid shared seat request");

@@ -1,0 +1,437 @@
+.career-content .jm-cover {
+  isolation: isolate;
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: 112px;
+  padding: 16px clamp(18px, 3vw, 44px);
+  margin-bottom: 24px;
+  overflow: hidden;
+  border-radius: 18px;
+  background: #0b151a;
+  color: #fff;
+  border: 1px solid #91afbb35;
+  box-shadow: 0 12px 30px #010a101a;
+}
+.career-content .jm-cover-large {
+  min-height: clamp(310px, 39svh, 480px);
+  align-items: flex-end;
+  padding-block: 80px 36px;
+}
+.jm-cover .jm-cover-image,
+.jm-cover-camera,
+.jm-cover::before,
+.jm-cover::after {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.jm-cover .jm-cover-image {
+  object-fit: cover;
+  object-position: center 58%;
+  z-index: -4;
+}
+.jm-cover-camera {
+  left: 23%;
+  width: 77%;
+  mask-image: linear-gradient(90deg, transparent, black 27%);
+  z-index: -3;
+  opacity: 0;
+}
+.jm-cover[data-stage="live"] .jm-cover-camera {
+  opacity: 1;
+}
+.jm-cover::before {
+  content: "";
+  z-index: -2;
+  background:
+    linear-gradient(90deg, #09131bf7 0%, #09131bee 24%, #09131b9e 50%, #09131b12 88%),
+    linear-gradient(0deg, #08161ee8, transparent 70%);
+}
+/* The text sits on the right here, so the shade and the scene swap sides. */
+[dir="rtl"] .jm-cover-camera {
+  left: 0;
+  mask-image: linear-gradient(270deg, transparent, black 27%);
+}
+@media (min-width: 581px) {
+  [dir="rtl"] .jm-cover::before {
+    background:
+      linear-gradient(270deg, #09131bf7 0%, #09131bee 24%, #09131b9e 50%, #09131b12 88%),
+      linear-gradient(0deg, #08161ee8, transparent 70%);
+  }
+}
+.jm-cover::after {
+  content: "";
+  z-index: -1;
+  background: radial-gradient(
+    ellipse at 0 0,
+    color-mix(in srgb, var(--team-tone), transparent 61%),
+    transparent 52%
+  );
+  border-inline-start: 5px solid var(--team-tone);
+}
+.jm-cover-caption {
+  width: 100%;
+  min-width: 0;
+}
+.jm-cover .trainer-heading {
+  margin: 0;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 20px;
+}
+.jm-cover .trainer-heading-club {
+  display: flex;
+  align-items: flex-start;
+  max-width: min(100%, 39rem);
+  min-width: 0;
+  gap: 18px;
+}
+.jm-cover .trainer-heading-club > div {
+  min-width: 0;
+}
+.jm-cover .trainer-heading h1 {
+  color: white;
+  font-size: clamp(2.2rem, 4vw, 3.8rem);
+  letter-spacing: -0.045em;
+  line-height: 1.03;
+  text-wrap: balance;
+  margin: 10px 0 16px;
+}
+.jm-cover .trainer-heading p,
+.jm-cover .trainer-heading a {
+  color: #edf2f4;
+  text-shadow: 0 2px 6px #0009;
+}
+.jm-cover .trainer-heading .trainer-eyebrow,
+.jm-compact small {
+  font-weight: 750;
+  color: #aceec6;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  font-size: 0.75rem;
+}
+.jm-cover-controls {
+  position: absolute;
+  display: flex;
+  gap: 8px;
+  inset-block-start: 16px;
+  inset-inline-end: 18px;
+}
+.jm-cover-controls button,
+.jm-cover .trainer-league-link {
+  background: #09121ee0;
+  border: 1px solid #deeeff52;
+  color: white;
+  border-radius: 999px;
+  min-height: 44px;
+  padding: 9px 16px;
+  font-size: 0.86rem;
+  font-weight: 650;
+}
+.jm-cover-controls .jm-cover-scene {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.jm-cover-controls button:hover,
+.jm-cover-controls button:focus-visible {
+  background: #e6fcef;
+  color: #082015;
+}
+.jm-cover:not(.jm-cover-large) .jm-cover-image {
+  object-position: left 62%;
+  width: 174%;
+  max-width: none;
+  opacity: 0.55;
+}
+.jm-cover[data-scene="board"],
+.jm-cover[data-scene="office"],
+.jm-cover[data-scene="press"] {
+  background: linear-gradient(105deg, #171822, #633d24);
+}
+.jm-cover[data-scene="dressing"],
+.jm-cover[data-scene="tactics"],
+.jm-cover[data-scene="training"] {
+  background: linear-gradient(120deg, #102534, #005345);
+}
+.jm-board,
+.jm-insignia,
+.jm-match-badges {
+  position: absolute;
+  pointer-events: none;
+  z-index: -1;
+  top: 50%;
+  inset-inline-end: 21%;
+  transform: translateY(-50%);
+  filter: drop-shadow(0 12px 12px #00101380);
+}
+.jm-board {
+  width: clamp(185px, 23%, 260px);
+  transform: translateY(-50%) perspective(720px) rotateX(33deg) rotateZ(-12deg);
+  box-shadow: 1px 4px 0 #030e1399;
+  border: 1px solid #a3f3d182;
+}
+.jm-insignia {
+  opacity: 0.84;
+  transform: translateY(-43%) rotate(12deg);
+}
+.jm-cover .jm-cover-shortcut {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 650;
+  font-size: 0.9rem;
+  color: #c1ffdb;
+}
+.jm-cover-shortcut:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.jm-match-badges {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  inset-inline-end: 7%;
+  top: 44%;
+  font-size: 2rem;
+  font-weight: 400;
+  text-shadow: 0 3px 6px #060f16;
+}
+.jm-cover-large:has(.jm-match-badges) .jm-cover-image {
+  object-position: left 60%;
+  width: 160%;
+  max-width: none;
+}
+.jm-cover[data-stage="live"] :is(.jm-insignia, .jm-board, .jm-match-badges) {
+  opacity: 0;
+}
+@media (min-width: 1260px) {
+  .jm-cover .trainer-heading-club {
+    max-width: 59%;
+  }
+  .jm-cover .trainer-heading h1 {
+    font-size: clamp(2.65rem, 4vw, 4.6rem);
+  }
+  .jm-compact > div:nth-child(2) {
+    max-width: 56%;
+  }
+}
+@media (max-width: 1259px) {
+  .jm-insignia,
+  .jm-board,
+  .jm-match-badges {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .jm-match-badges,
+  .jm-board,
+  .jm-insignia {
+    transition: opacity 0.32s;
+  }
+  .jm-match-badges > :first-child {
+    animation: jm-intro 0.42s ease-out both;
+  }
+  .jm-match-badges > :last-child {
+    animation: jm-intro 0.48s 0.06s ease-out both;
+  }
+}
+@keyframes jm-intro {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.jm-compact {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding-inline-end: 252px;
+  overflow-wrap: anywhere;
+}
+.jm-compact-crests {
+  display: flex;
+  flex-shrink: 0;
+}
+.jm-compact-crests > * + * {
+  margin-inline-start: -10px;
+}
+.jm-cover .jm-compact strong i {
+  margin-inline: 0.12em;
+  font-style: normal;
+  font-weight: 500;
+  opacity: 0.72;
+}
+.jm-cover .jm-compact strong {
+  display: block;
+  font-weight: 780;
+  font-size: clamp(1.5rem, 2.3vw, 2.4rem);
+  letter-spacing: -0.035em;
+  line-height: 1.12;
+  margin-top: 6px;
+}
+.jm-cover-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 18px;
+  margin-top: 18px;
+}
+.jm-cover .trainer-heading .jm-cover-actions .career-primary-button {
+  color: #09201a;
+  background: #a4f3c6;
+  text-shadow: none;
+}
+@media (max-width: 960px) {
+  .career-content .jm-cover:not(.jm-cover-large) {
+    min-height: 80px;
+    padding: 10px 14px;
+    margin-bottom: 18px;
+  }
+  .jm-compact {
+    padding-inline-end: 0;
+  }
+  .jm-cover:not(.jm-cover-large) .jm-cover-controls {
+    position: relative;
+    inset: auto;
+    flex-shrink: 0;
+  }
+  .jm-cover:not(.jm-cover-large) {
+    gap: 12px;
+  }
+  .jm-cover .trainer-heading-club {
+    flex-wrap: wrap;
+  }
+  .jm-cover .trainer-heading h1 {
+    font-size: clamp(1.9rem, 6vw, 2.7rem);
+  }
+}
+@media (max-width: 580px) {
+  .jm-cover-camera {
+    width: 100%;
+    left: 0;
+  }
+  .career-content .jm-cover-large {
+    min-height: 0;
+    padding-top: 92px;
+    padding-bottom: 20px;
+  }
+  .jm-compact {
+    gap: 12px;
+  }
+  .jm-compact-crests > * {
+    width: 34px;
+    height: auto;
+  }
+  .jm-compact small {
+    display: block;
+    font-size: 0.6875rem;
+    letter-spacing: 0.08em;
+    line-height: 1.4;
+  }
+  .jm-cover .jm-compact strong {
+    margin-top: 2px;
+    font-size: 1.25rem;
+  }
+  .jm-cover .jm-cover-shortcut {
+    margin-block: -6px -10px;
+    font-size: 0.8125rem;
+  }
+  /* An icon on inner pages: the label stays available to assistive tech. */
+  .jm-cover:not(.jm-cover-large) .jm-cover-scene {
+    justify-content: center;
+    width: 44px;
+    padding: 0;
+  }
+  .jm-cover:not(.jm-cover-large) .jm-cover-scene span {
+    display: none;
+  }
+  .jm-cover-large::before {
+    background: linear-gradient(0deg, #09131b 9%, #09131bde 61%, #09131b24 95%);
+  }
+  .jm-cover-large .trainer-heading-club > :first-child {
+    display: none;
+  }
+  .jm-cover .trainer-heading .trainer-league-link {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+  .jm-cover-controls {
+    gap: 4px;
+    inset-inline-end: 10px;
+  }
+  .jm-cover-controls button {
+    padding-inline: 10px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .jm-cover-camera {
+    transition: opacity 0.45s ease-out;
+  }
+  .jm-cover-caption {
+    animation: jm-caption 0.18s ease-out both;
+  }
+  .jm-cover .jm-cover-image {
+    animation: jm-establish 11s cubic-bezier(0.15, 0.5, 0.4, 1) both;
+  }
+}
+@keyframes jm-caption {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes jm-establish {
+  from {
+    transform: scale(1.065);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+
+.jm-cover .trainer-heading .jm-cover-story {
+  margin-top: 0.65rem;
+  font-size: 1rem;
+  font-weight: 600;
+  color: #d0f4de;
+}
+.jm-cover-task {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 44px;
+  padding: 8px 14px;
+  background: #07131be6;
+  border: 1px solid #d0f4de75;
+  border-radius: 10px;
+  font-weight: 650;
+}
+.jm-cover-task:hover,
+.jm-cover-task:focus-visible {
+  border-color: #d0f4de;
+}
+@media (max-width: 600px) {
+  .jm-cover-actions {
+    gap: 6px 12px;
+  }
+  .jm-cover-task {
+    padding-inline: 10px;
+    font-size: 0.88rem;
+  }
+  .jm-cover .trainer-heading .jm-cover-story {
+    font-size: 0.89rem;
+  }
+}

@@ -3,7 +3,7 @@ import type React from "react";
 import { useMemo, useRef } from "react";
 import * as THREE from "three";
 import { emptyPose, getClip, mixPose, type ClipName, type Pose } from "@/game/animation";
-import { ballGazePitch, emptyFacialPose } from "@/game/facial-animation";
+import { emptyFacialPose } from "@/game/facial-animation";
 import {
   emptyActionContext,
   emptyContactContext,
@@ -14,19 +14,33 @@ import {
 } from "@/game/visual-context";
 import { solveFullIK } from "@/game/ik-solver";
 import type { RigJoint, RigSkin } from "@/game/rig-skin";
-import { spineRollForAction, updateRigCorrectives } from "@/game/rig-correctives";
+import {
+  easePronation,
+  neutralPronationFor,
+  spineRollForAction,
+  updateRigCorrectives,
+} from "@/game/rig-correctives";
 import type { FaceMorphology } from "@/game/player-morphology";
 import { AthleteCloth, type ClothMotion } from "@/game/athlete-cloth";
 import { airborneFactor, clampPoseAnatomy, solveGroundContact } from "@/game/ground-contact";
 import { gaitPoseAt, locomotionWeight } from "@/game/gait-kinematics";
+import { actionMoment, clipAge, presentationTime } from "@/game/presentation-moment";
+import { applyRunGesture, runGestureFor } from "@/game/run-gestures";
 import { visualMotionFor } from "@/game/visual-motion";
 import { goalPresentationFor, type GoalFocusRef } from "@/game/goal-choreography";
 import {
   footballSupportFor,
   refineFootballAction,
   refineBallFootContact,
+  runningLeanShare,
 } from "@/game/football-action";
-import { refineAthletePosture, shoulderPose } from "@/game/athlete-posture";
+import {
+  applyBallAttention,
+  presentedAction,
+  refineAthletePosture,
+  shoulderPose,
+  settleControlArms,
+} from "@/game/athlete-posture";
 import { applyHandPose, handPoseAt } from "@/game/player-hands";
 import { AthletePoseBlender } from "@/game/athlete-pose-blender";
 import {
@@ -43,7 +57,12 @@ import {
 import { type SimPlayer, type SimView } from "@/game/sim";
 import { type Quality } from "./player-rig-contract";
 import { applyRigFacialPresentation } from "./player-rig-face";
-import { resolvePlayerRigAnimationFrame } from "./player-rig-animation";
+import {
+  idleSecondsAfter,
+  resolvePlayerRigAnimationFrame,
+  RIG_STOP_SECONDS,
+} from "./player-rig-animation";
+import { locomotionSupport, refineAthleticMechanics } from "./player-athletic-mechanics";
 
 export type PlayerRigBoneRefs = Pick<
   Record<RigJoint, React.RefObject<THREE.Bone | null>>,
@@ -187,7 +206,7 @@ export function usePlayerRigFrame({ scene, resources }: PlayerRigFrameInput) {
   const acc = useRef(0);
   const lastClothTime = useRef<number | null>(null);
   const looseHair = useRef(createAthleteHairMotionState());
-  const idleFor = useRef(0);
+  const idleFor = useRef<number | null>(null);
   const gaitBuffer = useRef(emptyPose());
   const handBuffers = useMemo(
     () => ({
@@ -217,6 +236,7 @@ export function usePlayerRigFrame({ scene, resources }: PlayerRigFrameInput) {
   const contactL = useRef(1);
   const contactR = useRef(1);
   const accelerationLean = useRef(0);
+  const palmRest = useRef<number | null>(null);
   useFrame((state, rawDt) => {
     if (!skin || !cloth) return;
     if (paused && painted.current && sampled.current === previewAt) {
@@ -302,7 +322,11 @@ export function usePlayerRigFrame({ scene, resources }: PlayerRigFrameInput) {
       goalFocus?.current ?? null,
       goalPulse.current,
     );
-    const action = goalPresentation?.action ?? player.action;
+    const action =
+      goalPresentation?.action ??
+      (previewAt === undefined
+        ? presentedAction(player.action, sim.ball.holder === player.id, sim.ball.height)
+        : player.action);
     let facingYaw = motion.yaw;
     if (goalPresentation?.facingYaw !== undefined) {
       const delta = Math.atan2(
@@ -313,7 +337,11 @@ export function usePlayerRigFrame({ scene, resources }: PlayerRigFrameInput) {
     }
     g.position.x = goalPresentation?.rootX ?? player.x;
     g.position.z = goalPresentation?.rootZ ?? player.z;
-    g.rotation.set(motion.leanX, facingYaw, motion.leanZ, "YXZ");
+    const leanShare = runningLeanShare(
+      action,
+      previewAt ?? (player.actionDur > 0 ? 1 - player.actionT / player.actionDur : 0),
+    );
+    g.rotation.set(motion.leanX * leanShare, facingYaw, motion.leanZ * leanShare, "YXZ");
     accelerationLean.current = motion.accelerationLean;
     const animateDetail = lod === 0 && visibleDetail;
     if (hi && animateDetail && looseHairStyle !== "none") {
@@ -341,7 +369,12 @@ export function usePlayerRigFrame({ scene, resources }: PlayerRigFrameInput) {
     }
 
     // ---- passo de animação em taxa reduzida longe da câmera
-    const step = lod === 0 ? 0 : lod === 1 ? 1 / 36 : 1 / 16;
+    const step =
+      lod === 0 || action || ballDistance <= 6 || previewAt !== undefined
+        ? 0
+        : lod === 1
+          ? 1 / 48
+          : 1 / 30;
     acc.current += dt;
     if (acc.current < step) return;
     const adt = acc.current;
@@ -350,10 +383,11 @@ export function usePlayerRigFrame({ scene, resources }: PlayerRigFrameInput) {
     const speed = dirLen;
     // histerese: só é "parado" depois de ~0,25 s praticamente sem deslocamento,
     // e volta a "em movimento" assim que anda de verdade (evita piscar clipes).
-    if (speed < 0.45) idleFor.current += adt;
-    else if (speed > 0.9) idleFor.current = 0;
-    const stopped = idleFor.current > 0.25;
+    // A rig que acabou de entrar herda a regra do atleta instanciado que substitui.
+    idleFor.current = idleSecondsAfter(idleFor.current, speed, adt);
+    const stopped = idleFor.current > RIG_STOP_SECONDS;
 
+    const shown = presentationTime(sim, state.clock.elapsedTime, state.frameloop !== "demand");
     const animationFrame = resolvePlayerRigAnimationFrame({
       currentClip: clipName.current,
       currentTime: clipTime.current,
@@ -366,7 +400,9 @@ export function usePlayerRigFrame({ scene, resources }: PlayerRigFrameInput) {
         action,
         actionT: goalPresentation ? 1 - goalPresentation.progress : player.actionT,
         actionDur: goalPresentation ? 1 : player.actionDur,
-        ...(goalPresentation ? { actionSeed: goalPresentation.actionSeed } : {}),
+        actionSeed:
+          goalPresentation?.actionSeed ??
+          actionMoment(sim, player.id, action, player.actionT, sim.time),
         speed,
         hasBall: sim.ball.holder === player.id,
         ballDist: ballDistance,
@@ -374,8 +410,9 @@ export function usePlayerRigFrame({ scene, resources }: PlayerRigFrameInput) {
         defending: sim.possession !== player.side,
         stopped,
         seed,
-        time: sim.time,
+        time: shown,
       },
+      clipAge: (clip) => clipAge(sim, player.id, clip, shown),
     });
     clipName.current = animationFrame.clip;
     clipTime.current = animationFrame.clipTime;
@@ -448,18 +485,14 @@ export function usePlayerRigFrame({ scene, resources }: PlayerRigFrameInput) {
     const attentionX = goalPresentation?.attentionX ?? sim.ball.x;
     const attentionZ = goalPresentation?.attentionZ ?? sim.ball.z;
     const attentionHeight = goalPresentation ? 1.55 : sim.ball.height;
-    const toBall = Math.atan2(attentionX - g.position.x, attentionZ - g.position.z);
-    let look2 = toBall - g.rotation.y;
-    while (look2 > Math.PI) look2 -= Math.PI * 2;
-    while (look2 < -Math.PI) look2 += Math.PI * 2;
-    const gaze = Math.max(-0.9, Math.min(0.9, look2));
-    const ballH = Math.hypot(attentionX - g.position.x, attentionZ - g.position.z);
-    const eyeHeight =
-      P.hipY + P.hipH * 0.5 + P.spineLen + P.chestLen + P.neckLen + P.headR * 0.96 + p.hipY;
-    const gazePitch = ballGazePitch(ballH, attentionHeight, eyeHeight);
-    p.headYaw += gaze * 0.75;
-    p.chest += Math.min(0.12, gaze * gaze * 0.1);
-    p.headPitch += gazePitch;
+    const { gaze, gazePitch } = applyBallAttention(
+      p,
+      P,
+      attentionX - g.position.x,
+      attentionZ - g.position.z,
+      attentionHeight,
+      g.rotation.y,
+    );
 
     // Balance, acceleration and fatigue use the same layer as distant players.
     const tired = 1 - Math.min(1, Math.max(0, player.stamina) / 100);
@@ -475,6 +508,25 @@ export function usePlayerRigFrame({ scene, resources }: PlayerRigFrameInput) {
       defending: sim.possession !== player.side,
     });
 
+    refineAthleticMechanics(p, motion, gaitWeight, sim.possession !== player.side);
+    applyRunGesture(
+      p,
+      runGestureFor(sim, player.id, {
+        seed: look.seed,
+        time: state.clock.elapsedTime,
+        speed,
+        ballDistance,
+        attacking: sim.possession === player.side,
+        eligible:
+          !action &&
+          !isGK &&
+          !goalPresentation &&
+          !previewClip &&
+          previewAt === undefined &&
+          sim.ball.holder !== player.id,
+      }),
+    );
+
     // ---- limites anatômicos
     // Clipe + transição cruzada + IK + olhar + cansaço + inclinação são camadas
     // aditivas: somadas, produziam joelho invertido, tornozelo dobrado ao
@@ -487,6 +539,7 @@ export function usePlayerRigFrame({ scene, resources }: PlayerRigFrameInput) {
       action,
       progress: u,
       instant: paused || previewAt !== undefined,
+      resting: !action && speed < 0.35,
     });
     const c = clampPoseAnatomy(cur.current);
 
@@ -509,6 +562,7 @@ export function usePlayerRigFrame({ scene, resources }: PlayerRigFrameInput) {
       previewAt !== undefined
         ? shift
         : previousShift + (shift - previousShift) * Math.min(1, adt * 14);
+    const gaitContact = locomotionSupport(motion.phase, speed, gaitWeight);
     const ground = solveGroundContact({
       P,
       pose: c,
@@ -520,6 +574,7 @@ export function usePlayerRigFrame({ scene, resources }: PlayerRigFrameInput) {
       previousRootY: rootY.current,
       dt: previewAt !== undefined ? 1 : adt,
       plantedFoot: actionSupport.plantedFoot,
+      gaitSupport: gaitContact,
       bodyContact: actionSupport.bodyContact,
     });
     rootY.current = ground.rootY;
@@ -530,6 +585,8 @@ export function usePlayerRigFrame({ scene, resources }: PlayerRigFrameInput) {
     c.ankleL += ground.ankleLFix;
     c.ankleR += ground.ankleRFix;
     clampPoseAnatomy(c);
+    if (!isGK && !goalPresentation && !previewClip)
+      settleControlArms(c, speed, sim.ball.holder === player.id, action);
 
     // ---- aplica nas juntas
     if (hips.current) {
@@ -585,16 +642,22 @@ export function usePlayerRigFrame({ scene, resources }: PlayerRigFrameInput) {
       applyHandPose(skin.boneOf, leftHandPose, previewAt !== undefined ? 0.25 : adt, "L");
       applyHandPose(skin.boneOf, rightHandPose, previewAt !== undefined ? 0.25 : adt, "R");
     }
+    const palmTarget = neutralPronationFor(action);
+    const neutralPronation =
+      palmRest.current === null || paused || previewAt !== undefined
+        ? palmTarget
+        : easePronation(palmRest.current, palmTarget, adt);
+    palmRest.current = neutralPronation;
     if (handLRef.current)
       handLRef.current.rotation.set(
         leftHandPose.wrist,
-        leftHandPose.pronation + (action ? 0 : 0.06 * Math.sin(motion.phase)),
+        -neutralPronation + leftHandPose.pronation + (action ? 0 : 0.05 * Math.sin(motion.phase)),
         leftHandPose.deviation + 0.025,
       );
     if (handRRef.current)
       handRRef.current.rotation.set(
         rightHandPose.wrist,
-        -rightHandPose.pronation - (action ? 0 : 0.06 * Math.sin(motion.phase)),
+        neutralPronation - rightHandPose.pronation - (action ? 0 : 0.05 * Math.sin(motion.phase)),
         -rightHandPose.deviation - 0.025,
       );
     // Hidden near buckets do not need expressions, lids or finger motion.

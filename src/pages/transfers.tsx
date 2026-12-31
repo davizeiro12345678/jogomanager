@@ -1,4 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
+import { careerScreenMessages } from "@/i18n/career-screen-messages";
+import { useT } from "@/i18n/provider";
 
 import { useServerFn } from "@tanstack/react-start";
 
@@ -62,7 +64,9 @@ import { searchRealPlayers } from "@/lib/football.functions";
 const POS = ["ALL", "GK", "DF", "MF", "FW"];
 
 export function TransfersPage() {
-  const { career, update } = useCareer();
+  const { lang } = useT();
+  const copy = careerScreenMessages(lang);
+  const { career, update, isLoading } = useCareer();
   const search = useServerFn(searchRealPlayers);
 
   const [q, setQ] = useState("");
@@ -72,15 +76,17 @@ export function TransfersPage() {
   const [page, setPage] = useState(0);
   const [target, setTarget] = useState<RealTarget | null>(null);
 
-  const { data, isFetching } = useQuery({
+  const { data, isFetching, isError, refetch } = useQuery({
     queryKey: ["market", q, pos, maxAge, minOvr, page],
     queryFn: () => search({ data: { q, pos, maxAge, minOvr, page } }),
+    enabled: !!career,
+    retry: 1,
     staleTime: 60_000,
   });
 
   const signed = useMemo(() => new Set(career?.transferredIn ?? []), [career]);
 
-  if (!career) return <NoCareer />;
+  if (!career) return <NoCareer loading={isLoading} />;
 
   const players = Object.values(career.players)
     .filter((p) => p.clubId === career.clubId)
@@ -142,7 +148,7 @@ export function TransfersPage() {
           <div className="flex flex-wrap items-center gap-3">
             <ScreenHeader title="Mercado da bola" />
             <span
-              className={`rounded-full px-2.5 py-1 text-[10px] uppercase tracking-wider ${
+              className={`rounded-full px-2.5 py-1 text-[11px] uppercase tracking-wider ${
                 open ? "bg-primary/20 text-primary" : "bg-destructive/20 text-destructive"
               }`}
             >
@@ -153,7 +159,7 @@ export function TransfersPage() {
             </span>
           </div>
           <p className="mt-1 text-xs text-muted-foreground">
-            Jogadores reais de todos os clubes importados. Folha atual: {formatWage(bill)}/semana.
+            Jogadores reais de todos os clubes importados. Folha atual: {formatWage(bill)}.
           </p>
 
           <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -226,6 +232,15 @@ export function TransfersPage() {
           <div className="mt-4 space-y-2">
             {isFetching && rows.length === 0 ? (
               <SkeletonRows rows={6} label="Buscando jogadores" />
+            ) : isError && !data ? (
+              <EmptyState
+                icon="⚠"
+                title={copy.marketUnavailable}
+                hint="Seus filtros foram mantidos. Tente novamente em instantes."
+                action={
+                  <PrimaryButton onClick={() => void refetch()}>{copy.tryAgain}</PrimaryButton>
+                }
+              />
             ) : rows.length === 0 ? (
               <EmptyState
                 icon="🔍"
@@ -357,13 +372,13 @@ function SellPanel({ career, update }: { career: Career; update: (s: Career) => 
                 </span>
                 <button
                   onClick={() => update(sellToClub(career, p.id, buyer.id, fee))}
-                  className="ml-auto rounded-md bg-primary/90 px-2.5 py-1 text-[10px] uppercase tracking-wider text-primary-foreground"
+                  className="ml-auto rounded-md bg-primary/90 px-2.5 py-1 text-[11px] uppercase tracking-wider text-primary-foreground"
                 >
                   Vender
                 </button>
                 <button
                   onClick={() => update(releasePlayer(career, p.id))}
-                  className="rounded-md bg-destructive/20 px-2.5 py-1 text-[10px] uppercase tracking-wider text-destructive transition hover:bg-destructive/30"
+                  className="rounded-md bg-destructive/20 px-2.5 py-1 text-[11px] uppercase tracking-wider text-destructive transition hover:bg-destructive/30"
                 >
                   Dispensar
                 </button>
@@ -384,7 +399,7 @@ function NegotiationDialog({
 }: {
   target: RealTarget;
   career: Career;
-  update: (s: Career) => void;
+  update: (s: Career) => boolean;
   onClose: () => void;
 }) {
   const ask = askingPrice(target, career);
@@ -427,10 +442,16 @@ function NegotiationDialog({
   }
 
   function close() {
-    update(
+    const signed = update(
       signRealPlayer(career, target, { fee, wage, loan, agentFee, agentName: conv.agent.name }),
     );
-    onClose();
+    // Closing would throw away an agreed deal that the career did not record.
+    if (signed) onClose();
+    else
+      setLog((l) => [
+        "A carreira ainda está sendo salva. Tente assinar de novo em instantes.",
+        ...l,
+      ]);
   }
 
   return (

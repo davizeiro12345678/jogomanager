@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 
-import { supabase } from "@/integrations/supabase/client";
+import { getConfiguredSupabaseClient } from "@/integrations/supabase/client";
 
 export interface StoredServices {
   injuryTreatments: number;
@@ -17,8 +17,9 @@ export function useStoredServices(userId: string | null | undefined) {
     enabled: Boolean(userId),
     staleTime: 30_000,
     queryFn: async (): Promise<StoredServices> => {
-      if (!userId) return NONE;
-      const { data, error } = await supabase
+      const client = getConfiguredSupabaseClient();
+      if (!userId || !client) return NONE;
+      const { data, error } = await client
         .from("user_wallet")
         .select("injury_treatments, opponent_reports")
         .eq("user_id", userId)

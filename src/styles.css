@@ -2,3 +2,4 @@
 @source "../src";
 @import "./design-system.css";
 @import "./game-presentation.css";
+@import "./components/game/match-loading.css";

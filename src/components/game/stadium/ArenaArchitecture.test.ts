@@ -1,5 +1,6 @@
 import { buildArenaArchitecture } from "@/components/game/stadium/arena-architecture-builder";
 import { expect, it } from "vitest";
+import { FIELD_Z } from "@/game/sim-rules";
 it("keeps roof braces, concourse portals and railings within three material draws", () => {
   for (const rings of [4, 11, 16]) {
     const data = buildArenaArchitecture(rings, "#b22b42", true);
@@ -31,4 +32,22 @@ it("differentiates matte concrete, brushed steel and painted fascia without new 
   expect(meshes).toHaveLength(3);
   meshes.forEach((m) => m.geometry.dispose());
   materials.forEach((m) => m.dispose());
+});
+
+it("isolates the camera-facing roof fascia and braces from the permanent architecture batch", () => {
+  for (const rings of [4, 7, 11, 16]) {
+    const data = buildArenaArchitecture(rings, "#b22b42", false);
+    expect(data.meshes).toHaveLength(3);
+    expect(data.cameraSideMeshes).toHaveLength(3);
+    const minRoofZ = FIELD_Z + 9 + rings * 1.5 - 3;
+    for (const roof of data.cameraSideMeshes) {
+      roof.geometry.computeBoundingBox();
+      expect(roof.geometry.boundingBox!.min.z).toBeGreaterThan(minRoofZ);
+      expect(data.materials).toContain(roof.material);
+      expect(roof.geometry.index!.count).toBeGreaterThan(0);
+      roof.geometry.dispose();
+    }
+    data.meshes.forEach((mesh) => mesh.geometry.dispose());
+    data.materials.forEach((material) => material.dispose());
+  }
 });

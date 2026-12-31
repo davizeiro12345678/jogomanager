@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 
-import { supabase } from "@/integrations/supabase/client";
+import { getConfiguredSupabaseClient } from "@/integrations/supabase/client";
 
 export interface ClubHonour {
   id: string;
@@ -44,15 +44,27 @@ export function useClubHeritage(clubId: string | undefined) {
     staleTime: 1000 * 60 * 60 * 12,
     queryFn: async (): Promise<ClubHeritage> => {
       if (!clubId) throw new Error("Clube não selecionado");
+      const client = getConfiguredSupabaseClient();
+      if (!client) {
+        return {
+          description: null,
+          founded: null,
+          city: null,
+          source: null,
+          updatedAt: null,
+          stadium: null,
+          honours: [],
+        };
+      }
       const [clubResult, honoursResult] = await Promise.all([
-        supabase
+        client
           .from("clubs")
           .select(
             "description, founded, city, data_source, data_updated_at, stadiums(name, city, capacity, photo_url)",
           )
           .eq("id", clubId)
           .maybeSingle(),
-        supabase
+        client
           .from("club_honours")
           .select("id, competition, title_count, seasons, source")
           .eq("club_id", clubId)

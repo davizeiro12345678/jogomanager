@@ -26,6 +26,21 @@ export function officialCue(
   return "none";
 }
 
+/** Free-kick mark: a short foam arc just ahead of the ball, not a painted line
+ * through it. Angles are in the ring's own plane, centred on the attack. */
+export const FOUL_MARK = {
+  inner: 0.3,
+  outer: 0.37,
+  start: -Math.PI * 0.42,
+  length: Math.PI * 0.84,
+} as const;
+
+/** In-plane turn that opens the arc toward the goal the fouled side attacks.
+ * Home always attacks +x, so a new home foul gives the kick to -x. */
+export function foulMarkTurn(previousHomeFouls: number, homeFouls: number): number {
+  return homeFouls > previousHomeFouls ? Math.PI : 0;
+}
+
 /** Avoid a yellow official disappearing into a yellow home/away shirt. */
 export function officialShirt(home: string, away: string): string {
   const rgb = (hex: string) =>

@@ -1,6 +1,8 @@
 import { addAfterEffect } from "@react-three/fiber";
 import type { WebGLRenderer } from "three";
 
+import { isOutputHeld } from "@/game/composed-output";
+
 export type RenderedFrameSample = Readonly<{
   now: number;
   draws: number;
@@ -28,17 +30,29 @@ export function subscribeRenderedFrames(
     gl.info.autoReset = false;
     // Native Three WebGPU counts cumulative render calls and exposes actual
     // draw calls separately; WebGL exposes a frame id and per-frame calls.
-    const info = gl.info as typeof gl.info & {
+    type Info = typeof gl.info & {
       render: { drawCalls?: number };
       memory: { programs?: number };
     };
+    let info = gl.info as Info;
     const frameId = () => info.render.frame ?? info.render.calls;
     let lastFrame = frameId();
     const stop = addAfterEffect(() => {
+      // Three counts into a new object after restoring a lost context.
+      if (gl.info !== info) {
+        info = gl.info as Info;
+        info.autoReset = false;
+        lastFrame = -1;
+      }
       const frame = frameId();
       const draws = info.render.drawCalls ?? info.render.calls;
       if (frame === lastFrame || draws === 0) return;
       lastFrame = frame;
+      // Environment captures draw while the match itself is still held back.
+      if (isOutputHeld(gl)) {
+        gl.info.reset();
+        return;
+      }
       const sample: RenderedFrameSample = {
         now: performance.now(),
         draws,

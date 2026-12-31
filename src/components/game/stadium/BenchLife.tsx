@@ -12,44 +12,35 @@ import { useFrame } from "@react-three/fiber";
 import { memo, useMemo, useRef } from "react";
 import type React from "react";
 import * as THREE from "three";
-import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
 import { censusRef } from "@/game/scene-census";
 import { RigidActorBatch } from "./RigidActorBatch";
+import { STAFF_TORSO_DEPTH, STAFF_TORSO_PROFILE } from "@/game/sideline-figure";
 import { FIELD_X, FIELD_Z, type SimView } from "@/game/sim";
+
+/** Peito com ombros, cintura e gola; o achatamento fica na escala da malha. */
+function Jacket({ color, height = 0.68 }: { color: string; height?: number }) {
+  return (
+    <mesh scale={[1, height / 0.68, STAFF_TORSO_DEPTH]}>
+      <latheGeometry args={[STAFF_TORSO_PROFILE, 10]} />
+      <meshStandardMaterial color={color} roughness={0.82} />
+    </mesh>
+  );
+}
+
+function Hair({ color = "#1d1613" }: { color?: string }) {
+  return (
+    <mesh scale={[0.96, 1.12, 1.03]} rotation={[-0.28, 0, 0]}>
+      <sphereGeometry args={[0.112, 10, 5, 0, Math.PI * 2, 0, Math.PI / 2]} />
+      <meshStandardMaterial color={color} roughness={0.95} />
+    </mesh>
+  );
+}
 
 export type Quality = "alta" | "media" | "baixa";
 
-const BENCH_Z = FIELD_Z + 6.5;
+const BENCH_Z = FIELD_Z + 3.85;
 const TECH_Z = FIELD_Z + 3.1;
-
-/** Casamata: cobertura, fundo e bancos corridos, tudo mesclado por cor. */
-function dugoutGeometries(color: string, glass: string) {
-  const paint = (g: THREE.BufferGeometry, c: string) => {
-    const tmp = new THREE.Color(c);
-    const n = g.getAttribute("position").count;
-    const colors = new Float32Array(n * 3);
-    for (let i = 0; i < n; i++) tmp.toArray(colors, i * 3);
-    g.setAttribute("color", new THREE.BufferAttribute(colors, 3));
-    return g;
-  };
-  const geos: THREE.BufferGeometry[] = [];
-  const put = (g: THREE.BufferGeometry, x: number, y: number, z: number) => {
-    g.translate(x, y, z);
-    geos.push(paint(g, color));
-  };
-  // cobertura + laterais + fundo de vidro + banco corrido
-  put(new THREE.BoxGeometry(9.5, 0.18, 3.4), 0, 2.5, 0);
-  put(new THREE.BoxGeometry(0.18, 2.5, 3.4), -4.65, 1.25, 0);
-  put(new THREE.BoxGeometry(0.18, 2.5, 3.4), 4.65, 1.25, 0);
-  const back = new THREE.BoxGeometry(9.5, 2.5, 0.1);
-  back.translate(0, 1.25, 1.65);
-  geos.push(paint(back, glass));
-  put(new THREE.BoxGeometry(8.6, 0.12, 0.7), 0, 0.55, 0.6);
-  put(new THREE.BoxGeometry(8.6, 0.5, 0.12), 0, 0.85, 0.95);
-  for (const x of [-3.6, 0, 3.6]) put(new THREE.BoxGeometry(0.14, 0.55, 0.6), x, 0.27, 0.6);
-  return mergeGeometries(geos, false)!;
-}
 
 /** Reserva sentado: tronco, cabeça e pernas dobradas; pula no gol. */
 const Seated = memo(function Seated({
@@ -70,7 +61,7 @@ const Seated = memo(function Seated({
   bounce: React.MutableRefObject<number>;
 }) {
   const g = useRef<THREE.Group>(null);
-  const torso = useRef<THREE.Mesh>(null);
+  const torso = useRef<THREE.Group>(null);
   useFrame(({ clock }) => {
     const t = clock.elapsedTime;
     if (torso.current) torso.current.rotation.x = Math.sin(t * 1.4 + phase) * 0.05 - 0.06;
@@ -83,15 +74,30 @@ const Seated = memo(function Seated({
   return (
     <group ref={g} position={[x, 0.62, z]} rotation={[0, face, 0]}>
       {/* tronco */}
-      <mesh ref={torso} position={[0, 0.32, 0]}>
-        <capsuleGeometry args={[0.17, 0.34, 3, 8]} />
-        <meshStandardMaterial color={shirt} roughness={0.8} />
-      </mesh>
+      <group ref={torso} position={[0, 0.32, 0]}>
+        <Jacket color={shirt} />
+        {/* braços apoiados nas coxas */}
+        {[-1, 1].map((s) => (
+          <group key={s}>
+            <mesh position={[s * 0.215, 0.07, 0.04]} rotation={[-0.35, 0, s * 0.16]}>
+              <capsuleGeometry args={[0.05, 0.2, 2, 6]} />
+              <meshStandardMaterial color={shirt} roughness={0.82} />
+            </mesh>
+            <mesh position={[s * 0.18, -0.15, 0.16]} rotation={[-1.05, 0, s * -0.22]}>
+              <capsuleGeometry args={[0.037, 0.18, 2, 6]} />
+              <meshStandardMaterial color={skin} roughness={0.85} />
+            </mesh>
+          </group>
+        ))}
+      </group>
       {/* cabeça */}
-      <mesh position={[0, 0.78, 0.02]}>
-        <sphereGeometry args={[0.12, 10, 10]} />
-        <meshStandardMaterial color={skin} roughness={0.85} />
-      </mesh>
+      <group position={[0, 0.8, 0.02]}>
+        <mesh scale={[0.92, 1.18, 1]}>
+          <sphereGeometry args={[0.104, 10, 8]} />
+          <meshStandardMaterial color={skin} roughness={0.85} />
+        </mesh>
+        <Hair />
+      </group>
       {/* coxas dobradas + canelas */}
       {[-0.09, 0.09].map((dx) => (
         <group key={dx}>
@@ -127,7 +133,7 @@ function Coach({
   const armL = useRef<THREE.Group>(null);
   const legL = useRef<THREE.Group>(null);
   const legR = useRef<THREE.Group>(null);
-  const head = useRef<THREE.Mesh>(null);
+  const head = useRef<THREE.Group>(null);
   const st = useRef({ hg: -1, ag: -1, react: 0, mood: 0 as -1 | 0 | 1, phase: 0 });
   const skin = "#c98d63";
 
@@ -194,42 +200,60 @@ function Coach({
   return (
     <group ref={g} position={[0, 0, side * TECH_Z]} rotation={[0, side > 0 ? Math.PI : 0, 0]}>
       <group ref={torso}>
-        <mesh position={[0, 1.25, 0]}>
-          <capsuleGeometry args={[0.19, 0.5, 4, 8]} />
-          <meshStandardMaterial color="#181c22" roughness={0.75} />
-        </mesh>
+        <group position={[0, 1.2, 0]}>
+          <Jacket color="#181c22" height={0.78} />
+        </group>
         {/* cachecol do clube */}
-        <mesh position={[0, 1.42, 0.14]}>
-          <boxGeometry args={[0.16, 0.34, 0.05]} />
+        <mesh position={[0, 1.36, 0.125]} rotation={[-0.14, 0, 0]}>
+          <boxGeometry args={[0.07, 0.36, 0.03]} />
           <meshStandardMaterial color={shirt} roughness={0.8} />
         </mesh>
       </group>
-      <mesh ref={head} position={[0, 1.72, 0]}>
-        <sphereGeometry args={[0.13, 12, 12]} />
-        <meshStandardMaterial color={skin} roughness={0.85} />
-      </mesh>
+      <group ref={head} position={[0, 1.72, 0]}>
+        <mesh scale={[0.92, 1.18, 1]}>
+          <sphereGeometry args={[0.108, 12, 9]} />
+          <meshStandardMaterial color={skin} roughness={0.85} />
+        </mesh>
+        <Hair color="#4a4643" />
+      </group>
       <group ref={armL} position={[-0.22, 1.44, 0]}>
-        <mesh position={[0, -0.24, 0]}>
-          <capsuleGeometry args={[0.05, 0.36, 3, 6]} />
-          <meshStandardMaterial color="#181c22" roughness={0.75} />
+        <mesh position={[0, -0.22, 0]}>
+          <capsuleGeometry args={[0.052, 0.4, 3, 6]} />
+          <meshStandardMaterial color="#1a1e25" roughness={0.75} />
+        </mesh>
+        <mesh position={[0, -0.51, 0]}>
+          <sphereGeometry args={[0.045, 6, 5]} />
+          <meshStandardMaterial color={skin} roughness={0.85} />
         </mesh>
       </group>
       <group ref={armR} position={[0.22, 1.44, 0]}>
-        <mesh position={[0, -0.24, 0]}>
-          <capsuleGeometry args={[0.05, 0.36, 3, 6]} />
-          <meshStandardMaterial color="#181c22" roughness={0.75} />
+        <mesh position={[0, -0.22, 0]}>
+          <capsuleGeometry args={[0.052, 0.4, 3, 6]} />
+          <meshStandardMaterial color="#1a1e25" roughness={0.75} />
+        </mesh>
+        <mesh position={[0, -0.51, 0]}>
+          <sphereGeometry args={[0.045, 6, 5]} />
+          <meshStandardMaterial color={skin} roughness={0.85} />
         </mesh>
       </group>
       <group ref={legL} position={[-0.1, 0.85, 0]}>
         <mesh position={[0, -0.4, 0]}>
-          <capsuleGeometry args={[0.07, 0.6, 3, 6]} />
+          <capsuleGeometry args={[0.074, 0.6, 3, 6]} />
           <meshStandardMaterial color="#101318" roughness={0.8} />
+        </mesh>
+        <mesh position={[0, -0.79, 0.05]}>
+          <boxGeometry args={[0.1, 0.08, 0.26]} />
+          <meshStandardMaterial color="#0b0d10" roughness={0.6} />
         </mesh>
       </group>
       <group ref={legR} position={[0.1, 0.85, 0]}>
         <mesh position={[0, -0.4, 0]}>
-          <capsuleGeometry args={[0.07, 0.6, 3, 6]} />
+          <capsuleGeometry args={[0.074, 0.6, 3, 6]} />
           <meshStandardMaterial color="#101318" roughness={0.8} />
+        </mesh>
+        <mesh position={[0, -0.79, 0.05]}>
+          <boxGeometry args={[0.1, 0.08, 0.26]} />
+          <meshStandardMaterial color="#0b0d10" roughness={0.6} />
         </mesh>
       </group>
     </group>
@@ -255,18 +279,33 @@ function Warmup({ color, side }: { color: string; side: 1 | -1 }) {
     <group>
       {[0, 1, 2].map((k) => (
         <group key={k} ref={(el) => void (refs.current[k] = el)}>
-          <mesh position={[0, 1.15, 0]}>
-            <capsuleGeometry args={[0.17, 0.42, 3, 8]} />
-            <meshStandardMaterial color={color} roughness={0.8} />
-          </mesh>
-          <mesh position={[0, 1.68, 0]}>
-            <sphereGeometry args={[0.12, 8, 8]} />
-            <meshStandardMaterial color="#c98d63" roughness={0.85} />
-          </mesh>
-          <mesh position={[0, 0.45, 0]}>
-            <capsuleGeometry args={[0.14, 0.4, 3, 6]} />
-            <meshStandardMaterial color="#14181e" roughness={0.85} />
-          </mesh>
+          <group position={[0, 1.2, 0]}>
+            <Jacket color={color} />
+          </group>
+          <group position={[0, 1.7, 0]}>
+            <mesh scale={[0.92, 1.18, 1]}>
+              <sphereGeometry args={[0.104, 9, 7]} />
+              <meshStandardMaterial color={SKINS[(k + 1) % SKINS.length]!} roughness={0.85} />
+            </mesh>
+            <Hair />
+          </group>
+          {/* trote: braços dobrados e pernas em fases opostas */}
+          {[-1, 1].map((s) => (
+            <group key={s}>
+              <mesh position={[s * 0.225, 1.28, s * 0.05]} rotation={[s * -0.4, 0, s * 0.14]}>
+                <capsuleGeometry args={[0.048, 0.2, 2, 6]} />
+                <meshStandardMaterial color={color} roughness={0.82} />
+              </mesh>
+              <mesh position={[s * 0.21, 1.12, 0.12 + s * 0.06]} rotation={[-1.25, 0, 0]}>
+                <capsuleGeometry args={[0.036, 0.2, 2, 6]} />
+                <meshStandardMaterial color={SKINS[(k + 1) % SKINS.length]!} roughness={0.85} />
+              </mesh>
+              <mesh position={[s * 0.09, 0.46, s * -0.07]} rotation={[s * 0.18, 0, 0]}>
+                <capsuleGeometry args={[0.076, 0.66, 2, 6]} />
+                <meshStandardMaterial color="#14181e" roughness={0.85} />
+              </mesh>
+            </group>
+          ))}
         </group>
       ))}
       {/* cones */}
@@ -293,18 +332,12 @@ export const BenchLife = memo(function BenchLife({
 }) {
   const homeColor = sim.home.primary;
   const awayColor = sim.away.primary;
-  const homeDugout = useMemo(() => dugoutGeometries("#2a313a", "#9fb6c9"), []);
-  const awayDugout = useMemo(() => dugoutGeometries("#2a313a", "#9fb6c9"), []);
-  const cloth = useMemo(
-    () => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }),
-    [],
-  );
   const count = quality === "alta" ? 7 : quality === "media" ? 4 : 0;
   const reserves = useMemo(() => {
     const list: { dx: number; skin: string; phase: number }[] = [];
     for (let k = 0; k < 7; k++) {
       list.push({
-        dx: -3.6 + k * 1.2,
+        dx: -3.45 + k * 1.15,
         skin: SKINS[(k * 2 + 1) % SKINS.length]!,
         phase: k * 1.7,
       });
@@ -315,26 +348,20 @@ export const BenchLife = memo(function BenchLife({
   return (
     <group ref={censusRef("props")} name="bench-life">
       <RigidActorBatch signature={`bench:${quality}:${homeColor}:${awayColor}`}>
-        <group position={[0, 0, BENCH_Z]}>
-          <mesh geometry={homeDugout} material={cloth} />
-        </group>
-        <group position={[0, 0, -BENCH_Z]} rotation={[0, Math.PI, 0]}>
-          <mesh geometry={awayDugout} material={cloth} />
-        </group>
         {reserves.slice(0, count).map((r, k) => (
           <group key={k}>
             <Seated
-              x={r.dx}
-              z={BENCH_Z - 0.4}
-              face={Math.PI}
+              x={-14 + r.dx}
+              z={-BENCH_Z}
+              face={0}
               shirt={homeColor}
               skin={r.skin}
               phase={r.phase}
               bounce={goalPulse}
             />
             <Seated
-              x={-r.dx}
-              z={-(BENCH_Z - 0.4)}
+              x={14 - r.dx}
+              z={-BENCH_Z}
               face={0}
               shirt={awayColor}
               skin={SKINS[(k + 2) % SKINS.length]!}

@@ -38,10 +38,12 @@ import {
   useRef,
   useState,
   type ComponentType,
+  type MouseEvent,
   type ReactNode,
 } from "react";
 import { Button } from "@/components/ui/button";
 import { restoreDialogFocus } from "@/lib/dialog-return-focus";
+import { requestSignOut } from "@/lib/request-sign-out";
 
 import AccessibilitySettings from "@/components/accessibility/AccessibilitySettings";
 import { OfflineBar, SyncBadge } from "@/components/OfflineBar";
@@ -60,12 +62,14 @@ import type { CareerState } from "@/game/types";
 import { useCareer, useSignedIn } from "@/hooks/useCareer";
 import { useAuthUserId } from "@/hooks/useAuthUserId";
 import { useServiceWorker } from "@/hooks/useServiceWorker";
+import { careerScreenMessages } from "@/i18n/career-screen-messages";
 import { useT } from "@/i18n/provider";
 import { useDrag } from "@use-gesture/react";
 import { CommandPalette } from "./CommandPalette";
 import { Crest } from "./Crest";
 import { ShortcutsDialog } from "./ShortcutsDialog";
 import "./career-interface.css";
+import { CareerMasthead } from "./CareerCover";
 const CareerTutorialDialog = lazy(() => import("./CareerTutorialDialog"));
 const prepareMatch = () =>
   import("./stadium-loading").then((module) => module.preloadStadium()).catch(() => undefined);
@@ -128,27 +132,18 @@ export function GameShell({
   const pathname = useLocation({ select: (location) => location.pathname });
   const signedIn = useSignedIn();
   const tutorialOwner = useAuthUserId();
-  const { t, dir } = useT();
+  const { t, dir, lang } = useT();
+  const screenCopy = careerScreenMessages(lang);
   const { sync } = useCareer();
   const shell = useRef<HTMLDivElement>(null);
   const header = useRef<HTMLElement>(null);
   const bottomNav = useRef<HTMLElement>(null);
   const menuTrigger = useRef<HTMLButtonElement | null>(null);
-  useEffect(() => {
-    // Each career screen mounts its own shell after its lazy content loads.
-    // Focusing here avoids announcing the outgoing page during navigation.
-    const frame = requestAnimationFrame(() => {
-      const heading = shell.current?.querySelector<HTMLElement>("#career-content h1");
-      if (heading) {
-        heading.tabIndex = -1;
-        heading.focus({ preventScroll: true });
-      }
-    });
-    return () => cancelAnimationFrame(frame);
-  }, []);
+  const navigatingFromMenu = useRef(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [tutorialOpen, setTutorialOpen] = useState(false);
   const tutorialTrigger = useRef<HTMLButtonElement>(null);
+  const preferencesTrigger = useRef<HTMLButtonElement>(null);
   // deslizar o menu para fora fecha (gesto natural no celular)
   const bindMenuSwipe = useDrag(
     ({ last, movement: [mx], velocity: [vx] }) => {
@@ -163,22 +158,33 @@ export function GameShell({
     setMenuQuery("");
   }, [pathname]);
   useEffect(() => {
+    // The notice precedes the outlet that contains this shell.
+    const previous = shell.current?.closest("#conteudo")?.previousElementSibling;
+    const consentBanner =
+      previous instanceof HTMLElement && previous.hasAttribute("data-pfm-consent-banner")
+        ? previous
+        : null;
     const measure = () => {
+      const footerHeight = `${bottomNav.current?.getBoundingClientRect().height ?? 0}px`;
       shell.current?.style.setProperty(
         "--career-header-height",
         `${header.current?.getBoundingClientRect().height ?? 0}px`,
       );
-      shell.current?.style.setProperty(
-        "--career-footer-height",
-        `${bottomNav.current?.getBoundingClientRect().height ?? 0}px`,
-      );
+      shell.current?.style.setProperty("--career-footer-height", footerHeight);
+      consentBanner?.style.setProperty("--pfm-career-nav-height", footerHeight);
     };
-    const observer = new ResizeObserver(measure);
-    if (header.current) observer.observe(header.current);
-    if (bottomNav.current) observer.observe(bottomNav.current);
     measure();
-    return () => observer.disconnect();
-  }, [pathname]);
+    const observer =
+      typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(measure);
+    if (header.current) observer?.observe(header.current);
+    if (bottomNav.current) observer?.observe(bottomNav.current);
+    window.addEventListener("resize", measure);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener("resize", measure);
+      consentBanner?.style.removeProperty("--pfm-career-nav-height");
+    };
+  }, []);
   const [density, setDensity] = useState<"comfortable" | "compact">("comfortable");
   const [signOutError, setSignOutError] = useState<string | null>(null);
   useEffect(() => {
@@ -208,6 +214,13 @@ export function GameShell({
   useClubTheme(club);
   useActiveTimeTracking(career, signedIn);
 
+  function closeMenuForLink(event: MouseEvent<HTMLAnchorElement>) {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0)
+      return;
+    navigatingFromMenu.current = event.currentTarget.pathname !== pathname;
+    setMenuOpen(false);
+  }
+
   function navigationLinks(group: string, closeMenu = false) {
     return TABS.filter(
       (tab) =>
@@ -221,7 +234,7 @@ export function GameShell({
           key={tab.to}
           to={tab.to}
           preload="intent"
-          onClick={() => closeMenu && setMenuOpen(false)}
+          onClick={closeMenu ? closeMenuForLink : undefined}
           aria-current={pathname === tab.to ? "page" : undefined}
           className="career-nav-item"
         >
@@ -236,7 +249,7 @@ export function GameShell({
   const overview = (closeMenu = false) => (
     <Link
       to="/dashboard"
-      onClick={() => closeMenu && setMenuOpen(false)}
+      onClick={closeMenu ? closeMenuForLink : undefined}
       className="career-nav-item career-nav-overview"
       aria-current={pathname === "/dashboard" ? "page" : undefined}
     >
@@ -252,9 +265,6 @@ export function GameShell({
       data-density={density}
     >
       <OfflineBar />
-      <a href="#career-content" className="career-skip">
-        {t("common.skip")}
-      </a>
       <header ref={header} className="game-shell-header career-header">
         <div className="career-header-inner">
           <button
@@ -290,7 +300,13 @@ export function GameShell({
           <nav className="career-current-page" aria-label={t("nav.menu")}>
             <span>{t(GROUP_KEYS[current?.group ?? "Carreira"] ?? "group.career")}</span>
             <ChevronRight size={13} aria-hidden="true" />
-            <strong>{current ? t(current.key) : "Manager 3D"}</strong>
+            <strong>
+              {current
+                ? t(current.key)
+                : pathname === "/pre-jogo" && fixture
+                  ? `${CLUBS[fixture.home]?.short} × ${CLUBS[fixture.away]?.short}`
+                  : "Manager 3D"}
+            </strong>
           </nav>
           <div className="career-header-actions">
             <CommandPalette
@@ -307,7 +323,7 @@ export function GameShell({
             <Button
               variant="ghost"
               size="icon"
-              className="career-icon-button"
+              className="career-icon-button career-header-secondary"
               aria-label="Abrir tutorial da carreira"
               ref={tutorialTrigger}
               disabled={!career || tutorialOwner === undefined}
@@ -316,10 +332,17 @@ export function GameShell({
               <BookOpen size={19} aria-hidden />
             </Button>
             <DropdownMenu>
-              <DropdownMenuTrigger className="career-icon-button" aria-label={t("shell.account")}>
+              <DropdownMenuTrigger
+                ref={preferencesTrigger}
+                className="career-icon-button"
+                aria-label={t("shell.account")}
+              >
                 <Settings2 size={19} />
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="career-preferences w-72">
+              <DropdownMenuContent
+                align="end"
+                className="career-preferences w-72 max-w-[calc(100vw-2rem)]"
+              >
                 <p className="mb-3 text-sm font-semibold">Preferências e conta</p>
                 <p className="text-xs text-muted-foreground" id="career-density-label">
                   {t("shell.density")}
@@ -343,6 +366,15 @@ export function GameShell({
                 <div className="my-3">
                   <SyncBadge sync={sync} />
                 </div>
+                {/* The phone header keeps one row; the guide stays reachable here. */}
+                <DropdownMenuItem
+                  className="career-header-overflow"
+                  disabled={!career || tutorialOwner === undefined}
+                  onSelect={() => setTutorialOpen(true)}
+                >
+                  <BookOpen size={16} aria-hidden />
+                  {screenCopy.tutorial}
+                </DropdownMenuItem>
                 <DropdownMenuItem asChild>
                   <Link to="/visual">
                     <SlidersHorizontal size={16} />
@@ -353,9 +385,9 @@ export function GameShell({
                   <DropdownMenuItem
                     onSelect={async () => {
                       setSignOutError(null);
-                      const result = await (await import("@/lib/logout")).signOutAndCleanDevice();
-                      if (result.error) {
-                        setSignOutError(result.error.message);
+                      const { error } = await requestSignOut();
+                      if (error) {
+                        setSignOutError(error.message);
                         return;
                       }
                       void navigate({ to: "/" });
@@ -382,6 +414,7 @@ export function GameShell({
                 onFocus={() => {
                   void prepareMatch();
                 }}
+                aria-label={t("action.play")}
                 className="career-primary-button career-header-play"
               >
                 <Play size={15} aria-hidden="true" />
@@ -428,7 +461,7 @@ export function GameShell({
         </aside>
         <div className="career-page">
           {signedIn === false && (
-            <div className="career-save-note">
+            <div className="career-save-note" data-compact={pathname !== "/dashboard" || undefined}>
               <span>{t("shell.localSave")}</span>
               <Link to="/auth" search={{ next: pathname }}>
                 {t("shell.cloudSave")} <ChevronRight size={13} />
@@ -436,6 +469,15 @@ export function GameShell({
             </div>
           )}
           <main id="career-content" tabIndex={-1} className="page-enter career-content">
+            {club && career && current && (
+              <CareerMasthead
+                key={pathname + club.id}
+                path={pathname}
+                title={t(current.key)}
+                club={club}
+                career={career}
+              />
+            )}
             {children}
           </main>
         </div>
@@ -451,7 +493,8 @@ export function GameShell({
           closeLabel={t("nav.closeMenu")}
           onCloseAutoFocus={(event) => {
             event.preventDefault();
-            menuTrigger.current?.focus();
+            if (!navigatingFromMenu.current) menuTrigger.current?.focus();
+            navigatingFromMenu.current = false;
           }}
         >
           <SheetTitle className="pe-10 font-display">{t("nav.menu")}</SheetTitle>
@@ -521,7 +564,10 @@ export function GameShell({
             onOpenChange={setTutorialOpen}
             onReturnFocus={() =>
               restoreDialogFocus(
-                tutorialTrigger.current,
+                // Phones open the guide from preferences; its own button is hidden there.
+                tutorialTrigger.current?.offsetParent
+                  ? tutorialTrigger.current
+                  : preferencesTrigger.current,
                 document.querySelector<HTMLElement>("main h1, #conteudo h1"),
               )
             }

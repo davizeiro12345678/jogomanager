@@ -25,7 +25,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
  * Prices, limits and retries are decided by the database. */
 export const spendCoinsOnService = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: { service: CareerService; requestId: string }) => {
+  .validator((input: { service: CareerService; requestId: string }) => {
     if (!input || !Object.hasOwn(CAREER_SERVICES, input.service))
       throw new Error("Serviço inválido.");
     if (typeof input.requestId !== "string" || !UUID.test(input.requestId))

@@ -1,11 +1,28 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
+/** Flat stand-in for a distant supporter, with the attributes the crowd shaders
+ * share. vertexColors reads `color`: without it WebGL supplies zeros and every
+ * distant shirt is black, whatever the club. */
+export function supporterCardGeometry(): THREE.BufferGeometry {
+  const card = new THREE.PlaneGeometry(0.64, 1.5).translate(0, -0.04, 0);
+  const count = card.getAttribute("position").count;
+  const fill = (name: string, size: number, value = 0) =>
+    card.setAttribute(
+      name,
+      new THREE.Float32BufferAttribute(new Float32Array(count * size).fill(value), size),
+    );
+  fill("color", 3, 1);
+  fill("crowdRegion", 1);
+  fill("crowdLimb", 2);
+  return card;
+}
+
 /** Region IDs let skin and hair retain their own colour under team-coloured
  * instance jerseys. Arms, shoes and a scarf share the same single draw. */
 export function supporterGeometry(detailed: boolean): THREE.BufferGeometry {
   const parts: THREE.BufferGeometry[] = [];
-  const radial = detailed ? 8 : 4;
+  const radial = detailed ? 5 : 4;
   const part = (
     geometry: THREE.BufferGeometry,
     region: number,
@@ -41,9 +58,7 @@ export function supporterGeometry(detailed: boolean): THREE.BufferGeometry {
     ? new THREE.LatheGeometry(
         [
           new THREE.Vector2(0.155, -0.275),
-          new THREE.Vector2(0.153, -0.2),
           new THREE.Vector2(0.169, -0.04),
-          new THREE.Vector2(0.193, 0.13),
           new THREE.Vector2(0.207, 0.22),
           new THREE.Vector2(0.17, 0.275),
           new THREE.Vector2(0.065, 0.3),
@@ -69,24 +84,14 @@ export function supporterGeometry(detailed: boolean): THREE.BufferGeometry {
   part(head, 1, 0, 0.48, 0.015);
   if (detailed) {
     part(
-      new THREE.SphereGeometry(0.147, radial, 3, 0, Math.PI * 2, 0, Math.PI * 0.48),
+      new THREE.SphereGeometry(0.147, radial, 2, 0, Math.PI * 2, 0, Math.PI * 0.48),
       3,
       0,
       0.51,
       0.006,
     );
     part(new THREE.BoxGeometry(0.38, 0.065, 0.32), 4, 0, 0.265, 0.01);
-    const nose = new THREE.SphereGeometry(0.022, 5, 3);
-    nose.scale(0.65, 1.2, 1.5);
-    part(nose, 1, 0, 0.477, 0.147);
-    for (const side of [-1, 1]) {
-      const ear = new THREE.SphereGeometry(0.025, 5, 3);
-      ear.scale(0.5, 1.15, 0.8);
-      part(ear, 1, side * 0.132, 0.475, 0.005);
-      const eye = new THREE.SphereGeometry(0.009, 4, 3);
-      eye.scale(1, 0.55, 0.4);
-      part(eye, 3, side * 0.052, 0.515, 0.124);
-    }
+    // Jaw, hair and scarf carry the silhouette; facial microgeometry is sub-pixel.
   }
   for (const side of [-1, 1]) {
     part(

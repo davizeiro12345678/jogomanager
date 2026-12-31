@@ -13,7 +13,7 @@
 
 import * as THREE from "three";
 import { beardFiberColor, beardFiberMask, hairStrandNormal, irisColor } from "./textures/fabric";
-import { skinAlbedo } from "./player-morphology";
+import { clothAlbedo, skinAlbedo } from "./player-morphology";
 
 const MAX_ENTRIES = 64;
 const cache = new Map<string, THREE.Material>();
@@ -96,9 +96,10 @@ export function eyeWhiteMaterial(hi = false): THREE.Material {
       ? new THREE.MeshPhysicalMaterial({
           color: "#c9c3b8",
           vertexColors: true,
-          roughness: 0.5,
-          clearcoat: 0.12,
-          clearcoatRoughness: 0.18,
+          roughness: 0.34,
+          clearcoat: 0.55,
+          clearcoatRoughness: 0.08,
+          envMapIntensity: 0.9,
           ior: 1.376,
         })
       : new THREE.MeshStandardMaterial({ color: "#b8b2a9", vertexColors: true, roughness: 0.52 }),
@@ -133,12 +134,12 @@ export function beardMaterial(skin: string, hair: string, style: string): THREE.
       // Keep full facial hair dense enough to read on the broadcast camera,
       // while letting the sculpted cheek and jaw planes remain visible in a
       // close portrait instead of forming an opaque mask.
-      opacity: style === "stubble" ? 0.62 : 0.8,
+      opacity: style === "stubble" ? 0.64 : 0.84,
       depthWrite: false,
       alphaToCoverage: true,
       normalMap: hairStrandNormal(),
-      normalScale: new THREE.Vector2(0.055, 0.085),
-      envMapIntensity: 0.14,
+      normalScale: new THREE.Vector2(0.08, 0.14),
+      envMapIntensity: 0.18,
     });
   });
 }
@@ -157,13 +158,14 @@ export function irisMaterial(color: string, hi = false): THREE.Material {
     `iris:${color}:${hi}`,
     () =>
       new (hi ? THREE.MeshPhysicalMaterial : THREE.MeshStandardMaterial)({
-        // Tint the procedural atlas down so green and blue eyes preserve
-        // their identity without glowing against the sclera in the portrait
-        // light rig.
-        color: irisColor(color) ? "#8f8f8f" : new THREE.Color(color).multiplyScalar(0.56),
+        // Keep natural iris saturation legible without glowing, while the wet
+        // corneal clearcoat captures studio softbox and stadium reflections.
+        color: irisColor(color) ? "#b0b0b0" : new THREE.Color(color).multiplyScalar(0.68),
         map: irisColor(color),
-        roughness: hi ? 0.42 : 0.48,
-        ...(hi ? { clearcoat: 0.3, clearcoatRoughness: 0.16, ior: 1.376 } : {}),
+        roughness: hi ? 0.14 : 0.48,
+        ...(hi
+          ? { clearcoat: 0.88, clearcoatRoughness: 0.04, envMapIntensity: 1.35, ior: 1.376 }
+          : {}),
       }),
   );
 }
@@ -199,7 +201,7 @@ export function skinDetailMaterial(skin: string): THREE.Material {
 export function undershirtMaterial(color: string): THREE.Material {
   return sharedDetailMaterial(
     `undershirt:${color}`,
-    () => new THREE.MeshStandardMaterial({ color, roughness: 0.85 }),
+    () => new THREE.MeshStandardMaterial({ color: clothAlbedo(color), roughness: 0.85 }),
   );
 }
 

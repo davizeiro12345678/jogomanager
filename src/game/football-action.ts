@@ -47,8 +47,25 @@ export function refineBallFootContact(
   const roll = left ? "legLRoll" : "legRRoll";
   pose[pitch] += (contact.pitch - pose[pitch]) * weight;
   pose[knee] += (contact.knee - pose[knee]) * weight;
-  pose[roll] += ((left ? contact.roll : -contact.roll) - pose[roll]) * weight;
+  // Both legs share one roll convention (positive swings the boot toward +x).
+  pose[roll] += (contact.roll - pose[roll]) * weight;
   return pose;
+}
+
+/** How much of the weight lies on the seat or flank: a held slide, or a
+ * goalkeeper who has landed. 0 is standing, 1 is fully down. */
+export function bodyContactFor(action: PlayerAction | null, progress: number): number {
+  const u = Math.max(0, Math.min(1, Number.isFinite(progress) ? progress : 0));
+  if (action === "slide") return smooth(u / 0.35) * (1 - smooth((u - 0.72) / 0.28));
+  if (action === "diveLeft" || action === "diveRight")
+    return smooth((u - 0.62) / 0.14) * (1 - smooth((u - 0.8) / 0.2));
+  return 0;
+}
+
+/** Running lean pivots around the boots. Applied to an athlete lying on the
+ * turf it dug the lead heel in and lifted the whole body by up to 16 cm. */
+export function runningLeanShare(action: PlayerAction | null, progress: number): number {
+  return 1 - bodyContactFor(action, progress);
 }
 
 /** Support follows the event phase, including stationary actions. The striking
@@ -61,17 +78,11 @@ export function footballSupportFor(
 ) {
   const u = Math.max(0, Math.min(1, progress));
   const weight = FOOT_ACTIONS.test(action ?? "") ? Math.sin(Math.PI * u) : 0;
-  const bodyContact =
-    action === "slide"
-      ? smooth(u / 0.35) * (1 - smooth((u - 0.72) / 0.28))
-      : action === "diveLeft" || action === "diveRight"
-        ? smooth((u - 0.62) / 0.14) * (1 - smooth((u - 0.8) / 0.2))
-        : 0;
   return {
     shiftX: (foot === "left" ? -1 : 1) * hipWidth * 0.2 * weight,
     plantedFoot:
       weight > 0.15 ? (foot === "left" ? ("right" as const) : ("left" as const)) : undefined,
-    bodyContact,
+    bodyContact: bodyContactFor(action, u),
   };
 }
 
@@ -110,20 +121,21 @@ export function refineFootballAction(
     const follow = contact + 0.22;
     const z =
       u < preparation
-        ? segment(u, 0, preparation, 0.02, -0.25 * power)
+        ? segment(u, 0, preparation, 0.02, -0.27 * power)
         : u < contact
-          ? segment(u, preparation, contact, -0.25 * power, 0.38 * power)
+          ? segment(u, preparation, contact, -0.27 * power, 0.41 * power)
           : u < follow
-            ? segment(u, contact, follow, 0.38 * power, 0.5 * power)
-            : segment(u, follow, 1, 0.5 * power, 0.02);
+            ? segment(u, contact, follow, 0.41 * power, 0.55 * power)
+            : segment(u, follow, 1, 0.55 * power, 0.02);
     const lift =
       (volley ? envelope * 0.24 : 0) +
       (u < contact
         ? 0.025 + Math.sin((Math.PI * u) / contact) * 0.13 * power
         : 0.025 + Math.sin((Math.PI * (u - contact)) / (1 - contact)) * 0.24 * power);
     const drop = envelope * 0.07;
+    const plantedLoad = envelope * Math.exp(-(((u - contact) / 0.11) ** 2)) * 0.024 * power;
     const strike = solveLegTarget(z, length - drop - lift, p.thigh, p.shin);
-    const support = solveLegTarget(-0.055, length - drop, p.thigh, p.shin);
+    const support = solveLegTarget(-0.055, length - drop - plantedLoad, p.thigh, p.shin);
     const left = leftFoot;
     pose.legLPitch = left ? strike.pitch : support.pitch;
     pose.legRPitch = left ? support.pitch : strike.pitch;
@@ -134,21 +146,28 @@ export function refineFootballAction(
     pose.ankleR = left ? support.ankle : ankle;
     pose.legLRoll = left ? -envelope * (placed ? 0.16 : 0.045) : envelope * 0.035;
     pose.legRRoll = left ? -envelope * 0.035 : envelope * (placed ? 0.16 : 0.045);
-    pose.hipY = -drop;
+    // The trailing striking toe brushes the turf late in the wind-up, then
+    // releases before contact. Never alter the planted ankle or the solver.
+    const toeDrag = /^(shotPower|passLong|cross)$/.test(action)
+      ? envelope * Math.exp(-(((u - preparation) / 0.085) ** 2)) * 0.1
+      : 0;
+    if (left) pose.ankleL += toeDrag;
+    else pose.ankleR += toeDrag;
+    pose.hipY = -drop - plantedLoad;
     pose.hipYaw =
-      (left ? -1 : 1) * envelope * Math.sin(Math.PI * (u - 0.2)) * (placed ? 0.34 : power * 0.24);
-    pose.hipRoll = (left ? -1 : 1) * envelope * 0.07;
-    pose.spine = 0.04 + envelope * 0.08;
-    pose.chest = -pose.hipYaw * 0.2;
+      (left ? -1 : 1) * envelope * Math.sin(Math.PI * (u - 0.2)) * (placed ? 0.36 : power * 0.28);
+    pose.hipRoll = (left ? -1 : 1) * envelope * 0.085;
+    pose.spine = 0.04 + envelope * 0.095;
+    pose.chest = -pose.hipYaw * 0.48;
     pose.headPitch = envelope * 0.1;
     // The support-side arm counterbalances the striking leg below shoulder
     // height. Mirror this too: the catalog's right-foot swing lifted one
     // fist overhead even when the athlete struck with the left foot.
-    pose.armLPitch = envelope * (left ? 0.34 : -0.48);
-    pose.armRPitch = envelope * (left ? -0.48 : 0.34);
-    pose.armLRoll = 0.18 + envelope * (left ? 0.3 : 0.62);
-    pose.armRRoll = -0.18 - envelope * (left ? 0.62 : 0.3);
-    pose.elbowL = -0.45 - envelope * 0.32;
+    pose.armLPitch = envelope * (left ? 0.28 : -0.42);
+    pose.armRPitch = envelope * (left ? -0.42 : 0.28);
+    pose.armLRoll = 0.16 + envelope * (left ? 0.22 : 0.38);
+    pose.armRRoll = -0.16 - envelope * (left ? 0.38 : 0.22);
+    pose.elbowL = -0.48 - envelope * 0.28;
     pose.elbowR = pose.elbowL;
   } else if (action === "header" || action === "headClear") {
     const load = Math.sin(Math.PI * smooth(u / 0.25));
@@ -193,9 +212,9 @@ export function refineFootballAction(
     pose.hipYaw = (leftFoot ? -1 : 1) * sway * (action === "cut" ? 0.36 : 0.18);
     pose.hipRoll = (leftFoot ? -1 : 1) * sway * 0.1;
     pose.spine = envelope * 0.16;
-    pose.armLRoll = 0.16 + envelope * 0.42;
+    pose.armLRoll = 0.16 + envelope * 0.24;
     pose.armRRoll = -pose.armLRoll;
-    pose.elbowL = pose.elbowR = -0.35 - envelope * 0.5;
+    pose.elbowL = pose.elbowR = -0.45 - envelope * 0.28;
   } else if (action === "slide") {
     const extension = smooth(u / contact) * (1 - smooth((u - 0.7) / 0.3));
     const lead = leftFoot ? -1 : 1;
@@ -205,14 +224,17 @@ export function refineFootballAction(
     // Extend close to horizontal while the rear leg folds beneath the seat.
     // A low rear thigh with a deeply bent knee kept its boot on the floor
     // and lifted the entire slide back into a standing kick.
-    pose.legLPitch = leftFoot ? -extension * 0.93 : -extension * 1.62;
-    pose.legRPitch = leftFoot ? -extension * 1.62 : -extension * 0.93;
-    pose.kneeL = leftFoot ? -0.12 : -extension * 1.65;
-    pose.kneeR = leftFoot ? -extension * 1.65 : -0.12;
-    pose.spine = extension * 0.35;
-    pose.armLPitch = extension * 0.35;
-    pose.armRPitch = extension * 0.55;
-    pose.armLRoll = 0.18 + extension * 0.63;
+    // The lead heel clears the turf just enough for the seat to carry the
+    // slide; a lower lead leg held the whole body 11-14 cm in the air.
+    pose.legLPitch = leftFoot ? -extension * 1.03 : -extension * 1.62;
+    pose.legRPitch = leftFoot ? -extension * 1.62 : -extension * 1.03;
+    pose.kneeL = leftFoot ? -0.12 : -extension * 1.45;
+    pose.kneeR = leftFoot ? -extension * 1.45 : -0.12;
+    pose.spine = extension * 0.37;
+    pose.chest = -extension * 0.12;
+    pose.armLPitch = extension * 0.38;
+    pose.armRPitch = extension * 0.58;
+    pose.armLRoll = 0.18 + extension * 0.77;
     pose.armRRoll = -pose.armLRoll;
     pose.elbowL = pose.elbowR = -0.3 - extension * 0.5;
   } else if (action === "trap" || action === "intercept" || action === "tackle") {
@@ -233,8 +255,11 @@ export function refineFootballAction(
     pose.ankleR = leftFoot ? support.ankle : active.ankle;
     pose.hipY = -drop;
     pose.spine = 0.08 + envelope * 0.13;
-    pose.armLRoll = 0.2 + envelope * 0.4;
+    pose.armLPitch = -0.1 * envelope;
+    pose.armRPitch = -0.1 * envelope;
+    pose.armLRoll = 0.16 + envelope * 0.24;
     pose.armRRoll = -pose.armLRoll;
+    pose.elbowL = pose.elbowR = -0.48 - envelope * 0.18;
     pose.headPitch = 0.15 * envelope;
   } else if (action === "duel" || action === "block") {
     pose.hipY -= envelope * 0.065;

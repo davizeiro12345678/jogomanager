@@ -11,8 +11,8 @@ import { useCareer } from "@/hooks/useCareer";
 import { ClubHeritagePanel, ClubHonoursPanel } from "@/components/game/ClubHeritagePanel";
 
 export function HistoryPage() {
-  const { career } = useCareer();
-  if (!career) return <NoCareer />;
+  const { career, isLoading } = useCareer();
+  if (!career) return <NoCareer loading={isLoading} />;
 
   return (
     <GameShell career={career}>

@@ -15,6 +15,8 @@ import { Button } from "@/components/ui/button";
 
 import { GameShell } from "@/components/game/GameShell";
 
+import { CeremonyOptions } from "@/components/game/CeremonyOptions";
+import { graphicsPresetPatch } from "@/game/graphics-presets";
 import { GraphicsPresets } from "@/components/game/GraphicsPresets";
 
 import { Chips } from "@/components/game/CrestBuilder";
@@ -63,6 +65,8 @@ const WEATHER_LABEL: Record<Weather, string> = {
   chuva: "Chuva",
   neve: "Neve",
 };
+
+const FRAME_TARGET_LABEL = "Meta de quadros";
 
 const TIME_LABEL: Record<TimeOfDay, string> = {
   dia: "Dia",
@@ -188,6 +192,7 @@ export function VisualPage() {
       </Suspense>
 
       <GraphicsPresets />
+      <CeremonyOptions />
       <section className="mt-4 grid gap-4 lg:grid-cols-2">
         <article className="rounded-2xl border border-border/60 surface-card p-5">
           <h2 className="font-display text-lg uppercase tracking-wide">Qualidade</h2>
@@ -195,13 +200,34 @@ export function VisualPage() {
             <Chips
               label="Nível geral"
               value={v.quality}
-              onChange={(quality) => setVisual({ quality: quality as QualityPref })}
+              onChange={(quality) =>
+                setVisual({ quality: quality as QualityPref, frameTarget: "auto" })
+              }
               options={[
                 { id: "auto" as const, label: "Automático" },
                 { id: "baixa" as const, label: "Baixa" },
                 { id: "media" as const, label: "Média" },
                 { id: "alta" as const, label: "Alta" },
                 { id: "cinema" as const, label: "Cinema" },
+              ]}
+            />
+            <Chips
+              label={FRAME_TARGET_LABEL}
+              value={String(v.frameTarget)}
+              onChange={(target) =>
+                setVisual({
+                  ...(target === "120"
+                    ? graphicsPresetPatch("performance120")
+                    : target === "60"
+                      ? // Holding 60 is the governor's work, so it has to be on.
+                        { frameTarget: 60 as const, adaptive: true }
+                      : { frameTarget: "auto" as const }),
+                })
+              }
+              options={[
+                { id: "auto", label: "Automático" },
+                { id: "60", label: "60 FPS" },
+                { id: "120", label: "120 FPS (PC)" },
               ]}
             />
             <Chips
@@ -244,13 +270,15 @@ export function VisualPage() {
             />
             <label className="flex items-center justify-between gap-3 rounded-xl border border-border/60 p-3 text-sm">
               <span>
-                Efeitos de imagem
-                <span className="block text-[11px] text-muted-foreground">
+                <span id="visual-effects-title">Efeitos de imagem</span>
+                <span id="visual-effects-hint" className="block text-[11px] text-muted-foreground">
                   Brilho, foco e granulado de transmissão de TV.
                 </span>
               </span>
               <input
                 type="checkbox"
+                aria-labelledby="visual-effects-title"
+                aria-describedby="visual-effects-hint"
                 checked={v.postFx}
                 onChange={(e) => setVisual({ postFx: e.target.checked })}
                 className="size-5 accent-primary"
@@ -258,14 +286,16 @@ export function VisualPage() {
             </label>
             <label className="flex items-center justify-between gap-3 rounded-xl border border-border/60 p-3 text-sm">
               <span>
-                Modo gráfico experimental (WebGPU)
-                <span className="block text-[11px] text-muted-foreground">
+                <span id="visual-gpu-title">Modo gráfico experimental (WebGPU)</span>
+                <span id="visual-gpu-hint" className="block text-[11px] text-muted-foreground">
                   Pode render mais rápido em placas novas. Se der erro, o jogo volta sozinho para o
                   modo estável.
                 </span>
               </span>
               <input
                 type="checkbox"
+                aria-labelledby="visual-gpu-title"
+                aria-describedby="visual-gpu-hint"
                 checked={gpu}
                 onChange={(e) => {
                   setWebgpuEnabled(e.target.checked);
@@ -299,8 +329,12 @@ export function VisualPage() {
               min={0.6}
               max={1.2}
               step={0.1}
-              onChange={(resolutionScale) => setVisual({ resolutionScale })}
-              hint="Abaixe para ganhar desempenho no celular."
+              onChange={(resolutionScale) => setVisual({ resolutionScale, frameTarget: "auto" })}
+              hint={
+                v.frameTarget === 120
+                  ? "80–100% no modo 120 FPS. Mover o controle ativa o ajuste manual."
+                  : "Abaixe para ganhar desempenho no celular."
+              }
             />
             <Chips
               label="Sombras"
@@ -314,27 +348,31 @@ export function VisualPage() {
             />
             <label className="flex items-center justify-between gap-3 rounded-xl border border-border/60 p-3 text-sm">
               <span>
-                Ajuste automático
-                <span className="block text-[11px] text-muted-foreground">
+                <span id="visual-auto-title">Ajuste automático</span>
+                <span id="visual-auto-hint" className="block text-[11px] text-muted-foreground">
                   O jogo baixa ou sobe a qualidade sozinho para não travar.
                 </span>
               </span>
               <input
                 type="checkbox"
+                aria-labelledby="visual-auto-title"
+                aria-describedby="visual-auto-hint"
                 checked={v.adaptive}
-                onChange={(e) => setVisual({ adaptive: e.target.checked })}
+                onChange={(e) => setVisual({ adaptive: e.target.checked, frameTarget: "auto" })}
                 className="size-5 accent-primary"
               />
             </label>
             <label className="flex items-center justify-between gap-3 rounded-xl border border-border/60 p-3 text-sm">
               <span>
-                Medidor de desempenho
-                <span className="block text-[11px] text-muted-foreground">
+                <span id="visual-meter-title">Medidor de desempenho</span>
+                <span id="visual-meter-hint" className="block text-[11px] text-muted-foreground">
                   Mostra na partida os quadros por segundo, a média e o pior caso (p95).
                 </span>
               </span>
               <input
                 type="checkbox"
+                aria-labelledby="visual-meter-title"
+                aria-describedby="visual-meter-hint"
                 checked={v.showFps}
                 onChange={(e) => setVisual({ showFps: e.target.checked })}
                 className="size-5 accent-primary"
@@ -349,6 +387,7 @@ export function VisualPage() {
                 </span>
               </span>
               <input
+                key={v.sponsors.join(",")}
                 className="mt-2 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm"
                 defaultValue={v.sponsors.join(", ")}
                 placeholder="nike.com, spotify.com"

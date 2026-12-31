@@ -6,6 +6,8 @@ export interface PoseBlendInput {
   action: string | null;
   progress: number;
   instant?: boolean;
+  /** Standing still between two rests: nothing hurries the body along. */
+  resting?: boolean;
 }
 const smooth = (u: number) => {
   const t = Math.max(0, Math.min(1, u));
@@ -30,7 +32,7 @@ export class AthletePoseBlender {
         this.pose[joint] = Number.isFinite(target[joint]) ? target[joint] : 0;
       this.ready = true;
       this.clip = input.clip;
-      this.progress = input.progress;
+      this.progress = Number.isFinite(input.progress) ? input.progress : 0;
       this.elapsed = 1;
       return this.pose;
     }
@@ -39,10 +41,10 @@ export class AthletePoseBlender {
     if (changed) {
       for (const joint of JOINTS) this.from[joint] = this.pose[joint];
       this.elapsed = 0;
-      this.duration = input.action ? 0.14 : 0.22;
+      this.duration = input.action ? 0.14 : input.resting ? 0.5 : 0.22;
       this.clip = input.clip;
     } else this.elapsed += Number.isFinite(dt) ? Math.max(0, Math.min(0.5, dt)) : 0;
-    this.progress = input.progress;
+    if (Number.isFinite(input.progress)) this.progress = input.progress;
     let weight = smooth(this.elapsed / this.duration);
     if (input.action && Math.abs(input.progress - footballContactAt(input.action)) < 0.075) {
       weight = 1;

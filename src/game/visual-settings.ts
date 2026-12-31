@@ -20,6 +20,7 @@ import type { TimeOfDay, Weather } from "@/game/matchday";
 export type Auto<T extends string> = "auto" | T;
 
 export type QualityPref = "auto" | "baixa" | "media" | "alta" | "cinema";
+export type FrameTarget = "auto" | 60 | 120;
 export type ShadowPref = "auto" | "ligadas" | "desligadas";
 export type TextureDetail = "baixa" | "media" | "alta";
 export type PlayerDetail = "simples" | "padrao" | "detalhado";
@@ -60,6 +61,8 @@ export interface VisualSettings {
   /* qualidade */
   /** nível pedido pelo jogador ("auto" = detectado pelo aparelho) */
   quality: QualityPref;
+  /** meta de quadros (auto, 60 ou 120 FPS no PC) */
+  frameTarget: FrameTarget;
   /** deixa o jogo baixar/subir a qualidade sozinho durante a partida */
   adaptive: boolean;
   textureDetail: TextureDetail;
@@ -76,6 +79,8 @@ export interface VisualSettings {
   resolutionScale: number;
   /** mostra o medidor de quadros por segundo durante a partida */
   showFps: boolean;
+  /** qualidade escolhida antes do modo de 120 FPS, devolvida na saída */
+  before120?: Partial<QualityChoices>;
 
   /* mundo */
   weather: Auto<Weather>;
@@ -94,9 +99,49 @@ export interface VisualSettings {
   sponsors: string[];
 }
 
+/** What 120 FPS mode takes over for as long as it is on. */
+const QUALITY_KEYS = [
+  "quality",
+  "adaptive",
+  "textureDetail",
+  "playerDetail",
+  "grassDensity",
+  "crowdDensity",
+  "shadows",
+  "postFx",
+  "postIntensity",
+  "particles",
+  "resolutionScale",
+] as const;
+export type QualityChoices = Pick<VisualSettings, (typeof QUALITY_KEYS)[number]>;
+
+function qualityChoices(from: Partial<VisualSettings>): Partial<QualityChoices> {
+  return Object.fromEntries(
+    QUALITY_KEYS.filter((key) => from[key] !== undefined).map((key) => [key, from[key]]),
+  );
+}
+
+/** 120 FPS mode turns shadows and effects off. Every way out of it, not only
+ * its own button, gives the player back the quality they had chosen. */
+function applyPatch(current: VisualSettings, patch: Partial<VisualSettings>): VisualSettings {
+  const { before120, ...settings } = current;
+  const was = current.frameTarget === 120;
+  const is = (patch.frameTarget ?? current.frameTarget) === 120;
+  if (!is)
+    return was
+      ? { ...settings, ...qualityChoices(before120 ?? DEFAULT_VISUAL), ...patch }
+      : { ...settings, ...patch };
+  const remembered = was
+    ? // A detail edited while the mode is on is the player's own choice too.
+      { ...before120, ...(patch.frameTarget === undefined ? qualityChoices(patch) : {}) }
+    : qualityChoices(current);
+  return { ...settings, ...patch, before120: remembered };
+}
+
 export const DEFAULT_VISUAL: VisualSettings = {
   version: 3,
   quality: "auto",
+  frameTarget: "auto",
   adaptive: true,
   textureDetail: "alta",
   playerDetail: "padrao",
@@ -123,6 +168,7 @@ export const DEFAULT_VISUAL: VisualSettings = {
 export const VISUAL_SECTIONS = {
   qualidade: [
     "quality",
+    "frameTarget",
     "adaptive",
     "textureDetail",
     "playerDetail",
@@ -181,6 +227,21 @@ export function normalizeBroadcastPreferences(value: unknown): BroadcastPreferen
 }
 
 /** Migra v1/v2 sem perder escolhas de cenário e acrescenta transmissão segura. */
+function isUnsafeObjectKey(key: string): boolean {
+  return key === "__proto__" || key === "constructor" || key === "prototype";
+}
+
+function sanitizeByClub(raw: unknown): Record<string, ClubVisual> {
+  const byClub: Record<string, ClubVisual> = Object.create(null);
+  if (!isRecord(raw)) return byClub;
+  for (const [id, entry] of Object.entries(raw)) {
+    if (!isUnsafeObjectKey(id) && Object.hasOwn(raw, id) && isRecord(entry)) {
+      byClub[id] = entry as ClubVisual;
+    }
+  }
+  return byClub;
+}
+
 export function migrateVisualSettings(raw: unknown): Partial<VisualSettings> {
   if (!isRecord(raw)) return {};
   const o = raw;
@@ -195,14 +256,16 @@ export function migrateVisualSettings(raw: unknown): Partial<VisualSettings> {
   const broadcast = normalizeBroadcastPreferences(legacyBroadcast);
 
   if (o["version"] === 3 || o["version"] === 2) {
-    return { ...o, broadcast } as Partial<VisualSettings>;
+    return { ...o, byClub: sanitizeByClub(o["byClub"]), broadcast } as Partial<VisualSettings>;
   }
 
-  const byClub: Record<string, ClubVisual> = {};
+  const byClub: Record<string, ClubVisual> = Object.create(null);
   const legacyMow = o["mowByClub"];
-  if (legacyMow && typeof legacyMow === "object") {
+  if (isRecord(legacyMow)) {
     for (const [id, mow] of Object.entries(legacyMow as Record<string, MowPattern>)) {
-      if (mow) byClub[id] = { mow };
+      if (mow && !isUnsafeObjectKey(id) && Object.hasOwn(legacyMow, id)) {
+        byClub[id] = { mow };
+      }
     }
   }
   return {
@@ -224,6 +287,7 @@ function sanitize(v: VisualSettings): VisualSettings {
   return {
     ...v,
     version: 3,
+    frameTarget: v.frameTarget === 60 || v.frameTarget === 120 ? v.frameTarget : "auto",
     grassDensity: clamp(v.grassDensity, 0, 1.5, 1),
     crowdDensity: clamp(v.crowdDensity, 0.2, 1.5, 1),
     postIntensity: clamp(v.postIntensity, 0.2, 1.4, 1),
@@ -234,7 +298,7 @@ function sanitize(v: VisualSettings): VisualSettings {
     grassWear: clamp(v.grassWear, 0, 1, 0.5),
     wind: v.wind === "auto" ? "auto" : clamp(v.wind, 0, 1, 0.5),
     broadcast: normalizeBroadcastPreferences(v.broadcast),
-    byClub: v.byClub ?? {},
+    byClub: sanitizeByClub(v.byClub),
     sponsors: Array.isArray(v.sponsors) ? v.sponsors.slice(0, 8) : [],
   };
 }
@@ -264,7 +328,7 @@ export function getVisual(): VisualSettings {
 }
 
 export function setVisual(patch: Partial<VisualSettings>) {
-  const next = sanitize({ ...getVisual(), ...patch });
+  const next = sanitize(applyPatch(getVisual(), patch));
   cache = next;
   try {
     localStorage.setItem(KEY, JSON.stringify(next));
@@ -311,7 +375,8 @@ export function resetSection(section: VisualSection) {
 
 /** Ajustes de um clube específico (jogos em casa). */
 export function setClubVisual(clubId: string, patch: ClubVisual | null) {
-  const byClub = { ...getVisual().byClub };
+  if (isUnsafeObjectKey(clubId)) return getVisual();
+  const byClub: Record<string, ClubVisual> = sanitizeByClub(getVisual().byClub);
   if (!patch || Object.keys(patch).length === 0) delete byClub[clubId];
   else byClub[clubId] = { ...byClub[clubId], ...patch };
   return setVisual({ byClub });

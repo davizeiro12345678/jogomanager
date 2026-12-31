@@ -15,8 +15,9 @@ export const getMatchSeatTicket = createServerFn({ method: "POST" })
   .handler(async ({ data, context }): Promise<TicketResponse> => {
     // This server function is NOT a public WebSocket route. It issues a
     // credential only for a verified room participant with a live match.
-    const secret = process.env["MATCH_TICKET_SIGNING_SECRET"];
-    if (!secret || process.env["MATCH_AUTHORITY_ENABLED"] !== "true")
+    const { getServerEnv } = await import("@/lib/cloudflare-env.server");
+    const secret = getServerEnv("MATCH_TICKET_SIGNING_SECRET");
+    if (!secret || getServerEnv("MATCH_AUTHORITY_ENABLED") !== "true")
       return { ok: false, reason: "unavailable" };
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { issueMatchSeatTicket } = await import("@/game/online/seat-ticket-issuer.server");
@@ -42,7 +43,8 @@ export const getStagingCooperativeSeatTicket = createServerFn({ method: "POST" }
   .middleware([requireSupabaseAuth])
   .validator(parseRoom)
   .handler(async ({ data, context }): Promise<CooperativeSeatTicketIssueResult> => {
-    const env = process.env;
+    const { getServerEnvObject } = await import("@/lib/cloudflare-env.server");
+    const env = getServerEnvObject();
     const signingSecret = env["MATCH_COOPERATIVE_TICKET_SIGNING_SECRET"];
     if (
       env["MATCH_AUTHORITY_ENV"] !== "staging" ||

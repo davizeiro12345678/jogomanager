@@ -1,7 +1,14 @@
 import { describe, expect, it } from "vitest";
 import * as THREE from "three";
 import { buildRigSkin } from "./rig-skin";
-import { CORRECTIVE_DRIVERS, spineRollForAction, updateRigCorrectives } from "./rig-correctives";
+import {
+  CORRECTIVE_DRIVERS,
+  easePronation,
+  neutralPronationFor,
+  RELAXED_PRONATION,
+  spineRollForAction,
+  updateRigCorrectives,
+} from "./rig-correctives";
 import { lookFor, proportionsFor } from "./player-model";
 import { playerMaterials } from "./player-materials";
 
@@ -57,6 +64,47 @@ describe("joint volume correction", () => {
     expect(skin.bones.length).toBeLessThanOrEqual(64);
     skin.dispose();
   });
+  it("twists the forearm progressively from the elbow to the palm", () => {
+    const skin = rig();
+    for (const [side, sign] of [
+      ["L", -1],
+      ["R", 1],
+    ] as const) {
+      skin.boneOf[`hand${side}`].rotation.set(0, sign * RELAXED_PRONATION, 0);
+    }
+    updateRigCorrectives(skin.boneOf);
+    for (const side of ["L", "R"] as const) {
+      const turn = (q: THREE.Quaternion) => q.angleTo(new THREE.Quaternion());
+      const ulna = turn(skin.boneOf[`forearmTwist${side}`].quaternion);
+      const ring = turn(skin.boneOf[`wristVolume${side}`].quaternion);
+      const palm = turn(skin.boneOf[`hand${side}`].quaternion);
+      expect(ulna).toBeLessThan(ring);
+      expect(ring).toBeLessThan(palm);
+      // Neighbouring rings stay close, so skinning between them keeps its girth.
+      expect(Math.max(ring - ulna, palm - ring)).toBeLessThan(0.15);
+    }
+    // Bending the wrist is still shared half and half.
+    skin.boneOf.handL.rotation.set(1, 0, 0);
+    updateRigCorrectives(skin.boneOf);
+    expect(skin.boneOf.wristVolumeL.quaternion.angleTo(new THREE.Quaternion())).toBeCloseTo(0.5, 6);
+    skin.dispose();
+  });
+
+  it("turns the palms over several frames when a save starts and ends", () => {
+    expect(neutralPronationFor(null)).toBe(RELAXED_PRONATION);
+    expect(neutralPronationFor("pass")).toBe(RELAXED_PRONATION);
+    for (const save of ["catch", "save", "saveHigh", "diveLeft", "diveRight", "throwIn"])
+      expect(neutralPronationFor(save)).toBe(0);
+    let palm: number = RELAXED_PRONATION;
+    for (let frame = 0; frame < 24; frame++) {
+      const next = easePronation(palm, 0, 1 / 60);
+      // Under 16 degrees a frame at 60 Hz; the old change was 73 at once.
+      expect(palm - next).toBeLessThan(0.28);
+      palm = next;
+    }
+    expect(palm).toBeLessThan(0.02);
+  });
+
   it("binds all corrective sockets at their driver pivot and weights actual surfaces to them", () => {
     const skin = rig();
     const counts = new Map<string, number>();

@@ -183,7 +183,7 @@ export function PlayerSheet({
               key={k}
               className="rounded-xl border border-border/50 bg-background/40 p-2 text-center"
             >
-              <p className="text-[10px] uppercase tracking-wide text-muted-foreground">{k}</p>
+              <p className="text-[11px] uppercase tracking-wide text-muted-foreground">{k}</p>
               <p className="text-sm font-semibold">{v}</p>
             </div>
           ))}

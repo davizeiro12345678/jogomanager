@@ -5,7 +5,7 @@ import { faceMorphology } from "./player-morphology";
 import { playerMaterials } from "./player-materials";
 import { buildRigBody, type RigBodyContext } from "./rig-body";
 import { buildRigSkin, rigRestMatrix } from "./rig-skin";
-import { faceSurfaceZ, irisDome, sculptedEar } from "./player-sculpt";
+import { faceSurfaceZ, irisDome, sculptedEar, sculptedHead } from "./player-sculpt";
 import { anatomicalLimb, tailoredSleeve } from "./rig-geometry";
 import { cinematicExpressionAt } from "./cinematic-expression";
 import { cinematicShotFor } from "./cinematic-shot";
@@ -78,6 +78,34 @@ describe("anatomical surface and cinematic performance regressions", () => {
       expect(max).toBeLessThan(P.headR * 0.054);
       geometry.dispose();
     }
+  });
+
+  it("embeds the ear root in the skull while keeping the helix above the temple", () => {
+    const material = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
+    for (const seed of [5, 117, 352, 1024]) {
+      const { P } = athlete();
+      for (const detail of [true, false]) {
+        const head = new THREE.Mesh(sculptedHead(P, seed, detail, false), material);
+        for (const side of [-1, 1]) {
+          const ear = sculptedEar(P, side, detail);
+          const points = ear.getAttribute("position");
+          const probe = new THREE.Raycaster(
+            new THREE.Vector3(side, points.getY(0), points.getZ(0)),
+            new THREE.Vector3(-side, 0, 0),
+          );
+          const hit = probe.intersectObject(head)[0]!;
+          expect(hit).toBeDefined();
+          const temple = side * hit.point.x;
+          expect(side * points.getX(0)).toBeLessThan(temple);
+          let rim = 0;
+          for (let i = 0; i < points.count; i++) rim = Math.max(rim, side * points.getX(i));
+          expect(rim).toBeGreaterThan(temple);
+          ear.dispose();
+        }
+        head.geometry.dispose();
+      }
+    }
+    material.dispose();
   });
 
   it("sculpts outward-facing ears with a cheaper distant silhouette", () => {

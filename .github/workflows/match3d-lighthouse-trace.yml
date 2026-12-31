@@ -14,6 +14,7 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
+          persist-credentials: false
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
@@ -23,7 +24,8 @@ jobs:
       - run: PFM_LOCAL_VERIFY=1 npm run build
       - name: Capture fifteen traces with the protected mobile settings
         run: |
-          npm install --prefix "$RUNNER_TEMP/lh-trace" --no-package-lock --no-save lighthouse@12.6.1
+          cp -r .github/qa-tools/lighthouse "$RUNNER_TEMP/lh-trace"
+          npm ci --prefix "$RUNNER_TEMP/lh-trace" --ignore-scripts --no-audit --no-fund
           export LIGHTHOUSE_CLI="$RUNNER_TEMP/lh-trace/node_modules/lighthouse/cli/index.js"
           node .github/scripts/trace-mobile-startup.mjs "$RUNNER_TEMP/lighthouse-traces" "${{ github.event.pull_request.head.sha || github.sha }}"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

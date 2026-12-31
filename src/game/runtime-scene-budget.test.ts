@@ -57,4 +57,27 @@ describe("RuntimeSceneBudget", () => {
     expect(pressure.heroPlayers).toBe(base.heroPlayers);
     expect(pressure.goalFxDensity).toBeLessThan(base.goalFxDensity);
   });
+
+  it("gives modelled geometry back step by step without rebuilding the stadium", () => {
+    for (const tier of ["alta", "cinema"] as const) {
+      const base = resolveRuntimeSceneBudget(tier);
+      let previous = base.geometry;
+      for (let stage = 0; stage <= 8; stage++) {
+        const budget = resolveRuntimeSceneBudget(tier, stage);
+        expect(budget.propRings).toBe(base.propRings);
+        expect(budget.geometry.modelledSeats).toBe(true);
+        expect(budget.geometry.crowdCloseReach).toBeLessThanOrEqual(previous.crowdCloseReach);
+        expect(budget.geometry.grassBladesPerChunk).toBeLessThanOrEqual(
+          previous.grassBladesPerChunk,
+        );
+        previous = budget.geometry;
+      }
+      expect(resolveRuntimeSceneBudget(tier, 1).geometry.crowdCloseReach).toBeLessThan(46);
+      expect(resolveRuntimeSceneBudget(tier, 2).geometry.crowdLimbs).toBe(false);
+    }
+    // The boxed stands are light enough to lose rings under pressure.
+    expect(resolveRuntimeSceneBudget("media", 6).propRings).toBeLessThan(
+      resolveRuntimeSceneBudget("media").propRings,
+    );
+  });
 });

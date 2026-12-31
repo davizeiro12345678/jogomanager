@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { GOAL_PRESENTATION_SECONDS } from "@/game/goal-choreography";
 import {
+  idleSecondsAfter,
   resolvePlayerRigAnimationFrame,
+  RIG_STOP_SECONDS,
   type PlayerRigAnimationInput,
 } from "./player-rig-animation";
 import type { SelectCtx } from "@/game/animation";
@@ -34,6 +36,26 @@ const input = (overrides: AnimationInputOverrides = {}) => {
     },
   };
 };
+
+describe("idleSecondsAfter", () => {
+  it("adopts the instanced body's stopped rule on the first sample", () => {
+    for (const speed of [0, 0.2, 0.34, 0.36, 1, 6]) {
+      const stopped = idleSecondsAfter(null, speed, 1 / 60) > RIG_STOP_SECONDS;
+      expect(stopped).toBe(speed < 0.35);
+    }
+    expect(idleSecondsAfter(null, 0, 0)).toBeGreaterThan(RIG_STOP_SECONDS);
+  });
+  it("still needs a quarter second of stillness afterwards, without flicker", () => {
+    let idle = idleSecondsAfter(null, 4, 0.1);
+    idle = idleSecondsAfter(idle, 0.1, 0.1);
+    idle = idleSecondsAfter(idle, 0.1, 0.1);
+    expect(idle).toBeLessThan(RIG_STOP_SECONDS);
+    idle = idleSecondsAfter(idle, 0.1, 0.1);
+    expect(idle).toBeGreaterThan(RIG_STOP_SECONDS);
+    expect(idleSecondsAfter(idle, 0.6, 0.1)).toBe(idle);
+    expect(idleSecondsAfter(idle, 1, 0.1)).toBe(0);
+  });
+});
 
 describe("resolvePlayerRigAnimationFrame", () => {
   it("prefers a preview clip and resets time when the clip changes", () => {

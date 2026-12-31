@@ -8,6 +8,7 @@ import {
   QUICK_MATCH_LEAGUE_DIRECTORY,
   type QuickMatchLeagueSummary,
 } from "@/game/data/quick-match-catalog";
+import { quickMatchLeagueOptionLabel } from "@/game/quick-match-catalog";
 
 vi.mock("@tanstack/react-router", () => ({
   Link: ({ to, children }: { to: string; children: React.ReactNode }) =>
@@ -29,22 +30,26 @@ it("preserves every SSR native option, order, selection and opposing-club exclus
     {},
   );
   const compare = new Intl.Collator("pt-BR").compare;
-  const originalLeagueOptions = Object.entries(grouped)
+  const expectedLeagueOptions = Object.entries(grouped)
     .sort(([a], [b]) => (a === "Brasil" ? -1 : b === "Brasil" ? 1 : compare(a, b)))
     .map(([country, leagues]) =>
       createElement(
         "optgroup",
         { key: country, label: country },
         leagues.map((entry) =>
-          createElement("option", { key: entry.id, value: entry.id }, entry.name),
+          createElement(
+            "option",
+            { key: entry.id, value: entry.id },
+            quickMatchLeagueOptionLabel(entry),
+          ),
         ),
       ),
     );
   const innerOptions = (html: string) => html.slice(html.indexOf(">") + 1, html.lastIndexOf("<"));
-  const originalLeagueMarkup = renderToStaticMarkup(
-    createElement("select", { defaultValue: DEFAULT_QUICK_MATCH_LEAGUE.id }, originalLeagueOptions),
+  const expectedLeagueMarkup = renderToStaticMarkup(
+    createElement("select", { defaultValue: DEFAULT_QUICK_MATCH_LEAGUE.id }, expectedLeagueOptions),
   );
-  expect(selects[0]).toBe(innerOptions(originalLeagueMarkup));
+  expect(selects[0]).toBe(innerOptions(expectedLeagueMarkup));
 
   const home = DEFAULT_QUICK_MATCH_LEAGUE.clubs[0]!;
   const away = DEFAULT_QUICK_MATCH_LEAGUE.clubs[1]!;

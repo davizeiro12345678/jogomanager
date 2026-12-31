@@ -34,4 +34,41 @@ describe("server-only Supabase environment resolution", () => {
       ),
     ).toEqual(node);
   });
+
+  it("does not pair a staging Worker URL with the production Node service key", () => {
+    expect(
+      resolveSupabaseServerConfiguration(
+        { SUPABASE_URL: "https://staging.supabase.co" },
+        {
+          SUPABASE_URL: "https://production.supabase.co",
+          SUPABASE_SERVICE_ROLE_KEY: "production-private-fixture",
+        },
+      ),
+    ).toEqual({
+      SUPABASE_URL: "https://staging.supabase.co",
+      SUPABASE_SERVICE_ROLE_KEY: undefined,
+    });
+  });
+
+  it("rejects a Worker service key without its project URL", () => {
+    expect(
+      resolveSupabaseServerConfiguration(
+        { SUPABASE_SERVICE_ROLE_KEY: "unbound-private-fixture" },
+        {
+          SUPABASE_URL: "https://production.supabase.co",
+          SUPABASE_SERVICE_ROLE_KEY: "production-private-fixture",
+        },
+      ),
+    ).toEqual({ SUPABASE_URL: undefined, SUPABASE_SERVICE_ROLE_KEY: undefined });
+  });
+
+  it("keeps the Node service key when native bindings identify the same project", () => {
+    const node = {
+      SUPABASE_URL: "https://staging.supabase.co",
+      SUPABASE_SERVICE_ROLE_KEY: "staging-private-fixture",
+    };
+    expect(resolveSupabaseServerConfiguration({ SUPABASE_URL: node.SUPABASE_URL }, node)).toEqual(
+      node,
+    );
+  });
 });

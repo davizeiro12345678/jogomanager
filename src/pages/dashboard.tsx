@@ -18,6 +18,9 @@ import {
 
 import type { CareerState } from "@/game/types";
 
+import { CareerCover } from "@/components/game/CareerCover";
+import { featureMessages } from "@/i18n/feature-messages";
+import { useT } from "@/i18n/provider";
 import { Crest } from "@/components/game/Crest";
 
 import { GameShell } from "@/components/game/GameShell";
@@ -53,19 +56,52 @@ import { useCareer } from "@/hooks/useCareer";
 import { ClubHeritagePanel, ClubHonoursPanel } from "@/components/game/ClubHeritagePanel";
 import { NextObjectivesCard } from "@/components/game/NextObjectivesCard";
 import { FirstMatchGuide } from "@/components/game/FirstMatchGuide";
+import { NearViewport } from "@/components/ui/near-viewport";
 import { careerAnalyticsId, claimCareerReturn } from "@/lib/career-analytics-id";
+import { recentCareerTitle, selectCareerCoverContext } from "@/game/cinematic-cover";
+
+const loadTeamDesk = () => import("@/components/game/dashboard/TeamDesk");
 
 export function Dashboard() {
-  const { career } = useCareer();
+  const { career: ready, settling, isLoading } = useCareer();
+  // Applying a plan from the board saves the career. Swapping the page for its
+  // skeleton meanwhile would throw the reader back to the top.
+  const career = ready ?? settling;
   if (!career)
     return (
-      <NoCareer hint="Escolha um clube, monte o elenco e comande a temporada inteira em 3D." />
+      <NoCareer
+        loading={isLoading}
+        hint="Escolha um clube, monte o elenco e comande a temporada inteira em 3D."
+      />
     );
 
   return <TrainerDashboard key={`${career.clubId}:${career.season}`} career={career} />;
 }
 
+const DASHBOARD_WORDS = {
+  pt: {
+    desk: "Painel do treinador",
+    player: "Carreira de jogador",
+    prematch: "Pré-jogo",
+    review: "Balanço da temporada",
+  },
+  en: {
+    desk: "Manager's desk",
+    player: "Player career",
+    prematch: "Pre-match",
+    review: "Season review",
+  },
+  es: {
+    desk: "Panel del entrenador",
+    player: "Carrera de jugador",
+    prematch: "Previa",
+    review: "Balance de temporada",
+  },
+};
+
 function TrainerDashboard({ career }: { career: CareerState }) {
+  const { lang, t } = useT();
+  const words = featureMessages(lang, DASHBOARD_WORDS);
   const club = CLUBS[career.clubId]!;
   const fixture = nextFixture(career);
   const atHome = fixture ? fixture.home === career.clubId : false;
@@ -115,6 +151,15 @@ function TrainerDashboard({ career }: { career: CareerState }) {
   const homeClub = atHome ? club : opponent;
   const awayClub = atHome ? opponent : club;
   const drillDone = Boolean(drillDoneThisRound(career));
+  const trophy = recentCareerTitle(career);
+  const cover = selectCareerCoverContext({
+    titleConfirmed: Boolean(trophy),
+    injuredCount: injured,
+    boardApproval: career.approval,
+    drillDone,
+    hasNextFixture: Boolean(fixture),
+    recentResultsCount: mine.length,
+  });
   useEffect(() => {
     // A saved coach career reopened in a new browser session counts as a return.
     const careerId = careerAnalyticsId();
@@ -131,29 +176,74 @@ function TrainerDashboard({ career }: { career: CareerState }) {
 
   return (
     <GameShell career={career}>
-      <div className="trainer-heading">
-        <div className="trainer-heading-club">
-          <Crest club={club} size={56} />
-          <div>
-            <p className="trainer-eyebrow">Sua central de decisões</p>
-            <h1>Painel do treinador</h1>
-            <p>
-              {fixture
-                ? `Prepare o ${club.name} para o próximo desafio.`
-                : `Veja o balanço da temporada do ${club.name}.`}
-            </p>
-            <Link to="/jogador" className="inline-flex text-sm underline underline-offset-4 mt-2">
-              Alternar para carreira de jogador
-            </Link>
+      <CareerCover
+        key={club.id + career.round + cover.kind}
+        club={club}
+        large
+        art={
+          cover.kind === "office"
+            ? "board"
+            : cover.kind === "stadium"
+              ? drillDone
+                ? "dressing"
+                : "arrival"
+              : cover.kind
+        }
+      >
+        <div className="trainer-heading">
+          {homeClub && awayClub && (
+            <div className="jm-match-badges" aria-hidden="true">
+              <Crest club={homeClub} size={106} detail="full" />
+              <span>×</span>
+              <Crest club={awayClub} size={106} detail="full" />
+            </div>
+          )}
+          <div className="trainer-heading-club">
+            <Crest club={club} size={56} />
+            <div>
+              <p className="trainer-eyebrow">
+                {lang.startsWith("pt") ? cover.badge : words.desk} · {t("shell.season")}{" "}
+                {career.season}
+              </p>
+              <h1>{homeClub && awayClub ? `${homeClub.short} × ${awayClub.short}` : club.name}</h1>
+              <p>
+                {fixture
+                  ? `${t("shell.round")} ${career.round} · ${homeClub?.name} × ${awayClub?.name}`
+                  : words.review}
+              </p>
+              {trophy ? (
+                <p className="jm-cover-story">
+                  {trophy.name} · {t("shell.season")} {trophy.season}
+                </p>
+              ) : (
+                lang.startsWith("pt") &&
+                cover.kind !== "stadium" && <p className="jm-cover-story">{cover.headline}</p>
+              )}
+              <div className="jm-cover-actions">
+                {lang.startsWith("pt") && cover.kind !== "stadium" && cover.ctaTo !== "/league" && (
+                  <Link to={cover.ctaTo} className="jm-cover-task">
+                    {cover.ctaLabel}
+                    <ArrowRight size={16} />
+                  </Link>
+                )}
+                {fixture && (
+                  <Link to="/pre-jogo" className="career-primary-button">
+                    {words.prematch} <ArrowRight size={17} />
+                  </Link>
+                )}
+                <Link to="/jogador" className="inline-flex text-sm underline underline-offset-4">
+                  {words.player}
+                </Link>
+              </div>
+            </div>
           </div>
+          <Link to="/league" className="trainer-league-link">
+            <Trophy size={17} />
+            <span>{league.name}</span>
+            <ArrowRight size={15} />
+          </Link>
         </div>
-        <Link to="/league" className="trainer-league-link">
-          <Trophy size={17} />
-          <span>{league.name}</span>
-          <ArrowRight size={15} />
-        </Link>
-      </div>
-
+      </CareerCover>
       <FirstMatchGuide career={career} />
       <NextObjectivesCard career={career} />
 
@@ -386,6 +476,8 @@ function TrainerDashboard({ career }: { career: CareerState }) {
         </Link>
       </nav>
 
+      <NearViewport className="mt-6 min-h-[36rem]" load={loadTeamDesk} props={{ career }} />
+
       <div className="trainer-section-heading trainer-overview-heading">
         <div>
           <p className="trainer-eyebrow">Visão do clube</p>
@@ -424,7 +516,7 @@ function TrainerDashboard({ career }: { career: CareerState }) {
           title="Finanças do clube"
           tone={career.finances.budget > 0 ? "good" : "bad"}
           action={
-            <Link to="/finances" className="text-[10px] font-bold uppercase text-tone">
+            <Link to="/finances" className="text-[11px] font-bold uppercase text-tone">
               Abrir
             </Link>
           }
@@ -451,7 +543,7 @@ function TrainerDashboard({ career }: { career: CareerState }) {
           tone={squadTone}
           className="md:col-span-2"
           action={
-            <Link to="/squad" className="text-[10px] font-bold uppercase text-tone">
+            <Link to="/squad" className="text-[11px] font-bold uppercase text-tone">
               Ver todos
             </Link>
           }
@@ -478,7 +570,7 @@ function TrainerDashboard({ career }: { career: CareerState }) {
                         : "tone-bad"
                   }`}
                 >
-                  <span className="hud-num grid h-9 w-9 shrink-0 place-items-center rounded-md border border-border text-[10px] font-bold uppercase">
+                  <span className="hud-num grid h-9 w-9 shrink-0 place-items-center rounded-md border border-border text-[11px] font-bold uppercase">
                     {p.pos}
                   </span>
                   <div className="min-w-0 flex-1">
@@ -487,7 +579,7 @@ function TrainerDashboard({ career }: { career: CareerState }) {
                       <div className="hud-bar flex-1">
                         <div className="hud-bar-fill" style={{ width: `${formOf(p)}%` }} />
                       </div>
-                      <span className="hud-num text-[10px] font-bold text-tone">
+                      <span className="hud-num text-[11px] font-bold text-tone">
                         {Math.round(formOf(p))}%
                       </span>
                     </div>
@@ -504,7 +596,7 @@ function TrainerDashboard({ career }: { career: CareerState }) {
           title="Diretoria"
           tone={boardTone}
           action={
-            <Link to="/board" className="text-[10px] font-bold uppercase text-tone">
+            <Link to="/board" className="text-[11px] font-bold uppercase text-tone">
               Sala
             </Link>
           }
@@ -532,7 +624,7 @@ function TrainerDashboard({ career }: { career: CareerState }) {
           tone="neutral"
           badge={<HudChip>{career.tactics.formation}</HudChip>}
           action={
-            <Link to="/tactics" className="text-[10px] font-bold uppercase text-tone">
+            <Link to="/tactics" className="text-[11px] font-bold uppercase text-tone">
               Editar
             </Link>
           }
@@ -546,7 +638,7 @@ function TrainerDashboard({ career }: { career: CareerState }) {
             {FORMATIONS[career.tactics.formation].map((slot, i) => (
               <span
                 key={`${slot.label}-${i}`}
-                className="hud-num absolute grid h-6 w-6 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-primary text-[8px] font-bold text-primary-foreground"
+                className="hud-num absolute grid h-6 w-6 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-primary text-[11px] font-bold text-primary-foreground"
                 style={{
                   left: `${((slot.x + 1) / 2) * 90 + 5}%`,
                   top: `${((slot.z + 1) / 2) * 80 + 10}%`,
@@ -569,7 +661,7 @@ function TrainerDashboard({ career }: { career: CareerState }) {
           title="Resultados recentes"
           tone="neutral"
           action={
-            <Link to="/history" className="text-[10px] font-bold uppercase text-tone">
+            <Link to="/history" className="text-[11px] font-bold uppercase text-tone">
               Histórico
             </Link>
           }
@@ -591,7 +683,7 @@ function TrainerDashboard({ career }: { career: CareerState }) {
                     className="flex items-center gap-2 rounded-lg border border-border/60 bg-foreground/[0.03] px-2 py-1.5"
                   >
                     <span
-                      className={`hud-num grid h-6 w-6 place-items-center rounded-md text-[10px] font-bold ${
+                      className={`hud-num grid h-6 w-6 place-items-center rounded-md text-[11px] font-bold ${
                         res === "V"
                           ? "bg-emerald-500/20 text-emerald-300"
                           : res === "E"
@@ -624,7 +716,7 @@ function TrainerDashboard({ career }: { career: CareerState }) {
           title="Notícias"
           tone="neutral"
           action={
-            <Link to="/news" className="text-[10px] font-bold uppercase text-tone">
+            <Link to="/news" className="text-[11px] font-bold uppercase text-tone">
               Tudo
             </Link>
           }

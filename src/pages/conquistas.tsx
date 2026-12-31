@@ -27,7 +27,7 @@ const TIER_CLASS: Record<AchievementTier, string> = {
 const EMPTY_UNLOCKED_IDS: string[] = [];
 
 export function ConquistasPage() {
-  const { career, signedIn } = useCareer();
+  const { career, signedIn, isLoading } = useCareer();
   const sync = useServerFn(syncAchievements);
   const synced = useRef<string | null>(null);
 
@@ -42,7 +42,7 @@ export function ConquistasPage() {
     void sync();
   }, [signedIn, unlockedIds, sync]);
 
-  if (!career) return <NoCareer />;
+  if (!career) return <NoCareer loading={isLoading} />;
 
   const total = ACHIEVEMENTS.length;
   const unlockedCount = unlockedIds.length;

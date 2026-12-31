@@ -15,8 +15,10 @@ type QueueResult =
   | { ok: true; status: "waiting" | "reserved"; rating?: number }
   | { ok: false; reason: "unavailable" | "invalid_club" | "rate_limited" };
 
-function configuredMatchmakingRegion(): "sa" | "na" | "eu" | "apac" | null {
-  const configured = process.env["MATCHMAKING_REGION"];
+function configuredMatchmakingRegion(
+  getEnv: (key: string) => string | undefined,
+): "sa" | "na" | "eu" | "apac" | null {
+  const configured = getEnv("MATCHMAKING_REGION");
   return configured === "sa" || configured === "na" || configured === "eu" || configured === "apac"
     ? configured
     : null;
@@ -31,9 +33,10 @@ export const joinMatchmakingQueue = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((input: unknown) => JoinRequest.parse(input))
   .handler(async ({ data, context }): Promise<QueueResult> => {
-    if (process.env["MATCHMAKING_QUEUE_ENABLED"] !== "true")
+    const { getServerEnv } = await import("./cloudflare-env.server");
+    if (getServerEnv("MATCHMAKING_QUEUE_ENABLED") !== "true")
       return { ok: false, reason: "unavailable" };
-    const region = configuredMatchmakingRegion();
+    const region = configuredMatchmakingRegion(getServerEnv);
     if (!region) return { ok: false, reason: "unavailable" };
     if (!Object.hasOwn(CLUBS, data.clubId)) return { ok: false, reason: "invalid_club" };
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -66,7 +69,8 @@ export const leaveMatchmakingQueue = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((input: unknown) => z.object({}).strict().parse(input))
   .handler(async ({ context }): Promise<QueueResult> => {
-    if (process.env["MATCHMAKING_QUEUE_ENABLED"] !== "true")
+    const { getServerEnv } = await import("./cloudflare-env.server");
+    if (getServerEnv("MATCHMAKING_QUEUE_ENABLED") !== "true")
       return { ok: false, reason: "unavailable" };
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const rpc = supabaseAdmin.rpc.bind(supabaseAdmin) as unknown as (
@@ -90,7 +94,11 @@ export const getMatchmakingQueueStatus = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((input: unknown) => z.object({}).strict().parse(input))
   .handler(async ({ context }): Promise<MatchmakingQueueStatus> => {
-    if (process.env["MATCHMAKING_QUEUE_ENABLED"] !== "true" || !configuredMatchmakingRegion())
+    const { getServerEnv } = await import("./cloudflare-env.server");
+    if (
+      getServerEnv("MATCHMAKING_QUEUE_ENABLED") !== "true" ||
+      !configuredMatchmakingRegion(getServerEnv)
+    )
       return { status: "disabled" };
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const rpc = supabaseAdmin.rpc.bind(supabaseAdmin) as unknown as (

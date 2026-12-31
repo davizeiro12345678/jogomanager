@@ -141,18 +141,32 @@ const publicCaches = {
   digest: createPublicReadCache<unknown>({ ttlMs: 5 * 60_000, maxEntries: 1 }),
 };
 
-const workerAssets = createWorkerPublicCache<unknown>({
-  ttlMs: 60 * 60_000,
-  maxEntries: 1,
-  staleIfErrorMs: 24 * 60 * 60_000,
-});
+const workerCaches = {
+  assets: createWorkerPublicCache<unknown>({
+    ttlMs: 60 * 60_000,
+    maxEntries: 1,
+    staleIfErrorMs: 24 * 60 * 60_000,
+  }),
+  squad: createWorkerPublicCache<unknown>({
+    ttlMs: 10 * 60_000,
+    maxEntries: 64,
+    staleIfErrorMs: 0,
+  }),
+  market: createWorkerPublicCache<unknown>({ ttlMs: 30_000, maxEntries: 256, staleIfErrorMs: 0 }),
+  league: createWorkerPublicCache<unknown>({
+    ttlMs: 5 * 60_000,
+    maxEntries: 16,
+    staleIfErrorMs: 0,
+  }),
+  club: createWorkerPublicCache<unknown>({ ttlMs: 5 * 60_000, maxEntries: 128, staleIfErrorMs: 0 }),
+  digest: createWorkerPublicCache<unknown>({ ttlMs: 5 * 60_000, maxEntries: 1, staleIfErrorMs: 0 }),
+};
 
 export function cachedPublicRead<T>(
   namespace: keyof typeof publicCaches,
   key: string,
   load: () => Promise<T>,
 ): Promise<T> {
-  if (namespace === "assets" && isFootballWorkerRuntime())
-    return workerAssets.get(key, load) as Promise<T>;
+  if (isFootballWorkerRuntime()) return workerCaches[namespace].get(key, load) as Promise<T>;
   return publicCaches[namespace].get(key, load) as Promise<T>;
 }

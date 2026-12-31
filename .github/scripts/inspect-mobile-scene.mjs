@@ -33,6 +33,8 @@ try {
   for (let i = 0; i < 120; i++) {
     if (server.exitCode !== null) throw Error(log);
     try {
+      // Loopback only: this script started the server itself.
+      // nosemgrep: typescript.react.security.react-insecure-request.react-insecure-request
       if ((await fetch("http://127.0.0.1:4198/graphics-benchmark.html")).ok) {
         ready = true;
         break;
@@ -48,8 +50,10 @@ try {
     headless: true,
     args: ["--no-sandbox", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
   });
+  // Benchmark requests DPR 1 explicitly; the basic mobile framebuffer ceiling
+  // is 960x540. The ordinary auto-quality 0.9 cap does not apply here.
   for (const config of [
-    { quality: "baixa", cores: 4, memory: 3, css: [960, 540], pixels: [864, 486], cap: 75 },
+    { quality: "baixa", cores: 4, memory: 3, css: [960, 540], pixels: [960, 540], cap: 75 },
     { quality: "media", cores: 6, memory: 6, css: [1280, 720], pixels: [1280, 720], cap: 110 },
   ]) {
     const page = await browser.newPage({

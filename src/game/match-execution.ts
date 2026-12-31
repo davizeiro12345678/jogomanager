@@ -62,7 +62,9 @@ export async function initializeMatchExecution(
     boundedPhysicsInitialization(
       async () => {
         const { createRapierBallAuthority } = await import("./rapier-ball-authority");
-        return createRapierBallAuthority();
+        return createRapierBallAuthority({
+          contactPhysicsRevision: sim.contactPhysicsRevision,
+        });
       },
       4_000,
       signal,

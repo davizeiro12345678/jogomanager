@@ -54,7 +54,9 @@ export const GRAPHICS_PROFILES: Record<GraphicsTier, GraphicsProfileContract> = 
     crowdUpdateDivisor: 2,
     postProcessing: "balanced",
     maxDrawCalls: 260,
-    maxTriangles: 850_000,
+    // The owner asked for about two million triangles in Alta (22/12/2026). The
+    // ceiling keeps 10% above that target for close cameras and replays.
+    maxTriangles: 2_200_000,
   },
   cinema: {
     version: 1,
@@ -67,6 +69,7 @@ export const GRAPHICS_PROFILES: Record<GraphicsTier, GraphicsProfileContract> = 
     crowdUpdateDivisor: 1,
     postProcessing: "cinema",
     maxDrawCalls: 340,
-    maxTriangles: 1_200_000,
+    // Cinema draws the same models as Alta, so it cannot have a lower ceiling.
+    maxTriangles: 2_200_000,
   },
 };

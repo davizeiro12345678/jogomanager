@@ -200,6 +200,37 @@ describe("immutable stadium batching", () => {
     cleanup();
   });
 
+  it("merges untextured finishes on request while every surface keeps its own values", () => {
+    const group = new THREE.Group();
+    const roughness = [0.8, 0.2, 0.95, 0.2];
+    roughness.forEach((value, index) => {
+      const mesh = box("white", index, value);
+      (mesh.material as THREE.MeshStandardMaterial).metalness = index === 1 ? 0.6 : 0;
+      group.add(mesh);
+    });
+    const textured = box("white", 9, 0.5);
+    (textured.material as THREE.MeshStandardMaterial).map = new THREE.Texture();
+    group.add(textured);
+    const cleanup = batchStaticStadium(group, { mergeFinishes: true });
+    const [mesh, ...others] = generatedMeshes(group);
+    expect(others).toHaveLength(0);
+    expect(textured.visible).toBe(true);
+    const material = mesh!.material as THREE.MeshStandardMaterial;
+    const texture = material.roughnessMap as THREE.DataTexture;
+    expect(texture.image.width).toBe(4);
+    const uv = mesh!.geometry.getAttribute("uv");
+    const texels = texture.image.data as Float32Array;
+    for (let vertex = 0; vertex < uv.count; vertex++) {
+      const source = Math.floor(vertex / 36);
+      const texel = Math.floor(uv.getX(vertex) * 4) * 4;
+      expect(texels[texel + 1]).toBeCloseTo(roughness[source]!, 6);
+      expect(texels[texel + 2]).toBeCloseTo(source === 1 ? 0.6 : 0, 6);
+    }
+    const released = vi.spyOn(texture, "dispose");
+    cleanup();
+    expect(released).toHaveBeenCalledTimes(1);
+  });
+
   it("leaves animated, transparent and hidden objects under their original owner", () => {
     const group = new THREE.Group();
     const transparent = box("white", 0);

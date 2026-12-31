@@ -18,6 +18,17 @@ const view = ts.createSourceFile(
 );
 
 describe("worker startup lazy simulation boundary", () => {
+  it("does not suspend module evaluation before installing the message receiver", () => {
+    const awaits: string[] = [];
+    function visit(node: ts.Node) {
+      if (ts.isFunctionLike(node)) return;
+      if (ts.isAwaitExpression(node)) awaits.push(node.getText(worker));
+      ts.forEachChild(node, visit);
+    }
+    visit(worker);
+    expect(awaits).toEqual([]);
+  });
+
   it("keeps the heavyweight simulator out of static worker and view dependencies", () => {
     for (const source of [worker, view]) {
       const eagerSimulator = source.statements.filter(

@@ -28,9 +28,18 @@ const countryOrders = QUICK_MATCH_COUNTRY_ORDER_VARIANTS.map((indices) =>
   indices.map((index) => countryGroups[index]!),
 );
 const localeOrders: Readonly<Partial<Record<Lang, number>>> = QUICK_MATCH_LOCALE_ORDER_VARIANT;
+const leagueNameCounts = new Map<string, number>();
+for (const { name } of QUICK_MATCH_LEAGUE_DIRECTORY) {
+  const key = name.toLowerCase();
+  leagueNameCounts.set(key, (leagueNameCounts.get(key) ?? 0) + 1);
+}
 
 export function quickMatchLeagueGroups(lang: Lang): readonly QuickMatchLeagueGroup[] {
   return countryOrders[localeOrders[lang] ?? QUICK_MATCH_LOCALE_ORDER_VARIANT["pt-BR"]]!;
+}
+
+export function quickMatchLeagueOptionLabel({ name, country }: QuickMatchLeagueSummary): string {
+  return (leagueNameCounts.get(name.toLowerCase()) ?? 0) > 1 ? `${name} · ${country}` : name;
 }
 
 type FullCatalogModule = typeof import("./data/leagues");

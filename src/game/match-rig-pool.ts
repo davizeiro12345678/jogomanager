@@ -8,16 +8,30 @@ export interface PooledMatchRig {
 }
 export type MatchRigPool = ReturnType<typeof createDormantResourcePool<string, PooledMatchRig>>;
 
-/** Only inactive rigs are retained; active ownership and the drawing budget
- * stay with each PlayerRig. Two full promotion cycles bound their lifetime. */
-export function createMatchRigPool(): MatchRigPool {
+/** Desktop Alta, Cinema and the 120 profile revisit both teams in a few seconds.
+ * With room for 12 rigs, 25 s in the goal camera built 54 of them and threw 45
+ * away, at about 100 ms each. Retain one roster there instead: the pool holds
+ * only athletes already met, and the visible draw budget does not change. */
+export function createMatchRigPool(retainRoster = false): MatchRigPool {
   return createDormantResourcePool<string, PooledMatchRig>({
-    // At most six dormant hero atlases, beside the existing six/eight active
-    // hero limit, keep the original 16 MiB high-quality kit cache viable.
-    maxDormantEntries: 6,
-    maxDormantBytes: 16 * 1024 * 1024,
-    maxIdleCycles: 2,
+    maxDormantEntries: retainRoster ? 22 : 12,
+    maxDormantBytes: (retainRoster ? 72 : 16) * 1024 * 1024,
+    maxIdleCycles: retainRoster ? 96 : 2,
   });
+}
+
+/** Takes the pooled rig for the key, or stores the one just built. When an equal
+ * rig returned to the pool meanwhile, the new one is freed: it already counts
+ * as an owner of shared materials that could then never be released. */
+export function acquireRig(
+  pool: MatchRigPool,
+  key: string,
+  built: RigSkin | undefined,
+  create: Parameters<MatchRigPool["acquire"]>[1],
+): ReturnType<MatchRigPool["acquire"]> {
+  const lease = pool.acquire(key, create);
+  if (built && lease.value.skin !== built) built.dispose();
+  return lease;
 }
 
 export function rigRetainedBytes(skin: RigSkin): number {

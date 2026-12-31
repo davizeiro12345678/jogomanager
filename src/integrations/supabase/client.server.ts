@@ -4,33 +4,8 @@
 // For user-authenticated queries (with RLS), use the auth middleware instead.
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "./database";
-
-function isNewSupabaseApiKey(value: string): boolean {
-  return value.startsWith("sb_publishable_") || value.startsWith("sb_secret_");
-}
-
-function createSupabaseFetch(supabaseKey: string): typeof fetch {
-  return (input, init) => {
-    const headers = new Headers(
-      typeof Request !== "undefined" && input instanceof Request ? input.headers : undefined,
-    );
-
-    if (init?.headers) {
-      new Headers(init.headers).forEach((value, key) => headers.set(key, value));
-    }
-
-    // New Supabase API keys are opaque strings, not bearer JWTs.
-    if (
-      isNewSupabaseApiKey(supabaseKey) &&
-      headers.get("Authorization") === `Bearer ${supabaseKey}`
-    ) {
-      headers.delete("Authorization");
-    }
-
-    headers.set("apikey", supabaseKey);
-    return fetch(input, { ...init, headers });
-  };
-}
+import { createSupabaseFetch } from "./api-fetch";
+import { selectSupabaseRuntimeEnvironment } from "./runtime-environment.server";
 
 /**
  * The Cloudflare Worker does not guarantee that secret bindings are copied to
@@ -48,13 +23,10 @@ export function resolveSupabaseServerConfiguration(
   bindings: Record<string, unknown> | undefined,
   nodeEnvironment: Record<string, string | undefined>,
 ) {
-  const read = (name: "SUPABASE_URL" | "SUPABASE_SERVICE_ROLE_KEY") => {
-    const value = bindings?.[name];
-    return typeof value === "string" && value.length > 0 ? value : nodeEnvironment[name];
-  };
+  const environment = selectSupabaseRuntimeEnvironment(nodeEnvironment, bindings);
   return {
-    SUPABASE_URL: read("SUPABASE_URL"),
-    SUPABASE_SERVICE_ROLE_KEY: read("SUPABASE_SERVICE_ROLE_KEY"),
+    SUPABASE_URL: environment["SUPABASE_URL"],
+    SUPABASE_SERVICE_ROLE_KEY: environment["SUPABASE_SERVICE_ROLE_KEY"],
   };
 }
 
@@ -63,7 +35,6 @@ function createSupabaseAdminClient() {
     cloudflareBindings,
     process.env,
   );
-
   if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY) {
     const missing = [
       ...(!SUPABASE_URL ? ["SUPABASE_URL"] : []),
@@ -73,20 +44,13 @@ function createSupabaseAdminClient() {
     console.error(`[Supabase] ${message}`);
     throw new Error(message);
   }
-
   return createClient<Database>(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
-    global: {
-      fetch: createSupabaseFetch(SUPABASE_SERVICE_ROLE_KEY),
-    },
-    auth: {
-      storage: undefined,
-      persistSession: false,
-      autoRefreshToken: false,
-    },
+    global: { fetch: createSupabaseFetch(SUPABASE_SERVICE_ROLE_KEY) },
+    auth: { storage: undefined, persistSession: false, autoRefreshToken: false },
   });
 }
 
-let _supabaseAdmin: ReturnType<typeof createSupabaseAdminClient> | undefined;
+let adminClient: ReturnType<typeof createSupabaseAdminClient> | undefined;
 
 // Server-side Supabase client with service role - bypasses RLS
 // SECURITY: Only use this for trusted server-side operations, never expose to client code
@@ -94,7 +58,7 @@ let _supabaseAdmin: ReturnType<typeof createSupabaseAdminClient> | undefined;
 // Top-level import is safe only in other .server.ts modules - route files and *.functions.ts ship to the client bundle.
 export const supabaseAdmin = new Proxy({} as ReturnType<typeof createSupabaseAdminClient>, {
   get(_, prop, receiver) {
-    if (!_supabaseAdmin) _supabaseAdmin = createSupabaseAdminClient();
-    return Reflect.get(_supabaseAdmin, prop, receiver);
+    if (!adminClient) adminClient = createSupabaseAdminClient();
+    return Reflect.get(adminClient, prop, receiver);
   },
 });

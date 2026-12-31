@@ -36,10 +36,17 @@ export class HeroSelectionBuffer {
 export function stageHeroMembership(
   current: ReadonlySet<string>,
   desired: readonly string[],
+  maxAdds = 1,
 ): Set<string> {
   const next = new Set(desired.filter((id) => current.has(id)));
-  const added = desired.find((id) => !current.has(id));
-  if (added !== undefined) next.add(added);
+  let added = 0;
+  for (const id of desired) {
+    if (added >= maxAdds) break;
+    if (!current.has(id)) {
+      next.add(id);
+      added += 1;
+    }
+  }
   return next;
 }
 

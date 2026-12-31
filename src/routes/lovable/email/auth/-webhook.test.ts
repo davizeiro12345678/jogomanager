@@ -27,6 +27,15 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllEnvs());
 
 describe("Auth email send URL policy", () => {
+  it("returns 500 when LOVABLE_API_KEY is missing without constructing the SDK", async () => {
+    vi.stubEnv("LOVABLE_API_KEY", "");
+    const response = await post({ request: request() });
+    expect(response.status).toBe(500);
+    await expect(response.json()).resolves.toEqual({ error: "Server configuration error" });
+    expect(mocks.factory).not.toHaveBeenCalled();
+    expect(mocks.handler).not.toHaveBeenCalled();
+  });
+
   it.each([
     "http://example.test/send",
     "https://user:password@example.test/send",

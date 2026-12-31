@@ -4,10 +4,12 @@ import { useEffect } from "react";
 export function useServiceWorker() {
   useEffect(() => {
     if (typeof window === "undefined" || !("serviceWorker" in navigator)) return;
+    const host = window.location.hostname;
     const isPreview =
       import.meta.env.DEV ||
-      window.location.hostname.includes("lovableproject.com") ||
-      window.location.hostname.includes("-preview--");
+      host === "lovableproject.com" ||
+      host.endsWith(".lovableproject.com") ||
+      host.includes("-preview--");
     if (isPreview) {
       void navigator.serviceWorker
         .getRegistrations()

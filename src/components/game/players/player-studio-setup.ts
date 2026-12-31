@@ -65,6 +65,21 @@ export const MOVEMENTS: StudioMovement[] = [
   { id: "save", label: "Defesa frontal", speed: 0, action: "save" },
   { id: "catch", label: "Encaixe do goleiro", speed: 0, action: "catch" },
   { id: "celebrate", label: "Comemoração", speed: 0, action: "celebrate" },
+  { id: "celebrateJumpPunch", label: "Comemoração: soco no ar", speed: 0, action: null },
+  { id: "celebrateBow", label: "Comemoração: reverência", speed: 0, action: null },
+  { id: "celebrateSkyPoint", label: "Comemoração: apontar ao céu", speed: 0, action: null },
+  { id: "celebrateCrowdEar", label: "Comemoração: ouvir a torcida", speed: 0, action: null },
+  { id: "celebrateSalute", label: "Comemoração: continência", speed: 0, action: null },
+  { id: "celebrateSamba", label: "Comemoração: samba", speed: 0, action: null },
+  { id: "celebrateGuitar", label: "Comemoração: guitarra", speed: 0, action: null },
+  { id: "celebrateHuddleJump", label: "Comemoração: pulo em grupo", speed: 0, action: null },
+  { id: "dejectedCrouch", label: "Gol sofrido: agachado", speed: 0, action: null },
+  { id: "dejectedKickTurf", label: "Gol sofrido: chute na grama", speed: 0, action: null },
+  { id: "restSockPull", label: "Pausa: ajustar a meia", speed: 0, action: null },
+  { id: "restQuadStretch", label: "Pausa: alongamento", speed: 0, action: null },
+  { id: "restPointAndCall", label: "Pausa: orientar o colega", speed: 0, action: null },
+  { id: "gkClapReady", label: "Goleiro: bater as luvas", speed: 0, action: null },
+  { id: "gkCommandLine", label: "Goleiro: organizar a defesa", speed: 0, action: null },
 ];
 
 /** Cosmetic fixture: no simulation tick, career update or server progress. */

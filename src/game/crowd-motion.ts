@@ -13,13 +13,14 @@ vec3 crowdArticulate(vec3 v, bool normalOnly) {
   float side = crowdLimb.x;
   float phase = instanceMatrix[3].x * 0.71 + instanceMatrix[3].z * 0.37;
   float clap = step(0.34, crowdStyle.y) * (1.0 - step(0.68, crowdStyle.y));
-  float beat = 0.5 + 0.5 * sin(crowdTime * (4.2 + crowdStyle.x * 1.4) + phase);
-  float energy = clamp(crowdPulse, 0.0, 1.0);
-  float raise = energy * (0.72 + 0.28 * sin(crowdTime * 2.0 + phase));
-  float shoulderZ = side * (0.08 * sin(crowdTime * 1.1 + phase) + raise * mix(2.55, 0.2, clap));
-  float shoulderX = -clap * (0.36 + energy * 0.8);
-  float elbowX = -clap * (0.42 + energy * (0.55 + beat * 0.52));
-  float elbowZ = -side * energy * mix(0.25, 0.25 + beat * 0.2, clap);
+  float beat = 0.5 + 0.5 * sin(crowdTime * (4.4 + crowdStyle.x * 1.5) + phase);
+  float chant = 0.5 + 0.5 * sin(crowdTime * 2.6 + instanceMatrix[3].x * 0.14);
+  float energy = clamp(crowdPulse + chant * 0.14, 0.0, 1.0);
+  float raise = energy * (0.76 + 0.24 * sin(crowdTime * 2.2 + phase));
+  float shoulderZ = side * (0.10 * sin(crowdTime * 1.2 + phase) + raise * mix(2.62, 0.22, clap));
+  float shoulderX = -clap * (0.38 + energy * 0.84);
+  float elbowX = -clap * (0.44 + energy * (0.58 + beat * 0.56));
+  float elbowZ = -side * energy * mix(0.28, 0.28 + beat * 0.22, clap);
   vec3 shoulder = vec3(side * 0.21, 0.25, 0.0);
   vec3 elbow = vec3(side * 0.245, 0.025, 0.0);
   if (crowdLimb.y > 1.5) {

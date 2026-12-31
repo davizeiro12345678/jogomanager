@@ -1,6 +1,8 @@
 import type { OfficialAssets } from "./football.functions";
 import { publicClient, readPublicPages } from "./football-public-db.server";
+import { footballPublicEnvironment } from "./football-public-env.server";
 import { cachedPublicRead } from "./public-read-cache.server";
+import { getServerEnv } from "./cloudflare-env.server";
 
 function isStringMap(value: unknown): value is Record<string, string> {
   return (
@@ -12,14 +14,18 @@ function isStringMap(value: unknown): value is Record<string, string> {
 }
 
 export function readOfficialAssets(): Promise<OfficialAssets> {
+  const { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } = footballPublicEnvironment();
+  if (!SUPABASE_URL || !SUPABASE_PUBLISHABLE_KEY) {
+    return Promise.resolve({ crests: {}, kits: {} });
+  }
   return cachedPublicRead("assets", "official-v2", async () => {
     const db = publicClient();
     const crests: Record<string, string> = {};
     const kits: Record<string, string> = {};
-    const logoToken = process.env["LOGO_DEV_API_KEY"];
+    const logoToken = getServerEnv("LOGO_DEV_API_KEY");
     // The scalar JSON projection avoids a sequential request for every 1,000
     // rows. It uses the same public role and RLS as the compatibility path.
-    if (!logoToken && process.env["VPS_CATALOG_ENABLED"] !== "1") {
+    if (!logoToken && getServerEnv("VPS_CATALOG_ENABLED") !== "1") {
       const { data, error } = await db.rpc("read_official_asset_catalog");
       if (!error) {
         if (

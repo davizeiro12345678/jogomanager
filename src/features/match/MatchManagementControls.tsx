@@ -43,7 +43,7 @@ export function MatchManagementControls({
     <>
       <div className="grid grid-cols-2 gap-2">
         <label className="block">
-          <span className="font-display text-[10px] uppercase tracking-[0.2em] text-white/50">
+          <span className="font-display text-[11px] uppercase tracking-[0.2em] text-white/50">
             Mentalidade
           </span>
           <select
@@ -60,7 +60,7 @@ export function MatchManagementControls({
           </select>
         </label>
         <label className="block">
-          <span className="font-display text-[10px] uppercase tracking-[0.2em] text-white/50">
+          <span className="font-display text-[11px] uppercase tracking-[0.2em] text-white/50">
             Pressão
           </span>
           <select
@@ -79,7 +79,7 @@ export function MatchManagementControls({
       </div>
 
       <div>
-        <p className="flex items-center justify-between font-display text-[10px] uppercase tracking-[0.25em] text-white/50">
+        <p className="flex items-center justify-between font-display text-[11px] uppercase tracking-[0.25em] text-white/50">
           <span className="flex items-center gap-1">
             <Repeat size={11} /> Substituições
           </span>

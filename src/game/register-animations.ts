@@ -13,6 +13,7 @@ import type { ClipName } from "./animation";
 import { EXTRA_CLIPS } from "./animation-extra";
 import { EXTRA2_CLIPS } from "./animation-extra2";
 import { EXTRA3_CLIPS } from "./animation-extra3";
+import { EXTRA4_CLIPS } from "./animation-extra4";
 import { motionMetadata } from "./motion-metadata";
 
 import type { Clip, ClipCtx, Pose } from "./animation-core";
@@ -108,6 +109,9 @@ const CLIP_FAMILY_MAP: Record<string, AnimationFamily> = {
   goal: "celebration",
   celebrate: "celebration",
   armsUp: "celebration",
+  dejectedHandsOnKnees: "celebration",
+  dejectedCrouch: "celebration",
+  dejectedKickTurf: "celebration",
 
   // ---- Recovery ----
   getUp: "recovery",
@@ -228,6 +232,7 @@ export const ALL_CLIPS: Record<string, Clip> = {
   ...EXTRA_CLIPS,
   ...EXTRA2_CLIPS,
   ...EXTRA3_CLIPS,
+  ...EXTRA4_CLIPS,
 };
 
 /** Versão do catálogo de animações */

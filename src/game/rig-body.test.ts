@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
 import * as THREE from "three";
 
-import { buildRigBody, countRigBody, type RigBodyContext } from "./rig-body";
+import {
+  buildRigBody,
+  countRigBody,
+  shirtPanelU,
+  type RigBodyContext,
+  wearsShirtLoose,
+} from "./rig-body";
 import { lookFor, proportionsFor } from "./player-model";
 import { playerMaterials } from "./player-materials";
 import { resetSharedDetailMaterials } from "./rig-materials";
@@ -49,6 +55,26 @@ function hasFiniteGeometry(mesh: { geometry: THREE.BufferGeometry }): boolean {
 }
 
 describe("rig body", () => {
+  it("keeps the sewn hem and stitches inside the jersey panel atlas", () => {
+    const ctx = context();
+    const body = buildRigBody(ctx);
+    const bottom = -ctx.P.hipH * 0.12;
+    const height = ctx.P.spineLen + ctx.P.chestLen - bottom;
+    for (const { geometry } of body.spine.filter(({ material }) => material === ctx.mats.jersey)) {
+      const position = geometry.getAttribute("position");
+      const uv = geometry.getAttribute("uv");
+      for (let i = 0; i < position.count; i++) {
+        const u = shirtPanelU(position.getX(i), position.getZ(i));
+        // A loose hem hangs below the printed panel and reads it back upwards.
+        const v = Math.min(1, Math.abs((position.getY(i) - bottom) / height));
+        const d = Math.abs(uv.getX(i) - u);
+        expect(Math.min(d, 1 - d)).toBeLessThan(0.00002);
+        expect(uv.getY(i)).toBeCloseTo(v, 5);
+      }
+    }
+    body.all.forEach((mesh) => mesh.geometry.dispose());
+  });
+
   it("fits the shirt opening outside the neck base without interpenetrating skin", () => {
     const ctx = context();
     const body = buildRigBody(ctx);
@@ -388,5 +414,91 @@ describe("rig body", () => {
         expect(countRigBody(buildRigBody(context({ look })))).toBeLessThanOrEqual(56);
       }
     }
+  });
+
+  it("keeps torso shoulder slope below the top collar band UV and tucked inside short sleeves", () => {
+    for (const id of ["rig-shoulder-lean", "rig-shoulder-strong", "rig-shoulder-tall"]) {
+      const base = lookFor(id, "MF", false);
+      const look = { ...base, sleeves: "short" as const };
+      const P = proportionsFor(look);
+      const ctx = context({ look, P, segs: matchRigSegments("alta", false, true) });
+      const body = buildRigBody(ctx);
+      const shirt = body.spine[0]!;
+      const sleeve = body.armL.find((part) => part.material === ctx.mats.jerseyPlain);
+      expect(sleeve).toBeDefined();
+      sleeve!.geometry.computeBoundingBox();
+      const pos = shirt.geometry.getAttribute("position");
+      const uv = shirt.geometry.getAttribute("uv");
+      const shoulderY = P.spineLen + P.chestLen * 0.87;
+      for (let i = 0; i < pos.count; i++) {
+        const y = pos.getY(i);
+        // Shoulder slope below the cervical collar opening must stay out of the
+        // painted top collar trim (v >= 0.957 in kits.ts) so shoulders never turn white.
+        if (y <= shoulderY + 0.004) {
+          expect(uv.getY(i)).toBeLessThan(0.95);
+        }
+        // Lateral shoulder torso vertices stay medial of the outer sleeve cap envelope.
+        if (y >= P.spineLen + P.chestLen * 0.72 && y <= P.spineLen + P.chestLen * 0.9) {
+          expect(Math.abs(pos.getX(i))).toBeLessThan(
+            P.shoulderW * 0.52 + sleeve!.geometry.boundingBox!.max.x,
+          );
+        }
+      }
+      body.all.forEach((mesh) => mesh.geometry.dispose());
+    }
+  });
+
+  it("keeps waistband snug, tucked tail inside shorts, sleeve cuff outside bicep, and dreads behind cheeks", () => {
+    const base = lookFor("studio-fla-MF-1", "MF", true);
+    // Seed 0 belongs to the minority that tucks the shirt in.
+    const look = { ...base, seed: 0, sleeves: "short" as const, hairStyle: "dreads" as const };
+    expect(wearsShirtLoose(look)).toBe(false);
+    const P = proportionsFor(look);
+    const body = buildRigBody(
+      context({ look, P, hi: true, portrait: true, segs: { radial: 16, cap: 6 } }),
+    );
+    // 1. Tucked jersey tail stays recessed inside the shorts front rise while waist meets waistband snugly.
+    const shirtPos = body.spine[0]!.geometry.getAttribute("position");
+    let tailMaxZ = 0;
+    let waistMaxZ = 0;
+    for (let i = 0; i < shirtPos.count; i++) {
+      const y = shirtPos.getY(i);
+      if (y < -P.hipH * 0.08) tailMaxZ = Math.max(tailMaxZ, shirtPos.getZ(i));
+      if (Math.abs(y - P.hipH * 0.03) < 0.008) waistMaxZ = Math.max(waistMaxZ, shirtPos.getZ(i));
+    }
+    expect(tailMaxZ).toBeLessThan(P.chestD * 0.82);
+    expect(Math.abs(waistMaxZ - P.chestD * 0.87)).toBeLessThan(P.chestD * 0.12);
+    // 2. Short-sleeve cuff clears the sculpted upper-arm surface at the hem.
+    const sleeve = body.armL.find(
+      (part) => part.material === body.spine[0]!.material || part.geometry.boundingBox!.max.y > 0,
+    );
+    expect(sleeve).toBeDefined();
+    const armSkin = body.armL.find((part) => part.geometry.boundingBox!.min.y < -P.upperArm * 0.8);
+    expect(armSkin).toBeDefined();
+    let cuffMaxZ = 0;
+    let armAtCuffMaxZ = 0;
+    const sleevePos = sleeve!.geometry.getAttribute("position");
+    const armPos = armSkin!.geometry.getAttribute("position");
+    for (let i = 0; i < sleevePos.count; i++) {
+      if (Math.abs(sleevePos.getY(i) + P.upperArm * 0.48) < 0.015)
+        cuffMaxZ = Math.max(cuffMaxZ, Math.abs(sleevePos.getZ(i)));
+    }
+    for (let i = 0; i < armPos.count; i++) {
+      if (Math.abs(armPos.getY(i) + P.upperArm * 0.48) < 0.015)
+        armAtCuffMaxZ = Math.max(armAtCuffMaxZ, Math.abs(armPos.getZ(i)));
+    }
+    expect(cuffMaxZ).toBeGreaterThanOrEqual(armAtCuffMaxZ);
+    // 3. Dreads sweep behind the cheeks (lower lock vertices stay posterior: z < 0).
+    expect(body.hairSecondary.length).toBeGreaterThan(0);
+    const dreadPos = body.hairSecondary[0]!.geometry.getAttribute("position");
+    let lowerDreadVertices = 0;
+    for (let i = 0; i < dreadPos.count; i++) {
+      if (dreadPos.getY(i) < 0) {
+        lowerDreadVertices++;
+        expect(dreadPos.getZ(i)).toBeLessThan(0);
+      }
+    }
+    expect(lowerDreadVertices).toBeGreaterThan(20);
+    body.all.forEach((mesh) => mesh.geometry.dispose());
   });
 });

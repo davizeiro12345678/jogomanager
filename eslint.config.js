@@ -22,7 +22,7 @@ export default tseslint.config(
       "src/integrations/supabase/types.ts",
       "src/integrations/supabase/previewAuthStorage.ts",
       // Generated third-party WASM loader; keep vendor formatting out of lint.
-      "public/basis/basis_transcoder.js",
+      "public/basis/*/basis_transcoder.js",
     ],
   },
   {

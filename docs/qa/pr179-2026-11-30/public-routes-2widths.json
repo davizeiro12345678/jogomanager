@@ -1,0 +1,4328 @@
+[
+  {
+    "tab": 1,
+    "path": "/analise-de-partida-de-futebol",
+    "width": 390,
+    "height": 844,
+    "errors": [],
+    "requestsFailed": [],
+    "http": 200,
+    "final": "/analise-de-partida-de-futebol",
+    "layout": {
+      "overflow": false,
+      "main": 1,
+      "h1": 1,
+      "title": "Como ler estatísticas de uma partida | JogoManager",
+      "canvas": 0,
+      "links": 18,
+      "forms": 0,
+      "buttons": 2
+    },
+    "capture": true,
+    "focus": {
+      "tag": "A",
+      "visible": true
+    }
+  },
+  {
+    "tab": 4,
+    "path": "/board",
+    "width": 390,
+    "height": 844,
+    "errors": [],
+    "requestsFailed": [],
+    "http": 200,
+    "final": "/board",
+    "layout": {
+      "overflow": false,
+      "main": 2,
+      "h1": 0,
+      "title": "Diretoria · Pro Football Manager 3D",
+      "canvas": 0,
+      "links": 2,
+      "forms": 0,
+      "buttons": 2
+    },
+    "capture": true,
+    "focus": {
+      "tag": "A",
+      "visible": true
+    }
+  },
+  {
+    "tab": 2,
+    "path": "/assistente",
+    "width": 390,
+    "height": 844,
+    "errors": [],
+    "requestsFailed": [],
+    "http": 200,
+    "final": "/assistente",
+    "layout": {
+      "overflow": false,
+      "main": 2,
+      "h1": 0,
+      "title": "Assistente · Pro Football Manager 3D",
+      "canvas": 0,
+      "links": 2,
+      "forms": 0,
+      "buttons": 2
+    },
+    "capture": true,
+    "focus": {
+      "tag": "A",
+      "visible": true
+    }
+  },
+  {
+    "tab": 3,
+    "path": "/auth",
+    "width": 390,
+    "height": 844,
+    "errors": [],
+    "requestsFailed": [],
+    "http": 200,
+    "final": "/auth",
+    "layout": {
+      "overflow": false,
+      "main": 2,
+      "h1": 0,
+      "title": "Entrar ou criar conta · Pro Football Manager 3D",
+      "canvas": 0,
+      "links": 2,
+      "forms": 0,
+      "buttons": 2
+    },
+    "capture": true,
+    "focus": {
+      "tag": "A",
+      "visible": true
+    }
+  },
+  {
+    "tab": 2,
+    "path": "/cadastro",
+    "width": 390,
+    "height": 844,
+    "errors": [],
+    "requestsFailed": [
+      {
+        "host": "lguqnwvsfeefxamzeyos.supabase.co",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      },
+      {
+        "host": "lguqnwvsfeefxamzeyos.supabase.co",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      }
+    ],
+    "http": 200,
+    "final": "/cadastro",
+    "layout": {
+      "overflow": false,
+      "main": 0,
+      "h1": 1,
+      "title": "Cadastrar clubes e jogadores · Pro Football Manager 3D",
+      "canvas": 0,
+      "links": 3,
+      "forms": 0,
+      "buttons": 5
+    },
+    "capture": true,
+    "focus": {
+      "tag": "A",
+      "visible": true
+    }
+  },
+  {
+    "tab": 4,
+    "path": "/carreira",
+    "width": 390,
+    "height": 844,
+    "errors": [],
+    "requestsFailed": [
+      {
+        "host": "lguqnwvsfeefxamzeyos.supabase.co",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      },
+      {
+        "host": "lguqnwvsfeefxamzeyos.supabase.co",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      }
+    ],
+    "http": 200,
+    "final": "/carreira",
+    "layout": {
+      "overflow": false,
+      "main": 2,
+      "h1": 0,
+      "title": "Carreira do treinador · Pro Football Manager 3D",
+      "canvas": 0,
+      "links": 2,
+      "forms": 0,
+      "buttons": 2
+    },
+    "capture": true,
+    "focus": {
+      "tag": "A",
+      "visible": true
+    }
+  },
+  {
+    "tab": 3,
+    "path": "/carreira-jogador",
+    "width": 390,
+    "height": 844,
+    "errors": [],
+    "requestsFailed": [
+      {
+        "host": "lguqnwvsfeefxamzeyos.supabase.co",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      },
+      {
+        "host": "lguqnwvsfeefxamzeyos.supabase.co",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      }
+    ],
+    "http": 200,
+    "final": "/modo-carreira-de-jogador",
+    "layout": {
+      "overflow": false,
+      "main": 1,
+      "h1": 1,
+      "title": "Modo carreira de jogador: crie seu atleta | JogoManager",
+      "canvas": 0,
+      "links": 17,
+      "forms": 0,
+      "buttons": 2
+    },
+    "capture": true,
+    "focus": {
+      "tag": "A",
+      "visible": true
+    }
+  },
+  {
+    "tab": 1,
+    "path": "/brasileirao",
+    "width": 390,
+    "height": 844,
+    "errors": [],
+    "requestsFailed": [],
+    "http": 200,
+    "final": "/tabelas/brasileirao-serie-a",
+    "layout": {
+      "overflow": false,
+      "main": 1,
+      "h1": 1,
+      "title": "Tabela Brasileirão Série A 2026: classificação, artilharia e análise",
+      "canvas": 0,
+      "links": 27,
+      "forms": 0,
+      "buttons": 2
+    },
+    "capture": true,
+    "focus": {
+      "tag": "A",
+      "visible": true
+    }
+  },
+  {
+    "tab": 2,
+    "path": "/chat",
+    "width": 390,
+    "height": 844,
+    "errors": [],
+    "requestsFailed": [
+      {
+        "host": "lguqnwvsfeefxamzeyos.supabase.co",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      },
+      {
+        "host": "lguqnwvsfeefxamzeyos.supabase.co",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      },
+      {
+        "host": "jogomanager.com",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      }
+    ],
+    "http": 200,
+    "final": "/chat",
+    "layout": {
+      "overflow": false,
+      "main": 2,
+      "h1": 0,
+      "title": "Chat · Pro Football Manager 3D",
+      "canvas": 0,
+      "links": 2,
+      "forms": 0,
+      "buttons": 2
+    },
+    "capture": true,
+    "focus": {
+      "tag": "H1",
+      "visible": true
+    }
+  },
+  {
+    "tab": 4,
+    "path": "/clube/novo",
+    "width": 390,
+    "height": 844,
+    "errors": [],
+    "requestsFailed": [
+      {
+        "host": "lguqnwvsfeefxamzeyos.supabase.co",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      },
+      {
+        "host": "lguqnwvsfeefxamzeyos.supabase.co",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      }
+    ],
+    "http": 200,
+    "final": "/clube/novo",
+    "layout": {
+      "overflow": false,
+      "main": 1,
+      "h1": 1,
+      "title": "Criar seu clube · Pro Football Manager 3D",
+      "canvas": 0,
+      "links": 2,
+      "forms": 0,
+      "buttons": 12
+    },
+    "capture": true,
+    "focus": {
+      "tag": "A",
+      "visible": true
+    }
+  },
+  {
+    "tab": 3,
+    "path": "/club",
+    "width": 390,
+    "height": 844,
+    "errors": [],
+    "requestsFailed": [],
+    "http": 200,
+    "final": "/club",
+    "layout": {
+      "overflow": false,
+      "main": 2,
+      "h1": 0,
+      "title": "Central do clube · Pro Football Manager 3D",
+      "canvas": 0,
+      "links": 2,
+      "forms": 0,
+      "buttons": 2
+    },
+    "capture": true,
+    "focus": {
+      "tag": "A",
+      "visible": true
+    }
+  },
+  {
+    "tab": 1,
+    "path": "/carreiras",
+    "width": 390,
+    "height": 844,
+    "errors": [],
+    "requestsFailed": [],
+    "http": 200,
+    "final": "/carreiras",
+    "layout": {
+      "overflow": false,
+      "main": 2,
+      "h1": 0,
+      "title": "Minhas carreiras · Pro Football Manager 3D",
+      "canvas": 0,
+      "links": 2,
+      "forms": 0,
+      "buttons": 2
+    },
+    "capture": true,
+    "focus": {
+      "tag": "A",
+      "visible": true
+    }
+  },
+  {
+    "tab": 2,
+    "path": "/como-ser-tecnico-de-futebol",
+    "width": 390,
+    "height": 844,
+    "errors": [],
+    "requestsFailed": [],
+    "http": 200,
+    "final": "/guias",
+    "layout": {
+      "overflow": false,
+      "main": 1,
+      "h1": 1,
+      "title": "Guias de Manager de Futebol 3D | Táticas e Scouting",
+      "canvas": 0,
+      "links": 43,
+      "forms": 0,
+      "buttons": 2
+    },
+    "capture": true,
+    "focus": {
+      "tag": "A",
+      "visible": true
+    }
+  },
+  {
+    "tab": 4,
+    "path": "/compartilhar",
+    "width": 390,
+    "height": 844,
+    "errors": [],
+    "requestsFailed": [
+      {
+        "host": "lguqnwvsfeefxamzeyos.supabase.co",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      },
+      {
+        "host": "jogomanager.com",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      },
+      {
+        "host": "lguqnwvsfeefxamzeyos.supabase.co",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      }
+    ],
+    "http": 200,
+    "final": "/compartilhar",
+    "layout": {
+      "overflow": false,
+      "main": 1,
+      "h1": 1,
+      "title": "Compartilhar Pro Football Manager 3D",
+      "canvas": 0,
+      "links": 8,
+      "forms": 0,
+      "buttons": 8
+    },
+    "capture": true,
+    "focus": {
+      "tag": "A",
+      "visible": true
+    }
+  },
+  {
+    "tab": 1,
+    "path": "/coletiva",
+    "width": 390,
+    "height": 844,
+    "errors": [],
+    "requestsFailed": [
+      {
+        "host": "lguqnwvsfeefxamzeyos.supabase.co",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      },
+      {
+        "host": "lguqnwvsfeefxamzeyos.supabase.co",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      }
+    ],
+    "http": 200,
+    "final": "/coletiva",
+    "layout": {
+      "overflow": false,
+      "main": 2,
+      "h1": 0,
+      "title": "Coletiva de imprensa · Pro Football Manager 3D",
+      "canvas": 0,
+      "links": 2,
+      "forms": 0,
+      "buttons": 2
+    },
+    "capture": true,
+    "focus": {
+      "tag": "A",
+      "visible": true
+    }
+  },
+  {
+    "tab": 3,
+    "path": "/comparativo-jogos-manager",
+    "width": 390,
+    "height": 844,
+    "errors": [],
+    "requestsFailed": [
+      {
+        "host": "lguqnwvsfeefxamzeyos.supabase.co",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      },
+      {
+        "host": "lguqnwvsfeefxamzeyos.supabase.co",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      }
+    ],
+    "http": 200,
+    "final": "/comparativo-jogos-manager",
+    "layout": {
+      "overflow": false,
+      "main": 1,
+      "h1": 1,
+      "title": "Pro Football Manager 3D x outros managers: dados, 3D, preço e celular | Pro Football Manager 3D",
+      "canvas": 0,
+      "links": 19,
+      "forms": 0,
+      "buttons": 2
+    },
+    "capture": true,
+    "focus": {
+      "tag": "A",
+      "visible": true
+    }
+  },
+  {
+    "tab": 2,
+    "path": "/conquistas",
+    "width": 390,
+    "height": 844,
+    "errors": [],
+    "requestsFailed": [],
+    "http": 200,
+    "final": "/conquistas",
+    "layout": {
+      "overflow": false,
+      "main": 2,
+      "h1": 0,
+      "title": "Conquistas · Pro Football Manager 3D",
+      "canvas": 0,
+      "links": 2,
+      "forms": 0,
+      "buttons": 2
+    },
+    "capture": true,
+    "focus": {
+      "tag": "A",
+      "visible": true
+    }
+  },
+  {
+    "tab": 4,
+    "path": "/criador",
+    "width": 390,
+    "height": 844,
+    "errors": [],
+    "requestsFailed": [
+      {
+        "host": "lguqnwvsfeefxamzeyos.supabase.co",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      },
+      {
+        "host": "lguqnwvsfeefxamzeyos.supabase.co",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      }
+    ],
+    "http": 200,
+    "final": "/criador",
+    "layout": {
+      "overflow": false,
+      "main": 1,
+      "h1": 1,
+      "title": "Quem cria o jogomanager: história, tecnologia e atualizações",
+      "canvas": 0,
+      "links": 17,
+      "forms": 0,
+      "buttons": 2
+    },
+    "capture": true,
+    "focus": {
+      "tag": "A",
+      "visible": true
+    }
+  },
+  {
+    "tab": 1,
+    "path": "/compras",
+    "width": 390,
+    "height": 844,
+    "errors": [],
+    "requestsFailed": [
+      {
+        "host": "lguqnwvsfeefxamzeyos.supabase.co",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      },
+      {
+        "host": "lguqnwvsfeefxamzeyos.supabase.co",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      }
+    ],
+    "http": 200,
+    "final": "/compras",
+    "layout": {
+      "overflow": false,
+      "main": 2,
+      "h1": 0,
+      "title": "Compras · Pro Football Manager 3D",
+      "canvas": 0,
+      "links": 2,
+      "forms": 0,
+      "buttons": 2
+    },
+    "capture": true,
+    "focus": {
+      "tag": "A",
+      "visible": true
+    }
+  },
+  {
+    "tab": 3,
+    "path": "/contato",
+    "width": 390,
+    "height": 844,
+    "errors": [],
+    "requestsFailed": [],
+    "http": 200,
+    "final": "/contato",
+    "layout": {
+      "overflow": false,
+      "main": 0,
+      "h1": 1,
+      "title": "Suporte e Contato | Pro Football Manager 3D",
+      "canvas": 0,
+      "links": 32,
+      "forms": 0,
+      "buttons": 4
+    },
+    "capture": true,
+    "focus": {
+      "tag": "A",
+      "visible": true
+    }
+  },
+  {
+    "tab": 2,
+    "path": "/dashboard",
+    "width": 390,
+    "height": 844,
+    "errors": [],
+    "requestsFailed": [
+      {
+        "host": "lguqnwvsfeefxamzeyos.supabase.co",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      },
+      {
+        "host": "lguqnwvsfeefxamzeyos.supabase.co",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      }
+    ],
+    "http": 200,
+    "final": "/dashboard",
+    "layout": {
+      "overflow": false,
+      "main": 1,
+      "h1": 1,
+      "title": "Painel · Pro Football Manager 3D",
+      "canvas": 0,
+      "links": 37,
+      "forms": 0,
+      "buttons": 9
+    },
+    "capture": true,
+    "focus": {
+      "tag": "A",
+      "visible": true
+    }
+  },
+  {
+    "tab": 4,
+    "path": "/editor",
+    "width": 390,
+    "height": 844,
+    "errors": [],
+    "requestsFailed": [],
+    "http": 200,
+    "final": "/editor",
+    "layout": {
+      "overflow": false,
+      "main": 1,
+      "h1": 1,
+      "title": "Editor · Pro Football Manager 3D",
+      "canvas": 0,
+      "links": 2,
+      "forms": 0,
+      "buttons": 6
+    },
+    "capture": true,
+    "focus": {
+      "tag": "A",
+      "visible": true
+    }
+  },
+  {
+    "tab": 1,
+    "path": "/cup",
+    "width": 390,
+    "height": 844,
+    "errors": [],
+    "requestsFailed": [
+      {
+        "host": "lguqnwvsfeefxamzeyos.supabase.co",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      },
+      {
+        "host": "lguqnwvsfeefxamzeyos.supabase.co",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      }
+    ],
+    "http": 200,
+    "final": "/cup",
+    "layout": {
+      "overflow": false,
+      "main": 1,
+      "h1": 1,
+      "title": "Copas · Pro Football Manager 3D",
+      "canvas": 0,
+      "links": 37,
+      "forms": 0,
+      "buttons": 9
+    },
+    "capture": true,
+    "focus": {
+      "tag": "A",
+      "visible": true
+    }
+  },
+  {
+    "tab": 3,
+    "path": "/dicas-de-gestao",
+    "width": 390,
+    "height": 844,
+    "errors": [],
+    "requestsFailed": [],
+    "http": 200,
+    "final": "/dicas-de-gestao",
+    "layout": {
+      "overflow": false,
+      "main": 1,
+      "h1": 1,
+      "title": "Gestão de Clube de Futebol | Planejamento de Temporada",
+      "canvas": 0,
+      "links": 46,
+      "forms": 0,
+      "buttons": 2
+    },
+    "capture": true,
+    "focus": {
+      "tag": "A",
+      "visible": true
+    }
+  },
+  {
+    "tab": 2,
+    "path": "/gestao-financeira",
+    "width": 390,
+    "height": 844,
+    "errors": [],
+    "requestsFailed": [
+      {
+        "host": "lguqnwvsfeefxamzeyos.supabase.co",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      },
+      {
+        "host": "lguqnwvsfeefxamzeyos.supabase.co",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      }
+    ],
+    "http": 200,
+    "final": "/dicas-de-gestao",
+    "layout": {
+      "overflow": false,
+      "main": 1,
+      "h1": 1,
+      "title": "Gestão de Clube de Futebol | Planejamento de Temporada",
+      "canvas": 0,
+      "links": 46,
+      "forms": 0,
+      "buttons": 2
+    },
+    "capture": true,
+    "focus": {
+      "tag": "A",
+      "visible": true
+    }
+  },
+  {
+    "tab": 4,
+    "path": "/guia-de-scouting",
+    "width": 390,
+    "height": 844,
+    "errors": [],
+    "requestsFailed": [
+      {
+        "host": "lguqnwvsfeefxamzeyos.supabase.co",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      },
+      {
+        "host": "lguqnwvsfeefxamzeyos.supabase.co",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      }
+    ],
+    "http": 200,
+    "final": "/guia-de-scouting",
+    "layout": {
+      "overflow": false,
+      "main": 1,
+      "h1": 1,
+      "title": "Guia de Scouting: Como Avaliar e Contratar Jogadores",
+      "canvas": 0,
+      "links": 42,
+      "forms": 0,
+      "buttons": 2
+    },
+    "capture": true,
+    "focus": {
+      "tag": "A",
+      "visible": true
+    }
+  },
+  {
+    "tab": 1,
+    "path": "/finances",
+    "width": 390,
+    "height": 844,
+    "errors": [],
+    "requestsFailed": [
+      {
+        "host": "lguqnwvsfeefxamzeyos.supabase.co",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      },
+      {
+        "host": "lguqnwvsfeefxamzeyos.supabase.co",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      }
+    ],
+    "http": 200,
+    "final": "/finances",
+    "layout": {
+      "overflow": false,
+      "main": 2,
+      "h1": 0,
+      "title": "Finanças · Pro Football Manager 3D",
+      "canvas": 0,
+      "links": 2,
+      "forms": 0,
+      "buttons": 2
+    },
+    "capture": true,
+    "focus": {
+      "tag": "A",
+      "visible": true
+    }
+  },
+  {
+    "tab": 3,
+    "path": "/glossario-do-futebol",
+    "width": 390,
+    "height": 844,
+    "errors": [],
+    "requestsFailed": [],
+    "http": 200,
+    "final": "/glossario-do-futebol",
+    "layout": {
+      "overflow": false,
+      "main": 1,
+      "h1": 1,
+      "title": "Glossário tático: xG, pressão pós-perda, terceiro homem e 80 termos | Pro Football Manager 3D",
+      "canvas": 0,
+      "links": 11,
+      "forms": 0,
+      "buttons": 2
+    },
+    "capture": true,
+    "focus": {
+      "tag": "A",
+      "visible": true
+    }
+  },
+  {
+    "tab": 2,
+    "path": "/history",
+    "width": 390,
+    "height": 844,
+    "errors": [],
+    "requestsFailed": [],
+    "http": 200,
+    "final": "/history",
+    "layout": {
+      "overflow": false,
+      "main": 2,
+      "h1": 0,
+      "title": "Resultados · Pro Football Manager 3D",
+      "canvas": 0,
+      "links": 2,
+      "forms": 0,
+      "buttons": 2
+    },
+    "capture": true,
+    "focus": {
+      "tag": "A",
+      "visible": true
+    }
+  },
+  {
+    "tab": 4,
+    "path": "/jogador/",
+    "width": 390,
+    "height": 844,
+    "errors": [],
+    "requestsFailed": [],
+    "http": 200,
+    "final": "/jogador",
+    "layout": {
+      "overflow": false,
+      "main": 2,
+      "h1": 0,
+      "title": "Carreira de jogador — Football Manager 3D",
+      "canvas": 0,
+      "links": 2,
+      "forms": 0,
+      "buttons": 2
+    },
+    "capture": true,
+    "focus": {
+      "tag": "A",
+      "visible": true
+    }
+  },
+  {
+    "tab": 1,
+    "path": "/guias",
+    "width": 390,
+    "height": 844,
+    "errors": [],
+    "requestsFailed": [
+      {
+        "host": "lguqnwvsfeefxamzeyos.supabase.co",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      },
+      {
+        "host": "lguqnwvsfeefxamzeyos.supabase.co",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      }
+    ],
+    "http": 200,
+    "final": "/guias",
+    "layout": {
+      "overflow": false,
+      "main": 1,
+      "h1": 1,
+      "title": "Guias de Manager de Futebol 3D | Táticas e Scouting",
+      "canvas": 0,
+      "links": 43,
+      "forms": 0,
+      "buttons": 2
+    },
+    "capture": true,
+    "focus": {
+      "tag": "A",
+      "visible": true
+    }
+  },
+  {
+    "tab": 3,
+    "path": "/",
+    "width": 390,
+    "height": 844,
+    "errors": [],
+    "requestsFailed": [],
+    "http": 200,
+    "final": "/",
+    "layout": {
+      "overflow": false,
+      "main": 1,
+      "h1": 1,
+      "title": "Jogo de Técnico de Futebol Grátis em 3D | jogomanager",
+      "canvas": 0,
+      "links": 65,
+      "forms": 0,
+      "buttons": 7
+    },
+    "capture": true,
+    "focus": {
+      "tag": "A",
+      "visible": true
+    }
+  },
+  {
+    "tab": 4,
+    "path": "/jogo-de-manager-de-futebol",
+    "width": 390,
+    "height": 844,
+    "errors": [],
+    "requestsFailed": [
+      {
+        "host": "lguqnwvsfeefxamzeyos.supabase.co",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      },
+      {
+        "host": "lguqnwvsfeefxamzeyos.supabase.co",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      }
+    ],
+    "http": 200,
+    "final": "/jogo-de-manager-de-futebol",
+    "layout": {
+      "overflow": false,
+      "main": 0,
+      "h1": 1,
+      "title": "Jogo de Manager de Futebol 3D | Pro Football Manager 3D",
+      "canvas": 0,
+      "links": 22,
+      "forms": 0,
+      "buttons": 2
+    },
+    "capture": true,
+    "focus": {
+      "tag": "A",
+      "visible": true
+    }
+  },
+  {
+    "tab": 2,
+    "path": "/jogador/painel",
+    "width": 390,
+    "height": 844,
+    "errors": [],
+    "requestsFailed": [
+      {
+        "host": "lguqnwvsfeefxamzeyos.supabase.co",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      },
+      {
+        "host": "lguqnwvsfeefxamzeyos.supabase.co",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      },
+      {
+        "host": "jogomanager.com",
+        "type": "font",
+        "reason": "net::ERR_ABORTED"
+      },
+      {
+        "host": "jogomanager.com",
+        "type": "font",
+        "reason": "net::ERR_ABORTED"
+      }
+    ],
+    "http": 200,
+    "final": "/jogador/painel",
+    "layout": {
+      "overflow": false,
+      "main": 2,
+      "h1": 0,
+      "title": "Painel do atleta — Football Manager 3D",
+      "canvas": 0,
+      "links": 2,
+      "forms": 0,
+      "buttons": 2
+    },
+    "capture": true,
+    "focus": {
+      "tag": "A",
+      "visible": true
+    }
+  },
+  {
+    "tab": 1,
+    "path": "/jogador/novo",
+    "width": 390,
+    "height": 844,
+    "errors": [],
+    "requestsFailed": [],
+    "http": 200,
+    "final": "/jogador/novo",
+    "layout": {
+      "overflow": false,
+      "main": 1,
+      "h1": 1,
+      "title": "Criar atleta — Football Manager 3D",
+      "canvas": 0,
+      "links": 3,
+      "forms": 0,
+      "buttons": 2
+    },
+    "capture": true,
+    "focus": {
+      "tag": "A",
+      "visible": true
+    }
+  },
+  {
+    "tab": 3,
+    "path": "/jogar-offline",
+    "width": 390,
+    "height": 844,
+    "errors": [],
+    "requestsFailed": [],
+    "http": 200,
+    "final": "/jogar-offline",
+    "layout": {
+      "overflow": false,
+      "main": 1,
+      "h1": 1,
+      "title": "JogoManager Offline | Saves, Backup e Sincronização",
+      "canvas": 0,
+      "links": 20,
+      "forms": 0,
+      "buttons": 2
+    },
+    "capture": true,
+    "focus": {
+      "tag": "A",
+      "visible": true
+    }
+  },
+  {
+    "tab": 4,
+    "path": "/match",
+    "width": 390,
+    "height": 844,
+    "errors": [],
+    "requestsFailed": [],
+    "http": 200,
+    "final": "/match",
+    "layout": {
+      "overflow": false,
+      "main": 1,
+      "h1": 1,
+      "title": "Jogar · Pro Football Manager 3D",
+      "canvas": 0,
+      "links": 37,
+      "forms": 0,
+      "buttons": 9
+    },
+    "capture": true,
+    "focus": {
+      "tag": "A",
+      "visible": true
+    }
+  },
+  {
+    "tab": 2,
+    "path": "/ligas-de-futebol",
+    "width": 390,
+    "height": 844,
+    "errors": [],
+    "requestsFailed": [
+      {
+        "host": "lguqnwvsfeefxamzeyos.supabase.co",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      },
+      {
+        "host": "lguqnwvsfeefxamzeyos.supabase.co",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      }
+    ],
+    "http": 200,
+    "final": "/tabelas",
+    "layout": {
+      "overflow": false,
+      "main": 1,
+      "h1": 1,
+      "title": "Tabelas de 12 ligas: Brasileirão, Premier League, La Liga e mais | jogomanager",
+      "canvas": 0,
+      "links": 19,
+      "forms": 0,
+      "buttons": 2
+    },
+    "capture": true,
+    "focus": {
+      "tag": "A",
+      "visible": true
+    }
+  },
+  {
+    "tab": 1,
+    "path": "/league",
+    "width": 390,
+    "height": 844,
+    "errors": [],
+    "requestsFailed": [
+      {
+        "host": "lguqnwvsfeefxamzeyos.supabase.co",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      },
+      {
+        "host": "jogomanager.com",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      },
+      {
+        "host": "lguqnwvsfeefxamzeyos.supabase.co",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      }
+    ],
+    "http": 200,
+    "final": "/league",
+    "layout": {
+      "overflow": false,
+      "main": 2,
+      "h1": 0,
+      "title": "Liga · Pro Football Manager 3D",
+      "canvas": 0,
+      "links": 2,
+      "forms": 0,
+      "buttons": 2
+    },
+    "capture": true,
+    "focus": {
+      "tag": "A",
+      "visible": true
+    }
+  },
+  {
+    "tab": 4,
+    "path": "/modo-carreira",
+    "width": 390,
+    "height": 844,
+    "errors": [],
+    "requestsFailed": [
+      {
+        "host": "lguqnwvsfeefxamzeyos.supabase.co",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      },
+      {
+        "host": "lguqnwvsfeefxamzeyos.supabase.co",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      }
+    ],
+    "http": 200,
+    "final": "/jogo-de-manager-de-futebol",
+    "layout": {
+      "overflow": false,
+      "main": 0,
+      "h1": 1,
+      "title": "Jogo de Manager de Futebol 3D | Pro Football Manager 3D",
+      "canvas": 0,
+      "links": 22,
+      "forms": 0,
+      "buttons": 2
+    },
+    "capture": true,
+    "focus": {
+      "tag": "A",
+      "visible": true
+    }
+  },
+  {
+    "tab": 3,
+    "path": "/loja",
+    "width": 390,
+    "height": 844,
+    "errors": [],
+    "requestsFailed": [],
+    "http": 200,
+    "final": "/loja",
+    "layout": {
+      "overflow": false,
+      "main": 0,
+      "h1": 1,
+      "title": "Loja · Pro Football Manager 3D",
+      "canvas": 0,
+      "links": 4,
+      "forms": 0,
+      "buttons": 2
+    },
+    "capture": true,
+    "focus": {
+      "tag": "A",
+      "visible": true
+    }
+  },
+  {
+    "tab": 2,
+    "path": "/mercado-de-transferencias",
+    "width": 390,
+    "height": 844,
+    "errors": [],
+    "requestsFailed": [],
+    "http": 200,
+    "final": "/mercado-de-transferencias",
+    "layout": {
+      "overflow": false,
+      "main": 1,
+      "h1": 1,
+      "title": "Transferências no Manager de Futebol | Custo e Contratação",
+      "canvas": 0,
+      "links": 26,
+      "forms": 0,
+      "buttons": 2
+    },
+    "capture": true,
+    "focus": {
+      "tag": "A",
+      "visible": true
+    }
+  },
+  {
+    "tab": 1,
+    "path": "/melhores-formacoes",
+    "width": 390,
+    "height": 844,
+    "errors": [],
+    "requestsFailed": [
+      {
+        "host": "jogomanager.com",
+        "type": "font",
+        "reason": "net::ERR_ABORTED"
+      },
+      {
+        "host": "lguqnwvsfeefxamzeyos.supabase.co",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      },
+      {
+        "host": "lguqnwvsfeefxamzeyos.supabase.co",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      }
+    ],
+    "http": 200,
+    "final": "/melhores-formacoes",
+    "layout": {
+      "overflow": false,
+      "main": 1,
+      "h1": 1,
+      "title": "Melhores Formações de Futebol | Guia 4-3-3 e 4-2-3-1",
+      "canvas": 0,
+      "links": 29,
+      "forms": 0,
+      "buttons": 2
+    },
+    "capture": true,
+    "focus": {
+      "tag": "A",
+      "visible": true
+    }
+  },
+  {
+    "tab": 4,
+    "path": "/partida-rapida",
+    "width": 390,
+    "height": 844,
+    "errors": [],
+    "requestsFailed": [],
+    "http": 200,
+    "final": "/partida-rapida",
+    "layout": {
+      "overflow": false,
+      "main": 1,
+      "h1": 1,
+      "title": "Partida rápida · Pro Football Manager 3D",
+      "canvas": 0,
+      "links": 3,
+      "forms": 0,
+      "buttons": 8
+    },
+    "capture": true,
+    "focus": {
+      "tag": "A",
+      "visible": true
+    }
+  },
+  {
+    "tab": 3,
+    "path": "/modo-carreira-de-jogador",
+    "width": 390,
+    "height": 844,
+    "errors": [],
+    "requestsFailed": [
+      {
+        "host": "lguqnwvsfeefxamzeyos.supabase.co",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      },
+      {
+        "host": "lguqnwvsfeefxamzeyos.supabase.co",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      }
+    ],
+    "http": 200,
+    "final": "/modo-carreira-de-jogador",
+    "layout": {
+      "overflow": false,
+      "main": 1,
+      "h1": 1,
+      "title": "Modo carreira de jogador: crie seu atleta | JogoManager",
+      "canvas": 0,
+      "links": 17,
+      "forms": 0,
+      "buttons": 2
+    },
+    "capture": true,
+    "focus": {
+      "tag": "A",
+      "visible": true
+    }
+  },
+  {
+    "tab": 1,
+    "path": "/multiplayer",
+    "width": 390,
+    "height": 844,
+    "errors": [],
+    "requestsFailed": [],
+    "http": 200,
+    "final": "/multiplayer",
+    "layout": {
+      "overflow": false,
+      "main": 1,
+      "h1": 1,
+      "title": "Multiplayer · Pro Football Manager 3D",
+      "canvas": 0,
+      "links": 4,
+      "forms": 0,
+      "buttons": 2
+    },
+    "capture": true,
+    "focus": {
+      "tag": "A",
+      "visible": true
+    }
+  },
+  {
+    "tab": 3,
+    "path": "/news",
+    "width": 390,
+    "height": 844,
+    "errors": [],
+    "requestsFailed": [],
+    "http": 200,
+    "final": "/news",
+    "layout": {
+      "overflow": false,
+      "main": 2,
+      "h1": 0,
+      "title": "Notícias · Pro Football Manager 3D",
+      "canvas": 0,
+      "links": 2,
+      "forms": 0,
+      "buttons": 2
+    },
+    "capture": true,
+    "focus": {
+      "tag": "A",
+      "visible": true
+    }
+  },
+  {
+    "tab": 4,
+    "path": "/pre-jogo",
+    "width": 390,
+    "height": 844,
+    "errors": [],
+    "requestsFailed": [
+      {
+        "host": "jogomanager.com",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      }
+    ],
+    "http": 200,
+    "final": "/pre-jogo",
+    "layout": {
+      "overflow": false,
+      "main": 1,
+      "h1": 1,
+      "title": "Pré-jogo — Football Manager 3D",
+      "canvas": 0,
+      "links": 37,
+      "forms": 0,
+      "buttons": 9
+    },
+    "capture": true,
+    "focus": {
+      "tag": "A",
+      "visible": true
+    }
+  },
+  {
+    "tab": 2,
+    "path": "/new",
+    "width": 390,
+    "height": 844,
+    "errors": [],
+    "requestsFailed": [],
+    "http": 200,
+    "final": "/new",
+    "layout": {
+      "overflow": false,
+      "main": 1,
+      "h1": 1,
+      "title": "Crie seu treinador e escolha seu clube · Pro Football Manager 3D",
+      "canvas": 0,
+      "links": 5,
+      "forms": 0,
+      "buttons": 110
+    },
+    "capture": true,
+    "focus": {
+      "tag": "A",
+      "visible": true
+    }
+  },
+  {
+    "tab": 1,
+    "path": "/perfil",
+    "width": 390,
+    "height": 844,
+    "errors": [],
+    "requestsFailed": [
+      {
+        "host": "lguqnwvsfeefxamzeyos.supabase.co",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      },
+      {
+        "host": "lguqnwvsfeefxamzeyos.supabase.co",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      }
+    ],
+    "http": 200,
+    "final": "/perfil",
+    "layout": {
+      "overflow": false,
+      "main": 2,
+      "h1": 0,
+      "title": "Perfil · Pro Football Manager 3D",
+      "canvas": 0,
+      "links": 2,
+      "forms": 0,
+      "buttons": 2
+    },
+    "capture": true,
+    "focus": {
+      "tag": "A",
+      "visible": true
+    }
+  },
+  {
+    "tab": 3,
+    "path": "/planejamento-de-elenco",
+    "width": 390,
+    "height": 844,
+    "errors": [],
+    "requestsFailed": [
+      {
+        "host": "lguqnwvsfeefxamzeyos.supabase.co",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      },
+      {
+        "host": "lguqnwvsfeefxamzeyos.supabase.co",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      }
+    ],
+    "http": 200,
+    "final": "/planejamento-de-elenco",
+    "layout": {
+      "overflow": false,
+      "main": 1,
+      "h1": 1,
+      "title": "Scouting e transferências: planeje o elenco | JogoManager",
+      "canvas": 0,
+      "links": 18,
+      "forms": 0,
+      "buttons": 2
+    },
+    "capture": true,
+    "focus": {
+      "tag": "A",
+      "visible": true
+    }
+  },
+  {
+    "tab": 4,
+    "path": "/replays",
+    "width": 390,
+    "height": 844,
+    "errors": [],
+    "requestsFailed": [
+      {
+        "host": "lguqnwvsfeefxamzeyos.supabase.co",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      },
+      {
+        "host": "lguqnwvsfeefxamzeyos.supabase.co",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      }
+    ],
+    "http": 200,
+    "final": "/replays",
+    "layout": {
+      "overflow": false,
+      "main": 0,
+      "h1": 1,
+      "title": "Replays · Pro Football Manager 3D",
+      "canvas": 0,
+      "links": 3,
+      "forms": 0,
+      "buttons": 2
+    },
+    "capture": true,
+    "focus": {
+      "tag": "A",
+      "visible": true
+    }
+  },
+  {
+    "tab": 2,
+    "path": "/perguntas-frequentes",
+    "width": 390,
+    "height": 844,
+    "errors": [],
+    "requestsFailed": [],
+    "http": 200,
+    "final": "/perguntas-frequentes",
+    "layout": {
+      "overflow": false,
+      "main": 1,
+      "h1": 1,
+      "title": "FAQ do jogo: 60 respostas sobre carreira, 3D e saves | jogomanager",
+      "canvas": 0,
+      "links": 19,
+      "forms": 0,
+      "buttons": 2
+    },
+    "capture": true,
+    "focus": {
+      "tag": "A",
+      "visible": true
+    }
+  },
+  {
+    "tab": 1,
+    "path": "/privacidade",
+    "width": 390,
+    "height": 844,
+    "errors": [],
+    "requestsFailed": [
+      {
+        "host": "lguqnwvsfeefxamzeyos.supabase.co",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      },
+      {
+        "host": "lguqnwvsfeefxamzeyos.supabase.co",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      }
+    ],
+    "http": 200,
+    "final": "/privacidade",
+    "layout": {
+      "overflow": false,
+      "main": 0,
+      "h1": 1,
+      "title": "Política de privacidade · Pro Football Manager 3D",
+      "canvas": 0,
+      "links": 24,
+      "forms": 0,
+      "buttons": 8
+    },
+    "capture": true,
+    "focus": {
+      "tag": "A",
+      "visible": true
+    }
+  },
+  {
+    "tab": 3,
+    "path": "/regras",
+    "width": 390,
+    "height": 844,
+    "errors": [],
+    "requestsFailed": [],
+    "http": 200,
+    "final": "/regras",
+    "layout": {
+      "overflow": false,
+      "main": 1,
+      "h1": 1,
+      "title": "Regras do futebol e a simulação do jogo | JogoManager",
+      "canvas": 0,
+      "links": 17,
+      "forms": 0,
+      "buttons": 2
+    },
+    "capture": true,
+    "focus": {
+      "tag": "A",
+      "visible": true
+    }
+  },
+  {
+    "tab": 4,
+    "path": "/squad",
+    "width": 390,
+    "height": 844,
+    "errors": [],
+    "requestsFailed": [
+      {
+        "host": "lguqnwvsfeefxamzeyos.supabase.co",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      },
+      {
+        "host": "lguqnwvsfeefxamzeyos.supabase.co",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      }
+    ],
+    "http": 200,
+    "final": "/squad",
+    "layout": {
+      "overflow": false,
+      "main": 1,
+      "h1": 1,
+      "title": "Elenco · Pro Football Manager 3D",
+      "canvas": 0,
+      "links": 37,
+      "forms": 0,
+      "buttons": 9
+    },
+    "capture": true,
+    "focus": {
+      "tag": "A",
+      "visible": true
+    }
+  },
+  {
+    "tab": 2,
+    "path": "/produtos",
+    "width": 390,
+    "height": 844,
+    "errors": [],
+    "requestsFailed": [],
+    "http": 200,
+    "final": "/produtos",
+    "layout": {
+      "overflow": false,
+      "main": 0,
+      "h1": 1,
+      "title": "Pacotes do jogomanager: preços, moedas por real e passe mensal",
+      "canvas": 0,
+      "links": 16,
+      "forms": 0,
+      "buttons": 2
+    },
+    "capture": true,
+    "focus": {
+      "tag": "A",
+      "visible": true
+    }
+  },
+  {
+    "tab": 1,
+    "path": "/scouting",
+    "width": 390,
+    "height": 844,
+    "errors": [],
+    "requestsFailed": [],
+    "http": 200,
+    "final": "/scouting",
+    "layout": {
+      "overflow": false,
+      "main": 1,
+      "h1": 1,
+      "title": "Olheiros · Pro Football Manager 3D",
+      "canvas": 0,
+      "links": 37,
+      "forms": 0,
+      "buttons": 9
+    },
+    "capture": true,
+    "focus": {
+      "tag": "A",
+      "visible": true
+    }
+  },
+  {
+    "tab": 3,
+    "path": "/soccer-manager-online",
+    "width": 390,
+    "height": 844,
+    "errors": [],
+    "requestsFailed": [],
+    "http": 200,
+    "final": "/jogo-de-manager-de-futebol",
+    "layout": {
+      "overflow": false,
+      "main": 0,
+      "h1": 1,
+      "title": "Jogo de Manager de Futebol 3D | Pro Football Manager 3D",
+      "canvas": 0,
+      "links": 22,
+      "forms": 0,
+      "buttons": 2
+    },
+    "capture": true,
+    "focus": {
+      "tag": "A",
+      "visible": true
+    }
+  },
+  {
+    "tab": 4,
+    "path": "/taticas-e-formacoes",
+    "width": 390,
+    "height": 844,
+    "errors": [],
+    "requestsFailed": [
+      {
+        "host": "lguqnwvsfeefxamzeyos.supabase.co",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      },
+      {
+        "host": "lguqnwvsfeefxamzeyos.supabase.co",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      }
+    ],
+    "http": 200,
+    "final": "/melhores-formacoes",
+    "layout": {
+      "overflow": false,
+      "main": 1,
+      "h1": 1,
+      "title": "Melhores Formações de Futebol | Guia 4-3-3 e 4-2-3-1",
+      "canvas": 0,
+      "links": 29,
+      "forms": 0,
+      "buttons": 2
+    },
+    "capture": true,
+    "focus": {
+      "tag": "A",
+      "visible": true
+    }
+  },
+  {
+    "tab": 2,
+    "path": "/sobre",
+    "width": 390,
+    "height": 844,
+    "errors": [],
+    "requestsFailed": [],
+    "http": 200,
+    "final": "/sobre",
+    "layout": {
+      "overflow": false,
+      "main": 0,
+      "h1": 1,
+      "title": "Sobre o jogo | Pro Football Manager 3D",
+      "canvas": 0,
+      "links": 14,
+      "forms": 0,
+      "buttons": 2
+    },
+    "capture": true,
+    "focus": {
+      "tag": "A",
+      "visible": true
+    }
+  },
+  {
+    "tab": 1,
+    "path": "/stats",
+    "width": 390,
+    "height": 844,
+    "errors": [],
+    "requestsFailed": [
+      {
+        "host": "lguqnwvsfeefxamzeyos.supabase.co",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      },
+      {
+        "host": "lguqnwvsfeefxamzeyos.supabase.co",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      }
+    ],
+    "http": 200,
+    "final": "/stats",
+    "layout": {
+      "overflow": false,
+      "main": 2,
+      "h1": 0,
+      "title": "Estatísticas · Pro Football Manager 3D",
+      "canvas": 0,
+      "links": 2,
+      "forms": 0,
+      "buttons": 2
+    },
+    "capture": true,
+    "focus": {
+      "tag": "H1",
+      "visible": true
+    }
+  },
+  {
+    "tab": 4,
+    "path": "/transfers",
+    "width": 390,
+    "height": 844,
+    "errors": [],
+    "requestsFailed": [],
+    "http": 200,
+    "final": "/transfers",
+    "layout": {
+      "overflow": false,
+      "main": 2,
+      "h1": 0,
+      "title": "Mercado · Pro Football Manager 3D",
+      "canvas": 0,
+      "links": 2,
+      "forms": 0,
+      "buttons": 2
+    },
+    "capture": true,
+    "focus": {
+      "tag": "H1",
+      "visible": true
+    }
+  },
+  {
+    "tab": 3,
+    "path": "/tactics",
+    "width": 390,
+    "height": 844,
+    "errors": [],
+    "requestsFailed": [],
+    "http": 200,
+    "final": "/tactics",
+    "layout": {
+      "overflow": false,
+      "main": 1,
+      "h1": 1,
+      "title": "Táticas · Pro Football Manager 3D",
+      "canvas": 0,
+      "links": 37,
+      "forms": 0,
+      "buttons": 9
+    },
+    "capture": true,
+    "focus": {
+      "tag": "A",
+      "visible": true
+    }
+  },
+  {
+    "tab": 2,
+    "path": "/tabelas/",
+    "width": 390,
+    "height": 844,
+    "errors": [],
+    "requestsFailed": [],
+    "http": 200,
+    "final": "/tabelas",
+    "layout": {
+      "overflow": false,
+      "main": 1,
+      "h1": 1,
+      "title": "Tabelas de 12 ligas: Brasileirão, Premier League, La Liga e mais | jogomanager",
+      "canvas": 0,
+      "links": 19,
+      "forms": 0,
+      "buttons": 2
+    },
+    "capture": true,
+    "focus": {
+      "tag": "A",
+      "visible": true
+    }
+  },
+  {
+    "tab": 1,
+    "path": "/temporada-automatica",
+    "width": 390,
+    "height": 844,
+    "errors": [],
+    "requestsFailed": [
+      {
+        "host": "lguqnwvsfeefxamzeyos.supabase.co",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      },
+      {
+        "host": "lguqnwvsfeefxamzeyos.supabase.co",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      }
+    ],
+    "http": 200,
+    "final": "/temporada-automatica",
+    "layout": {
+      "overflow": false,
+      "main": 2,
+      "h1": 0,
+      "title": "Simular temporada · Pro Football Manager 3D",
+      "canvas": 0,
+      "links": 2,
+      "forms": 0,
+      "buttons": 2
+    },
+    "capture": true,
+    "focus": {
+      "tag": "A",
+      "visible": true
+    }
+  },
+  {
+    "tab": 3,
+    "path": "/training",
+    "width": 390,
+    "height": 844,
+    "errors": [],
+    "requestsFailed": [
+      {
+        "host": "lguqnwvsfeefxamzeyos.supabase.co",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      },
+      {
+        "host": "lguqnwvsfeefxamzeyos.supabase.co",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      }
+    ],
+    "http": 200,
+    "final": "/training",
+    "layout": {
+      "overflow": false,
+      "main": 1,
+      "h1": 1,
+      "title": "Treino · Pro Football Manager 3D",
+      "canvas": 0,
+      "links": 37,
+      "forms": 0,
+      "buttons": 9
+    },
+    "capture": true,
+    "focus": {
+      "tag": "A",
+      "visible": true
+    }
+  },
+  {
+    "tab": 2,
+    "path": "/termos",
+    "width": 390,
+    "height": 844,
+    "errors": [],
+    "requestsFailed": [],
+    "http": 200,
+    "final": "/termos",
+    "layout": {
+      "overflow": false,
+      "main": 0,
+      "h1": 1,
+      "title": "Termos de uso · Pro Football Manager 3D",
+      "canvas": 0,
+      "links": 24,
+      "forms": 0,
+      "buttons": 2
+    },
+    "capture": true,
+    "focus": {
+      "tag": "A",
+      "visible": true
+    }
+  },
+  {
+    "tab": 1,
+    "path": "/visual",
+    "width": 390,
+    "height": 844,
+    "errors": [],
+    "requestsFailed": [
+      {
+        "host": "lguqnwvsfeefxamzeyos.supabase.co",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      },
+      {
+        "host": "lguqnwvsfeefxamzeyos.supabase.co",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      }
+    ],
+    "http": 200,
+    "final": "/visual",
+    "layout": {
+      "overflow": false,
+      "main": 1,
+      "h1": 1,
+      "title": "Gráficos e câmeras · Pro Football Manager 3D",
+      "canvas": 0,
+      "links": 35,
+      "forms": 0,
+      "buttons": 47
+    },
+    "capture": true,
+    "focus": {
+      "tag": "BUTTON",
+      "visible": true
+    }
+  },
+  {
+    "tab": 3,
+    "path": "/auth",
+    "width": 1440,
+    "height": 900,
+    "errors": [],
+    "requestsFailed": [],
+    "http": 200,
+    "final": "/auth",
+    "layout": {
+      "overflow": false,
+      "main": 2,
+      "h1": 0,
+      "title": "Entrar ou criar conta · Pro Football Manager 3D",
+      "canvas": 0,
+      "links": 2,
+      "forms": 0,
+      "buttons": 2
+    },
+    "capture": true,
+    "focus": {
+      "tag": "A",
+      "visible": true
+    }
+  },
+  {
+    "tab": 1,
+    "path": "/analise-de-partida-de-futebol",
+    "width": 1440,
+    "height": 900,
+    "errors": [],
+    "requestsFailed": [],
+    "http": 200,
+    "final": "/analise-de-partida-de-futebol",
+    "layout": {
+      "overflow": false,
+      "main": 1,
+      "h1": 1,
+      "title": "Como ler estatísticas de uma partida | JogoManager",
+      "canvas": 0,
+      "links": 18,
+      "forms": 0,
+      "buttons": 2
+    },
+    "capture": true,
+    "focus": {
+      "tag": "A",
+      "visible": true
+    }
+  },
+  {
+    "tab": 2,
+    "path": "/assistente",
+    "width": 1440,
+    "height": 900,
+    "errors": [],
+    "requestsFailed": [],
+    "http": 200,
+    "final": "/assistente",
+    "layout": {
+      "overflow": false,
+      "main": 2,
+      "h1": 0,
+      "title": "Assistente · Pro Football Manager 3D",
+      "canvas": 0,
+      "links": 2,
+      "forms": 0,
+      "buttons": 2
+    },
+    "capture": true,
+    "focus": {
+      "tag": "A",
+      "visible": true
+    }
+  },
+  {
+    "tab": 3,
+    "path": "/carreira-jogador",
+    "width": 1440,
+    "height": 900,
+    "errors": [],
+    "requestsFailed": [
+      {
+        "host": "lguqnwvsfeefxamzeyos.supabase.co",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      },
+      {
+        "host": "lguqnwvsfeefxamzeyos.supabase.co",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      },
+      {
+        "host": "lguqnwvsfeefxamzeyos.supabase.co",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      }
+    ],
+    "http": 200,
+    "final": "/modo-carreira-de-jogador",
+    "layout": {
+      "overflow": false,
+      "main": 1,
+      "h1": 1,
+      "title": "Modo carreira de jogador: crie seu atleta | JogoManager",
+      "canvas": 0,
+      "links": 17,
+      "forms": 0,
+      "buttons": 2
+    },
+    "capture": true,
+    "focus": {
+      "tag": "A",
+      "visible": true
+    }
+  },
+  {
+    "tab": 4,
+    "path": "/board",
+    "width": 1440,
+    "height": 900,
+    "errors": [],
+    "requestsFailed": [],
+    "http": 200,
+    "final": "/board",
+    "layout": {
+      "overflow": false,
+      "main": 2,
+      "h1": 0,
+      "title": "Diretoria · Pro Football Manager 3D",
+      "canvas": 0,
+      "links": 2,
+      "forms": 0,
+      "buttons": 2
+    },
+    "capture": true,
+    "focus": {
+      "tag": "A",
+      "visible": true
+    }
+  },
+  {
+    "tab": 2,
+    "path": "/cadastro",
+    "width": 1440,
+    "height": 900,
+    "errors": [],
+    "requestsFailed": [
+      {
+        "host": "jogomanager.com",
+        "type": "script",
+        "reason": "net::ERR_ABORTED"
+      },
+      {
+        "host": "jogomanager.com",
+        "type": "script",
+        "reason": "net::ERR_ABORTED"
+      },
+      {
+        "host": "jogomanager.com",
+        "type": "script",
+        "reason": "net::ERR_ABORTED"
+      },
+      {
+        "host": "jogomanager.com",
+        "type": "script",
+        "reason": "net::ERR_ABORTED"
+      },
+      {
+        "host": "lguqnwvsfeefxamzeyos.supabase.co",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      },
+      {
+        "host": "lguqnwvsfeefxamzeyos.supabase.co",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      }
+    ],
+    "http": 200,
+    "final": "/cadastro",
+    "layout": {
+      "overflow": false,
+      "main": 0,
+      "h1": 1,
+      "title": "Cadastrar clubes e jogadores · Pro Football Manager 3D",
+      "canvas": 0,
+      "links": 3,
+      "forms": 0,
+      "buttons": 5
+    },
+    "capture": true,
+    "focus": {
+      "tag": "A",
+      "visible": true
+    }
+  },
+  {
+    "tab": 3,
+    "path": "/club",
+    "width": 1440,
+    "height": 900,
+    "errors": [],
+    "requestsFailed": [],
+    "http": 200,
+    "final": "/club",
+    "layout": {
+      "overflow": false,
+      "main": 2,
+      "h1": 0,
+      "title": "Central do clube · Pro Football Manager 3D",
+      "canvas": 0,
+      "links": 2,
+      "forms": 0,
+      "buttons": 2
+    },
+    "capture": true,
+    "focus": {
+      "tag": "A",
+      "visible": true
+    }
+  },
+  {
+    "tab": 4,
+    "path": "/carreira",
+    "width": 1440,
+    "height": 900,
+    "errors": [],
+    "requestsFailed": [
+      {
+        "host": "lguqnwvsfeefxamzeyos.supabase.co",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      },
+      {
+        "host": "lguqnwvsfeefxamzeyos.supabase.co",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      },
+      {
+        "host": "jogomanager.com",
+        "type": "font",
+        "reason": "net::ERR_ABORTED"
+      },
+      {
+        "host": "jogomanager.com",
+        "type": "script",
+        "reason": "net::ERR_ABORTED"
+      }
+    ],
+    "http": 200,
+    "final": "/carreira",
+    "layout": {
+      "overflow": false,
+      "main": 2,
+      "h1": 0,
+      "title": "Carreira do treinador · Pro Football Manager 3D",
+      "canvas": 0,
+      "links": 2,
+      "forms": 0,
+      "buttons": 2
+    },
+    "capture": true,
+    "focus": {
+      "tag": "A",
+      "visible": true
+    }
+  },
+  {
+    "tab": 1,
+    "path": "/brasileirao",
+    "width": 1440,
+    "height": 900,
+    "errors": [],
+    "requestsFailed": [],
+    "http": 200,
+    "final": "/tabelas/brasileirao-serie-a",
+    "layout": {
+      "overflow": false,
+      "main": 1,
+      "h1": 1,
+      "title": "Tabela Brasileirão Série A 2026: classificação, artilharia e análise",
+      "canvas": 0,
+      "links": 27,
+      "forms": 0,
+      "buttons": 2
+    },
+    "capture": true,
+    "focus": {
+      "tag": "A",
+      "visible": true
+    }
+  },
+  {
+    "tab": 2,
+    "path": "/chat",
+    "width": 1440,
+    "height": 900,
+    "errors": [],
+    "requestsFailed": [
+      {
+        "host": "lguqnwvsfeefxamzeyos.supabase.co",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      },
+      {
+        "host": "jogomanager.com",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      },
+      {
+        "host": "lguqnwvsfeefxamzeyos.supabase.co",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      }
+    ],
+    "http": 200,
+    "final": "/chat",
+    "layout": {
+      "overflow": false,
+      "main": 1,
+      "h1": 1,
+      "title": "Chat · Pro Football Manager 3D",
+      "canvas": 0,
+      "links": 36,
+      "forms": 0,
+      "buttons": 9
+    },
+    "capture": true,
+    "focus": {
+      "tag": "A",
+      "visible": true
+    }
+  },
+  {
+    "tab": 3,
+    "path": "/comparativo-jogos-manager",
+    "width": 1440,
+    "height": 900,
+    "errors": [],
+    "requestsFailed": [
+      {
+        "host": "lguqnwvsfeefxamzeyos.supabase.co",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      },
+      {
+        "host": "lguqnwvsfeefxamzeyos.supabase.co",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      }
+    ],
+    "http": 200,
+    "final": "/comparativo-jogos-manager",
+    "layout": {
+      "overflow": false,
+      "main": 1,
+      "h1": 1,
+      "title": "Pro Football Manager 3D x outros managers: dados, 3D, preço e celular | Pro Football Manager 3D",
+      "canvas": 0,
+      "links": 19,
+      "forms": 0,
+      "buttons": 2
+    },
+    "capture": true,
+    "focus": {
+      "tag": "A",
+      "visible": true
+    }
+  },
+  {
+    "tab": 4,
+    "path": "/clube/novo",
+    "width": 1440,
+    "height": 900,
+    "errors": [],
+    "requestsFailed": [
+      {
+        "host": "lguqnwvsfeefxamzeyos.supabase.co",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      },
+      {
+        "host": "lguqnwvsfeefxamzeyos.supabase.co",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      }
+    ],
+    "http": 200,
+    "final": "/clube/novo",
+    "layout": {
+      "overflow": false,
+      "main": 2,
+      "h1": 0,
+      "title": "Criar seu clube · Pro Football Manager 3D",
+      "canvas": 0,
+      "links": 2,
+      "forms": 0,
+      "buttons": 2
+    },
+    "capture": true,
+    "focus": {
+      "tag": "A",
+      "visible": true
+    }
+  },
+  {
+    "tab": 1,
+    "path": "/carreiras",
+    "width": 1440,
+    "height": 900,
+    "errors": [],
+    "requestsFailed": [],
+    "http": 200,
+    "final": "/carreiras",
+    "layout": {
+      "overflow": false,
+      "main": 1,
+      "h1": 1,
+      "title": "Minhas carreiras · Pro Football Manager 3D",
+      "canvas": 0,
+      "links": 10,
+      "forms": 0,
+      "buttons": 2
+    },
+    "capture": true,
+    "focus": {
+      "tag": "A",
+      "visible": true
+    }
+  },
+  {
+    "tab": 2,
+    "path": "/como-ser-tecnico-de-futebol",
+    "width": 1440,
+    "height": 900,
+    "errors": [],
+    "requestsFailed": [
+      {
+        "host": "lguqnwvsfeefxamzeyos.supabase.co",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      },
+      {
+        "host": "lguqnwvsfeefxamzeyos.supabase.co",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      }
+    ],
+    "http": 200,
+    "final": "/guias",
+    "layout": {
+      "overflow": false,
+      "main": 1,
+      "h1": 1,
+      "title": "Guias de Manager de Futebol 3D | Táticas e Scouting",
+      "canvas": 0,
+      "links": 43,
+      "forms": 0,
+      "buttons": 2
+    },
+    "capture": true,
+    "focus": {
+      "tag": "A",
+      "visible": true
+    }
+  },
+  {
+    "tab": 3,
+    "path": "/contato",
+    "width": 1440,
+    "height": 900,
+    "errors": [],
+    "requestsFailed": [
+      {
+        "host": "jogomanager.com",
+        "type": "font",
+        "reason": "net::ERR_ABORTED"
+      }
+    ],
+    "http": 200,
+    "final": "/contato",
+    "layout": {
+      "overflow": false,
+      "main": 0,
+      "h1": 1,
+      "title": "Suporte e Contato | Pro Football Manager 3D",
+      "canvas": 0,
+      "links": 32,
+      "forms": 0,
+      "buttons": 4
+    },
+    "capture": true,
+    "focus": {
+      "tag": "A",
+      "visible": true
+    }
+  },
+  {
+    "tab": 4,
+    "path": "/compartilhar",
+    "width": 1440,
+    "height": 900,
+    "errors": [],
+    "requestsFailed": [
+      {
+        "host": "lguqnwvsfeefxamzeyos.supabase.co",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      },
+      {
+        "host": "lguqnwvsfeefxamzeyos.supabase.co",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      }
+    ],
+    "http": 200,
+    "final": "/compartilhar",
+    "layout": {
+      "overflow": false,
+      "main": 1,
+      "h1": 1,
+      "title": "Compartilhar Pro Football Manager 3D",
+      "canvas": 0,
+      "links": 8,
+      "forms": 0,
+      "buttons": 8
+    },
+    "capture": true,
+    "focus": {
+      "tag": "A",
+      "visible": true
+    }
+  },
+  {
+    "tab": 1,
+    "path": "/coletiva",
+    "width": 1440,
+    "height": 900,
+    "errors": [],
+    "requestsFailed": [
+      {
+        "host": "lguqnwvsfeefxamzeyos.supabase.co",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      },
+      {
+        "host": "lguqnwvsfeefxamzeyos.supabase.co",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      }
+    ],
+    "http": 200,
+    "final": "/coletiva",
+    "layout": {
+      "overflow": false,
+      "main": 1,
+      "h1": 1,
+      "title": "Coletiva de imprensa · Pro Football Manager 3D",
+      "canvas": 0,
+      "links": 36,
+      "forms": 0,
+      "buttons": 9
+    },
+    "capture": true,
+    "focus": {
+      "tag": "A",
+      "visible": true
+    }
+  },
+  {
+    "tab": 2,
+    "path": "/conquistas",
+    "width": 1440,
+    "height": 900,
+    "errors": [],
+    "requestsFailed": [
+      {
+        "host": "jogomanager.com",
+        "type": "font",
+        "reason": "net::ERR_ABORTED"
+      }
+    ],
+    "http": 200,
+    "final": "/conquistas",
+    "layout": {
+      "overflow": false,
+      "main": 1,
+      "h1": 1,
+      "title": "Conquistas · Pro Football Manager 3D",
+      "canvas": 0,
+      "links": 37,
+      "forms": 0,
+      "buttons": 9
+    },
+    "capture": true,
+    "focus": {
+      "tag": "A",
+      "visible": true
+    }
+  },
+  {
+    "tab": 4,
+    "path": "/criador",
+    "width": 1440,
+    "height": 900,
+    "errors": [],
+    "requestsFailed": [
+      {
+        "host": "lguqnwvsfeefxamzeyos.supabase.co",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      },
+      {
+        "host": "lguqnwvsfeefxamzeyos.supabase.co",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      }
+    ],
+    "http": 200,
+    "final": "/criador",
+    "layout": {
+      "overflow": false,
+      "main": 1,
+      "h1": 1,
+      "title": "Quem cria o jogomanager: história, tecnologia e atualizações",
+      "canvas": 0,
+      "links": 17,
+      "forms": 0,
+      "buttons": 2
+    },
+    "capture": true,
+    "focus": {
+      "tag": "A",
+      "visible": true
+    }
+  },
+  {
+    "tab": 3,
+    "path": "/dicas-de-gestao",
+    "width": 1440,
+    "height": 900,
+    "errors": [],
+    "requestsFailed": [],
+    "http": 200,
+    "final": "/dicas-de-gestao",
+    "layout": {
+      "overflow": false,
+      "main": 1,
+      "h1": 1,
+      "title": "Gestão de Clube de Futebol | Planejamento de Temporada",
+      "canvas": 0,
+      "links": 46,
+      "forms": 0,
+      "buttons": 2
+    },
+    "capture": true,
+    "focus": {
+      "tag": "A",
+      "visible": true
+    }
+  },
+  {
+    "tab": 1,
+    "path": "/compras",
+    "width": 1440,
+    "height": 900,
+    "errors": [],
+    "requestsFailed": [
+      {
+        "host": "lguqnwvsfeefxamzeyos.supabase.co",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      },
+      {
+        "host": "lguqnwvsfeefxamzeyos.supabase.co",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      }
+    ],
+    "http": 200,
+    "final": "/compras",
+    "layout": {
+      "overflow": false,
+      "main": 1,
+      "h1": 1,
+      "title": "Compras · Pro Football Manager 3D",
+      "canvas": 0,
+      "links": 36,
+      "forms": 0,
+      "buttons": 9
+    },
+    "capture": true,
+    "focus": {
+      "tag": "A",
+      "visible": true
+    }
+  },
+  {
+    "tab": 2,
+    "path": "/dashboard",
+    "width": 1440,
+    "height": 900,
+    "errors": [],
+    "requestsFailed": [
+      {
+        "host": "lguqnwvsfeefxamzeyos.supabase.co",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      },
+      {
+        "host": "lguqnwvsfeefxamzeyos.supabase.co",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      }
+    ],
+    "http": 200,
+    "final": "/dashboard",
+    "layout": {
+      "overflow": false,
+      "main": 2,
+      "h1": 0,
+      "title": "Painel · Pro Football Manager 3D",
+      "canvas": 0,
+      "links": 2,
+      "forms": 0,
+      "buttons": 2
+    },
+    "capture": true,
+    "focus": {
+      "tag": "A",
+      "visible": true
+    }
+  },
+  {
+    "tab": 4,
+    "path": "/editor",
+    "width": 1440,
+    "height": 900,
+    "errors": [],
+    "requestsFailed": [],
+    "http": 200,
+    "final": "/editor",
+    "layout": {
+      "overflow": false,
+      "main": 1,
+      "h1": 1,
+      "title": "Editor · Pro Football Manager 3D",
+      "canvas": 0,
+      "links": 2,
+      "forms": 0,
+      "buttons": 6
+    },
+    "capture": true,
+    "focus": {
+      "tag": "A",
+      "visible": true
+    }
+  },
+  {
+    "tab": 3,
+    "path": "/glossario-do-futebol",
+    "width": 1440,
+    "height": 900,
+    "errors": [],
+    "requestsFailed": [],
+    "http": 200,
+    "final": "/glossario-do-futebol",
+    "layout": {
+      "overflow": false,
+      "main": 1,
+      "h1": 1,
+      "title": "Glossário tático: xG, pressão pós-perda, terceiro homem e 80 termos | Pro Football Manager 3D",
+      "canvas": 0,
+      "links": 11,
+      "forms": 0,
+      "buttons": 2
+    },
+    "capture": true,
+    "focus": {
+      "tag": "A",
+      "visible": true
+    }
+  },
+  {
+    "tab": 2,
+    "path": "/gestao-financeira",
+    "width": 1440,
+    "height": 900,
+    "errors": [],
+    "requestsFailed": [
+      {
+        "host": "lguqnwvsfeefxamzeyos.supabase.co",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      },
+      {
+        "host": "lguqnwvsfeefxamzeyos.supabase.co",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      },
+      {
+        "host": "jogomanager.com",
+        "type": "font",
+        "reason": "net::ERR_ABORTED"
+      },
+      {
+        "host": "jogomanager.com",
+        "type": "font",
+        "reason": "net::ERR_ABORTED"
+      },
+      {
+        "host": "jogomanager.com",
+        "type": "font",
+        "reason": "net::ERR_ABORTED"
+      },
+      {
+        "host": "jogomanager.com",
+        "type": "font",
+        "reason": "net::ERR_ABORTED"
+      }
+    ],
+    "http": 200,
+    "final": "/dicas-de-gestao",
+    "layout": {
+      "overflow": false,
+      "main": 1,
+      "h1": 1,
+      "title": "Gestão de Clube de Futebol | Planejamento de Temporada",
+      "canvas": 0,
+      "links": 46,
+      "forms": 0,
+      "buttons": 2
+    },
+    "capture": true,
+    "focus": {
+      "tag": "A",
+      "visible": true
+    }
+  },
+  {
+    "tab": 4,
+    "path": "/guia-de-scouting",
+    "width": 1440,
+    "height": 900,
+    "errors": [],
+    "requestsFailed": [
+      {
+        "host": "lguqnwvsfeefxamzeyos.supabase.co",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      },
+      {
+        "host": "lguqnwvsfeefxamzeyos.supabase.co",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      }
+    ],
+    "http": 200,
+    "final": "/guia-de-scouting",
+    "layout": {
+      "overflow": false,
+      "main": 1,
+      "h1": 1,
+      "title": "Guia de Scouting: Como Avaliar e Contratar Jogadores",
+      "canvas": 0,
+      "links": 42,
+      "forms": 0,
+      "buttons": 2
+    },
+    "capture": true,
+    "focus": {
+      "tag": "A",
+      "visible": true
+    }
+  },
+  {
+    "tab": 1,
+    "path": "/cup",
+    "width": 1440,
+    "height": 900,
+    "errors": [],
+    "requestsFailed": [
+      {
+        "host": "lguqnwvsfeefxamzeyos.supabase.co",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      }
+    ],
+    "http": 200,
+    "final": "/cup",
+    "layout": {
+      "overflow": false,
+      "main": 2,
+      "h1": 0,
+      "title": "Copas · Pro Football Manager 3D",
+      "canvas": 0,
+      "links": 2,
+      "forms": 0,
+      "buttons": 2
+    },
+    "capture": true,
+    "focus": {
+      "tag": "A",
+      "visible": true
+    }
+  },
+  {
+    "tab": 2,
+    "path": "/history",
+    "width": 1440,
+    "height": 900,
+    "errors": [],
+    "requestsFailed": [],
+    "http": 200,
+    "final": "/history",
+    "layout": {
+      "overflow": false,
+      "main": 1,
+      "h1": 1,
+      "title": "Resultados · Pro Football Manager 3D",
+      "canvas": 0,
+      "links": 37,
+      "forms": 0,
+      "buttons": 9
+    },
+    "capture": true,
+    "focus": {
+      "tag": "A",
+      "visible": true
+    }
+  },
+  {
+    "tab": 3,
+    "path": "/",
+    "width": 1440,
+    "height": 900,
+    "errors": [],
+    "requestsFailed": [],
+    "http": 200,
+    "final": "/",
+    "layout": {
+      "overflow": false,
+      "main": 1,
+      "h1": 1,
+      "title": "Jogo de Técnico de Futebol Grátis em 3D | jogomanager",
+      "canvas": 0,
+      "links": 65,
+      "forms": 0,
+      "buttons": 7
+    },
+    "capture": true,
+    "focus": {
+      "tag": "A",
+      "visible": true
+    }
+  },
+  {
+    "tab": 4,
+    "path": "/jogador/",
+    "width": 1440,
+    "height": 900,
+    "errors": [],
+    "requestsFailed": [],
+    "http": 200,
+    "final": "/jogador",
+    "layout": {
+      "overflow": false,
+      "main": 1,
+      "h1": 1,
+      "title": "Carreira de jogador — Football Manager 3D",
+      "canvas": 0,
+      "links": 7,
+      "forms": 0,
+      "buttons": 2
+    },
+    "capture": true,
+    "focus": {
+      "tag": "A",
+      "visible": true
+    }
+  },
+  {
+    "tab": 1,
+    "path": "/finances",
+    "width": 1440,
+    "height": 900,
+    "errors": [],
+    "requestsFailed": [
+      {
+        "host": "lguqnwvsfeefxamzeyos.supabase.co",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      },
+      {
+        "host": "lguqnwvsfeefxamzeyos.supabase.co",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      }
+    ],
+    "http": 200,
+    "final": "/finances",
+    "layout": {
+      "overflow": false,
+      "main": 1,
+      "h1": 1,
+      "title": "Finanças · Pro Football Manager 3D",
+      "canvas": 0,
+      "links": 36,
+      "forms": 0,
+      "buttons": 9
+    },
+    "capture": true,
+    "focus": {
+      "tag": "A",
+      "visible": true
+    }
+  },
+  {
+    "tab": 2,
+    "path": "/jogador/painel",
+    "width": 1440,
+    "height": 900,
+    "errors": [],
+    "requestsFailed": [
+      {
+        "host": "lguqnwvsfeefxamzeyos.supabase.co",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      },
+      {
+        "host": "lguqnwvsfeefxamzeyos.supabase.co",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      }
+    ],
+    "http": 200,
+    "final": "/jogador/painel",
+    "layout": {
+      "overflow": false,
+      "main": 1,
+      "h1": 1,
+      "title": "Painel do atleta — Football Manager 3D",
+      "canvas": 0,
+      "links": 3,
+      "forms": 0,
+      "buttons": 2
+    },
+    "capture": true,
+    "focus": {
+      "tag": "A",
+      "visible": true
+    }
+  },
+  {
+    "tab": 3,
+    "path": "/jogar-offline",
+    "width": 1440,
+    "height": 900,
+    "errors": [],
+    "requestsFailed": [],
+    "http": 200,
+    "final": "/jogar-offline",
+    "layout": {
+      "overflow": false,
+      "main": 1,
+      "h1": 1,
+      "title": "JogoManager Offline | Saves, Backup e Sincronização",
+      "canvas": 0,
+      "links": 20,
+      "forms": 0,
+      "buttons": 2
+    },
+    "capture": true,
+    "focus": {
+      "tag": "A",
+      "visible": true
+    }
+  },
+  {
+    "tab": 4,
+    "path": "/jogo-de-manager-de-futebol",
+    "width": 1440,
+    "height": 900,
+    "errors": [],
+    "requestsFailed": [
+      {
+        "host": "lguqnwvsfeefxamzeyos.supabase.co",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      },
+      {
+        "host": "lguqnwvsfeefxamzeyos.supabase.co",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      }
+    ],
+    "http": 200,
+    "final": "/jogo-de-manager-de-futebol",
+    "layout": {
+      "overflow": false,
+      "main": 0,
+      "h1": 1,
+      "title": "Jogo de Manager de Futebol 3D | Pro Football Manager 3D",
+      "canvas": 0,
+      "links": 22,
+      "forms": 0,
+      "buttons": 2
+    },
+    "capture": true,
+    "focus": {
+      "tag": "A",
+      "visible": true
+    }
+  },
+  {
+    "tab": 1,
+    "path": "/guias",
+    "width": 1440,
+    "height": 900,
+    "errors": [],
+    "requestsFailed": [
+      {
+        "host": "lguqnwvsfeefxamzeyos.supabase.co",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      },
+      {
+        "host": "lguqnwvsfeefxamzeyos.supabase.co",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      }
+    ],
+    "http": 200,
+    "final": "/guias",
+    "layout": {
+      "overflow": false,
+      "main": 1,
+      "h1": 1,
+      "title": "Guias de Manager de Futebol 3D | Táticas e Scouting",
+      "canvas": 0,
+      "links": 43,
+      "forms": 0,
+      "buttons": 2
+    },
+    "capture": true,
+    "focus": {
+      "tag": "A",
+      "visible": true
+    }
+  },
+  {
+    "tab": 2,
+    "path": "/ligas-de-futebol",
+    "width": 1440,
+    "height": 900,
+    "errors": [],
+    "requestsFailed": [
+      {
+        "host": "lguqnwvsfeefxamzeyos.supabase.co",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      },
+      {
+        "host": "lguqnwvsfeefxamzeyos.supabase.co",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      }
+    ],
+    "http": 200,
+    "final": "/tabelas",
+    "layout": {
+      "overflow": false,
+      "main": 1,
+      "h1": 1,
+      "title": "Tabelas de 12 ligas: Brasileirão, Premier League, La Liga e mais | jogomanager",
+      "canvas": 0,
+      "links": 19,
+      "forms": 0,
+      "buttons": 2
+    },
+    "capture": true,
+    "focus": {
+      "tag": "A",
+      "visible": true
+    }
+  },
+  {
+    "tab": 3,
+    "path": "/loja",
+    "width": 1440,
+    "height": 900,
+    "errors": [],
+    "requestsFailed": [],
+    "http": 200,
+    "final": "/loja",
+    "layout": {
+      "overflow": false,
+      "main": 2,
+      "h1": 0,
+      "title": "Loja · Pro Football Manager 3D",
+      "canvas": 0,
+      "links": 2,
+      "forms": 0,
+      "buttons": 2
+    },
+    "capture": true,
+    "focus": {
+      "tag": "A",
+      "visible": true
+    }
+  },
+  {
+    "tab": 4,
+    "path": "/match",
+    "width": 1440,
+    "height": 900,
+    "errors": [],
+    "requestsFailed": [],
+    "http": 200,
+    "final": "/match",
+    "layout": {
+      "overflow": false,
+      "main": 2,
+      "h1": 0,
+      "title": "Jogar · Pro Football Manager 3D",
+      "canvas": 0,
+      "links": 2,
+      "forms": 0,
+      "buttons": 2
+    },
+    "capture": true,
+    "focus": {
+      "tag": "A",
+      "visible": true
+    }
+  },
+  {
+    "tab": 1,
+    "path": "/jogador/novo",
+    "width": 1440,
+    "height": 900,
+    "errors": [],
+    "requestsFailed": [],
+    "http": 200,
+    "final": "/jogador/novo",
+    "layout": {
+      "overflow": false,
+      "main": 2,
+      "h1": 0,
+      "title": "Criar atleta — Football Manager 3D",
+      "canvas": 0,
+      "links": 2,
+      "forms": 0,
+      "buttons": 2
+    },
+    "capture": true,
+    "focus": {
+      "tag": "A",
+      "visible": true
+    }
+  },
+  {
+    "tab": 2,
+    "path": "/mercado-de-transferencias",
+    "width": 1440,
+    "height": 900,
+    "errors": [],
+    "requestsFailed": [],
+    "http": 200,
+    "final": "/mercado-de-transferencias",
+    "layout": {
+      "overflow": false,
+      "main": 1,
+      "h1": 1,
+      "title": "Transferências no Manager de Futebol | Custo e Contratação",
+      "canvas": 0,
+      "links": 26,
+      "forms": 0,
+      "buttons": 2
+    },
+    "capture": true,
+    "focus": {
+      "tag": "A",
+      "visible": true
+    }
+  },
+  {
+    "tab": 3,
+    "path": "/modo-carreira-de-jogador",
+    "width": 1440,
+    "height": 900,
+    "errors": [],
+    "requestsFailed": [
+      {
+        "host": "lguqnwvsfeefxamzeyos.supabase.co",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      },
+      {
+        "host": "lguqnwvsfeefxamzeyos.supabase.co",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      }
+    ],
+    "http": 200,
+    "final": "/modo-carreira-de-jogador",
+    "layout": {
+      "overflow": false,
+      "main": 1,
+      "h1": 1,
+      "title": "Modo carreira de jogador: crie seu atleta | JogoManager",
+      "canvas": 0,
+      "links": 17,
+      "forms": 0,
+      "buttons": 2
+    },
+    "capture": true,
+    "focus": {
+      "tag": "A",
+      "visible": true
+    }
+  },
+  {
+    "tab": 4,
+    "path": "/modo-carreira",
+    "width": 1440,
+    "height": 900,
+    "errors": [],
+    "requestsFailed": [
+      {
+        "host": "lguqnwvsfeefxamzeyos.supabase.co",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      },
+      {
+        "host": "lguqnwvsfeefxamzeyos.supabase.co",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      },
+      {
+        "host": "jogomanager.com",
+        "type": "font",
+        "reason": "net::ERR_ABORTED"
+      },
+      {
+        "host": "jogomanager.com",
+        "type": "font",
+        "reason": "net::ERR_ABORTED"
+      },
+      {
+        "host": "jogomanager.com",
+        "type": "font",
+        "reason": "net::ERR_ABORTED"
+      },
+      {
+        "host": "jogomanager.com",
+        "type": "font",
+        "reason": "net::ERR_ABORTED"
+      }
+    ],
+    "http": 200,
+    "final": "/jogo-de-manager-de-futebol",
+    "layout": {
+      "overflow": false,
+      "main": 0,
+      "h1": 1,
+      "title": "Jogo de Manager de Futebol 3D | Pro Football Manager 3D",
+      "canvas": 0,
+      "links": 22,
+      "forms": 0,
+      "buttons": 2
+    },
+    "capture": true,
+    "focus": {
+      "tag": "A",
+      "visible": true
+    }
+  },
+  {
+    "tab": 1,
+    "path": "/league",
+    "width": 1440,
+    "height": 900,
+    "errors": [],
+    "requestsFailed": [
+      {
+        "host": "jogomanager.com",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      },
+      {
+        "host": "lguqnwvsfeefxamzeyos.supabase.co",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      },
+      {
+        "host": "lguqnwvsfeefxamzeyos.supabase.co",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      }
+    ],
+    "http": 200,
+    "final": "/league",
+    "layout": {
+      "overflow": false,
+      "main": 1,
+      "h1": 1,
+      "title": "Liga · Pro Football Manager 3D",
+      "canvas": 0,
+      "links": 37,
+      "forms": 0,
+      "buttons": 9
+    },
+    "capture": true,
+    "focus": {
+      "tag": "A",
+      "visible": true
+    }
+  },
+  {
+    "tab": 2,
+    "path": "/new",
+    "width": 1440,
+    "height": 900,
+    "errors": [],
+    "requestsFailed": [],
+    "http": 200,
+    "final": "/new",
+    "layout": {
+      "overflow": false,
+      "main": 1,
+      "h1": 1,
+      "title": "Crie seu treinador e escolha seu clube · Pro Football Manager 3D",
+      "canvas": 0,
+      "links": 5,
+      "forms": 0,
+      "buttons": 110
+    },
+    "capture": true,
+    "focus": {
+      "tag": "A",
+      "visible": true
+    }
+  },
+  {
+    "tab": 3,
+    "path": "/news",
+    "width": 1440,
+    "height": 900,
+    "errors": [],
+    "requestsFailed": [],
+    "http": 200,
+    "final": "/news",
+    "layout": {
+      "overflow": false,
+      "main": 1,
+      "h1": 1,
+      "title": "Notícias · Pro Football Manager 3D",
+      "canvas": 0,
+      "links": 37,
+      "forms": 0,
+      "buttons": 9
+    },
+    "capture": true,
+    "focus": {
+      "tag": "A",
+      "visible": true
+    }
+  },
+  {
+    "tab": 4,
+    "path": "/partida-rapida",
+    "width": 1440,
+    "height": 900,
+    "errors": [],
+    "requestsFailed": [],
+    "http": 200,
+    "final": "/partida-rapida",
+    "layout": {
+      "overflow": false,
+      "main": 1,
+      "h1": 1,
+      "title": "Partida rápida · Pro Football Manager 3D",
+      "canvas": 0,
+      "links": 3,
+      "forms": 0,
+      "buttons": 8
+    },
+    "capture": true,
+    "focus": {
+      "tag": "A",
+      "visible": true
+    }
+  },
+  {
+    "tab": 1,
+    "path": "/melhores-formacoes",
+    "width": 1440,
+    "height": 900,
+    "errors": [],
+    "requestsFailed": [
+      {
+        "host": "lguqnwvsfeefxamzeyos.supabase.co",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      },
+      {
+        "host": "lguqnwvsfeefxamzeyos.supabase.co",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      }
+    ],
+    "http": 200,
+    "final": "/melhores-formacoes",
+    "layout": {
+      "overflow": false,
+      "main": 1,
+      "h1": 1,
+      "title": "Melhores Formações de Futebol | Guia 4-3-3 e 4-2-3-1",
+      "canvas": 0,
+      "links": 29,
+      "forms": 0,
+      "buttons": 2
+    },
+    "capture": true,
+    "focus": {
+      "tag": "A",
+      "visible": true
+    }
+  },
+  {
+    "tab": 2,
+    "path": "/perguntas-frequentes",
+    "width": 1440,
+    "height": 900,
+    "errors": [],
+    "requestsFailed": [],
+    "http": 200,
+    "final": "/perguntas-frequentes",
+    "layout": {
+      "overflow": false,
+      "main": 1,
+      "h1": 1,
+      "title": "FAQ do jogo: 60 respostas sobre carreira, 3D e saves | jogomanager",
+      "canvas": 0,
+      "links": 19,
+      "forms": 0,
+      "buttons": 2
+    },
+    "capture": true,
+    "focus": {
+      "tag": "A",
+      "visible": true
+    }
+  },
+  {
+    "tab": 3,
+    "path": "/planejamento-de-elenco",
+    "width": 1440,
+    "height": 900,
+    "errors": [],
+    "requestsFailed": [
+      {
+        "host": "lguqnwvsfeefxamzeyos.supabase.co",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      },
+      {
+        "host": "lguqnwvsfeefxamzeyos.supabase.co",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      }
+    ],
+    "http": 200,
+    "final": "/planejamento-de-elenco",
+    "layout": {
+      "overflow": false,
+      "main": 1,
+      "h1": 1,
+      "title": "Scouting e transferências: planeje o elenco | JogoManager",
+      "canvas": 0,
+      "links": 18,
+      "forms": 0,
+      "buttons": 2
+    },
+    "capture": true,
+    "focus": {
+      "tag": "A",
+      "visible": true
+    }
+  },
+  {
+    "tab": 4,
+    "path": "/pre-jogo",
+    "width": 1440,
+    "height": 900,
+    "errors": [],
+    "requestsFailed": [
+      {
+        "host": "jogomanager.com",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      }
+    ],
+    "http": 200,
+    "final": "/pre-jogo",
+    "layout": {
+      "overflow": false,
+      "main": 1,
+      "h1": 1,
+      "title": "Pré-jogo — Football Manager 3D",
+      "canvas": 0,
+      "links": 37,
+      "forms": 0,
+      "buttons": 9
+    },
+    "capture": true,
+    "focus": {
+      "tag": "A",
+      "visible": true
+    }
+  },
+  {
+    "tab": 1,
+    "path": "/multiplayer",
+    "width": 1440,
+    "height": 900,
+    "errors": [],
+    "requestsFailed": [],
+    "http": 200,
+    "final": "/multiplayer",
+    "layout": {
+      "overflow": false,
+      "main": 2,
+      "h1": 0,
+      "title": "Multiplayer · Pro Football Manager 3D",
+      "canvas": 0,
+      "links": 2,
+      "forms": 0,
+      "buttons": 2
+    },
+    "capture": true,
+    "focus": {
+      "tag": "A",
+      "visible": true
+    }
+  },
+  {
+    "tab": 3,
+    "path": "/regras",
+    "width": 1440,
+    "height": 900,
+    "errors": [],
+    "requestsFailed": [],
+    "http": 200,
+    "final": "/regras",
+    "layout": {
+      "overflow": false,
+      "main": 1,
+      "h1": 1,
+      "title": "Regras do futebol e a simulação do jogo | JogoManager",
+      "canvas": 0,
+      "links": 17,
+      "forms": 0,
+      "buttons": 2
+    },
+    "capture": true,
+    "focus": {
+      "tag": "A",
+      "visible": true
+    }
+  },
+  {
+    "tab": 2,
+    "path": "/produtos",
+    "width": 1440,
+    "height": 900,
+    "errors": [],
+    "requestsFailed": [],
+    "http": 200,
+    "final": "/produtos",
+    "layout": {
+      "overflow": false,
+      "main": 0,
+      "h1": 1,
+      "title": "Pacotes do jogomanager: preços, moedas por real e passe mensal",
+      "canvas": 0,
+      "links": 31,
+      "forms": 0,
+      "buttons": 16
+    },
+    "capture": true,
+    "focus": {
+      "tag": "A",
+      "visible": true
+    }
+  },
+  {
+    "tab": 4,
+    "path": "/replays",
+    "width": 1440,
+    "height": 900,
+    "errors": [],
+    "requestsFailed": [
+      {
+        "host": "lguqnwvsfeefxamzeyos.supabase.co",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      },
+      {
+        "host": "lguqnwvsfeefxamzeyos.supabase.co",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      }
+    ],
+    "http": 200,
+    "final": "/replays",
+    "layout": {
+      "overflow": false,
+      "main": 0,
+      "h1": 1,
+      "title": "Replays · Pro Football Manager 3D",
+      "canvas": 0,
+      "links": 2,
+      "forms": 0,
+      "buttons": 2
+    },
+    "capture": true,
+    "focus": {
+      "tag": "A",
+      "visible": true
+    }
+  },
+  {
+    "tab": 1,
+    "path": "/perfil",
+    "width": 1440,
+    "height": 900,
+    "errors": [],
+    "requestsFailed": [
+      {
+        "host": "lguqnwvsfeefxamzeyos.supabase.co",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      },
+      {
+        "host": "lguqnwvsfeefxamzeyos.supabase.co",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      },
+      {
+        "host": "jogomanager.com",
+        "type": "font",
+        "reason": "net::ERR_ABORTED"
+      }
+    ],
+    "http": 200,
+    "final": "/perfil",
+    "layout": {
+      "overflow": false,
+      "main": 0,
+      "h1": 1,
+      "title": "Perfil · Pro Football Manager 3D",
+      "canvas": 0,
+      "links": 3,
+      "forms": 0,
+      "buttons": 2
+    },
+    "capture": true,
+    "focus": {
+      "tag": "A",
+      "visible": true
+    }
+  },
+  {
+    "tab": 2,
+    "path": "/sobre",
+    "width": 1440,
+    "height": 900,
+    "errors": [],
+    "requestsFailed": [],
+    "http": 200,
+    "final": "/sobre",
+    "layout": {
+      "overflow": false,
+      "main": 0,
+      "h1": 1,
+      "title": "Sobre o jogo | Pro Football Manager 3D",
+      "canvas": 0,
+      "links": 14,
+      "forms": 0,
+      "buttons": 2
+    },
+    "capture": true,
+    "focus": {
+      "tag": "A",
+      "visible": true
+    }
+  },
+  {
+    "tab": 3,
+    "path": "/soccer-manager-online",
+    "width": 1440,
+    "height": 900,
+    "errors": [],
+    "requestsFailed": [],
+    "http": 200,
+    "final": "/jogo-de-manager-de-futebol",
+    "layout": {
+      "overflow": false,
+      "main": 0,
+      "h1": 1,
+      "title": "Jogo de Manager de Futebol 3D | Pro Football Manager 3D",
+      "canvas": 0,
+      "links": 22,
+      "forms": 0,
+      "buttons": 2
+    },
+    "capture": true,
+    "focus": {
+      "tag": "A",
+      "visible": true
+    }
+  },
+  {
+    "tab": 4,
+    "path": "/squad",
+    "width": 1440,
+    "height": 900,
+    "errors": [],
+    "requestsFailed": [
+      {
+        "host": "lguqnwvsfeefxamzeyos.supabase.co",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      },
+      {
+        "host": "lguqnwvsfeefxamzeyos.supabase.co",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      }
+    ],
+    "http": 200,
+    "final": "/squad",
+    "layout": {
+      "overflow": false,
+      "main": 2,
+      "h1": 0,
+      "title": "Elenco · Pro Football Manager 3D",
+      "canvas": 0,
+      "links": 2,
+      "forms": 0,
+      "buttons": 2
+    },
+    "capture": true,
+    "focus": {
+      "tag": "A",
+      "visible": true
+    }
+  },
+  {
+    "tab": 1,
+    "path": "/privacidade",
+    "width": 1440,
+    "height": 900,
+    "errors": [],
+    "requestsFailed": [
+      {
+        "host": "lguqnwvsfeefxamzeyos.supabase.co",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      },
+      {
+        "host": "lguqnwvsfeefxamzeyos.supabase.co",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      }
+    ],
+    "http": 200,
+    "final": "/privacidade",
+    "layout": {
+      "overflow": false,
+      "main": 0,
+      "h1": 1,
+      "title": "Política de privacidade · Pro Football Manager 3D",
+      "canvas": 0,
+      "links": 24,
+      "forms": 0,
+      "buttons": 8
+    },
+    "capture": true,
+    "focus": {
+      "tag": "A",
+      "visible": true
+    }
+  },
+  {
+    "tab": 2,
+    "path": "/tabelas/",
+    "width": 1440,
+    "height": 900,
+    "errors": [],
+    "requestsFailed": [],
+    "http": 200,
+    "final": "/tabelas",
+    "layout": {
+      "overflow": false,
+      "main": 1,
+      "h1": 1,
+      "title": "Tabelas de 12 ligas: Brasileirão, Premier League, La Liga e mais | jogomanager",
+      "canvas": 0,
+      "links": 19,
+      "forms": 0,
+      "buttons": 2
+    },
+    "capture": true,
+    "focus": {
+      "tag": "A",
+      "visible": true
+    }
+  },
+  {
+    "tab": 3,
+    "path": "/tactics",
+    "width": 1440,
+    "height": 900,
+    "errors": [],
+    "requestsFailed": [],
+    "http": 200,
+    "final": "/tactics",
+    "layout": {
+      "overflow": false,
+      "main": 2,
+      "h1": 0,
+      "title": "Táticas · Pro Football Manager 3D",
+      "canvas": 0,
+      "links": 2,
+      "forms": 0,
+      "buttons": 2
+    },
+    "capture": true,
+    "focus": {
+      "tag": "A",
+      "visible": true
+    }
+  },
+  {
+    "tab": 1,
+    "path": "/scouting",
+    "width": 1440,
+    "height": 900,
+    "errors": [],
+    "requestsFailed": [],
+    "http": 200,
+    "final": "/scouting",
+    "layout": {
+      "overflow": false,
+      "main": 2,
+      "h1": 0,
+      "title": "Olheiros · Pro Football Manager 3D",
+      "canvas": 0,
+      "links": 2,
+      "forms": 0,
+      "buttons": 2
+    },
+    "capture": true,
+    "focus": {
+      "tag": "A",
+      "visible": true
+    }
+  },
+  {
+    "tab": 4,
+    "path": "/taticas-e-formacoes",
+    "width": 1440,
+    "height": 900,
+    "errors": [],
+    "requestsFailed": [
+      {
+        "host": "lguqnwvsfeefxamzeyos.supabase.co",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      },
+      {
+        "host": "lguqnwvsfeefxamzeyos.supabase.co",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      }
+    ],
+    "http": 200,
+    "final": "/melhores-formacoes",
+    "layout": {
+      "overflow": false,
+      "main": 1,
+      "h1": 1,
+      "title": "Melhores Formações de Futebol | Guia 4-3-3 e 4-2-3-1",
+      "canvas": 0,
+      "links": 29,
+      "forms": 0,
+      "buttons": 2
+    },
+    "capture": true,
+    "focus": {
+      "tag": "A",
+      "visible": true
+    }
+  },
+  {
+    "tab": 2,
+    "path": "/termos",
+    "width": 1440,
+    "height": 900,
+    "errors": [],
+    "requestsFailed": [],
+    "http": 200,
+    "final": "/termos",
+    "layout": {
+      "overflow": false,
+      "main": 0,
+      "h1": 1,
+      "title": "Termos de uso · Pro Football Manager 3D",
+      "canvas": 0,
+      "links": 24,
+      "forms": 0,
+      "buttons": 2
+    },
+    "capture": true,
+    "focus": {
+      "tag": "A",
+      "visible": true
+    }
+  },
+  {
+    "tab": 3,
+    "path": "/training",
+    "width": 1440,
+    "height": 900,
+    "errors": [],
+    "requestsFailed": [
+      {
+        "host": "lguqnwvsfeefxamzeyos.supabase.co",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      },
+      {
+        "host": "lguqnwvsfeefxamzeyos.supabase.co",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      }
+    ],
+    "http": 200,
+    "final": "/training",
+    "layout": {
+      "overflow": false,
+      "main": 2,
+      "h1": 0,
+      "title": "Treino · Pro Football Manager 3D",
+      "canvas": 0,
+      "links": 2,
+      "forms": 0,
+      "buttons": 2
+    },
+    "capture": true,
+    "focus": {
+      "tag": "A",
+      "visible": true
+    }
+  },
+  {
+    "tab": 1,
+    "path": "/stats",
+    "width": 1440,
+    "height": 900,
+    "errors": [],
+    "requestsFailed": [
+      {
+        "host": "lguqnwvsfeefxamzeyos.supabase.co",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      },
+      {
+        "host": "lguqnwvsfeefxamzeyos.supabase.co",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      }
+    ],
+    "http": 200,
+    "final": "/stats",
+    "layout": {
+      "overflow": false,
+      "main": 2,
+      "h1": 0,
+      "title": "Estatísticas · Pro Football Manager 3D",
+      "canvas": 0,
+      "links": 2,
+      "forms": 0,
+      "buttons": 2
+    },
+    "capture": true,
+    "focus": {
+      "tag": "A",
+      "visible": true
+    }
+  },
+  {
+    "tab": 4,
+    "path": "/transfers",
+    "width": 1440,
+    "height": 900,
+    "errors": [],
+    "requestsFailed": [],
+    "http": 200,
+    "final": "/transfers",
+    "layout": {
+      "overflow": false,
+      "main": 1,
+      "h1": 1,
+      "title": "Mercado · Pro Football Manager 3D",
+      "canvas": 0,
+      "links": 37,
+      "forms": 0,
+      "buttons": 9
+    },
+    "capture": true,
+    "focus": {
+      "tag": "A",
+      "visible": true
+    }
+  },
+  {
+    "tab": 1,
+    "path": "/temporada-automatica",
+    "width": 1440,
+    "height": 900,
+    "errors": [],
+    "requestsFailed": [
+      {
+        "host": "lguqnwvsfeefxamzeyos.supabase.co",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      },
+      {
+        "host": "lguqnwvsfeefxamzeyos.supabase.co",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      }
+    ],
+    "http": 200,
+    "final": "/temporada-automatica",
+    "layout": {
+      "overflow": false,
+      "main": 2,
+      "h1": 0,
+      "title": "Simular temporada · Pro Football Manager 3D",
+      "canvas": 0,
+      "links": 2,
+      "forms": 0,
+      "buttons": 2
+    },
+    "capture": true,
+    "focus": {
+      "tag": "A",
+      "visible": true
+    }
+  },
+  {
+    "tab": 1,
+    "path": "/visual",
+    "width": 1440,
+    "height": 900,
+    "errors": [],
+    "requestsFailed": [
+      {
+        "host": "lguqnwvsfeefxamzeyos.supabase.co",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      },
+      {
+        "host": "lguqnwvsfeefxamzeyos.supabase.co",
+        "type": "fetch",
+        "reason": "net::ERR_ABORTED"
+      }
+    ],
+    "http": 200,
+    "final": "/visual",
+    "layout": {
+      "overflow": false,
+      "main": 1,
+      "h1": 1,
+      "title": "Gráficos e câmeras · Pro Football Manager 3D",
+      "canvas": 0,
+      "links": 35,
+      "forms": 0,
+      "buttons": 57
+    },
+    "capture": true,
+    "focus": {
+      "tag": "BUTTON",
+      "visible": true
+    }
+  }
+]

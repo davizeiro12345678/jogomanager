@@ -71,6 +71,20 @@ describe("graphics benchmark contract", () => {
     });
   });
 
+  it("sets the physical mobile evidence target without changing the default benchmark", () => {
+    expect(resolveGraphicsBenchmark("?captureViewport=mobile-basic").viewport).toEqual({
+      width: 960,
+      height: 540,
+      dpr: 0.9,
+    });
+    expect(resolveGraphicsBenchmark("?captureViewport=mobile-mid").viewport).toEqual(
+      GRAPHICS_BENCHMARK_VIEWPORT,
+    );
+    expect(resolveGraphicsBenchmark("?captureViewport=960x540").viewport).toEqual(
+      GRAPHICS_BENCHMARK_VIEWPORT,
+    );
+  });
+
   it.each(["toString", "__proto__"])(
     "falls back to baseline for inherited scenario id %s",
     (scenario) => {

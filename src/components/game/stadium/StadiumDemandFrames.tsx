@@ -15,10 +15,12 @@ export function PausedCameraFrames({
   paused,
   visible,
   mode,
+  frameTick,
 }: {
   paused: boolean;
   visible: boolean;
   mode: CameraMode;
+  frameTick?: number | undefined;
 }) {
   const invalidate = useThree((state) => state.invalidate);
   const remaining = useRef(0);
@@ -26,6 +28,9 @@ export function PausedCameraFrames({
     remaining.current = paused && visible ? 1.2 : 0;
     if (remaining.current > 0) invalidate();
   }, [paused, visible, mode, invalidate]);
+  useEffect(() => {
+    if (paused && visible && frameTick !== undefined) invalidate();
+  }, [paused, visible, frameTick, invalidate]);
   useFrame((_, dt) => {
     if (remaining.current <= 0) return;
     remaining.current -= Math.min(dt, 0.1);

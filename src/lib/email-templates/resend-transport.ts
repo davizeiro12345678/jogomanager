@@ -80,6 +80,7 @@ export async function deliverViaResend(message: ResendTransactionalMessage): Pro
     try {
       response = await fetch(RESEND_EMAILS_URL, {
         method: "POST",
+        redirect: "manual",
         headers: {
           Authorization: `Bearer ${message.key}`,
           "Content-Type": "application/json",

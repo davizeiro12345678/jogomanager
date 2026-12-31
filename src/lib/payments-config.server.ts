@@ -1,3 +1,4 @@
+import { getServerEnv, getSupabaseServerEnv } from "./cloudflare-env.server";
 import {
   createStripeClient,
   getConfiguredStripeEnvironment,
@@ -14,19 +15,20 @@ export const GUEST_PAYMENTS_UNAVAILABLE =
 export function assertPaymentsConfigured(): StripeEnv {
   const environment = getConfiguredStripeEnvironment();
   createStripeClient(environment);
-  if (!process.env["SUPABASE_URL"]?.trim() || !process.env["SUPABASE_SERVICE_ROLE_KEY"]?.trim()) {
+  const supabaseEnv = getSupabaseServerEnv();
+  if (!supabaseEnv["SUPABASE_URL"]?.trim() || !supabaseEnv["SUPABASE_SERVICE_ROLE_KEY"]?.trim()) {
     throw new Error("SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY is not configured");
   }
   getStoreServiceSupabase();
   const webhook =
     environment === "live" ? "PAYMENTS_LIVE_WEBHOOK_SECRET" : "PAYMENTS_SANDBOX_WEBHOOK_SECRET";
-  if (!process.env[webhook]?.trim()) throw new Error(`${webhook} is not configured`);
+  if (!getServerEnv(webhook)?.trim()) throw new Error(`${webhook} is not configured`);
   return environment;
 }
 
 export function assertGuestCheckoutEnabled(): StripeEnv {
   const environment = assertPaymentsConfigured();
-  const requested = process.env["GUEST_CHECKOUT_ENVIRONMENT"]?.trim().toLowerCase();
+  const requested = getServerEnv("GUEST_CHECKOUT_ENVIRONMENT")?.trim().toLowerCase();
   // The preview always runs sandbox; the deploy-wide pin only governs published builds.
   if (requested && requested !== environment && !import.meta.env.DEV) {
     throw new Error(
@@ -35,10 +37,10 @@ export function assertGuestCheckoutEnabled(): StripeEnv {
   }
   const enabledFlag =
     environment === "sandbox" ? "GUEST_CHECKOUT_SANDBOX_ENABLED" : "GUEST_CHECKOUT_LIVE_ENABLED";
-  if (process.env[enabledFlag] !== "true") {
+  if (getServerEnv(enabledFlag) !== "true") {
     throw new Error("O checkout visitante ainda não está ativado neste ambiente.");
   }
-  if (!process.env["GUEST_CHECKOUT_EMAIL_HASH_SECRET"]?.trim()) {
+  if (!getServerEnv("GUEST_CHECKOUT_EMAIL_HASH_SECRET")?.trim()) {
     throw new Error("O checkout visitante precisa de uma chave de segurança do servidor.");
   }
   return environment;

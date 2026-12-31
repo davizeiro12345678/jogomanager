@@ -703,12 +703,6 @@ html +=
   "</script>";
 function client() {
   const d = JSON.parse(document.getElementById("report-data").textContent);
-  const e = (v) =>
-    String(v ?? "")
-      .replaceAll("&", "&amp;")
-      .replaceAll("<", "&lt;")
-      .replaceAll(">", "&gt;")
-      .replaceAll('"', "&quot;");
   const fmt = (v, u) =>
     v == null
       ? "não medido"
@@ -716,62 +710,86 @@ function client() {
         ? u === "bytes"
           ? (v / 1024).toLocaleString("pt-BR", { maximumFractionDigits: 2 }) + " KiB"
           : v.toLocaleString("pt-BR", { maximumFractionDigits: 2 }) + (u ? " " + u : "")
-        : e(v);
+        : String(v);
+  function safeEvidenceHref(href) {
+    return typeof href === "string" &&
+      !href.startsWith("/") &&
+      !href.split("/").includes("..") &&
+      /^[A-Za-z0-9._/-]+\.json$/.test(href)
+      ? href
+      : "#";
+  }
+  const allowedStates = new Set(["melhorou", "regrediu", "estável", "documentado", "contexto"]);
   function table() {
     const g = document.getElementById("group").value,
       s = document.getElementById("state").value,
       q = document.getElementById("search").value.toLocaleLowerCase("pt-BR");
-    document.getElementById("metrics-body").innerHTML = d.rows
+    const tbody = document.getElementById("metrics-body");
+    const trs = d.rows
       .filter(
         (r) =>
           (!g || r.group === g) &&
           (!s || r.state === s) &&
           (!q || (r.label + " " + r.note).toLocaleLowerCase("pt-BR").includes(q)),
       )
-      .map(
-        (r) =>
-          "<tr><td>" +
-          e(r.label) +
-          "<small>" +
-          e(r.group) +
-          " · " +
-          e(r.note) +
-          "</small></td><td>" +
-          fmt(r.before, r.unit) +
-          "</td><td>" +
-          fmt(r.mid, r.unit) +
-          "</td><td>" +
-          fmt(r.after, r.unit) +
-          "</td><td>" +
-          (r.delta == null
+      .map((r) => {
+        const tr = document.createElement("tr");
+        const tdLabel = document.createElement("td");
+        tdLabel.append(document.createTextNode(String(r.label ?? "")));
+        const small = document.createElement("small");
+        small.textContent = String(r.group ?? "") + " · " + String(r.note ?? "");
+        tdLabel.append(small);
+        const tdBefore = document.createElement("td");
+        tdBefore.textContent = fmt(r.before, r.unit);
+        const tdMid = document.createElement("td");
+        tdMid.textContent = fmt(r.mid, r.unit);
+        const tdAfter = document.createElement("td");
+        tdAfter.textContent = fmt(r.after, r.unit);
+        const tdDelta = document.createElement("td");
+        tdDelta.textContent =
+          r.delta == null
             ? "—"
             : (r.delta > 0 ? "+" : "") +
               r.delta.toLocaleString("pt-BR", { maximumFractionDigits: 2 }) +
-              "%") +
-          "</td><td class='" +
-          r.state +
-          "'>" +
-          e(r.state) +
-          "</td><td>" +
-          (r.limit == null ? "—" : fmt(r.limit, r.unit)) +
-          "</td><td><a href='" +
-          e(r.evidence) +
-          "'>JSON ↗</a></td></tr>",
-      )
-      .join("");
+              "%";
+        const tdState = document.createElement("td");
+        const stateText = String(r.state ?? "");
+        tdState.className = allowedStates.has(stateText) ? stateText : "";
+        tdState.textContent = stateText;
+        const tdLimit = document.createElement("td");
+        tdLimit.textContent = r.limit == null ? "—" : fmt(r.limit, r.unit);
+        const tdLink = document.createElement("td");
+        const anchor = document.createElement("a");
+        anchor.href = safeEvidenceHref(r.evidence);
+        anchor.textContent = "JSON ↗";
+        tdLink.append(anchor);
+        tr.append(tdLabel, tdBefore, tdMid, tdAfter, tdDelta, tdState, tdLimit, tdLink);
+        return tr;
+      });
+    tbody.replaceChildren(...trs);
   }
   for (const id of ["group", "state", "search"])
     document.getElementById(id).addEventListener("input", table);
   table();
   const shot = document.getElementById("shot");
+  const validShots = new Map([...shot.options].map((o) => [o.value, o.value]));
   shot.addEventListener("change", () => {
+    const shotKey = validShots.get(shot.value);
+    if (!shotKey) return;
+    const labelText = shot.selectedOptions[0]?.textContent ?? shotKey;
     d.native.forEach((p, i) => {
+      const phase =
+        p.phase === "before-native"
+          ? "before-native"
+          : p.phase === "midpoint-native"
+            ? "midpoint-native"
+            : "after-native";
       const photo = document.getElementById("photo-" + i);
-      photo.src = p.phase + "/" + shot.value + ".png";
-      photo.alt = ["Antes", "Metade", "Depois"][i] + " — " + shot.selectedOptions[0].textContent;
+      photo.src = phase + "/" + shotKey + ".png";
+      photo.alt = ["Antes", "Metade", "Depois"][i] + " — " + labelText;
     });
-    document.getElementById("compare-before").src = "before-native/" + shot.value + ".png";
-    document.getElementById("compare-after").src = "after-native/" + shot.value + ".png";
+    document.getElementById("compare-before").src = "before-native/" + shotKey + ".png";
+    document.getElementById("compare-after").src = "after-native/" + shotKey + ".png";
   });
   document.getElementById("wipe").addEventListener("input", (v) => {
     document.getElementById("compare-after").style.clipPath =
@@ -791,31 +809,35 @@ function client() {
   for (const [id, a, b] of [
     ["chart-intel", d.long[0], d.long[1]],
     ["chart-nvidia", d.long[2], d.long[3]],
-  ])
-    document.getElementById(id).innerHTML =
-      [a, b]
-        .map(
-          (x, i) =>
-            "<div class='bar-row " +
-            (i ? "" : "base") +
-            "'><span>" +
-            (i ? "Depois" : "Antes") +
-            " · " +
-            (x.last
-              ? x.last.p95.toLocaleString("pt-BR", { maximumFractionDigits: 1 }) + " ms p95"
-              : "em execução") +
-            "</span><div class='bar'><i style='width:" +
-            Math.min(100, x.last?.fps ?? 0) +
-            "%'></i></div><strong>" +
-            (x.last
-              ? x.last.fps.toLocaleString("pt-BR", { maximumFractionDigits: 1 }) + " FPS"
-              : "—") +
-            "</strong></div>",
-        )
-        .join("") +
-      "<p class='footnote'>" +
-      e((b.renderers ?? a.renderers ?? []).join(", ")) +
-      "</p>";
+  ]) {
+    const container = document.getElementById(id);
+    const barNodes = [a, b].map((x, i) => {
+      const row = document.createElement("div");
+      row.className = "bar-row " + (i ? "" : "base");
+      const labelSpan = document.createElement("span");
+      labelSpan.textContent =
+        (i ? "Depois" : "Antes") +
+        " · " +
+        (x.last
+          ? x.last.p95.toLocaleString("pt-BR", { maximumFractionDigits: 1 }) + " ms p95"
+          : "em execução");
+      const bar = document.createElement("div");
+      bar.className = "bar";
+      const barFill = document.createElement("i");
+      barFill.style.width = Math.min(100, x.last?.fps ?? 0) + "%";
+      bar.append(barFill);
+      const strong = document.createElement("strong");
+      strong.textContent = x.last
+        ? x.last.fps.toLocaleString("pt-BR", { maximumFractionDigits: 1 }) + " FPS"
+        : "—";
+      row.append(labelSpan, bar, strong);
+      return row;
+    });
+    const footnote = document.createElement("p");
+    footnote.className = "footnote";
+    footnote.textContent = (b.renderers ?? a.renderers ?? []).join(", ");
+    container.replaceChildren(...barNodes, footnote);
+  }
 }
 html += "<script>(" + client.toString() + ")();</script></body></html>";
 html = html.replace(

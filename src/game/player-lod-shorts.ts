@@ -10,10 +10,23 @@ const normalScale = [0.255, 0.14, 0.255] as const;
 /** Three-joint cloth skinning expressed as native instanced morph targets.
  * The 18 coefficients are the two femur rotation matrices minus identity.
  * It retains one garment/draw for the team without custom renderer shaders. */
-export function lowShortsGeometry() {
-  const geometry = footballShorts(template, 8, { waistRows: 4, legRows: 2 });
+export function lowShortsGeometry(ultra = false) {
+  const geometry = footballShorts(
+    template,
+    ultra ? 16 : 8,
+    ultra ? { waistRows: 6, legRows: 5 } : { waistRows: 4, legRows: 2 },
+  );
   const position = geometry.getAttribute("position");
   const normal = geometry.getAttribute("normal");
+  if (ultra) {
+    // The dense shirt hangs outside. Fitted for a tucked shirt, the seat came
+    // through the back of it as a white patch over the number.
+    for (let vertex = 0; vertex < position.count; vertex++) {
+      const under = THREE.MathUtils.smoothstep(position.getY(vertex), -0.16, 0.05);
+      position.setX(vertex, position.getX(vertex) * (1 - 0.06 * under));
+      position.setZ(vertex, position.getZ(vertex) * (1 - 0.16 * under));
+    }
+  }
   const opening = geometry.getAttribute("openingLeg");
   geometry.morphTargetsRelative = true;
   const positions: THREE.Float32BufferAttribute[] = [];

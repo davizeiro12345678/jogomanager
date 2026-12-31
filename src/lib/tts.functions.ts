@@ -71,7 +71,8 @@ export const narrateEvent = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((input: unknown) => NarrateInput.parse(input))
   .handler(async ({ data }): Promise<NarrateResult> => {
-    const apiKey = process.env["ELEVENLABS_API_KEY"];
+    const { getServerEnv } = await import("@/lib/cloudflare-env.server");
+    const apiKey = getServerEnv("ELEVENLABS_API_KEY");
     if (!apiKey) return { ok: false, reason: "unavailable" };
 
     // Teto mensal de voz: sem saldo, o jogo cai na narração local.
@@ -118,7 +119,7 @@ export const narrateEvent = createServerFn({ method: "POST" })
       text,
       format: "mp3_44100_128",
       language: lang,
-      models: narrationModels("match"),
+      models: narrationModels("match", getServerEnv),
       voiceSettings: settings,
       ...((hype || decisive) && role === "narrator" ? { delivery: "excited" as const } : {}),
     });
@@ -148,9 +149,12 @@ const ALLOWED_TTS_MODELS = new Set<TtsModel>([
 ]);
 
 /** Models are server-configurable; never accept an arbitrary model ID. */
-function narrationModels(profile: NarrationProfile): TtsModel[] {
-  const configured = (process.env[TTS_MODEL_ENV_BY_PROFILE[profile]]?.trim() ||
-    process.env["ELEVENLABS_TTS_MODEL"]?.trim()) as TtsModel | undefined;
+function narrationModels(
+  profile: NarrationProfile,
+  getEnv: (key: string) => string | undefined,
+): TtsModel[] {
+  const configured = (getEnv(TTS_MODEL_ENV_BY_PROFILE[profile])?.trim() ||
+    getEnv("ELEVENLABS_TTS_MODEL")?.trim()) as TtsModel | undefined;
   const preferred =
     configured && ALLOWED_TTS_MODELS.has(configured)
       ? configured
@@ -189,21 +193,26 @@ type SynthOpts = {
   continuity?: { previousText?: string; nextText?: string };
 };
 
+/** A refused request (4xx) generates no speech; an unanswered one may still be billed. */
+type SynthAttempt = { audio: string | null; mayBeBilled: boolean };
+
 /** Marianne requires a paid voice plan; Felipe keeps the voice realistic meanwhile. */
 async function synthesize(opts: SynthOpts): Promise<string | null> {
   const bounded = { ...opts, deadline: Date.now() + 8_000 };
-  const audio = await synthesizeWith(bounded);
-  if (audio || opts.voiceId !== MARIANNE_VOICE_ID) return audio;
-  return synthesizeWith({ ...bounded, voiceId: FELIPE_VOICE_ID });
+  const first = await synthesizeWith(bounded);
+  if (first.audio || opts.voiceId !== MARIANNE_VOICE_ID) return first.audio;
+  if (first.mayBeBilled) {
+    // The caller reserved one request; the second voice needs its own reservation.
+    const { reserveAiBudget } = await import("@/lib/ai-budget.server");
+    if (!(await reserveAiBudget("voice"))) return null;
+  }
+  return (await synthesizeWith({ ...bounded, voiceId: FELIPE_VOICE_ID })).audio;
 }
 
-async function synthesizeWith(opts: SynthOpts): Promise<string | null> {
-  const tried = new Set<string>();
+async function synthesizeWith(opts: SynthOpts): Promise<SynthAttempt> {
   for (const model of opts.models) {
     const remaining = (opts.deadline ?? Date.now() + 8_000) - Date.now();
-    if (remaining < 100) return null;
-    if (tried.has(model)) continue;
-    tried.add(model);
+    if (remaining < 100) return { audio: null, mayBeBilled: false };
     try {
       const isV4 = model === "eleven_v4";
       const isDialogueModel = isV4 || model === "eleven_v4_turbo";
@@ -211,7 +220,8 @@ async function synthesizeWith(opts: SynthOpts): Promise<string | null> {
         ? `https://api.elevenlabs.io/v1/text-to-dialogue/stream?output_format=${opts.format}`
         : `https://api.elevenlabs.io/v1/text-to-speech/${opts.voiceId}?output_format=${opts.format}`;
       const context = opts.continuity;
-      const shortPrevious = context?.previousText?.slice(0, 100);
+      // The provider accepts 100 characters: keep the words closest to this line.
+      const shortPrevious = context?.previousText?.slice(-100);
       const shortNext = context?.nextText?.slice(0, 100);
       const requestBody = isDialogueModel
         ? {
@@ -236,21 +246,27 @@ async function synthesizeWith(opts: SynthOpts): Promise<string | null> {
           };
       const res = await fetch(endpoint, {
         method: "POST",
+        redirect: "manual",
         headers: { "xi-api-key": opts.apiKey, "Content-Type": "application/json" },
         body: JSON.stringify(requestBody),
         signal: AbortSignal.timeout(Math.min(5_000, remaining)),
       });
-      if (res.ok) return Buffer.from(await res.arrayBuffer()).toString("base64");
+      if (res.ok)
+        return {
+          audio: Buffer.from(await res.arrayBuffer()).toString("base64"),
+          mayBeBilled: true,
+        };
       await res.body?.cancel();
       console.error(`ElevenLabs TTS falhou [${res.status}] (${model})`);
       // A conta pode não ter acesso a um modelo; só esses erros avançam a cadeia.
-      if (res.status !== 400 && res.status !== 422 && res.status !== 404) return null;
+      if (res.status !== 400 && res.status !== 422 && res.status !== 404)
+        return { audio: null, mayBeBilled: res.status >= 500 };
     } catch (err) {
       console.error("ElevenLabs TTS erro de rede", err instanceof Error ? err.name : "unknown");
-      return null;
+      return { audio: null, mayBeBilled: true };
     }
   }
-  return null;
+  return { audio: null, mayBeBilled: false };
 }
 
 const SceneNarrateInput = z.object({
@@ -263,8 +279,9 @@ export const narrateScene = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((input: unknown) => SceneNarrateInput.parse(input))
   .handler(async ({ data }): Promise<NarrateResult> => {
-    const apiKey = process.env["ELEVENLABS_API_KEY"];
-    const scene = CUTSCENES[data.scene];
+    const { getServerEnv } = await import("@/lib/cloudflare-env.server");
+    const apiKey = getServerEnv("ELEVENLABS_API_KEY");
+    const scene = Object.hasOwn(CUTSCENES, data.scene) ? CUTSCENES[data.scene] : undefined;
     const current = scene?.lines[data.line];
     const text = current?.text;
     if (!apiKey || !scene || !text) return { ok: false, reason: "unavailable" };
@@ -285,7 +302,7 @@ export const narrateScene = createServerFn({ method: "POST" })
       text,
       format: "mp3_44100_128",
       language: "pt",
-      models: narrationModels("scene"),
+      models: narrationModels("scene", getServerEnv),
       continuity: {
         ...(previousText ? { previousText } : {}),
         ...(nextText ? { nextText } : {}),
@@ -333,10 +350,11 @@ export const narratePrematch = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((input: unknown) => PrematchNarrateInput.parse(input))
   .handler(async ({ data }): Promise<NarrateResult> => {
-    const apiKey = process.env["ELEVENLABS_API_KEY"];
+    const { getServerEnv } = await import("@/lib/cloudflare-env.server");
+    const apiKey = getServerEnv("ELEVENLABS_API_KEY");
     const { CLUBS } = await import("@/game/data/leagues");
-    const home = CLUBS[data.home];
-    const away = CLUBS[data.away];
+    const home = Object.hasOwn(CLUBS, data.home) ? CLUBS[data.home] : undefined;
+    const away = Object.hasOwn(CLUBS, data.away) ? CLUBS[data.away] : undefined;
     if (!apiKey || !home || !away) return { ok: false, reason: "unavailable" };
     const { reserveAiBudget } = await import("@/lib/ai-budget.server");
     if (!(await reserveAiBudget("voice"))) return { ok: false, reason: "unavailable" };
@@ -346,7 +364,7 @@ export const narratePrematch = createServerFn({ method: "POST" })
       text: prematchIntroText(safeTeam(home.name), safeTeam(away.name), data.round),
       format: "mp3_44100_128",
       language: "pt",
-      models: narrationModels("scene"),
+      models: narrationModels("scene", getServerEnv),
       continuity: {},
       voiceSettings: {
         stability: 0.4,

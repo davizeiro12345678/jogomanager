@@ -7,6 +7,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { Database } from "@/integrations/supabase/database";
+import { getServerEnv } from "./cloudflare-env.server";
 
 const GATEWAY_URL = "https://connector-gateway.lovable.dev/firebase_messaging";
 /** Upper bound of device tokens contacted for a single event. */
@@ -41,8 +42,8 @@ export function isDeadToken(status: number, body: string): boolean {
 }
 
 function gatewayKeys(): { lovableKey: string; fcmKey: string } | null {
-  const lovableKey = process.env["LOVABLE_API_KEY"];
-  const fcmKey = process.env["FIREBASE_MESSAGING_API_KEY"];
+  const lovableKey = getServerEnv("LOVABLE_API_KEY");
+  const fcmKey = getServerEnv("FIREBASE_MESSAGING_API_KEY");
   return lovableKey && fcmKey ? { lovableKey, fcmKey } : null;
 }
 
@@ -73,6 +74,7 @@ export async function sendPushToTokens(
       try {
         const res = await fetch(`${GATEWAY_URL}/v1/projects/_/messages:send`, {
           method: "POST",
+          redirect: "manual",
           headers: {
             Authorization: `Bearer ${keys.lovableKey}`,
             "X-Connection-Api-Key": keys.fcmKey,

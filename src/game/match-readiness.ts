@@ -53,6 +53,7 @@ export function matchAttributes(
   seed: string,
   side: "home" | "away",
   source?: AttributeSource,
+  sharedTeamDay?: number,
 ) {
   p = normalizedPlayerRatings(effectivePlayer(p, source));
   const rnd = makeRng(`player-day:${seed}:${side}:${p.id}`);
@@ -60,7 +61,8 @@ export function matchAttributes(
   const consistency =
     p.personality === "temperamental" ? 1.4 : p.personality === "profissional" ? 0.7 : 1;
   const regularity = Math.max(0.8, Math.min(1.2, 1 - (detailed.consistency - 65) * 0.005));
-  const variation = teamDay(seed, side) + (rnd() + rnd() - 1) * 3 * consistency * regularity;
+  const variation =
+    (sharedTeamDay ?? teamDay(seed, side)) + (rnd() + rnd() - 1) * 3 * consistency * regularity;
   const readiness =
     (bounded(p.form, 60, 0, 100) - 60) * 0.045 +
     (bounded(p.morale, 70, 0, 100) - 70) * 0.02 -

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import * as THREE from "three";
 
 import { emptyPose } from "./animation-core";
 import { gaitPoseAt } from "./gait-kinematics";
@@ -10,7 +11,12 @@ import {
   lookWithPhysique,
   proportionsFor,
 } from "./player-model";
-import { anatomicalLimb, forearmTattooSurface, type LimbProfile } from "./rig-geometry";
+import {
+  anatomicalLimb,
+  athleticTorsoSurface,
+  forearmTattooSurface,
+  type LimbProfile,
+} from "./rig-geometry";
 import { tattooAlphaMask } from "./rig-materials";
 import { shirtPanelU } from "./rig-body";
 
@@ -254,4 +260,23 @@ describe("three dimensional sole contact", () => {
     expect(contact.ankleRFix).toBe(0);
     expect(contact.contactL).toBeGreaterThan(0.9);
   });
+});
+
+it("blends portrait chest and back contours across the flank", () => {
+  const surface = new THREE.BufferGeometry();
+  surface.setAttribute(
+    "position",
+    new THREE.Float32BufferAttribute(
+      [0.67, 0.56, -0.00001, 0.67, 0.56, 0.00001, 0.67, 0.57, 0.00001],
+      3,
+    ),
+  );
+  const legacy = athleticTorsoSurface(surface.clone(), 1, 1);
+  athleticTorsoSurface(surface, 1, 1, true);
+  const blend = surface.getAttribute("position");
+  const hardEdge = legacy.getAttribute("position");
+  expect(Math.abs(hardEdge.getZ(0) - hardEdge.getZ(1))).toBeGreaterThan(0.01);
+  expect(Math.abs(blend.getZ(0) - blend.getZ(1))).toBeLessThan(0.0001);
+  surface.dispose();
+  legacy.dispose();
 });

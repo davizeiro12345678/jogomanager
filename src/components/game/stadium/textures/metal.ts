@@ -30,33 +30,33 @@ function cv(w: number, h: number) {
 /* ----------------------------------------------------------- metal escovado */
 
 function makeBrushed() {
-  const made = cv(512, 512);
+  const made = cv(256, 256);
   if (!made) return null;
   const { c, ctx } = made;
   const rand = rng(0x3e7a1);
 
   ctx.fillStyle = "#8d949b";
-  ctx.fillRect(0, 0, 512, 512);
+  ctx.fillRect(0, 0, 256, 256);
 
   // riscos horizontais do escovado
-  for (let i = 0; i < 2600; i++) {
-    const y = rand() * 512;
-    const x = rand() * 512;
-    const len = 20 + rand() * 160;
+  for (let i = 0; i < 600; i++) {
+    const y = rand() * 256;
+    const x = rand() * 256;
+    const len = 12 + rand() * 88;
     const v = 120 + Math.floor(rand() * 90);
-    ctx.strokeStyle = `rgba(${v},${v + 4},${v + 10},${0.05 + rand() * 0.12})`;
-    ctx.lineWidth = rand() < 0.85 ? 1 : 2;
+    ctx.strokeStyle = `rgba(${v},${v + 4},${v + 10},${0.06 + rand() * 0.14})`;
+    ctx.lineWidth = rand() < 0.85 ? 1 : 1.5;
     ctx.beginPath();
     ctx.moveTo(x, y);
-    ctx.lineTo(x + len, y + (rand() - 0.5) * 1.5);
+    ctx.lineTo(x + len, y + (rand() - 0.5) * 1.1);
     ctx.stroke();
   }
 
   // oxidação e sujeira acumulada
-  for (let i = 0; i < 90; i++) {
-    const x = rand() * 512;
-    const y = rand() * 512;
-    const r = 6 + rand() * 40;
+  for (let i = 0; i < 32; i++) {
+    const x = rand() * 256;
+    const y = rand() * 256;
+    const r = 4 + rand() * 22;
     const g = ctx.createRadialGradient(x, y, 0, x, y, r);
     g.addColorStop(0, `rgba(96,72,48,${0.05 + rand() * 0.16})`);
     g.addColorStop(1, "rgba(96,72,48,0)");
@@ -67,15 +67,15 @@ function makeBrushed() {
   }
 
   // rebites em linha, dando escala à estrutura
-  for (let x = 16; x < 512; x += 64) {
-    for (let y = 16; y < 512; y += 64) {
+  for (let x = 8; x < 256; x += 32) {
+    for (let y = 8; y < 256; y += 32) {
       ctx.fillStyle = "rgba(60,66,72,0.55)";
       ctx.beginPath();
-      ctx.arc(x, y, 3.2, 0, Math.PI * 2);
+      ctx.arc(x, y, 1.8, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = "rgba(220,226,232,0.28)";
       ctx.beginPath();
-      ctx.arc(x - 0.9, y - 0.9, 1.6, 0, Math.PI * 2);
+      ctx.arc(x - 0.5, y - 0.5, 0.9, 0, Math.PI * 2);
       ctx.fill();
     }
   }
@@ -99,21 +99,21 @@ export function metalAlbedo() {
 /* ------------------------------------------------------ rugosidade do metal */
 
 function makeMetalRough() {
-  const made = cv(512, 512);
+  const made = cv(256, 256);
   if (!made) return null;
   const { c, ctx } = made;
   const rand = rng(0x3e7b2);
   ctx.fillStyle = "#6a6a6a";
-  ctx.fillRect(0, 0, 512, 512);
-  for (let i = 0; i < 1800; i++) {
-    const y = rand() * 512;
-    const x = rand() * 512;
+  ctx.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 600; i++) {
+    const y = rand() * 256;
+    const x = rand() * 256;
     const v = 70 + Math.floor(rand() * 110);
-    ctx.strokeStyle = `rgba(${v},${v},${v},0.2)`;
+    ctx.strokeStyle = `rgba(${v},${v},${v},0.22)`;
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.moveTo(x, y);
-    ctx.lineTo(x + 30 + rand() * 120, y);
+    ctx.lineTo(x + 16 + rand() * 64, y);
     ctx.stroke();
   }
   const tex = new THREE.CanvasTexture(c);

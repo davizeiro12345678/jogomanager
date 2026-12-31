@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { supabase } from "@/integrations/supabase/client";
+import { getConfiguredSupabaseClient, supabase } from "@/integrations/supabase/client";
 
 const E164 = /^\+[1-9]\d{7,14}$/;
 // Intentionally disabled until Twilio Verify service, approved messaging channels,
@@ -19,9 +19,10 @@ export function PhoneMFASettings() {
   const [cooldownUntil, setCooldownUntil] = useState(0);
 
   useEffect(() => {
-    if (!ENABLED) return;
+    const client = getConfiguredSupabaseClient();
+    if (!ENABLED || !client) return;
     let active = true;
-    void supabase.auth.mfa.listFactors().then(({ data }) => {
+    void client.auth.mfa.listFactors().then(({ data }) => {
       if (active && data?.phone?.length) {
         const enrolled = data.phone.find((item) => item.status === "verified");
         if (enrolled) setFactor({ id: enrolled.id, status: enrolled.status });

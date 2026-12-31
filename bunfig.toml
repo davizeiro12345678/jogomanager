@@ -4,4 +4,5 @@ saveTextLockfile = true
 minimumReleaseAge = 604800
 # Existing project-specific exemptions bypass the seven-day guard; audit each
 # before adding any.
-minimumReleaseAgeExcludes = ["@lovable.dev/vite-tanstack-config", "@lovable.dev/mcp-js", "@lovable.dev/email-js", "@lovable.dev/webhooks-js"]
+# websocket-driver: pin 0.8.3 override (GHSA-mxfr-rg9v-vp3c / GHSA-pgmr-8h6h-x8vv).
+minimumReleaseAgeExcludes = ["@lovable.dev/vite-tanstack-config", "@lovable.dev/mcp-js", "@lovable.dev/email-js", "@lovable.dev/webhooks-js", "websocket-driver"]

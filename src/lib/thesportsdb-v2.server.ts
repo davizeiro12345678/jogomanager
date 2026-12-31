@@ -2,17 +2,20 @@
  * Cliente TheSportsDB v2 (Premium). A chave vai no cabeçalho X-API-KEY e é
  * lida só no servidor — nunca aparece em URL nem em log.
  */
+import { getServerEnv } from "./cloudflare-env.server";
+
 const BASE = "https://www.thesportsdb.com/api/v2/json";
 
 type Json = Record<string, unknown>;
 
 async function v2(path: string): Promise<Json | null> {
-  const key = process.env["THESPORTSDB_API_KEY"];
+  const key = getServerEnv("THESPORTSDB_API_KEY");
   if (!key) return null;
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
       const res = await fetch(`${BASE}/${path}`, {
         headers: { "X-API-KEY": key, accept: "application/json" },
+        redirect: "manual",
         signal: AbortSignal.timeout(12_000),
       });
       if (res.status === 429) {

@@ -91,3 +91,21 @@ test("all browser modules avoid computed access to mandatory public auth variabl
   }
   scan(fileURLToPath(new URL("../src/", import.meta.url)));
 });
+
+test("production Vite build receives only the public Turnstile site key", () => {
+  const workflow = readFileSync(
+    new URL("../.github/workflows/cloudflare-production.yml", import.meta.url),
+    "utf8",
+  );
+  const build = workflow
+    .split("- name: Build and publish Worker with Wrangler")[1]
+    ?.split("- name:")[0];
+  assert.ok(build, "production build step must exist");
+  assert.match(
+    build,
+    /VITE_AUTH_TURNSTILE_SITE_KEY:\s*\$\{\{\s*vars\.VITE_AUTH_TURNSTILE_SITE_KEY\s*\}\}/,
+  );
+  assert.doesNotMatch(build, /VITE_[A-Z0-9_]*(?:TURNSTILE|CAPTCHA)[A-Z0-9_]*SECRET/i);
+  const page = readFileSync(new URL("../src/pages/auth.tsx", import.meta.url), "utf8");
+  assert.ok(page.includes("import.meta.env.VITE_AUTH_TURNSTILE_SITE_KEY"));
+});

@@ -91,9 +91,14 @@ export function seasonPrize(position: number, clubStrength: number): number {
 }
 
 export function formatMoney(v: number, decimals = 1, locale = "pt-BR"): string {
-  return `€${v.toLocaleString(locale, { minimumFractionDigits: decimals, maximumFractionDigits: decimals })}M`;
+  const amount = Math.abs(v).toLocaleString(locale, {
+    minimumFractionDigits: decimals,
+    maximumFractionDigits: decimals,
+  });
+  // The sign goes before the currency: -€2,2M, not €-2,2M. Nothing is not a debt.
+  return `${v < 0 && /[1-9]/.test(amount) ? "-" : ""}€${amount}M`;
 }
 
 export function formatWage(v: number, locale = "pt-BR"): string {
-  return `€${v.toLocaleString(locale)}k/${locale.startsWith("pt") ? "sem" : "week"}`;
+  return `€${v.toLocaleString(locale)}k/${/^(?:pt|es)/.test(locale) ? "sem" : "week"}`;
 }

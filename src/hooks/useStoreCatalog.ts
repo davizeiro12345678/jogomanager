@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 
-import { supabase } from "@/integrations/supabase/client";
+import { getConfiguredSupabaseClient } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
 
 /**
@@ -29,7 +29,9 @@ export function useStoreCatalog() {
   return useQuery({
     queryKey: ["store_products", "public-catalog"],
     queryFn: async (): Promise<StoreCatalogProduct[]> => {
-      const { data, error } = await supabase
+      const client = getConfiguredSupabaseClient();
+      if (!client) return [];
+      const { data, error } = await client
         .from("store_products")
         .select(
           "key, name, description, price_cents, currency, coins, kind, sale_percent_off, sale_starts_at, sale_ends_at, contents",

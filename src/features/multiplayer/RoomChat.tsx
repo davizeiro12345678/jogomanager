@@ -2,7 +2,7 @@ import { Flag, Send, Volume2, VolumeX } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useT } from "@/i18n/provider";
 import { roomChatMessages } from "@/i18n/room-chat-messages";
-import { supabase } from "@/integrations/supabase/client";
+import * as supabaseClientModule from "@/integrations/supabase/client";
 import { canJoinRoomChat } from "@/lib/room-chat-access";
 import { appendRoomChatMessage } from "@/lib/room-chat-messages";
 
@@ -60,13 +60,20 @@ export function RoomChat({ roomId, userId }: { roomId: string; userId: string })
   const [text, setText] = useState("");
   const [feedback, setFeedback] = useState<string | null>(null);
   const [status, setStatus] = useState<RoomChatStatus>("checking");
-  const chanRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
+  const chanRef = useRef<ReturnType<typeof supabaseClientModule.supabase.channel> | null>(null);
   const pendingSend = useRef<{ text: string; id: string } | null>(null);
   const sendingRef = useRef(false);
   const [sending, setSending] = useState(false);
   const [hideOpponent, setHideOpponent] = useState(false);
 
   useEffect(() => {
+    const client = Object.hasOwn(supabaseClientModule, "getConfiguredSupabaseClient")
+      ? supabaseClientModule.getConfiguredSupabaseClient()
+      : supabaseClientModule.supabase;
+    if (!client) {
+      setStatus("unavailable");
+      return;
+    }
     let disposed = false;
     setMsgs([]);
     setFeedback(null);
@@ -77,7 +84,7 @@ export function RoomChat({ roomId, userId }: { roomId: string; userId: string })
       disposed = true;
       const ch = chanRef.current;
       chanRef.current = null;
-      if (ch) void supabase.removeChannel(ch);
+      if (ch) void client.removeChannel(ch);
     };
 
     const joinRoomChat = async () => {
@@ -85,14 +92,14 @@ export function RoomChat({ roomId, userId }: { roomId: string; userId: string })
         const {
           data: { user },
           error: authError,
-        } = await supabase.auth.getUser();
+        } = await client.auth.getUser();
         if (disposed) return;
         if (authError || !user || user.id !== userId) {
           setStatus("unavailable");
           return;
         }
 
-        const { data: membership, error: membershipError } = await supabase
+        const { data: membership, error: membershipError } = await client
           .from("match_rooms")
           .select("id, host_id, guest_id, status")
           .eq("id", roomId)
@@ -106,14 +113,14 @@ export function RoomChat({ roomId, userId }: { roomId: string; userId: string })
         }
 
         // The UI check improves feedback; realtime.messages RLS is the security boundary.
-        await supabase.realtime.setAuth();
+        await client.realtime.setAuth();
       } catch {
         if (!disposed) setStatus("unavailable");
         return;
       }
       if (disposed) return;
 
-      const ch = supabase.channel(`room-chat-${roomId}`, {
+      const ch = client.channel(`room-chat-${roomId}`, {
         config: { private: true, broadcast: { self: true } },
       });
       chanRef.current = ch;

@@ -10,7 +10,9 @@ type BuildRequest = Readonly<{
   fieldX: number;
 }>;
 
-self.onmessage = ({ data }: MessageEvent<BuildRequest>) => {
+self.onmessage = (event: MessageEvent<BuildRequest>) => {
+  if (!event.isTrusted || (event.origin && event.origin !== self.location.origin)) return;
+  const { data } = event;
   if (data.type !== "build") return;
   const buffers = buildGrassInstanceBuffers(
     data.chunks,

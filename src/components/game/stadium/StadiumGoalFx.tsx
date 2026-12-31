@@ -68,13 +68,25 @@ export function GoalFx({
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
   }, [col, fixtureKey]);
 
+  useEffect(() => {
+    const confetti = ref.current;
+    const plumes = smoke.current;
+    return () => {
+      confetti?.dispose();
+      plumes?.dispose();
+    };
+  }, []);
+
   useFrame(({ clock }, rawDt) => {
     const dt = Math.min(rawDt, 0.05);
     const mesh = ref.current;
     if (!mesh) return;
     mesh.count = count;
-    mesh.visible = count > 0 && goalPulse.current > 0.01;
-    if (goalPulse.current <= 0.01 && !armed.current) return;
+    const active = count > 0 && goalPulse.current > 0.01;
+    mesh.visible = active;
+    const sm = smoke.current;
+    if (sm && (!active || goalPulse.current <= 0.05)) sm.visible = false;
+    if (!active && !armed.current) return;
 
     if (goalPulse.current > 0.9 && !armed.current) {
       armed.current = true;
@@ -108,15 +120,16 @@ export function GoalFx({
     }
     mesh.instanceMatrix.needsUpdate = true;
 
-    const sm = smoke.current;
     if (sm) {
       const glow = goalPulse.current;
+      sm.visible = glow > 0.05;
+      if (!sm.visible) return;
       for (let i = 0; i < 12; i++) {
         const side = i < 6 ? -1 : 1;
         const t = (clock.elapsedTime * 0.35 + i * 0.17) % 1;
         dummy.position.set(side * (FIELD_X + 6), 1 + t * 12, (i % 6) * 6 - 15);
         dummy.rotation.set(0, 0, t * 1.5);
-        dummy.scale.setScalar(glow > 0.05 ? (2 + t * 9) * glow : 0.0001);
+        dummy.scale.setScalar((2 + t * 9) * glow);
         dummy.updateMatrix();
         sm.setMatrixAt(i, dummy.matrix);
       }
@@ -129,13 +142,19 @@ export function GoalFx({
     <group>
       <instancedMesh
         ref={ref}
+        visible={false}
         frustumCulled={false}
         args={[undefined, undefined, GOAL_FX_POOL_CAPACITY]}
       >
         <planeGeometry args={[0.28, 0.16]} />
         <meshBasicMaterial side={THREE.DoubleSide} toneMapped={false} />
       </instancedMesh>
-      <instancedMesh ref={smoke} frustumCulled={false} args={[undefined, undefined, 12]}>
+      <instancedMesh
+        ref={smoke}
+        visible={false}
+        frustumCulled={false}
+        args={[undefined, undefined, 12]}
+      >
         <planeGeometry args={[1, 1]} />
         <meshBasicMaterial
           color="#ff6a3d"

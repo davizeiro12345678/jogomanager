@@ -1,5 +1,7 @@
 import { expect, it } from "vitest";
 import {
+  FOUL_MARK,
+  foulMarkTurn,
   officialCue,
   officialGestureWeight,
   officialShirt,
@@ -12,6 +14,19 @@ it("consumes simultaneous counters once without stale foul/card gestures on the 
   expect(officialCue(next, next, "ref")).toBe("none");
   expect(officialCue(zero, { ...zero, offsides: 1 }, "ref")).toBe("none");
   expect(officialCue(zero, { ...zero, offsides: 1 }, "ar1")).toBe("offside");
+});
+it("sprays a short arc ahead of the ball toward the goal being attacked", () => {
+  const ahead = (turn: number) => {
+    const middle = FOUL_MARK.start + FOUL_MARK.length / 2 + turn;
+    return { x: Math.cos(middle) * FOUL_MARK.outer, side: Math.sin(middle) * FOUL_MARK.outer };
+  };
+  // Away fouled home, so home kicks toward +x; the reverse opens toward -x.
+  expect(ahead(foulMarkTurn(2, 2)).x).toBeCloseTo(FOUL_MARK.outer, 6);
+  expect(ahead(foulMarkTurn(2, 3)).x).toBeCloseTo(-FOUL_MARK.outer, 6);
+  expect(ahead(foulMarkTurn(2, 3)).side).toBeCloseTo(0, 6);
+  // Clear of the 11 cm ball and never behind it.
+  expect(FOUL_MARK.inner).toBeGreaterThan(0.2);
+  expect(FOUL_MARK.length).toBeLessThan(Math.PI);
 });
 it("chooses a contrasting uniform for a yellow/green fixture", () => {
   expect(officialShirt("#e5ca39", "#39cbd5")).toBe("#ed729b");

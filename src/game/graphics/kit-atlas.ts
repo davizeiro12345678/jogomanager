@@ -22,6 +22,7 @@ import {
   type Kit,
   type KitDetail,
 } from "@/game/kits";
+import { clothAlbedo } from "@/game/player-morphology";
 
 export type { KitDetail };
 
@@ -49,14 +50,16 @@ export function kitDetailFor({
   return lod === 0 || closeUp ? "hero" : "squad";
 }
 
-/** Textura da camisa já com o nível de detalhe certo para a distância. */
+/** Textura da camisa já com o nível de detalhe certo para a distância. Cada cor
+ * recebe aqui o teto do tecido: o corpo combina com as mangas, que não têm
+ * textura, qualquer que seja o padrão da camisa. */
 export function kitTextureFor(
   kit: Kit,
   number: number,
   name: string | undefined,
   request: KitRequest = {},
 ): ReturnType<typeof kitTexture> {
-  return kitTexture(kit, number, name, kitDetailFor(request));
+  return kitTexture(kit, number, name, kitDetailFor(request), clothAlbedo);
 }
 
 export interface KitBudget {
@@ -73,7 +76,7 @@ const MB = 1024 * 1024;
 /** Orçamento de textura de camisa por qualidade. */
 export function kitBudget(quality: "alta" | "media" | "baixa" = "media"): KitBudget {
   const stats = kitTextureStats();
-  const limitBytes = (quality === "alta" ? 16 : 8) * MB;
+  const limitBytes = (quality === "alta" ? 32 : 12) * MB;
   return { ...stats, limitBytes, overBudget: stats.bytes > limitBytes };
 }
 

@@ -26,8 +26,8 @@ const KIND_STYLE: Record<NewsKind, { label: string; cls: string }> = {
 };
 
 export function NewsPage() {
-  const { career } = useCareer();
-  if (!career) return <NoCareer />;
+  const { career, isLoading } = useCareer();
+  if (!career) return <NoCareer loading={isLoading} />;
 
   return (
     <GameShell career={career}>
@@ -52,7 +52,7 @@ export function NewsPage() {
                   <article className="rounded-xl border border-border/40 bg-background/40 p-4">
                     <div className="flex items-center gap-2">
                       <span
-                        className={`rounded px-2 py-0.5 text-[10px] font-medium uppercase tracking-wider ${style.cls}`}
+                        className={`rounded px-2 py-0.5 text-[11px] font-medium uppercase tracking-wider ${style.cls}`}
                       >
                         {style.label}
                       </span>

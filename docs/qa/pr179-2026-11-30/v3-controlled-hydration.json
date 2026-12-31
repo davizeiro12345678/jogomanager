@@ -1,0 +1,1352 @@
+{
+  "base": "addd75efff99c0355e3e47b9e82b5792fe1c948a",
+  "scope": "Isolated local Vite preview, fresh cache per variant, four Chrome processes per variant, same 2 routes and 2 viewport sizes. Sequential non-randomized experiment; not a production benchmark.",
+  "scan": {
+    "baseline": true,
+    "excluded": false,
+    "committed": false
+  },
+  "rows": [
+    {
+      "mode": "baseline",
+      "route": "/sobre",
+      "width": 390,
+      "exceptions": [],
+      "failed": [
+        {
+          "path": "/sobre",
+          "error": "net::ERR_ABORTED"
+        }
+      ],
+      "httpErrors": [],
+      "samples": [
+        {
+          "ms": 3086,
+          "main": 1,
+          "busy": "true",
+          "buttons": [
+            {
+              "text": "Aceitar",
+              "disabled": true
+            },
+            {
+              "text": "Só o essencial",
+              "disabled": true
+            }
+          ],
+          "overflow": 0
+        },
+        {
+          "ms": 5096,
+          "main": 1,
+          "busy": "true",
+          "buttons": [
+            {
+              "text": "Aceitar",
+              "disabled": true
+            },
+            {
+              "text": "Só o essencial",
+              "disabled": true
+            }
+          ],
+          "overflow": 0
+        }
+      ],
+      "http": 200,
+      "error": "Error: page.evaluate: Execution context was destroyed, most likely because of a navigation"
+    },
+    {
+      "mode": "baseline",
+      "route": "/sobre",
+      "width": 1440,
+      "exceptions": [],
+      "failed": [
+        {
+          "path": "/sobre",
+          "error": "net::ERR_ABORTED"
+        }
+      ],
+      "httpErrors": [],
+      "samples": [
+        {
+          "ms": 3118,
+          "main": 1,
+          "busy": "true",
+          "buttons": [
+            {
+              "text": "Aceitar",
+              "disabled": true
+            },
+            {
+              "text": "Só o essencial",
+              "disabled": true
+            }
+          ],
+          "overflow": 0
+        },
+        {
+          "ms": 5139,
+          "main": 1,
+          "busy": "true",
+          "buttons": [
+            {
+              "text": "Aceitar",
+              "disabled": true
+            },
+            {
+              "text": "Só o essencial",
+              "disabled": true
+            }
+          ],
+          "overflow": 0
+        }
+      ],
+      "http": 200,
+      "error": "Error: page.evaluate: Execution context was destroyed, most likely because of a navigation"
+    },
+    {
+      "mode": "baseline",
+      "route": "/partida-rapida",
+      "width": 390,
+      "exceptions": [],
+      "failed": [
+        {
+          "path": "/src/routeTree.gen.ts",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "path": "/@fs/home/jmadmin/pr179-deep-qa-0noCTU/repo/node_modules/@tanstack/react-start-client/dist/esm/Hydrate.js",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "path": "/@fs/home/jmadmin/pr179-deep-qa-0noCTU/repo/node_modules/@tanstack/router-core/dist/esm/ssr/serializer/rawStreamCodec.js",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "path": "/@fs/home/jmadmin/pr179-deep-qa-0noCTU/repo/node_modules/seroval/dist/dev/shared.js",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "path": "/@fs/home/jmadmin/pr179-deep-qa-0noCTU/repo/node_modules/seroval/dist/dev/validator.js",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "path": "/@fs/home/jmadmin/pr179-deep-qa-0noCTU/repo/node_modules/seroval/dist/dev/typed-array-C3haUQv_.js",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "path": "/@fs/home/jmadmin/pr179-deep-qa-0noCTU/repo/node_modules/@tanstack/start-client-core/dist/esm/safeObjectMerge.js",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "path": "/@fs/home/jmadmin/pr179-deep-qa-0noCTU/repo/node_modules/@tanstack/start-client-core/dist/esm/createServerFn.js",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "path": "/@fs/home/jmadmin/pr179-deep-qa-0noCTU/repo/node_modules/@tanstack/start-client-core/dist/esm/createMiddleware.js",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "path": "/@fs/home/jmadmin/pr179-deep-qa-0noCTU/repo/node_modules/@tanstack/start-client-core/dist/esm/createCsrfMiddleware.js",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "path": "/@fs/home/jmadmin/pr179-deep-qa-0noCTU/repo/node_modules/@tanstack/start-client-core/dist/esm/createStart.js",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "path": "/@fs/home/jmadmin/pr179-deep-qa-0noCTU/repo/node_modules/@tanstack/start-client-core/dist/esm/getRouterInstance.js",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "path": "/@fs/home/jmadmin/pr179-deep-qa-0noCTU/repo/node_modules/@tanstack/start-client-core/dist/esm/getGlobalStartContext.js",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "path": "/@fs/home/jmadmin/pr179-deep-qa-0noCTU/repo/node_modules/@tanstack/start-fn-stubs/dist/esm/index.js",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "path": "/.vite-qa-controlled-baseline/deps/rolldown-runtime-BPOCksWG.js",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "path": "/.vite-qa-controlled-baseline/deps/react.js",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "path": "/.vite-qa-controlled-baseline/deps/react_jsx-runtime.js",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "path": "/partida-rapida",
+          "error": "net::ERR_ABORTED"
+        }
+      ],
+      "httpErrors": [],
+      "samples": [
+        {
+          "ms": 4262,
+          "main": 0,
+          "busy": "true",
+          "buttons": [
+            {
+              "text": "Aceitar",
+              "disabled": true
+            },
+            {
+              "text": "Só o essencial",
+              "disabled": true
+            }
+          ],
+          "overflow": 0
+        },
+        {
+          "ms": 6294,
+          "main": 1,
+          "busy": "true",
+          "buttons": [
+            {
+              "text": "Aceitar",
+              "disabled": true
+            },
+            {
+              "text": "Só o essencial",
+              "disabled": true
+            }
+          ],
+          "overflow": 0
+        },
+        {
+          "ms": 8345,
+          "main": 1,
+          "busy": "true",
+          "buttons": [
+            {
+              "text": "Aceitar",
+              "disabled": true
+            },
+            {
+              "text": "Só o essencial",
+              "disabled": true
+            }
+          ],
+          "overflow": 0
+        },
+        {
+          "ms": 10376,
+          "main": 1,
+          "busy": "true",
+          "buttons": [
+            {
+              "text": "Aceitar",
+              "disabled": true
+            },
+            {
+              "text": "Só o essencial",
+              "disabled": true
+            }
+          ],
+          "overflow": 0
+        },
+        {
+          "ms": 12381,
+          "main": 1,
+          "busy": "true",
+          "buttons": [
+            {
+              "text": "Aceitar",
+              "disabled": true
+            },
+            {
+              "text": "Só o essencial",
+              "disabled": true
+            }
+          ],
+          "overflow": 0
+        }
+      ],
+      "http": 200,
+      "error": "Error: page.evaluate: Execution context was destroyed, most likely because of a navigation"
+    },
+    {
+      "mode": "baseline",
+      "route": "/partida-rapida",
+      "width": 1440,
+      "exceptions": [],
+      "failed": [
+        {
+          "path": "/src/routeTree.gen.ts",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "path": "/@fs/home/jmadmin/pr179-deep-qa-0noCTU/repo/node_modules/seroval/dist/dev/typed-array-C3haUQv_.js",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "path": "/@fs/home/jmadmin/pr179-deep-qa-0noCTU/repo/node_modules/@tanstack/start-client-core/dist/esm/safeObjectMerge.js",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "path": "/@fs/home/jmadmin/pr179-deep-qa-0noCTU/repo/node_modules/@tanstack/start-client-core/dist/esm/createServerFn.js",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "path": "/@fs/home/jmadmin/pr179-deep-qa-0noCTU/repo/node_modules/@tanstack/start-client-core/dist/esm/createMiddleware.js",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "path": "/@fs/home/jmadmin/pr179-deep-qa-0noCTU/repo/node_modules/@tanstack/start-client-core/dist/esm/createCsrfMiddleware.js",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "path": "/@fs/home/jmadmin/pr179-deep-qa-0noCTU/repo/node_modules/@tanstack/start-client-core/dist/esm/createStart.js",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "path": "/@fs/home/jmadmin/pr179-deep-qa-0noCTU/repo/node_modules/@tanstack/start-client-core/dist/esm/getRouterInstance.js",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "path": "/@fs/home/jmadmin/pr179-deep-qa-0noCTU/repo/node_modules/@tanstack/start-client-core/dist/esm/getGlobalStartContext.js",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "path": "/@fs/home/jmadmin/pr179-deep-qa-0noCTU/repo/node_modules/@tanstack/start-fn-stubs/dist/esm/index.js",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "path": "/.vite-qa-controlled-baseline/deps/rolldown-runtime-BPOCksWG.js",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "path": "/.vite-qa-controlled-baseline/deps/react.js",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "path": "/.vite-qa-controlled-baseline/deps/react_jsx-runtime.js",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "path": "/partida-rapida",
+          "error": "net::ERR_ABORTED"
+        }
+      ],
+      "httpErrors": [],
+      "samples": [
+        {
+          "ms": 4211,
+          "main": 0,
+          "busy": "true",
+          "buttons": [
+            {
+              "text": "Aceitar",
+              "disabled": true
+            },
+            {
+              "text": "Só o essencial",
+              "disabled": true
+            }
+          ],
+          "overflow": 0
+        },
+        {
+          "ms": 6229,
+          "main": 1,
+          "busy": "true",
+          "buttons": [
+            {
+              "text": "Aceitar",
+              "disabled": true
+            },
+            {
+              "text": "Só o essencial",
+              "disabled": true
+            }
+          ],
+          "overflow": 0
+        },
+        {
+          "ms": 8277,
+          "main": 1,
+          "busy": "true",
+          "buttons": [
+            {
+              "text": "Aceitar",
+              "disabled": true
+            },
+            {
+              "text": "Só o essencial",
+              "disabled": true
+            }
+          ],
+          "overflow": 0
+        },
+        {
+          "ms": 10289,
+          "main": 1,
+          "busy": "true",
+          "buttons": [
+            {
+              "text": "Aceitar",
+              "disabled": true
+            },
+            {
+              "text": "Só o essencial",
+              "disabled": true
+            }
+          ],
+          "overflow": 0
+        },
+        {
+          "ms": 12325,
+          "main": 1,
+          "busy": "true",
+          "buttons": [
+            {
+              "text": "Aceitar",
+              "disabled": true
+            },
+            {
+              "text": "Só o essencial",
+              "disabled": true
+            }
+          ],
+          "overflow": 0
+        }
+      ],
+      "http": 200,
+      "error": "Error: page.evaluate: Execution context was destroyed, most likely because of a navigation"
+    },
+    {
+      "mode": "committed",
+      "route": "/sobre",
+      "width": 390,
+      "exceptions": [],
+      "failed": [],
+      "httpErrors": [],
+      "samples": [
+        {
+          "ms": 1616,
+          "main": 1,
+          "busy": "true",
+          "buttons": [
+            {
+              "text": "Aceitar",
+              "disabled": true
+            },
+            {
+              "text": "Só o essencial",
+              "disabled": true
+            }
+          ],
+          "overflow": 0
+        },
+        {
+          "ms": 3649,
+          "main": 1,
+          "busy": "true",
+          "buttons": [
+            {
+              "text": "Aceitar",
+              "disabled": true
+            },
+            {
+              "text": "Só o essencial",
+              "disabled": true
+            }
+          ],
+          "overflow": 0
+        },
+        {
+          "ms": 5740,
+          "main": 1,
+          "busy": "true",
+          "buttons": [
+            {
+              "text": "Aceitar",
+              "disabled": true
+            },
+            {
+              "text": "Só o essencial",
+              "disabled": true
+            }
+          ],
+          "overflow": 0
+        },
+        {
+          "ms": 7911,
+          "main": 1,
+          "busy": "true",
+          "buttons": [
+            {
+              "text": "Aceitar",
+              "disabled": true
+            },
+            {
+              "text": "Só o essencial",
+              "disabled": true
+            }
+          ],
+          "overflow": 0
+        },
+        {
+          "ms": 10035,
+          "main": 1,
+          "busy": "true",
+          "buttons": [
+            {
+              "text": "Aceitar",
+              "disabled": true
+            },
+            {
+              "text": "Só o essencial",
+              "disabled": true
+            }
+          ],
+          "overflow": 0
+        },
+        {
+          "ms": 12058,
+          "main": 1,
+          "busy": "true",
+          "buttons": [
+            {
+              "text": "Aceitar",
+              "disabled": true
+            },
+            {
+              "text": "Só o essencial",
+              "disabled": true
+            }
+          ],
+          "overflow": 0
+        },
+        {
+          "ms": 14068,
+          "main": 1,
+          "busy": "true",
+          "buttons": [
+            {
+              "text": "Aceitar",
+              "disabled": true
+            },
+            {
+              "text": "Só o essencial",
+              "disabled": true
+            }
+          ],
+          "overflow": 0
+        },
+        {
+          "ms": 16085,
+          "main": 1,
+          "busy": "false",
+          "buttons": [
+            {
+              "text": "Aceitar",
+              "disabled": false
+            },
+            {
+              "text": "Só o essencial",
+              "disabled": false
+            }
+          ],
+          "overflow": 0
+        }
+      ],
+      "http": 200,
+      "consent": true,
+      "final": {
+        "main": 1,
+        "busy": null,
+        "overflow": 0
+      },
+      "screenshot": "committed-0.jpg"
+    },
+    {
+      "mode": "committed",
+      "route": "/sobre",
+      "width": 1440,
+      "exceptions": [],
+      "failed": [],
+      "httpErrors": [],
+      "samples": [
+        {
+          "ms": 1530,
+          "main": 1,
+          "busy": "true",
+          "buttons": [
+            {
+              "text": "Aceitar",
+              "disabled": true
+            },
+            {
+              "text": "Só o essencial",
+              "disabled": true
+            }
+          ],
+          "overflow": 0
+        },
+        {
+          "ms": 3585,
+          "main": 1,
+          "busy": "true",
+          "buttons": [
+            {
+              "text": "Aceitar",
+              "disabled": true
+            },
+            {
+              "text": "Só o essencial",
+              "disabled": true
+            }
+          ],
+          "overflow": 0
+        },
+        {
+          "ms": 5693,
+          "main": 1,
+          "busy": "true",
+          "buttons": [
+            {
+              "text": "Aceitar",
+              "disabled": true
+            },
+            {
+              "text": "Só o essencial",
+              "disabled": true
+            }
+          ],
+          "overflow": 0
+        },
+        {
+          "ms": 7855,
+          "main": 1,
+          "busy": "true",
+          "buttons": [
+            {
+              "text": "Aceitar",
+              "disabled": true
+            },
+            {
+              "text": "Só o essencial",
+              "disabled": true
+            }
+          ],
+          "overflow": 0
+        },
+        {
+          "ms": 9994,
+          "main": 1,
+          "busy": "true",
+          "buttons": [
+            {
+              "text": "Aceitar",
+              "disabled": true
+            },
+            {
+              "text": "Só o essencial",
+              "disabled": true
+            }
+          ],
+          "overflow": 0
+        },
+        {
+          "ms": 12003,
+          "main": 1,
+          "busy": "true",
+          "buttons": [
+            {
+              "text": "Aceitar",
+              "disabled": true
+            },
+            {
+              "text": "Só o essencial",
+              "disabled": true
+            }
+          ],
+          "overflow": 0
+        },
+        {
+          "ms": 14019,
+          "main": 1,
+          "busy": "true",
+          "buttons": [
+            {
+              "text": "Aceitar",
+              "disabled": true
+            },
+            {
+              "text": "Só o essencial",
+              "disabled": true
+            }
+          ],
+          "overflow": 0
+        },
+        {
+          "ms": 16041,
+          "main": 1,
+          "busy": "false",
+          "buttons": [
+            {
+              "text": "Aceitar",
+              "disabled": false
+            },
+            {
+              "text": "Só o essencial",
+              "disabled": false
+            }
+          ],
+          "overflow": 0
+        }
+      ],
+      "http": 200,
+      "consent": true,
+      "final": {
+        "main": 1,
+        "busy": null,
+        "overflow": 0
+      },
+      "screenshot": "committed-1.jpg"
+    },
+    {
+      "mode": "committed",
+      "route": "/partida-rapida",
+      "width": 390,
+      "exceptions": [],
+      "failed": [],
+      "httpErrors": [
+        {
+          "path": "/api/public/football-assets",
+          "status": 503
+        }
+      ],
+      "samples": [
+        {
+          "ms": 6440,
+          "main": 1,
+          "busy": "true",
+          "buttons": [
+            {
+              "text": "Aceitar",
+              "disabled": true
+            },
+            {
+              "text": "Só o essencial",
+              "disabled": true
+            }
+          ],
+          "overflow": 0
+        },
+        {
+          "ms": 8472,
+          "main": 1,
+          "busy": "true",
+          "buttons": [
+            {
+              "text": "Aceitar",
+              "disabled": true
+            },
+            {
+              "text": "Só o essencial",
+              "disabled": true
+            }
+          ],
+          "overflow": 0
+        },
+        {
+          "ms": 10487,
+          "main": 1,
+          "busy": "true",
+          "buttons": [
+            {
+              "text": "Aceitar",
+              "disabled": true
+            },
+            {
+              "text": "Só o essencial",
+              "disabled": true
+            }
+          ],
+          "overflow": 0
+        },
+        {
+          "ms": 12501,
+          "main": 1,
+          "busy": "true",
+          "buttons": [
+            {
+              "text": "Aceitar",
+              "disabled": true
+            },
+            {
+              "text": "Só o essencial",
+              "disabled": true
+            }
+          ],
+          "overflow": 0
+        },
+        {
+          "ms": 14538,
+          "main": 0,
+          "busy": "false",
+          "buttons": [
+            {
+              "text": "Aceitar",
+              "disabled": false
+            },
+            {
+              "text": "Só o essencial",
+              "disabled": false
+            }
+          ],
+          "overflow": 0
+        },
+        {
+          "ms": 16557,
+          "main": 1,
+          "busy": "false",
+          "buttons": [
+            {
+              "text": "Aceitar",
+              "disabled": false
+            },
+            {
+              "text": "Só o essencial",
+              "disabled": false
+            }
+          ],
+          "overflow": 0
+        }
+      ],
+      "http": 200,
+      "consent": true,
+      "final": {
+        "main": 1,
+        "busy": null,
+        "overflow": 0
+      },
+      "whistleChecked": true,
+      "screenshot": "committed-2.jpg"
+    },
+    {
+      "mode": "committed",
+      "route": "/partida-rapida",
+      "width": 1440,
+      "exceptions": [],
+      "failed": [],
+      "httpErrors": [
+        {
+          "path": "/api/public/football-assets",
+          "status": 503
+        }
+      ],
+      "samples": [
+        {
+          "ms": 5609,
+          "main": 0,
+          "busy": "true",
+          "buttons": [
+            {
+              "text": "Aceitar",
+              "disabled": true
+            },
+            {
+              "text": "Só o essencial",
+              "disabled": true
+            }
+          ],
+          "overflow": 0
+        },
+        {
+          "ms": 7733,
+          "main": 1,
+          "busy": "true",
+          "buttons": [
+            {
+              "text": "Aceitar",
+              "disabled": true
+            },
+            {
+              "text": "Só o essencial",
+              "disabled": true
+            }
+          ],
+          "overflow": 0
+        },
+        {
+          "ms": 9799,
+          "main": 1,
+          "busy": "true",
+          "buttons": [
+            {
+              "text": "Aceitar",
+              "disabled": true
+            },
+            {
+              "text": "Só o essencial",
+              "disabled": true
+            }
+          ],
+          "overflow": 0
+        },
+        {
+          "ms": 11847,
+          "main": 1,
+          "busy": "true",
+          "buttons": [
+            {
+              "text": "Aceitar",
+              "disabled": true
+            },
+            {
+              "text": "Só o essencial",
+              "disabled": true
+            }
+          ],
+          "overflow": 0
+        },
+        {
+          "ms": 13867,
+          "main": 1,
+          "busy": "true",
+          "buttons": [
+            {
+              "text": "Aceitar",
+              "disabled": true
+            },
+            {
+              "text": "Só o essencial",
+              "disabled": true
+            }
+          ],
+          "overflow": 0
+        },
+        {
+          "ms": 15894,
+          "main": 1,
+          "busy": "false",
+          "buttons": [
+            {
+              "text": "Aceitar",
+              "disabled": false
+            },
+            {
+              "text": "Só o essencial",
+              "disabled": false
+            }
+          ],
+          "overflow": 0
+        }
+      ],
+      "http": 200,
+      "consent": true,
+      "final": {
+        "main": 1,
+        "busy": null,
+        "overflow": 0
+      },
+      "whistleChecked": true,
+      "screenshot": "committed-3.jpg"
+    },
+    {
+      "mode": "excluded",
+      "route": "/sobre",
+      "width": 390,
+      "exceptions": [],
+      "failed": [],
+      "httpErrors": [],
+      "samples": [
+        {
+          "ms": 911,
+          "main": 1,
+          "busy": "true",
+          "buttons": [
+            {
+              "text": "Aceitar",
+              "disabled": true
+            },
+            {
+              "text": "Só o essencial",
+              "disabled": true
+            }
+          ],
+          "overflow": 0
+        },
+        {
+          "ms": 2945,
+          "main": 1,
+          "busy": "true",
+          "buttons": [
+            {
+              "text": "Aceitar",
+              "disabled": true
+            },
+            {
+              "text": "Só o essencial",
+              "disabled": true
+            }
+          ],
+          "overflow": 0
+        },
+        {
+          "ms": 4949,
+          "main": 1,
+          "busy": "true",
+          "buttons": [
+            {
+              "text": "Aceitar",
+              "disabled": true
+            },
+            {
+              "text": "Só o essencial",
+              "disabled": true
+            }
+          ],
+          "overflow": 0
+        },
+        {
+          "ms": 6957,
+          "main": 1,
+          "busy": "true",
+          "buttons": [
+            {
+              "text": "Aceitar",
+              "disabled": true
+            },
+            {
+              "text": "Só o essencial",
+              "disabled": true
+            }
+          ],
+          "overflow": 0
+        },
+        {
+          "ms": 8962,
+          "main": 1,
+          "busy": "false",
+          "buttons": [
+            {
+              "text": "Aceitar",
+              "disabled": false
+            },
+            {
+              "text": "Só o essencial",
+              "disabled": false
+            }
+          ],
+          "overflow": 0
+        }
+      ],
+      "http": 200,
+      "consent": true,
+      "final": {
+        "main": 1,
+        "busy": null,
+        "overflow": 0
+      },
+      "screenshot": "excluded-0.jpg"
+    },
+    {
+      "mode": "excluded",
+      "route": "/sobre",
+      "width": 1440,
+      "exceptions": [],
+      "failed": [],
+      "httpErrors": [],
+      "samples": [
+        {
+          "ms": 541,
+          "main": 1,
+          "busy": "true",
+          "buttons": [
+            {
+              "text": "Aceitar",
+              "disabled": true
+            },
+            {
+              "text": "Só o essencial",
+              "disabled": true
+            }
+          ],
+          "overflow": 0
+        },
+        {
+          "ms": 2571,
+          "main": 1,
+          "busy": "true",
+          "buttons": [
+            {
+              "text": "Aceitar",
+              "disabled": true
+            },
+            {
+              "text": "Só o essencial",
+              "disabled": true
+            }
+          ],
+          "overflow": 0
+        },
+        {
+          "ms": 4584,
+          "main": 1,
+          "busy": "true",
+          "buttons": [
+            {
+              "text": "Aceitar",
+              "disabled": true
+            },
+            {
+              "text": "Só o essencial",
+              "disabled": true
+            }
+          ],
+          "overflow": 0
+        },
+        {
+          "ms": 6590,
+          "main": 1,
+          "busy": "true",
+          "buttons": [
+            {
+              "text": "Aceitar",
+              "disabled": true
+            },
+            {
+              "text": "Só o essencial",
+              "disabled": true
+            }
+          ],
+          "overflow": 0
+        },
+        {
+          "ms": 8600,
+          "main": 1,
+          "busy": "false",
+          "buttons": [
+            {
+              "text": "Aceitar",
+              "disabled": false
+            },
+            {
+              "text": "Só o essencial",
+              "disabled": false
+            }
+          ],
+          "overflow": 0
+        }
+      ],
+      "http": 200,
+      "consent": true,
+      "final": {
+        "main": 1,
+        "busy": null,
+        "overflow": 0
+      },
+      "screenshot": "excluded-1.jpg"
+    },
+    {
+      "mode": "excluded",
+      "route": "/partida-rapida",
+      "width": 390,
+      "exceptions": [],
+      "failed": [],
+      "httpErrors": [
+        {
+          "path": "/api/public/football-assets",
+          "status": 503
+        }
+      ],
+      "samples": [
+        {
+          "ms": 3711,
+          "main": 0,
+          "busy": "true",
+          "buttons": [
+            {
+              "text": "Aceitar",
+              "disabled": true
+            },
+            {
+              "text": "Só o essencial",
+              "disabled": true
+            }
+          ],
+          "overflow": 0
+        },
+        {
+          "ms": 5715,
+          "main": 1,
+          "busy": "true",
+          "buttons": [
+            {
+              "text": "Aceitar",
+              "disabled": true
+            },
+            {
+              "text": "Só o essencial",
+              "disabled": true
+            }
+          ],
+          "overflow": 0
+        },
+        {
+          "ms": 7728,
+          "main": 1,
+          "busy": "true",
+          "buttons": [
+            {
+              "text": "Aceitar",
+              "disabled": true
+            },
+            {
+              "text": "Só o essencial",
+              "disabled": true
+            }
+          ],
+          "overflow": 0
+        },
+        {
+          "ms": 9733,
+          "main": 1,
+          "busy": "false",
+          "buttons": [
+            {
+              "text": "Aceitar",
+              "disabled": false
+            },
+            {
+              "text": "Só o essencial",
+              "disabled": false
+            }
+          ],
+          "overflow": 0
+        }
+      ],
+      "http": 200,
+      "consent": true,
+      "final": {
+        "main": 1,
+        "busy": null,
+        "overflow": 0
+      },
+      "whistleChecked": true,
+      "screenshot": "excluded-2.jpg"
+    },
+    {
+      "mode": "excluded",
+      "route": "/partida-rapida",
+      "width": 1440,
+      "exceptions": [],
+      "failed": [],
+      "httpErrors": [
+        {
+          "path": "/api/public/football-assets",
+          "status": 503
+        }
+      ],
+      "samples": [
+        {
+          "ms": 3548,
+          "main": 0,
+          "busy": "true",
+          "buttons": [
+            {
+              "text": "Aceitar",
+              "disabled": true
+            },
+            {
+              "text": "Só o essencial",
+              "disabled": true
+            }
+          ],
+          "overflow": 0
+        },
+        {
+          "ms": 5556,
+          "main": 1,
+          "busy": "true",
+          "buttons": [
+            {
+              "text": "Aceitar",
+              "disabled": true
+            },
+            {
+              "text": "Só o essencial",
+              "disabled": true
+            }
+          ],
+          "overflow": 0
+        },
+        {
+          "ms": 7573,
+          "main": 1,
+          "busy": "true",
+          "buttons": [
+            {
+              "text": "Aceitar",
+              "disabled": true
+            },
+            {
+              "text": "Só o essencial",
+              "disabled": true
+            }
+          ],
+          "overflow": 0
+        },
+        {
+          "ms": 9580,
+          "main": 1,
+          "busy": "false",
+          "buttons": [
+            {
+              "text": "Aceitar",
+              "disabled": false
+            },
+            {
+              "text": "Só o essencial",
+              "disabled": false
+            }
+          ],
+          "overflow": 0
+        }
+      ],
+      "http": 200,
+      "consent": true,
+      "final": {
+        "main": 1,
+        "busy": null,
+        "overflow": 0
+      },
+      "whistleChecked": true,
+      "screenshot": "excluded-3.jpg"
+    }
+  ],
+  "archive": {
+    "path": "/home/jmadmin/pr179-next-MdVrLS/hydration-controlled/hydration-evidence.tar.gz",
+    "bytes": 342712,
+    "sha256": "02738118ef5f5b6940036062dff6bd38f60c0c99008531b5094fce753536147e",
+    "screenshots": 8
+  },
+  "checks": {
+    "candidateBeforeConfig": {
+      "globalLint": "pass",
+      "npmAuditProduction": {
+        "total": 0,
+        "inventory": 994,
+        "prod": 643
+      }
+    },
+    "afterConfig": {
+      "focusedLint": "pass",
+      "prettier": "pass",
+      "vitest": {
+        "tests": 59,
+        "suites": 7
+      }
+    }
+  },
+  "limits": "Missing local Supabase public bindings remain independent of optimizer. No production credentials copied, no deploy. No full suite rerun. Baseline browser evaluation interrupted by reload; no assertion of permanent production hydration defect."
+}

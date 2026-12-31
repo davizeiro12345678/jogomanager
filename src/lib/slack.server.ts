@@ -3,22 +3,26 @@
  * Notifications are best-effort: a Slack outage must never block a purchase
  * or a match result, so failures are logged and swallowed by the caller.
  */
+import { getServerEnv } from "./cloudflare-env.server";
+
 const GATEWAY_URL = "https://connector-gateway.lovable.dev/slack/api";
 const DEFAULT_CHANNEL = "social";
 
 export async function postSlackMessage(text: string, channel?: string): Promise<boolean> {
-  const lovableKey = process.env["LOVABLE_API_KEY"];
-  const slackKey = process.env["SLACK_API_KEY"];
+  const lovableKey = getServerEnv("LOVABLE_API_KEY");
+  const slackKey = getServerEnv("SLACK_API_KEY");
   if (!lovableKey || !slackKey) return false;
   const res = await fetch(`${GATEWAY_URL}/chat.postMessage`, {
     method: "POST",
+    redirect: "manual",
+    signal: AbortSignal.timeout(5_000),
     headers: {
       Authorization: `Bearer ${lovableKey}`,
       "X-Connection-Api-Key": slackKey,
       "Content-Type": "application/json; charset=utf-8",
     },
     body: JSON.stringify({
-      channel: channel ?? process.env["SLACK_NOTIFY_CHANNEL"] ?? DEFAULT_CHANNEL,
+      channel: channel ?? getServerEnv("SLACK_NOTIFY_CHANNEL") ?? DEFAULT_CHANNEL,
       text: text.slice(0, 3000),
     }),
   });

@@ -27,11 +27,11 @@ const COLUMNS: { key: SortKey; label: string; get: (p: Player) => number }[] = [
 ];
 
 export function StatsPage() {
-  const { career } = useCareer();
+  const { career, isLoading } = useCareer();
   const [sort, setSort] = useState<SortKey>("goals");
   const [compare, setCompare] = useState<string[]>([]);
 
-  if (!career) return <NoCareer />;
+  if (!career) return <NoCareer loading={isLoading} />;
 
   const col = COLUMNS.find((c) => c.key === sort)!;
   const players = Object.values(career.players).sort((a, b) => col.get(b) - col.get(a));
@@ -90,12 +90,20 @@ export function StatsPage() {
             <tr className="border-b border-border/40 text-left text-xs uppercase tracking-wider text-muted-foreground">
               <th className="p-3">Jogador</th>
               {COLUMNS.map((c) => (
-                <th key={c.key} className="p-3">
+                <th
+                  key={c.key}
+                  className="p-3"
+                  aria-sort={sort === c.key ? "descending" : undefined}
+                >
                   <button
+                    type="button"
                     onClick={() => setSort(c.key)}
-                    className={sort === c.key ? "text-primary" : ""}
+                    className={`-mx-2 min-h-9 px-2 font-[inherit] uppercase tracking-[inherit] ${
+                      sort === c.key ? "text-primary" : "hover:text-foreground"
+                    }`}
                   >
                     {c.label}
+                    {sort === c.key && <span aria-hidden="true"> ↓</span>}
                   </button>
                 </th>
               ))}
@@ -118,13 +126,15 @@ export function StatsPage() {
                   </td>
                 ))}
                 <td className="p-3">
-                  <input
-                    type="checkbox"
-                    aria-label={`Comparar ${p.name}`}
-                    checked={compare.includes(p.id)}
-                    onChange={() => toggle(p.id)}
-                    className="accent-primary"
-                  />
+                  <label className="-m-2 grid size-10 cursor-pointer place-items-center">
+                    <input
+                      type="checkbox"
+                      aria-label={`Comparar ${p.name}`}
+                      checked={compare.includes(p.id)}
+                      onChange={() => toggle(p.id)}
+                      className="size-5 accent-primary"
+                    />
+                  </label>
                 </td>
               </tr>
             ))}

@@ -7,8 +7,30 @@ import {
   type StaticStadiumBatch,
 } from "@/game/static-stadium-batch";
 import type { CensusBucket } from "@/game/scene-census";
-import { StaticBatchOwner } from "./static-batch-context";
-import { useKtx2Revision } from "@/game/textures/ktx2";
+import {
+  hasPendingStaticBatches,
+  markStaticBatchPending,
+  notifyStaticBatchCommit,
+  StaticBatchOwner,
+} from "./static-batch-context";
+
+/** Stagger StaticBatch commits to at most 1 per animation frame so Floodlights,
+ * Roof, Banners, Props, Scoreboard and Goals never pile into one longTask. */
+const seenInFrame = new Set<object>();
+let lastRenderFrame = -1;
+let committedInFrame = false;
+
+function beginFrameCheck(token: object, renderFrame: number | undefined): void {
+  if (renderFrame !== undefined && renderFrame !== lastRenderFrame) {
+    lastRenderFrame = renderFrame;
+    seenInFrame.clear();
+    committedInFrame = false;
+  } else if (seenInFrame.has(token)) {
+    seenInFrame.clear();
+    committedInFrame = false;
+  }
+  seenInFrame.add(token);
+}
 
 /** Wait for descendant geometry and observable state to settle after R3F
  * commits. A changed source revision first restores the source meshes, then
@@ -19,17 +41,20 @@ export function StaticBatch({
   enabled = true,
   bucket,
   shadows,
+  immutable = false,
 }: {
   children: ReactNode;
   signature?: string | number;
   enabled?: boolean;
   bucket?: CensusBucket;
   shadows?: boolean;
+  /** All source mutations must be represented by signature. */
+  immutable?: boolean;
 }) {
   const parentOwns = useContext(StaticBatchOwner);
   const active = enabled && !parentOwns;
-  const textureRevision = useKtx2Revision();
   const root = useRef<THREE.Group>(null);
+  const frameToken = useRef({});
   const pending = useRef(true);
   const settled = useRef({ revision: "", frames: 0 });
   const dynamicSources = useRef(new Set<THREE.Mesh>());
@@ -40,18 +65,28 @@ export function StaticBatch({
     pending.current = true;
     settled.current = { revision: "", frames: 0 };
     dynamicSources.current.clear();
+    const token = frameToken.current;
+    markStaticBatchPending(token, active);
     return () => {
+      markStaticBatchPending(token, false);
+      seenInFrame.delete(token);
+      if (seenInFrame.size === 0) committedInFrame = false;
       cleanup.current?.();
       cleanup.current = null;
       observer.current?.dispose();
       observer.current = undefined;
     };
-  }, [signature, active, bucket, shadows, textureRevision]);
+  }, [signature, active, bucket, shadows, immutable]);
 
-  useFrame(() => {
+  useFrame((frameState) => {
+    beginFrameCheck(
+      frameToken.current,
+      (frameState as { gl?: { info?: { render?: { frame?: number } } } } | undefined)?.gl?.info
+        ?.render?.frame,
+    );
     const currentRoot = root.current;
     if (!currentRoot) return;
-    if (!active) return;
+    if (!active || (immutable && !pending.current)) return;
 
     const currentBatch = cleanup.current;
     const observation = (observer.current ??= createStaticStadiumObserver(currentRoot));
@@ -65,6 +100,7 @@ export function StaticBatch({
       currentBatch();
       cleanup.current = null;
       pending.current = true;
+      markStaticBatchPending(frameToken.current, true);
       settled.current = { revision: "", frames: 0 };
       // Cleanup restored source visibility and changed the exclusion set.
       // Only this transition needs a fresh capture in the same frame.
@@ -76,14 +112,24 @@ export function StaticBatch({
       const stable = settled.current;
       stable.frames = state.revision === stable.revision ? stable.frames + 1 : 0;
       stable.revision = state.revision;
-      if (stable.frames >= 2) {
+      if (stable.frames >= 2 && committedInFrame) {
+        (frameState as { invalidate?: () => void } | undefined)?.invalidate?.();
+      } else if (stable.frames >= 2 && !committedInFrame) {
+        committedInFrame = true;
         const next = batchStaticStadium(currentRoot, {
           ...(bucket ? { bucket } : {}),
           ...(shadows === undefined ? {} : { shadows }),
           exclude: dynamicSources.current,
+          mergeFinishes: true,
         });
         cleanup.current = next;
         pending.current = false;
+        markStaticBatchPending(frameToken.current, false);
+        if (immutable) {
+          observation.dispose();
+          observer.current = undefined;
+        }
+        notifyStaticBatchCommit();
       }
     }
     cleanup.current?.hideSources();

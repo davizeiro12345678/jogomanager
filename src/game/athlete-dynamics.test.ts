@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { advanceAthlete, athleteContact } from "./athlete-dynamics";
+import { advanceAthlete, athleteContact, planarLength } from "./athlete-dynamics";
 
 const body = (extra = {}) => ({
   x: 0,
@@ -66,5 +66,31 @@ describe("athlete mechanics", () => {
     const separating = { ...a };
     athleteContact(a, b, 1, 0);
     expect(a).toEqual(separating);
+  });
+});
+
+describe("planar length", () => {
+  it("returns the same bits as Math.hypot, so replays keep their hashes", () => {
+    let state = 1;
+    const next = () => (state = (state * 48271) % 2147483647) / 2147483647 - 0.5;
+    for (let i = 0; i < 200_000; i++) {
+      const scale = 10 ** ((i % 13) - 9);
+      const a = next() * scale;
+      const b = next() * (i % 5 ? scale : 200);
+      if (!Object.is(planarLength(a, b), Math.hypot(a, b)))
+        expect([a, b, planarLength(a, b)]).toEqual([a, b, Math.hypot(a, b)]);
+    }
+  });
+
+  it.each([
+    [0, 0],
+    [-0, 0],
+    [3, -4],
+    [Number.MIN_VALUE, 0],
+    [Number.NaN, 0],
+    [Infinity, 1],
+    [1, -Infinity],
+  ])("matches Math.hypot for %s and %s", (a, b) => {
+    expect(planarLength(a, b)).toBe(Math.hypot(a, b));
   });
 });

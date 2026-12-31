@@ -1,16 +1,18 @@
-import { lazy, Suspense, type ComponentProps } from "react";
+import { useRef, type ComponentProps } from "react";
+import { ComposedOutput } from "./ComposedOutput";
 import type { PostFX as PostEffectsComponent } from "./PostFX";
-
-const PostEffects = lazy(() => import("./PostFX").then((module) => ({ default: module.PostFX })));
 
 export type { PostMoment, PostQuality, PostTime } from "./PostFX";
 
 /** Low quality and native WebGPU paths do not download WebGL postprocessing. */
 export function PostFX(props: ComponentProps<typeof PostEffectsComponent>) {
-  if (props.quality === "baixa") return null;
+  const enabled = props.quality !== "baixa";
+  // The effects keep their last look while the canvas is prepared to replace them.
+  const active = useRef(props);
+  if (enabled) active.current = props;
   return (
-    <Suspense fallback={null}>
-      <PostEffects {...props} />
-    </Suspense>
+    <ComposedOutput enabled={enabled}>
+      {({ PostFX: PostEffects }) => <PostEffects {...active.current} />}
+    </ComposedOutput>
   );
 }

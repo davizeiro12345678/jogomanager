@@ -2,11 +2,6 @@ name: Security - OWASP ZAP active full scan (isolated staging)
 
 on:
   workflow_dispatch:
-    inputs:
-      staging_url:
-        description: "Isolated staging origin; must be exactly https://staging.jogomanager.com/"
-        required: true
-        type: string
 
 permissions:
   contents: read
@@ -21,7 +16,8 @@ jobs:
     timeout-minutes: 30
     environment: security-staging
     env:
-      SCAN_TARGET: ${{ inputs.staging_url }}
+      # The only address this scan may attack; nobody types it.
+      SCAN_TARGET: https://staging.jogomanager.com/
     steps:
       - name: Refuse production and non-isolated destinations
         shell: bash
@@ -38,6 +34,8 @@ jobs:
           PY
       - name: Checkout full-game staging readiness contract
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
       - name: Refuse synthetic harness or production-linked backend
         shell: bash
         run: |

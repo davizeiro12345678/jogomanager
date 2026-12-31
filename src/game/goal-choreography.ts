@@ -144,3 +144,46 @@ export function goalPresentationFor(
     attentionZ: focus.z,
   };
 }
+
+export type GoalChoreographyPhase = "idle" | "celebration" | "replay" | "return";
+
+export interface GoalChoreographyCue {
+  phase: GoalChoreographyPhase;
+  cameraHint: "celebration" | "netcam" | "orbit" | "wide";
+  intensity: number;
+  side: Side | null;
+}
+
+/** Synchronizes camera beats and broadcast HUD cues during a goal sequence. */
+export function goalChoreographyCue(
+  pulse: number,
+  focus: GoalFocus | null,
+  previousShot?: string,
+): GoalChoreographyCue {
+  const intensity = clamp01(pulse);
+  if (intensity <= 0.05) {
+    return { phase: "idle", cameraHint: "wide", intensity: 0, side: null };
+  }
+  if (intensity > 0.88) {
+    return {
+      phase: "celebration",
+      cameraHint: "celebration",
+      intensity,
+      side: focus?.side ?? null,
+    };
+  }
+  if (intensity > 0.5) {
+    return {
+      phase: "replay",
+      cameraHint: previousShot === "netcam" ? "orbit" : "netcam",
+      intensity,
+      side: focus?.side ?? null,
+    };
+  }
+  return {
+    phase: "return",
+    cameraHint: "wide",
+    intensity,
+    side: focus?.side ?? null,
+  };
+}

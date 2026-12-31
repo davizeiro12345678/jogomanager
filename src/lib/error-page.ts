@@ -1,5 +1,6 @@
 /** Self-contained recovery page with no reflected error details. */
-export function renderErrorPage(): string {
+export function renderErrorPage(nonce?: string): string {
+  const safeNonce = nonce && /^[A-Za-z0-9+/]{32}$/.test(nonce) ? nonce : undefined;
   return `<!doctype html>
 <html lang="pt-BR">
   <head>
@@ -8,7 +9,7 @@ export function renderErrorPage(): string {
     <meta name="robots" content="noindex, nofollow" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="dark" />
-    <style>
+    <style${safeNonce ? ` nonce="${safeNonce}"` : ""}>
       * { box-sizing: border-box; }
       body { font: 16px/1.6 system-ui, -apple-system, sans-serif; background: #0c151f; color: #edf3f8; display: grid; place-items: center; min-height: 100dvh; margin: 0; padding: 1.5rem; }
       main { max-width: 34rem; width: 100%; padding: 2rem; background: #14212e; border: 1px solid #2c3e50; border-radius: 18px; }

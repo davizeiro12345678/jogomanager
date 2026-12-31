@@ -9,13 +9,17 @@ import {
   X,
 } from "lucide-react";
 import {
+  lazy,
   type KeyboardEvent as ReactKeyboardEvent,
+  Suspense,
   useEffect,
   useId,
   useRef,
   useState,
 } from "react";
 import { Button } from "@/components/ui/button";
+import { careerScreenMessages } from "@/i18n/career-screen-messages";
+import { useT } from "@/i18n/provider";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
 import {
@@ -25,6 +29,7 @@ import {
   type CameraCategory,
   type CameraMode,
 } from "@/game/camera-modes";
+import type { SimView } from "@/game/sim-contracts";
 import {
   setBroadcastPreferences,
   setVisual,
@@ -32,6 +37,12 @@ import {
   useVisual,
   type QualityPref,
 } from "@/game/visual-settings";
+
+const BroadcastCameraControls = lazy(() =>
+  import("@/features/match/BroadcastCameraControls").then((module) => ({
+    default: module.BroadcastCameraControls,
+  })),
+);
 
 export type DeviceQuality = "baixa" | "media" | "alta";
 export type BroadcastCockpitContext = "match" | "replay";
@@ -42,9 +53,12 @@ interface BroadcastCockpitProps {
   onCameraChange: (camera: CameraMode) => void;
   onQualityPreferenceChange?: (quality: QualityPref) => void;
   context?: BroadcastCockpitContext;
+  sim?: SimView;
   className?: string;
 }
 
+import { graphicsPresetPatch } from "@/game/graphics-presets";
+import { isCoarsePointer } from "@/game/device";
 const QUALITY_OPTIONS: ReadonlyArray<{ id: QualityPref; label: string; description: string }> = [
   { id: "auto", label: "Auto", description: "Ajusta a cena para manter a partida estável." },
   { id: "baixa", label: "Baixa", description: "Prioriza fluidez em aparelhos modestos." },
@@ -68,13 +82,34 @@ export function BroadcastCockpit({
   onCameraChange,
   onQualityPreferenceChange,
   context = "match",
+  sim,
   className = "",
 }: BroadcastCockpitProps) {
+  const { lang } = useT();
+  const copy = careerScreenMessages(lang);
   const [open, setOpen] = useState(false);
   const [category, setCategory] = useState<CameraCategory>(() => cameraOption(camera).category);
   const panelId = useId();
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const visual = useVisual();
+  const [hasCustomFraming, setHasCustomFraming] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    let unsubscribe: (() => void) | undefined;
+    void import("@/game/camera-interaction").then((mod) => {
+      if (!active) return;
+      const sync = () => {
+        setHasCustomFraming(!mod.isCameraInteractionUntouched(mod.getCameraInteraction()));
+      };
+      sync();
+      unsubscribe = mod.subscribeCameraInteraction(sync);
+    });
+    return () => {
+      active = false;
+      unsubscribe?.();
+    };
+  }, []);
   const broadcast = visual.broadcast;
   const activeOption = cameraOption(camera);
   const isReplay = context === "replay";
@@ -145,7 +180,7 @@ export function BroadcastCockpit({
   }
 
   function setQualityPreference(next: QualityPref) {
-    setVisual({ quality: next });
+    setVisual({ quality: next, frameTarget: "auto" });
     onQualityPreferenceChange?.(next);
   }
 
@@ -173,6 +208,9 @@ export function BroadcastCockpit({
             <span className="font-display text-[11px] uppercase tracking-wide">
               {activeOption.shortLabel}
             </span>
+            {hasCustomFraming ? (
+              <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-sky-400" />
+            ) : null}
             <ChevronDown
               size={14}
               className={
@@ -194,7 +232,7 @@ export function BroadcastCockpit({
           id={panelId}
           aria-labelledby={panelId + "-title"}
           aria-describedby={panelId + "-description"}
-          className="z-[70] w-[min(23rem,calc(100vw-1.5rem))] max-h-[calc(100dvh-7rem)] overflow-y-auto rounded-lg border border-border bg-popover p-3 text-popover-foreground shadow-lg"
+          className="z-[70] w-[min(23rem,calc(100vw-1.5rem))] max-h-[calc(100dvh-12rem)] overflow-y-auto rounded-xl border border-white/15 bg-popover/95 p-3 text-popover-foreground shadow-2xl backdrop-blur-xl"
         >
           <div
             className="mx-auto mb-2 h-1 w-10 rounded-full bg-foreground/25 md:hidden"
@@ -232,7 +270,7 @@ export function BroadcastCockpit({
           <div className="mt-3 rounded-md border border-primary/20 bg-primary/[.08] p-2.5">
             <div className="flex items-center justify-between gap-3">
               <div>
-                <p className="flex items-center gap-1.5 font-display text-[10px] uppercase tracking-[0.18em] text-primary">
+                <p className="flex items-center gap-1.5 font-display text-[11px] uppercase tracking-[0.18em] text-primary">
                   <Clapperboard size={12} /> Diretor automático
                 </p>
                 <p className="mt-1 text-xs text-foreground/65">
@@ -263,10 +301,10 @@ export function BroadcastCockpit({
 
           <div className="mt-3">
             <div className="flex items-center justify-between gap-2">
-              <p className="font-display text-[10px] uppercase tracking-[0.2em] text-foreground/50">
+              <p className="font-display text-[11px] uppercase tracking-[0.2em] text-foreground/50">
                 Câmeras
               </p>
-              <span className="text-[10px] text-foreground/45">
+              <span className="text-[11px] text-foreground/45">
                 {isReplay
                   ? "Preferência do replay"
                   : "Favoritos ficam disponíveis em qualquer partida"}
@@ -295,7 +333,7 @@ export function BroadcastCockpit({
                     onClick={() => setCategory(item.id)}
                     onKeyDown={(event) => handleCategoryKeyDown(event, index)}
                     className={[
-                      "min-h-11 rounded-lg px-1 text-[10px] font-medium transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
+                      "min-h-11 rounded-lg px-1 text-[11px] font-medium transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
                       selected
                         ? "bg-foreground/20 text-foreground"
                         : "bg-foreground/[.06] text-foreground/60 hover:bg-foreground/10",
@@ -350,7 +388,7 @@ export function BroadcastCockpit({
                               )}
                               {option.label}
                             </span>
-                            <span className="mt-1 block text-[10px] leading-snug text-foreground/55">
+                            <span className="mt-1 block text-[11px] leading-snug text-foreground/55">
                               {option.description}
                             </span>
                           </Button>
@@ -384,23 +422,49 @@ export function BroadcastCockpit({
 
           <div className="mt-3 border-t border-foreground/10 pt-3">
             <div className="flex items-center justify-between gap-2">
-              <p className="flex items-center gap-1.5 font-display text-[10px] uppercase tracking-[0.2em] text-foreground/50">
+              <p className="flex items-center gap-1.5 font-display text-[11px] uppercase tracking-[0.2em] text-foreground/50">
                 <Gauge size={12} /> Qualidade
               </p>
-              <span className="rounded-full bg-foreground/10 px-2 py-1 text-[10px] capitalize text-foreground/75">
-                {qualityLabel(visual.quality, deviceQuality)}
+              <span className="rounded-full bg-foreground/10 px-2 py-1 text-[11px] capitalize text-foreground/75">
+                {visual.frameTarget === 120 && !isCoarsePointer()
+                  ? "120 FPS"
+                  : qualityLabel(visual.quality, deviceQuality)}
               </span>
             </div>
             <p className="mt-1 text-[11px] text-foreground/50">
               Perfil atual:{" "}
               <span className="capitalize text-foreground/80">
-                {qualityLabel(visual.quality, deviceQuality)}
+                {visual.frameTarget === 120 && !isCoarsePointer()
+                  ? "120 FPS"
+                  : qualityLabel(visual.quality, deviceQuality)}
               </span>
               . Auto protege o frame time antes de reduzir a leitura do jogo.
             </p>
+            {!isCoarsePointer() && (
+              <Button
+                variant="outline"
+                type="button"
+                aria-pressed={visual.frameTarget === 120}
+                className="my-2 min-h-11 w-full justify-between"
+                onClick={() => {
+                  const next = setVisual(
+                    visual.frameTarget === 120
+                      ? { frameTarget: "auto" }
+                      : graphicsPresetPatch("performance120"),
+                  );
+                  onQualityPreferenceChange?.(next.quality);
+                }}
+              >
+                <span>{copy.smoothMode}</span>
+                <span className="font-mono text-xs">
+                  {copy.smoothModeScale} {visual.frameTarget === 120 ? "✓" : ""}
+                </span>
+              </Button>
+            )}
             <div className="mt-2 grid grid-cols-5 gap-1">
               {QUALITY_OPTIONS.map((option) => {
-                const active = option.id === visual.quality;
+                const active =
+                  option.id === visual.quality && (visual.frameTarget !== 120 || isCoarsePointer());
                 return (
                   <Button
                     variant="ghost"
@@ -409,7 +473,7 @@ export function BroadcastCockpit({
                     onClick={() => setQualityPreference(option.id)}
                     title={option.description}
                     aria-pressed={active}
-                    className={`min-h-11 rounded-lg px-1 text-[10px] transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+                    className={`min-h-11 rounded-lg px-1 text-[11px] transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
                       active
                         ? "bg-primary text-primary-foreground"
                         : "bg-foreground/[.07] text-foreground/65 hover:bg-foreground/15"
@@ -424,7 +488,7 @@ export function BroadcastCockpit({
 
           {broadcast.favorites.length > 0 ? (
             <div className="mt-3 border-t border-foreground/10 pt-3">
-              <p className="font-display text-[10px] uppercase tracking-[0.2em] text-foreground/50">
+              <p className="font-display text-[11px] uppercase tracking-[0.2em] text-foreground/50">
                 Favoritos
               </p>
               <div className="mt-2 flex flex-wrap gap-1.5">
@@ -448,6 +512,12 @@ export function BroadcastCockpit({
                 })}
               </div>
             </div>
+          ) : null}
+
+          {open ? (
+            <Suspense fallback={null}>
+              <BroadcastCameraControls sim={sim} />
+            </Suspense>
           ) : null}
         </PopoverContent>
       </div>

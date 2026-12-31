@@ -144,7 +144,7 @@ export function HomeCinematicShowcase({ posterSrc }: { posterSrc: string }) {
             aria-hidden="true"
             className="absolute inset-0 opacity-60 [background-image:linear-gradient(hsl(var(--primary)/0.12)_1px,transparent_1px),linear-gradient(90deg,hsl(var(--primary)/0.12)_1px,transparent_1px)] [background-size:3rem_3rem] [mask-image:linear-gradient(to_bottom,black,transparent)]"
           />
-          <div className="absolute inset-x-0 top-0 flex items-center justify-between p-5 text-[0.65rem] font-medium uppercase tracking-[0.26em] text-primary sm:p-7">
+          <div className="absolute inset-x-0 top-0 flex items-center justify-between p-5 text-[0.6875rem] font-medium uppercase tracking-[0.26em] text-primary sm:p-7">
             <span className="inline-flex items-center gap-2 rounded-full border border-primary/35 bg-background/70 px-3 py-1.5 backdrop-blur">
               <Radio size={12} aria-hidden="true" /> transmissão 3D
             </span>
@@ -230,7 +230,7 @@ export function HomeCinematicShowcase({ posterSrc }: { posterSrc: string }) {
               className="mt-4 grid gap-3 rounded-2xl border border-border/60 bg-background/45 p-4 text-sm sm:grid-cols-3"
             >
               <div>
-                <span className="text-[0.65rem] font-medium uppercase tracking-[0.2em] text-muted-foreground">
+                <span className="text-[0.6875rem] font-medium uppercase tracking-[0.2em] text-muted-foreground">
                   Duração
                 </span>
                 <p className="mt-1 font-display uppercase tracking-wide text-foreground">
@@ -238,7 +238,7 @@ export function HomeCinematicShowcase({ posterSrc }: { posterSrc: string }) {
                 </p>
               </div>
               <div>
-                <span className="text-[0.65rem] font-medium uppercase tracking-[0.2em] text-muted-foreground">
+                <span className="text-[0.6875rem] font-medium uppercase tracking-[0.2em] text-muted-foreground">
                   Prioridade
                 </span>
                 <p className="mt-1 font-display uppercase tracking-wide text-foreground">
@@ -246,7 +246,7 @@ export function HomeCinematicShowcase({ posterSrc }: { posterSrc: string }) {
                 </p>
               </div>
               <div>
-                <span className="text-[0.65rem] font-medium uppercase tracking-[0.2em] text-muted-foreground">
+                <span className="text-[0.6875rem] font-medium uppercase tracking-[0.2em] text-muted-foreground">
                   Retorno
                 </span>
                 <p className="mt-1 font-display uppercase tracking-wide text-foreground">

@@ -132,3 +132,11 @@ describe("choice-effects", () => {
     expect(next.world!.relationships["captain"]!.respect).toBe(bond.respect - 2);
   });
 });
+
+it("numbers headlines from the save, so the same choice gives the same save", () => {
+  const effect = { headline: "Treinador fala com o grupo" };
+  const once = applyChoiceEffect(career(), effect);
+  expect(applyChoiceEffect(career(), effect)).toEqual(once);
+  const ids = applyChoiceEffect(applyChoiceEffect(once, effect), effect).news.map((n) => n.id);
+  expect(new Set(ids).size).toBe(3);
+});
