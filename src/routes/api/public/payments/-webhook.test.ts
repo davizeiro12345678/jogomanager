@@ -12,6 +12,8 @@ const deps = vi.hoisted(() => ({
   reconcileReview: vi.fn(),
   checkoutOffer: vi.fn(),
   isDelivered: vi.fn(),
+  gameSession: vi.fn(),
+  gameSubscription: vi.fn(),
   recordPending: vi.fn(),
   markFailed: vi.fn(),
   fulfill: vi.fn(),
@@ -39,6 +41,8 @@ vi.mock("@/lib/fulfillment.server", () => ({
   reconcilePaymentReview: deps.reconcileReview,
   getAuthenticatedCheckoutOffer: deps.checkoutOffer,
   isPurchaseDelivered: deps.isDelivered,
+  isGameCheckoutSession: deps.gameSession,
+  isGameSubscription: deps.gameSubscription,
 }));
 vi.mock("@/lib/guest-checkout.functions", () => ({
   markGuestCheckoutFailed: deps.markGuestFailed,
@@ -362,6 +366,48 @@ describe("Stripe payment webhook lifecycle", () => {
       expect(deps.finishEvent).toHaveBeenCalledWith("evt_fixture", true);
     },
   );
+
+  it.each(["checkout.session.completed", "checkout.session.async_payment_succeeded"])(
+    "acknowledges a %s made outside the game without granting anything",
+    async (type) => {
+      deps.gameSession.mockResolvedValue(false);
+      deps.event = sessionEvent(type, {
+        id: "cs_test_foreign",
+        mode: "payment",
+        payment_status: "paid",
+        metadata: {},
+      });
+      expect((await post({ request: request() })).status).toBe(200);
+      expect(deps.finishEvent).toHaveBeenCalledWith("evt_fixture", true);
+      expect(deps.fulfill).not.toHaveBeenCalled();
+      expect(deps.recordPending).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    { recorded: true, metadata: {} },
+    { recorded: false, metadata: { productKey: "coins_small" } },
+  ])("keeps retrying a game checkout that lost its owner (%j)", async ({ recorded, metadata }) => {
+    deps.gameSession.mockResolvedValue(recorded);
+    deps.event = sessionEvent("checkout.session.completed", {
+      id: "cs_test_orphan",
+      mode: "payment",
+      payment_status: "paid",
+      metadata,
+    });
+    expect((await post({ request: request() })).status).toBe(503);
+    expect(deps.finishEvent).toHaveBeenCalledWith("evt_fixture", false);
+  });
+
+  it("acknowledges a foreign subscription and retries one that sells the pass", async () => {
+    deps.retrieveSubscription.mockResolvedValue({ id: "sub_other", metadata: {} });
+    deps.event = sessionEvent("customer.subscription.updated", { id: "sub_other" });
+    deps.gameSubscription.mockResolvedValue(false);
+    expect((await post({ request: request() })).status).toBe(200);
+    deps.gameSubscription.mockResolvedValue(true);
+    expect((await post({ request: request() })).status).toBe(503);
+    expect(deps.syncSubscription).not.toHaveBeenCalled();
+  });
 
   it("acknowledges a paid standalone invoice without granting a subscription", async () => {
     deps.event = sessionEvent("invoice.paid", { id: "in_standalone", parent: null });

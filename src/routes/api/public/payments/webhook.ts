@@ -11,6 +11,8 @@ import {
   finishPaymentEvent,
   reconcilePaymentReview,
   getAuthenticatedCheckoutOffer,
+  isGameCheckoutSession,
+  isGameSubscription,
   isPurchaseDelivered,
   markPurchaseFailed,
   recordPendingPurchase,
@@ -161,6 +163,26 @@ function getInvoiceSubscriptionId(invoice: Stripe.Invoice): string | null {
   return id || null;
 }
 
+/**
+ * The Stripe account also takes payments that are not the game's. Those are logged and
+ * acknowledged, or Stripe repeats them for days. A payment the game did open but that
+ * lost its owner still fails, so it is retried and noticed instead of dropped.
+ */
+async function acknowledgeForeignPayment(
+  kind: "checkout session" | "subscription",
+  id: string,
+  belongsToGame: Promise<boolean>,
+): Promise<void> {
+  if (await belongsToGame) throw new Error(`No userId in ${kind} metadata`);
+  console.warn(`Ignored a ${kind} that is not from the game:`, id);
+}
+
+function gameCheckout(session: StripeSessionEvent): Promise<boolean> {
+  return session.metadata?.["productKey"]
+    ? Promise.resolve(true)
+    : isGameCheckoutSession(session.id);
+}
+
 async function reconcileSubscription(
   subscriptionId: string,
   env: StripeEnv,
@@ -170,9 +192,16 @@ async function reconcileSubscription(
     subscriptionId,
   );
   // Until a guest claims the purchase there is no account wallet to update.
-  if (!isUnclaimedGuestSubscription(subscription)) {
-    await syncSubscription(subscription, env);
+  if (isUnclaimedGuestSubscription(subscription)) return;
+  if (!subscription.metadata["userId"]) {
+    await acknowledgeForeignPayment(
+      "subscription",
+      subscription.id,
+      isGameSubscription(subscription),
+    );
+    return;
   }
+  await syncSubscription(subscription, env);
 }
 
 async function handleWebhook(event: Stripe.Event, env: StripeEnv, request?: Request) {
@@ -190,7 +219,8 @@ async function handleWebhook(event: Stripe.Event, env: StripeEnv, request?: Requ
       }
       const userId = session.metadata?.["userId"];
       if (!userId) {
-        throw new Error("No userId in checkout session metadata");
+        await acknowledgeForeignPayment("checkout session", session.id, gameCheckout(session));
+        break;
       }
       if (session.mode !== "payment") {
         // Assinaturas são tratadas pelos eventos customer.subscription.*.
@@ -214,7 +244,8 @@ async function handleWebhook(event: Stripe.Event, env: StripeEnv, request?: Requ
       }
       const userId = session.metadata?.["userId"];
       if (!userId) {
-        throw new Error("No userId in async payment session metadata");
+        await acknowledgeForeignPayment("checkout session", session.id, gameCheckout(session));
+        break;
       }
       if (session.mode === "payment") {
         await fulfillSession(session.id, userId, env, request);
