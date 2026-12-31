@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { FpsMeter, fpsReport } from "./fps-meter";
+import { FpsMeter } from "./fps-meter";
+import { fpsReport } from "./fps-report";
 
 describe("FpsMeter", () => {
   let clock: number;

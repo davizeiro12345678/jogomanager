@@ -107,8 +107,11 @@ function reader(root, file) {
   walk(parse(file, read(root, file)), (node) => {
     if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer)
       constants.set(node.name.text, node.initializer);
+    if (ts.isExportAssignment(node)) constants.set("default", node.expression);
     if (!ts.isImportDeclaration(node)) return;
     const from = resolveImport(root, file, node.moduleSpecifier.text);
+    if (from && node.importClause?.name)
+      imported.set(node.importClause.name.text, [from, "default"]);
     for (const one of (from && node.importClause?.namedBindings?.elements) ?? [])
       imported.set(one.name.text, [from, (one.propertyName ?? one.name).text]);
   });
@@ -127,11 +130,16 @@ function reader(root, file) {
     }
     if (ts.isIdentifier(node)) return constant(node.text);
     if (ts.isPropertyAccessExpression(node)) return value(node.expression)?.[node.name.text];
+    // `definePage({ id, pt, load })` gives back what it receives.
+    if (ts.isCallExpression(node) && node.expression.getText() === "definePage")
+      return value(node.arguments[0]);
     if (ts.isArrayLiteralExpression(node)) return node.elements.map(value);
     if (!ts.isObjectLiteralExpression(node)) return undefined;
     const result = {};
     for (const property of node.properties) {
-      if (ts.isSpreadAssignment(property)) Object.assign(result, value(property.expression));
+      if (ts.isSpreadAssignment(property))
+        // Words that cannot be read leave a name behind, so that somebody notices them.
+        Object.assign(result, value(property.expression) ?? { [property.getText()]: undefined });
       else if (ts.isShorthandPropertyAssignment(property))
         result[property.name.text] = value(property.name);
       else
@@ -243,9 +251,12 @@ export function readCatalogs(root = DEFAULT_ROOT) {
   }
   for (const file of files.filter((one) => /^src\/i18n\/pages\/[^/]+\.en\.ts$/.test(one))) {
     const main = file.replace(".en.ts", ".ts");
+    // The guides keep their words in `words`; the other pages in `pt`, `en` and `es`.
     const words = (one) => {
       if (!existsSync(path.join(root, one))) return undefined;
-      return reader(root, one).constant(/\.(en|es)\.ts$/.exec(one)?.[1] ?? "pt");
+      const { constant } = reader(root, one);
+      const language = /\.(en|es)\.ts$/.exec(one)?.[1];
+      return language ? constant("default") : (constant("pt") ?? constant("default")?.pt);
     };
     catalogs.push(
       catalogOf(main, "page", {

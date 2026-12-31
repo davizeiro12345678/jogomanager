@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { fpsCopy } from "./fps-copy";
-import { fpsReport } from "@/game/fps-meter";
+import { fpsReport } from "@/game/fps-report";
 
 describe("FPS diagnostics language", () => {
   it.each(["pt-BR", "pt-PT"] as const)("provides Portuguese UI and report copy for %s", (lang) => {

@@ -1,9 +1,10 @@
 import { lazy, Suspense, useState, type ComponentType } from "react";
 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { editorPageMessages } from "@/i18n/custom-data-page-messages";
-import { useT } from "@/i18n/provider";
+import { usePageMessages } from "@/i18n/page-messages";
+import editorPage from "@/i18n/pages/editor";
 import { readCustom } from "@/lib/custom-data-storage";
+import { EditorPartSkeleton } from "./EditorPartSkeleton";
 import type { EditorTabProps } from "./shared";
 
 /**
@@ -27,7 +28,7 @@ type Part = keyof typeof PANELS;
 
 /** The parts of the editor a page offers, all of them reading the same data. */
 export function EditorParts({ parts }: { parts: readonly [Part, ...Part[]] }) {
-  const text = editorPageMessages(useT().lang);
+  const text = usePageMessages(editorPage);
   const [part, setPart] = useState<Part>(parts[0]);
   const [data, setData] = useState(readCustom);
   const Panel = PANELS[part];
@@ -42,15 +43,7 @@ export function EditorParts({ parts }: { parts: readonly [Part, ...Part[]] }) {
         ))}
       </TabsList>
       <TabsContent value={part} className="screen-tab-panel mt-4">
-        <Suspense
-          fallback={
-            <div
-              role="status"
-              aria-label={text.loading}
-              className="min-h-40 animate-pulse rounded-xl border border-border bg-card"
-            />
-          }
-        >
+        <Suspense fallback={<EditorPartSkeleton label={text.loading} />}>
           <Panel data={data} onChange={() => setData(readCustom())} />
         </Suspense>
       </TabsContent>

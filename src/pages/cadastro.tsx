@@ -2,16 +2,17 @@ import { Link } from "@tanstack/react-router";
 import { ArrowLeft } from "lucide-react";
 
 import { buttonVariants } from "@/components/ui/button-variants";
-import { EditorParts } from "@/features/editor/EditorParts";
-import { editorPageMessages } from "@/i18n/custom-data-page-messages";
+import { EditorTools } from "@/features/editor/EditorTools";
 import { featureMessageLanguage } from "@/i18n/feature-messages";
+import { usePageMessages } from "@/i18n/page-messages";
+import editorPage from "@/i18n/pages/editor";
 import { useT } from "@/i18n/provider";
 import "@/components/game/creation-steps.css";
 
 /** The short way into the editor: only clubs and players. */
 export function CadastroPage() {
   const { lang } = useT();
-  const text = editorPageMessages(lang);
+  const text = usePageMessages(editorPage);
   return (
     <main className="creation" lang={featureMessageLanguage(lang)} dir="ltr">
       <Link to="/" className="creation-link">
@@ -30,7 +31,7 @@ export function CadastroPage() {
           </Link>
         </div>
       </div>
-      <EditorParts parts={["clubs", "players"]} />
+      <EditorTools parts={["clubs", "players"]} />
     </main>
   );
 }

@@ -79,10 +79,10 @@ describe("language in the browser", () => {
   });
 
   it("declares the language a page is really written in", () => {
-    expect(pageLanguage("/regras", "ar")).toBe("pt-BR");
-    expect(pageLanguage("/regras/", "en")).toBe("pt-BR");
+    expect(pageLanguage("/dicas-de-gestao", "ar")).toBe("pt-BR");
+    expect(pageLanguage("/dicas-de-gestao/", "en")).toBe("pt-BR");
     // Written in Portuguese, English and Spanish: an Arabic reader gets English, left to right.
-    for (const path of ["/", "/sobre", "/tabelas", "/tabelas/serie-a", "/termos/"]) {
+    for (const path of ["/", "/sobre", "/tabelas", "/tabelas/serie-a", "/termos/", "/regras"]) {
       expect(pageLanguage(path, "ar")).toBe("en");
       expect(pageLanguage(path, "es")).toBe("es");
       expect(pageLanguage(path, "pt-BR")).toBe("pt-BR");

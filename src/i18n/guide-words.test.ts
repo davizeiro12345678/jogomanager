@@ -15,6 +15,8 @@ import { GuideTable, GuideText } from "./guide-text";
 import { guideQuestions, numbered, type GuideWords } from "./guide-words";
 import type { Lang } from "./locale-catalog";
 import { pageMessages, type PageMessages } from "./page-messages";
+// The server has every page in every language before it draws the first one.
+import "./pages/server";
 
 const LOCALES = ["pt", "en", "es"] as const;
 const LANGS = { pt: "pt-BR", en: "en", es: "es" } as const satisfies Record<string, Lang>;

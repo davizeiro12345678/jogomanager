@@ -44,6 +44,22 @@ const FILES = {
   "src/i18n/pages/home.es.ts": `
     const es = { title: "Inicio", steps: [{ name: "Jugar" }] };
     export default es;`,
+  "src/i18n/guide-shell/pt.ts": `const words = { "shell.start": "Começar" }; export default words;`,
+  "src/i18n/guide-shell/en.ts": `const words = { "shell.start": "Start" }; export default words;`,
+  "src/i18n/guide-shell/es.ts": `const words = { "shell.start": "Empezar" }; export default words;`,
+  "src/i18n/pages/guide-regras.ts": `
+    import { definePage } from "../page-messages";
+    import shell from "../guide-shell/pt";
+    const words = { ...shell, "tempo.1": "Dois tempos" };
+    export default definePage({ id: "guide-regras", pt: words, load: {} });`,
+  "src/i18n/pages/guide-regras.en.ts": `
+    import shell from "../guide-shell/en";
+    const words: Words = { ...shell, "tempo.1": "Two halves" };
+    export default words;`,
+  "src/i18n/pages/guide-regras.es.ts": `
+    import shell from "../guide-shell/es";
+    const words: Words = { ...shell, "tempo.1": "Dos tiempos" };
+    export default words;`,
   "src/pages/bar.tsx": `
     import { featureMessages } from "@/i18n/feature-messages";
     import { offlineMessages } from "@/i18n/offline-messages";
@@ -86,6 +102,30 @@ test("reads the catalogs in three languages, wherever featureMessages is called"
     assert.deepEqual(outside.map((one) => one.name).sort(), ["DRILLS", "NAMES"]);
   } finally {
     await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("reads a guide with the words of its frame, and says when it cannot", async () => {
+  const root = await project();
+  try {
+    const guide = (from) =>
+      readCatalogs(from).catalogs.find((one) => one.file === "src/i18n/pages/guide-regras.ts");
+    assert.deepEqual(guide(root).entries, [
+      { key: "shell.start", en: "Start", pt: "Começar", es: "Empezar" },
+      { key: "tempo.1", en: "Two halves", pt: "Dois tempos", es: "Dos tiempos" },
+    ]);
+    assert.deepEqual(guide(root).unread, []);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+  const broken = await project();
+  try {
+    await rm(path.join(broken, "src/i18n/guide-shell/en.ts"));
+    const { catalogs } = readCatalogs(broken);
+    const guide = catalogs.find((one) => one.file === "src/i18n/pages/guide-regras.ts");
+    assert.deepEqual(guide.unread, ["...shell"]);
+  } finally {
+    await rm(broken, { recursive: true, force: true });
   }
 });
 

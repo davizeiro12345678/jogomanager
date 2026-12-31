@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { Activity, Check, Copy } from "lucide-react";
 
-import { fpsMeter, fpsReport, type FpsSample } from "@/game/fps-meter";
+import { fpsMeter, type FpsSample } from "@/game/fps-meter";
+import { fpsReport } from "@/game/fps-report";
 import { useT } from "@/i18n/provider";
 import { fpsCopy } from "@/i18n/fps-copy";
 
