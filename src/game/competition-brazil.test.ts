@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { drawSerieDGroups, SERIE_D_ENTRY, stateOf } from "./competition-brazil";
+import { drawSerieDGroups, SERIE_D_ENTRY } from "./competition-brazil";
+import { stateOf } from "./brazil-states";
 import {
   applyRegionalEntries,
   regionalFinals,
@@ -11,7 +12,8 @@ import {
 import { FEDERATIONS } from "./data/federations";
 import { CLUBS, getLeague, LEAGUES } from "./data/leagues";
 import { SERIE_D_IDS } from "./data/serie-d";
-import { applyPyramid, leagueClubIds, REGIONAL_LINKS } from "./pyramid";
+import { applyPyramid, REGIONAL_LINKS } from "./pyramid";
+import { leagueClubIds } from "./league-clubs";
 import { simulateDivisionTable } from "./standings";
 import type { CareerState } from "./types";
 

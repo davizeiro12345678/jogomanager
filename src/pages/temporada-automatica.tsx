@@ -79,6 +79,7 @@ export function AutoSeasonPage() {
         {/* The sack may come in the middle of a run: the weeks played stay below it. */}
         {career.sacked ? (
           <EmptyState
+            className="mb-6"
             title={shared.noClub}
             hint={shared.noClubHint}
             action={<PrimaryLink to="/board">{shared.seeOffers}</PrimaryLink>}

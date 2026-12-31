@@ -9,6 +9,7 @@ import { Crest } from "@/components/game/Crest";
 import { GameShell } from "@/components/game/GameShell";
 import { weakestStarter } from "@/components/game/market/market-compare";
 import { askMarket } from "@/components/game/market/market-filters";
+import { NoClub } from "@/components/game/NoClub";
 import { NoCareer, SectionCard } from "@/components/game/screen-kit";
 import { DevelopmentServicesCard } from "@/components/game/services/DevelopmentServicesCard";
 import { Button } from "@/components/ui/button";
@@ -19,6 +20,7 @@ import { CLUBS } from "@/game/data/leagues";
 import { formatMoney } from "@/game/economy";
 import { operatingPlanFor } from "@/game/finance-forecast";
 import type { CareerState } from "@/game/types";
+import { useAuthUserId } from "@/hooks/useAuthUserId";
 import { useCareer } from "@/hooks/useCareer";
 import { usePaidCareerChanges } from "@/hooks/usePaidCareerChanges";
 import { featureMessageLanguage, fillMessage } from "@/i18n/feature-messages";
@@ -52,6 +54,7 @@ export function ScoutingPage() {
   const positions = marketMessages(lang);
   const locale = featureMessageLanguage(lang);
   const spendReport = useServerFn(spendScoutReportFn);
+  const guest = useAuthUserId() === null;
   const running = useRef(false);
   const [busy, setBusy] = useState(false);
   // Each report saves the career; the page stays in place while it lands.
@@ -66,6 +69,13 @@ export function ScoutingPage() {
     asked.current = false;
   }, [sent]);
   if (!career) return <NoCareer loading={isLoading} />;
+  // What he would change here belongs to a team this coach no longer has.
+  if (career.sacked)
+    return (
+      <GameShell career={career}>
+        <NoClub />
+      </GameShell>
+    );
 
   async function openReport(source: NonNullable<typeof career>) {
     if (running.current || locked) return;
@@ -90,7 +100,7 @@ export function ScoutingPage() {
           }),
         );
     } catch {
-      toast.error(words.guest);
+      toast.error(guest ? words.guest : words.unsure);
     } finally {
       running.current = false;
       setBusy(false);
@@ -215,37 +225,39 @@ export function ScoutingPage() {
             </SectionCard>
           ) : null}
 
-          <details className="file-more">
-            <summary>
-              <span className="min-w-0 flex-1">
-                <strong>{copy.coins}</strong>
-                <small>{copy.coinsHint}</small>
-              </span>
-              <ChevronDown size={18} aria-hidden="true" />
-            </summary>
-            <div className="file-stack file-pair items-start">
-              <SectionCard title={words.premium}>
-                <p className="file-note">
-                  {fillMessage(words.premiumHint, { n: PREMIUM_SCOUT_REPORT_SIZE })}
-                </p>
-                <div className="mt-4 flex flex-wrap items-center gap-4">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    loading={busy}
-                    disabled={locked && !busy}
-                    onClick={() => void openReport(career)}
-                  >
-                    {words.premiumUse}
-                  </Button>
-                  <Link to="/loja" className="file-card-link">
-                    {words.store}
-                  </Link>
-                </div>
-              </SectionCard>
-              <DevelopmentServicesCard career={career} paid={paid} mode="scouting" />
-            </div>
-          </details>
+          {career.sandbox ? null : (
+            <details className="file-more">
+              <summary>
+                <span className="min-w-0 flex-1">
+                  <strong>{copy.coins}</strong>
+                  <small>{copy.coinsHint}</small>
+                </span>
+                <ChevronDown size={18} aria-hidden="true" />
+              </summary>
+              <div className="file-stack file-pair items-start">
+                <SectionCard title={words.premium}>
+                  <p className="file-note">
+                    {fillMessage(words.premiumHint, { n: PREMIUM_SCOUT_REPORT_SIZE })}
+                  </p>
+                  <div className="mt-4 flex flex-wrap items-center gap-4">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      loading={busy}
+                      disabled={locked && !busy}
+                      onClick={() => void openReport(career)}
+                    >
+                      {words.premiumUse}
+                    </Button>
+                    <Link to="/loja" className="file-card-link">
+                      {words.store}
+                    </Link>
+                  </div>
+                </SectionCard>
+                <DevelopmentServicesCard career={career} paid={paid} mode="scouting" />
+              </div>
+            </details>
+          )}
         </div>
       </div>
     </GameShell>

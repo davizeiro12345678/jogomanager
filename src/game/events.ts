@@ -8,7 +8,7 @@ import { makeRng } from "./rng";
 import { computeTable } from "./season";
 import { keepsGoalkeeper } from "./keeps-goalkeeper";
 import { leagueOfClub } from "./club-league";
-import { leagueClubIds } from "./pyramid";
+import { leagueClubIds } from "./league-clubs";
 import { supporterOccupancy } from "./career-world";
 import type { CareerState, JobOffer, NewsItem, Player, ScoutReport, TransferOffer } from "./types";
 

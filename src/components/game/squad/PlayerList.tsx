@@ -2,6 +2,7 @@ import { ArrowDown, ArrowUp } from "lucide-react";
 import { useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 
+import { useKeptState } from "@/components/game/kept-state";
 import { DataTable } from "@/components/game/screen-kit";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
@@ -15,6 +16,7 @@ import type { CareerState, Player } from "@/game/types";
 import { usePositionCodes } from "@/hooks/usePositionCodes";
 import { fillMessage } from "@/i18n/feature-messages";
 import type { SquadMessages } from "@/i18n/squad-messages";
+import { openInsteadOfChoosing } from "./open-list";
 
 /** Rows a narrow page shows at first; the same number is in squad-page.css. */
 const SHOWN = 8;
@@ -69,9 +71,9 @@ export function PlayerList({
 }) {
   const codes = usePositionCodes();
   const [query, setQuery] = useState("");
-  const [sector, setSector] = useState<Sector>("ALL");
-  const [sortKey, setSortKey] = useState<SortKey>("ovr");
-  const [direction, setDirection] = useState<1 | -1>(-1);
+  const [sector, setSector] = useKeptState<Sector>("squad", "ALL");
+  const [sortKey, setSortKey] = useKeptState<SortKey>("squad-sort", "ovr");
+  const [direction, setDirection] = useKeptState<1 | -1>("squad-order", -1);
   const [expanded, setExpanded] = useState(false);
   const body = useRef<HTMLTableSectionElement>(null);
   /** Pressing the button removes it: focus goes on to the first new name. */
@@ -151,7 +153,7 @@ export function PlayerList({
             variant="outline"
             size="icon"
             aria-label={direction === 1 ? words.ascending : words.descending}
-            onClick={() => setDirection((d) => (d === 1 ? -1 : 1))}
+            onClick={() => setDirection(direction === 1 ? -1 : 1)}
           >
             {direction === 1 ? <ArrowUp aria-hidden="true" /> : <ArrowDown aria-hidden="true" />}
           </Button>
@@ -240,6 +242,7 @@ export function PlayerList({
                       aria-label={fillMessage(words.replaceLabel, { name: player.name })}
                       value=""
                       disabled={locked}
+                      onKeyDown={openInsteadOfChoosing}
                       onChange={(e) => {
                         const { value } = e.target;
                         // The list goes away with the swap; his name stays.

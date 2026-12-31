@@ -4,7 +4,7 @@ import { autoWeek } from "./autoplay";
 import { advanceRound, initCareer, migrateCareer } from "./career";
 import { livePostSeason } from "./competition-format";
 import { SERIE_D_IDS } from "./data/serie-d";
-import { leagueClubIds } from "./pyramid";
+import { leagueClubIds } from "./league-clubs";
 import { computeTable, nextFixture } from "./season";
 import { seasonRace } from "./season-race";
 import type { CareerState } from "./types";

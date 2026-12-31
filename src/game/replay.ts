@@ -5,7 +5,7 @@
  * resultante é pequeno o suficiente para caber no aparelho e permite rever o
  * jogo em 3D depois, além de exportar um vídeo.
  */
-import { get, set } from "idb-keyval";
+import { del, get, set } from "idb-keyval";
 import { decodeReplay, encodeReplay, REPLAY_FORMAT_V3 } from "./replay-codec";
 import { isSandboxSlot, slotKey } from "@/lib/career-slot";
 import { reportSilent } from "@/lib/silent-errors";
@@ -229,6 +229,12 @@ export async function saveReplay(replay: Replay) {
   } catch (error) {
     reportStorage(error, "write");
   }
+}
+
+/** The matches kept by free play leave with it; the normal gallery is never touched. */
+export async function eraseSandboxReplays() {
+  // Written out: whatever tab asks, the normal gallery cannot be the one deleted.
+  await del(`${KEY}.sandbox`);
 }
 
 /** Rejects when the replay is still on the device, so the page can say so. */

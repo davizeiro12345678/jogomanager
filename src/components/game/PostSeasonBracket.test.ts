@@ -7,7 +7,7 @@ import { groupCareer } from "@/game/competition-postseason";
 import { seasonTables } from "@/game/competition-season";
 import { CLUBS } from "@/game/data/leagues";
 import { SERIE_D_IDS } from "@/game/data/serie-d";
-import { leagueClubIds } from "@/game/pyramid";
+import { leagueClubIds } from "@/game/league-clubs";
 import { computeTable, nextFixture } from "@/game/season";
 import type { CareerState } from "@/game/types";
 import { I18nContext } from "@/i18n/context";

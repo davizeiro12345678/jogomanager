@@ -1,6 +1,6 @@
 import "@/components/game/match-interface.css";
 
-import { Link, useNavigate } from "@tanstack/react-router";
+import { Link, Navigate, useNavigate } from "@tanstack/react-router";
 
 // The career navigation shell is only needed when this route has no save.
 const NoCareer = lazy(() =>
@@ -88,13 +88,14 @@ import {
 } from "@/game/visual-settings";
 
 import { eventPlayer, eventTeam } from "@/game/event-player";
-import { nextFixture } from "@/game/season";
+import { nextFixture, restsThisRound } from "@/game/season";
 
 import { safeClub } from "@/game/squad";
 
 import { matchdaySupporters, worldFor } from "@/game/career-world";
 
 import { buildTeamSetup } from "@/game/quickMatch";
+import { sandboxRivalSetup } from "@/game/sandbox-rival";
 import { getMatchEligibilityFailure } from "@/game/match-eligibility";
 
 import { useCareer } from "@/hooks/useCareer";
@@ -231,6 +232,8 @@ export function MatchPage() {
   }
 
   const fixture = nextFixture(career);
+  // A week without a match is not the end of the season; that page knows the way on.
+  if (restsThisRound(career)) return <Navigate to="/pre-jogo" replace />;
   if (!fixture) {
     return (
       <main className="flex min-h-dvh flex-col items-center justify-center gap-3">
@@ -300,7 +303,7 @@ function LiveMatch({
       ),
       cpu: false,
     };
-    const oppSetup = buildOpponent(oppId);
+    const oppSetup = sandboxRivalSetup(career, buildOpponent(oppId));
     return {
       home: isHome ? mySetup : oppSetup,
       away: isHome ? oppSetup : mySetup,
@@ -912,6 +915,7 @@ function LiveMatch({
         paused={paused}
         told={goalTold}
         cheered={mySide}
+        freePlay={career.sandbox !== undefined}
       />
       <Feed events={snap.events} />
       <GoalMoments
@@ -997,14 +1001,16 @@ function LiveMatch({
             className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-white/90"
             onOpenChange={setNarrationSettingsOpen}
           />
-          <button
-            onClick={(event) => openDrawer("store", event.currentTarget)}
-            aria-haspopup="dialog"
-            aria-label={words.store}
-            className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-white/80 transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-          >
-            <ShoppingBag size={16} />
-          </button>
+          {career.sandbox ? null : (
+            <button
+              onClick={(event) => openDrawer("store", event.currentTarget)}
+              aria-haspopup="dialog"
+              aria-label={words.store}
+              className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-white/80 transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            >
+              <ShoppingBag size={16} />
+            </button>
+          )}
           <button
             onClick={(event) => openDrawer("chat", event.currentTarget)}
             aria-haspopup="dialog"
@@ -1115,13 +1121,15 @@ function LiveMatch({
           <button type="button" onClick={skip}>
             <SkipForward size={16} /> {t("match.skip")}
           </button>
-          <button
-            type="button"
-            onClick={(event) => openDrawer("store", event.currentTarget)}
-            aria-haspopup="dialog"
-          >
-            <ShoppingBag size={16} /> {words.store}
-          </button>
+          {career.sandbox ? null : (
+            <button
+              type="button"
+              onClick={(event) => openDrawer("store", event.currentTarget)}
+              aria-haspopup="dialog"
+            >
+              <ShoppingBag size={16} /> {words.store}
+            </button>
+          )}
           <button
             type="button"
             onClick={(event) => openDrawer("chat", event.currentTarget)}

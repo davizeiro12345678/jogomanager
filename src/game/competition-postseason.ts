@@ -5,7 +5,7 @@ import { drawStep, formatFor, livePostSeason, settleTie } from "./competition-fo
 import { seasonTables } from "./competition-season";
 import { stageName } from "./cup";
 import { CLUBS } from "./data/leagues";
-import { leagueClubIds } from "./pyramid";
+import { leagueClubIds } from "./league-clubs";
 import { computeTable, generateFixtures } from "./season";
 import type { CareerState, Fixture, NewsItem, PostSeasonState, PostSeasonTie } from "./types";
 

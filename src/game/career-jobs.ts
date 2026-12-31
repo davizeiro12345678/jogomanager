@@ -5,7 +5,7 @@ import { valueFor } from "./economy";
 import { boardObjective } from "./career-objective";
 import { closeSpell } from "./events";
 import { makeRng } from "./rng";
-import { leagueClubIds } from "./pyramid";
+import { leagueClubIds } from "./league-clubs";
 import { withDevelopmentBase } from "./attributes";
 import {
   financialChange,

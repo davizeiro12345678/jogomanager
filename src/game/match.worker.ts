@@ -19,6 +19,7 @@ import { SequentialWorkerQueue } from "./sequential-worker-queue";
 
 import { validMatchCommand } from "./match-command-validation";
 import { loadMoreLeagues } from "./data/more-leagues";
+import type { League } from "./types";
 
 let live: MatchSim | null = null;
 let timer: ReturnType<typeof setInterval> | null = null;
@@ -288,6 +289,10 @@ async function startLive(message: Extract<LiveWorkerRequest, { type: "startLive"
   markMatchWorkerStartup(startupTrace, "ready-posted");
 }
 
+async function unpack(leagues: League[] | undefined) {
+  if (leagues?.length) (await import("./travelling-leagues")).installTravellingLeagues(leagues);
+}
+
 async function handleMessage(message: LiveWorkerRequest) {
   if (message.type === "startLive") markMatchWorkerStartup(startupTrace, "start-dequeued");
   if (telemetryReady) await telemetryReady;
@@ -422,6 +427,7 @@ async function handleMessage(message: LiveWorkerRequest) {
   if (message.type === "advance") {
     // The page and this worker must see the same leagues, or one seed gives two seasons.
     const [{ advanceRound }] = await Promise.all([import("./career"), loadMoreLeagues()]);
+    await unpack(message.leagues);
     const career = advanceRound(
       message.career,
       message.result,
@@ -434,6 +440,7 @@ async function handleMessage(message: LiveWorkerRequest) {
   }
   if (message.type === "autoSeason") {
     const [{ autoSeason }] = await Promise.all([import("./autoplay"), loadMoreLeagues()]);
+    await unpack(message.leagues);
     post({
       id: message.id,
       ok: true,

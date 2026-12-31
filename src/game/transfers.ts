@@ -16,6 +16,7 @@ import {
 import {
   finiteAmount,
   financeLedgerFor,
+  freshLedgerId,
   financialChange,
   validFinancialState,
 } from "./financial-inputs";
@@ -166,7 +167,7 @@ export function signPlayer(state: CareerState, entry: MarketEntry): CareerState 
     finances,
     financeLedger: [
       {
-        id: `signing-${state.clubId}-${state.season}-${id}`,
+        id: freshLedgerId(state, `signing-${state.clubId}-${state.season}-${id}`),
         season: state.season,
         round: state.round,
         kind: "mercado" as const,

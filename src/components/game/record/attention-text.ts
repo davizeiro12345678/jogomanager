@@ -32,12 +32,17 @@ export function attentionText(item: Attention, career: CareerState, lang: Lang):
     case "money": {
       const { net, wageRatio } = item.week;
       const figures = { net: shortMoney(net, locale), p: Math.round(wageRatio * 100) };
-      const short = net < 0 || item.endsIn !== null;
+      const { budget } = career.finances;
+      const short = net < 0 || budget < 0 || item.endsIn !== null;
       return {
         title: short ? words.moneyShort : words.moneyHeavy,
         body: [
           fillMessage(net < 0 ? words.moneyLoss : words.moneyLeft, figures),
-          item.endsIn === null ? "" : fillMessage(words.moneyEnds, { n: item.endsIn }),
+          budget < 0
+            ? fillMessage(words.moneyRed, { cash: money(budget) })
+            : item.endsIn === null
+              ? ""
+              : fillMessage(words.moneyEnds, { n: item.endsIn }),
         ]
           .filter(Boolean)
           .join(" "),

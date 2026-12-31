@@ -8,11 +8,10 @@ import { buildReadySquad } from "./career-squad";
 import { leagueOfClub } from "./club-league";
 import { CLUBS, getLeague, LEAGUES } from "./data/leagues";
 import { effectivePlayer } from "./player-effective";
-import { leagueClubIds } from "./pyramid";
+import { leagueClubIds } from "./league-clubs";
 import { buildTeamSetup } from "./quickMatch";
 import * as sandbox from "./sandbox";
 import { sandboxRivalSetup } from "./sandbox-rival";
-import type { MarketEntry } from "./transfers";
 import type { CareerState, SandboxState } from "./types";
 
 const rules: SandboxState = { v: 1, rival: 0, safe: true };
@@ -25,16 +24,7 @@ beforeAll(() => {
   free = { ...normal, sandbox: rules };
 });
 
-const entryOf = (clubId: string, at = 5): MarketEntry => {
-  const { id, name, pos, age, ovr, pace, shooting, passing, defending, physical, wage } =
-    buildReadySquad(clubId)[at]!;
-  return {
-    ...{ name, pos, age, ovr, pace, shooting, passing, defending, physical, wage },
-    key: id,
-    price: 80,
-    fromLeague: "Série A",
-  };
-};
+const playerOf = (clubId: string, at = 5) => buildReadySquad(clubId)[at]!;
 /** What the match worker asks of a line-up before it accepts the career. */
 const canPlay = (state: CareerState) => {
   const eleven = state.lineup.map((id) => state.players[id]);
@@ -55,7 +45,7 @@ it("changes nothing in a normal career, whatever is asked", () => {
     sandbox.setSafe(normal, true),
     sandbox.setClubStrength(normal, "pal", 40),
     sandbox.editPlayer(normal, id, { ovr: 99 }),
-    sandbox.bringPlayer(normal, entryOf("pal")),
+    sandbox.bringPlayer(normal, playerOf("pal"), "Série A"),
     sandbox.dropPlayer(normal, normal.bench[0]!),
     sandbox.swapClubs(normal, "fla", leagueClubIds(normal, "bra2")[0]!),
     sandbox.cancelSwap(normal, "fla", "pal"),
@@ -202,13 +192,14 @@ describe("the squad", () => {
 
   it("brings a player for nothing, even to a club without money", () => {
     const broke = sandbox.setMoney(free, 0);
-    const entry = entryOf("pal");
-    const next = sandbox.bringPlayer(broke, entry);
-    expect(next.players[`free-${entry.key}`]).toMatchObject({ clubId: "fla", name: entry.name });
+    const player = playerOf("pal");
+    const id = sandbox.broughtId(player.id);
+    const next = sandbox.bringPlayer(broke, player, "Série A");
+    expect(next.players[id]).toMatchObject({ clubId: "fla", name: player.name });
     expect(next.finances).toEqual(broke.finances);
     expect(next.financeLedger).toEqual(broke.financeLedger);
-    expect(sandbox.bringPlayer(next, entry)).toBe(next);
-    expect(migrateCareer(next).players[`free-${entry.key}`]).toBeTruthy();
+    expect(sandbox.bringPlayer(next, player, "Série A")).toBe(next);
+    expect(migrateCareer(next).players[id]).toBeTruthy();
   });
 
   it("lets go down to sixteen with a goalkeeper, and always leaves a team that can play", () => {

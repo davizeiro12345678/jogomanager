@@ -5,6 +5,7 @@ import { useId } from "react";
 import { Crest } from "@/components/game/Crest";
 import { GameShell } from "@/components/game/GameShell";
 import { LedgerEntry } from "@/components/game/LedgerEntry";
+import { NoClub } from "@/components/game/NoClub";
 import { attentionText } from "@/components/game/record/attention-text";
 import { clubAttention, TRUST } from "@/components/game/record/club-attention";
 import { FoldedMore } from "@/components/game/record/FoldedMore";
@@ -37,6 +38,13 @@ export function ClubHub() {
   const id = useId();
   const career = ready ?? settling;
   if (!career) return <NoCareer loading={isLoading} hint={words.noCareer} />;
+  // What he would change here belongs to a team this coach no longer has.
+  if (career.sacked)
+    return (
+      <GameShell career={career}>
+        <NoClub />
+      </GameShell>
+    );
 
   const club = CLUBS[career.clubId]!;
   const players = Object.values(career.players).filter((p) => p.clubId === career.clubId);

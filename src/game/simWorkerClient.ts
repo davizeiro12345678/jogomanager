@@ -758,6 +758,12 @@ async function withPendingSwaps(career: CareerState): Promise<CareerState> {
   return (await import("./sandbox")).applyPendingSwaps(career);
 }
 
+/** Imported and created leagues, which the worker has no other way to know. */
+async function luggage(career: CareerState) {
+  const leagues = (await import("./travelling-leagues")).travellingLeagues(career);
+  return leagues.length ? { leagues } : {};
+}
+
 /** Avança a rodada da carreira fora da thread da interface. */
 export async function advanceRoundAsync(
   career: CareerState,
@@ -766,7 +772,7 @@ export async function advanceRoundAsync(
 ): Promise<CareerState> {
   const evaluatedAt = Date.now();
   const next = await call<CareerState>(
-    { type: "advance", career, result, performances, evaluatedAt },
+    { type: "advance", career, result, performances, evaluatedAt, ...(await luggage(career)) },
     async () => {
       const { advanceRound } = await import("./career-round");
       return advanceRound(career, result, performances, "Liga", evaluatedAt);
@@ -782,7 +788,7 @@ export async function autoSeasonAsync(
 ): Promise<{ weeks: AutoWeek[]; state: CareerState }> {
   const evaluatedAt = Date.now();
   const played = await call<{ weeks: AutoWeek[]; state: CareerState }>(
-    { type: "autoSeason", career, maxWeeks, evaluatedAt },
+    { type: "autoSeason", career, maxWeeks, evaluatedAt, ...(await luggage(career)) },
     async () => {
       const { autoSeasonCooperative } = await import("./season-cooperative");
       return autoSeasonCooperative(career, maxWeeks, evaluatedAt);

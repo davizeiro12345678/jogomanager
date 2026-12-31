@@ -13,8 +13,8 @@ const STARTERS = 11;
 const isOut = (player: Player) => player.injuryWeeks > 0 || player.suspended;
 
 export interface MatchReadiness {
-  /** The one thing to say first: someone is out, the eleven is short, or tired. */
-  verdict: "out" | "short" | "tired" | "ready";
+  /** The one thing to say first: someone is out, the eleven is short, has no goalkeeper, or is tired. */
+  verdict: "out" | "short" | "keeper" | "tired" | "ready";
   available: number;
   missing: number;
   out: Player[];
@@ -28,8 +28,18 @@ export function matchReadiness(career: Pick<CareerState, "lineup" | "players">):
   const out = starters.filter(isOut);
   const tired = starters.filter((player) => !isOut(player) && player.condition < TIRED_BELOW);
   const missing = Math.max(0, STARTERS - starters.length);
+  // The match refuses to start without one; it is said before the coach gets there.
+  const keeper = starters.some((player) => player.pos === "GK");
   return {
-    verdict: out.length ? "out" : missing ? "short" : tired.length ? "tired" : "ready",
+    verdict: out.length
+      ? "out"
+      : missing
+        ? "short"
+        : !keeper
+          ? "keeper"
+          : tired.length
+            ? "tired"
+            : "ready",
     available: starters.length - out.length,
     missing,
     out,

@@ -116,6 +116,36 @@ describe("the cash of the next rounds", () => {
     expect(text(html)).toContain(`o caixa acaba na rodada ${ends}.`);
   });
 
+  it("says a club in debt owes money, never that its cash will run out", () => {
+    const owing = { ...started, finances: { ...started.finances, budget: -50.1 } };
+    for (const [lang, red, ends] of [
+      ["pt-BR", "O caixa já está negativo: -€50,1M.", /caixa acaba|ele acaba|caixa dura/],
+      ["en", "Your cash is already below zero: -€50.1M.", /runs out|cash lasts/],
+      ["es", "La caja ya está en negativo: -€50,1M.", /se acaba|caja dura/],
+    ] as const) {
+      const words = text(read(owing, lang));
+      expect(words.split(red)).toHaveLength(3);
+      expect(words).not.toMatch(ends);
+    }
+    // The bars grow with the debt instead of staying empty.
+    expect(read(owing)).toMatch(/--share:1(?!\d)/);
+  });
+
+  it("speaks of one round, never of 1 rounds, before the last match of the season", () => {
+    const last = Math.max(...started.fixtures.map((fixture) => fixture.round));
+    const season = { ...started, round: last };
+    for (const [lang, wrong] of [
+      ["pt-BR", /1 rodadas/],
+      ["en", /1 rounds/],
+      ["es", /1 jornadas/],
+    ] as const) {
+      const words = text(read({ ...season, ...withWages(0.05), round: last }, lang));
+      expect(words).not.toMatch(wrong);
+      expect(text(read(season, lang))).not.toMatch(wrong);
+    }
+    expect(text(read(season))).toContain("Depois da próxima rodada: ");
+  });
+
   it("stops with the season", () => {
     const last = Math.max(...started.fixtures.map((fixture) => fixture.round));
     const html = read({ ...started, round: last - 1 });

@@ -20,6 +20,7 @@ const pt = {
   usedPass: "Relatório do passe usado: {n} promessas encontradas.",
   used: "Relatório usado: {n} promessas encontradas. Restam {left}.",
   guest: "Entre na sua conta para usar relatórios premium.",
+  unsure: "A conexão falhou. Veja quantos relatórios você tem antes de tentar de novo.",
 };
 
 const messages: FeatureMessages<keyof typeof pt> = {
@@ -43,6 +44,7 @@ const messages: FeatureMessages<keyof typeof pt> = {
     usedPass: "Pass report used: {n} prospects found.",
     used: "Report used: {n} prospects found. {left} left.",
     guest: "Sign in to use premium reports.",
+    unsure: "The connection failed. Check how many reports you have before you try again.",
   },
   es: {
     title: "Ojeadores",
@@ -63,6 +65,7 @@ const messages: FeatureMessages<keyof typeof pt> = {
     usedPass: "Informe del pase usado: {n} promesas encontradas.",
     used: "Informe usado: {n} promesas encontradas. Quedan {left}.",
     guest: "Entra en tu cuenta para usar informes premium.",
+    unsure: "Falló la conexión. Revisa cuántos informes tienes antes de intentarlo de nuevo.",
   },
 };
 

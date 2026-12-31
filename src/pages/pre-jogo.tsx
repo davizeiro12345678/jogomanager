@@ -112,7 +112,7 @@ function PreMatch({ career, words }: { career: CareerState; words: PrematchMessa
   }
 
   const readiness = matchReadiness(career);
-  const cannotPlay = readiness.verdict === "out" || readiness.verdict === "short";
+  const cannotPlay = ["out", "short", "keeper"].includes(readiness.verdict);
   const out = new Set(readiness.out.map((p) => p.id));
   const tired = new Set(readiness.tired.map((p) => p.id));
   const table = computeTable(career);
@@ -259,11 +259,14 @@ function Narration({
   clubId: string;
   words: PrematchMessages;
 }) {
+  // The recorded voice only speaks Portuguese.
+  const spoken = useT().lang.startsWith("pt");
   const [muted, setMuted] = useState(false);
   const [playing, setPlaying] = useState(false);
   const audioRef = useRef<HTMLAudioElement | null>(null);
 
   useEffect(() => {
+    if (!spoken) return;
     let cancelled = false;
     (async () => {
       try {
@@ -272,6 +275,8 @@ function Narration({
         if (cancelled || !r.ok) return;
         const audio = new Audio(r.audio);
         audioRef.current = audio;
+        // Over, there is nothing left to silence.
+        audio.addEventListener("ended", () => setPlaying(false));
         await audio.play();
         if (!cancelled) setPlaying(true);
       } catch {
@@ -281,8 +286,9 @@ function Narration({
     return () => {
       cancelled = true;
       audioRef.current?.pause();
+      setPlaying(false);
     };
-  }, [home.id, away.id, round, clubId]);
+  }, [home.id, away.id, round, clubId, spoken]);
 
   useEffect(() => {
     if (audioRef.current) audioRef.current.muted = muted;

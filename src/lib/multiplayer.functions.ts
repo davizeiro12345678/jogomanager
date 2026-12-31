@@ -14,7 +14,11 @@ const SHORTEST_MATCH_MS = 14 * 60_000;
 
 // Load the club catalogue only for authenticated, validated multiplayer requests.
 async function hasKnownClub(clubId: string): Promise<boolean> {
-  const { CLUBS } = await import("@/game/data/leagues");
+  const [{ CLUBS }, { loadMoreLeagues }] = await Promise.all([
+    import("@/game/data/leagues"),
+    import("@/game/data/more-leagues"),
+  ]);
+  await loadMoreLeagues();
   return Object.hasOwn(CLUBS, clubId);
 }
 

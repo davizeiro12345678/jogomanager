@@ -25,10 +25,13 @@ export default function SeasonRaceCard({
   const race = useMemo(() => seasonRace(career), [career]);
   const [frame, width] = useElementWidth<HTMLDivElement>(720);
   const [pickedRound, setPickedRound] = useState<number | null>(null);
-  const [rival, setRival] = useState<string | null>(null);
+  const [pickedRival, setPickedRival] = useState<string | null>(null);
+  // What the mouse passes over is only a look; a press or the slider stays chosen.
+  const [look, setLook] = useState<{ round: number; rival: string | null } | null>(null);
+  const rival = look ? look.rival : pickedRival;
   const rounds = race.rounds;
   const total = race.clubs.length;
-  const round = Math.min(pickedRound ?? rounds, rounds);
+  const round = Math.min(look?.round ?? pickedRound ?? rounds, rounds);
 
   const height = Math.max(230, Math.min(340, Math.round(width * 0.42)));
   const left = 30;
@@ -82,10 +85,15 @@ export default function SeasonRaceCard({
     const py = ((event.clientY - box.top) / box.height) * height;
     const r = Math.round(((px - left) / (width - left - right)) * (rounds - 1)) + 1;
     const next = Math.max(1, Math.min(rounds, r));
-    setPickedRound(next);
     const position = Math.round(((py - top) / (height - top - bottom)) * (total - 1)) + 1;
     const under = race.clubs.find((entry) => entry.positions[next - 1] === position);
-    setRival(under && under.clubId !== career.clubId ? under.clubId : null);
+    const near = under && under.clubId !== career.clubId ? under.clubId : null;
+    if (event.type === "pointermove" && event.pointerType === "mouse") {
+      setLook({ round: next, rival: near });
+      return;
+    }
+    setPickedRound(next);
+    setPickedRival(near);
   };
   const ticks = [1, career.objective, total].filter(
     (value, index, all) => all.indexOf(value) === index && value >= 1 && value <= total,
@@ -114,10 +122,7 @@ export default function SeasonRaceCard({
               className="desk-race-chart"
               onPointerMove={point}
               onPointerDown={point}
-              onPointerLeave={() => {
-                setPickedRound(null);
-                setRival(null);
-              }}
+              onPointerLeave={() => setLook(null)}
               role="img"
               aria-label={text.raceChart(
                 rounds,
@@ -190,7 +195,11 @@ export default function SeasonRaceCard({
               min={1}
               max={rounds}
               value={round}
-              onChange={(event) => setPickedRound(Number(event.target.value))}
+              onChange={(event) => {
+                // A mouse left over the chart must not hold the slider back.
+                setLook(null);
+                setPickedRound(Number(event.target.value));
+              }}
               aria-valuetext={text.raceValue(round, mine?.position ?? 0, mine?.points ?? 0)}
             />
             <output className="hud-num">{round}</output>

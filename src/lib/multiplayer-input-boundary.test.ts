@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({ create: vi.fn(), from: vi.fn() }));
+vi.mock("@/game/data/more-leagues", () => ({ loadMoreLeagues: () => Promise.resolve() }));
 vi.mock("@/game/data/leagues", () => ({ CLUBS: { br_fla: {} } }));
 vi.mock("@/game/quickMatch", () => ({ buildTeamSetup: vi.fn() }));
 vi.mock("@/game/sim", () => ({

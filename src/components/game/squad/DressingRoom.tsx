@@ -31,6 +31,8 @@ export function DressingRoom({
   update,
   locked,
   words,
+  expanded,
+  onExpand,
 }: {
   career: CareerState;
   /** Returns false when the career could not take the change. */
@@ -38,12 +40,14 @@ export function DressingRoom({
   /** A save is on its way, and another change would be refused. */
   locked: boolean;
   words: SquadMessages;
+  /** Everyone who complains is listed, not only the first three. */
+  expanded: boolean;
+  onExpand: (expanded: boolean) => void;
 }) {
   const { lang } = useT();
   const codes = usePositionCodes();
   const talks = talkMessages(lang);
   const [result, setResult] = useState<{ pid: string; message: string; ok: boolean } | null>(null);
-  const [expanded, setExpanded] = useState(false);
   const grievances = detectUnhappy(career);
   // Seven open complaints used to push the line-up two screens down.
   const visible = expanded ? grievances : grievances.slice(0, 3);
@@ -162,7 +166,7 @@ export function DressingRoom({
           variant="ghost"
           aria-expanded={expanded}
           aria-controls="dressing-room-list"
-          onClick={() => setExpanded((value) => !value)}
+          onClick={() => onExpand(!expanded)}
           className="mt-2 w-full"
         >
           {expanded ? words.showLess : fillMessage(words.showAll, { n: grievances.length })}
@@ -179,7 +183,8 @@ export function DressingRoom({
                   name: career.players[pr.pid]?.name ?? "?",
                   starts: pr.starts,
                   target: pr.target,
-                  round: pr.untilRound,
+                  // The promise is judged as this round opens: the one before is the last that counts.
+                  round: pr.untilRound - 1,
                 })}
               </li>
             ))}

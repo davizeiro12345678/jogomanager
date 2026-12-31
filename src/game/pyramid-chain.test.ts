@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { SERIE_D_IDS } from "./data/serie-d";
 import { LEAGUES } from "./data/leagues";
-import { applyPyramid, leagueClubIds, pyramidZones, pyramidTiers } from "./pyramid";
+import { applyPyramid, pyramidZones, pyramidTiers } from "./pyramid";
+import { leagueClubIds } from "./league-clubs";
 import type { CareerState, TableRow } from "./types";
 
 const stateFor = (leagueId: string, season = 1, leagueClubs: Record<string, string[]> = {}) =>

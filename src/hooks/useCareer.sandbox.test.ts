@@ -231,3 +231,21 @@ it("marks a normal save opened in free play, for good", async () => {
   await free.change({ ...unmarked, managerName: "Do arquivo" } as CareerState);
   expect(free.draw().career).toMatchObject({ managerName: "Do arquivo", sandbox: { v: 1 } });
 });
+
+it("never takes a save whose league did not arrive for a missing career", async () => {
+  const first = await reload("normal");
+  await first.open();
+  expect(await first.draw().create(first.initCareer("bra", "fla", "Ana"))).toBe(true);
+  const before = normalData();
+  const { open } = await reload("normal");
+  vi.doMock("@/lib/save-leagues", () => ({
+    bringSaveLeagues: () => Promise.reject(new Error("sem internet")),
+  }));
+  try {
+    // The error reaches the page, which offers to try again; nothing is answered as empty.
+    await expect(open()).rejects.toThrow("sem internet");
+    expect(normalData()).toBe(before);
+  } finally {
+    vi.doUnmock("@/lib/save-leagues");
+  }
+});

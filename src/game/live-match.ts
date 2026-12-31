@@ -116,6 +116,7 @@ export type LiveWorkerRequest =
   | {
       id: number;
       type: "autoSeason";
+      leagues?: import("./types").League[];
       career: import("./types").CareerState;
       maxWeeks: number;
       evaluatedAt: number;
@@ -123,6 +124,8 @@ export type LiveWorkerRequest =
   | {
       id: number;
       type: "advance";
+      /** The league of the career, when the game does not ship it. */
+      leagues?: import("./types").League[];
       evaluatedAt: number;
       career: import("./types").CareerState;
       result: { hg: number; ag: number };

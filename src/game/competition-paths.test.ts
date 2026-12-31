@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { advanceRound, initCareer, migrateCareer } from "./career";
 import { CLUBS, LEAGUES, getLeague } from "./data/leagues";
-import { confederationFor, countryRegulation, promotionRule } from "./competition-regulations";
+import { confederationFor, countryRegulation } from "./competition-regulations";
+import { promotionRule } from "./promotion-rules";
 import {
   applyRegionalEntries,
   resolveQualifications,
@@ -12,7 +13,8 @@ import {
 import { SERIE_D_ENTRY } from "./competition-brazil";
 import { createCups, playCupStage, cupPrize } from "./cup";
 import { computeTable } from "./season";
-import { applyPyramid, pyramidZones, leagueClubIds } from "./pyramid";
+import { applyPyramid, pyramidZones } from "./pyramid";
+import { leagueClubIds } from "./league-clubs";
 import { SERIE_D_IDS } from "./data/serie-d";
 import { rankTable } from "./standings";
 import type { CareerState, CupState, TableRow } from "./types";

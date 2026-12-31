@@ -8,10 +8,11 @@ import { Progress } from "@/components/ui/progress";
 import { featureMessageLanguage, fillMessage } from "@/i18n/feature-messages";
 import { firstStepsMessages } from "@/i18n/first-steps-messages";
 import { useT } from "@/i18n/provider";
+import { slotKey } from "@/lib/career-slot";
 import { readOnboardingVisits } from "@/lib/onboarding-progress";
 import { cn } from "@/lib/utils";
 
-const dismissKey = (clubId: string) => `onboard-done:${clubId}:1`;
+const dismissKey = (clubId: string) => slotKey(`onboard-done:${clubId}:1`);
 
 /** Step-by-step guide from the chosen club to the first match. */
 export function FirstMatchGuide({ career }: { career: CareerState }) {

@@ -79,10 +79,13 @@ function LevelParts({
       <Row label={baseline ? words.start : words.base}>
         {baseline?.ovr ?? positionalOverall(player.pos, player)}
       </Row>
-      <Row label={words.form}>
-        {form >= 0 ? "+" : ""}
-        {form.toLocaleString(locale)}
-      </Row>
+      {/* The newer rules leave form out of the level: listed here, the parts would not add up. */}
+      {baseline ? null : (
+        <Row label={words.form}>
+          {form >= 0 ? "+" : ""}
+          {form.toLocaleString(locale)}
+        </Row>
+      )}
       <Row label={words.now}>{one(player.ovr)}</Row>
     </ul>
   );

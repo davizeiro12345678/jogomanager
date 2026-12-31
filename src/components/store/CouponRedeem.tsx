@@ -11,6 +11,13 @@ import { useT } from "@/i18n/provider";
 import { walletMessages } from "@/i18n/wallet-messages";
 import { redeemCoupon } from "@/lib/coupons.functions";
 
+/** Coupons have no accents, but the words they come from do: "CLÁSSICO" is typed as it is spoken. */
+const plain = (text: string) =>
+  text
+    .normalize("NFD")
+    .replace(/[^A-Za-z0-9 ]/g, "")
+    .trim();
+
 /** The server checks the coupon and credits it, once per account. */
 export function CouponRedeem({ onRedeemed }: { onRedeemed: () => void }) {
   const { lang } = useT();
@@ -18,14 +25,14 @@ export function CouponRedeem({ onRedeemed }: { onRedeemed: () => void }) {
   const redeem = useServerFn(redeemCoupon);
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
-  const ready = code.trim().length >= 3;
+  const ready = plain(code).length >= 3;
 
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (busy || !ready) return;
     setBusy(true);
     try {
-      const result = await redeem({ data: { code } });
+      const result = await redeem({ data: { code: plain(code) } });
       if (!result.ok) {
         toast.error(paymentAnswer(result.message, paymentMessages(lang)));
         return;

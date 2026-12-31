@@ -7,7 +7,7 @@ import { fillMessage } from "@/i18n/feature-messages";
 import { useT } from "@/i18n/provider";
 import type { SquadFirstMessages } from "@/i18n/squad-first-messages";
 import { complaint, talkMessages } from "@/i18n/talk-messages";
-import { openTalk, talkedThisRound } from "./room-talk";
+import { talkedThisRound } from "./room-talk";
 
 /**
  * The most urgent case of the squad and the way to it. A starter who cannot
@@ -19,6 +19,7 @@ export function SquadFirst({
   grievances,
   words,
   onReplace,
+  onTalk,
 }: {
   career: CareerState;
   /** The most serious one first, as `detectUnhappy` gives them. */
@@ -26,6 +27,8 @@ export function SquadFirst({
   words: SquadFirstMessages;
   /** Leads to who can come in for the starter with this id. */
   onReplace: (pid: string) => void;
+  /** Leads to the talk with the player with this id. */
+  onTalk: (pid: string) => void;
 }) {
   const { lang } = useT();
   const { out } = matchReadiness(career);
@@ -51,7 +54,7 @@ export function SquadFirst({
     if (others)
       hint += ` ${others === 1 ? words.othersOne : fillMessage(words.othersMany, { n: others })}`;
     action = words.talk;
-    go = () => openTalk(first.pid);
+    go = () => onTalk(first.pid);
     if (first.level < 3) tone = "warn";
   } else return null;
 

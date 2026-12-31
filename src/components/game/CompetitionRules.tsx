@@ -9,10 +9,10 @@ import {
   calendarYear,
   CONTINENTAL_NAMES,
   countryRegulation,
-  promotionRule,
   REGULATION_SOURCES,
   SECONDARY_NAMES,
 } from "@/game/competition-regulations";
+import { promotionRule } from "@/game/promotion-rules";
 import { CLUBS, getLeague, LEAGUES } from "@/game/data/leagues";
 import { pyramidTiers, REGIONAL_LINKS } from "@/game/pyramid";
 import type { CareerState, League } from "@/game/types";
@@ -188,7 +188,7 @@ export function CompetitionRules({
               <li key={e.competitionId}>
                 <strong className="flex-1">{e.name}</strong>
                 <span className="file-note">
-                  {words[e.phase]} · {placeReason(e.reason, lang)}
+                  {[words[e.phase], placeReason(e.reason, lang)].filter(Boolean).join(" · ")}
                 </span>
               </li>
             ))}

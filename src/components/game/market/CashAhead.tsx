@@ -16,8 +16,12 @@ export function CashAhead({ cash, ahead }: { cash: number; ahead: Ahead }) {
   const words = financeLeversMessages(lang);
   const locale = featureMessageLanguage(lang);
   const money = (value: number) => formatMoney(value, 1, locale);
-  const { weeks, endsIn } = ahead;
+  const { weeks, endsIn, overdrawn } = ahead;
   const top = Math.max(cash, ...weeks.map((week) => week.closingCash), 0);
+  // A club in debt has no cash to draw: its bars are what it owes, in red.
+  const debt = Math.max(0, ...weeks.map((week) => -week.closingCash));
+  const share = (closing: number) =>
+    top > 0 ? Math.max(0, closing / top) : debt > 0 ? -closing / debt : 0;
   return (
     <SectionCard
       title={
@@ -25,7 +29,11 @@ export function CashAhead({ cash, ahead }: { cash: number; ahead: Ahead }) {
       }
     >
       <p className="font-semibold">
-        {endsIn === null ? words.lasts : fillMessage(words.ends, { n: endsIn })}
+        {overdrawn
+          ? fillMessage(words.red, { cash: money(cash) })
+          : endsIn === null
+            ? words.lasts
+            : fillMessage(words.ends, { n: endsIn })}
       </p>
       <p className="file-note">{fillMessage(words.today, { cash: money(cash) })}</p>
       <ol className="cash-ahead">
@@ -36,9 +44,7 @@ export function CashAhead({ cash, ahead }: { cash: number; ahead: Ahead }) {
               <small>{played ? (homeGame ? words.home : words.away) : words.rest}</small>
             </span>
             <span className="cash-bar" aria-hidden="true">
-              <i
-                style={{ "--share": top > 0 ? Math.max(0, closingCash / top) : 0 } as CSSProperties}
-              />
+              <i style={{ "--share": share(closingCash) } as CSSProperties} />
             </span>
             <strong>{money(closingCash)}</strong>
             {round === endsIn ? <em>{words.over}</em> : null}

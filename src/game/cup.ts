@@ -12,7 +12,7 @@ import {
 } from "./competition-regulations";
 import { copaDoBrasilField, copaDoBrasilPhases, drawCupPhase } from "./competition-brazil";
 import { SERIE_D_IDS } from "./data/serie-d";
-import { leagueClubIds } from "./pyramid";
+import { leagueClubIds } from "./league-clubs";
 import {
   countryOfClub,
   sameClub,

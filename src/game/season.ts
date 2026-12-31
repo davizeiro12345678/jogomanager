@@ -1,8 +1,8 @@
 import { getLeague } from "./data/leagues";
-import { leagueClubIds } from "./pyramid";
+import { leagueClubIds } from "./league-clubs";
 import { makeRng } from "./rng";
 import type { CareerState, Fixture, TableRow } from "./types";
-import { serieCGroups, singleRound } from "./competition-brazil";
+import { serieCGroups, singleRound } from "./brazil-states";
 import { leagueTable } from "./standings";
 
 /** marcador de folga usado quando a divisão tem número ímpar de clubes */

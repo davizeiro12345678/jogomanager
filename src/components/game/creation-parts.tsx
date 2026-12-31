@@ -9,8 +9,10 @@ import { type ReactNode, useId, useMemo } from "react";
 import { Field } from "@/components/ui/field";
 import { NativeSelect } from "@/components/ui/native-select";
 import type { League } from "@/game/types";
+import { leaguePickerMessages } from "@/i18n/league-picker-messages";
 import { useT } from "@/i18n/provider";
 import { leagueOptionGroups } from "@/lib/league-options";
+import { leaguesByCountry } from "./league-picker";
 import "./creation-steps.css";
 
 export type Choice<T extends string | number> = {
@@ -88,6 +90,7 @@ export function LeagueOptions({
   ));
 }
 
+/** The country first, then its leagues by division: one list would have hundreds of names. */
 export function LeagueField({
   label,
   hint,
@@ -103,11 +106,51 @@ export function LeagueField({
   onValueChange: (leagueId: string) => void;
   className?: string;
 }) {
+  const { lang } = useT();
+  const words = leaguePickerMessages(lang);
+  const countries = useMemo(() => leaguesByCountry(leagues, lang), [leagues, lang]);
+  const country = countries.find(({ groups }) =>
+    groups.some((group) => group.leagues.some(({ id }) => id === value)),
+  );
+  const extra = className ? { className } : {};
   return (
-    <Field label={label} {...(hint ? { hint } : {})} {...(className ? { className } : {})}>
-      <NativeSelect value={value} onChange={(event) => onValueChange(event.target.value)}>
-        <LeagueOptions leagues={leagues} />
-      </NativeSelect>
-    </Field>
+    <>
+      {countries.length > 1 || !country ? (
+        <Field label={words.country} {...extra}>
+          <NativeSelect
+            // A page can ask for two leagues, and each has its own country.
+            aria-label={`${words.country}: ${label}`}
+            value={country?.key ?? ""}
+            onChange={(event) => {
+              const next = countries.find(({ key }) => key === event.target.value);
+              const first = next?.groups[0]?.leagues[0];
+              if (first) onValueChange(first.id);
+            }}
+          >
+            {country ? null : <option value="" />}
+            {countries.map(({ key, label: name }) => (
+              <option key={key} value={key}>
+                {name}
+              </option>
+            ))}
+          </NativeSelect>
+        </Field>
+      ) : null}
+      <Field label={label} {...(hint ? { hint } : {})} {...extra}>
+        <NativeSelect value={value} onChange={(event) => onValueChange(event.target.value)}>
+          {/* A league of an old save may no longer be offered; it is still the current one. */}
+          {country ? null : <option value={value}>{value}</option>}
+          {country?.groups.map((group) => (
+            <optgroup key={group.label} label={group.label}>
+              {group.leagues.map((league) => (
+                <option key={league.id} value={league.id}>
+                  {league.label}
+                </option>
+              ))}
+            </optgroup>
+          ))}
+        </NativeSelect>
+      </Field>
+    </>
   );
 }

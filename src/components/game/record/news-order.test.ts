@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { NewsItem } from "@/game/types";
-import { leadStory, newsRounds, pressStories } from "./news-order";
+import { leadStory, newsAction, newsRounds, pressStories } from "./news-order";
 
 const item = (id: string, round: number, kind: NewsItem["kind"] = "sistema"): NewsItem => ({
   id,
@@ -39,4 +39,12 @@ describe("the news after a new job in the same season", () => {
       "1-1",
     ]);
   });
+});
+
+it("offers nothing about the players of the last club", () => {
+  const talk = item("talk-1", 9, "vestiario");
+  const [here] = pressStories([{ ...talk, round: 3 }]);
+  const [, , before] = pressStories([item("res-3-1", 3), item("hire-x", 20), talk]);
+  expect(newsAction(here!, desk)).toEqual({ to: "/squad", does: "squad" });
+  expect(newsAction(before!, desk)).toBeNull();
 });

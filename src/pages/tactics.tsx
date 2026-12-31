@@ -2,9 +2,11 @@ import { Link } from "@tanstack/react-router";
 import { TriangleAlert } from "lucide-react";
 import { useRef, useState } from "react";
 
+import { useAnnouncedUpdate } from "@/components/game/career-change";
 import { ChoiceGroup } from "@/components/game/ChoiceGroup";
 import { GameShell } from "@/components/game/GameShell";
 import { LedgerEntry } from "@/components/game/LedgerEntry";
+import { NoClub } from "@/components/game/NoClub";
 import { NoCareer } from "@/components/game/screen-kit";
 import { LineupPitch, type Shirt } from "@/components/game/squad/LineupPitch";
 import { Alert, AlertContent } from "@/components/ui/alert";
@@ -71,7 +73,8 @@ const blockedBy = (career: CareerState) =>
 
 /** Who stands where, and how the team plays. Every change is kept at once. */
 export function TacticsPage() {
-  const { career: ready, settling, update, saving, sync, isLoading } = useCareer();
+  const { career: ready, settling, update: save, saving, sync, isLoading } = useCareer();
+  const update = useAnnouncedUpdate(save);
   // Each change saves the career; the page stays in place while it lands.
   const career = ready ?? settling;
   const locked = !ready || saving;
@@ -85,6 +88,13 @@ export function TacticsPage() {
   useMarkOnboardingVisit(career?.clubId, "tactics");
 
   if (!career) return <NoCareer loading={isLoading} />;
+  // What he would change here belongs to a team this coach no longer has.
+  if (career.sacked)
+    return (
+      <GameShell career={career}>
+        <NoClub />
+      </GameShell>
+    );
 
   const plan = career.tactics;
   const blocked = blockedBy(career);
@@ -105,8 +115,10 @@ export function TacticsPage() {
 
   /** Troca dois jogadores de posição dentro do onze inicial. */
   function swapPlaces(from: number, to: number) {
+    // Still saving: the choice stays, so the second tap can be given again.
+    if (!career || locked) return;
     setPicked(null);
-    if (!career || locked || from === to) return;
+    if (from === to) return;
     const next = [...career.lineup];
     [next[from], next[to]] = [next[to]!, next[from]!];
     if (update({ ...career, lineup: next })) setSwap({ from, to, ids: [next[to], next[from]] });

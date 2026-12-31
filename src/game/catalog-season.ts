@@ -1,6 +1,7 @@
 import { nullPrototypeRecord } from "./save-record";
 import { getLeague } from "./data/leagues";
-import { pyramidTiers, leagueClubIds } from "./pyramid";
+import { pyramidTiers } from "./pyramid";
+import { leagueClubIds } from "./league-clubs";
 import { sameClub } from "./competition-season";
 import { calendarYear } from "./competition-regulations";
 import type { CareerState } from "./types";

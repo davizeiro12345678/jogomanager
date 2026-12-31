@@ -40,8 +40,13 @@ vi.mock("@/hooks/useCareerStart", () => ({
   }),
 }));
 
+const leagues = vi.hoisted(() => ({ state: "ready", retry: vi.fn() }));
+vi.mock("@/hooks/useMoreLeagues", () => ({ useMoreLeagues: () => leagues }));
+
+import { LeagueOptions } from "@/components/game/creation-parts";
 import { CreationSteps } from "@/components/game/CreationSteps";
 import { Button } from "@/components/ui/button";
+import { ErrorPanel, SkeletonRows } from "@/components/ui/content-state";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { managerCreationMessages } from "@/i18n/manager-creation-messages";
@@ -142,4 +147,24 @@ it("sends the created club with the career it founds", async () => {
     initCareer: (leagueId: string, clubId: string) => ({ leagueId, clubId }),
   }) as { clubId: string; createdClub: { id: string; leagueId: string } };
   expect(career.createdClub).toMatchObject({ id: career.clubId, leagueId: "bra" });
+});
+
+it("shows no league before all of them are here, and lets the player ask again", () => {
+  const shown = () => elements(NewCareer).map((node) => node.type);
+  try {
+    goTo(NewCareer, 3);
+    expect(shown()).toContain(LeagueOptions);
+    leagues.state = "loading";
+    expect(shown()).toContain(SkeletonRows);
+    expect(shown()).not.toContain(LeagueOptions);
+    leagues.state = "failed";
+    expect(shown()).not.toContain(LeagueOptions);
+    call(
+      elements(NewCareer).find((node) => node.type === ErrorPanel),
+      "onRetry",
+    );
+    expect(leagues.retry).toHaveBeenCalledOnce();
+  } finally {
+    leagues.state = "ready";
+  }
 });

@@ -5,7 +5,8 @@ import { updatedSeasonComposition } from "./catalog-season";
 import { makeRng } from "./rng";
 import { applyRegens } from "./regen";
 import { checkSeasonIntegrity } from "./season-integrity";
-import { applyPyramid, compositionOutdated, leagueClubIds, REGIONAL_LINKS } from "./pyramid";
+import { applyPyramid, compositionOutdated, REGIONAL_LINKS } from "./pyramid";
+import { leagueClubIds } from "./league-clubs";
 import {
   applyRegionalEntries,
   resolveQualifications,
@@ -14,7 +15,7 @@ import {
   seasonCompetitionRecord,
   topLeague,
 } from "./competition-season";
-import { serieCGroups, singleRound } from "./competition-brazil";
+import { serieCGroups, singleRound } from "./brazil-states";
 import { formatFor, livePostSeason } from "./competition-format";
 import { calendarYear } from "./competition-regulations";
 import { developedPlayer, evolveSeason, evolveSeasonV2, withDevelopmentBase } from "./attributes";

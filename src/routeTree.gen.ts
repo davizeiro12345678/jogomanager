@@ -63,6 +63,7 @@ import { Route as ProdutosRouteImport } from './routes/produtos'
 import { Route as RegrasRouteImport } from './routes/regras'
 import { Route as ReplaysRouteImport } from './routes/replays'
 import { Route as RobotsDottxtRouteImport } from './routes/robots[.]txt'
+import { Route as SandboxRouteImport } from './routes/sandbox'
 import { Route as ScoutingRouteImport } from './routes/scouting'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as SobreRouteImport } from './routes/sobre'
@@ -369,6 +370,11 @@ const RobotsDottxtRoute = RobotsDottxtRouteImport.update({
   path: '/robots.txt',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SandboxRoute = SandboxRouteImport.update({
+  id: '/sandbox',
+  path: '/sandbox',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ScoutingRoute = ScoutingRouteImport.update({
   id: '/scouting',
   path: '/scouting',
@@ -600,6 +606,7 @@ export interface FileRoutesByFullPath {
   '/regras': typeof RegrasRoute
   '/replays': typeof ReplaysRoute
   '/robots.txt': typeof RobotsDottxtRoute
+  '/sandbox': typeof SandboxRoute
   '/scouting': typeof ScoutingRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/sobre': typeof SobreRoute
@@ -690,6 +697,7 @@ export interface FileRoutesByTo {
   '/regras': typeof RegrasRoute
   '/replays': typeof ReplaysRoute
   '/robots.txt': typeof RobotsDottxtRoute
+  '/sandbox': typeof SandboxRoute
   '/scouting': typeof ScoutingRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/sobre': typeof SobreRoute
@@ -781,6 +789,7 @@ export interface FileRoutesById {
   '/regras': typeof RegrasRoute
   '/replays': typeof ReplaysRoute
   '/robots.txt': typeof RobotsDottxtRoute
+  '/sandbox': typeof SandboxRoute
   '/scouting': typeof ScoutingRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/sobre': typeof SobreRoute
@@ -873,6 +882,7 @@ export interface FileRouteTypes {
     | '/regras'
     | '/replays'
     | '/robots.txt'
+    | '/sandbox'
     | '/scouting'
     | '/sitemap.xml'
     | '/sobre'
@@ -963,6 +973,7 @@ export interface FileRouteTypes {
     | '/regras'
     | '/replays'
     | '/robots.txt'
+    | '/sandbox'
     | '/scouting'
     | '/sitemap.xml'
     | '/sobre'
@@ -1053,6 +1064,7 @@ export interface FileRouteTypes {
     | '/regras'
     | '/replays'
     | '/robots.txt'
+    | '/sandbox'
     | '/scouting'
     | '/sitemap.xml'
     | '/sobre'
@@ -1144,6 +1156,7 @@ export interface RootRouteChildren {
   RegrasRoute: typeof RegrasRoute
   ReplaysRoute: typeof ReplaysRoute
   RobotsDottxtRoute: typeof RobotsDottxtRoute
+  SandboxRoute: typeof SandboxRoute
   ScoutingRoute: typeof ScoutingRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   SobreRoute: typeof SobreRoute
@@ -1560,6 +1573,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof RobotsDottxtRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/sandbox': {
+      id: '/sandbox'
+      path: '/sandbox'
+      fullPath: '/sandbox'
+      preLoaderRoute: typeof SandboxRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/scouting': {
       id: '/scouting'
       path: '/scouting'
@@ -1856,6 +1876,7 @@ const rootRouteChildren: RootRouteChildren = {
   RegrasRoute: RegrasRoute,
   ReplaysRoute: ReplaysRoute,
   RobotsDottxtRoute: RobotsDottxtRoute,
+  SandboxRoute: SandboxRoute,
   ScoutingRoute: ScoutingRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   SobreRoute: SobreRoute,

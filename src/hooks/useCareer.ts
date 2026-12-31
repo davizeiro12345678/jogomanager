@@ -427,6 +427,9 @@ export function useCareer() {
         const [{ migrateCareer }, { openCreatedClub }] = await Promise.all([
           loadCareerMigration(),
           import("@/lib/created-club"),
+          // It throws, and the page offers to try again: "no career" would invite the
+          // player to start another one over a save that is fine.
+          import("@/lib/save-leagues").then(({ bringSaveLeagues }) => bringSaveLeagues(raw)),
         ]);
         ensureActive();
         // The pages read the club's name and colours as soon as they have a career.

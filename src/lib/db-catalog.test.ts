@@ -9,6 +9,10 @@ const catalog = vi.hoisted(() => ({
   whenLeagueIsMissing: () => undefined,
 }));
 vi.mock("@/game/data/leagues", () => catalog);
+vi.mock("@/game/data/more-leagues", () => ({
+  MORE_LEAGUE_IDS: new Set(),
+  loadMoreLeagues: () => Promise.resolve(),
+}));
 vi.mock("@/integrations/supabase/client", async () => {
   const { createClient } = await import("@supabase/supabase-js");
   return {

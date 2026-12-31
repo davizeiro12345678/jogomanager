@@ -1,5 +1,6 @@
 import { memo, useEffect, useRef, useState } from "react";
 import { MatchScoreLine } from "./MatchScoreLine";
+import { bandMessages } from "@/features/sandbox/band-messages";
 import { safeClub } from "@/game/squad";
 import { useCommentary } from "@/hooks/useSavedText";
 import { matchScreenMessages } from "@/i18n/match-screen-messages";
@@ -117,6 +118,7 @@ export const Scoreboard = memo(function Scoreboard({
   snap,
   paused,
   cheered,
+  freePlay = false,
   told = 0,
 }: {
   homeId: string;
@@ -125,6 +127,8 @@ export const Scoreboard = memo(function Scoreboard({
   paused: boolean;
   /** The side whose goals have a special moment card. */
   cheered?: "home" | "away";
+  /** The match counts for nothing outside free play, and says so. */
+  freePlay?: boolean;
   /** The last goal of that side the card did tell. Without the card, this notice does. */
   told?: number;
 }) {
@@ -191,6 +195,7 @@ export const Scoreboard = memo(function Scoreboard({
               className={`h-1.5 w-1.5 rounded-full ${paused ? "bg-warning" : "bg-danger"}`}
             />
             {paused ? words.paused : words.live}
+            {freePlay ? <strong>{bandMessages(lang).badge}</strong> : null}
             {broadcastCue ? (
               <span className="rounded-sm bg-warning/15 px-2 text-xs uppercase tracking-wider text-warning">
                 {broadcastCue}

@@ -7,7 +7,7 @@ import { isJobOfferEligible } from "./career-jobs";
 import { freeAgentOffers } from "./events";
 import { makeRng } from "./rng";
 import { calendarYear } from "./competition-regulations";
-import { leagueCapacity } from "./pyramid";
+import { leagueCapacity } from "./league-clubs";
 import { generateFixtures } from "./season";
 import { completeSquad } from "./squad";
 import type { CareerState, Player } from "./types";

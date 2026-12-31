@@ -40,6 +40,7 @@ vi.mock("./match-aux-client.server", () => ({
   matchAuxEnabled: () => false,
   simulateOnMatchAux: vi.fn(),
 }));
+vi.mock("@/game/data/more-leagues", () => ({ loadMoreLeagues: () => Promise.resolve() }));
 vi.mock("@/game/data/leagues", () => ({ CLUBS: { alfa: {}, beta: {} } }));
 vi.mock("@/game/quickMatch", () => ({ buildTeamSetup: (id: string) => ({ id }) }));
 vi.mock("@/game/sim", () => ({

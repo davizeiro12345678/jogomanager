@@ -352,7 +352,11 @@ export const narratePrematch = createServerFn({ method: "POST" })
   .handler(async ({ data }): Promise<NarrateResult> => {
     const { getServerEnv } = await import("@/lib/cloudflare-env.server");
     const apiKey = getServerEnv("ELEVENLABS_API_KEY");
-    const { CLUBS } = await import("@/game/data/leagues");
+    const [{ CLUBS }, { loadMoreLeagues }] = await Promise.all([
+      import("@/game/data/leagues"),
+      import("@/game/data/more-leagues"),
+    ]);
+    await loadMoreLeagues();
     const home = Object.hasOwn(CLUBS, data.home) ? CLUBS[data.home] : undefined;
     const away = Object.hasOwn(CLUBS, data.away) ? CLUBS[data.away] : undefined;
     if (!apiKey || !home || !away) return { ok: false, reason: "unavailable" };

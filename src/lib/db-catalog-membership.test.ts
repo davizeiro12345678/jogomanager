@@ -61,6 +61,8 @@ function answer(input: RequestInfo | URL): Response {
 }
 
 async function world() {
+  const { loadMoreLeagues } = await import("@/game/data/more-leagues");
+  await loadMoreLeagues();
   const [data, catalog, career, options, pickers] = await Promise.all([
     import("@/game/data/leagues"),
     import("./db-catalog"),

@@ -62,7 +62,11 @@ export function AccessibilityProvider({ children }: { children: ReactNode }) {
       setPreferences((prev) => parseAccessibility({ ...prev, ...patch })),
     [],
   );
-  const reset = useCallback(() => setPreferences({ ...DEFAULT_ACCESSIBILITY }), []);
+  // Only what the reading window shows: the voice of the match has its own controls.
+  const reset = useCallback(() => {
+    const { textSize, contrast, motion, readingSpace } = DEFAULT_ACCESSIBILITY;
+    setPreferences((prev) => ({ ...prev, textSize, contrast, motion, readingSpace }));
+  }, []);
   const value = useMemo(
     () => ({ preferences, reducedMotion, update, reset }),
     [preferences, reducedMotion, update, reset],

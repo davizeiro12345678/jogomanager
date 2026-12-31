@@ -1,4 +1,4 @@
-import { serieCGroups, singleRound } from "./competition-brazil";
+import { serieCGroups, singleRound } from "./brazil-states";
 import { countryRegulation, type TieCriterion } from "./competition-regulations";
 import type { Fixture, TableRow } from "./types";
 import { competitionScore } from "./competition-match";

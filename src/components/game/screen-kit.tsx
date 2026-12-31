@@ -26,6 +26,7 @@ import { careerScreenMessages } from "@/i18n/career-screen-messages";
 import { careerUnreadMessages } from "@/i18n/career-unread-messages";
 import { featureMessageLanguage } from "@/i18n/feature-messages";
 import { useT } from "@/i18n/provider";
+import { isSandboxSlot } from "@/lib/career-slot";
 
 const BringGuestCareer = lazy(() =>
   import("@/components/game/BringGuestCareer").then((m) => ({ default: m.BringGuestCareer })),
@@ -99,7 +100,7 @@ export function NoCareer({
         <Button asChild variant="ghost" className="mt-2">
           <Link to="/partida-rapida">{t("screen.quickMatch")}</Link>
         </Button>
-        {signedIn && status === "empty" ? (
+        {signedIn && status === "empty" && !isSandboxSlot() ? (
           <Suspense fallback={null}>
             <BringGuestCareer create={create} retry={retry} />
           </Suspense>

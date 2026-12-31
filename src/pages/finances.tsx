@@ -3,13 +3,14 @@ import { ChevronDown } from "lucide-react";
 import { useState } from "react";
 
 import { AskFirst } from "@/components/game/AskFirst";
-import { focusTitle, useCareerChange } from "@/components/game/career-change";
+import { focusTitle, useAnnouncedUpdate, useCareerChange } from "@/components/game/career-change";
 import { ChoiceGroup } from "@/components/game/ChoiceGroup";
 import { GameShell } from "@/components/game/GameShell";
 import { LedgerEntry } from "@/components/game/LedgerEntry";
 import { CashAhead } from "@/components/game/market/CashAhead";
 import { askMarket } from "@/components/game/market/market-filters";
 import { biggestExpense, cashAhead, shortMoney, weekOf } from "@/components/game/market/money-week";
+import { NoClub } from "@/components/game/NoClub";
 import { RangeField } from "@/components/game/RangeField";
 import { NoCareer, SectionCard } from "@/components/game/screen-kit";
 import { Button } from "@/components/ui/button";
@@ -84,10 +85,18 @@ export function FinancesPage() {
   const copy = financeLeversMessages(lang);
   const locale = featureMessageLanguage(lang);
   const change = useCareerChange(update);
+  const keep = useAnnouncedUpdate(update);
   const [draft, setDraft] = useState<number | null>(null);
   // Each choice saves the career; the page stays in place while it lands.
   const career = ready ?? settling;
   if (!career) return <NoCareer loading={isLoading} />;
+  // What he would change here belongs to a team this coach no longer has.
+  if (career.sacked)
+    return (
+      <GameShell career={career}>
+        <NoClub />
+      </GameShell>
+    );
 
   const locked = saving || !ready;
   const money = (value: number) => formatMoney(value, 1, locale);
@@ -114,11 +123,17 @@ export function FinancesPage() {
     state === "short"
       ? fillMessage(copy.shortText, { away: small(away.net) })
       : state === "drain"
-        ? fillMessage(copy.drainText, { n: ahead.weeks.length, gap: small(drift) })
+        ? fillMessage(ahead.weeks.length === 1 ? copy.drainTextOne : copy.drainText, {
+            n: ahead.weeks.length,
+            gap: small(drift),
+          })
         : fillMessage(copy.fineText, { gap: small(week.net) }),
     state === "fine"
       ? last && signed(drift)
-        ? fillMessage(copy.rises, { n: ahead.weeks.length, gap: small(drift) })
+        ? fillMessage(ahead.weeks.length === 1 ? copy.risesOne : copy.rises, {
+            n: ahead.weeks.length,
+            gap: small(drift),
+          })
         : ""
       : fillMessage(copy.biggest, {
           bill: bills[most]!.toLocaleLowerCase(locale),
@@ -176,11 +191,13 @@ export function FinancesPage() {
             <strong className={`${toneClass[RISK_TONE[week.risk]!]} text-tone`}>
               {words[week.risk]}
             </strong>{" "}
-            {weeksLeft === null
-              ? words.growing
-              : fillMessage(weeksLeft === 1 ? words.runwayOne : words.runway, {
-                  n: weeksLeft,
-                })}{" "}
+            {ahead.overdrawn
+              ? fillMessage(copy.red, { cash: money(finances.budget) })
+              : weeksLeft === null
+                ? words.growing
+                : fillMessage(weeksLeft === 1 ? words.runwayOne : words.runway, {
+                    n: weeksLeft,
+                  })}{" "}
             {ahead.endsIn === null ? null : fillMessage(copy.calendar, { n: ahead.endsIn })}
           </p>
         </header>
@@ -223,7 +240,7 @@ export function FinancesPage() {
             label={words.cash}
             value={<ChangingNumber value={finances.budget} format={money} />}
             {...(last && {
-              hint: fillMessage(copy.cashHint, {
+              hint: fillMessage(ahead.weeks.length === 1 ? copy.cashHintOne : copy.cashHint, {
                 n: ahead.weeks.length,
                 cash: money(last.closingCash),
               }),
@@ -294,8 +311,8 @@ export function FinancesPage() {
                   className="mt-3"
                   disabled={locked || !moved}
                   onClick={() => {
-                    if (update({ ...career, ticketPrice: Math.max(15, Math.min(140, price)) }))
-                      setDraft(null);
+                    const ticketPrice = Math.max(15, Math.min(140, price));
+                    if (keep({ ...career, ticketPrice })) setDraft(null);
                   }}
                 >
                   {words.usePrice}
@@ -315,7 +332,7 @@ export function FinancesPage() {
                   }))}
                   onChange={(id) => {
                     const chosen = OPERATING_PLAN_PRESETS.find((option) => option.id === id)!;
-                    update(updateOperatingPlan(career, chosen.plan));
+                    keep(updateOperatingPlan(career, chosen.plan));
                   }}
                 />
               </div>
@@ -389,7 +406,11 @@ export function FinancesPage() {
               <summary>
                 <span className="min-w-0 flex-1">
                   <strong>{words.entries}</strong>
-                  <small>{fillMessage(copy.entriesHint, { n: entries.length })}</small>
+                  <small>
+                    {fillMessage(entries.length === 1 ? copy.entriesHintOne : copy.entriesHint, {
+                      n: entries.length,
+                    })}
+                  </small>
                 </span>
                 <ChevronDown size={18} aria-hidden="true" />
               </summary>

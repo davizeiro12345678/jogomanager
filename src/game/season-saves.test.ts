@@ -2,7 +2,8 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { advanceRound, initCareer, migrateCareer } from "./career";
 import { CLUBS, getLeague, LEAGUES } from "./data/leagues";
-import { compositionOutdated, leagueClubIds, pyramidTiers, pyramidZones } from "./pyramid";
+import { compositionOutdated, pyramidTiers, pyramidZones } from "./pyramid";
+import { leagueClubIds } from "./league-clubs";
 import { computeTable, nextFixture } from "./season";
 import type { CareerState } from "./types";
 
@@ -69,15 +70,16 @@ function close(state: CareerState): CareerState {
 
 describe("a career saved before the catalogue was corrected", () => {
   it("keeps its own club and its sixteen rivals in the table (cmr_ton)", () => {
-    const old = oldSave("cmr", "cmr_ton");
-    const gone = ["cmr_ton", ...getLeague("cmr").clubs.map((c) => c.id)]
-      .filter((id, i, all) => all.indexOf(id) === i)
-      .slice(0, 8);
-    correct(
-      "cmr",
-      gone,
-      Array.from({ length: 6 }, (_, i) => `cmr_novo${i}`),
+    // The league as it was: the eight that left are back and the six that came are out.
+    const corrected = [...getLeague("cmr").clubs];
+    const gone = ["uds", "ton", "fau", "bam", "for", "avi", "ast", "rac"].map((id) => `cmr_${id}`);
+    const stayed = ["col", "dyn", "coton", "can", "pwd", "vic", "str", "apejes"].map(
+      (id) => `cmr_${id}`,
     );
+    const { clubs } = getLeague("cmr");
+    clubs.splice(0, clubs.length, ...[...stayed, ...gone].map((id) => CLUBS[id]!));
+    const old = oldSave("cmr", "cmr_ton");
+    clubs.splice(0, clubs.length, ...corrected);
     expect(getLeague("cmr").clubs).toHaveLength(14);
 
     const opened = migrateCareer(old);
@@ -92,10 +94,10 @@ describe("a career saved before the catalogue was corrected", () => {
 
     const next = close(opened);
     expect(next.season).toBe(2);
-    const clubs = leagueClubIds(next);
-    expect(clubs).toHaveLength(14);
-    expect(clubs).toContain("cmr_ton");
-    expect(new Set(next.fixtures.flatMap((f) => [f.home, f.away]))).toEqual(new Set(clubs));
+    const nextClubs = leagueClubIds(next);
+    expect(nextClubs).toHaveLength(14);
+    expect(nextClubs).toContain("cmr_ton");
+    expect(new Set(next.fixtures.flatMap((f) => [f.home, f.away]))).toEqual(new Set(nextClubs));
     expect(next.news.filter((n) => n.id.startsWith("integrity-"))).toEqual([]);
   });
 

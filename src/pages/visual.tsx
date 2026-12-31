@@ -21,7 +21,8 @@ import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { MOW_PREVIEW } from "@/features/visual/mow-preview";
-import { getLeague } from "@/game/data/leagues";
+import { CLUBS } from "@/game/data/leagues";
+import { leagueClubIds } from "@/game/league-clubs";
 import {
   activeGraphicsPreset,
   graphicsPresetPatch,
@@ -144,7 +145,8 @@ export function VisualPage() {
   const [wasReset, setWasReset] = useState(false);
 
   const studioClub = career?.clubId ?? "fla";
-  const clubs = career ? getLeague(career.leagueId).clubs : [];
+  // The division as it is in this career, after who went up and down.
+  const clubs = career ? leagueClubIds(career).flatMap((id) => CLUBS[id] ?? []) : [];
   const percent = new Intl.NumberFormat(featureMessageLanguage(lang), {
     style: "percent",
     maximumFractionDigits: 0,

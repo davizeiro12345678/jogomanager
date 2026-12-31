@@ -1,4 +1,5 @@
 import type { Club, League } from "../types";
+import { shortName } from "./imported-leagues";
 import { BUNDLED_LEAGUES, CLUBS, LEAGUES } from "./leagues";
 import { MORE_LEAGUES, MORE_NAME_POOLS } from "./more-leagues.generated";
 import { registerNamePool } from "./names";
@@ -35,10 +36,7 @@ function clubFrom(id: string, name: string, league: MoreLeague): Club {
   return {
     id,
     name,
-    short: name
-      .replace(/[^\p{L}\p{N}]/gu, "")
-      .slice(0, 3)
-      .toUpperCase(),
+    short: shortName(name),
     league: league[0],
     primary: `#${(hash(`${id}:cor`) & 0xffffff).toString(16).padStart(6, "0")}`,
     secondary: "#ffffff",

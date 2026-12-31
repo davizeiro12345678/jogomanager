@@ -9,6 +9,7 @@ import { shortMoney, weekOf } from "@/components/game/market/money-week";
 import { NegotiationDialog } from "@/components/game/market/NegotiationDialog";
 import { OfferList } from "@/components/game/market/OfferList";
 import { SellPanel } from "@/components/game/market/SellPanel";
+import { NoClub } from "@/components/game/NoClub";
 import { NoCareer } from "@/components/game/screen-kit";
 import { ChangingNumber } from "@/components/ui/changing-number";
 import { CLUBS } from "@/game/data/leagues";
@@ -48,6 +49,13 @@ export function TransfersPage() {
       ?.scrollIntoView({ block: "start", behavior: "instant" });
   }, [shown]);
   if (!career) return <NoCareer loading={isLoading} />;
+  // What he would change here belongs to a team this coach no longer has.
+  if (career.sacked)
+    return (
+      <GameShell career={career}>
+        <NoClub />
+      </GameShell>
+    );
 
   const locked = saving || !ready;
   const money = (value: number) => formatMoney(value, 1, locale);

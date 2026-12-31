@@ -1,4 +1,4 @@
-import { leagueClubIds } from "./pyramid";
+import { leagueClubIds } from "./league-clubs";
 import { leagueTable } from "./standings";
 import type { CareerState } from "./types";
 

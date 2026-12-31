@@ -111,8 +111,9 @@ export interface NewsAction {
 }
 
 /** What can still be done about a story. An offer that ran out or a player already back asks for nothing. */
-export function newsAction(item: NewsItem, career: Desk): NewsAction | null {
-  const fresh = item.season === career.season && item.round >= career.round - 1;
+export function newsAction(item: Story, career: Desk): NewsAction | null {
+  // A new job starts the rounds again: what happened at the last club is not recent here.
+  const fresh = item.spell === 0 && item.season === career.season && item.round >= career.round - 1;
   switch (item.kind) {
     case "mercado":
       return openOffer(item, career) ? { to: "/transfers", does: "offer" } : null;

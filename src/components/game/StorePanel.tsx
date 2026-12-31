@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { CheckoutArea } from "@/components/store/CheckoutArea";
 import { CouponRedeem } from "@/components/store/CouponRedeem";
 import { GuestSignInButton, GuestSignInNotice } from "@/components/store/GuestSignInNotice";
+import { ManageSubscription } from "@/components/store/ManageSubscription";
 import { ProductCard } from "@/components/store/ProductCard";
 import { WalletActions } from "@/components/store/WalletActions";
 import { Button } from "@/components/ui/button";
@@ -212,6 +213,7 @@ export function StorePanel({ next = "/loja", columns = 2 }: { next?: string; col
               })}
             </p>
           ) : null}
+          <ManageSubscription apart={columns === 1} />
           {wallet?.unlocked_themes.length ? (
             <p className="store-note">
               {fillMessage(words.themes, { list: themeNames(wallet.unlocked_themes, locale) })}

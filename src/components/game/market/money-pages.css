@@ -118,6 +118,9 @@
   border-start-end-radius: var(--radius-sm);
   border-end-end-radius: var(--radius-sm);
 }
+.cash-ahead [data-out] {
+  --cash-ink: var(--danger);
+}
 .cash-ahead [data-out] strong {
   color: var(--danger);
 }

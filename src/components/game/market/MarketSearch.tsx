@@ -43,6 +43,11 @@ const slidersOpen = () =>
   marketWish()?.kind === "search" ||
   (typeof window !== "undefined" && window.matchMedia("(min-width: 48rem)").matches);
 
+type Filters = typeof EVERYONE;
+const sameSearch = (before: unknown, now: Filters) =>
+  Boolean(before) &&
+  JSON.stringify({ ...(before as Filters), page: 0 }) === JSON.stringify({ ...now, page: 0 });
+
 /** Who can be signed, set against the squad and the cash. */
 export function MarketSearch({
   career,
@@ -63,18 +68,25 @@ export function MarketSearch({
   const [filters, setFilters] = useState(firstFilters);
   const [open] = useState(slidersOpen);
   const change = (next: Partial<typeof EVERYONE>) => setFilters({ ...filters, page: 0, ...next });
-  const { data, isFetching, isError, refetch } = useQuery({
+  const { data, isFetching, isError, isPaused, isPlaceholderData, refetch } = useQuery({
     queryKey: ["market", filters],
+    // Turning a page keeps the last one in place: a list that empties takes the pressed button along.
+    placeholderData: (shown, before) =>
+      sameSearch(before?.queryKey[1], filters) ? shown : undefined,
     queryFn: () => search({ data: filters }),
     retry: 1,
     staleTime: 60_000,
   });
+  // The page before, kept in place, cannot say what comes after the one asked for.
+  const hasNext = Boolean(data?.hasMore && !isPlaceholderData);
   const rows = useMemo(() => {
-    const signed = new Set(career.transferredIn ?? []);
-    return (data?.rows ?? [])
-      .map(toTarget)
-      .filter((t) => !signed.has(t.id) && t.clubId !== career.clubId && !ownsRealPlayer(career, t))
-      .map((target) => ({ target, reading: readTarget(career, target) }));
+    return (
+      (data?.rows ?? [])
+        .map(toTarget)
+        // Someone signed before and sold since may come back: only who is here now is left out.
+        .filter((t) => t.clubId !== career.clubId && !ownsRealPlayer(career, t))
+        .map((target) => ({ target, reading: readTarget(career, target) }))
+    );
   }, [data, career]);
 
   return (
@@ -126,7 +138,7 @@ export function MarketSearch({
 
         {isFetching && !rows.length ? (
           <SkeletonRows rows={6} label={words.searching} />
-        ) : isError && !data ? (
+        ) : (isError || isPaused) && (!data || isPlaceholderData) ? (
           <div role="alert" className="flex flex-wrap items-center gap-3">
             <p className="min-w-0 flex-1 basis-60 text-sm">
               <strong className="block">{copy.marketUnavailable}</strong>
@@ -215,8 +227,9 @@ export function MarketSearch({
             <Button
               type="button"
               variant="outline"
-              disabled={!filters.page}
-              onClick={() => change({ page: filters.page - 1 })}
+              className="aria-disabled:opacity-50"
+              aria-disabled={!filters.page}
+              onClick={() => filters.page && change({ page: filters.page - 1 })}
             >
               {words.previous}
             </Button>
@@ -224,8 +237,10 @@ export function MarketSearch({
             <Button
               type="button"
               variant="outline"
-              disabled={!data?.hasMore}
-              onClick={() => change({ page: filters.page + 1 })}
+              className="aria-disabled:opacity-50"
+              loading={isFetching}
+              aria-disabled={!hasNext}
+              onClick={() => hasNext && change({ page: filters.page + 1 })}
             >
               {words.next}
             </Button>

@@ -4,7 +4,8 @@ import { advanceRound, initCareer } from "./career";
 import { sameClub } from "./competition-season";
 import { CLUBS, getLeague } from "./data/leagues";
 import { SERIE_D_IDS } from "./data/serie-d";
-import { leagueCapacity, leagueClubIds, pyramidTiers } from "./pyramid";
+import { leagueCapacity, leagueClubIds } from "./league-clubs";
+import { pyramidTiers } from "./pyramid";
 import { computeTable, nextFixture } from "./season";
 import type { CareerState } from "./types";
 

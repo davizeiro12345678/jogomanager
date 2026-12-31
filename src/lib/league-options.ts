@@ -42,6 +42,8 @@ const GAME_NAMES: Record<string, string> = {
   AE: "Emirados Árabes",
   FO: "Ilhas Faroé",
   CD: "RD Congo",
+  BH: "Bahrein",
+  MD: "Moldávia",
 };
 const IMPORTED_NAMES: Record<string, string> = {
   "congo dr": "CD",
@@ -103,14 +105,63 @@ export function leagueCountry({ country }: Pick<League, "country">, lang: Lang):
 const NATION_BEFORE =
   /^(?:Andorran|Argentina|Australia|Austrian|Belgian|Bulgarian|Chile|China|Chinese|Croatian|Czech|Danish|Denmark|Ecuadorian|English|Estonian|Faroe Islands|Finnish|French|Germany?|Greek|Hong Kong|Hungarian|Icelandic|Indian|Iranian|Irish|Israeli|Italian|Italy|Jamaica|Japanese|Malaysian|Mexican|Moroccan|New Zealand|Norway|Norwegian|Peruvian|Philippines|Polish|Portugal|Romanian|Russian?|Scottish|Serbian|Singapore|Slovakian|Slovenian|Spanish|Sweden|Swedish|Swiss|Turkish|Ukrainian|Venezuelan|Vietnam)\s+/;
 const NATION_AFTER =
-  /\s+(?:Armênia|Austríaca|Cazaque|Egípcia|Iraquiana|Jordaniana|Kuwaitiana|Maltesa|Marfinense|Panameña|Senegalesa|Suíça|Zambiana)$/;
+  /\s+(?:de (?:Botsuana|Hong Kong|Luxemburgo|Singapura)|do (?:Azerbaijão|Bahrein|Kosovo)|dos Emirados|andorrana|Armênia|austríaca|bielorrussa|búlgara|catariana|cazaque|chilena|chinesa|cipriota|croata|dinamarquesa|egípcia|equatoriana|escoc[eê]sa?|eslovaca|faroesa|georgiana|indiana|inglesa|iraquiana|irlandesa|islandesa|jamaicana|jordaniana|kuwaitiana|letã|macedônia|malaia|maltesa|marfinense|moldava|montenegrina|neozelandesa|nicaraguense|norte-irland[eê]sa?|norueguesa|panameña|peruana|polonesa|portuguesa|quirguiz|romena|russa|saudita|senegalesa|sérvia|sul-africana|suíça|tcheca|turca|ucraniana|uzbeque|venezuelana|zambiana)(?=$| ·| B ·| Classic| feminina| \()/i;
+
+// The catalogue describes divisions in Portuguese; proper names stay as they are at home.
+const DIVISION_WORDS: Record<"en" | "es", Record<string, string>> = {
+  en: {
+    "1ª Divisão": "1st Division",
+    "2ª Divisão": "2nd Division",
+    "3ª Divisão": "3rd Division",
+    "1ª Liga": "1st League",
+    "2ª Liga": "2nd League",
+    "3ª Liga": "3rd League",
+    "Divisão Um": "Division One",
+    "Divisão Nacional": "National Division",
+    Divisão: "Division",
+    feminina: "Women",
+    Norte: "North",
+    Sul: "South",
+    Leste: "East",
+    Oeste: "West",
+    Centro: "Central",
+    Nordeste: "Northeast",
+    Noroeste: "Northwest",
+    Sudeste: "Southeast",
+    Sudoeste: "Southwest",
+  },
+  es: {
+    "1ª Divisão": "1ª División",
+    "2ª Divisão": "2ª División",
+    "3ª Divisão": "3ª División",
+    "Divisão Um": "División Uno",
+    Divisão: "División",
+    feminina: "femenina",
+    Sul: "Sur",
+    Leste: "Este",
+    Nordeste: "Noreste",
+    Sudeste: "Sureste",
+    Sudoeste: "Suroeste",
+  },
+};
+const DIVISION =
+  /[123]ª (?:Divisão|Liga)|Divisão (?:Um|Nacional)|Divisão|feminina|Nordeste|Noroeste|Norte|Sudeste|Sudoeste|Sul|Leste|Oeste|Centro/g;
+const REGION = /^(?:Nor|Su|Les|Oes|Cen)/;
 
 /** The competition's own name, without the country that already stands beside it. */
 export function leagueName(name: string, lang: Lang): string {
-  return name
+  const own = name
     .replace(NATION_BEFORE, "")
     .replace(NATION_AFTER, "")
     .replace(/(?: ·)? (?:Group|Grupo) /, ` ${featureMessages(lang, MESSAGES).group} `);
+  const language = featureMessageLanguage(lang);
+  if (language === "pt") return own;
+  // "Oberliga Baviera Norte" is a name; "Southern League · Sul" says which group it is.
+  return own.replace(DIVISION, (word, at: number) =>
+    REGION.test(word) && !own.slice(0, at).includes(" · ")
+      ? word
+      : (DIVISION_WORDS[language][word] ?? word),
+  );
 }
 
 /** One line for a league outside a list: "Inglaterra · Premier League". */

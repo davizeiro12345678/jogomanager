@@ -39,11 +39,19 @@ vi.mock("@/components/game/GameShell", () => ({
   GameShell: ({ children }: { children: ReactNode }) => createElement("main", null, children),
 }));
 
+import { AssistentePage } from "./assistente";
+import { ClubHub } from "./club";
+import { PressPage } from "./coletiva";
 import { Dashboard } from "./dashboard";
+import { FinancesPage } from "./finances";
 import { MatchPage } from "./match";
 import { PreMatchPage } from "./pre-jogo";
+import { ScoutingPage } from "./scouting";
+import { SquadPage } from "./squad";
+import { TacticsPage } from "./tactics";
 import { AutoSeasonPage } from "./temporada-automatica";
 import { TrainingPage } from "./training";
+import { TransfersPage } from "./transfers";
 
 const draw = (page: ComponentType, lang: Lang = "pt-BR") =>
   renderToStaticMarkup(
@@ -72,6 +80,15 @@ describe("a coach without a club", () => {
     ["automatic season", AutoSeasonPage],
     ["training", TrainingPage],
     ["match", MatchPage],
+    // Nothing done here would follow him to the next club.
+    ["club", ClubHub],
+    ["squad", SquadPage],
+    ["tactics", TacticsPage],
+    ["market", TransfersPage],
+    ["scouting", ScoutingPage],
+    ["finances", FinancesPage],
+    ["press", PressPage],
+    ["assistant", AssistentePage],
   ] as const)("is sent to the offers by the %s, never to a match", async (_name, page) => {
     // Some of these screens come in their own download.
     draw(page);

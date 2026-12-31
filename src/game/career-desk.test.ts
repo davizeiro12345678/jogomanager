@@ -9,6 +9,7 @@ import {
   swapStarter,
 } from "./career-desk";
 import { initCareer } from "./career";
+import { careerMatchEligibilityInput, getMatchEligibilityFailure } from "./match-eligibility";
 import type { CareerState, Player } from "./types";
 
 const base = initCareer("bra", "fla", "Marina Duarte");
@@ -53,6 +54,15 @@ describe("matchReadiness", () => {
     expect(result.out.map((p) => p.id)).toEqual([career.lineup[2], career.lineup[7]]);
     // The injured man is also tired; he must not be counted in both lists.
     expect(result.tired.map((p) => p.id)).toEqual([career.lineup[5]]);
+  });
+
+  it("says that nobody is in goal before the match refuses to start", () => {
+    const career = withStarters({ ...rested, 0: { pos: "DF", condition: 95 } });
+    expect(matchReadiness(career)).toMatchObject({ verdict: "keeper", available: 11, missing: 0 });
+    // The rule of the match itself, so both pages agree.
+    expect(getMatchEligibilityFailure(careerMatchEligibilityInput(career))?.code).toBe(
+      "goalkeeper",
+    );
   });
 
   it("asks for the missing names when the line-up is short", () => {

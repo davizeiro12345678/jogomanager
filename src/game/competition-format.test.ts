@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import { drawStep, formatFor, resolvePostSeason, settleTie } from "./competition-format";
 import { SERIE_D_IDS } from "./data/serie-d";
-import { applyPyramid, leagueClubIds } from "./pyramid";
+import { applyPyramid } from "./pyramid";
+import { leagueClubIds } from "./league-clubs";
 import { simulateDivisionTable } from "./standings";
 import type { CareerState, PostSeasonTie, TableRow } from "./types";
 

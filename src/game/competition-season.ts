@@ -8,9 +8,11 @@ import {
   SECONDARY_NAMES,
   type Confederation,
 } from "./competition-regulations";
-import { leagueClubIds, REGIONAL_LINKS, type PyramidMove } from "./pyramid";
+import { leagueClubIds } from "./league-clubs";
+import { REGIONAL_LINKS, type PyramidMove } from "./pyramid";
 import { simulateDivisionTable } from "./standings";
-import { drawSerieDGroups, SERIE_D_ENTRY, stateOf } from "./competition-brazil";
+import { drawSerieDGroups, SERIE_D_ENTRY } from "./competition-brazil";
+import { stateOf } from "./brazil-states";
 import { campaignOrder, type PostSeasonResult } from "./competition-format";
 import { competitionPlayoff } from "./competition-match";
 import type {

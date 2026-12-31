@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { evaluateAchievements } from "@/game/achievements";
+import { loadMoreLeagues } from "@/game/data/more-leagues";
 import { initCareer } from "@/game/career";
 import type { CareerState } from "@/game/types";
 import { verifyCareerProgress } from "@/lib/career.functions";
@@ -28,6 +29,7 @@ export const syncAchievements = createServerFn({ method: "POST" })
 
     let earned: string[];
     try {
+      await loadMoreLeagues();
       const saved = career.state as unknown as CareerState;
       // verified_progress is set only by the server for a canonical start or
       // an attested continuation of it. Client-claimed unlocks are ignored.

@@ -10,6 +10,7 @@ import { toast } from "sonner";
 import { ChoiceGroup } from "@/components/game/ChoiceGroup";
 import { GameShell } from "@/components/game/GameShell";
 import { ManagerPortrait } from "@/components/game/ManagerPortrait";
+import { NoClub } from "@/components/game/NoClub";
 import { NoCareer, SectionCard } from "@/components/game/screen-kit";
 import { Button } from "@/components/ui/button";
 import { buttonVariants } from "@/components/ui/button-variants";
@@ -53,6 +54,13 @@ export function PressPage() {
   const career = ready ?? settling;
   const deck = useMemo(() => (career ? pressDeck(career, words) : []), [career, words]);
   if (!career) return <NoCareer loading={isLoading} />;
+  // What he would change here belongs to a team this coach no longer has.
+  if (career.sacked)
+    return (
+      <GameShell career={career}>
+        <NoClub />
+      </GameShell>
+    );
 
   const met =
     career.pressRound === career.round ||

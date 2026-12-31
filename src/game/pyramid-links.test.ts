@@ -1,15 +1,10 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { confederationFor, promotionRule } from "./competition-regulations";
+import { confederationFor } from "./competition-regulations";
+import { promotionRule } from "./promotion-rules";
 import { CLUBS, getLeague, LEAGUES } from "./data/leagues";
-import {
-  applyPyramid,
-  leagueCapacity,
-  leagueClubIds,
-  pyramidTiers,
-  pyramidZones,
-  TIERS,
-} from "./pyramid";
+import { applyPyramid, pyramidTiers, pyramidZones, TIERS } from "./pyramid";
+import { leagueCapacity, leagueClubIds } from "./league-clubs";
 import { simulateDivisionTable } from "./standings";
 import type { CareerState, League } from "./types";
 

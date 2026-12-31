@@ -4,6 +4,7 @@ import { useState } from "react";
 
 import { ChoiceGroup } from "@/components/game/ChoiceGroup";
 import { GameShell } from "@/components/game/GameShell";
+import { useKeptState } from "@/components/game/kept-state";
 import { LedgerEntry } from "@/components/game/LedgerEntry";
 import {
   averageRatings,
@@ -144,9 +145,9 @@ function SquadTable({
   const words = seasonLeadersMessages(lang);
   const record = recordMessages(lang);
   const codes = usePositionCodes();
-  const [view, setView] = useState<View>("season");
-  const [position, setPosition] = useState<Position | "ALL">("ALL");
-  const [sort, setSort] = useState<Column>(FIRST_SORT.season);
+  const [view, setView] = useKeptState<View>("stats", "season");
+  const [position, setPosition] = useKeptState<Position | "ALL">("stats-position", "ALL");
+  const [sort, setSort] = useKeptState<Column>("stats-sort", FIRST_SORT.season);
   const read = (p: Player, column: Column) => COLUMNS[column](p, ratings);
   const rows = players
     .filter((p) => position === "ALL" || p.pos === position)

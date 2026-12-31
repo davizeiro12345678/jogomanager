@@ -6,7 +6,7 @@ import { pickLineup } from "./career-lineup";
 import { objectiveForStrength } from "./career-objective";
 import { leagueOfClub } from "./club-league";
 import { CLUBS, getLeague } from "./data/leagues";
-import { leagueClubIds } from "./pyramid";
+import { leagueClubIds } from "./league-clubs";
 import { generateFixtures } from "./season";
 import { signPlayer, type MarketEntry } from "./transfers";
 import type { CareerState, OperatingPlan, Player, SandboxState, Staff } from "./types";
@@ -186,11 +186,21 @@ export function editPlayer(state: CareerState, id: string, edit: PlayerEdit): Ca
 const ownSquad = (state: CareerState) =>
   Object.values(state.players).filter((player) => player.clubId === state.clubId);
 
+/** The id in this squad of somebody brought from another club. */
+export const broughtId = (id: string) => `free-${id}`;
+
 /** Any player for nothing: neither fee, bonus nor cash reserve. */
-export function bringPlayer(state: CareerState, entry: MarketEntry): CareerState {
+export function bringPlayer(state: CareerState, player: Player, fromLeague: string): CareerState {
   if (!state.sandbox || ownSquad(state).length >= SQUAD.max) return state;
+  const { id, name, pos, age, ovr, pace, shooting, passing, defending, physical, wage } = player;
+  const entry: MarketEntry = {
+    ...{ name, pos, age, ovr, pace, shooting, passing, defending, physical, wage },
+    key: id,
+    price: 0,
+    fromLeague,
+  };
   const rich = { ...state, finances: { budget: MONEY_MAX * 10, spent: 0, income: 0 } };
-  const signed = signPlayer(rich, { ...entry, price: 0 });
+  const signed = signPlayer(rich, entry);
   if (signed === rich) return state;
   const next = { ...signed, finances: state.finances };
   if (state.financeLedger) next.financeLedger = state.financeLedger;

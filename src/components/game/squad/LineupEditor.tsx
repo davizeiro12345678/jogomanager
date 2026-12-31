@@ -10,7 +10,10 @@ import { matchReadiness, replacementsFor, swapStarter } from "@/game/career-desk
 import type { CareerState, Player } from "@/game/types";
 import { usePositionCodes } from "@/hooks/usePositionCodes";
 import { fillMessage } from "@/i18n/feature-messages";
+import { lineupBlockedMessages } from "@/i18n/lineup-blocked-messages";
+import { useT } from "@/i18n/provider";
 import type { SquadMessages } from "@/i18n/squad-messages";
+import { type BenchRow, benchView } from "./bench-view";
 import { LineupPitch } from "./LineupPitch";
 
 /** Phones list the first five; the player list below reaches everyone. */
@@ -38,6 +41,7 @@ export function LineupEditor({
   locked: boolean;
   words: SquadMessages;
 }) {
+  const { lang } = useT();
   const codes = usePositionCodes();
   const readiness = matchReadiness(career);
   const out = new Set(readiness.out.map((p) => p.id));
@@ -61,6 +65,52 @@ export function LineupEditor({
   const slot = chosen ?? (firstOut >= 0 ? firstOut : null);
   const leaving = slot === null ? undefined : career.players[career.lineup[slot] ?? ""];
   const options = slot === null || !leaving ? [] : replacementsFor(career, slot).slice(0, SHOWN);
+  // Until a starter is chosen, this side answers who could help from the bench.
+  const bench = leaving ? [] : benchView(career);
+  const helps = ({ gain, fresher, keeper }: BenchRow) => keeper || fresher || gain > 0;
+  const against = ({ starter, gain, fresher, keeper }: BenchRow) => {
+    // The warning above the pitch already says why he comes first.
+    if (keeper) return "";
+    return fillMessage(
+      fresher
+        ? words.benchFresh
+        : gain > 0
+          ? words.benchGain
+          : gain < 0
+            ? words.benchLoss
+            : words.benchSame,
+      { n: Math.abs(gain), out: starter.name },
+    );
+  };
+  const row = (player: Player, starter: Player, note: string, better: boolean) => (
+    <li key={player.id}>
+      <span className="file-pip tone-neutral">{codes[player.pos]}</span>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate">{player.name}</span>
+        <small>
+          {words.colOvr} {Math.round(player.ovr)} · {words.colCondition}{" "}
+          {Math.round(player.condition)}%
+        </small>
+        {note ? <small className={better ? "tone-good text-tone" : ""}>{note}</small> : null}
+      </span>
+      <Button
+        type="button"
+        size="sm"
+        variant="outline"
+        disabled={locked}
+        aria-label={fillMessage(words.enterLabel, { in: player.name, out: starter.name })}
+        onClick={(event) => {
+          if (event.timeStamp - swappedAt.current < SECOND_TAP_MS) return;
+          if (!update(swapStarter(career, starter.id, player.id))) return;
+          swappedAt.current = event.timeStamp;
+          setSwap({ in: player, out: starter });
+          onChoose(null);
+        }}
+      >
+        {words.enter}
+      </Button>
+    </li>
+  );
 
   return (
     <section className="squad-lineup" aria-labelledby="lineup-title">
@@ -80,6 +130,11 @@ export function LineupEditor({
                 {words.toTactics}
               </Link>
             </AlertContent>
+          </Alert>
+        ) : readiness.verdict === "keeper" ? (
+          <Alert variant="warning" className="mb-4">
+            <TriangleAlert aria-hidden="true" />
+            <AlertContent>{lineupBlockedMessages(lang).goalkeeper}</AlertContent>
           </Alert>
         ) : null}
         <LineupPitch
@@ -116,37 +171,7 @@ export function LineupEditor({
             </h3>
             {options.length ? (
               <ul className="file-rows">
-                {options.map((player) => (
-                  <li key={player.id}>
-                    <span className="file-pip tone-neutral">{codes[player.pos]}</span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate">{player.name}</span>
-                      <small>
-                        {words.colOvr} {Math.round(player.ovr)} · {words.colCondition}{" "}
-                        {Math.round(player.condition)}%
-                      </small>
-                    </span>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      disabled={locked}
-                      aria-label={fillMessage(words.enterLabel, {
-                        in: player.name,
-                        out: leaving.name,
-                      })}
-                      onClick={(event) => {
-                        if (event.timeStamp - swappedAt.current < SECOND_TAP_MS) return;
-                        if (!update(swapStarter(career, leaving.id, player.id))) return;
-                        swappedAt.current = event.timeStamp;
-                        setSwap({ in: player, out: leaving });
-                        onChoose(null);
-                      }}
-                    >
-                      {words.enter}
-                    </Button>
-                  </li>
-                ))}
+                {options.map((player) => row(player, leaving, "", false))}
               </ul>
             ) : (
               <StatePanel
@@ -162,6 +187,16 @@ export function LineupEditor({
                 }}
               />
             )}
+          </>
+        ) : bench.length ? (
+          <>
+            <h3>{words.bench}</h3>
+            <p className="file-note mb-2">
+              {bench.some(helps) ? words.benchHint : words.benchBest}
+            </p>
+            <ul className="file-rows">
+              {bench.map((one) => row(one.player, one.starter, against(one), helps(one)))}
+            </ul>
           </>
         ) : (
           <StatePanel

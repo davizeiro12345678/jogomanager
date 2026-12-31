@@ -48,7 +48,36 @@ describe("catalog composition and full squads", () => {
     }
     expect(SERIE_D_IDS.flatMap((id) => getLeague(id).clubs)).toHaveLength(96);
     for (const id of SERIE_D_IDS) expect(getLeague(id).clubs).toHaveLength(6);
-    for (let i = 5777; i <= 5784; i++) expect(getLeague(`y${i}`).clubs).toHaveLength(14);
+    for (let i = 5777; i < 5784; i++) expect(getLeague(`y${i}`).clubs).toHaveLength(14);
+  });
+  it("has the clubs of the real season in the leagues the source got wrong", async () => {
+    const sizes = {
+      x4665: 22,
+      y5895: 18,
+      x5910: 16,
+      y5322: 17,
+      y5784: 13,
+      ang: 16,
+      kwt: 12,
+      cmr: 14,
+      cod: 26,
+      y4910: 24,
+      x4789: 14,
+      x4797: 11,
+      x4821: 9,
+    };
+    for (const [id, size] of Object.entries(sizes))
+      expect(getLeague(id).clubs, id).toHaveLength(size);
+    const names = (id: string) => getLeague(id).clubs.map((club) => club.name);
+    expect(names("x4665")).not.toContain("Politehnica Iași");
+    expect(names("y5322")).toContain("Union Foot de Touraine");
+    expect(names("ang")).toContain("FC de Cabinda");
+    expect(names("cmr")).not.toContain("Tonnerre Yaoundé");
+    expect(names("x4797")).toContain("Bengaluru United");
+    // A club that left keeps existing for the careers that already played against it.
+    expect(CLUBS["cmr_ton"]?.name).toBe("Tonnerre Yaoundé");
+    const { correctClubs } = await import("../../scripts/catalog-corrections.mjs");
+    expect(() => correctClubs("ang", [["ang_alo"]], () => true)).toThrow(/ang ficou com 2/);
   });
   it("names every club, so no two of them look like the same one", async () => {
     for (const league of LEAGUES)
@@ -60,6 +89,18 @@ describe("catalog composition and full squads", () => {
     expect(sameClub("y5079d_capitaldf", "y5079n_sampaiocorrearj")).toBe(false);
     // The same club in its state league.
     expect(sameClub("y5079d_capitaldf", "x5685_150114")).toBe(true);
+  });
+  it("keeps the former names of the leagues, which old careers hold as titles", async () => {
+    const { FORMER_LEAGUE_NAMES } = await import("./data/former-league-names");
+    expect(FORMER_LEAGUE_NAMES).toContain("Scottish Championship");
+    expect(FORMER_LEAGUE_NAMES).toContain("Danish 1st Division");
+    const current = new Set(LEAGUES.map(({ name }) => name));
+    expect(FORMER_LEAGUE_NAMES.filter((name) => current.has(name))).toEqual([]);
+    // Written for the player in Portuguese: no provider wording is left.
+    for (const { id, name } of LEAGUES)
+      expect(name, id).not.toMatch(
+        /\b(?:Group|Girone|Division [A-Z0-9]|1st|2nd|3rd|English|Italian|German|French|Danish)\b/,
+      );
   });
   it("stops the generation at a row without a name", async () => {
     const { correctClubs } = await import("../../scripts/catalog-corrections.mjs");

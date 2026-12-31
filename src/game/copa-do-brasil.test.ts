@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import { advanceRound, initCareer } from "./career";
-import { copaDoBrasilPhases, SERIE_D_ENTRY, stateOf } from "./competition-brazil";
+import { copaDoBrasilPhases, SERIE_D_ENTRY } from "./competition-brazil";
+import { stateOf } from "./brazil-states";
 import { createCups, cupStageName, playCupStage } from "./cup";
 import { getLeague } from "./data/leagues";
 import { nextFixture } from "./season";

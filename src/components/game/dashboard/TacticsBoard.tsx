@@ -27,6 +27,7 @@ import { featureMessageLanguage } from "@/i18n/feature-messages";
 import { useT } from "@/i18n/provider";
 import { placeName } from "@/i18n/tactics-messages";
 
+import { useAnnouncedUpdate } from "../career-change";
 import { SectionCard } from "../screen-parts";
 import { useElementWidth, useReducedMotion } from "./desk-hooks";
 import { Segment } from "./desk-parts";
@@ -118,6 +119,7 @@ export function TacticsBoard({ career }: { career: CareerState }) {
   const { lang } = useT();
   const text = deskMessages(lang);
   const { update, saving, settling } = useCareer();
+  const keep = useAnnouncedUpdate(update);
   // The page keeps showing the old plan until the new one is stored.
   const storing = settling !== null;
   const club = CLUBS[career.clubId]!;
@@ -609,7 +611,7 @@ export function TacticsBoard({ career }: { career: CareerState }) {
                 type="button"
                 className="career-primary-button"
                 disabled={!changed || storing || saving}
-                onClick={() => update({ ...career, tactics: { ...career.tactics, ...plan } })}
+                onClick={() => keep({ ...career, tactics: { ...career.tactics, ...plan } })}
               >
                 {text.apply}
               </button>
