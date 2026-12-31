@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { CLUBS, LEAGUES, getLeague } from "./data/leagues";
 import { SERIE_D_IDS } from "./data/serie-d";
 import { pyramidTiers } from "./pyramid";
+import { sameClub } from "./competition-season";
 import { generateFixtures } from "./season";
 import { initCareer, migrateCareer } from "./career";
 import { buildSquad } from "./squad";
@@ -48,6 +49,25 @@ describe("catalog composition and full squads", () => {
     expect(SERIE_D_IDS.flatMap((id) => getLeague(id).clubs)).toHaveLength(96);
     for (const id of SERIE_D_IDS) expect(getLeague(id).clubs).toHaveLength(6);
     for (let i = 5777; i <= 5784; i++) expect(getLeague(`y${i}`).clubs).toHaveLength(14);
+  });
+  it("names every club, so no two of them look like the same one", async () => {
+    for (const league of LEAGUES)
+      for (const club of league.clubs) {
+        expect(club.name.trim(), `${league.id} ${club.id}`).not.toMatch(/^clube$/i);
+        expect(club.name, `${league.id} ${club.id}`).not.toBe(club.id);
+      }
+    expect(CLUBS["y5079d_capitaldf"]?.name).toBe("Capital-DF");
+    expect(sameClub("y5079d_capitaldf", "y5079n_sampaiocorrearj")).toBe(false);
+    // The same club in its state league.
+    expect(sameClub("y5079d_capitaldf", "x5685_150114")).toBe(true);
+  });
+  it("stops the generation at a row without a name", async () => {
+    const { correctClubs } = await import("../../scripts/catalog-corrections.mjs");
+    const known = (id: string) => id === "bay";
+    expect(correctClubs("ger", [["bay"]], known)).toEqual([["bay", undefined, undefined]]);
+    expect(correctClubs("arg2", [["arg2_midland"]], known)[0]).toContain("Ferrocarril Midland");
+    expect(() => correctClubs("ger", [["ger_desconhecido"]], known)).toThrow(/ger_desconhecido/);
+    expect(() => correctClubs("ger", [["ger_1", "Clube"]], known)).toThrow(/genérico/);
   });
   it("never repeats a club within a league or its national pyramid", () => {
     for (const league of LEAGUES) {

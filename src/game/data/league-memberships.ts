@@ -19,7 +19,8 @@ export function applyMembership(league: League, registry: Record<string, Club>):
     catalogStatus: "sourced",
     clubs: clubRows.split(";").map((row) => {
       const [id = "", label, source] = row.split("|");
-      const name = label || registry[id]?.name || "Clube";
+      // The generator refuses a nameless row; a shared fallback would make clubs look the same.
+      const name = label || registry[id]?.name || id;
       const sourceTeamId = source || id.match(/_(\d{5,})$/)?.[1];
       return {
         ...(registry[id] ?? {

@@ -1121,6 +1121,8 @@ const BASE_LEAGUES: League[] = [
   ...ACCESS_LEAGUES,
 ];
 
+export { CATALOG_ALIASES };
+
 /** Retain old identities for named rosters and careers from previous catalogs. */
 export const LEGACY_LEAGUES: League[] = BASE_LEAGUES.map((l) => ({
   ...l,
@@ -1174,6 +1176,21 @@ export const officialClubs = new Map<
   Pick<Club, "name" | "short" | "primary" | "secondary" | "strength">
 >();
 
+let reportMissing: ((id: string) => void) | undefined;
+const missing = new Set<string>();
+/** Tells who can fetch a league that a save names and the game does not ship. */
+export function whenLeagueIsMissing(listener: (id: string) => void) {
+  reportMissing = listener;
+  for (const id of missing) listener(id);
+}
+
 export function getLeague(id: string): League {
-  return LEAGUES.find((l) => l.id === id) ?? LEGACY_LEAGUES.find((l) => l.id === id) ?? LEAGUES[0]!;
+  const found = LEAGUES.find((l) => l.id === id) ?? LEGACY_LEAGUES.find((l) => l.id === id);
+  if (found) return found;
+  // The server answers for any id a request brings, so the memory of them is short.
+  if (id && !missing.has(id) && missing.size < 20) {
+    missing.add(id);
+    reportMissing?.(id);
+  }
+  return LEAGUES[0]!;
 }

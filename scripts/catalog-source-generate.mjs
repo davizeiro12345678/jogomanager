@@ -2,6 +2,7 @@ import { createServer } from "vite";
 import { readdir, readFile, writeFile } from "node:fs/promises";
 import { BASE_SOURCES } from "./catalog-sources.mjs";
 import { FRENCH_N2_SOURCE, FRENCH_N2_GROUPS } from "./catalog-official-overrides.mjs";
+import { correctClubs, writeClubs } from "./catalog-corrections.mjs";
 const server = await createServer({
   configFile: false,
   appType: "custom",
@@ -315,7 +316,7 @@ for (let i = 0; i < SERIE_D_IDS.length; i++) {
 }
 // Avoid shipping names twice: existing identities retain the legacy domain fields.
 const legacyIds = new Set(LEGACY_LEAGUES.flatMap((l) => l.clubs.map((c) => c.id)));
-for (const record of Object.values(records)) {
+for (const [leagueId, record] of Object.entries(records)) {
   const publicLeagueId = record.source.match(
     /^https:\/\/www\.thesportsdb\.com\/league\/(\d+)/,
   )?.[1];
@@ -325,9 +326,10 @@ for (const record of Object.values(records)) {
     if (row[2] === qualified(row[0])) row.pop();
     if (row.length === 2 && row[1] === null) row.pop();
   }
+  record.clubs = correctClubs(leagueId, record.clubs, (id) => legacyIds.has(id));
   if (record.clubs.some((row) => row.some((value) => value != null && /[;|]/.test(value))))
     throw new Error("Reserved membership delimiter in club data");
-  record.clubs = record.clubs.map((row) => row.map((value) => value ?? "").join("|")).join(";");
+  record.clubs = writeClubs(record.clubs);
 }
 const seasons = [...new Set(Object.values(records).map((record) => record.season))];
 let memberships = JSON.stringify(

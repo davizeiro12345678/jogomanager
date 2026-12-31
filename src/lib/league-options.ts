@@ -4,6 +4,7 @@
  * repeat across countries ("Premier League" alone is used by four).
  */
 import type { League } from "@/game/types";
+import { isRetiredLeague } from "@/game/data/retired-leagues";
 import { countrySearchKey } from "@/game/career-countries";
 import { featureMessageLanguage, featureMessages } from "@/i18n/feature-messages";
 import type { Lang } from "@/i18n/locale-identifiers";
@@ -124,6 +125,7 @@ export function leagueOptionGroups(
 ): LeagueOptionGroup[] {
   const text = featureMessages(lang, MESSAGES);
   const rows = leagues
+    .filter((league) => !isRetiredLeague(league.id))
     .map((league) => ({
       id: league.id,
       label: leagueLabel(league, lang),
