@@ -1,10 +1,11 @@
 /**
  * Preços e cores dos pacotes, para as páginas que não esperam o banco.
  *
- * Quem decide o que cada pacote entrega é a tabela `store_products`, e os
- * números de lá são outros. Uma tela que diz ao comprador o que vem no pacote
- * lê `useStoreCatalog`, nunca `coins` ou `contents` daqui. Os `priceId` são os
- * mesmos usados no checkout da loja.
+ * Quem decide o que cada pacote entrega é a tabela `store_products`. Uma tela
+ * que diz ao comprador o que vem no pacote lê `useStoreCatalog`, nunca `coins`
+ * ou `contents` daqui. Ao mudar um número, mude os dois lados: o teste compara
+ * estes textos com a migração que gravou a tabela. Os `priceId` são os mesmos
+ * usados no checkout da loja.
  */
 
 export type PackKind =
@@ -65,7 +66,7 @@ export const STORE_PACKS: StorePack[] = [
     key: "coins_medium",
     priceId: "coins_medium",
     name: "Baú de moedas",
-    tagline: "O melhor custo por moeda",
+    tagline: "Para atravessar a temporada inteira",
     description:
       "2.000 moedas, 5 relatórios e 2 impulsos de treino para atravessar a temporada inteira.",
     priceCents: 2990,
@@ -85,7 +86,7 @@ export const STORE_PACKS: StorePack[] = [
     priceId: "coins_large",
     name: "Cofre de moedas",
     tagline: "Para quem joga várias temporadas",
-    description: "4.800 moedas, 10 relatórios e 5 impulsos de treino. O melhor custo por real.",
+    description: "4.800 moedas, 10 relatórios e 5 impulsos de treino. O melhor preço por moeda.",
     priceCents: 5990,
     currency: "brl",
     coins: 4800,
@@ -93,7 +94,7 @@ export const STORE_PACKS: StorePack[] = [
     contents: [
       "4.800 moedas creditadas na hora",
       "+10 relatórios e +5 impulsos de treino",
-      "Melhor custo por real da loja",
+      "O melhor preço por moeda da loja",
     ],
     accent: "#ffe9a8",
     accent2: "#6a3d05",

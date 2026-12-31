@@ -638,6 +638,13 @@
       "when": 1795716000000,
       "tag": "0090_visual_packs_off_sale",
       "breakpoints": true
+    },
+    {
+      "idx": 91,
+      "version": "7",
+      "when": 1795719600000,
+      "tag": "0091_packs_deliver_the_guide",
+      "breakpoints": true
     }
   ]
 }
