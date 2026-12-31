@@ -7,6 +7,7 @@ import type { useCareer } from "@/hooks/useCareer";
 import { useT } from "@/i18n/provider";
 import { serviceMessages } from "@/i18n/service-messages";
 import { canMutateCareer } from "@/lib/career-hydration";
+import { isSandboxSlot, sandboxOwner } from "@/lib/career-slot";
 import { PaidCareerChanges, type CareerChange } from "@/lib/paid-career-changes";
 
 /** What a card needs to sell something that changes the career. */
@@ -45,7 +46,9 @@ export function usePaidCareerChanges({
   status,
   update,
 }: Pick<ReturnType<typeof useCareer>, "career" | "saving" | "status" | "update">): PaidCareer {
-  const queue = queueFor(useAuthUserId() ?? null);
+  const account = useAuthUserId() ?? null;
+  // What was paid for in the normal career never lands in a free-play one.
+  const queue = queueFor(isSandboxSlot() ? sandboxOwner(account) : account);
   const notice = serviceMessages(useT().lang).paid;
   useEffect(() => {
     paidNotice = notice;
@@ -59,7 +62,11 @@ export function usePaidCareerChanges({
   const locked = refused || busy;
   return useMemo(
     () => ({
-      charge: (request) => queue.charge(request),
+      // The last barrier before the server takes coins: free play is always free.
+      charge: (request) =>
+        isSandboxSlot()
+          ? Promise.reject(new Error("Free play never charges"))
+          : queue.charge(request),
       apply: (source, change) => queue.apply(source, change),
       locked,
     }),

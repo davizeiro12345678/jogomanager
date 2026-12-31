@@ -241,7 +241,7 @@ export function pressureDelta(won: boolean, draw: boolean, position: number, obj
 
 /** Verifica risco de demissão e retorna o estado ajustado. */
 export function checkSacking(state: CareerState): CareerState {
-  if (state.pressure < 100 || state.sacked) return state;
+  if (state.pressure < 100 || state.sacked || state.sandbox?.safe) return state;
   const club = CLUBS[state.clubId];
   const rnd = makeRng(`sack-${state.clubId}-${state.season}-${state.round}`);
   // An invitation the news already announced is still open.

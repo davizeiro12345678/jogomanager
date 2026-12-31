@@ -9,6 +9,7 @@ import { del, delMany, get, getMany, set, setMany, update } from "idb-keyval";
 
 import type { CareerState } from "@/game/types";
 import { copyStampKey, readCopyStamp, writeCopyStamp } from "../career-copy-stamp";
+import { isSandboxOwner } from "../career-slot";
 
 /** Chave de compatibilidade de saves locais sem dono (visitante). */
 export const LEGACY_KEY = "manager3d.career.v1";
@@ -749,7 +750,7 @@ async function saveLocalCareerLocal(
     const next =
       unchanged && list.length
         ? list
-        : [{ at: now, label, state }, ...list].slice(0, MAX_SNAPSHOTS);
+        : [{ at: now, label, state }, ...list].slice(0, isSandboxOwner(owner) ? 3 : MAX_SNAPSHOTS);
     const entries: [IDBValidKey, unknown][] = [
       [idbKey(owner, "career"), state],
       [idbKey(owner, "savedAt"), now],
@@ -763,7 +764,10 @@ async function saveLocalCareerLocal(
     // The mirror remains the last-resort local save when IDB is unavailable.
   }
   if (expectedEpoch !== undefined && readCareerEpoch(owner) !== expectedEpoch) return false;
-  const mirrorSaved = mirror(state, owner);
+  // The mirror's few megabytes are for the normal careers: free play uses it only
+  // while the database refuses the save, and leaves no old copy behind.
+  const mirrored = !(idbSaved && isSandboxOwner(owner));
+  const mirrorSaved = mirror(mirrored ? state : null, owner) && mirrored;
   const generationSaved =
     generation === undefined ||
     (await setLocalCareerGeneration(generation, owner, {

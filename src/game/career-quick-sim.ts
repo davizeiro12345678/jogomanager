@@ -3,6 +3,7 @@ import { makeRng } from "./rng";
 import { expectedGoals, regulationScore, type MatchConditions } from "./match-probability";
 import { effectivePlayer } from "./player-development";
 import { pickLineup } from "./career-lineup";
+import { sandboxStrength } from "./sandbox-rival";
 import type { CareerState, Player, Fixture, FixtureEvent } from "./types";
 
 /** Contexto opcional do jogo: forma/moral (0–100) e cansaço dos dois lados. */
@@ -89,6 +90,15 @@ export function careerMatchContext(
     homeFatigue: squadFatigue(state.fixtures, home, state.round),
     awayFatigue: squadFatigue(state.fixtures, away, state.round),
   };
+  if (state.sandbox)
+    for (const [side, id] of [
+      ["home", home],
+      ["away", away],
+    ] as const) {
+      if (id === state.clubId) continue;
+      const strength = sandboxStrength(state, id, home === state.clubId || away === state.clubId);
+      if (strength !== undefined) ctx[`${side}Strength`] = strength;
+    }
   if (home !== state.clubId && away !== state.clubId) return ctx;
   const { players } = careerMatchSelection(state);
   const side = home === state.clubId ? "home" : "away";

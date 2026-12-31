@@ -94,7 +94,8 @@ export function ActivityRanking({
     setFailed(null);
     try {
       const supabase = getConfiguredSupabaseClient();
-      if (!signedIn || !supabase) throw new Error();
+      // Free play never puts its club or coach in the ranking.
+      if (!signedIn || !supabase || career.sandbox) throw new Error();
       const { error } = await supabase.rpc("set_activity_ranking_preferences", {
         p_opted_in: optedIn,
         p_public_name: career.managerName || words.coach,

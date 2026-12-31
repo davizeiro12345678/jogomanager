@@ -6,6 +6,7 @@
  * (partida iniciada, carreira criada, compra concluída) e navegação.
  */
 import type { PostHog } from "posthog-js/dist/module.slim.no-external.js";
+import { isSandboxSlot } from "./career-slot";
 import { readConsent } from "./consent";
 
 let client: PostHog | null = null;
@@ -154,7 +155,8 @@ export function trackPageView(path: string) {
 
 /** Registra um evento do jogo. Nunca lança: análise não pode quebrar a partida. */
 export function track(event: string, props?: Record<string, string | number | boolean>) {
-  if (!readConsent().analytics) return;
+  // What happens in free play would be counted as the normal career's.
+  if (isSandboxSlot() || !readConsent().analytics) return;
   try {
     client?.capture(event, props);
   } catch {

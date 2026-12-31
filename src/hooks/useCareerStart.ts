@@ -4,6 +4,7 @@ import type { CareerState } from "@/game/types";
 import { useCareer } from "@/hooks/useCareer";
 import { startCareerAnalyticsId } from "@/lib/career-analytics-id";
 import { canCreateCareer } from "@/lib/career-hydration";
+import { isSandboxSlot } from "@/lib/career-slot";
 import { activeWorldId } from "@/lib/world-scope";
 
 /** Why a new career did not start; each screen explains it in its own words. */
@@ -92,7 +93,8 @@ export function useCareerStart() {
       }
       if (!reachable()) return false;
       if (!(await create(next))) return fail("create");
-      startCareerAnalyticsId();
+      // One number per device: free play must not take the normal career's.
+      if (!isSandboxSlot()) startCareerAnalyticsId();
       // The agreement was for the old career; it must not reach the new one.
       if (mounted.current) setReplace(false);
       return true;

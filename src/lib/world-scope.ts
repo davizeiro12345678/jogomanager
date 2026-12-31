@@ -8,8 +8,14 @@
 //  (mundo "default"), então nada do que já existe é perdido.
 // ============================================================================
 
-const ACTIVE_KEY = "manager3d.world.active";
+import { isSandboxSlot } from "@/lib/career-slot";
+
 export const DEFAULT_WORLD = "default";
+// O jogo livre tem o próprio mundo desde o começo: o "default" é o da carreira
+// antiga, e uma edição feita nele apareceria nela.
+const activeKey = () =>
+  isSandboxSlot() ? "manager3d.world.active.sandbox" : "manager3d.world.active";
+const firstWorld = () => (isSandboxSlot() ? "sandbox" : DEFAULT_WORLD);
 
 let cached: string | null = null;
 
@@ -18,20 +24,20 @@ export function activeWorldId(): string {
   if (typeof window === "undefined") return DEFAULT_WORLD;
   if (cached) return cached;
   try {
-    cached = window.localStorage.getItem(ACTIVE_KEY) || DEFAULT_WORLD;
+    cached = window.localStorage.getItem(activeKey()) || firstWorld();
   } catch {
-    cached = DEFAULT_WORLD;
+    cached = firstWorld();
   }
   return cached;
 }
 
 /** Troca o mundo ativo (chamado ao começar ou carregar uma campanha). */
 export function setActiveWorld(id: string) {
-  const clean = id.trim() || DEFAULT_WORLD;
+  const clean = id.trim() || firstWorld();
   cached = clean;
   if (typeof window === "undefined") return;
   try {
-    window.localStorage.setItem(ACTIVE_KEY, clean);
+    window.localStorage.setItem(activeKey(), clean);
   } catch {
     /* espaço cheio: segue com o valor em memória */
   }

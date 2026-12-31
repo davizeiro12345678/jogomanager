@@ -7,6 +7,7 @@
  */
 import { get, set } from "idb-keyval";
 import { decodeReplay, encodeReplay, REPLAY_FORMAT_V3 } from "./replay-codec";
+import { isSandboxSlot, slotKey } from "@/lib/career-slot";
 import { reportSilent } from "@/lib/silent-errors";
 
 import type { PlayerAction } from "./animation";
@@ -180,8 +181,8 @@ function reportStorage(error: unknown, phase: "read" | "decode" | "write" | "del
  * be read: an unreadable gallery taken for an empty one would be written over.
  */
 async function storedReplays(): Promise<unknown[]> {
-  const modern = await get<unknown>(KEY);
-  const stored = Array.isArray(modern) ? modern : await get<unknown>(LEGACY_KEY);
+  const modern = await get<unknown>(slotKey(KEY));
+  const stored = Array.isArray(modern) || isSandboxSlot() ? modern : await get<unknown>(LEGACY_KEY);
   return Array.isArray(stored) ? stored : [];
 }
 
@@ -224,7 +225,7 @@ export async function saveReplay(replay: Replay) {
   if (typeof window === "undefined" || !replay.meta.length) return;
   try {
     const earlier = packed(await storedReplays());
-    await set(KEY, [encodeReplay(replay), ...earlier].slice(0, MAX_REPLAYS));
+    await set(slotKey(KEY), [encodeReplay(replay), ...earlier].slice(0, MAX_REPLAYS));
   } catch (error) {
     reportStorage(error, "write");
   }
@@ -235,7 +236,7 @@ export async function deleteReplay(id: string) {
   if (typeof window === "undefined") return;
   try {
     await set(
-      KEY,
+      slotKey(KEY),
       packed(await storedReplays()).filter((value) => entry(value).id !== id),
     );
   } catch (error) {

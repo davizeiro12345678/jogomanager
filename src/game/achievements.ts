@@ -255,6 +255,8 @@ function promotedGems(state: CareerState): boolean {
 
 /** Avalia o estado da carreira e retorna os ids de conquistas recém-desbloqueadas. */
 export function evaluateAchievements(state: CareerState): string[] {
+  // Free play never counts, wherever it is asked.
+  if (state.sandbox) return [];
   const already = new Set(state.achievements ?? []);
   const unlocked: string[] = [];
   const unlock = (id: string) => {

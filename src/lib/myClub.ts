@@ -18,6 +18,7 @@ import {
   type StadiumStyle,
 } from "@/game/customStyle";
 import type { Club, League } from "@/game/types";
+import { slotKey } from "@/lib/career-slot";
 import { scopedKey } from "@/lib/world-scope";
 import { readMyClub as readStoredClub } from "./my-club-storage";
 
@@ -180,7 +181,7 @@ export interface ClubDraft {
 export function listClubDrafts(): ClubDraft[] {
   if (typeof window === "undefined") return [];
   try {
-    const raw = window.localStorage.getItem(DRAFTS_KEY);
+    const raw = window.localStorage.getItem(slotKey(DRAFTS_KEY));
     const list = raw ? (JSON.parse(raw) as ClubDraft[]) : [];
     return Array.isArray(list) ? list.sort((a, b) => b.savedAt - a.savedAt) : [];
   } catch {
@@ -200,14 +201,15 @@ export function saveClubDraft(club: MyClub, key?: string): ClubDraft {
     club: { ...club },
   };
   const next = [draft, ...list.filter((d) => d.key !== k)].slice(0, 12);
-  if (typeof window !== "undefined") window.localStorage.setItem(DRAFTS_KEY, JSON.stringify(next));
+  if (typeof window !== "undefined")
+    window.localStorage.setItem(slotKey(DRAFTS_KEY), JSON.stringify(next));
   return draft;
 }
 
 export function deleteClubDraft(key: string) {
   if (typeof window === "undefined") return;
   const next = listClubDrafts().filter((d) => d.key !== key);
-  window.localStorage.setItem(DRAFTS_KEY, JSON.stringify(next));
+  window.localStorage.setItem(slotKey(DRAFTS_KEY), JSON.stringify(next));
 }
 
 /* ------------------------------------------------------- pacote */
