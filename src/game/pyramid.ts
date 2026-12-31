@@ -236,23 +236,36 @@ export const REGIONAL_LINKS: Record<
     adapted: true,
   },
 };
-export function pyramidTiers(leagueId: string): string[][] | undefined {
-  return TIERS.find((chain) => chain.some((tier) => tier.includes(leagueId)));
-}
-
-const known = new Set(LEAGUES.map((l) => l.id));
-/** Relações simples mantidas para compatibilidade com a tabela e saves antigos. */
-export const PYRAMID: Record<string, string> = {};
-export const PYRAMID_UP: Record<string, string> = {};
-for (const tiers of TIERS)
-  for (let i = 0; i < tiers.length - 1; i++) {
-    const top = tiers[i]?.filter((id) => known.has(id)) ?? [];
-    const lower = tiers[i + 1]?.filter((id) => known.has(id)) ?? [];
-    if (top.length === 1 && lower.length === 1) {
-      PYRAMID[top[0]!] = lower[0]!;
-      PYRAMID_UP[lower[0]!] = top[0]!;
-    }
+type League = (typeof LEAGUES)[number];
+let linked: { size: number; last: League | undefined; chains: string[][][] } | undefined;
+/**
+ * The links of every country, only with leagues that are loaded. Leagues can arrive after
+ * the first question (the pack of new leagues, the database), so this follows the list.
+ */
+function chains(): string[][][] {
+  const size = LEAGUES.length;
+  const last = LEAGUES[size - 1];
+  if (!linked || linked.size !== size || linked.last !== last) {
+    const known = new Set(LEAGUES.map((l) => l.id));
+    linked = {
+      size,
+      last,
+      chains: TIERS.map((tiers) => {
+        const loaded = tiers.map((tier) => tier.filter((id) => known.has(id)));
+        // A missing level breaks the link there; nobody jumps over it.
+        const gap = loaded.findIndex((tier) => !tier.length);
+        return gap < 0 ? loaded : loaded.slice(0, gap);
+      }),
+    };
   }
+  return linked.chains;
+}
+const chainOf = (leagueId: string) =>
+  chains().find((tiers) => tiers.some((tier) => tier.includes(leagueId)));
+
+export function pyramidTiers(leagueId: string): string[][] | undefined {
+  return chainOf(leagueId);
+}
 
 export function slotsFor(topLeagueId: string, override?: number): number {
   if (override && override > 0) return Math.min(8, Math.floor(override));
@@ -261,13 +274,31 @@ export function slotsFor(topLeagueId: string, override?: number): number {
 }
 
 export function hasPyramid(leagueId: string): boolean {
-  return TIERS.some((tiers) => tiers.some((tier) => tier.includes(leagueId)) && tiers.length > 1);
+  return (chainOf(leagueId)?.length ?? 0) > 1;
 }
 
 export function leagueClubIds(state: CareerState, leagueId?: string): string[] {
   const id = leagueId ?? state.leagueId;
   const saved = state.leagueClubs?.[id];
   return saved?.length ? [...saved] : getLeague(id).clubs.map((c) => c.id);
+}
+
+/** How many clubs a league has in a year. The CBF grows Série C to 24 in 2027 and 28 in 2028. */
+export function leagueCapacity(leagueId: string, year: number): number {
+  const size = getLeague(leagueId).clubs.length;
+  return leagueId === "bra3" ? size + 4 * Math.max(0, Math.min(2028, year) - 2026) : size;
+}
+
+/** The catalogue changed the size of a league of this country since the composition was saved. */
+export function compositionOutdated(
+  composition: Record<string, string[]> | undefined,
+  leagueId: string,
+  year: number,
+): boolean {
+  const ids = chainOf(leagueId)?.flat() ?? [leagueId];
+  return ids.some(
+    (id) => composition?.[id] && composition[id]!.length !== leagueCapacity(id, year),
+  );
 }
 
 export type PyramidZone = "acesso" | "playoff" | "rebaixamento" | null;
@@ -277,7 +308,7 @@ export function pyramidZones(
   override?: number,
   season = 1,
 ): PyramidZone[] {
-  const tiers = TIERS.find((chain) => chain.some((tier) => tier.includes(leagueId)));
+  const tiers = chainOf(leagueId);
   if (!tiers) return Array(size).fill(null);
   const index = tiers.findIndex((tier) => tier.includes(leagueId));
   const year = calendarYear({ season });
@@ -337,9 +368,9 @@ export function applyPyramid(
   override?: number,
   tables: Record<string, TableRow[]> = {},
 ): PyramidMove | null {
-  const tiers = TIERS.find((chain) => chain.some((tier) => tier.includes(state.leagueId)));
+  const tiers = chainOf(state.leagueId);
   if (!tiers) return null;
-  const ids = [...new Set(tiers.flat())].filter((id) => known.has(id));
+  const ids = [...new Set(tiers.flat())];
   const snapshot = Object.fromEntries(ids.map((id) => [id, leagueClubIds(state, id)])) as Record<
     string,
     string[]
@@ -385,9 +416,8 @@ export function applyPyramid(
   };
 
   for (let level = 0; level < tiers.length - 1; level++) {
-    const upper = tiers[level]?.filter((id) => known.has(id)) ?? [];
-    const lower = tiers[level + 1]?.filter((id) => known.has(id)) ?? [];
-    if (!upper.length || !lower.length) continue;
+    const upper = tiers[level]!;
+    const lower = tiers[level + 1]!;
     const base = promotionRule(upper[0]!, year);
     const rule = override
       ? { ...base, direct: slotsFor(upper[0]!, override), playoff: 0, candidates: 0 }

@@ -80,7 +80,7 @@ export function initCareer(
   return withCareerWorld({
     version: 3,
     matchRulesRevision: 2,
-    catalogRevision: 1,
+    catalogRevision: 2,
     simulationRatingRevision: 1,
     economyRulesVersion: 2,
     developmentRulesVersion: 2,
@@ -89,6 +89,7 @@ export function initCareer(
       ratings: Object.fromEntries(squad.map((p) => [p.id, p.ovr])),
     },
     leagueId,
+    leagueClubs: { [leagueId]: getLeague(leagueId).clubs.map((c) => c.id) },
     clubId,
     managerName,
     season: 1,

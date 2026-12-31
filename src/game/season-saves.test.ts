@@ -1,0 +1,150 @@
+import { afterEach, describe, expect, it } from "vitest";
+
+import { advanceRound, initCareer, migrateCareer } from "./career";
+import { CLUBS, getLeague, LEAGUES } from "./data/leagues";
+import { compositionOutdated, leagueClubIds, pyramidTiers, pyramidZones } from "./pyramid";
+import { computeTable, nextFixture } from "./season";
+import type { CareerState } from "./types";
+
+type Club = (typeof CLUBS)[string];
+const undo: (() => void)[] = [];
+afterEach(() => {
+  while (undo.length) undo.pop()!();
+});
+
+function club(id: string, league: string): Club {
+  const made: Club = { ...CLUBS["fla"]!, id, league, name: `Novo ${id}`, short: "NOV" };
+  delete made.sourceTeamId;
+  return made;
+}
+/** What a correction of the catalogue does: the list of a league changes under old saves. */
+function correct(leagueId: string, remove: string[], add: string[]) {
+  const league = getLeague(leagueId);
+  const before = [...league.clubs];
+  undo.push(() => {
+    league.clubs.splice(0, league.clubs.length, ...before);
+    for (const id of add) delete CLUBS[id];
+  });
+  for (const id of add) CLUBS[id] = club(id, leagueId);
+  league.clubs.splice(
+    0,
+    league.clubs.length,
+    ...before.filter((c) => !remove.includes(c.id)),
+    ...add.map((id) => CLUBS[id]!),
+  );
+}
+/** A save as 78a30ff2 wrote it: revision 1 and no list of clubs. */
+function oldSave(leagueId: string, clubId: string, rounds = 1): CareerState {
+  const { leagueClubs: _, ...rest } = initCareer(leagueId, clubId, "Save antigo");
+  let state: CareerState = { ...rest, catalogRevision: 1, pressure: 0 };
+  for (let i = 0; i < rounds; i++)
+    state = advanceRound(state, nextFixture(state) ? { hg: 1, ag: 1 } : null, [], "Liga", 0);
+  return JSON.parse(JSON.stringify(state));
+}
+/** Scores everything left and plays the last round, which closes the season. */
+function close(state: CareerState): CareerState {
+  const last = Math.max(...state.fixtures.map((f) => f.round));
+  const ready = {
+    ...state,
+    pressure: 0,
+    approval: 90,
+    sacked: false,
+    round: last,
+    fixtures: state.fixtures.map((f) =>
+      f.round < last && f.homeGoals === null ? { ...f, homeGoals: 1, awayGoals: 0 } : f,
+    ),
+  };
+  return advanceRound(ready, nextFixture(ready) ? { hg: 1, ag: 1 } : null, [], "Liga", 0);
+}
+
+describe("a career saved before the catalogue was corrected", () => {
+  it("keeps its own club and its sixteen rivals in the table (cmr_ton)", () => {
+    const old = oldSave("cmr", "cmr_ton");
+    const gone = ["cmr_ton", ...getLeague("cmr").clubs.map((c) => c.id)]
+      .filter((id, i, all) => all.indexOf(id) === i)
+      .slice(0, 8);
+    correct(
+      "cmr",
+      gone,
+      Array.from({ length: 6 }, (_, i) => `cmr_novo${i}`),
+    );
+    expect(getLeague("cmr").clubs).toHaveLength(14);
+
+    const opened = migrateCareer(old);
+    const table = computeTable(opened);
+    expect(table).toHaveLength(16);
+    expect(table.map((row) => row.clubId)).toContain("cmr_ton");
+    expect(opened.fixtures).toEqual(old.fixtures);
+    expect(opened.catalogCalendarPending).toBe(true);
+    expect(migrateCareer(JSON.parse(JSON.stringify(opened))).leagueClubs).toEqual(
+      opened.leagueClubs,
+    );
+
+    const next = close(opened);
+    expect(next.season).toBe(2);
+    const clubs = leagueClubIds(next);
+    expect(clubs).toHaveLength(14);
+    expect(clubs).toContain("cmr_ton");
+    expect(new Set(next.fixtures.flatMap((f) => [f.home, f.away]))).toEqual(new Set(clubs));
+    expect(next.news.filter((n) => n.id.startsWith("integrity-"))).toEqual([]);
+  });
+
+  it("does not show clubs that joined a league after the season began (kwt)", () => {
+    const old = oldSave("kwt", getLeague("kwt").clubs[0]!.id);
+    const size = getLeague("kwt").clubs.length;
+    correct("kwt", [], ["kwt_novo1", "kwt_novo2"]);
+    const opened = migrateCareer(old);
+    expect(computeTable(opened)).toHaveLength(size);
+    expect(leagueClubIds(close(opened))).toHaveLength(size + 2);
+  });
+
+  it("also protects a career opened, or started, before the correction arrived", () => {
+    const fresh = initCareer("kwt", getLeague("kwt").clubs[0]!.id, "Nova");
+    const opened = migrateCareer(oldSave("kwt", getLeague("kwt").clubs[0]!.id));
+    const size = getLeague("kwt").clubs.length;
+    correct("kwt", [], ["kwt_novo1", "kwt_novo2"]);
+    for (const state of [fresh, opened]) {
+      expect(computeTable(state)).toHaveLength(size);
+      expect(leagueClubIds(close(state))).toHaveLength(size + 2);
+    }
+  });
+
+  it("covers the league of a job taken in the middle of a career", () => {
+    const state = oldSave("kwt", getLeague("kwt").clubs[0]!.id);
+    const moved = { ...state, catalogRevision: 2, leagueClubs: { bra: ["fla"] } };
+    correct("kwt", [], ["kwt_novo1", "kwt_novo2"]);
+    expect(computeTable(migrateCareer(moved))).toHaveLength(getLeague("kwt").clubs.length - 2);
+  });
+
+  it.each([
+    ["y5079a", "Série D"],
+    ["x4665", "Romênia"],
+    ["bra3", "Série C"],
+  ])("finishes the season and turns the year untouched: %s (%s)", (leagueId) => {
+    const old = oldSave(leagueId, getLeague(leagueId).clubs[1]!.id, 2);
+    const opened = migrateCareer(old);
+    expect(opened.catalogCalendarPending).toBeFalsy();
+    expect(computeTable(opened)).toEqual(computeTable(old));
+    const next = close(opened);
+    expect(next.season).toBe(2);
+    expect(compositionOutdated(next.leagueClubs, next.leagueId, 2027)).toBe(false);
+    expect(leagueClubIds(next)).toContain(next.clubId);
+  });
+});
+
+describe("a league that arrives after the pyramid was first asked about", () => {
+  it("is linked from then on, and not before", () => {
+    const at = LEAGUES.findIndex((league) => league.id === "ned2");
+    const [late] = LEAGUES.splice(at, 1);
+    undo.push(() => {
+      if (!LEAGUES.includes(late!)) LEAGUES.splice(at, 0, late!);
+    });
+    expect(pyramidTiers("ned")).toEqual([["ned"]]);
+    expect(pyramidTiers("ned2")).toBeUndefined();
+    expect(pyramidZones("ned", 18)).not.toContain("rebaixamento");
+    LEAGUES.push(late!);
+    undo.push(() => LEAGUES.pop());
+    expect(pyramidTiers("ned2")?.slice(0, 2)).toEqual([["ned"], ["ned2"]]);
+    expect(pyramidZones("ned", 18)).toContain("rebaixamento");
+  });
+});

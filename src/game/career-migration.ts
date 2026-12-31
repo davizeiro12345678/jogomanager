@@ -6,6 +6,8 @@ import { developedPlayer, withDevelopmentBase } from "./attributes";
 import { isJobOfferEligible } from "./career-jobs";
 import { freeAgentOffers } from "./events";
 import { makeRng } from "./rng";
+import { calendarYear } from "./competition-regulations";
+import { leagueCapacity } from "./pyramid";
 import { generateFixtures } from "./season";
 import { completeSquad } from "./squad";
 import type { CareerState, Player } from "./types";
@@ -63,7 +65,8 @@ function withOpenDoors(state: CareerState): CareerState {
 }
 
 export function upgradeCatalog(state: CareerState): CareerState {
-  if (state.catalogRevision === 1) return state;
+  // Revisions 1 and 2 already have the full squad; only the season's clubs are looked at.
+  if (state.catalogRevision) return keepSeasonClubs(state);
   const owned = Object.values(state.players).filter((p) => p.clubId === state.clubId);
   const completed = completeSquad(state.clubId, owned).map(
     (p) => state.players[p.id] ?? enrichPlayer(p),
@@ -86,7 +89,7 @@ export function upgradeCatalog(state: CareerState): CareerState {
         ...state,
         players,
         leagueClubs,
-        catalogRevision: 1,
+        catalogRevision: 2,
         fixtures: generateFixtures(state.leagueId, `${state.clubId}-${state.managerName}`, clubs),
       };
     }
@@ -96,10 +99,37 @@ export function upgradeCatalog(state: CareerState): CareerState {
     ...state,
     players,
     leagueClubs,
-    catalogRevision: 1,
+    catalogRevision: 2,
     ...(participants.length &&
     (participants.length !== getLeague(state.leagueId).clubs.length ||
       participants.some((id) => !getLeague(state.leagueId).clubs.some((c) => c.id === id)))
+      ? { catalogCalendarPending: true }
+      : {}),
+  };
+}
+
+/**
+ * The clubs of the season in progress are the ones on its calendar. A later correction of
+ * the catalogue (a league that gains, loses or changes clubs) waits for the next season;
+ * without this the table loses clubs that are playing, even the manager's own.
+ */
+export function keepSeasonClubs(state: CareerState): CareerState {
+  const base = state.catalogRevision === 2 ? state : { ...state, catalogRevision: 2 };
+  const fixtures = Array.isArray(state.fixtures) ? state.fixtures : [];
+  const playing = new Set(
+    fixtures.flatMap((fixture) => (fixture.stage ? [] : [fixture.home, fixture.away])),
+  );
+  if (!playing.has(state.clubId)) return base;
+  const saved = state.leagueClubs?.[state.leagueId];
+  if (saved?.length === playing.size && saved.every((id) => playing.has(id))) return base;
+  const catalog = getLeague(state.leagueId).clubs.map((club) => club.id);
+  // The order of the catalogue decides the next draw, so it is kept while nothing changed.
+  const unchanged = catalog.length === playing.size && catalog.every((id) => playing.has(id));
+  return {
+    ...base,
+    leagueClubs: { ...state.leagueClubs, [state.leagueId]: unchanged ? catalog : [...playing] },
+    ...(playing.size !== leagueCapacity(state.leagueId, calendarYear(state)) ||
+    (state.season === 1 && !unchanged)
       ? { catalogCalendarPending: true }
       : {}),
   };

@@ -5,7 +5,7 @@ import { updatedSeasonComposition } from "./catalog-season";
 import { makeRng } from "./rng";
 import { applyRegens } from "./regen";
 import { checkSeasonIntegrity } from "./season-integrity";
-import { applyPyramid, leagueClubIds, REGIONAL_LINKS } from "./pyramid";
+import { applyPyramid, compositionOutdated, leagueClubIds, REGIONAL_LINKS } from "./pyramid";
 import {
   applyRegionalEntries,
   resolveQualifications,
@@ -183,9 +183,13 @@ export function endSeason(state: CareerState): CareerState {
     });
   }
   const nextLeagueId = admission?.leagueId ?? move?.leagueId ?? state.leagueId;
+  const earnedComposition =
+    admission?.leagueClubs ?? (move ? nationalComposition : state.leagueClubs);
   const nextLeagueClubs = updatedSeasonComposition(
-    state,
-    admission?.leagueClubs ?? (move ? nationalComposition : state.leagueClubs),
+    compositionOutdated(earnedComposition, nextLeagueId, calendarYear(state) + 1)
+      ? { ...state, catalogCalendarPending: true }
+      : state,
+    earnedComposition,
     nextLeagueId,
     [...(move?.promoted ?? []), ...(move?.relegated ?? [])],
   );
