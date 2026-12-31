@@ -43,6 +43,9 @@ export type ShotContext = {
   heading: number;
   focusX: number | null;
   focusZ: number | null;
+  /** The touchline a shot was opened from. It stays there while the ball crosses
+   * the middle: a lens that changed sides flew over the pitch, showing only grass. */
+  side?: 1 | -1;
 };
 
 export function framingFor(id: ShotId, c: ShotContext, t: number): Framing {
@@ -83,7 +86,7 @@ export function framingFor(id: ShotId, c: ShotContext, t: number): Framing {
       };
     }
     case "sideline": {
-      const side = bz >= 0 ? 1 : -1;
+      const side = c.side ?? (bz >= 0 ? 1 : -1);
       return {
         px: bx * 0.88 - attackDir * 2.5,
         py: 3.65,
@@ -152,7 +155,7 @@ export function framingFor(id: ShotId, c: ShotContext, t: number): Framing {
         fov: 38,
       };
     case "stand": {
-      const side = bz >= 0 ? 1 : -1;
+      const side = c.side ?? (bz >= 0 ? 1 : -1);
       const eye = standCameraPosition(FIELD_Z, side);
       return {
         px: bx * 0.58,
@@ -214,6 +217,26 @@ export function avoidBroadcastRoofOcclusion(id: ShotId, framing: Framing, aspect
     // height there, and the transport bar already covers the bottom edge.
     ly: framing.ly - 5 * amount,
     pz: framing.pz + (Math.min(clearZ, framing.pz) - framing.pz) * amount,
+  };
+}
+
+/** The seat in the stand follows the ball. Half a step behind it, a ball by the
+ * near touchline left the picture, most of the time on a phone. A wide screen
+ * needs less of it and keeps more of the pitch still. */
+export function keepBallFromStand(
+  id: ShotId,
+  framing: Framing,
+  { bx, bz }: Pick<ShotContext, "bx" | "bz">,
+  aspect: number,
+): Framing {
+  if (id !== "stand" || !Number.isFinite(aspect) || aspect <= 0) return framing;
+  const amount = Math.max(0.7, Math.min(1, (1.6 - aspect) / 0.8));
+  const mix = (from: number, to: number) => from + (to - from) * amount;
+  return {
+    ...framing,
+    px: mix(framing.px, bx * 0.94),
+    lx: mix(framing.lx, bx),
+    lz: mix(framing.lz, bz * 0.9),
   };
 }
 
