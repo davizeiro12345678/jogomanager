@@ -14,6 +14,7 @@ import {
   seasonCompetitionRecord,
   topLeague,
 } from "./competition-season";
+import { serieCGroups, singleRound } from "./competition-brazil";
 import { formatFor, livePostSeason } from "./competition-format";
 import { calendarYear } from "./competition-regulations";
 import { developedPlayer, evolveSeason, evolveSeasonV2, withDevelopmentBase } from "./attributes";
@@ -158,6 +159,7 @@ export function endSeason(state: CareerState): CareerState {
           nationalComposition,
           qualifications,
           tables,
+          move?.knockouts["bra-serie-d"],
         )
       : null;
   const competitionRecord = seasonCompetitionRecord(
@@ -170,13 +172,16 @@ export function endSeason(state: CareerState): CareerState {
 
   // Checagem de integridade da temporada que terminou. Não bloqueia a carreira:
   // registra no noticiário para que qualquer inconsistência fique visível.
+  const matches = state.fixtures.filter((f) => !f.stage);
+  const size = table.length;
+  // Home and away, once against everyone, or home and away inside two groups.
+  const games = [2 * (size - 1), size - 1, size - 2].find((n) => matches.length * 2 === n * size);
   const issues = checkSeasonIntegrity({
     clubIds: leagueClubIds(state),
-    fixtures: state.fixtures.filter((f) => !f.stage),
+    fixtures: matches,
     table,
-    ...(state.leagueId === "x5686" &&
-    state.fixtures.length === (table.length * (table.length - 1)) / 2
-      ? { expectedGamesPerClub: table.length - 1 }
+    ...(singleRound(state.leagueId, size) || serieCGroups(state.leagueId, leagueClubIds(state))
+      ? { expectedGamesPerClub: games ?? 2 * (size - 1) }
       : {}),
   });
   if (issues.length) {

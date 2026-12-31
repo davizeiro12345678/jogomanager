@@ -105,7 +105,11 @@ export function CompetitionRules({
           words.world,
         ];
   const ladder = regional
-    ? [league.id === "x5686" ? words.paulista : words.regional]
+    ? [
+        league.id === "x5686"
+          ? words.paulista
+          : fillMessage(words.regional, { slots: regional.slots, cup: regional.cupSlots }),
+      ]
     : formatFor(league.id)
       ? [words.serieD]
       : tiers
@@ -116,13 +120,16 @@ export function CompetitionRules({
               : null,
             up?.againstUpper && words.upVersus,
             down
-              ? league.id === "bra3" && year < 2028
-                ? words.serieC
+              ? league.id === "bra3"
+                ? year < 2028
+                  ? words.serieC
+                  : words.serieCGroups
                 : fillMessage(words.down, {
                     n: down.direct + (down.againstUpper ? 0 : down.playoff),
                   })
               : words.bottom,
             down?.againstUpper && words.downVersus,
+            (up?.adapted || down?.adapted) && words.adaptedAccess,
             own && career.pyramidSlots && words.custom,
           ]
         : [

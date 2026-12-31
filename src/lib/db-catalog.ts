@@ -9,6 +9,7 @@ import {
   LEAGUES,
   whenLeagueIsMissing,
 } from "@/game/data/leagues";
+import { loadMoreLeagues, MORE_LEAGUE_IDS } from "@/game/data/more-leagues";
 import { retireLeague } from "@/game/data/retired-leagues";
 import type { Club, League } from "@/game/types";
 import { catalogImageUrl } from "./catalog-media";
@@ -50,7 +51,7 @@ let refreshing: Promise<void> | null = null;
 /** Leagues an open career asked for before, or after, the catalogue was read. */
 const wanted = new Set<string>();
 
-const bundledIds = new Set(BUNDLED_LEAGUES.map((league) => league.id));
+const bundledIds = new Set([...BUNDLED_LEAGUES.map((league) => league.id), ...MORE_LEAGUE_IDS]);
 
 function clubFrom(row: ClubRow): Club {
   const [id, leagueId, name, short, p, s, str] = row;
@@ -113,7 +114,9 @@ function apply(cache: Cache) {
       catalogStatus: "sourced",
       logoUrl: catalogImageUrl(logo),
     };
-    LEAGUES.push(league);
+    // Before the player's own competitions, whichever arrived first.
+    const own = LEAGUES.findIndex((other) => other.id.startsWith("custom-"));
+    LEAGUES.splice(own < 0 ? LEAGUES.length : own, 0, league);
     known.set(id, league);
   }
   merged = true;
@@ -314,6 +317,8 @@ export function loadDbCatalog(): Promise<void> {
   if (complete && merged && Date.now() - refreshedAt < CACHE_TTL_MS) return Promise.resolve();
   if (complete && cache && Date.now() - cache.at < CACHE_TTL_MS) return Promise.resolve();
   refreshing ??= afterFirstPaint()
+    // Its clubs must exist before their crests arrive. Without it the rest still works.
+    .then(() => loadMoreLeagues().catch(() => undefined))
     .then(() => fetchAll([...new Set([...(cache?.kept ?? []), ...wanted])]))
     .then((fresh) => {
       if (!fresh) return;

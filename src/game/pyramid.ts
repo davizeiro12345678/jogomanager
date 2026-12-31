@@ -10,11 +10,12 @@ import {
   resolvePostSeason,
   type PostSeasonResult,
 } from "./competition-format";
+import { FEDERATIONS } from "./data/federations";
 import { SERIE_D_IDS } from "./data/serie-d";
 
 // Somente campeonatos masculinos de liga. Estaduais, competições históricas,
 // femininas e ligas sem uma divisão parceira permanecem independentes.
-const TIERS: string[][][] = [
+export const TIERS: string[][][] = [
   [["bra"], ["bra2"], ["bra3"], SERIE_D_IDS],
   [
     ["eng"],
@@ -63,7 +64,22 @@ const TIERS: string[][][] = [
     ["ger2"],
     ["x4639"],
     ["x4695", "x4746", "y4747", "y4748", "y4749"],
-    ["y5891", "y5892", "y5893", "y5894", "y5895", "y5896", "y5897", "y5898", "y5899"],
+    [
+      "y5891",
+      "y5892",
+      "y5893",
+      "y5894",
+      "y5895",
+      "y5896",
+      "y5897",
+      "y5898",
+      "y5899",
+      "y5900",
+      "y5901",
+      "y5902",
+      "y5903",
+      "y5904",
+    ],
   ],
   [
     ["fra"],
@@ -72,28 +88,32 @@ const TIERS: string[][][] = [
     ["x5320", "y5321", "y5322"],
     ["y5777", "y5778", "y5779", "y5780", "y5781", "y5782", "y5783", "y5784"],
   ],
-  [["por"], ["por2"], ["x5216"], ["x5745", "y5747"]],
-  [["arg"], ["arg2", "y4616a"], ["x5215"]],
-  [["sco"], ["sco2"], ["x4669"], ["x4670"]],
-  [["tur"], ["tur2"], ["x5868", "x5869", "y5870"]],
+  [["por"], ["por2"], ["x5216"], ["x5745", "y5746", "y5747", "y5748"]],
+  [["arg"], ["arg2", "y4616a"], ["x5215", "y5523a", "y5523b", "y5523c", "y5523d"]],
+  [["sco"], ["sco2"], ["x4669"], ["x4670"], ["y5095", "y5918a", "y5918b"]],
+  [["tur"], ["tur2"], ["w205a", "w205b"], ["x5868", "x5869", "y5870"]],
   [["pol"], ["x4661"], ["x5709"], ["y5798", "y5799", "y5800", "y5801"]],
   [["jpn"], ["x4824"], ["x4967"]],
-  [["sui"], ["x4713"], ["x5319"]],
+  [["sui"], ["x4713"], ["x5319"], ["w599", "w600", "w601"]],
   [["chi"], ["chi2"], ["x5481"]],
   [["hrv"], ["x4952"], ["x5910"]],
-  [["cze"], ["x4954"], ["x5878"]],
-  [["rou"], ["x4665"], ["x5821"]],
-  [["rus"], ["x4666"], ["x5217"]],
+  [["cze"], ["x4954"], ["x5878", "y5879", "y5880"]],
+  [["rou"], ["x4665"], ["x5821", "y5822", "y5823", "y5824", "y5825", "y5826", "y5827", "y5828"]],
+  [["rus"], ["x4666"], ["x5217", "y5218", "y5219", "y5220"]],
   [["fin"], ["x5474"], ["x4963"]],
   [["isl"], ["x4906"], ["x5885"]],
   [["chn"], ["x4628"], ["x5310"]],
-  [["ned"], ["ned2"]],
+  [["ned"], ["ned2"], ["y5098"], ["y5223a", "y5223b"]],
   [["bel"], ["x4623"]],
-  [["gre"], ["x4640"]],
-  [["aut"], ["x4796"]],
-  [["den"], ["x4683"], ["x4632"]],
-  [["nor"], ["x4457"]],
-  [["swe"], ["x4403"]],
+  [
+    ["gre"],
+    ["x4640"],
+    ["y5842", "y5843", "y5844", "y5845", "y5846", "y5847", "w582", "w583", "w693", "w694"],
+  ],
+  [["aut"], ["x4796"], ["y5316", "y5317", "w1239", "w1238"]],
+  [["den"], ["x4683"], ["x4632"], ["y5222"]],
+  [["nor"], ["x4457"], ["y5758", "y5759"]],
+  [["swe"], ["x4403"], ["w563", "y4845"]],
   [["ukr"], ["x4677"]],
   [["col"], ["col2"]],
   [["uru"], ["uru2"]],
@@ -102,146 +122,66 @@ const TIERS: string[][][] = [
   [["ecu"], ["x4957"]],
   [["mar"], ["x4657"]],
   [["isr"], ["x4966"]],
-  [["hun"], ["x4965"]],
-  [["bul"], ["x4913"]],
-  [["svk"], ["x5314"]],
-  [["svn"], ["x5313"]],
+  [["hun"], ["x4965"], ["y5864", "y5865", "y5866", "y5867"]],
+  [["bul"], ["x4913"], ["w175", "w176", "w177", "w178"]],
+  [["svk"], ["x5314"], ["w644", "w646", "w645"]],
+  [["svn"], ["x5313"], ["w794", "w795"]],
   [["irl"], ["x4757"]],
   [["ven"], ["x5659"]],
   [["ind"], ["x4797"], ["x4821"]],
   [["mas"], ["x4789"]],
   [["vie"], ["x5214"]],
   [["irn"], ["x4741"]],
-  [["kor"], ["y4822"]],
+  [["kor"], ["y4822"], ["y5639"], ["y5913"]],
   [["bol"], ["y4910"]],
-  [["est"], ["x4958"]],
+  [["est"], ["x4958"], ["y5837"]],
+  [["wal"], ["y5315a", "y5315b"]],
+  [["bih"], ["y4911", "y4912"]],
+  [["geo"], ["y4973"], ["y5839"]],
+  [["aze"], ["w418"]],
+  [["alb"], ["y4907"]],
+  [["mkd"], ["y5907"]],
+  [["mne"], ["y5385"]],
+  [["lva"], ["y5527"]],
+  [["ltu"], ["y5656"]],
+  [["kaz"], ["y5652"]],
+  [["uzb"], ["w1075"]],
+  [["blr"], ["y4812"]],
+  [["x4635"], ["y4961"]],
+  [["cyp"], ["w319"]],
+  [["mlt"], ["y5874"]],
+  [["egy"], ["w887"]],
+  [["cmr"], ["w813"]],
+  [["rsa"], ["w289"]],
+  [["sau"], ["w308"]],
+  [["uae"], ["w303"]],
+  [["qat"], ["w306"]],
+  [["tha"], ["y4744"]],
+  [["par"], ["y4900"]],
+  [["y4659"], ["w407"]],
+  [["y4655"], ["w395"]],
 ];
 
 /** Estaduais classificam para o nacional; são competições paralelas, não uma Série E. */
 export const REGIONAL_LINKS: Record<
   string,
-  {
-    state: string;
-    national: string;
-    slots: number;
-    cupSlots: number;
-    source: string;
-    adapted: boolean;
-  }
-> = {
-  x5676: {
-    state: "AC",
-    national: "y5079b",
-    slots: 1,
-    cupSlots: 2,
-    source: REGULATION_SOURCES.serieD,
-    adapted: true,
-  },
-  x5678: {
-    state: "AP",
-    national: "y5079e",
-    slots: 1,
-    cupSlots: 2,
-    source: REGULATION_SOURCES.serieD,
-    adapted: true,
-  },
-  x5685: {
-    state: "DF",
-    national: "y5079c",
-    slots: 1,
-    cupSlots: 2,
-    source: REGULATION_SOURCES.serieD,
-    adapted: true,
-  },
-  x5684: {
-    state: "BA",
-    national: "y5079j",
-    slots: 1,
-    cupSlots: 2,
-    source: REGULATION_SOURCES.serieD,
-    adapted: true,
-  },
-  x5686: {
-    state: "ES",
-    national: "y5079l",
-    slots: 1,
-    cupSlots: 2,
-    source: REGULATION_SOURCES.capixaba,
-    adapted: false,
-  },
-  x5762: {
-    state: "MT",
-    national: "y5079c",
-    slots: 1,
-    cupSlots: 2,
-    source: REGULATION_SOURCES.serieD,
-    adapted: true,
-  },
-  x5765: {
-    state: "PB",
-    national: "y5079i",
-    slots: 1,
-    cupSlots: 2,
-    source: REGULATION_SOURCES.serieD,
-    adapted: true,
-  },
-  x5764: {
-    state: "PA",
-    national: "y5079e",
-    slots: 1,
-    cupSlots: 2,
-    source: REGULATION_SOURCES.serieD,
-    adapted: true,
-  },
-  x5766: {
-    state: "PR",
-    national: "y5079o",
-    slots: 1,
-    cupSlots: 2,
-    source: REGULATION_SOURCES.serieD,
-    adapted: true,
-  },
-  x5769: {
-    state: "PI",
-    national: "y5079g",
-    slots: 1,
-    cupSlots: 2,
-    source: REGULATION_SOURCES.serieD,
-    adapted: true,
-  },
-  x5773: {
-    state: "SE",
-    national: "y5079i",
-    slots: 1,
-    cupSlots: 2,
-    source: REGULATION_SOURCES.serieD,
-    adapted: true,
-  },
-  x5772: {
-    state: "RR",
-    national: "y5079a",
-    slots: 1,
-    cupSlots: 2,
-    source: REGULATION_SOURCES.serieD,
-    adapted: true,
-  },
-  x5774: {
-    state: "MS",
-    national: "y5079k",
-    slots: 1,
-    cupSlots: 2,
-    source: REGULATION_SOURCES.serieD,
-    adapted: true,
-  },
-  x5775: {
-    state: "TO",
-    national: "y5079e",
-    slots: 1,
-    cupSlots: 2,
-    source: REGULATION_SOURCES.serieD,
-    adapted: true,
-  },
-};
+  { state: string; slots: number; cupSlots: number; source: string; adapted: boolean }
+> = Object.fromEntries(
+  FEDERATIONS.map(({ uf, leagueId, serieD, cup }) => [
+    leagueId,
+    {
+      state: uf,
+      slots: serieD,
+      cupSlots: cup,
+      source: uf === "ES" ? REGULATION_SOURCES.capixaba : REGULATION_SOURCES.serieD,
+      adapted: uf !== "ES",
+    },
+  ]),
+);
+
+/** Reserve and youth sides do not go up: "Jong Ajax", "Real Sociedad C", "Columbus Crew 2". */
+const RESERVE_SIDE = /(?:^|\s)(?:U\d\d|Jong|Talang)(?=\s|$)|\s(?:II|III|B|C|[23]|Reserves)$/;
+
 type League = (typeof LEAGUES)[number];
 let linked: { size: number; last: League | undefined; chains: string[][][] } | undefined;
 /**
@@ -256,12 +196,10 @@ function chains(): string[][][] {
     linked = {
       size,
       last,
-      chains: TIERS.map((tiers) => {
-        const loaded = tiers.map((tier) => tier.filter((id) => known.has(id)));
-        // A missing level breaks the link there; nobody jumps over it.
-        const gap = loaded.findIndex((tier) => !tier.length);
-        return gap < 0 ? loaded : loaded.slice(0, gap);
-      }),
+      // Without the pack of new leagues the levels around a missing one stay linked, as before.
+      chains: TIERS.map((tiers) =>
+        tiers.map((tier) => tier.filter((id) => known.has(id))).filter((tier) => tier.length),
+      ),
     };
   }
   return linked.chains;
@@ -330,17 +268,13 @@ export function pyramidZones(
       groups > base.direct && !base.playoff
         ? { ...base, direct: 0, playoff: base.direct, candidates: groups }
         : base;
-    const direct =
-      Math.floor(rule.direct / groups) +
-      (tiers[index]!.indexOf(leagueId) < rule.direct % groups ? 1 : 0);
-    for (let i = 0; i < Math.min(size, direct); i++) zones[i] = "acesso";
-    const candidates =
-      groups > 1
-        ? Math.floor(rule.candidates / groups) +
-          (tiers[index]!.indexOf(leagueId) < rule.candidates % groups ? 1 : 0)
-        : rule.candidates;
-    for (let i = direct; i < Math.min(size, direct + (rule.playoff ? candidates : 0)); i++)
-      zones[i] = "playoff";
+    const mine = tiers[index]!.indexOf(leagueId);
+    // The same order the places are given in: every leader, then every runner-up.
+    for (let i = 0; i < rule.direct + (rule.playoff ? rule.candidates : 0); i++) {
+      const place = Math.floor(i / groups);
+      if (i % groups === mine && place < size)
+        zones[place] = i < rule.direct ? "acesso" : "playoff";
+    }
   }
   if (index < tiers.length - 1) {
     const rule = ruleFor(tiers[index]![0]!);
@@ -352,7 +286,9 @@ export function pyramidZones(
         : rule.direct + (rule.againstUpper ? 0 : rule.playoff);
     const down = Math.min(size, Math.ceil(total / tiers[index]!.length));
     for (let i = size - down; i < size; i++) zones[i] = "rebaixamento";
-    if (rule.againstUpper && size - down - 1 >= 0) zones[size - down - 1] = "playoff";
+    if (rule.againstUpper)
+      for (let i = 1; i <= Math.ceil(rule.playoff / tiers[index]!.length); i++)
+        if (size - down - i >= 0) zones[size - down - i] = "playoff";
   }
   return zones;
 }
@@ -404,12 +340,13 @@ export function applyPyramid(
             snapshot[id] ?? [],
             getLeague(id).country,
             `pyramid-${state.season}-${id}`,
+            id,
           )),
     ]),
   );
   const tableOf = (id: string) => standings[id]!;
   const rankings = Object.fromEntries(ids.map((id) => [id, tableOf(id).map((r) => r.clubId)]));
-  const eligible = (id: string) => !/\b(U21|U23|II|B)\b/.test(CLUBS[id]?.name ?? "");
+  const eligible = (id: string) => !RESERVE_SIDE.test(CLUBS[id]?.name ?? "");
   const record = (from: string, to: string, promoted?: string, relegated?: string) => {
     if (promoted) {
       outgoing[from]!.push(promoted);
@@ -437,11 +374,12 @@ export function applyPyramid(
       : lower.length > base.direct && !base.playoff
         ? { ...base, direct: 0, playoff: base.direct, candidates: lower.length }
         : base;
+    /** All the leaders first, then all the runners-up. */
     const candidatePool = (start: number, count: number) =>
       Array.from({ length: count }, (_, i) => {
-        const group = lower[i % lower.length]!;
-        const ranked = rankings[group]!.filter(eligible);
-        return ranked[start + Math.floor(i / lower.length)];
+        const at = start + i;
+        const ranked = rankings[lower[at % lower.length]!]!.filter(eligible);
+        return ranked[Math.floor(at / lower.length)];
       }).filter((id): id is string => Boolean(id));
     const format = override ? undefined : formatFor(lower[0]!);
     const postSeason =
@@ -453,7 +391,7 @@ export function applyPyramid(
         livePostSeason(state)?.ties,
       );
     const promoted = candidatePool(0, rule.direct);
-    let contenders = candidatePool(Math.ceil(rule.direct / lower.length), rule.candidates);
+    let contenders = candidatePool(rule.direct, rule.candidates);
     const decide = (a: string, b: string, index: number) => {
       const result = competitionPlayoff(
         a,
@@ -470,20 +408,28 @@ export function applyPyramid(
     };
     if (!override && upper[0] === "bra2") {
       // Série C: oito classificados, dois quadrangulares, os dois primeiros sobem.
-      const groups = [
+      const [first, second] = [
         [0, 3, 4, 7],
         [1, 2, 5, 6],
-      ];
-      for (const group of groups)
-        promoted.push(
-          ...simulateDivisionTable(
-            group.map((i) => contenders[i]).filter((id): id is string => Boolean(id)),
-            "Brasil",
-            `serie-c-${state.season}-${group[0]}`,
-          )
-            .slice(0, 2)
-            .map((r) => r.clubId),
-        );
+      ].map((group) =>
+        simulateDivisionTable(
+          group.map((i) => contenders[i]).filter((id): id is string => Boolean(id)),
+          "Brasil",
+          `serie-c-${state.season}-${group[0]}`,
+        ).map((r) => r.clubId),
+      );
+      promoted.push(...first!.slice(0, 2), ...second!.slice(0, 2));
+      if (first![0] && second![0]) {
+        // The winners of the two groups play the title over two legs.
+        const final = competitionPlayoff(first![0], second![0], `serie-c-${state.season}-final`);
+        playoffs.push(final);
+        knockouts["bra-serie-c"] = {
+          ties: [{ ...final, id: "C-F", stage: "c-f" }],
+          champion: final.winner,
+          runnerUp: final.winner === final.home ? final.away : final.home,
+          promoted: [...promoted],
+        };
+      }
     } else if (postSeason) {
       promoted.push(...postSeason.promoted);
       playoffs.push(...postSeason.ties);

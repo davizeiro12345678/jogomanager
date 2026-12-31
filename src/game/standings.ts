@@ -1,6 +1,8 @@
+import { serieCGroups, singleRound } from "./competition-brazil";
 import { countryRegulation, type TieCriterion } from "./competition-regulations";
 import type { Fixture, TableRow } from "./types";
 import { competitionScore } from "./competition-match";
+import { getLeague } from "./data/leagues";
 
 /** Desempata grupos empatados; confronto direto usa uma minitabela, nunca comparações cíclicas. */
 export function rankTable(rows: TableRow[], fixtures: Fixture[], country: string): TableRow[] {
@@ -106,6 +108,39 @@ export function tableFromFixtures(
   return rankTable([...rows.values()], fixtures, country);
 }
 
+/** The groups inside one league, unless its season began as a single table. */
+export function tableGroups(
+  leagueId: string,
+  clubIds: string[],
+  fixtures: Fixture[],
+): string[][] | null {
+  const groups = serieCGroups(leagueId, clubIds);
+  const group = new Map(groups?.flatMap((clubs, i) => clubs.map((id) => [id, i] as const)));
+  return fixtures.some((f) => !f.stage && group.get(f.home) !== group.get(f.away)) ? null : groups;
+}
+
+/**
+ * The table of a league. Two groups in one league come out interleaved, both leaders first,
+ * so the first eight are four of each group and the last six are three of each.
+ */
+export function leagueTable(
+  leagueId: string,
+  clubIds: string[],
+  fixtures: Fixture[],
+  country = getLeague(leagueId).country,
+): TableRow[] {
+  const groups = tableGroups(leagueId, clubIds, fixtures);
+  if (!groups) return tableFromFixtures(clubIds, fixtures, country);
+  const tables = groups.map((clubs) => tableFromFixtures(clubs, fixtures, country));
+  return tables[0]!.flatMap((_, i) =>
+    rankTable(
+      tables.map((table) => table[i]!),
+      [],
+      country,
+    ),
+  );
+}
+
 export function tableDetails(fixtures: Fixture[], clubId: string) {
   const played = fixtures
     .filter(
@@ -136,17 +171,22 @@ export function simulateDivisionTable(
   clubIds: string[],
   country: string,
   seed: string,
+  leagueId = "",
 ): TableRow[] {
+  const groups = serieCGroups(leagueId, clubIds);
+  const single = singleRound(leagueId, clubIds.length);
   const fixtures: Fixture[] = [];
   for (let i = 0; i < clubIds.length; i++)
     for (let j = i + 1; j < clubIds.length; j++) {
-      for (const [home, away] of [
+      const legs = [
         [clubIds[i]!, clubIds[j]!],
         [clubIds[j]!, clubIds[i]!],
-      ] as const) {
+      ] as const;
+      if (groups && groups[0]!.includes(legs[0][0]) !== groups[0]!.includes(legs[0][1])) continue;
+      for (const [home, away] of single ? [legs[(i + j) % 2]!] : legs) {
         const { hg, ag } = competitionScore(home, away, `${seed}-${home}-${away}`);
         fixtures.push({ round: fixtures.length + 1, home, away, homeGoals: hg, awayGoals: ag });
       }
     }
-  return tableFromFixtures(clubIds, fixtures, country);
+  return leagueTable(leagueId, clubIds, fixtures, country);
 }

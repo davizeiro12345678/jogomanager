@@ -330,9 +330,11 @@ export function advanceRound(
   next = completeEleven(next);
 
   next = recordWorldTransition(state, next);
-  if (matchResult || next.season !== state.season) next = checkSacking(next);
+  // Free play can switch the sack off, and never counts for achievements.
+  if ((matchResult || next.season !== state.season) && !next.sandbox?.safe)
+    next = checkSacking(next);
 
-  const newlyUnlocked = evaluateAchievements(next);
+  const newlyUnlocked = next.sandbox ? [] : evaluateAchievements(next);
   if (newlyUnlocked.length) {
     const now = new Date(evaluationTime).toISOString();
     next = {

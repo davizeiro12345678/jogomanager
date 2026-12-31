@@ -2,13 +2,23 @@ import { getLeague } from "./data/leagues";
 import { leagueClubIds } from "./pyramid";
 import { makeRng } from "./rng";
 import type { CareerState, Fixture, TableRow } from "./types";
-import { tableFromFixtures } from "./standings";
+import { serieCGroups, singleRound } from "./competition-brazil";
+import { leagueTable } from "./standings";
 
 /** marcador de folga usado quando a divisão tem número ímpar de clubes */
 const BYE = "__bye__";
 
 export function generateFixtures(leagueId: string, seed: string, clubIds?: string[]): Fixture[] {
   const clubs = clubIds?.length ? [...clubIds] : getLeague(leagueId).clubs.map((c) => c.id);
+  const groups = serieCGroups(leagueId, clubs);
+  if (groups)
+    return groups
+      .flatMap((group, i) => roundRobin(group, `${seed}-${i}`, false))
+      .sort((a, b) => a.round - b.round);
+  return roundRobin(clubs, seed, singleRound(leagueId, clubs.length));
+}
+
+function roundRobin(clubs: string[], seed: string, single: boolean): Fixture[] {
   const rnd = makeRng(`fix-${seed}`);
   const list = [...clubs];
   for (let i = list.length - 1; i > 0; i--) {
@@ -46,7 +56,7 @@ export function generateFixtures(leagueId: string, seed: string, clubIds?: strin
     rotation[1] = last;
   }
 
-  if (leagueId !== "x5686") {
+  if (!single) {
     const firstLegCount = rounds.length;
     for (let index = 0; index < firstLegCount; index++) {
       const first = rounds[index]!;
@@ -63,7 +73,7 @@ export function generateFixtures(leagueId: string, seed: string, clubIds?: strin
 }
 
 export function computeTable(state: CareerState): TableRow[] {
-  return tableFromFixtures(leagueClubIds(state), state.fixtures, getLeague(state.leagueId).country);
+  return leagueTable(state.leagueId, leagueClubIds(state), state.fixtures);
 }
 
 export function nextFixture(state: CareerState): Fixture | undefined {

@@ -18,6 +18,7 @@ import { reportSilent } from "../lib/report-silent";
 import { SequentialWorkerQueue } from "./sequential-worker-queue";
 
 import { validMatchCommand } from "./match-command-validation";
+import { loadMoreLeagues } from "./data/more-leagues";
 
 let live: MatchSim | null = null;
 let timer: ReturnType<typeof setInterval> | null = null;
@@ -419,7 +420,8 @@ async function handleMessage(message: LiveWorkerRequest) {
     return;
   }
   if (message.type === "advance") {
-    const { advanceRound } = await import("./career");
+    // The page and this worker must see the same leagues, or one seed gives two seasons.
+    const [{ advanceRound }] = await Promise.all([import("./career"), loadMoreLeagues()]);
     const career = advanceRound(
       message.career,
       message.result,
@@ -431,7 +433,7 @@ async function handleMessage(message: LiveWorkerRequest) {
     return;
   }
   if (message.type === "autoSeason") {
-    const { autoSeason } = await import("./autoplay");
+    const [{ autoSeason }] = await Promise.all([import("./autoplay"), loadMoreLeagues()]);
     post({
       id: message.id,
       ok: true,

@@ -10,6 +10,9 @@ import {
   countryRegulation,
   type Confederation,
 } from "./competition-regulations";
+import { copaDoBrasilField, copaDoBrasilPhases, drawCupPhase } from "./competition-brazil";
+import { SERIE_D_IDS } from "./data/serie-d";
+import { leagueClubIds } from "./pyramid";
 import {
   countryOfClub,
   sameClub,
@@ -64,6 +67,7 @@ export function createCups(state: CareerState): CupState[] {
           getLeague(state.leagueId).clubs.map((c) => c.id),
           country,
           `season-${state.season - 1}-${state.leagueId}`,
+          state.leagueId,
         );
         const prior = { ...state, season: state.season - 1, calendarYear: calendarYear(state) };
         return resolveQualifications(
@@ -115,6 +119,13 @@ export function createCups(state: CareerState): CupState[] {
 
   for (const cupCountry of new Set(LEAGUES.map((l) => l.country))) {
     const nationalRules = countryRegulation(cupCountry, calendarYear(state));
+    if (cupCountry === "Brasil") {
+      const phased = copaDoBrasil(state, pool(nationalCompetitionId("Brasil")), maxRound);
+      if (phased) {
+        cups.push(phased);
+        continue;
+      }
+    }
     if (nationalRules.domesticCup)
       knockout(
         "national",
@@ -261,6 +272,61 @@ export function createCups(state: CareerState): CupState[] {
     });
   return cups;
 }
+/** The Copa do Brasil by phases, or nothing when the career does not know the four divisions. */
+function copaDoBrasil(state: CareerState, entrants: string[], maxRound: number): CupState | null {
+  const year = calendarYear(state);
+  const top = leagueClubIds(state, "bra");
+  const inside = (clubs: string[], id: string) => clubs.some((other) => sameClub(other, id));
+  const states = entrants.filter((id) => !inside(top, id));
+  // Abroad only Série A is simulated, and the cup stays a single bracket.
+  if (!states.length) return null;
+  const own = (id: string) => (sameClub(id, state.clubId) ? state.clubId : id);
+  const last = state.competitionHistory?.at(-1);
+  const known = [...states];
+  /** The same club can have one id in its state and another in the national divisions. */
+  const alias = (id: string) => known.find((other) => sameClub(other, id)) ?? own(id);
+  const divisions = ["bra2", "bra3", ...SERIE_D_IDS].map((id) =>
+    (last?.tables[id]?.map((r) => r.clubId) ?? []).concat(leagueClubIds(state, id)),
+  );
+  const champions = [
+    last?.champions["competition:bra-serie-c"],
+    last?.champions["competition:bra-serie-d"],
+    ...divisions[0]!,
+  ].filter((id): id is string => Boolean(id) && !inside(top, id!));
+  const field = copaDoBrasilField(
+    year,
+    top.map(own),
+    states,
+    [...new Set(champions.map(alias))],
+    [
+      ...new Set(
+        divisions
+          .flat()
+          .filter((id) => !inside(top, id))
+          .map(alias),
+      ),
+    ],
+  );
+  if (!field) return null;
+  const phases = copaDoBrasilPhases(year);
+  const first = field.slice(0, phases[0]!.size);
+  const entered = field.includes(state.clubId);
+  return {
+    id: "national",
+    competitionId: nationalCompetitionId("Brasil"),
+    name: "Copa do Brasil",
+    entered,
+    stage: 4 - phases.length,
+    ties: drawCupPhase(first, 0, 4 - phases.length, state.season),
+    // Who has not entered yet, in the order of entry.
+    automaticEntrants: field.slice(first.length),
+    out: !entered,
+    winner: null,
+    everyRounds: Math.max(1, Math.floor(maxRound / phases.length)),
+    phases,
+    formatNote: `${field.length} clubes em nove fases, com a Série A a partir da quinta. Ida e volta da quinta fase à semifinal; empate vai aos pênaltis. As vagas dos campeões das copas regionais, que não existem no jogo, ficam com os melhores da Série B.`,
+  };
+}
 /** Rodadas de um grupo de quatro: todos contra todos, turno único. */
 const GROUP_PAIRS: [number, number][][] = [
   [
@@ -345,6 +411,12 @@ export function stageName(stage: number): string {
   return STAGE_NAMES[stage] ?? (stage < 0 ? `Fase de ${2 ** (4 - stage)} clubes` : "Fase");
 }
 
+/** Name of a knock-out stage of this cup. By phases, the size of each one is its own. */
+export function cupStageName(cup: CupState, stage: number): string {
+  const size = stage < 0 && cup.phases?.at(stage - 4)?.size;
+  return size ? `Fase de ${size} clubes` : stageName(stage);
+}
+
 /** A fase de grupos ainda está em andamento? */
 export function inGroupStage(cup: CupState): boolean {
   return Boolean(cup.groups?.length) && (cup.groupRound ?? GROUP_ROUNDS) < GROUP_ROUNDS;
@@ -353,7 +425,7 @@ export function inGroupStage(cup: CupState): boolean {
 /** Nome da próxima fase, considerando os grupos. */
 export function nextPhaseName(cup: CupState): string {
   if (inGroupStage(cup)) return `Fase de grupos · rodada ${(cup.groupRound ?? 0) + 1}`;
-  return stageName(cup.stage);
+  return cupStageName(cup, cup.stage);
 }
 
 /** Confrontos ainda por jogar na fase atual. */
@@ -371,44 +443,59 @@ export interface CupResult {
   champion: string | null;
 }
 
+const tieEdge = (tie: CupTie) =>
+  strengthEdge(CLUBS[tie.home]?.strength ?? 70, CLUBS[tie.away]?.strength ?? 70) * 5;
+
 function playTie(tie: CupTie, seed: string): CupTie {
   const rnd = makeRng(`${seed}-extra`);
   const h = CLUBS[tie.home]?.strength ?? 70;
   const a = CLUBS[tie.away]?.strength ?? 70;
-  const diff = strengthEdge(h, a) * 5;
   let { hg, ag } = competitionScore(tie.home, tie.away, seed);
-  let pens: string | undefined;
   if (hg === ag) {
     // Thirty extra minutes use the same quality model as regulation time.
     const rates = expectedGoals(h, a, `${seed}-extra`);
     hg += poissonGoals(rates.home / 3, rnd);
     ag += poissonGoals(rates.away / 3, rnd);
   }
-  if (hg === ag) {
-    // disputa de pênaltis de verdade; o gol extra marca o vencedor no placar
-    const rndS = makeRng(`${seed}-pens`);
-    const kicks: ShootoutKick[] = [];
-    let turn: "home" | "away" = "home";
-    let guard = 0;
-    while (!shootoutWinner(kicks) && guard++ < 30) {
-      const homeKick: boolean = turn === "home";
-      const out = solvePenalty({
-        taker: 72 + (homeKick ? diff : -diff),
-        gk: 74,
-        pressure: 0.5,
-        rnd: rndS,
-      });
-      kicks.push({ side: turn, name: "", scored: out.scored });
-      turn = homeKick ? "away" : "home";
-    }
-    const winner = shootoutWinner(kicks) ?? (rndS() < 0.5 ? "home" : "away");
-    const hs = kicks.filter((k) => k.side === "home" && k.scored).length;
-    const as = kicks.filter((k) => k.side === "away" && k.scored).length;
-    pens = `${hs}x${as}`;
-    if (winner === "home") hg += 1;
-    else ag += 1;
+  return hg === ag ? shootout({ ...tie, hg, ag }, seed) : { ...tie, hg, ag };
+}
+
+/** disputa de pênaltis de verdade; o gol extra marca o vencedor no placar */
+function shootout(tie: CupTie & { hg: number; ag: number }, seed: string): CupTie {
+  const diff = tieEdge(tie);
+  let { hg, ag } = tie;
+  const rndS = makeRng(`${seed}-pens`);
+  const kicks: ShootoutKick[] = [];
+  let turn: "home" | "away" = "home";
+  let guard = 0;
+  while (!shootoutWinner(kicks) && guard++ < 30) {
+    const homeKick: boolean = turn === "home";
+    const out = solvePenalty({
+      taker: 72 + (homeKick ? diff : -diff),
+      gk: 74,
+      pressure: 0.5,
+      rnd: rndS,
+    });
+    kicks.push({ side: turn, name: "", scored: out.scored });
+    turn = homeKick ? "away" : "home";
   }
-  return { ...tie, hg, ag, ...(pens ? { pens } : {}) };
+  const winner = shootoutWinner(kicks) ?? (rndS() < 0.5 ? "home" : "away");
+  const hs = kicks.filter((k) => k.side === "home" && k.scored).length;
+  const as = kicks.filter((k) => k.side === "away" && k.scored).length;
+  if (winner === "home") hg += 1;
+  else ag += 1;
+  return { ...tie, hg, ag, pens: `${hs}x${as}` };
+}
+
+/** Copa do Brasil: one or two matches, and penalties at once when level. */
+function playPhaseTie(tie: CupTie, legs: 1 | 2, seed: string): CupTie {
+  let { hg, ag } = competitionScore(tie.home, tie.away, seed);
+  if (legs === 2) {
+    const back = competitionScore(tie.away, tie.home, `${seed}-2`);
+    hg += back.ag;
+    ag += back.hg;
+  }
+  return hg === ag ? shootout({ ...tie, hg, ag }, seed) : { ...tie, hg, ag };
 }
 
 /** Placar de um jogo de grupo: pode terminar empatado. */
@@ -485,17 +572,19 @@ export function playCupStage(cup: CupState, state: CareerState): CupResult {
 
   if (inGroupStage(cup)) return playGroupRound(cup, state);
 
+  const phase = cup.phases?.at(cup.stage - 4);
+  const seed = (t: CupTie) => `${cup.id}-${state.clubId}-${state.season}-${cup.stage}-${t.home}`;
   const ties = cup.ties.map((t) =>
     t.round === cup.stage && t.hg === null
-      ? playTie(t, `${cup.id}-${state.clubId}-${state.season}-${cup.stage}-${t.home}`)
+      ? phase
+        ? playPhaseTie(t, phase.legs, seed(t))
+        : playTie(t, seed(t))
       : t,
   );
   const played = ties.filter((t) => t.round === cup.stage);
   const userTie = played.find((t) => t.home === state.clubId || t.away === state.clubId);
-  const winners = [
-    ...(cup.automaticEntrants ?? []),
-    ...played.map((t) => ((t.hg ?? 0) > (t.ag ?? 0) ? t.home : t.away)),
-  ];
+  const through = played.map((t) => ((t.hg ?? 0) > (t.ag ?? 0) ? t.home : t.away));
+  const winners = [...(phase ? [] : (cup.automaticEntrants ?? [])), ...through];
 
   let userWon = false;
   let userScore: string | null = null;
@@ -517,6 +606,27 @@ export function playCupStage(cup: CupState, state: CareerState): CupResult {
     const c = cup.intercontinentalChampions;
     if (cup.stage === 0) nextIds = [winners[0]!, c.CAF!, c.CONMEBOL!, c.CONCACAF!];
     if (cup.stage === 2) nextIds = [winners[0]!, c.UEFA!];
+  }
+  if (phase && !isFinal) {
+    // Some clubs only come in now: they wait in the order of entry.
+    const waiting = [...(cup.automaticEntrants ?? [])];
+    const size = cup.phases!.at(nextStage - 4)!.size;
+    nextIds = [...winners, ...waiting.splice(0, size - winners.length)];
+    const index = cup.phases!.length + nextStage - 4;
+    return {
+      cup: {
+        ...cup,
+        ties: [...ties, ...drawCupPhase(nextIds, index, nextStage, state.season)],
+        stage: nextStage,
+        out: out || cup.out,
+        automaticEntrants: waiting,
+      },
+      userPlayed: Boolean(userTie),
+      userWon,
+      userScore,
+      opponentId,
+      champion: null,
+    };
   }
   const oddBye = !isFinal && nextIds.length % 2 === 1 ? nextIds.slice(0, 1) : [];
   const nextTies = isFinal ? ties : [...ties, ...makeTies(nextIds.slice(oddBye.length), nextStage)];
