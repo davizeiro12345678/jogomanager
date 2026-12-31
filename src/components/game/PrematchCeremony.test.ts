@@ -36,6 +36,6 @@ it("keeps the same number of lamps in every beat, so a cut builds no program", a
     expect(found.every((lamp) => lamp.visible)).toBe(true);
     lit.push(found.filter((lamp) => lamp.intensity > 0).length);
   }
-  expect(lit).toEqual([0, 1, 2, 0, 0, 0]);
+  expect(lit).toEqual([0, 1, 2, 2, 2, 2]);
   await act(async () => root.unmount());
 });

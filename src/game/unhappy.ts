@@ -250,12 +250,14 @@ export function settlePromises(
 ): CareerState {
   const promises = state.promises ?? [];
   if (!promises.length) return state;
-  const players = { ...state.players };
+  // The names come from a save, so they are only looked up, never written by key.
+  const changed = new Map<string, CareerState["players"][string]>();
   const news: NewsItem[] = [];
   let broken = state.brokenPromises ?? [];
   const kept: typeof promises = [];
   for (const pr of promises) {
-    const p = players[pr.pid];
+    const own = Object.hasOwn(state.players, pr.pid) ? state.players[pr.pid] : undefined;
+    const p = changed.get(pr.pid) ?? own;
     if (!p) continue;
     if (!counts(pr.pid)) {
       kept.push({ ...pr, untilRound: pr.untilRound + 1 });
@@ -264,7 +266,7 @@ export function settlePromises(
     const starts = pr.starts + (starters.includes(pr.pid) ? 1 : 0);
     if (starts >= pr.target) {
       broken = broken.filter((id) => id !== pr.pid);
-      players[pr.pid] = { ...p, morale: Math.min(99, p.morale + 5) };
+      changed.set(pr.pid, { ...p, morale: Math.min(99, p.morale + 5) });
       news.push({
         id: `promok-${pr.pid}-${state.round}`,
         season: state.season,
@@ -276,7 +278,7 @@ export function settlePromises(
       continue;
     }
     if (state.round >= pr.untilRound) {
-      players[pr.pid] = { ...p, morale: Math.max(10, p.morale - 15) };
+      changed.set(pr.pid, { ...p, morale: Math.max(10, p.morale - 15) });
       if (!broken.includes(pr.pid)) broken = [...broken, pr.pid];
       news.push({
         id: `prombad-${pr.pid}-${state.round}`,
@@ -292,7 +294,7 @@ export function settlePromises(
   }
   return {
     ...state,
-    players,
+    players: { ...state.players, ...Object.fromEntries(changed) },
     promises: kept,
     brokenPromises: broken,
     news: [...freshNews(state, news), ...state.news].slice(0, 60),
