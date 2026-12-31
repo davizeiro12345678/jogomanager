@@ -10,6 +10,7 @@ import { applyCustomToWorld, revertCustomWorld } from "@/lib/customData";
 import { CATALOG_EVENT, loadDbCatalog } from "@/lib/db-catalog";
 import {
   applyMyClubToWorld,
+  clearMyClub,
   completeMyClub,
   readMyClub,
   restoreWorld,
@@ -62,6 +63,22 @@ export function startWorldForNewCareer(clubId: string): string {
   setActiveWorld(id);
   applyWorld();
   return id;
+}
+
+/**
+ * Guarda o mundo de agora. O que ela devolve volta a ele, para quando um save que
+ * trouxe o próprio clube não é aceito: a carreira aberta continua com o clube dela.
+ */
+export function rememberWorld(): () => void {
+  const world = activeWorldId();
+  const hadClub = readMyClub() !== null;
+  return () => {
+    switchWorld(world);
+    if (!hadClub && readMyClub()) {
+      clearMyClub();
+      applyWorld();
+    }
+  };
 }
 
 /**

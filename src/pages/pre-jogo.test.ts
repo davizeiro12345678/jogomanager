@@ -48,7 +48,9 @@ beforeEach(() => {
 
 describe("the build-up to a match", () => {
   it("is named by the two clubs", () => {
-    expect(headings()).toEqual([expect.stringMatching(/^Flamengo contra |contra Flamengo$/)]);
+    expect(headings()).toEqual([
+      expect.stringMatching(/^(?:Flamengo contra .+|.+ contra Flamengo)$/),
+    ]);
   });
 
   it("has its heading while the career is being read", () => {

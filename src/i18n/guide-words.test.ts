@@ -80,17 +80,20 @@ async function draw(slug: string, lang: Lang): Promise<string> {
     isServer: true,
   });
   await router.load();
-  return renderToString(
-    createElement(
-      I18nContext.Provider,
-      { value: say(lang) },
-      createElement(RouterProvider, { router } as never),
-    ),
-  )
-    .replace(/<!--.*?-->/g, "")
-    .replaceAll("&quot;", '"')
-    .replaceAll("&#x27;", "'")
-    .replaceAll("&amp;", "&");
+  return (
+    renderToString(
+      createElement(
+        I18nContext.Provider,
+        { value: say(lang) },
+        createElement(RouterProvider, { router } as never),
+      ),
+    )
+      // React parts neighbouring texts with this.
+      .replaceAll("<!-- -->", "")
+      .replaceAll("&quot;", '"')
+      .replaceAll("&#x27;", "'")
+      .replaceAll("&amp;", "&")
+  );
 }
 
 describe.each(slugs)("guide: %s", (slug) => {
@@ -128,7 +131,7 @@ describe.each(slugs.filter((slug) => pages[`../pages/${slug}.tsx`]))("page: %s",
   it.each(LOCALES)("shows every word in %s", { timeout: 60_000 }, async (locale) => {
     const words = await readGuide(slug, locale);
     const html = await draw(slug, LANGS[locale]);
-    const text = html.replace(/<[^>]*>/g, "");
+    const text = html.split(/<[^>]*>/).join("");
     const missing = Object.entries(words).filter(
       ([key, message]) =>
         !LATER[slug]?.includes(key) &&

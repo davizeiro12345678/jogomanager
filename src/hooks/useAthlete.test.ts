@@ -247,6 +247,21 @@ describe("an athlete kept in the account", () => {
     expect(view.state?.week).toBe(2);
   });
 
+  it.each(["career", "list"])(
+    "still asks when the last week here could not even be queued: %s",
+    async (page) => {
+      const first = athlete();
+      save(first);
+      await openCareer();
+      // There was room for the athlete, not for the copy that waits to be sent.
+      store.writeAthlete(play(first), "user-1");
+      elsewhere(play(play(first)));
+      if (page === "career") expect((await openCareer()).view.syncConflict).toBe(true);
+      else expect((await openList()).view.error).toBe("conflict");
+      expect(store.readAthlete(1, "user-1")?.week).toBe(2);
+    },
+  );
+
   it("still asks when the account holds an older week or another athlete", async () => {
     const first = athlete();
     save(play(first));

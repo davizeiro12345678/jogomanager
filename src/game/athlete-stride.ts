@@ -5,7 +5,7 @@ import type { VisualMotion } from "./visual-motion";
 
 /** Both bodies call these functions, so the detailed athlete and the instanced
  * one put their feet on the same blades of grass. Presentation only. */
-export const LEG_JOINTS = new Set(JOINTS.filter((joint) => /leg|knee|ankle|hipY$/.test(joint)));
+export const LEG_JOINTS = new Set(JOINTS.filter((joint) => /leg|knee|ankle|^hipY$/.test(joint)));
 const OFF_FEET = /dive|save|catch|jump|header|tackle|slide|fall|celebrat|limp|slip/i;
 const unit = (n: number) => Math.max(0, Math.min(1, n));
 

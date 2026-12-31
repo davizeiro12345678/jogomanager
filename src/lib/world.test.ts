@@ -216,3 +216,32 @@ it("refuses to open a career whose league or club is not in the game", async () 
   expect(() => game.initCareer("custom-liga", "ars", "Teste")).toThrow();
   expect(() => game.initCareer("bra", "my-gone", "Teste")).toThrow();
 });
+
+it.each(["its own club", "no created club"])(
+  "gives the open career its world back when an imported one is refused: %s",
+  async (kind) => {
+    const { game, career } = await foundClub();
+    if (kind === "no created club") {
+      game.clearMyClub();
+      game.world.applyWorld();
+    }
+    const clubs = Object.keys(game.CLUBS).sort();
+    const league = [...game.league("bra")!.clubs.map((club) => club.id)].sort();
+    const kept = game.readMyClub();
+
+    const goBack = game.world.rememberWorld();
+    const other = { ...game.DEFAULT_MY_CLUB, id: "my-y", name: "Outro Clube", short: "OUT" };
+    await game.openCreatedClub({ ...career, clubId: "my-y", createdClub: other });
+    expect(game.CLUBS["my-y"]).toBeDefined();
+
+    goBack();
+    expect(Object.keys(game.CLUBS).sort()).toEqual(clubs);
+    expect(
+      game
+        .league("bra")!
+        .clubs.map((club) => club.id)
+        .sort(),
+    ).toEqual(league);
+    expect(game.readMyClub()).toEqual(kept);
+  },
+);

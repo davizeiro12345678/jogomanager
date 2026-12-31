@@ -170,11 +170,17 @@ export function Perfil() {
     const input = event.target;
     const file = input.files?.[0];
     if (!file) return;
+    let goBack: (() => void) | undefined;
     try {
+      goBack = (await import("@/lib/world")).rememberWorld();
       // A club founded on another device has to exist here before any page draws it.
       const imported = await openCreatedClub(importCareerFile(await file.text()));
-      setTransfer(update(imported) ? "ok_imported" : "importBusy");
+      const accepted = update(imported);
+      // This career stays open, so its own club has to come back.
+      if (!accepted) goBack();
+      setTransfer(accepted ? "ok_imported" : "importBusy");
     } catch {
+      goBack?.();
       setTransfer("err_import");
     } finally {
       input.value = "";

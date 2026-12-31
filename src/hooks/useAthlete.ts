@@ -23,6 +23,7 @@ import {
   readAthleteBackup,
   readAthleteCloudRevision,
   readAthleteConflictBackup,
+  readAthleteSentRevision,
   recordAthleteCloudRevision,
   writeAthlete,
   type AthleteSlot,
@@ -50,27 +51,35 @@ function inFieldOrder(value: unknown): unknown {
 /**
  * How this device's athlete, with nothing waiting to be sent, stands next to the
  * account's. "behind" is only what the account already had and another device
- * played on from; everything else that differs is for the player to decide.
+ * played on from; everything else that differs is for the player to decide. A copy
+ * that could not enter the queue, on a full disk, never reached the account.
  */
 function compareWithCloud(
   local: PlayerCareerState,
   cloud: PlayerCareerState,
   known: number | null,
   revision: number,
+  owner: string,
 ): "same" | "behind" | "staleAnswer" | "conflict" {
   if (JSON.stringify(inFieldOrder(local)) === JSON.stringify(inFieldOrder(cloud))) return "same";
   if (known === null || known === revision) return "conflict";
   if (revision < known) return "staleAnswer";
   const reached =
     cloud.season > local.season || (cloud.season === local.season && cloud.week >= local.week);
-  return cloud.seed === local.seed && reached ? "behind" : "conflict";
+  const kept = localRevision(cloud.slot, owner);
+  const sent = kept !== undefined && kept === readAthleteSentRevision(cloud.slot, owner);
+  return cloud.seed === local.seed && reached && sent ? "behind" : "conflict";
 }
+
+const localRevision = (slot: AthleteSlot, owner: string) =>
+  readAthleteEnvelope(slot, owner)?.revision;
 
 /** Follows the account's athlete. A copy the player already chose to keep stays. */
 function catchUp(cloud: PlayerCareerState, slot: AthleteSlot, revision: number, owner: string) {
   if (!readAthleteConflictBackup(slot, owner) && !archiveAthleteConflictBackup(slot, owner))
     return false;
-  return !!writeAthlete(cloud, owner) && recordAthleteCloudRevision(slot, revision, owner);
+  const envelope = writeAthlete(cloud, owner);
+  return !!envelope && recordAthleteCloudRevision(slot, revision, owner, envelope.revision);
 }
 
 type AthleteFlushResult = { pending: boolean; failed: boolean; conflict: boolean };
@@ -139,7 +148,8 @@ function flushAthleteSync(owner: string): Promise<AthleteFlushResult> {
           deferQueuedAthleteSync(entry.operationId, owner);
           continue;
         }
-        if (!recordAthleteCloudRevision(entry.slot, result.revision, owner)) {
+        const sent = entry.operation === "save" ? entry.revision : undefined;
+        if (!recordAthleteCloudRevision(entry.slot, result.revision, owner, sent)) {
           throw new Error("Unable to persist cloud acknowledgement");
         }
         acknowledgeQueuedAthleteSync(entry.operationId, owner);
@@ -250,12 +260,20 @@ export function useAthleteSlots() {
               setError("localWrite");
               continue;
             }
-            recordAthleteCloudRevision(row.slot, row.revision, userId);
+            recordAthleteCloudRevision(row.slot, row.revision, userId, persisted.revision);
             continue;
           }
           const known = readAthleteCloudRevision(row.slot, userId);
-          const copy = local ? compareWithCloud(local, cloud, known, row.revision) : "conflict";
-          if (copy === "same") recordAthleteCloudRevision(row.slot, row.revision, userId);
+          const copy = local
+            ? compareWithCloud(local, cloud, known, row.revision, userId)
+            : "conflict";
+          if (copy === "same")
+            recordAthleteCloudRevision(
+              row.slot,
+              row.revision,
+              userId,
+              localRevision(row.slot, userId),
+            );
           else if (copy === "conflict") setError("conflict");
           else if (copy === "behind" && !catchUp(cloud, row.slot, row.revision, userId))
             setError("localWrite");
@@ -446,16 +464,19 @@ export function useAthlete(slot: number) {
           return;
         }
         if (!local && !hasAthleteLocalDeletion(slot, userId)) {
-          if (writeAthlete(cloud, userId)) {
-            recordAthleteCloudRevision(slot, row.revision, userId);
+          const envelope = writeAthlete(cloud, userId);
+          if (envelope) {
+            recordAthleteCloudRevision(slot, row.revision, userId, envelope.revision);
             setState(cloud);
           } else setSyncError(true);
           return;
         }
         const known = readAthleteCloudRevision(slot, userId);
-        const copy = local ? compareWithCloud(local, cloud, known, row.revision) : "conflict";
+        const copy = local
+          ? compareWithCloud(local, cloud, known, row.revision, userId)
+          : "conflict";
         if (copy === "same") {
-          recordAthleteCloudRevision(slot, row.revision, userId);
+          recordAthleteCloudRevision(slot, row.revision, userId, localRevision(slot, userId));
         } else if (copy === "behind") {
           if (catchUp(cloud, slot, row.revision, userId)) setState(cloud);
           else setSyncError(true);
@@ -597,7 +618,8 @@ export function useAthlete(slot: number) {
         }
         setState(envelope.state);
       }
-      if (!recordAthleteCloudRevision(slot, remote.revision, userId)) {
+      const sent = remote.deleted ? undefined : localRevision(slot, userId);
+      if (!recordAthleteCloudRevision(slot, remote.revision, userId, sent)) {
         setSyncError(true);
         return false;
       }
