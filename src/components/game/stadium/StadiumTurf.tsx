@@ -435,14 +435,19 @@ export function Pitch({
 
   return (
     <group>
+      {/* Three draws solid things by the age of their material, not by distance.
+          A new quality rebuilds the turf alone: from then on it came last, shaded
+          again over its surround and over what lies on the grass. Keep the order
+          of a fresh match: leaves (-1), turf, what the turf hides, all the rest. */}
       <mesh
         rotation={[-Math.PI / 2, 0, 0]}
         position={[0, -0.04, 0]}
         geometry={apronGeo}
         material={apronMat}
+        renderOrder={-0.25}
         receiveShadow
       />
-      <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} renderOrder={-0.5} receiveShadow>
         <planeGeometry args={[FIELD_X * 2 + 10, FIELD_Z * 2 + 10]} />
         <primitive object={surface} attach="material" />
       </mesh>

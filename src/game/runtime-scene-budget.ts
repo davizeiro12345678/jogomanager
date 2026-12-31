@@ -159,13 +159,25 @@ const BASE: Record<GraphicsTier, BudgetBase> = {
 const clampStage = (stage: number) =>
   Number.isFinite(stage) ? Math.max(0, Math.min(8, Math.floor(stage))) : 0;
 
+/** Share of the screen's points a shared video chip draws in a match. With its
+ * effects and smooth edges this holds 60 pictures a second on an Iris Xe; the
+ * full screen gave 45, and a match that starts there steps down in full view. */
+const SHARED_CHIP_SCALE = 0.88;
+
+/** Pixel ratio of a match on a shared chip. The pressure scale comes after the
+ * cap: before it, the first step down of a dense screen changed nothing. */
+export function sharedChipPixelRatio(wanted: number, pressureScale: number): number {
+  return Math.min(1, wanted) * SHARED_CHIP_SCALE * pressureScale;
+}
+
 /** Resolve a visible, bounded scene at every quality-pressure stage. */
 export function resolveRuntimeSceneBudget(
   tier: GraphicsTier,
   rawStage = 0,
   mobile = false,
-  /** Shared video chip on automatic quality: the post stack alone took 10 ms of
-   * a 23 ms frame there, for a picture that is hard to tell apart. */
+  /** Shared video chip on automatic quality: the effect stack alone took 10 ms of
+   * a 23 ms frame there. Média draws its effects in one pass for 1.2 ms, and they
+   * bring the smooth edges, so they stay while the resolution gives way. */
   sharedGpu = false,
 ): RuntimeSceneBudget {
   const stage = clampStage(rawStage);
@@ -224,7 +236,7 @@ export function resolveRuntimeSceneBudget(
     // Dynamic shadows are the biggest GPU cost on phones; drop them before crowd/heroes.
     shadows: stage < 3 && !mobile,
     post:
-      sharedGpu || stage >= 2
+      stage >= (!sharedGpu ? 2 : tier === "media" ? 5 : 0)
         ? "off"
         : stage >= 1 && base.post === "cinema"
           ? "balanced"

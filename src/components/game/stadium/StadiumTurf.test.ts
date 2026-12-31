@@ -180,6 +180,7 @@ async function surround(webgl2: boolean, night: boolean) {
   extend({ Group, InstancedMesh, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry });
   const root = createRoot(new EventTarget());
   let ground: Mesh<PlaneGeometry, MeshStandardMaterial> | undefined;
+  let turf: Mesh | undefined;
   try {
     await act(async () => {
       await root.configure({ gl: fakeRenderer(), frameloop: "never" });
@@ -199,6 +200,11 @@ async function surround(webgl2: boolean, night: boolean) {
       await vi.waitFor(() => expect(store.getState().scene.children.length).toBeGreaterThan(0));
       store.getState().scene.traverse((object) => {
         if (object instanceof Mesh && object.position.y === -0.04) ground = object as typeof ground;
+        if (
+          object instanceof Mesh &&
+          (object.material as MeshStandardMaterial).userData["pitchUniforms"]
+        )
+          turf = object;
       });
     });
     const { geometry, material } = ground!;
@@ -209,6 +215,7 @@ async function surround(webgl2: boolean, night: boolean) {
     );
     return {
       corners: geometry.getAttribute("position").count,
+      order: [turf!.renderOrder, ground!.renderOrder],
       painted: geometry.hasAttribute("color") && material.vertexColors,
       tint: new Vector3(material.color.r, material.color.g, material.color.b),
       source: shader.fragmentShader,
@@ -260,6 +267,15 @@ it.each([false, true])(
     expect(dark).toBeLessThan(35);
   },
 );
+
+it("draws the turf before the ground it hides and before the rest, however young it is", async () => {
+  const { order } = await surround(true, false);
+  // The leaves standing in it come first of all, at -1.
+  expect(order[0]).toBeGreaterThan(-1);
+  expect(order[1]).toBeGreaterThan(order[0]!);
+  // Nobody else asks for an order: whatever lies on the grass is drawn over it.
+  expect(order[1]).toBeLessThan(0);
+});
 
 it("keeps the colours of the surround in its vertices where no GLSL runs", async () => {
   const { corners, painted, tint } = await surround(false, false);

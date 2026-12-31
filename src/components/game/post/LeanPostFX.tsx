@@ -1,6 +1,7 @@
 import { useFrame, useThree } from "@react-three/fiber";
-import { useEffect, useLayoutEffect, useMemo } from "react";
+import { useEffect, useLayoutEffect, useMemo, useState } from "react";
 
+import { hasIntegratedGpu } from "@/game/device";
 import type { GradeMoment, GradeTime, GradeWeather } from "@/game/graphics/grade";
 import { LeanPicture } from "./lean-picture";
 import type { PostPreset } from "./presets";
@@ -8,9 +9,10 @@ import { useGradeLut } from "./use-grade-lut";
 
 /**
  * Four samples draw thin roof lines better than the old edge filter did. Two
- * match it and save a shared video chip 1.6 ms more.
+ * match it, and the 1.6 ms they save a shared video chip buy it more points.
  */
 const EDGE_SAMPLES = 4;
+const SHARED_CHIP_EDGE_SAMPLES = 2;
 
 /**
  * The effects of the Média level in one drawing of the screen. Its output needs
@@ -28,7 +30,8 @@ export function LeanPostFX({
 }) {
   const gl = useThree((state) => state.gl);
   const grade = useGradeLut(grading.time, grading.weather, grading.moment);
-  const samples = antialias ? EDGE_SAMPLES : 0;
+  const [edges] = useState(() => (hasIntegratedGpu() ? SHARED_CHIP_EDGE_SAMPLES : EDGE_SAMPLES));
+  const samples = antialias ? edges : 0;
   const floats = gl.extensions.has("EXT_color_buffer_float");
   const picture = useMemo(() => new LeanPicture({ samples, floats }), [samples, floats]);
   useEffect(() => () => picture.dispose(), [picture]);

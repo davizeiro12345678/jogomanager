@@ -15,8 +15,19 @@
 import { CinematicActor } from "./cinematic/CinematicActor";
 import { CinematicContext, type CinematicRuntimeState } from "./cinematic/cinematic-runtime";
 import { capPointSize } from "@/game/point-size-guard";
-import { memo, useEffect, useMemo, useRef, useState, type RefObject } from "react";
-import { Canvas, useFrame } from "@react-three/fiber";
+import {
+  createContext,
+  memo,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from "react";
+import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 
 import { featureMessages } from "@/i18n/feature-messages";
@@ -24,6 +35,9 @@ import { useT } from "@/i18n/provider";
 import { prefersReducedMotion } from "@/game/device";
 import { storeCeremony } from "@/game/ceremony-prefs";
 import { createCeremonyCompletion } from "@/game/ceremony-completion";
+import { isOutputHeld, PREPARE_TIMEOUT_MS } from "@/game/composed-output";
+import { MatchRendererStatus } from "@/components/game/MatchLoading";
+import { ComposedOutput } from "@/components/game/post/ComposedOutput";
 import { ClubFlag, TifoBanner, type ClubColors } from "@/components/game/stadium/ClubIdentity";
 import { StadiumExterior } from "@/components/game/stadium/StadiumExterior";
 
@@ -38,6 +52,47 @@ const BEAT_LEN = [5, 5, 5, 4.5, 4.5];
 const QUICK = [2, 2.5, 2];
 const QUICK_CAM = [0, 5, 1];
 const TOTAL = BEAT_LEN.reduce((a, b) => a + b, 0);
+
+type RoomLight = {
+  position: [number, number, number];
+  color: string;
+  intensity: number;
+  distance: number;
+};
+const NO_LIGHT: RoomLight = { position: [0, 3, 0], color: "#ffffff", intensity: 0, distance: 1 };
+/** Lamps of the indoor beats: the tunnel (1) and the dressing room (5). */
+const ROOM_LIGHTS: Record<number, readonly [RoomLight, RoomLight]> = {
+  1: [
+    { position: [0, 2.8, -3], color: "#d7e9ff", intensity: 10, distance: 7 },
+    { position: [0, 2.8, 3.5], color: "#fff1cf", intensity: 22, distance: 12 },
+  ],
+  5: [{ position: [0, 2.75, 1.1], color: "#ffe8c1", intensity: 9, distance: 7 }, NO_LIGHT],
+};
+
+/**
+ * Two lamps in every beat, dark where a beat has none. The number of lamps is
+ * part of each program, so a cut that changed it rebuilt every material and
+ * stopped the page.
+ */
+export function RoomLights({ beat }: { beat: number }) {
+  return (ROOM_LIGHTS[beat] ?? [NO_LIGHT, NO_LIGHT]).map((light, k) => (
+    <pointLight key={k} {...light} />
+  ));
+}
+
+const BeatShown = createContext(true);
+/**
+ * Every beat stands in the scene from the start, hidden until its cut, so all
+ * their programs are ready before the first picture.
+ */
+function Beat({ shown, children }: { shown: boolean; children: ReactNode }) {
+  return (
+    <group visible={shown}>
+      <BeatShown.Provider value={shown}>{children}</BeatShown.Provider>
+    </group>
+  );
+}
+const noEffects = () => Promise.resolve(null);
 
 function beatAt(time: number, lengths = BEAT_LEN): { index: number; progress: number } {
   let acc = 0;
@@ -89,10 +144,13 @@ const smooth = (p: number) => p * p * (3 - 2 * p);
 /** Diretor: relógio único, corte por beat e travelling dentro do beat. */
 function Director({
   short,
+  story,
   onBeat,
   onDone,
 }: {
   short: boolean;
+  /** Seconds since the first picture. It stands still in a hidden tab. */
+  story: RefObject<number>;
   onBeat: (b: number) => void;
   onDone: () => void;
 }) {
@@ -104,10 +162,10 @@ function Director({
   const fast = useMemo(() => prefersReducedMotion(), []);
   const look = useMemo(() => new THREE.Vector3(), []);
 
-  const story = useRef(0);
-  useFrame(({ clock, camera, size }, dt) => {
+  useFrame(({ gl, camera, size }, dt) => {
+    if (isOutputHeld(gl)) return;
     if (!document.hidden) story.current += Math.min(dt, 0.08);
-    const time = (short ? story.current : clock.elapsedTime) * (fast ? 2.6 : 1);
+    const time = story.current * (fast ? 2.6 : 1);
     if (time >= (short ? 6.5 : TOTAL)) {
       doneRef.current();
       return;
@@ -297,8 +355,6 @@ const Walkout = memo(function Walkout({ home, away }: { home: ClubColors; away: 
           </mesh>
         </group>
       ))}
-      <pointLight position={[0, 2.8, -3]} color="#d7e9ff" intensity={10} distance={7} />
-      <pointLight position={[0, 2.8, 3.5]} color="#fff1cf" intensity={22} distance={12} />
       <mesh position={[0, 5, 24]}>
         <planeGeometry args={[64, 13]} />
         <meshBasicMaterial color="#83a5c1" />
@@ -508,12 +564,20 @@ const Tifo = memo(function Tifo({ home }: { home: ClubColors }) {
 });
 
 /** Beat 4: moeda ao ar no círculo central. */
-const CoinToss = memo(function CoinToss({ home, away }: { home: ClubColors; away: ClubColors }) {
+const CoinToss = memo(function CoinToss({
+  home,
+  away,
+  story,
+}: {
+  home: ClubColors;
+  away: ClubColors;
+  story: RefObject<number>;
+}) {
   const coin = useRef<THREE.Mesh>(null);
   const headH = useRef<THREE.Group>(null);
   const headA = useRef<THREE.Group>(null);
-  useFrame(({ clock }) => {
-    const t = clock.elapsedTime;
+  useFrame(() => {
+    const t = story.current;
     // a moeda gira durante o beat e cai no último segundo
     const local = (t - (TOTAL - BEAT_LEN[4]!)) / BEAT_LEN[4]!;
     if (coin.current) {
@@ -643,8 +707,10 @@ function useOpeningRuntime() {
     }),
     [],
   );
+  const shown = useContext(BeatShown);
+  const gl = useThree((state) => state.gl);
   useFrame((_, dt) => {
-    runtime.clock.dt = Math.min(0.05, dt);
+    runtime.clock.dt = shown && !isOutputHeld(gl) ? Math.min(0.05, dt) : 0;
     runtime.clock.time += runtime.clock.dt;
     runtime.clock.lineTime = runtime.clock.time;
   }, -1);
@@ -654,7 +720,6 @@ function TeamRoom({ home }: { home: ClubColors }) {
   const runtime = useOpeningRuntime();
   return (
     <group>
-      <pointLight position={[0, 2.75, 1.1]} intensity={9} color="#ffe8c1" distance={7} />
       <mesh position={[0, -0.1, 0]}>
         <boxGeometry args={[16, 0.2, 14]} />
         <meshStandardMaterial color="#303338" />
@@ -712,6 +777,12 @@ export function PrematchCeremony({
 }) {
   const { t, lang } = useT();
   const [beat, setBeat] = useState(0);
+  const [drawn, setDrawn] = useState(false);
+  const story = useRef(0);
+  const cut = useCallback((next: number) => {
+    setBeat(next);
+    setDrawn(true);
+  }, []);
   const doneRef = useRef(onDone);
   doneRef.current = onDone;
   const [fading, setFading] = useState(false);
@@ -723,6 +794,7 @@ export function PrematchCeremony({
     const completion = createCeremonyCompletion(
       () => doneRef.current(),
       Math.ceil((short ? QUICK : BEAT_LEN).reduce((sum, duration) => sum + duration, 0) * 1000) +
+        PREPARE_TIMEOUT_MS +
         6_000,
     );
     completionRef.current = completion;
@@ -772,20 +844,54 @@ export function PrematchCeremony({
         dpr={[1, 1.75]}
         gl={{ antialias: true }}
         camera={{ fov: 55, near: 0.1, far: 220, position: [-24, 10, 57] }}
+        onCreated={({ gl }) => {
+          // Reading the log of each program waits for the driver.
+          if (!import.meta.env.DEV) gl.debug.checkShaderErrors = false;
+        }}
       >
         <color attach="background" args={[beat === 0 ? "#172b49" : "#04070c"]} />
         <fog attach="fog" args={[beat === 0 ? "#314a68" : "#04070c", 55, 160]} />
         <hemisphereLight args={["#8fb4ff", "#0a0f0a", beat === 0 ? 1.6 : 0.65]} />
         <directionalLight position={[18, 30, 14]} intensity={1.6} color="#fff2d9" />
         <directionalLight position={[-14, 22, -10]} intensity={0.5} color="#9fc0ff" />
-        {beat === 5 ? <TeamRoom home={home} /> : null}
-        <Director short={short} onBeat={setBeat} onDone={finishCeremony} />
-        {beat === 0 ? <StadiumExterior club={home} /> : null}
-        {beat === 1 ? <Walkout home={home} away={away} /> : null}
-        {beat === 2 ? <Lineup home={home} away={away} /> : null}
-        {beat === 3 ? <Tifo home={home} /> : null}
-        {beat === 4 ? <CoinToss home={home} away={away} /> : null}
+        <RoomLights beat={beat} />
+        <Director short={short} story={story} onBeat={cut} onDone={finishCeremony} />
+        <Beat shown={beat === 0}>
+          <StadiumExterior club={home} />
+        </Beat>
+        <Beat shown={beat === 1}>
+          <Walkout home={home} away={away} />
+        </Beat>
+        {short ? (
+          <Beat shown={beat === 5}>
+            <TeamRoom home={home} />
+          </Beat>
+        ) : (
+          <>
+            <Beat shown={beat === 2}>
+              <Lineup home={home} away={away} />
+            </Beat>
+            <Beat shown={beat === 3}>
+              <Tifo home={home} />
+            </Beat>
+            <Beat shown={beat === 4}>
+              <CoinToss home={home} away={away} story={story} />
+            </Beat>
+          </>
+        )}
+        <ComposedOutput enabled={false} load={noEffects} holdStart>
+          {() => null}
+        </ComposedOutput>
       </Canvas>
+
+      {drawn ? null : (
+        <p
+          role="status"
+          className="absolute inset-0 flex items-center justify-center px-6 text-center text-sm text-white/80"
+        >
+          <MatchRendererStatus phase="starting3D" />
+        </p>
+      )}
 
       {/* corte seco: flash de 120ms a cada beat */}
       <div

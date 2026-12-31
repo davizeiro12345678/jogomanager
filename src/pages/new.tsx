@@ -222,15 +222,20 @@ export function NewCareer() {
         <span>
           PRO FOOTBALL MANAGER <b>3D</b>
         </span>
-        <Link to="/auth" className="creation-link">
-          {text.signIn}
-        </Link>
+        {opening.signedIn ? null : (
+          <Link to="/auth" className="creation-link">
+            {text.signIn}
+          </Link>
+        )}
       </header>
       <div className="creation">
         <div className="creation-head">
           <h1>{text.title}</h1>
           <p>
-            {text.intro} <span className="career-create-save-note">{text.guest}</span>
+            {text.intro}{" "}
+            <span className="career-create-save-note">
+              {opening.signedIn ? text.account : text.guest}
+            </span>
           </p>
           <p className="career-other-starts">
             {text.otherStarts}

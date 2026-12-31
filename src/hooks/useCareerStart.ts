@@ -38,7 +38,7 @@ const isReplaceRefused = (reason: string) =>
  * treat the fresh season-1 save as stale and restore the old one.
  */
 export function useCareerStart() {
-  const { career, retry, status, create, reset, sync } = useCareer();
+  const { career, retry, status, create, reset, sync, signedIn } = useCareer();
   const live = useRef({ status, sync });
   live.current = { status, sync };
   const [replace, setReplace] = useState(false);
@@ -107,6 +107,7 @@ export function useCareerStart() {
 
   return {
     hasCareer: career !== null,
+    signedIn,
     status,
     offline: status !== "loading" && (status === "offline" || sync === "offline"),
     retry,

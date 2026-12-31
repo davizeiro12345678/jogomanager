@@ -27,9 +27,11 @@ vi.mock("@/components/game/cinematic/cinematic-loading", () => ({
 }));
 type Build = (tools: Record<string, unknown>) => unknown;
 const start = vi.hoisted(() => vi.fn(async (_build: Build) => true));
+const account = vi.hoisted(() => ({ signedIn: null as boolean | null }));
 vi.mock("@/hooks/useCareerStart", () => ({
   preloadCareerOpening: () => undefined,
   useCareerStart: () => ({
+    ...account,
     start,
     status: "empty",
     allowed: true,
@@ -75,7 +77,27 @@ const next = (page: () => unknown) =>
 
 beforeEach(() => {
   cells.list = [];
+  account.signedIn = null;
   start.mockClear();
+});
+
+it("tells who has an account where the career goes, and does not ask them to sign in", () => {
+  const words = managerCreationMessages("pt-BR");
+  const page = () => {
+    const nodes = elements(NewCareer);
+    return {
+      signIn: nodes.some((node) => node.props["to"] === "/auth"),
+      note: nodes.find((node) => node.props["className"] === "career-create-save-note")!.props[
+        "children"
+      ],
+    };
+  };
+  // While the account is not known, the page keeps what the server drew.
+  expect(page()).toEqual({ signIn: true, note: words.guest });
+  account.signedIn = false;
+  expect(page()).toEqual({ signIn: true, note: words.guest });
+  account.signedIn = true;
+  expect(page()).toEqual({ signIn: false, note: words.account });
 });
 
 it("goes back to the name instead of starting with one that is not allowed", () => {

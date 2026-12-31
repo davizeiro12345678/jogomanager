@@ -6,7 +6,7 @@ import {
   RuntimeSceneBudgetContext,
 } from "@/components/game/runtime-budget-context";
 import { GRAPHICS_PROFILES } from "@/game/contracts/graphics-profile";
-import { resolveRuntimeSceneBudget } from "@/game/runtime-scene-budget";
+import { resolveRuntimeSceneBudget, sharedChipPixelRatio } from "@/game/runtime-scene-budget";
 
 import { Canvas } from "@react-three/fiber";
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -151,7 +151,8 @@ function Stadium3DImpl({
   const [pressure, setPressure] = useState(0);
   const [perf120State, setPerf120State] = useState<Performance120State>(INITIAL_PERF_120);
   const sceneTier = vis.quality === "cinema" ? "cinema" : quality;
-  // A quality picked by hand keeps its effects; only the automatic one is trimmed.
+  // A quality picked by hand keeps its resolution and its full effects; only the
+  // automatic one is trimmed.
   const [sharedGpu] = useState(hasIntegratedGpu);
   const lean = sharedGpu && vis.quality === "auto";
   const isPerf120 =
@@ -178,8 +179,12 @@ function Stadium3DImpl({
       return Math.max(0.8, Math.min(1, perf120State.scale3d));
     }
     const base = dprFor(eff);
+    if (lean && eff !== "baixa") {
+      const wanted = Array.isArray(base) ? base[1] : base;
+      return sharedChipPixelRatio(wanted * vis.resolutionScale, sceneBudget.resolutionScale);
+    }
     const s = vis.resolutionScale * sceneBudget.resolutionScale;
-    const cap = lean ? 1 : GRAPHICS_PROFILES[sceneTier].maxPixelRatio;
+    const cap = GRAPHICS_PROFILES[sceneTier].maxPixelRatio;
     return Array.isArray(base)
       ? ([Math.min(cap, base[0] * s), Math.min(cap, base[1] * s)] as [number, number])
       : Math.min(cap, base * s);
@@ -296,8 +301,7 @@ function Stadium3DImpl({
 
   const glProp = useMemo(() => {
     const base = {
-      antialias:
-        eff === "media" && (!vis.postFx || lean || backend === "webgpu" || isCoarsePointer()),
+      antialias: eff === "media" && (!vis.postFx || backend === "webgpu" || isCoarsePointer()),
       powerPreference: "high-performance" as const,
       stencil: false,
     };
@@ -313,10 +317,11 @@ function Stadium3DImpl({
       const { WebGLRenderer } = THREE;
       return new WebGLRenderer({ ...(props as object), ...base }) as never;
     };
-  }, [backend, eff, vis.postFx, lean]);
+  }, [backend, eff, vis.postFx]);
 
   useEffect(() => {
-    if (vis.postFx && !lean && eff !== "baixa" && backend === "webgl2") preloadPostFX();
+    if (vis.postFx && (!lean || eff === "media") && eff !== "baixa" && backend === "webgl2")
+      preloadPostFX();
   }, [vis.postFx, eff, backend, lean]);
 
   if (!backend)

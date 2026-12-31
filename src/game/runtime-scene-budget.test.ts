@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { resolveRuntimeSceneBudget } from "./runtime-scene-budget";
+import { resolveRuntimeSceneBudget, sharedChipPixelRatio } from "./runtime-scene-budget";
 
 describe("RuntimeSceneBudget", () => {
   it("exposes the actual mobile draw ceiling used to reserve hero headroom", () => {
@@ -44,11 +44,18 @@ describe("RuntimeSceneBudget", () => {
     expect(emergency.post).toBe("off");
   });
 
-  it("only drops the post stack on a video chip shared with the processor", () => {
-    const { post, ...rest } = resolveRuntimeSceneBudget("media", 0, false, true);
-    const { post: usual, ...same } = resolveRuntimeSceneBudget("media");
+  it("gives a video chip shared with the processor the light effects of Média, never the full stack", () => {
+    expect(resolveRuntimeSceneBudget("media", 0, false, true)).toEqual(
+      resolveRuntimeSceneBudget("media", 0, false),
+    );
+    // They carry the smooth edges: resolution gives way first, effects near the end.
+    expect(resolveRuntimeSceneBudget("media", 4, false, true).post).toBe("balanced");
+    expect(resolveRuntimeSceneBudget("media", 5, false, true).post).toBe("off");
+    expect(resolveRuntimeSceneBudget("media", 2, false).post).toBe("off");
+    const { post, ...rest } = resolveRuntimeSceneBudget("alta", 0, false, true);
+    const { post: usual, ...same } = resolveRuntimeSceneBudget("alta", 0, false);
     expect(post).toBe("off");
-    expect(usual).toBe("balanced");
+    expect(usual).not.toBe("off");
     expect(rest).toEqual(same);
   });
 
@@ -87,5 +94,15 @@ describe("RuntimeSceneBudget", () => {
     expect(resolveRuntimeSceneBudget("media", 6).propRings).toBeLessThan(
       resolveRuntimeSceneBudget("media").propRings,
     );
+  });
+
+  it("lets every step down lower the resolution of a shared video chip", () => {
+    const sizes = [0, 1, 2, 3].map((stage) =>
+      sharedChipPixelRatio(1.2, resolveRuntimeSceneBudget("media", stage).resolutionScale),
+    );
+    expect(sizes[0]).toBeCloseTo(0.88);
+    for (let k = 1; k < sizes.length; k++) expect(sizes[k]).toBeLessThan(sizes[k - 1]!);
+    // A smaller picture chosen by the player is still smaller.
+    expect(sharedChipPixelRatio(0.72, 1)).toBeLessThan(sizes[0]!);
   });
 });

@@ -3,6 +3,7 @@ import { useFrame } from "@react-three/fiber";
 
 import { useEffect, useMemo, useRef } from "react";
 
+import { isOutputHeld } from "@/game/composed-output";
 import { GRAPHICS_PROFILES, type GraphicsTier } from "@/game/contracts/graphics-profile";
 
 import { QualityGovernor } from "@/game/quality-governor";
@@ -78,8 +79,9 @@ export function RuntimeBudget({
     governor120?.resetWindow();
     resume.current = true;
   }, [governor, governor120, suspended]);
-  useFrame((_, dt) => {
-    if (!enabled || suspended || document.hidden) return;
+  useFrame(({ gl }, dt) => {
+    // Nothing is drawn while the programs are prepared, so nothing is judged yet.
+    if (!enabled || suspended || document.hidden || isOutputHeld(gl)) return;
     if (resume.current) {
       resume.current = false;
       return;
