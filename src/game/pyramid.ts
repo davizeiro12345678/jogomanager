@@ -4,6 +4,12 @@ import type { CareerState, TableRow } from "./types";
 import { calendarYear, promotionRule, REGULATION_SOURCES } from "./competition-regulations";
 import { competitionPlayoff, type CompetitionPlayoff } from "./competition-match";
 import { simulateDivisionTable } from "./standings";
+import {
+  formatFor,
+  livePostSeason,
+  resolvePostSeason,
+  type PostSeasonResult,
+} from "./competition-format";
 import { SERIE_D_IDS } from "./data/serie-d";
 
 // Somente campeonatos masculinos de liga. Estaduais, competições históricas,
@@ -359,6 +365,8 @@ export interface PyramidMove {
   relegated: string[];
   movements: { from: string; to: string; promoted: string[]; relegated: string[] }[];
   playoffs: CompetitionPlayoff[];
+  /** National champions decided by a knock-out, by competition key. */
+  knockouts: Record<string, PostSeasonResult>;
 }
 
 /** Calcula todas as transferências do país sobre uma fotografia da mesma temporada. */
@@ -379,23 +387,28 @@ export function applyPyramid(
   const incoming: Record<string, string[]> = Object.fromEntries(ids.map((id) => [id, []]));
   const movements: PyramidMove["movements"] = [];
   const playoffs: CompetitionPlayoff[] = [];
+  const knockouts: PyramidMove["knockouts"] = {};
   const year = calendarYear(state);
   const managerRank = table.map((row) => row.clubId);
-  const ordered = (id: string) =>
-    id === state.leagueId &&
-    managerRank.length === snapshot[id]?.length &&
+  const ownTable =
+    managerRank.length === snapshot[state.leagueId]?.length &&
     new Set(managerRank).size === managerRank.length &&
-    managerRank.every((club) => snapshot[id]?.includes(club))
-      ? managerRank
-      : (
-          tables[id] ??
+    managerRank.every((club) => snapshot[state.leagueId]?.includes(club));
+  const standings = Object.fromEntries(
+    ids.map((id) => [
+      id,
+      id === state.leagueId && ownTable
+        ? table
+        : (tables[id] ??
           simulateDivisionTable(
             snapshot[id] ?? [],
             getLeague(id).country,
             `pyramid-${state.season}-${id}`,
-          )
-        ).map((r) => r.clubId);
-  const rankings = Object.fromEntries(ids.map((id) => [id, ordered(id)]));
+          )),
+    ]),
+  );
+  const tableOf = (id: string) => standings[id]!;
+  const rankings = Object.fromEntries(ids.map((id) => [id, tableOf(id).map((r) => r.clubId)]));
   const eligible = (id: string) => !/\b(U21|U23|II|B)\b/.test(CLUBS[id]?.name ?? "");
   const record = (from: string, to: string, promoted?: string, relegated?: string) => {
     if (promoted) {
@@ -430,6 +443,15 @@ export function applyPyramid(
         const ranked = rankings[group]!.filter(eligible);
         return ranked[start + Math.floor(i / lower.length)];
       }).filter((id): id is string => Boolean(id));
+    const format = override ? undefined : formatFor(lower[0]!);
+    const postSeason =
+      format &&
+      resolvePostSeason(
+        format,
+        Object.fromEntries(lower.map((id) => [id, tableOf(id)])),
+        state.season,
+        livePostSeason(state)?.ties,
+      );
     const promoted = candidatePool(0, rule.direct);
     let contenders = candidatePool(Math.ceil(rule.direct / lower.length), rule.candidates);
     const decide = (a: string, b: string, index: number) => {
@@ -462,41 +484,10 @@ export function applyPyramid(
             .slice(0, 2)
             .map((r) => r.clubId),
         );
-    } else if (!override && upper[0] === "bra3") {
-      // 2026: four qualifiers per group, crossed against the adjacent group.
-      if (lower.length === 16 && contenders.length === 64) {
-        const crossed: string[] = [];
-        for (let group = 0; group < lower.length; group += 2)
-          for (let rank = 0; rank < 4; rank++)
-            crossed.push(
-              decide(
-                rankings[lower[group]!]![rank]!,
-                rankings[lower[group + 1]!]![3 - rank]!,
-                playoffs.length,
-              ),
-            );
-        contenders = crossed;
-      }
-      // Four semifinalists and two winners in the quarter-final losers' repechage.
-      while (contenders.length > 8) {
-        const next: string[] = [];
-        for (let i = 0; i < Math.floor(contenders.length / 2); i++)
-          next.push(
-            decide(contenders[i]!, contenders[contenders.length - 1 - i]!, playoffs.length),
-          );
-        if (contenders.length % 2) next.push(contenders[Math.floor(contenders.length / 2)]!);
-        contenders = next;
-      }
-      const losers: string[] = [];
-      for (let i = 0; i < Math.floor(contenders.length / 2); i++) {
-        const a = contenders[i]!,
-          b = contenders[contenders.length - 1 - i]!,
-          winner = decide(a, b, playoffs.length);
-        promoted.push(winner);
-        losers.push(winner === a ? b : a);
-      }
-      for (let i = 0; i + 1 < losers.length; i += 2)
-        promoted.push(decide(losers[i]!, losers[i + 1]!, playoffs.length));
+    } else if (postSeason) {
+      promoted.push(...postSeason.promoted);
+      playoffs.push(...postSeason.ties);
+      knockouts[format!.id] = postSeason;
     } else if (rule.playoff) {
       while (contenders.length > rule.playoff) {
         // Os melhores têm folga quando o número de candidatos não é potência de dois (EFL: 3º/4º).
@@ -553,5 +544,6 @@ export function applyPyramid(
     relegated: movements.flatMap((m) => m.relegated),
     movements,
     playoffs,
+    knockouts,
   };
 }

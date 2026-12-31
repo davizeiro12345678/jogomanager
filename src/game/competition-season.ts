@@ -552,6 +552,9 @@ export function seasonCompetitionRecord(
       ...Object.fromEntries(
         cups.filter((c) => c.winner).map((c) => [c.competitionId ?? c.id, c.winner!]),
       ),
+      ...Object.fromEntries(
+        Object.entries(move?.knockouts ?? {}).map(([id, k]) => [`competition:${id}`, k.champion]),
+      ),
     },
     continentalPoints: nullPrototypeRecord(continentalPoints),
     tables: Object.fromEntries(

@@ -75,6 +75,8 @@ export function tableFromFixtures(
   const rows = new Map(
     clubIds.map((clubId) => [clubId, { clubId, p: 0, w: 0, d: 0, l: 0, gf: 0, ga: 0, pts: 0 }]),
   );
+  // The knock-out after the league shares the calendar, not the table.
+  fixtures = fixtures.filter((f) => !f.stage);
   for (const f of fixtures) {
     if (f.homeGoals === null || f.awayGoals === null) continue;
     const h = rows.get(f.home),
@@ -116,8 +118,8 @@ export function tableDetails(fixtures: Fixture[], clubId: string) {
       ga = f.home === clubId ? f.awayGoals! : f.homeGoals!;
     return gf > ga ? 3 : gf === ga ? 1 : 0;
   };
-  const home = played.filter((f) => f.home === clubId),
-    away = played.filter((f) => f.away === clubId);
+  const home = played.filter((f) => f.home === clubId && !f.stage),
+    away = played.filter((f) => f.away === clubId && !f.stage);
   return {
     form: played
       .slice(-5)

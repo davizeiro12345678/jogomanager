@@ -14,6 +14,7 @@ import {
   seasonCompetitionRecord,
   topLeague,
 } from "./competition-season";
+import { formatFor, livePostSeason } from "./competition-format";
 import { calendarYear } from "./competition-regulations";
 import { developedPlayer, evolveSeason, evolveSeasonV2, withDevelopmentBase } from "./attributes";
 import { applyFinanceEvent } from "./career-finances";
@@ -28,16 +29,36 @@ export function endSeason(state: CareerState): CareerState {
     state = processCups(state, state.round, true);
   const club = CLUBS[state.clubId]!;
   const table = computeTable(state);
-  const tables = seasonTables(state, table);
+  // The groups the knock-out was drawn from, so the screen and the close tell one story.
+  const tables = { ...seasonTables(state, table), ...livePostSeason(state)?.groups };
   const regional = regionalFinals(state, tables);
   const closingCups = [...(state.cups ?? []), ...regional.cups];
+  // acesso e rebaixamento entre as divisões do país
+  const pyramidLeague = REGIONAL_LINKS[state.leagueId]
+    ? topLeague(getLeague(state.leagueId).country)!.id
+    : state.leagueId;
+  const movement = applyPyramid(
+    { ...state, leagueId: pyramidLeague },
+    tables[pyramidLeague] ?? table,
+    state.pyramidSlots,
+    tables,
+  );
+  const move =
+    movement && pyramidLeague !== state.leagueId && !movement.moved
+      ? { ...movement, leagueId: state.leagueId }
+      : movement;
+  const format = formatFor(state.leagueId);
+  const knockout = format && move?.knockouts[format.id];
   const position = table.findIndex((r) => r.clubId === state.clubId) + 1;
   const row = table[position - 1]!;
   const championId =
+    knockout?.champion ??
     regional.cups.find((c) => c.competitionId === `regional:${state.leagueId}`)?.winner ??
     table[0]!.clubId;
   const champion = CLUBS[championId]!;
   const league = getLeague(state.leagueId);
+  /** The groups of Série D have a leader; the champion is of the whole competition. */
+  const competition = (knockout && format?.name) || league.name;
 
   const prize = seasonPrize(position, club.strength);
   // Old saves can hold a target that even the last club reaches.
@@ -54,7 +75,7 @@ export function endSeason(state: CareerState): CareerState {
       round: state.round,
       kind: "premio",
       title: `Fim da temporada ${state.season}: ${position}º lugar`,
-      body: `${champion.name} conquistou a ${league.name}. Premiação de €${prize}M. ${metObjective ? "A diretoria aprova o trabalho!" : "A diretoria esperava mais..."}`,
+      body: `${champion.name} conquistou a ${competition}. Premiação de €${prize}M. ${metObjective ? "A diretoria aprova o trabalho!" : "A diretoria esperava mais..."}`,
     },
   ];
   if (championId === state.clubId) {
@@ -64,7 +85,7 @@ export function endSeason(state: CareerState): CareerState {
       round: state.round,
       kind: "premio",
       title: `🏆 ${club.name} é CAMPEÃO!`,
-      body: `Temporada histórica! O título da ${league.name} veio na temporada ${state.season}.`,
+      body: `Temporada histórica! O título da ${competition} veio na temporada ${state.season}.`,
     });
   }
 
@@ -127,20 +148,7 @@ export function endSeason(state: CareerState): CareerState {
     attrDeltas,
   });
 
-  // acesso e rebaixamento entre as divisões do país
-  const pyramidLeague = REGIONAL_LINKS[state.leagueId]
-    ? topLeague(getLeague(state.leagueId).country)!.id
-    : state.leagueId;
-  const movement = applyPyramid(
-    { ...state, leagueId: pyramidLeague },
-    tables[pyramidLeague] ?? table,
-    state.pyramidSlots,
-    tables,
-  );
-  const move =
-    movement && pyramidLeague !== state.leagueId && !movement.moved
-      ? { ...movement, leagueId: state.leagueId }
-      : movement;
+  // vagas e composição da próxima temporada
   const nationalComposition = { ...(state.leagueClubs ?? {}), ...move?.leagueClubs };
   const qualifications = resolveQualifications(state, tables, closingCups, nationalComposition);
   const admission =
@@ -164,7 +172,7 @@ export function endSeason(state: CareerState): CareerState {
   // registra no noticiário para que qualquer inconsistência fique visível.
   const issues = checkSeasonIntegrity({
     clubIds: leagueClubIds(state),
-    fixtures: state.fixtures,
+    fixtures: state.fixtures.filter((f) => !f.stage),
     table,
     ...(state.leagueId === "x5686" &&
     state.fixtures.length === (table.length * (table.length - 1)) / 2
@@ -234,7 +242,8 @@ export function endSeason(state: CareerState): CareerState {
     });
   }
 
-  const financialState = applyFinanceEvent(state, {
+  const { postSeason: _played, ...closing } = state;
+  const financialState = applyFinanceEvent(closing, {
     id: `season-prize-${state.clubId}-${state.season}`,
     season: state.season,
     round: state.round,
@@ -308,7 +317,7 @@ export function endSeason(state: CareerState): CareerState {
     approval,
     trophies:
       championId === state.clubId
-        ? [...state.trophies, { season: state.season, name: league.name }]
+        ? [...state.trophies, { season: state.season, name: competition }]
         : state.trophies,
     history: [
       ...state.history,

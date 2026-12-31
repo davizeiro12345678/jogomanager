@@ -273,7 +273,7 @@ export function evaluateAchievements(state: CareerState): string[] {
   if (state.history.some((h) => h.position === 2)) unlock("vice-campeao");
 
   // Any league title, of this division or of one the club has left, is not a cup.
-  const leagueNames = new Set(LEAGUES.map(({ name }) => name));
+  const leagueNames = new Set([...LEAGUES.map(({ name }) => name), "Brasileirão Série D"]);
   const cupTrophies = state.trophies.filter((t) => !leagueNames.has(t.name));
   if (cupTrophies.some((t) => !CONTINENTAL_NAMES.has(t.name))) unlock("campeao-copa");
   if (cupTrophies.some((t) => CONTINENTAL_NAMES.has(t.name))) unlock("campeao-continental");

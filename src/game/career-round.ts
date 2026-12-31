@@ -4,6 +4,7 @@ import { processCups } from "./career-cups";
 import { applyWeeklyDevelopment } from "./career-development";
 import { careerMatchContext, quickSimulate } from "./career-quick-sim";
 import { endSeason } from "./career-season-end";
+import { advancePostSeason } from "./competition-postseason";
 import { recordWorldTransition } from "./career-world";
 import { CLUBS } from "./data/leagues";
 import { checkSacking, pressureDelta, runWeeklyEvents } from "./events";
@@ -77,6 +78,9 @@ export function advanceRound(
   );
   if (played && !userResult) throw new Error("O resultado da partida do clube é obrigatório.");
   const matchResult = played ? userResult : null;
+  // Weeks of knock-out are weeks off for wages, gate and development, so that a longer
+  // season does not change the balance of the game.
+  const knockout = Boolean(played?.stage);
   const fixtures = state.fixtures.map((f) => {
     if (f.round !== round || f.homeGoals !== null) return f;
     if (f.home === state.clubId || f.away === state.clubId) {
@@ -162,13 +166,23 @@ export function advanceRound(
       .filter((p) => (p.yellow ?? p.red ?? p.injuryWeeks) !== undefined)
       .map((p) => p.pid),
   );
+  if (knockout)
+    // The week does not count, but the match does serve the ban.
+    squadAfterMatch = nullPrototypeRecord(
+      Object.entries(squadAfterMatch).map(([id, p]) => [
+        id,
+        p.clubId === state.clubId && state.players[id]?.suspended && !livePids.has(id)
+          ? { ...p, suspended: false }
+          : p,
+      ]),
+    );
   const { players, news, attrDeltas } = applyWeeklyDevelopment(
     squadAfterMatch,
     state,
-    matchResult ? won : null,
+    matchResult && !knockout ? won : null,
     `${state.clubId}-${state.season}-${round}-dev`,
     livePids,
-    matchResult !== null,
+    matchResult !== null && !knockout,
     evaluatedAt,
     performances.length
       ? new Set(performances.filter((p) => p.played).map((p) => p.pid))
@@ -181,10 +195,15 @@ export function advanceRound(
   // vezes quando uma reconexão reprocessa a mesma rodada.
   const table = computeTable({ ...state, fixtures });
   const position = table.findIndex((r) => r.clubId === state.clubId) + 1;
-  const homeGame = played ? played.home === state.clubId : false;
+  const homeGame = played && !knockout ? played.home === state.clubId : false;
   const finance = settleWeeklyFinance(
     { ...state, players },
-    { position: position || 10, won, homeGame, played: Boolean(played) },
+    {
+      position: position || 10,
+      won: won && !knockout,
+      homeGame,
+      played: Boolean(played) && !knockout,
+    },
   );
 
   // aprovação da diretoria e da torcida
@@ -305,7 +324,8 @@ export function advanceRound(
   next = processCups(next, round);
 
   if (next.round > totalRounds(next)) {
-    next = endSeason(next);
+    const after = advancePostSeason(next);
+    next = after.playing ? after.state : endSeason(after.state);
   }
   next = completeEleven(next);
 

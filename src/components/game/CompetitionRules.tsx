@@ -4,6 +4,7 @@ import { useState } from "react";
 import { SectionCard } from "@/components/game/screen-parts";
 import { Field } from "@/components/ui/field";
 import { NativeSelect } from "@/components/ui/native-select";
+import { formatFor } from "@/game/competition-format";
 import {
   calendarYear,
   CONTINENTAL_NAMES,
@@ -105,28 +106,30 @@ export function CompetitionRules({
         ];
   const ladder = regional
     ? [league.id === "x5686" ? words.paulista : words.regional]
-    : tiers
-      ? [
-          up ? fillMessage(words.up, { direct: up.direct }) : words.top,
-          up?.playoff
-            ? fillMessage(words.upPlay, { playoff: up.playoff, candidates: up.candidates })
-            : null,
-          up?.againstUpper && words.upVersus,
-          down
-            ? league.id === "bra3" && year < 2028
-              ? words.serieC
-              : fillMessage(words.down, {
-                  n: down.direct + (down.againstUpper ? 0 : down.playoff),
-                })
-            : words.bottom,
-          down?.againstUpper && words.downVersus,
-          own && career.pyramidSlots && words.custom,
-        ]
-      : [
-          ["Estados Unidos", "Canadá", "Austrália", "México"].includes(league.country)
-            ? words.closed
-            : words.alone,
-        ];
+    : formatFor(league.id)
+      ? [words.serieD]
+      : tiers
+        ? [
+            up ? fillMessage(words.up, { direct: up.direct }) : words.top,
+            up?.playoff
+              ? fillMessage(words.upPlay, { playoff: up.playoff, candidates: up.candidates })
+              : null,
+            up?.againstUpper && words.upVersus,
+            down
+              ? league.id === "bra3" && year < 2028
+                ? words.serieC
+                : fillMessage(words.down, {
+                    n: down.direct + (down.againstUpper ? 0 : down.playoff),
+                  })
+              : words.bottom,
+            down?.againstUpper && words.downVersus,
+            own && career.pyramidSlots && words.custom,
+          ]
+        : [
+            ["Estados Unidos", "Canadá", "Austrália", "México"].includes(league.country)
+              ? words.closed
+              : words.alone,
+          ];
 
   const inside = (
     <>

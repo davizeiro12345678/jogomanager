@@ -4,18 +4,22 @@ import { Fragment, useState } from "react";
 import { Crest } from "@/components/game/Crest";
 import { FormPips } from "@/components/game/FormPips";
 import type { FormLetter } from "@/components/game/result-words";
-import { DataTable } from "@/components/game/screen-parts";
+import { PostSeasonBracket } from "@/components/game/PostSeasonBracket";
+import { DataTable, ScreenTabs } from "@/components/game/screen-parts";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { searchKey } from "@/game/club-discovery";
+import { formatFor, livePostSeason } from "@/game/competition-format";
+import { groupCareer } from "@/game/competition-postseason";
 import { leagueQualificationPreview } from "@/game/competition-season";
 import { CLUBS } from "@/game/data/leagues";
 import { pyramidZones, REGIONAL_LINKS } from "@/game/pyramid";
 import { computeTable } from "@/game/season";
 import { tableDetails } from "@/game/standings";
 import type { CareerState, TableRow } from "@/game/types";
+import { competitionMessages } from "@/i18n/competition-messages";
 import { featureMessageLanguage, fillMessage } from "@/i18n/feature-messages";
 import { useT } from "@/i18n/provider";
 import { leagueTableMessages, placeReason } from "@/i18n/league-table-messages";
@@ -24,8 +28,51 @@ import "@/components/game/competition-interface.css";
 
 type Zone = "principal" | "preliminar" | "secondary" | "acesso" | "playoff" | "rebaixamento";
 
-/** The full table: the club stays in place and the figures scroll beside it. */
+/** Leagues played in groups also show the other groups and the knock-out. */
 export function LeagueStandings({ career, table }: { career: CareerState; table: TableRow[] }) {
+  const { lang } = useT();
+  const words = competitionMessages(lang);
+  const format = formatFor(career.leagueId);
+  const [view, setView] = useState(livePostSeason(career) ? "bracket" : "groups");
+  const [group, setGroup] = useState(career.leagueId);
+  if (!format) return <Standings career={career} table={table} />;
+
+  const own = group === career.leagueId;
+  const shown = own ? career : groupCareer(career, group);
+  return (
+    <ScreenTabs
+      label={format.name}
+      value={view}
+      onValueChange={setView}
+      tabs={[
+        { value: "groups", label: words.groupsTab },
+        { value: "bracket", label: words.bracketTab },
+      ]}
+    >
+      {view === "bracket" ? (
+        <PostSeasonBracket career={career} />
+      ) : (
+        <>
+          <Field label={words.chooseGroup} className="mb-4">
+            <NativeSelect value={group} onChange={(e) => setGroup(e.target.value)}>
+              {format.groups.map((id, i) => (
+                <option key={id} value={id}>
+                  {fillMessage(id === career.leagueId ? words.groupMine : words.group, {
+                    name: `A${i + 1}`,
+                  })}
+                </option>
+              ))}
+            </NativeSelect>
+          </Field>
+          <Standings key={group} career={shown} table={own ? table : computeTable(shown)} />
+        </>
+      )}
+    </ScreenTabs>
+  );
+}
+
+/** The full table: the club stays in place and the figures scroll beside it. */
+function Standings({ career, table }: { career: CareerState; table: TableRow[] }) {
   const { lang } = useT();
   const words = leagueTableMessages(lang);
   const locale = featureMessageLanguage(lang);
@@ -54,7 +101,7 @@ export function LeagueStandings({ career, table }: { career: CareerState; table:
 
   const lastRound = Math.max(
     0,
-    ...career.fixtures.filter((f) => f.homeGoals !== null).map((f) => f.round),
+    ...career.fixtures.filter((f) => !f.stage && f.homeGoals !== null).map((f) => f.round),
   );
   const previous =
     lastRound > 1
@@ -85,7 +132,9 @@ export function LeagueStandings({ career, table }: { career: CareerState; table:
         <Field label={words.show}>
           <NativeSelect value={filter} onChange={(e) => setFilter(e.target.value)}>
             <option value="all">{words.all}</option>
-            <option value="mine">{words.mine}</option>
+            {table.some((r) => r.clubId === career.clubId) ? (
+              <option value="mine">{words.mine}</option>
+            ) : null}
             {activeZones.map((zone) => (
               <option key={zone} value={zone}>
                 {words[zone]}

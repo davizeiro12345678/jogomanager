@@ -41,7 +41,7 @@ function oldSave(leagueId: string, clubId: string, rounds = 1): CareerState {
     state = advanceRound(state, nextFixture(state) ? { hg: 1, ag: 1 } : null, [], "Liga", 0);
   return JSON.parse(JSON.stringify(state));
 }
-/** Scores everything left and plays the last round, which closes the season. */
+/** Scores everything left and plays to the end of the season. */
 function close(state: CareerState): CareerState {
   const last = Math.max(...state.fixtures.map((f) => f.round));
   const ready = {
@@ -54,7 +54,17 @@ function close(state: CareerState): CareerState {
       f.round < last && f.homeGoals === null ? { ...f, homeGoals: 1, awayGoals: 0 } : f,
     ),
   };
-  return advanceRound(ready, nextFixture(ready) ? { hg: 1, ag: 1 } : null, [], "Liga", 0);
+  let next = advanceRound(ready, nextFixture(ready) ? { hg: 1, ag: 1 } : null, [], "Liga", 0);
+  // The groups of Série D are followed by a knock-out while the club is alive.
+  while (next.season === ready.season)
+    next = advanceRound(
+      { ...next, pressure: 0, approval: 90 },
+      nextFixture(next) ? { hg: 1, ag: 1 } : null,
+      [],
+      "Liga",
+      0,
+    );
+  return next;
 }
 
 describe("a career saved before the catalogue was corrected", () => {

@@ -221,8 +221,9 @@ export function projectFinanceHorizon(state: CareerState, weeks = 8): FinanceHor
     const fixture = (Array.isArray(state.fixtures) ? state.fixtures : []).find(
       (f) => f && f.round === round && (f.home === state.clubId || f.away === state.clubId),
     );
-    const played = !!fixture;
-    const homeGame = fixture?.home === state.clubId;
+    // A knock-out week counts as a week off (career-round.ts).
+    const played = !!fixture && !fixture.stage;
+    const homeGame = played && fixture.home === state.clubId;
     const projection = projectWeeklyFinance(
       { ...state, round, finances: { ...state.finances, budget: cash } },
       {

@@ -20,7 +20,9 @@ export function seasonRace(
   career: Pick<CareerState, "leagueId" | "leagueClubs" | "fixtures" | "clubId">,
 ): SeasonRace {
   const ids = leagueClubIds(career as CareerState);
-  const played = career.fixtures.filter((f) => f.homeGoals !== null && f.awayGoals !== null);
+  const played = career.fixtures.filter(
+    (f) => !f.stage && f.homeGoals !== null && f.awayGoals !== null,
+  );
   const rounds = played.reduce((last, f) => Math.max(last, f.round), 0);
   const clubs = new Map(
     ids.map((clubId): [string, RaceClub] => [clubId, { clubId, positions: [], points: [] }]),
