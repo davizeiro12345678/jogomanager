@@ -4,6 +4,7 @@ import * as THREE from "three";
 import { describe, expect, it } from "vitest";
 import { lookFor, proportionsFor } from "@/game/player-model";
 import { matchLighting } from "@/game/match-lighting";
+import type { SideDraw } from "@/game/composed-output";
 import { castOnPitch, castRigOnPitch, OVER_SHADOWS } from "./pitch-casters";
 import { PitchShadows } from "./pitch-shadows";
 
@@ -101,6 +102,15 @@ describe("pitch silhouettes", () => {
       expect(geometry.drawRange.count).toBe((lamps + 1) * 6);
       shadows.dispose();
     }
+  });
+
+  it("hands its hidden drawing over to be prepared with the match", () => {
+    const shadows = new PitchShadows(light, 0.5);
+    const [side] = shadows.userData["sideDraws"] as SideDraw[];
+    expect(side!.object).toBe(maskOf(shadows));
+    const targets = draw(shadows, new THREE.Scene());
+    expect(side!.target).toBe(targets[0]);
+    shadows.dispose();
   });
 
   it("restores the output it interrupted", () => {

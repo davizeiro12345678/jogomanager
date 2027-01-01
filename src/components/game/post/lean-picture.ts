@@ -19,6 +19,7 @@ import {
   type WebGLRenderer,
 } from "three";
 
+import { compileSideDraws, type SideDraw } from "@/game/composed-output";
 import { LUT_SIZE } from "@/game/graphics/grade";
 
 /*
@@ -105,6 +106,48 @@ void main() {
 }
 `;
 
+/**
+ * How hard to sharpen a picture the screen enlarges. Drawn point for point it is
+ * left alone; a shared video chip draws some three quarters of the points, and the
+ * browser blurs them over the screen.
+ */
+export function sharpnessFor(drawn: number, screen: number): number {
+  const share = drawn / screen;
+  return share < 1 ? Math.min(0.85, (1 - share) * 2.6) : 0;
+}
+
+/**
+ * Robust sharpening after AMD's RCAS: each point moves away from the mean of its
+ * four neighbours, by less where it would run out of the scale: a thin dark line
+ * must not turn black, nor a thin light one glow. The scale is compressed, or a
+ * lamp would decide for everything around it. It works on brightness alone: the
+ * three channels apart cost a shared video chip 0.8 ms, and tinted thin lines.
+ *
+ * The neighbours are read as they are. A NaN or Infinity among them makes `next`
+ * NaN, which is not above zero, and the point keeps the clean light it came with.
+ */
+const SHARPEN = /* glsl */ `
+const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
+uniform vec2 texel;
+uniform float sharpness;
+float level(const in vec2 pixels) {
+  return dot(texture2D(inputBuffer, vUv + pixels * texel).rgb, LUMA);
+}
+vec3 sharpen(const in vec3 light) {
+  float own = dot(light, LUMA);
+  vec4 ring = vec4(level(vec2(0.0, -1.0)), level(vec2(-1.0, 0.0)), level(vec2(1.0, 0.0)), level(vec2(0.0, 1.0)));
+  ring /= 1.0 + ring;
+  float e = own / (1.0 + own);
+  float low = min(min(ring.x, ring.y), min(ring.z, ring.w));
+  float high = max(max(ring.x, ring.y), max(ring.z, ring.w));
+  float room = max(-min(low, e) / (4.0 * high + 0.0001), (1.0 - max(high, e)) / (4.0 * low - 4.0001));
+  float lobe = max(-0.1875, min(room, 0.0)) * sharpness;
+  float next = (lobe * dot(ring, vec4(1.0)) + e) / (4.0 * lobe + 1.0);
+  float s = next > 0.0 ? min(next, 0.98) : e;
+  return light * (s / ((1.0 - s) * max(own, 0.0001)));
+}
+`;
+
 /** Glow, film curve, grade and vignette in the order of the effect stack. */
 export const pictureShader = /* glsl */ `
 #include <tonemapping_pars_fragment>
@@ -115,8 +158,10 @@ uniform float bloom;
 uniform float vignette;
 varying vec2 vUv;
 ${CLEAN_LIGHT}
+${SHARPEN}
 void main() {
   vec3 c = cleanLight(texture2D(inputBuffer, vUv).rgb);
+  if (sharpness > 0.0) c = sharpen(c);
   vec3 g = texture2D(glow, vUv).rgb * bloom;
   c = ACESFilmicToneMapping(c + g - min(c * g, vec3(1.0)));
   c = sRGBTransferOETF(vec4(c, 1.0)).rgb;
@@ -164,6 +209,8 @@ export class LeanPicture {
   readonly picture = draw("LeanPicture", pictureShader, {
     glow: { value: null },
     lut: { value: null },
+    texel: { value: new Vector2() },
+    sharpness: { value: 0 },
     bloom: { value: 0 },
     vignette: { value: 0 },
   });
@@ -250,6 +297,10 @@ export class LeanPicture {
   render(renderer: WebGLRenderer, match: Object3D, camera: Camera) {
     renderer.getDrawingBufferSize(this.size);
     this.setSize(this.size.x, this.size.y);
+    this.picture.uniforms["sharpness"]!.value = sharpnessFor(
+      renderer.getPixelRatio(),
+      globalThis.devicePixelRatio ?? 1,
+    );
     const { glow } = this;
     const output = renderer.getRenderTarget();
     // The full stack leaves clearing off for a moment after it hands over.
@@ -271,6 +322,24 @@ export class LeanPicture {
     }
     this.blit(renderer, this.picture, this.scene, output);
     renderer.autoClear = autoClear;
+  }
+
+  /** Every drawing of `render`, for its programs to be ready before the first one. */
+  private *draws(): Generator<SideDraw> {
+    const { bright, shrink, spread, picture, glow } = this;
+    for (const [material, target] of [
+      [bright, glow[0]!],
+      [shrink, glow[1]!],
+      [spread, glow[GLOW_LEVELS]!],
+      [picture, null],
+    ] as const) {
+      this.sheet.material = material;
+      yield { object: this.stage, target };
+    }
+  }
+
+  prepare(renderer: WebGLRenderer) {
+    compileSideDraws(renderer, this.draws(), this.eye);
   }
 
   dispose() {

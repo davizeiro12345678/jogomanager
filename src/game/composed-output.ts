@@ -74,6 +74,36 @@ export const PREPARE_TIMEOUT_MS = 8000;
 
 const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
+/** Something drawn by hand into a target of its own, out of reach of the scene. */
+export type SideDraw = Readonly<{ object: Object3D; target: WebGLRenderTarget | null }>;
+
+/** The owner of a side drawing hangs it here, and it is prepared with the scene.
+ * On first use its programs stopped the first picture of the match. */
+export function setSideDraws(owner: Object3D, draws: readonly SideDraw[]): void {
+  owner.userData["sideDraws"] = draws;
+}
+
+const sideDrawsOf = (object: Object3D) =>
+  (object.userData["sideDraws"] ?? []) as readonly SideDraw[];
+
+/** Submits the programs of side drawings. They see no light and no fog of the scene. */
+export function compileSideDraws(
+  renderer: OutputRenderer,
+  draws: Iterable<SideDraw>,
+  camera: Camera,
+): void {
+  if (!renderer.setRenderTarget) return;
+  const output = renderer.getRenderTarget?.() ?? null;
+  try {
+    for (const { object, target } of draws) {
+      renderer.setRenderTarget(target);
+      renderer.compile(object, camera);
+    }
+  } finally {
+    renderer.setRenderTarget(output);
+  }
+}
+
 /** Three only asks a compiled object for its traversal, so a list can stand in
  * for a subtree. It reports no lights: those come from the target scene. */
 function sliceOf(objects: readonly Object3D[]): Object3D {
@@ -88,6 +118,7 @@ function sliceOf(objects: readonly Object3D[]): Object3D {
  * loading state the submission runs at once: every pause would queue it after
  * the frames that build the athletes. After a real compilation a second pass
  * covers what joined the scene meanwhile; cached programs do not need one.
+ * Pieces that still have to join (`joining`) always get a pass of their own.
  */
 export async function prepareOutput(
   renderer: OutputRenderer,
@@ -98,16 +129,25 @@ export async function prepareOutput(
     timeoutMs = PREPARE_TIMEOUT_MS,
     held = false,
     output,
-  }: { timeoutMs?: number; held?: boolean; output?: OutputState } = {},
+    joining = () => false,
+  }: {
+    timeoutMs?: number;
+    held?: boolean;
+    output?: OutputState;
+    joining?: () => boolean;
+  } = {},
 ): Promise<"ready" | "timed-out" | "cancelled"> {
   const deadline = performance.now() + timeoutMs;
   const sliceMs = held ? Number.POSITIVE_INFINITY : LIVE_SLICE_MS;
   const interrupted = () =>
     signal.aborted ? "cancelled" : performance.now() >= deadline ? "timed-out" : null;
-  for (let pass = 0; pass < 2; pass++) {
+  for (let pass = 0, incomplete = true; incomplete; pass++) {
+    // Asked before the pass: what joins during it may have missed it.
+    const waited = joining();
     const queue: Object3D[] = [];
     scene.traverse((object) => {
       if ((object as Mesh).material) queue.push(object);
+      if (pass === 0) compileSideDraws(renderer, sideDrawsOf(object), camera);
     });
     while (queue.length) {
       const started = performance.now();
@@ -128,7 +168,13 @@ export async function prepareOutput(
       const stop = interrupted();
       if (stop) return stop;
     }
-    if (held && performance.now() - submitted < CACHED_MS) break;
+    const cached = held && performance.now() - submitted < CACHED_MS;
+    incomplete = waited || (pass === 0 && !cached);
+    while (waited && joining()) {
+      await pause(POLL_MS);
+      const stop = interrupted();
+      if (stop) return stop;
+    }
   }
   return "ready";
 }

@@ -36,7 +36,7 @@ const CELL = 125;
 
 /** One axis of the mesh, by the lines of the shader itself: every step there works
  * on each axis alone, so they read the same with plain numbers. */
-function cordShare(uv: number, uvPerPixel: number): number {
+const cordShare = (() => {
   const fragmentShader = compiled();
   const start = fragmentShader.indexOf("vec2 mesh =");
   const lines = fragmentShader
@@ -48,19 +48,24 @@ function cordShare(uv: number, uvPerPixel: number): number {
     floor: Math.floor,
     min: Math.min,
     max: Math.max,
+    log2: Math.log2,
+    exp2: (x: number) => 2 ** x,
     fract: (x: number) => x - Math.floor(x),
     mix: (a: number, b: number, t: number) => a + (b - a) * t,
-    smoothstep: (low: number, high: number, x: number) => THREE.MathUtils.smoothstep(x, low, high),
   };
   const names = ["vAlphaMapUv", "uvPerPixel", ...Object.keys(glsl)];
   const run = new Function(...names, `${lines}; return cord;`);
-  return run(uv, uvPerPixel, ...Object.values(glsl)) as number;
-}
+  const functions = Object.values(glsl);
+  return (uv: number, uvPerPixel: number) => run(uv, uvPerPixel, ...functions) as number;
+})();
+
+/** Pixels of a row: enough to cross a whole number of cells, eight fine ones wide. */
+const ROW = CELL * 8;
 
 /** A row of pixels, as many as cross a whole number of cells. */
-function row(pixel: number, phase: number): number[] {
+function row(pixel: number, phase: number, length = ROW): number[] {
   const uvPerPixel = pixel / CELL / 4;
-  return Array.from({ length: CELL }, (_, i) => cordShare(phase / 4 + i * uvPerPixel, uvPerPixel));
+  return Array.from({ length }, (_, i) => cordShare(phase / 4 + i * uvPerPixel, uvPerPixel));
 }
 
 describe("mesh of the net", () => {
@@ -68,7 +73,7 @@ describe("mesh of the net", () => {
     expect(compiled()).toContain("diffuseColor.a *= 1.0 - (1.0 - cord.x) * (1.0 - cord.y);");
     for (const pixel of PIXELS)
       for (const phase of [0, 0.013, 0.37, 0.9]) {
-        const mean = row(pixel, phase).reduce((sum, share) => sum + share, 0) / CELL;
+        const mean = row(pixel, phase).reduce((sum, share) => sum + share, 0) / ROW;
         const cover = 1 - (1 - mean) ** 2;
         // Real nets hide 5 to 7% of what stands behind them, never a fifth.
         expect(cover).toBeGreaterThan(0.06);
@@ -91,14 +96,28 @@ describe("mesh of the net", () => {
     }
   });
 
-  it("shows whole cords up close, faint ones in play and no crawling grid far away", () => {
+  it("still shows cells from the stands instead of a pane of frosted glass", () => {
     const peak = PIXELS.map((pixel) => Math.max(...row(pixel, 0.01)));
     const hole = PIXELS.map((pixel) => Math.min(...row(pixel, 0.01)));
     expect(peak[0]).toBeCloseTo(1, 6);
     expect(peak[1]).toBeGreaterThan(0.3);
-    expect(peak[2]).toBeLessThan(0.12);
-    expect(peak[3]! - hole[3]!).toBeLessThan(1e-9);
-    expect(hole.slice(0, 2)).toEqual([0, 0]);
+    expect(hole).toEqual([0, 0, 0, 0]);
+    // Far away a cord fills a small part of its pixel, and never less than this.
+    for (const pixel of [46, 60, 90, 125, 200]) {
+      const cords = row(pixel, 0.01);
+      expect(Math.max(...cords), `${pixel} mm`).toBeGreaterThan(0.05);
+      expect(Math.max(...cords), `${pixel} mm`).toBeLessThan(0.2);
+      expect(cords.filter((share) => share === 0).length, `${pixel} mm`).toBeGreaterThan(20);
+    }
+  });
+
+  it("changes cell size without a jump while the lens zooms", () => {
+    for (let pixel = 20; pixel < 240; pixel += 1) {
+      const far = row(pixel * 1.001, 0.37, 12);
+      row(pixel, 0.37, 12).forEach((share, i) =>
+        expect(Math.abs(share - far[i]!), `${pixel} mm`).toBeLessThan(0.02),
+      );
+    }
   });
 });
 

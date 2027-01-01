@@ -1,4 +1,5 @@
 import { useRef, type ComponentProps } from "react";
+import { hasPendingStaticBatches } from "../stadium/static-batch-context";
 import { ComposedOutput } from "./ComposedOutput";
 import { loadPostEffects } from "./preload-postfx";
 import type { PostFX as PostEffectsComponent } from "./PostFX";
@@ -16,7 +17,16 @@ export function PostFX(props: ComponentProps<typeof PostEffectsComponent>) {
   const active = useRef(props);
   if (enabled) active.current = props;
   return (
-    <ComposedOutput enabled={enabled} load={loadPostEffects} holdStart>
+    <ComposedOutput
+      enabled={enabled}
+      load={loadPostEffects}
+      holdStart
+      joining={hasPendingStaticBatches}
+      warm={(module, gl) => {
+        // Only this level draws its picture by hand; the full stack prepares itself.
+        return active.current.quality === "media" ? module.warmLeanPicture(gl) : undefined;
+      }}
+    >
       {({ PostFX: PostEffects }) => <PostEffects {...active.current} />}
     </ComposedOutput>
   );

@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { matchLighting } from "@/game/match-lighting";
 import type { TimeOfDay, Weather } from "@/game/matchday";
 import { type CapsuleSink, writeCapsule } from "@/game/athlete-capsules";
+import { setSideDraws } from "@/game/composed-output";
 import { FIELD_X, FIELD_Z } from "@/game/sim-rules";
 import { STAND_SHADE_GLSL, standShadeUniforms } from "@/game/stand-shade";
 import { FLOODLIGHTS } from "../stadium/floodlight-layout";
@@ -182,6 +183,7 @@ export class PitchShadows
     );
     this.mask.geometry.setDrawRange(0, 6 * LAMPS + 6);
     this.mask.frustumCulled = false;
+    setSideDraws(this, [{ object: this.mask, target }]);
   }
 
   capsule: CapsuleSink["capsule"] = (...segment) => {

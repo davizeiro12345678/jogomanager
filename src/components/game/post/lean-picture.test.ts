@@ -15,7 +15,13 @@ import {
 import { describe, expect, it } from "vitest";
 
 import { gradeLut } from "@/game/graphics/grade";
-import { brightShader, CLEAN_LIGHT, LeanPicture, pictureShader } from "./lean-picture";
+import {
+  brightShader,
+  CLEAN_LIGHT,
+  LeanPicture,
+  pictureShader,
+  sharpnessFor,
+} from "./lean-picture";
 
 const WIDTH = 1280;
 const HEIGHT = 720;
@@ -28,11 +34,12 @@ type Draw = {
 };
 
 /** Notes what is drawn, into what and from what. */
-function recorder(output: WebGLRenderTarget | null = null) {
+function recorder(output: WebGLRenderTarget | null = null, ratio = 1) {
   const draws: Draw[] = [];
   let target = output;
   const renderer = {
     autoClear: true,
+    getPixelRatio: () => ratio,
     getDrawingBufferSize: (size: Vector2) => size.set(WIDTH, HEIGHT),
     getRenderTarget: () => target,
     setRenderTarget: (next: WebGLRenderTarget | null) => {
@@ -63,6 +70,19 @@ function frame(output: WebGLRenderTarget | null = null) {
   picture.render(gl, match, new Camera());
   return { picture, match, draws, renderer, gl };
 }
+
+/** The lines of the sharpening itself, on a point with `around` on its four sides. */
+const sharpened = (light: number, ...around: [number, number, number, number]) => {
+  const lines = pictureShader
+    .slice(pictureShader.indexOf("float low ="), pictureShader.indexOf("return light * (s"))
+    .replaceAll("float ", "let ")
+    .replace("dot(ring, vec4(1.0))", "(ring.x + ring.y + ring.z + ring.w)");
+  const run = new Function("e", "ring", "sharpness", "min", "max", `${lines}; return s / (1 - s);`);
+  const scale = (value: number) => value / (1 + value);
+  const [x, y, z, w] = around.map(scale);
+  return run(scale(light), { x, y, z, w }, 0.6, Math.min, Math.max) as number;
+};
+const evenly = (light: number) => [light, light, light, light] as [number, number, number, number];
 
 describe("the picture of the Média level", () => {
   it("draws the match once and the whole screen once", () => {
@@ -116,6 +136,51 @@ describe("the picture of the Média level", () => {
     expect(picture.picture.uniforms["lut"]!.value).toBe(gradeLut("dia", "limpo", "drama"));
   });
 
+  it("builds the program of every one of its drawings beforehand", () => {
+    const picture = new LeanPicture({ samples: 0, floats: true });
+    const { draws, renderer, gl } = recorder();
+    const built: [Material | null, boolean][] = [];
+    Object.assign(renderer, {
+      compile: (stage: Object3D) =>
+        built.push([
+          (stage.children[0] as Mesh).material as Material,
+          renderer.getRenderTarget() === null,
+        ]),
+    });
+    picture.prepare(gl);
+    expect(renderer.getRenderTarget()).toBeNull();
+    picture.look(look("match"));
+    picture.render(gl, new Scene(), new Camera());
+    // Program and output: the canvas needs another one than an offscreen target.
+    const used = draws.slice(1).map(({ material, target }) => [material, target === null]);
+    for (const drawing of used) expect(built).toContainEqual(drawing);
+  });
+
+  it("sharpens only a picture the screen enlarges", () => {
+    const sharpness = (ratio: number) => {
+      const picture = new LeanPicture({ samples: 0, floats: true });
+      picture.look(look("match"));
+      picture.render(recorder(null, ratio).gl, new Scene(), new Camera());
+      return picture.picture.uniforms["sharpness"]!.value as number;
+    };
+    expect(sharpness(1)).toBe(0);
+    expect(sharpness(0.77)).toBeGreaterThan(0.4);
+    expect(sharpnessFor(1.5, 1.25)).toBe(0);
+    expect(sharpnessFor(0.4, 2)).toBe(0.85);
+    expect(pictureShader).toContain("if (sharpness > 0.0) c = sharpen(c);");
+  });
+
+  it("draws a thin line apart without a black hole or a glow", () => {
+    expect(sharpened(0.3, ...evenly(0.3))).toBeCloseTo(0.3, 9);
+    // A dark line on lit grass stays a colour, and a white one no lamp.
+    expect(sharpened(0.04, ...evenly(0.33))).toBeGreaterThan(0.005);
+    expect(sharpened(0.04, ...evenly(0.33))).toBeLessThan(0.04);
+    expect(sharpened(4.3, ...evenly(0.33))).toBeGreaterThan(4.3);
+    expect(sharpened(4.3, ...evenly(0.33))).toBeLessThan(14);
+    for (const light of [0, 24])
+      expect(Number.isFinite(sharpened(light, ...evenly(24 - light)))).toBe(true);
+  });
+
   it("frees everything it made", () => {
     const picture = new LeanPicture({ samples: 4, floats: true });
     const freed = new Set<unknown>();
@@ -151,8 +216,15 @@ describe("a broken pixel of the match", () => {
     for (const shader of [brightShader, pictureShader]) {
       const reads = shader.match(/texture2D\(inputBuffer/g) ?? [];
       const cleaned = shader.match(/cleanLight\(texture2D\(inputBuffer/g) ?? [];
-      expect(reads.length).toBeGreaterThan(0);
-      expect(cleaned).toHaveLength(reads.length);
+      expect(cleaned.length).toBeGreaterThan(0);
+      // Only the neighbours of the sharpening come raw: they decide for one point,
+      // and a broken one among them leaves that point as it was.
+      expect(reads).toHaveLength(cleaned.length + (shader === pictureShader ? 1 : 0));
+    }
+    expect(pictureShader).toMatch(/float level\([^}]*texture2D\(inputBuffer/);
+    for (const broken of [NaN, Infinity]) {
+      expect(sharpened(0.3, broken, 0.2, 0.4, 0.3)).toBeCloseTo(0.3, 9);
+      expect(sharpened(0.3, 0.2, 0.4, 0.3, broken)).toBeCloseTo(0.3, 9);
     }
     // Only those two shaders read the match; the blur reads what they cleaned.
     const { picture, draws } = frame();

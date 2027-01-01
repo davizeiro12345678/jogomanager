@@ -24,6 +24,11 @@ it("places the supporter-card mosaic against a raked stand instead of an opaque 
     }
     expect(top.z).toBeLessThan(bottom.z);
     expect(bottom.z - top.z).toBeCloseTo(big.height * (1.5 / 1.45), 5);
+    // Held out over the steps: level with them, the people cut the letters.
+    const rake = 1.5 / 1.45;
+    const out = (top.z + top.y * rake) / Math.hypot(1, rake);
+    expect(out).toBeGreaterThan(0.9);
+    expect(out).toBeLessThan(1.6);
     expect(geometry.getAttribute("normal")).toBeDefined();
     expect(geometry.boundingSphere).not.toBeNull();
   } finally {

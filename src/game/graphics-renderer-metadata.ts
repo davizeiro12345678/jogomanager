@@ -45,6 +45,12 @@ export function graphicsRendererClass(name: string | null): "hardware" | "softwa
     : "hardware";
 }
 
+type GpuIdentity = Readonly<Record<"contextVersion" | "gpuRenderer" | "gpuVendor", string | null>>;
+
+/** The names of one context never change, but the driver only answers after all
+ * the work already queued: asked at the first picture, they held it for 160 ms. */
+const identities = new WeakMap<object, GpuIdentity>();
+
 export function rendererMetadata(gl: unknown) {
   const renderer = gl as GraphicsRenderer;
   const name = renderer.constructor?.name ?? "unknown";
@@ -59,7 +65,9 @@ export function rendererMetadata(gl: unknown) {
   let gpuVendor: string | null = null;
   try {
     const context = renderer.getContext?.();
-    if (context?.getParameter && typeof context.VERSION === "number") {
+    const known = context && identities.get(context);
+    if (known) ({ contextVersion, gpuRenderer, gpuVendor } = known);
+    else if (context?.getParameter && typeof context.VERSION === "number") {
       const value = context.getParameter(context.VERSION);
       contextVersion = typeof value === "string" ? value : null;
       const debug = context.getExtension?.("WEBGL_debug_renderer_info");
@@ -67,6 +75,8 @@ export function rendererMetadata(gl: unknown) {
         gpuRenderer = rendererIdentity(context.getParameter(debug.UNMASKED_RENDERER_WEBGL));
       if (debug?.UNMASKED_VENDOR_WEBGL)
         gpuVendor = rendererIdentity(context.getParameter(debug.UNMASKED_VENDOR_WEBGL));
+      // A lost context answers null to everything; ask it again.
+      if (contextVersion) identities.set(context, { contextVersion, gpuRenderer, gpuVendor });
     }
   } catch {
     // WebGPU and privacy settings may hide GPU identity.
