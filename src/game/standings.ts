@@ -17,7 +17,7 @@ export function rankTable(rows: TableRow[], fixtures: Fixture[], country: string
       if (country === "Brasil" && group.length !== 2) return split(group, remaining.slice(1));
       const ids = new Set(group.map((r) => r.clubId));
       head = new Map(group.map((r) => [r.clubId, 0]));
-      const meetings = fixtures.filter((f) => ids.has(f.home) && ids.has(f.away));
+      const meetings = fixtures.filter((f) => ids.has(f.home) && ids.has(f.away) && !f.stage);
       if (!meetings.length || meetings.some((f) => f.homeGoals === null || f.awayGoals === null))
         return split(group, remaining.slice(1));
       for (const f of meetings) {
@@ -77,10 +77,9 @@ export function tableFromFixtures(
   const rows = new Map(
     clubIds.map((clubId) => [clubId, { clubId, p: 0, w: 0, d: 0, l: 0, gf: 0, ga: 0, pts: 0 }]),
   );
-  // The knock-out after the league shares the calendar, not the table.
-  fixtures = fixtures.filter((f) => !f.stage);
   for (const f of fixtures) {
-    if (f.homeGoals === null || f.awayGoals === null) continue;
+    // The knock-out after the league shares the calendar, not the table.
+    if (f.homeGoals === null || f.awayGoals === null || f.stage) continue;
     const h = rows.get(f.home),
       a = rows.get(f.away);
     if (!h || !a) continue;
@@ -154,7 +153,7 @@ export function tableDetails(fixtures: Fixture[], clubId: string) {
     return gf > ga ? 3 : gf === ga ? 1 : 0;
   };
   const home = played.filter((f) => f.home === clubId && !f.stage),
-    away = played.filter((f) => f.away === clubId && !f.stage);
+    away = played.filter((f) => f.away === clubId);
   return {
     form: played
       .slice(-5)
