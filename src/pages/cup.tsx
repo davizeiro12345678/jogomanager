@@ -85,7 +85,26 @@ const isAlive = (cup: CupState) => cup.entered !== false && !cup.out && !cup.win
 function stageName(cup: CupState, stage: number, words: CompetitionMessages) {
   // A cup with groups starts from a qualifying round, kept as stage -3 in the save.
   if (cup.groups?.length && stage < -1) return words.preliminar;
+  // Clubs join along the way: the save says how many play each of the early stages.
+  const size = stage < 0 ? cup.phases?.at(stage - 4)?.size : undefined;
+  if (size) return fillMessage(words.stageOf, { n: size });
   return words.stages.split("|")[stage] ?? fillMessage(words.stageOf, { n: 2 ** (4 - stage) });
+}
+
+const playsNow = (cup: CupState, clubId: string) =>
+  inGroupStage(cup) ||
+  cup.ties.some((tie) => tie.round === cup.stage && [tie.home, tie.away].includes(clubId));
+
+/** The stage a waiting club comes in at: each one takes, in order, as many as it still needs. */
+function entryStage(cup: CupState, clubId: string): number {
+  const phases = cup.phases ?? [];
+  let before = cup.automaticEntrants?.indexOf(clubId) ?? 0;
+  for (let stage = cup.stage + 1; stage < 4; stage++) {
+    const joins = (phases.at(stage - 4)?.size ?? 0) - (phases.at(stage - 5)?.size ?? 0) / 2;
+    if (before < joins) return stage;
+    before -= joins;
+  }
+  return cup.stage + 1;
 }
 
 function statusOf(cup: CupState, clubId: string, words: CompetitionMessages): [Tone, string] {
@@ -95,6 +114,12 @@ function statusOf(cup: CupState, clubId: string, words: CompetitionMessages): [T
       ? ["good", words.champion]
       : ["neutral", fillMessage(words.championIs, { club: CLUBS[cup.winner]?.name ?? "—" })];
   if (cup.out) return ["bad", words.knockedOut];
+  // Drawn straight into the next stage: naming this one reads as being left out of it.
+  if (cup.automaticEntrants?.includes(clubId) && !playsNow(cup, clubId))
+    return [
+      "good",
+      fillMessage(words.straightTo, { stage: stageName(cup, entryStage(cup, clubId), words) }),
+    ];
   const stage = inGroupStage(cup)
     ? fillMessage(words.groupRound, { n: (cup.groupRound ?? 0) + 1 })
     : stageName(cup, cup.stage, words);

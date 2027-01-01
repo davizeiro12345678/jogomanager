@@ -10,6 +10,7 @@ import { GameShell } from "@/components/game/GameShell";
 import { NoClub } from "@/components/game/NoClub";
 import { RealClubInfo } from "@/components/game/RealClubInfo";
 import type { FormLetter } from "@/components/game/result-words";
+import { postSeasonStage } from "@/components/game/post-season-stage";
 import { EmptyState, NoCareer, SectionCard } from "@/components/game/screen-kit";
 import { OpponentReportCard } from "@/components/game/services/OpponentReportCard";
 import { Alert, AlertContent } from "@/components/ui/alert";
@@ -17,12 +18,14 @@ import { Button } from "@/components/ui/button";
 import { buttonVariants } from "@/components/ui/button-variants";
 import { Progress } from "@/components/ui/progress";
 import { matchReadiness } from "@/game/career-desk";
+import { formatFor, livePostSeason } from "@/game/competition-format";
 import { CLUBS, getLeague } from "@/game/data/leagues";
 import { computeTable, nextFixture, restsThisRound } from "@/game/season";
 import { tableDetails } from "@/game/standings";
 import type { CareerState, Club } from "@/game/types";
 import { useCareer } from "@/hooks/useCareer";
 import { usePositionCodes } from "@/hooks/usePositionCodes";
+import { competitionMessages } from "@/i18n/competition-messages";
 import { dashboardMessages } from "@/i18n/dashboard-messages";
 import { featureMessageLanguage, fillMessage } from "@/i18n/feature-messages";
 import { type PrematchMessages, prematchMessages } from "@/i18n/prematch-messages";
@@ -112,7 +115,7 @@ function PreMatch({ career, words }: { career: CareerState; words: PrematchMessa
   }
 
   const readiness = matchReadiness(career);
-  const cannotPlay = readiness.verdict === "out" || readiness.verdict === "short";
+  const cannotPlay = ["out", "short", "keeper"].includes(readiness.verdict);
   const out = new Set(readiness.out.map((p) => p.id));
   const tired = new Set(readiness.tired.map((p) => p.id));
   const table = computeTable(career);
@@ -123,14 +126,24 @@ function PreMatch({ career, words }: { career: CareerState; words: PrematchMessa
   );
   const team = (club: Club, side: string) => {
     const form = formFor(career, club.id);
+    // The rival of a knock-out comes from another group.
+    const group = fixture.stage
+      ? Object.values(livePostSeason(career)?.groups ?? {}).find((rows) =>
+          rows.some((row) => row.clubId === club.id),
+        )
+      : undefined;
     // Before the first match the table is only the alphabet.
-    const place = form.length ? table.findIndex((row) => row.clubId === club.id) + 1 : 0;
+    const place =
+      form.length || group ? (group ?? table).findIndex((row) => row.clubId === club.id) + 1 : 0;
     return (
       <div className="prematch-team">
         <Crest club={club} size={88} />
         <h2>{club.name}</h2>
         <p>
-          {side} · {place > 0 ? fillMessage(words.place, { n: place }) : words.noPlace}
+          {side} ·{" "}
+          {place > 0
+            ? fillMessage(group ? words.groupPlace : words.place, { n: place })
+            : words.noPlace}
         </p>
         {form.length ? (
           <FormPips form={form} label={fillMessage(words.last, { name: club.name })} />
@@ -139,11 +152,20 @@ function PreMatch({ career, words }: { career: CareerState; words: PrematchMessa
     );
   };
 
+  const stage = fixture.stage
+    ? [
+        postSeasonStage(competitionMessages(lang), career.leagueId, fixture.stage),
+        fixture.leg === 2 ? words.secondLeg : words.firstLeg,
+      ].join(" · ")
+    : undefined;
+
   return (
     <>
       <section className="prematch-hero" aria-labelledby="prematch-title">
         <p className="prematch-round">
-          {getLeague(career.leagueId).name} · {fillMessage(words.round, { n: fixture.round })}
+          {stage
+            ? `${formatFor(career.leagueId)?.name ?? getLeague(career.leagueId).name} · ${stage}`
+            : `${getLeague(career.leagueId).name} · ${fillMessage(words.round, { n: fixture.round })}`}
         </p>
         <h1 id="prematch-title" className="sr-only">
           {fillMessage(words.against, { home: home.name, away: away.name })}
@@ -205,6 +227,7 @@ function PreMatch({ career, words }: { career: CareerState; words: PrematchMessa
         home={home}
         away={away}
         round={fixture.round}
+        stage={stage}
         clubId={career.clubId}
         words={words}
       />
@@ -250,20 +273,26 @@ function Narration({
   home,
   away,
   round,
+  stage,
   clubId,
   words,
 }: {
   home: Club;
   away: Club;
   round: number;
+  /** Of a knock-out match, which is not a round of the league. */
+  stage: string | undefined;
   clubId: string;
   words: PrematchMessages;
 }) {
+  // The voice only speaks Portuguese, and only announces rounds.
+  const spoken = useT().lang.startsWith("pt") && !stage;
   const [muted, setMuted] = useState(false);
   const [playing, setPlaying] = useState(false);
   const audioRef = useRef<HTMLAudioElement | null>(null);
 
   useEffect(() => {
+    if (!spoken) return;
     let cancelled = false;
     (async () => {
       try {
@@ -272,6 +301,8 @@ function Narration({
         if (cancelled || !r.ok) return;
         const audio = new Audio(r.audio);
         audioRef.current = audio;
+        // Over, there is nothing left to silence.
+        audio.addEventListener("ended", () => setPlaying(false));
         await audio.play();
         if (!cancelled) setPlaying(true);
       } catch {
@@ -281,8 +312,9 @@ function Narration({
     return () => {
       cancelled = true;
       audioRef.current?.pause();
+      setPlaying(false);
     };
-  }, [home.id, away.id, round, clubId]);
+  }, [home.id, away.id, round, clubId, spoken]);
 
   useEffect(() => {
     if (audioRef.current) audioRef.current.muted = muted;
@@ -293,7 +325,9 @@ function Narration({
     <div className="prematch-narration">
       <p>
         <strong>{words.narration}:</strong>{" "}
-        {fillMessage(words.call, { n: round, home: home.name, away: away.name })}
+        {stage
+          ? fillMessage(words.callStage, { stage, home: home.name, away: away.name })
+          : fillMessage(words.call, { n: round, home: home.name, away: away.name })}
       </p>
       {playing ? (
         <Button

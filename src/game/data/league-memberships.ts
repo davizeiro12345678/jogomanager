@@ -1,4 +1,5 @@
 import type { Club, League } from "../types";
+import { shortName } from "./imported-leagues";
 import { LEAGUE_MEMBERSHIPS, CATALOG_ALIASES } from "./league-memberships.generated";
 
 export { CATALOG_ALIASES };
@@ -18,17 +19,16 @@ export function applyMembership(league: League, registry: Record<string, Club>):
       : sourceUrl,
     catalogStatus: "sourced",
     clubs: clubRows.split(";").map((row) => {
-      const [id = "", label, source] = row.split("|");
-      const name = label || registry[id]?.name || "Clube";
+      const [rowId = "", label, source] = row.split("|");
+      const id = /^\d/.test(rowId) ? `${league.id}_${rowId}` : rowId;
+      // The generator refuses a nameless row; a shared fallback would make clubs look the same.
+      const name = label || registry[id]?.name || id;
       const sourceTeamId = source || id.match(/_(\d{5,})$/)?.[1];
       return {
         ...(registry[id] ?? {
           id,
           name,
-          short: name
-            .replace(/[^\p{L}\p{N}]/gu, "")
-            .slice(0, 3)
-            .toUpperCase(),
+          short: shortName(name),
           primary: "#1f4fa0",
           secondary: "#ffffff",
           strength: Math.max(40, Math.min(80, strength)),

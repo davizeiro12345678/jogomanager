@@ -752,34 +752,66 @@ export function createLiveMatchController(options: LiveMatchOptions): LiveMatchC
   };
 }
 
+/** Free play: the changes of league that waited for the season that just began. */
+async function withPendingSwaps(career: CareerState): Promise<CareerState> {
+  if (!career.sandbox?.swaps?.length) return career;
+  return (await import("./sandbox")).applyPendingSwaps(career);
+}
+
+/** Imported and created leagues, which the worker has no other way to know. */
+async function luggage(career: CareerState) {
+  const [{ travellingClubs, travellingLeagues }, { moreLeaguesReady }] = await Promise.all([
+    import("./travelling-leagues"),
+    import("./data/more-leagues"),
+  ]);
+  const leagues = travellingLeagues(career);
+  const clubs = travellingClubs(career);
+  return {
+    ...(leagues.length ? { leagues } : {}),
+    ...(clubs.length ? { clubs } : {}),
+    // Offline this page may be without the pack, and a career that does not need it goes on.
+    ...(moreLeaguesReady() ? {} : { withoutPack: true }),
+  };
+}
+
 /** Avança a rodada da carreira fora da thread da interface. */
-export function advanceRoundAsync(
+export async function advanceRoundAsync(
   career: CareerState,
   result: { hg: number; ag: number },
   performances: MatchPerformance[] = [],
 ): Promise<CareerState> {
   const evaluatedAt = Date.now();
-  return call<CareerState>(
-    { type: "advance", career, result, performances, evaluatedAt },
+  const next = await call<CareerState>(
+    { type: "advance", career, result, performances, evaluatedAt, ...(await luggage(career)) },
     async () => {
       const { advanceRound } = await import("./career-round");
       return advanceRound(career, result, performances, "Liga", evaluatedAt);
     },
   );
+  return withPendingSwaps(next);
 }
 
 /** Mantém toda a temporada sequencial e determinística em um Worker dedicado. */
-export function autoSeasonAsync(
+export async function autoSeasonAsync(
   career: CareerState,
   maxWeeks = 60,
 ): Promise<{ weeks: AutoWeek[]; state: CareerState }> {
   const evaluatedAt = Date.now();
-  return call(
-    { type: "autoSeason", career, maxWeeks, evaluatedAt },
+  const played = await call<{ weeks: AutoWeek[]; state: CareerState }>(
+    { type: "autoSeason", career, maxWeeks, evaluatedAt, ...(await luggage(career)) },
     async () => {
       const { autoSeasonCooperative } = await import("./season-cooperative");
       return autoSeasonCooperative(career, maxWeeks, evaluatedAt);
     },
     90_000,
   );
+  const state = await withPendingSwaps(played.state);
+  if (state === played.state) return played;
+  // A page that played one week reads it from the list.
+  return {
+    state,
+    weeks: played.weeks.map((week, at) =>
+      at === played.weeks.length - 1 ? { ...week, state } : week,
+    ),
+  };
 }

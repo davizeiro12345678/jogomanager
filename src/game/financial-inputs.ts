@@ -35,6 +35,15 @@ export function financeLedgerFor(state: CareerState): FinanceLedgerEntry[] {
     : [];
 }
 
+/** The same player can come, leave and come again in a season; two lines with one id lose the older. */
+export function freshLedgerId(state: CareerState, id: string): string {
+  const taken = new Set(financeLedgerFor(state).map((entry) => entry.id));
+  let again = 1;
+  let free = id;
+  while (taken.has(free)) free = `${id}~${++again}`;
+  return free;
+}
+
 /** Reject corrupt financial data rather than translating missing obligations into free cash. */
 export function validFinancialState(state: CareerState): boolean {
   const f = state.finances;

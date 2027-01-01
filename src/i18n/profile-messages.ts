@@ -52,6 +52,13 @@ const pt = {
     "Baixe uma cópia para guardar ou levar a outro aparelho. Abrir uma cópia substitui a carreira atual.",
   export: "Baixar cópia",
   import: "Abrir cópia",
+  importAsk: "Trocar a carreira aberta por esta cópia?",
+  importWhat:
+    "{name}, {club}. Temporada {season}, rodada {round}. A carreira de agora sai deste aparelho.",
+  importYes: "Trocar pela cópia",
+  importNo: "Ficar com a atual",
+  importOld:
+    "Nada mudou. Esta cópia é mais antiga que a carreira guardada na sua conta, e a conta fica com a mais avançada.",
   ok_exported: "Cópia da carreira baixada.",
   ok_imported: "Carreira aberta e salva neste aparelho.",
   importBusy: "A carreira atual ainda está sendo salva. Tente abrir a cópia de novo em instantes.",
@@ -114,6 +121,13 @@ const messages: FeatureMessages<keyof typeof pt> = {
       "Download a copy to keep or to take to another device. Opening a copy replaces the current career.",
     export: "Download copy",
     import: "Open copy",
+    importAsk: "Replace the open career with this copy?",
+    importWhat:
+      "{name}, {club}. Season {season}, round {round}. The current career leaves this device.",
+    importYes: "Use the copy",
+    importNo: "Keep the current one",
+    importOld:
+      "Nothing changed. This copy is older than the career in your account, and the account keeps the one that went further.",
     ok_exported: "Career copy downloaded.",
     ok_imported: "Career opened and saved on this device.",
     importBusy: "The current career is still being saved. Try opening the copy again in a moment.",
@@ -173,6 +187,13 @@ const messages: FeatureMessages<keyof typeof pt> = {
       "Descarga una copia para guardarla o llevarla a otro dispositivo. Abrir una copia reemplaza la carrera actual.",
     export: "Descargar copia",
     import: "Abrir copia",
+    importAsk: "¿Cambiar la carrera abierta por esta copia?",
+    importWhat:
+      "{name}, {club}. Temporada {season}, jornada {round}. La carrera actual sale de este dispositivo.",
+    importYes: "Usar la copia",
+    importNo: "Quedarse con la actual",
+    importOld:
+      "Nada cambió. Esta copia es más antigua que la carrera guardada en tu cuenta, y la cuenta conserva la más avanzada.",
     ok_exported: "Copia de la carrera descargada.",
     ok_imported: "Carrera abierta y guardada en este dispositivo.",
     importBusy:

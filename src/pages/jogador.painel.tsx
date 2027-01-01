@@ -23,6 +23,8 @@ import { useAthlete } from "@/hooks/useAthlete";
 import { athleteMessages } from "@/i18n/athlete-messages";
 import { athletePanelMessages } from "@/i18n/athlete-panel-messages";
 import { featureMessageLanguage, fillMessage } from "@/i18n/feature-messages";
+import { AthleteAway } from "@/features/sandbox/AthleteAway";
+import { useSandboxSlot } from "@/hooks/useSandboxSlot";
 import { useT } from "@/i18n/provider";
 import { claimCareerReturn } from "@/lib/career-analytics-id";
 import { leagueCountry } from "@/lib/league-options";
@@ -75,6 +77,10 @@ const HistoryTab = lazy(() =>
 );
 
 export function AthletePanelPage() {
+  return useSandboxSlot() ? <AthleteAway /> : <AthletePanel />;
+}
+
+function AthletePanel() {
   const { slot, tab } = Route.useSearch();
   const { lang } = useT();
   const text = athletePanelMessages(lang);

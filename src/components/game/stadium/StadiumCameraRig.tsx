@@ -20,6 +20,7 @@ import {
   applyCameraInteraction,
   framingFor,
   avoidBroadcastRoofOcclusion,
+  keepBallFromStand,
   MANUAL_SHOT,
   SHOT_MIN_TIME,
   type ShotContext,
@@ -88,6 +89,7 @@ export function Rig({
     shot: "wide" as ShotId,
     since: 0,
     prev: "wide" as ShotId,
+    side: 1 as 1 | -1,
     cut: 0,
     restartSignal: sim.restartCameraCut ?? 0,
     restartHold: 0,
@@ -408,10 +410,17 @@ export function Rig({
       s.shot = selected;
       s.since = 0;
       s.cut = 0.45;
+      s.side = anchor.y >= 0 ? 1 : -1;
     }
+    ctx.side = s.side;
     const shot = framingFor(s.shot, ctx, clock.elapsedTime);
     const aspect = (camera as THREE.PerspectiveCamera).aspect;
-    const baseFraming = avoidBroadcastRoofOcclusion(s.shot, shot, aspect);
+    const baseFraming = keepBallFromStand(
+      s.shot,
+      avoidBroadcastRoofOcclusion(s.shot, shot, aspect),
+      ctx,
+      aspect,
+    );
 
     const si = smoothInteraction.current;
     const atRest =

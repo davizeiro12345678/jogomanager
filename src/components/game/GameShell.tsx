@@ -61,6 +61,7 @@ import { nextFixture } from "@/game/season";
 import { useClubTheme } from "@/game/theme";
 import type { CareerState } from "@/game/types";
 import { useCareer, useSignedIn } from "@/hooks/useCareer";
+import { useSandboxSlot } from "@/hooks/useSandboxSlot";
 import { useAuthUserId } from "@/hooks/useAuthUserId";
 import { useServiceWorker } from "@/hooks/useServiceWorker";
 import { careerScreenMessages } from "@/i18n/career-screen-messages";
@@ -69,10 +70,12 @@ import { useT } from "@/i18n/provider";
 import { useDrag } from "@use-gesture/react";
 import { CommandPalette } from "./CommandPalette";
 import { Crest } from "./Crest";
+import { MENU_SWIPE } from "./menu-swipe";
 import { revealInList } from "./reveal-in-list";
 import { ShortcutsDialog } from "./ShortcutsDialog";
 import "./career-interface.css";
 import { CareerMasthead } from "./CareerCover";
+const FreePlayBand = lazy(() => import("@/features/sandbox/FreePlayBand"));
 const CareerTutorialDialog = lazy(() => import("./CareerTutorialDialog"));
 const prepareMatch = () =>
   import("./stadium-loading").then((module) => module.preloadStadium()).catch(() => undefined);
@@ -110,6 +113,9 @@ const TABS: {
   { to: "/replays", key: "nav.replays", icon: Clapperboard, group: "Extras" },
   { to: "/visual", key: "nav.visual", icon: SlidersHorizontal, group: "Extras" },
 ];
+
+/** Coins, awards and matches against others: none of it counts in free play. */
+const NOT_IN_FREE_PLAY = new Set(["/conquistas", "/loja", "/compras", "/multiplayer"]);
 
 /** Atalhos mostrados na barra inferior do celular. */
 const MOBILE = ["/dashboard", "/squad", "/tactics", "/transfers"];
@@ -152,13 +158,10 @@ export function GameShell({
   const tutorialTrigger = useRef<HTMLButtonElement>(null);
   const preferencesTrigger = useRef<HTMLButtonElement>(null);
   // deslizar o menu para fora fecha (gesto natural no celular)
-  const bindMenuSwipe = useDrag(
-    ({ last, movement: [mx], velocity: [vx] }) => {
-      const outward = dir === "rtl" ? mx : -mx;
-      if (last && (outward > 70 || (outward > 20 && vx > 0.5))) setMenuOpen(false);
-    },
-    { axis: "x", filterTaps: true, pointer: { touch: true } },
-  );
+  const bindMenuSwipe = useDrag(({ last, movement: [mx], velocity: [vx] }) => {
+    const outward = dir === "rtl" ? mx : -mx;
+    if (last && (outward > 70 || (outward > 20 && vx > 0.5))) setMenuOpen(false);
+  }, MENU_SWIPE);
   const [menuQuery, setMenuQuery] = useState("");
   useEffect(() => {
     setMenuOpen(false);
@@ -213,10 +216,12 @@ export function GameShell({
   // Without a club there is no match to play; the way on is the board's offers.
   const sacked = Boolean(career?.sacked);
   const fixture = career && !sacked ? nextFixture(career) : undefined;
+  const freePlay = useSandboxSlot();
+  const tabs = freePlay ? TABS.filter((tab) => !NOT_IN_FREE_PLAY.has(tab.to)) : TABS;
   const current = TABS.find((tab) => tab.to === pathname);
   const searchText = (value: string) =>
     value.normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase();
-  const matchingTabs = TABS.filter((tab) =>
+  const matchingTabs = tabs.filter((tab) =>
     searchText(`${t(tab.key)} ${tab.to}`).includes(searchText(menuQuery)),
   );
   useClubTheme(club);
@@ -230,28 +235,30 @@ export function GameShell({
   }
 
   function navigationLinks(group: string, closeMenu = false) {
-    return TABS.filter(
-      (tab) =>
-        tab.group === group &&
-        tab.to !== "/dashboard" &&
-        (!closeMenu || matchingTabs.includes(tab)),
-    ).map((tab) => {
-      const Icon = tab.icon;
-      return (
-        <Link
-          key={tab.to}
-          to={tab.to}
-          preload="intent"
-          onClick={closeMenu ? closeMenuForLink : undefined}
-          aria-current={pathname === tab.to ? "page" : undefined}
-          className="career-nav-item"
-        >
-          <Icon size={17} aria-hidden="true" />
-          <span>{t(tab.key)}</span>
-          {pathname === tab.to && <ChevronRight size={14} aria-hidden="true" />}
-        </Link>
-      );
-    });
+    return tabs
+      .filter(
+        (tab) =>
+          tab.group === group &&
+          tab.to !== "/dashboard" &&
+          (!closeMenu || matchingTabs.includes(tab)),
+      )
+      .map((tab) => {
+        const Icon = tab.icon;
+        return (
+          <Link
+            key={tab.to}
+            to={tab.to}
+            preload="intent"
+            onClick={closeMenu ? closeMenuForLink : undefined}
+            aria-current={pathname === tab.to ? "page" : undefined}
+            className="career-nav-item"
+          >
+            <Icon size={17} aria-hidden="true" />
+            <span>{t(tab.key)}</span>
+            {pathname === tab.to && <ChevronRight size={14} aria-hidden="true" />}
+          </Link>
+        );
+      });
   }
 
   const overview = (closeMenu = false) => (
@@ -320,7 +327,7 @@ export function GameShell({
           </nav>
           <div className="career-header-actions">
             <CommandPalette
-              items={TABS.map((tab) => ({
+              items={tabs.map((tab) => ({
                 to: tab.to,
                 label: t(tab.key),
                 group: t(GROUP_KEYS[tab.group] ?? "group.extras"),
@@ -374,9 +381,11 @@ export function GameShell({
                     {t("shell.compact")}
                   </button>
                 </div>
-                <div className="my-3">
-                  <SyncBadge sync={sync} />
-                </div>
+                {career?.sandbox ? null : (
+                  <div className="my-3">
+                    <SyncBadge sync={sync} />
+                  </div>
+                )}
                 {/* The phone header keeps one row; the guide stays reachable here. */}
                 <DropdownMenuItem
                   className="career-header-overflow"
@@ -406,7 +415,7 @@ export function GameShell({
                   >
                     {t("action.signOut")}
                   </DropdownMenuItem>
-                ) : (
+                ) : career?.sandbox ? null : (
                   <DropdownMenuItem asChild>
                     <Link to="/auth" search={{ next: pathname }}>
                       {t("action.saveCloud")}
@@ -475,7 +484,12 @@ export function GameShell({
           </div>
         </aside>
         <div className="career-page">
-          {signedIn === false && career && (
+          {freePlay ? (
+            <Suspense fallback={null}>
+              <FreePlayBand />
+            </Suspense>
+          ) : null}
+          {signedIn === false && career && !career.sandbox && (
             <div className="career-save-note" data-compact={pathname !== "/dashboard" || undefined}>
               <span>{t("shell.localSave")}</span>
               <Link to="/auth" search={{ next: pathname }}>
@@ -589,7 +603,7 @@ export function GameShell({
                 document.querySelector<HTMLElement>("main h1, #conteudo h1"),
               )
             }
-            careerKey={`${tutorialOwner ?? "guest"}:${career.world?.seed ?? career.clubId}`}
+            careerKey={`${career.sandbox ? "sandbox:" : ""}${tutorialOwner ?? "guest"}:${career.world?.seed ?? career.clubId}`}
             career={career}
           />
         </Suspense>

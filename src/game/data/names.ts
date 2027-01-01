@@ -193,6 +193,16 @@ const LEAGUE_TO_POOL: Record<string, string> = {
   fra2: "fra",
 };
 
+/** Leagues that arrive after the first download bring their names, or say whose they share. */
+export function registerNamePool(
+  leagues: readonly string[],
+  names: string | readonly [first: string, last: string],
+) {
+  const key = typeof names === "string" ? names : leagues[0]!;
+  if (typeof names !== "string") POOLS[key] = P(names[0], names[1]);
+  for (const league of leagues) LEAGUE_TO_POOL[league] = key;
+}
+
 export function poolForLeague(leagueId: string): NamePool {
   const key = LEAGUE_TO_POOL[leagueId] ?? leagueId;
   return POOLS[key] ?? POOLS["bra"]!;

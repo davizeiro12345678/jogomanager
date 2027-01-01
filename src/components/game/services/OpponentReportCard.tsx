@@ -41,7 +41,8 @@ export function OpponentReportCard({ career }: { career: CareerState }) {
     }
   }, [key]);
 
-  if (!report) return null;
+  // It costs coins, and free play spends none.
+  if (!report || career.sandbox) return null;
 
   async function unlock() {
     if (running.current) return;

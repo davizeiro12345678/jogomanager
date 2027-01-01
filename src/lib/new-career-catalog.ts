@@ -1,4 +1,5 @@
 import { LEAGUES, officialClubs } from "@/game/data/leagues";
+import { isRetiredLeague } from "@/game/data/retired-leagues";
 import type { Club, League } from "@/game/types";
 import { readMyClub } from "./my-club-storage";
 
@@ -13,7 +14,9 @@ export function newCareerLeagues(): League[] {
     const before = officialClubs.get(club.id);
     return before ? { ...club, ...before } : club;
   };
-  return LEAGUES.filter((league) => !league.id.startsWith("custom-")).map((league) => {
+  return LEAGUES.filter(
+    (league) => !league.id.startsWith("custom-") && !isRetiredLeague(league.id),
+  ).map((league) => {
     const clubs = league.clubs.flatMap((club) =>
       club.id !== mine?.id ? official(club) : mine.replaced ? official(mine.replaced) : [],
     );

@@ -51,6 +51,15 @@ function copySeatAttribute(
     target[targetOffset + channel] = values[sourceOffset + channel]!;
 }
 
+/** Shirts are part of the program of the mesh: allocated with the first person to
+ * sit down, they built it a second time in the middle of play. */
+function shirtsOf(mesh: THREE.InstancedMesh) {
+  return (mesh.instanceColor ??= new THREE.InstancedBufferAttribute(
+    new Float32Array(mesh.instanceMatrix.count * 3),
+    3,
+  ).setUsage(THREE.DynamicDrawUsage));
+}
+
 function copySeatToInstance(
   mesh: THREE.InstancedMesh,
   seat: number,
@@ -58,11 +67,7 @@ function copySeatToInstance(
   source: CrowdSeatUpload,
 ) {
   copySeatAttribute(mesh.instanceMatrix.array as Float32Array, source.matrices, 16, seat, instance);
-  mesh.instanceColor ??= new THREE.InstancedBufferAttribute(
-    new Float32Array(mesh.instanceMatrix.count * 3),
-    3,
-  ).setUsage(THREE.DynamicDrawUsage);
-  copySeatAttribute(mesh.instanceColor.array as Float32Array, source.colors, 3, seat, instance);
+  copySeatAttribute(shirtsOf(mesh).array as Float32Array, source.colors, 3, seat, instance);
   copySeatAttribute(
     (mesh.geometry.getAttribute("crowdSkin") as THREE.InstancedBufferAttribute)
       .array as Float32Array,
@@ -311,6 +316,7 @@ export function CrowdLod({
         if (previous && previous !== mesh) previous.dispose();
         refs.current[tier] = mesh;
         mesh?.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+        if (mesh) shirtsOf(mesh);
       }),
     [],
   );

@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { advanceRound, initCareer, migrateCareer } from "./career";
 import { CLUBS, LEAGUES, getLeague } from "./data/leagues";
-import { confederationFor, countryRegulation, promotionRule } from "./competition-regulations";
+import { confederationFor, countryRegulation } from "./competition-regulations";
+import { promotionRule } from "./promotion-rules";
 import {
   applyRegionalEntries,
   resolveQualifications,
@@ -9,9 +10,11 @@ import {
   seasonTables,
   sameClub,
 } from "./competition-season";
+import { SERIE_D_ENTRY } from "./competition-brazil";
 import { createCups, playCupStage, cupPrize } from "./cup";
 import { computeTable } from "./season";
-import { applyPyramid, pyramidZones, leagueClubIds } from "./pyramid";
+import { applyPyramid, pyramidZones } from "./pyramid";
+import { leagueClubIds } from "./league-clubs";
 import { SERIE_D_IDS } from "./data/serie-d";
 import { rankTable } from "./standings";
 import type { CareerState, CupState, TableRow } from "./types";
@@ -48,24 +51,24 @@ describe("classificação entre campeonatos", () => {
     expect(confederationFor("Nova Zelândia")).toBe("OFC");
     expect(confederationFor("Cazaquistão")).toBe("UEFA");
   });
-  it("Capixaba campeão recebe Série D e Copa do Brasil; vice só recebe Copa", () => {
+  it("Capixaba dá duas vagas na Série D e três na Copa do Brasil", () => {
     const state = base("x5686"),
       table = rows("x5686"),
-      [champion, runnerUp] = table.map((r) => r.clubId);
+      [champion, runnerUp, third] = table.map((r) => r.clubId);
     const entries = resolveQualifications(state, { x5686: table }, [
       cup("regional:x5686", champion!, [champion!, runnerUp!]),
     ]);
-    expect(entries.filter((e) => e.clubId === champion).map((e) => e.competitionId)).toEqual([
-      "league:y5079l",
-      "national:Brasil",
-    ]);
-    expect(entries.filter((e) => e.clubId === runnerUp).map((e) => e.competitionId)).toEqual([
-      "national:Brasil",
-    ]);
+    const places = (id: string) =>
+      entries.filter((e) => e.clubId === id).map((e) => e.competitionId);
+    expect(places(champion!)).toEqual([SERIE_D_ENTRY, "national:Brasil"]);
+    expect(places(runnerUp!)).toEqual([SERIE_D_ENTRY, "national:Brasil"]);
+    expect(places(third!)).toEqual(["national:Brasil"]);
+    expect(entries).toHaveLength(5);
     const admitted = applyRegionalEntries(state, {}, entries, { x5686: table });
-    expect(admitted.leagueId).toBe("y5079l");
-    expect(admitted.leagueClubs["y5079l"]).toContain(champion);
-    expect(admitted.leagueClubs["y5079l"]).toHaveLength(getLeague("y5079l").clubs.length);
+    // The groups are drawn every year; the club goes with its group.
+    expect(SERIE_D_IDS).toContain(admitted.leagueId);
+    expect(admitted.leagueClubs[admitted.leagueId]).toContain(champion);
+    expect(admitted.leagueClubs[admitted.leagueId]).toHaveLength(6);
     expect(getLeague("x5686").clubs.some((c) => c.id === champion)).toBe(true);
   });
   it("repassa a vaga estadual quando o campeão já está na Série C e preserva a identidade do clube", () => {
@@ -86,7 +89,7 @@ describe("classificação entre campeonatos", () => {
       [cup("regional:x5686", champion!, [champion!, runnerUp!])],
       composition,
     );
-    expect(entries.find((e) => e.competitionId === "league:y5079l")?.clubId).toBe(runnerUp);
+    expect(entries.find((e) => e.competitionId === SERIE_D_ENTRY)?.clubId).toBe(runnerUp);
     const aliases = Object.keys(CLUBS).filter((id) => id !== champion && sameClub(id, champion!));
     for (const alias of aliases) expect(sameClub(alias, champion!)).toBe(true);
   });
@@ -154,10 +157,10 @@ describe("classificação entre campeonatos", () => {
     );
     expect(next.season).toBe(2);
     expect(next.calendarYear).toBe(2027);
-    expect(next.leagueId).toBe("y5079l");
+    expect(SERIE_D_IDS).toContain(next.leagueId);
     expect(next.fixtures.some((f) => f.home === champ || f.away === champ)).toBe(true);
     expect(
-      next.qualifications?.find((e) => e.clubId === champ && e.competitionId === "league:y5079l"),
+      next.qualifications?.find((e) => e.clubId === champ && e.competitionId === SERIE_D_ENTRY),
     ).toBeTruthy();
     expect(Object.keys(next.competitionHistory![0]!.champions).length).toBeGreaterThan(6);
     expect(next.trophies.some((t) => t.name === getLeague("x5686").name)).toBe(true);

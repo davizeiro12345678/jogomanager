@@ -128,7 +128,7 @@ export function ReplaysPage() {
           hint={words.noneHint}
           action={
             career ? (
-              <PrimaryLink to="/match">{words.play}</PrimaryLink>
+              <PrimaryLink to="/pre-jogo">{words.play}</PrimaryLink>
             ) : (
               <PrimaryLink to="/new">{words.create}</PrimaryLink>
             )

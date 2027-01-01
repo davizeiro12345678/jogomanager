@@ -3,6 +3,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { CareerState } from "@/game/types";
 import { parseCareerCreateRequest, parseCareerOwner, parseCareerSaveRequest } from "./career-input";
 import { CLUBS, getLeague } from "@/game/data/leagues";
+import { loadMoreLeagues } from "@/game/data/more-leagues";
 import { initCareer } from "@/game/career";
 import { createCareerByUser, deleteCareerByUser } from "./career-lifecycle.server";
 
@@ -73,6 +74,7 @@ export const saveCareer = createServerFn({ method: "POST" })
     // here, so only a canonical, unplayed start is ever attested.
     let verified: boolean;
     try {
+      await loadMoreLeagues();
       verified = verifyCareerProgress(incoming);
     } catch {
       verified = false;
@@ -89,6 +91,7 @@ export const createCareer = createServerFn({ method: "POST" })
     const incoming = data.state as unknown as CareerState;
     let verified: boolean;
     try {
+      await loadMoreLeagues();
       verified = verifyCareerProgress(incoming);
     } catch {
       verified = false;

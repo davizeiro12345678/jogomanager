@@ -38,6 +38,7 @@ const TITLES: Record<string, readonly [string, string, string]> = {
   "/pre-jogo": ["Pré-jogo", "Match build-up", "Previa del partido"],
   "/coletiva": ["Coletiva de imprensa", "Press conference", "Rueda de prensa"],
   "/carreiras": ["Minhas carreiras", "My careers", "Mis carreras"],
+  "/sandbox": ["Jogo livre", "Free play", "Juego libre"],
   "/new": [
     "Crie seu treinador e escolha seu clube",
     "Create your manager and choose your club",

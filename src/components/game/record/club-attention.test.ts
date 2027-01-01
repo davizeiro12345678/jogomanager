@@ -20,6 +20,14 @@ describe("what the club page says about the money", () => {
     expect(moneyOf(flipped)?.tone).toBe(moneyOf(career)?.tone);
   });
 
+  it("says how much a club in debt owes, never when its cash runs out", () => {
+    const owing = { ...career, finances: { ...career.finances, budget: -3 } };
+    const { title, body } = attentionText(moneyOf(owing)!, owing, "pt-BR");
+    expect(title).toBe("As contas não fecham");
+    expect(body).toContain("O caixa já está negativo: -€3,0M.");
+    expect(body).not.toContain("acaba");
+  });
+
   it("gives the week and the last round the finance page gives", () => {
     const poor = { ...career, finances: { ...career.finances, budget: 5 } };
     const item = moneyOf(poor)!;

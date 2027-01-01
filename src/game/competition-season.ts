@@ -8,8 +8,12 @@ import {
   SECONDARY_NAMES,
   type Confederation,
 } from "./competition-regulations";
-import { leagueClubIds, REGIONAL_LINKS, type PyramidMove } from "./pyramid";
+import { leagueClubIds } from "./league-clubs";
+import { REGIONAL_LINKS, type PyramidMove } from "./pyramid";
 import { simulateDivisionTable } from "./standings";
+import { drawSerieDGroups, SERIE_D_ENTRY } from "./competition-brazil";
+import { stateOf } from "./brazil-states";
+import { campaignOrder, type PostSeasonResult } from "./competition-format";
 import { competitionPlayoff } from "./competition-match";
 import type {
   CareerState,
@@ -103,6 +107,7 @@ export function seasonTables(state: CareerState, actual: TableRow[]): Record<str
             leagueClubIds(state, l.id),
             l.country,
             `season-${state.season}-${l.id}`,
+            l.id,
           ),
     ]),
   );
@@ -357,33 +362,28 @@ export function resolveQualifications(
       else central++;
     }
   }
+  // Without the national tables the career is abroad, and only Série A is known.
+  const national = SERIE_D_IDS.some((id) => tables[id]);
+  const top = composition?.["bra"] ?? getLeague("bra").clubs.map((c) => c.id);
+  const higher = [
+    ...top,
+    ...["bra2", "bra3"].flatMap((id) => composition?.[id] ?? getLeague(id).clubs.map((c) => c.id)),
+  ];
+  const inside = (clubs: string[], id: string) => clubs.some((other) => sameClub(id, other));
   for (const [leagueId, link] of Object.entries(REGIONAL_LINKS)) {
-    const ranks = tables[leagueId]?.map((r) => r.clubId) ?? [];
-    const stateCup = cups.find((c) => c.competitionId === `regional:${leagueId}`);
-    const ordered = [
-      ...(stateCup?.winner ? [stateCup.winner] : []),
-      ...(stateCup?.finalists ?? []).filter((id) => id !== stateCup?.winner),
-      ...ranks,
-    ].filter((id, i, all) => all.indexOf(id) === i);
-    const higher = ["bra", "bra2", "bra3"].flatMap(
-      (id) => composition?.[id] ?? getLeague(id).clubs.map((c) => c.id),
-    );
-    const eligible = ordered.filter((id) => !higher.some((other) => sameClub(id, other)));
-    for (const id of eligible.slice(0, link.slots))
-      add(
-        id,
-        `league:${link.national}`,
-        "Brasileirão Série D",
-        "principal",
-        `Classificação no ${getLeague(leagueId).name}`,
-      );
-    for (const id of ordered.slice(0, link.cupSlots))
+    if (!national && !tables[leagueId]) continue;
+    const ordered = stateRanking(link.state, tables, cups);
+    const through = tables[leagueId] ? getLeague(leagueId).name : `estadual (${link.state})`;
+    for (const id of ordered.filter((id) => !inside(higher, id)).slice(0, link.slots))
+      add(id, SERIE_D_ENTRY, "Brasileirão Série D", "principal", `Classificação no ${through}`);
+    // Clubs of Série A enter by the league and leave the place of the state to the next one.
+    for (const id of ordered.filter((id) => !inside(top, id)).slice(0, link.cupSlots))
       add(
         id,
         nationalCompetitionId("Brasil"),
         "Copa do Brasil",
         "principal",
-        `Finalista do ${getLeague(leagueId).name}`,
+        `Finalista do ${through}`,
       );
   }
   return entries;
@@ -437,81 +437,96 @@ export function regionalFinals(
   return { cups, playoffs };
 }
 
-/** Preenche a Série D a partir dos estaduais sem remover o clube do estadual paralelo. */
+/**
+ * The clubs of a state from best to worst: its championship first; then, for the places left
+ * or while the catalogue lacks that championship, where they ended in the national divisions.
+ */
+function stateRanking(uf: string, tables: Record<string, TableRow[]>, cups: CupState[]): string[] {
+  const leagueId = Object.keys(REGIONAL_LINKS).find((id) => REGIONAL_LINKS[id]!.state === uf)!;
+  const cup = cups.find((c) => c.competitionId === `regional:${leagueId}`);
+  const serieD = SERIE_D_IDS.flatMap((id) => tables[id] ?? []);
+  const nationals = [
+    ...["bra", "bra2", "bra3"].flatMap((id) => (tables[id] ?? []).map((r) => r.clubId)),
+    ...campaignOrder({ all: serieD }, [], [...serieD.map((r) => r.clubId)]),
+  ].filter((id) => stateOf(id) === uf);
+  const ranking: string[] = [];
+  for (const id of [
+    ...(cup?.winner ? [cup.winner] : []),
+    ...(cup?.finalists ?? []),
+    ...(tables[leagueId]?.map((r) => r.clubId) ?? []),
+    ...nationals,
+  ])
+    if (!ranking.some((other) => sameClub(other, id))) ranking.push(id);
+  return ranking;
+}
+
+/**
+ * Série D of the next year, 96 clubs: the ones that fell from Série C, the places of the 27
+ * states, who reached the third phase, and the best campaigns until it is full (the CBF uses
+ * its ranking of clubs here, which the game does not have). Then the groups are drawn again.
+ */
 export function applyRegionalEntries(
   state: CareerState,
   composition: Record<string, string[]>,
   entries: CompetitionQualification[],
   tables: Record<string, TableRow[]>,
+  knockout?: PostSeasonResult,
 ): { leagueId: string; leagueClubs: Record<string, string[]>; admitted: string[] } {
-  const leagueClubs = Object.fromEntries(
-    Object.entries(composition).map(([id, clubs]) => [id, [...clubs]]),
+  const clubsOf = (id: string) => composition[id] ?? leagueClubIds(state, id);
+  const higher = ["bra", "bra2", "bra3"].flatMap(clubsOf);
+  /** After promotion and relegation: without the six that went up, with the ones that fell. */
+  const current = SERIE_D_IDS.flatMap(clubsOf);
+  const ranked = SERIE_D_IDS.flatMap((id) => tables[id] ?? []);
+  const played = new Set(ranked.map((r) => r.clubId));
+  const campaign = campaignOrder(
+    { all: ranked },
+    knockout?.ties ?? [],
+    current.filter((id) => played.has(id)),
   );
-  const nationals = ["bra", "bra2", "bra3", ...SERIE_D_IDS];
-  const active = () => nationals.flatMap((id) => leagueClubs[id] ?? leagueClubIds(state, id));
-  const admitted: string[] = [];
-  let leagueId = state.leagueId;
-  for (const entry of entries.filter((e) => e.competitionId.startsWith("league:y5079"))) {
-    const target = entry.competitionId.slice("league:".length);
-    const existing = active().find((id) => sameClub(id, entry.clubId));
-    if (existing) {
-      if (entry.clubId === state.clubId && REGIONAL_LINKS[state.leagueId])
-        leagueId =
-          nationals.find((id) =>
-            (leagueClubs[id] ?? leagueClubIds(state, id)).includes(existing),
-          ) ?? leagueId;
-      // Usar o ID do save do treinador evita trocar a identidade dele por um alias do catálogo.
-      if (existing !== entry.clubId && entry.clubId === state.clubId)
-        for (const id of nationals)
-          if (leagueClubs[id]?.includes(existing))
-            leagueClubs[id] = leagueClubs[id]!.map((club) =>
-              club === existing ? entry.clubId : club,
-            );
-      continue;
-    }
-    const clubs = leagueClubs[target] ?? leagueClubIds(state, target);
-    const capacity = getLeague(target).clubs.length;
-    if (clubs.length >= capacity) {
-      const order = tables[target]?.map((r) => r.clubId) ?? clubs;
-      const remove = [...order]
-        .reverse()
-        .find(
-          (id) =>
-            clubs.includes(id) &&
-            !admitted.includes(id) &&
-            (id !== state.clubId || Boolean(state.regionalLeagueId)),
-        );
-      if (!remove) continue;
-      leagueClubs[target] = clubs.filter((id) => id !== remove);
-    } else leagueClubs[target] = [...clubs];
-    leagueClubs[target]!.push(entry.clubId);
-    admitted.push(entry.clubId);
-    if (entry.clubId === state.clubId) leagueId = target;
-  }
-  if (
-    !REGIONAL_LINKS[state.leagueId] &&
-    nationals.slice(3).includes(state.leagueId) &&
-    !active().includes(state.clubId) &&
-    state.regionalLeagueId
-  )
-    leagueId = state.regionalLeagueId;
-  // A expansão regulamentada da Série C abre lugares na D: recompor só com clubes elegíveis dos estaduais.
-  const reserve = Object.keys(REGIONAL_LINKS).flatMap(
-    (id) => tables[id]?.map((r) => r.clubId) ?? [],
-  );
-  for (const id of nationals.slice(3)) {
-    const clubs = leagueClubs[id] ?? leagueClubIds(state, id);
-    while (clubs.length < getLeague(id).clubs.length) {
-      const candidate = reserve.find(
-        (club) => !active().some((other) => sameClub(club, other)) && !clubs.includes(club),
-      );
-      if (!candidate) break;
-      clubs.push(candidate);
-      admitted.push(candidate);
-    }
-    leagueClubs[id] = clubs;
-  }
-  return { leagueId, leagueClubs, admitted };
+  const second = (knockout?.ties ?? []).filter((t) => t.stage === "d-b");
+  const mine = current.includes(state.clubId);
+  // Saves from before could carry the championship of the club the manager left.
+  const regional =
+    state.regionalLeagueId && clubsOf(state.regionalLeagueId).includes(state.clubId)
+      ? state.regionalLeagueId
+      : undefined;
+  // A manager who came from a state championship can fall back to it; any other club has no
+  // league below, so it keeps its place.
+  const safe =
+    mine && (!regional || second.some((t) => t.home === state.clubId || t.away === state.clubId));
+
+  const chosen: string[] = [];
+  const admit = (id: string) => {
+    // One club, one place: the career's own id wins, then the one already in Série D.
+    const club = sameClub(id, state.clubId)
+      ? state.clubId
+      : (current.find((other) => sameClub(other, id)) ?? id);
+    if (higher.some((other) => sameClub(other, club))) return;
+    if (!chosen.some((other) => sameClub(other, club))) chosen.push(club);
+  };
+  const size = SERIE_D_IDS.reduce((n, id) => n + getLeague(id).clubs.length, 0);
+  if (safe) admit(state.clubId);
+  for (const id of current) if (played.size && !played.has(id)) admit(id);
+  for (const e of entries) if (e.competitionId === SERIE_D_ENTRY) admit(e.clubId);
+  for (const tie of second) admit(tie.winner);
+  for (const id of [...campaign, ...current]) if (chosen.length < size) admit(id);
+  // Only a catalogue with fewer clubs than places gets here.
+  for (const id of Object.keys(REGIONAL_LINKS).flatMap(
+    (l) => tables[l]?.map((r) => r.clubId) ?? [],
+  ))
+    if (chosen.length < size) admit(id);
+
+  const groups = drawSerieDGroups(chosen.slice(0, size));
+  const leagueClubs = {
+    ...Object.fromEntries(Object.entries(composition).map(([id, clubs]) => [id, [...clubs]])),
+    ...Object.fromEntries(SERIE_D_IDS.map((id, i) => [id, groups[i]!])),
+  };
+  const group = SERIE_D_IDS.find((_, i) => groups[i]!.includes(state.clubId));
+  return {
+    leagueId: group ?? (mine && regional ? regional : state.leagueId),
+    leagueClubs,
+    admitted: groups.flat().filter((id) => !current.includes(id)),
+  };
 }
 
 export function seasonCompetitionRecord(
@@ -551,6 +566,9 @@ export function seasonCompetitionRecord(
       ),
       ...Object.fromEntries(
         cups.filter((c) => c.winner).map((c) => [c.competitionId ?? c.id, c.winner!]),
+      ),
+      ...Object.fromEntries(
+        Object.entries(move?.knockouts ?? {}).map(([id, k]) => [`competition:${id}`, k.champion]),
       ),
     },
     continentalPoints: nullPrototypeRecord(continentalPoints),

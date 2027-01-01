@@ -14,6 +14,10 @@ export function stadiumTifoLayout(rings: number, fieldX: number, fieldZ: number)
   };
 }
 
+/** Metres between the steps and the cards, which are held up in front of the face.
+ * Level with the seats, the people of the same rows cut the letters to pieces. */
+const HELD_OUT = 1.15;
+
 /** Project the paper cards onto the physical riser slope. At each end the
  * existing ±90° Y rotations mirror the rake away from the playing field.
  * A single mesh/draw per tifo remains, with normals recalculated for lighting. */
@@ -22,8 +26,13 @@ export function createStadiumTifoGeometry(
 ): THREE.PlaneGeometry {
   const geometry = new THREE.PlaneGeometry(layout.width, layout.height, 12, 6);
   const position = geometry.getAttribute("position") as THREE.BufferAttribute;
-  for (let index = 0; index < position.count; index++)
-    position.setZ(index, -position.getY(index) * (1.5 / 1.45));
+  const rake = 1.5 / 1.45;
+  const lift = HELD_OUT / Math.hypot(1, rake);
+  for (let index = 0; index < position.count; index++) {
+    const y = position.getY(index);
+    position.setZ(index, -y * rake + lift);
+    position.setY(index, y + lift * rake);
+  }
   position.needsUpdate = true;
   geometry.computeVertexNormals();
   geometry.computeBoundingSphere();

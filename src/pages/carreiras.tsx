@@ -6,9 +6,12 @@ import { Crest } from "@/components/game/Crest";
 import { Alert, AlertContent } from "@/components/ui/alert";
 import { buttonVariants } from "@/components/ui/button-variants";
 import { ErrorPanel, SkeletonRows } from "@/components/ui/content-state";
+import { bandMessages } from "@/features/sandbox/band-messages";
+import FreePlayBand from "@/features/sandbox/FreePlayBand";
 import { nextAthleteDecision, summarizeCoachCareer } from "@/game/career-hub";
 import { useAthleteSlots } from "@/hooks/useAthlete";
 import { useCareer } from "@/hooks/useCareer";
+import { useSandboxSlot } from "@/hooks/useSandboxSlot";
 import { careersMessages } from "@/i18n/careers-messages";
 import { useT } from "@/i18n/context";
 import { featureMessageLanguage, fillMessage } from "@/i18n/feature-messages";
@@ -26,6 +29,7 @@ export function CareersHub() {
   const text = careersMessages(lang);
   const { career, isLoading, signedIn, sync, status, retry } = useCareer();
   const { slots, error } = useAthleteSlots();
+  const freePlay = useSandboxSlot();
   const coach = summarizeCoachCareer(career);
   const state = syncState(sync, signedIn);
   const SyncIcon = state === "synced" || state === "syncing" ? Cloud : CloudOff;
@@ -46,6 +50,7 @@ export function CareersHub() {
           {text[`sync_${state}`]}
         </p>
       </header>
+      {freePlay ? <FreePlayBand /> : null}
       {error ? (
         <Alert variant="warning">
           <AlertContent>{text[`err_${error}`]}</AlertContent>
@@ -128,6 +133,11 @@ export function CareersHub() {
                 </>
               )}
             </div>
+            {career?.sandbox ? null : (
+              <Link to="/sandbox" className="athlete-back">
+                {bandMessages(lang).badge}
+              </Link>
+            )}
           </section>
           <section className="athlete-block">
             <h2>{text.athletes}</h2>

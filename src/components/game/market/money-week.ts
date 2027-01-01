@@ -32,17 +32,21 @@ export interface CashAhead {
   weeks: FinanceHorizon["weeks"];
   /** The round that ends below zero, looking as far as the end of the season. */
   endsIn: number | null;
+  /** There is nothing left to run out: the club already owes money. */
+  overdrawn: boolean;
 }
 
 /** The saved calendar, home and away. The season ends before the forecast does. */
 export function cashAhead(career: CareerState): CashAhead {
   const last = career.fixtures.reduce((round, fixture) => Math.max(round, fixture.round), 0);
   const left = last - career.round + 1;
-  if (left < 1) return { weeks: [], endsIn: null };
+  const overdrawn = career.finances.budget < 0;
+  if (left < 1) return { weeks: [], endsIn: null, overdrawn };
   const { weeks } = projectFinanceHorizon(career, left);
   return {
     weeks: weeks.slice(0, 8),
-    endsIn: weeks.find((week) => week.closingCash < 0)?.round ?? null,
+    endsIn: overdrawn ? null : (weeks.find((week) => week.closingCash < 0)?.round ?? null),
+    overdrawn,
   };
 }
 

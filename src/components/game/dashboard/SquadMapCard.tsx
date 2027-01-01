@@ -32,6 +32,8 @@ export default function SquadMapCard({
   const byId = useMemo(() => new Map(players.map((p) => [p.id, p])), [players]);
   const [sector, setSector] = useState<(typeof SECTORS)[number]>("ALL");
   const [picked, setPicked] = useState<string | null>(null);
+  // Once chosen he stays: the way from the chart to his card crosses other players.
+  const [kept, setKept] = useState(false);
   const [frame, width] = useElementWidth<HTMLDivElement>(720);
   const marks = useRef(new Map<string, SVGGElement>());
 
@@ -134,9 +136,13 @@ export default function SquadMapCard({
                   data-starter={starters.includes(entry.id) || undefined}
                   data-quiet={quiet || undefined}
                   onPointerEnter={(event) => {
-                    if (event.pointerType === "mouse" && !quiet) setPicked(entry.id);
+                    if (event.pointerType === "mouse" && !quiet && !kept) setPicked(entry.id);
                   }}
-                  onClick={() => setPicked(entry.id)}
+                  onClick={() => {
+                    // Pressed again, he lets the mouse look around.
+                    setKept(!(kept && entry.id === active));
+                    setPicked(entry.id);
+                  }}
                   onKeyDown={(event) => {
                     if (event.key === "Enter" || event.key === " ") {
                       event.preventDefault();

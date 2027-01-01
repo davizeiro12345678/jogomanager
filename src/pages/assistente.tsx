@@ -1,9 +1,10 @@
 import { useMutation } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { GameShell } from "@/components/game/GameShell";
+import { NoClub } from "@/components/game/NoClub";
 import { NoCareer, ScreenHeader, SectionCard } from "@/components/game/screen-kit";
 import { Alert, AlertContent } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -17,6 +18,7 @@ import { useCareer } from "@/hooks/useCareer";
 import { assistantMessages, type AssistantText } from "@/i18n/assistant-messages";
 import { featureMessageLanguage, fillMessage } from "@/i18n/feature-messages";
 import { useT } from "@/i18n/provider";
+import { slotKey } from "@/lib/career-slot";
 import { aiErrorKey, type AiErrorKey } from "@/lib/ai-error";
 import {
   assistenteTatico,
@@ -66,7 +68,8 @@ function useAnswer(key: string) {
   return {
     answer: latest?.key === key ? latest.answer : stored,
     loading: request.isPending,
-    error: request.isError ? aiErrorKey(request.error) : null,
+    // The failure of another question says nothing about the answer on the screen.
+    error: request.isError && request.variables?.key === key ? aiErrorKey(request.error) : null,
     ask: (run: () => Promise<string>, askedKey = key) => request.mutate({ key: askedKey, run }),
   };
 }
@@ -145,6 +148,13 @@ function ToolCard({
 export function AssistentePage() {
   const { career, isLoading } = useCareer();
   if (!career) return <NoCareer loading={isLoading} />;
+  // What he would change here belongs to a team this coach no longer has.
+  if (career.sacked)
+    return (
+      <GameShell career={career}>
+        <NoClub />
+      </GameShell>
+    );
   return (
     <GameShell career={career}>
       <AssistantTools career={career} />
@@ -174,13 +184,14 @@ function AssistantTools({ career }: { career: CareerState }) {
   const askChat = useServerFn(chatIA);
 
   const keyFor = (tool: string) =>
-    `pfm3d:ai:${career.clubId}:${career.season}:${career.round}:${tool}`;
+    slotKey(`pfm3d:ai:${career.clubId}:${career.season}:${career.round}:${tool}`);
   const director = useAnswer(keyFor("diretor"));
   const scout = useAnswer(keyFor("olheiro"));
   const journalist = useAnswer(keyFor("jornalista"));
   const tactician = useAnswer(keyFor("tatico"));
-  const [question, setQuestion] = useState("");
-  const [asked, setAsked] = useState("");
+  const lastQuestion = keyFor("pergunta");
+  const [question, setQuestion] = useState(() => readAnswer(lastQuestion) ?? "");
+  const [asked, setAsked] = useState(question);
   const press = useAnswer(keyFor(`coletiva:${asked}`));
 
   const targets = career.scoutReports.slice(0, 12).map((r) => ({
@@ -196,7 +207,11 @@ function AssistantTools({ career }: { career: CareerState }) {
   function askTheManager() {
     const pergunta = question.trim();
     if (!pergunta) return;
+    const known = readAnswer(keyFor(`coletiva:${pergunta}`));
     setAsked(pergunta);
+    writeAnswer(lastQuestion, pergunta);
+    // Answered before in this round and not on the screen: it is shown, not paid for again.
+    if (known && pergunta !== asked) return;
     press.ask(
       () =>
         askPress({
@@ -358,6 +373,12 @@ function AssistantChat({
     onSuccess: (reply) => setMessages((prev) => [...prev, { role: "assistant", text: reply }]),
   });
 
+  const log = useRef<HTMLDivElement>(null);
+  // The box has a fixed height: what was just said is below its edge.
+  useEffect(() => {
+    if (log.current) log.current.scrollTop = log.current.scrollHeight;
+  }, [messages, request.isPending]);
+
   function send() {
     const message = draft.trim();
     if (!message || request.isPending) return;
@@ -371,6 +392,7 @@ function AssistantChat({
     <SectionCard title={text.chat}>
       <p className="text-sm text-muted-foreground">{text.chatHint}</p>
       <div
+        ref={log}
         role="log"
         aria-live="polite"
         aria-label={text.chatLog}

@@ -107,9 +107,11 @@ describe("league lists", () => {
     expect(leagueCountry(imported("Friendlies", "World"), "pt-BR")).toBe("Internacional");
     // The country is already beside the name, so it is not said again inside it.
     expect(leagueName(league("egy").name, "en")).toBe("Premier League");
-    expect(leagueName(league("x4632").name, "pt-BR")).toBe("2nd Division");
-    expect(leagueName(league("x5868").name, "pt-BR")).toBe("3 Lig Grupo 1");
+    expect(leagueName(league("x4632").name, "pt-BR")).toBe("2ª Divisão");
+    expect(leagueName(league("x5868").name, "pt-BR")).toBe("3. Lig Grupo 1");
     expect(leagueName(league("y5088").name, "en")).toBe("Primera Federación Group 2");
+    expect(leagueName(league("x4632").name, "en")).toBe("2nd Division");
+    expect(leagueName(league("y5228").name, "es")).toBe("Southern League · División Uno Sur");
   });
 
   it("does the same for the small directory of the quick match", () => {

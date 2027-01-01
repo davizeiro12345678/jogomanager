@@ -8,10 +8,16 @@ import { useAthleteSlots } from "@/hooks/useAthlete";
 import { useAuthUserId } from "@/hooks/useAuthUserId";
 import { careersMessages } from "@/i18n/careers-messages";
 import { featureMessageLanguage } from "@/i18n/feature-messages";
+import { AthleteAway } from "@/features/sandbox/AthleteAway";
+import { useSandboxSlot } from "@/hooks/useSandboxSlot";
 import { useT } from "@/i18n/provider";
 import "@/components/game/athlete.css";
 
 export function AthleteHub() {
+  return useSandboxSlot() ? <AthleteAway /> : <Athletes />;
+}
+
+function Athletes() {
   const owner = useAuthUserId() ?? null;
   const { lang } = useT();
   const text = careersMessages(lang);

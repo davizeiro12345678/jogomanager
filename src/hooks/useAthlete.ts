@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import type { PlayerCareerState } from "@/game/player-career/types";
 import { useAuthUserId } from "@/hooks/useAuthUserId";
+import { isSandboxSlot } from "@/lib/career-slot";
 import {
   ATHLETE_SLOTS,
   archiveAthleteConflictBackup,
@@ -521,7 +522,9 @@ export function useAthlete(slot: number) {
   /** False when this device could not store it, or another tab went on without this one. */
   const commit = useCallback(
     (next: PlayerCareerState): boolean => {
-      if (userId === undefined) return false;
+      // The athlete is part of the normal game, and free play may have changed the
+      // strength of the clubs that decide his matches.
+      if (userId === undefined || isSandboxSlot()) return false;
       const commitOwner = owner;
       const commitUser = userId;
       const kept = stored();

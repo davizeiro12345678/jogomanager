@@ -154,6 +154,14 @@ const projectConfig = defineConfig({
                 test: /[\\/]src[\\/](?:components[\\/]DiscordLink\.tsx|content[\\/]community\.ts|i18n[\\/]context\.ts|hooks[\\/]useAccessibility\.ts|lib[\\/]accessibility-preferences\.ts)$|[\\/]node_modules[\\/](?:scheduler[\\/]|use-sync-external-store[\\/]|react-dom[\\/](?:index\.js|cjs[\\/]react-dom\.(?:production|development)\.js)(?:$|\?))/,
               },
               {
+                // A few lines used by the match page and by the season engine. Without a
+                // piece of its own the bundler puts it in the engine, and the match page
+                // then downloads the whole career before the first frame.
+                name: "free-play-rival",
+                test: /[\\/]src[\\/]game[\\/]sandbox-rival\.ts$/,
+                includeDependenciesRecursively: false,
+              },
+              {
                 // Lazy routes share Vite's preload helper. If it lives in the
                 // app entry, each dynamic import pulls the entire entry back in.
                 name: "vite-preload",

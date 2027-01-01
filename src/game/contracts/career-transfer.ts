@@ -1,5 +1,6 @@
 import { migrateCareer } from "@/game/career-migration";
 import type { CareerState } from "@/game/types";
+import { isSandboxSlot } from "@/lib/career-slot";
 import { assertUntrustedJson } from "@/lib/untrusted-json";
 
 export const CAREER_TRANSFER_VERSION = 1 as const;
@@ -90,5 +91,7 @@ export function importCareerFile(text: string): CareerState {
     throw new Error("Este arquivo não é uma carreira compatível.");
   if (hash(JSON.stringify(parsed["career"])) !== parsed["checksum"])
     throw new Error("O arquivo da carreira está incompleto ou foi alterado.");
+  if (Object.hasOwn(parsed["career"], "sandbox") && !isSandboxSlot())
+    throw new Error("Este arquivo é de jogo livre. Abra-o dentro do jogo livre.");
   return migrateCareer(parsed["career"] as unknown as CareerState);
 }

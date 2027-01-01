@@ -29,6 +29,8 @@ import { FpsMeter, type FpsSample } from "./stadium/StadiumFpsMeter";
 import { RenderedFrameBridge } from "./stadium/RenderedFrameBridge";
 import type { RenderedFrameSample } from "./graphics-probe";
 import type { FpsMeasurementContext } from "@/game/fps-meter";
+import { rendererMetadata } from "@/game/graphics-renderer-metadata";
+import { whenFramesSettle } from "./stadium/settled-frames";
 import { StadiumScene } from "./stadium/StadiumScene";
 import { preloadPostFX } from "./post/preload-postfx";
 import { MatchLoading, MatchRendererStatus } from "./MatchLoading";
@@ -280,6 +282,8 @@ function Stadium3DImpl({
   const [canvasStatus, setCanvasStatus] = useState<CanvasStatus>("loading");
   const rendererReady = canvasStatus === "ready";
   const [drawnBackend, setDrawnBackend] = useState<GpuBackend | null>(null);
+  const uncovering = useRef<(() => void) | undefined>(undefined);
+  useEffect(() => () => uncovering.current?.(), []);
   useLayoutEffect(() => {
     let alive = true;
     // Fast path: WebGL2 is the stable default, so resolve it before paint.
@@ -392,6 +396,8 @@ function Stadium3DImpl({
               };
               capabilities?: { getMaxAnisotropy?: () => number };
             };
+            // Asked while the driver has nothing to do: later it answers at the end of its queue.
+            rendererMetadata(gl);
             if (!import.meta.env.DEV && r.debug) {
               r.debug.checkShaderErrors = false;
             }
@@ -437,8 +443,10 @@ function Stadium3DImpl({
             quality={quality}
             backend={backend}
             onFirstFrame={() => {
-              if (showStartupOverlay) setDrawnBackend(backend);
-              onFirstFrame?.();
+              uncovering.current = whenFramesSettle(() => {
+                if (showStartupOverlay) setDrawnBackend(backend);
+                onFirstFrame?.();
+              });
             }}
           />
           <PausedCameraFrames paused={paused} visible={visible} mode={mode} frameTick={frameTick} />

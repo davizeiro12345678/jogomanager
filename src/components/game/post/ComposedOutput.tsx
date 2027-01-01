@@ -1,6 +1,6 @@
 import { useFrame, useThree } from "@react-three/fiber";
-import { useEffect, useLayoutEffect, useState, type ReactNode } from "react";
-import { HalfFloatType, WebGLRenderTarget } from "three";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { HalfFloatType, WebGLRenderTarget, type WebGLRenderer } from "three";
 
 import {
   prepareOnLiveContext,
@@ -39,22 +39,43 @@ export function ComposedOutput<Effects>({
   load,
   holdStart = false,
   settled,
+  joining,
+  warm,
   children,
 }: {
   enabled: boolean;
   load: () => Promise<Effects>;
   holdStart?: boolean;
   settled?: Promise<unknown>;
+  /** True while pieces of the scene still have to join it with programs of their own. */
+  joining?: () => boolean;
+  /** Submits the programs of the effects themselves; returns their release. */
+  warm?: (effects: Effects, renderer: WebGLRenderer) => (() => void) | undefined;
   children: (effects: Effects) => ReactNode;
 }) {
   const { gl, scene, camera, invalidate } = useThree();
   const [effects, setEffects] = useState<Effects | null>(null);
   const [held, setHeld] = useState(() => (enabled || holdStart) && gl.info.render.frame === 0);
+  const warmed = useRef<(() => void) | undefined>(undefined);
   const [target] = useState(() => new WebGLRenderTarget(1, 1, { type: HalfFloatType }));
   const [output] = useState(() => {
     // The composer turns tone mapping off for the whole renderer while mounted.
     let canvasToneMapping = gl.toneMapping;
     const live = { scene, camera };
+    /** Not awaited: a download can hang. Submitted in time, the wait for the
+     * programs of the scene covers these as well. A restored context starts over. */
+    const warmEffects = (signal: AbortSignal) => {
+      if (!warm) return;
+      load()
+        .then((module) => {
+          if (signal.aborted || gl.getContext().isContextLost()) return;
+          const previous = warmed.current;
+          warmed.current = warm(module, gl);
+          // After the new one, which then finds the programs they share.
+          previous?.();
+        })
+        .catch(() => {});
+    };
     return {
       live,
       restoreToneMapping: () => {
@@ -66,14 +87,16 @@ export function ComposedOutput<Effects>({
           prepare: async (kind, behindLoading, signal) => {
             if (behindLoading) await settled;
             if (signal.aborted) return;
-            await prepareOnLiveContext(gl.getContext(), gl.domElement, signal, () =>
-              prepareOutput(gl, live.scene, live.camera, signal, {
+            await prepareOnLiveContext(gl.getContext(), gl.domElement, signal, () => {
+              if (kind === "composed") warmEffects(signal);
+              return prepareOutput(gl, live.scene, live.camera, signal, {
                 held: behindLoading,
+                ...(joining ? { joining } : {}),
                 ...(kind === "canvas"
                   ? { output: { target: null, toneMapping: canvasToneMapping } }
                   : {}),
-              }),
-            );
+              });
+            });
           },
           compose: (composed) => setComposedTarget(gl, composed ? target : null),
           show: (module) => {
@@ -98,6 +121,8 @@ export function ComposedOutput<Effects>({
     () => () => {
       setComposedTarget(gl, null);
       target.dispose();
+      warmed.current?.();
+      warmed.current = undefined;
     },
     [gl, target],
   );

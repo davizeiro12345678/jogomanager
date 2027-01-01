@@ -4,6 +4,7 @@
  * device has already shown is kept apart, in its own entry of the browser.
  */
 import type { CareerState } from "@/game/types";
+import { slotKey } from "@/lib/career-slot";
 
 export type MomentKind = "goal" | "win" | "signing" | "promotion" | "title";
 
@@ -70,7 +71,8 @@ export function careerMoments(
   // The two markets write different news, but the same line in the ledger.
   const line = `signing-${career.clubId}-${season}-`;
   const signing = career.financeLedger?.find(({ id }) => id.startsWith(line));
-  const key = signing?.id.slice(line.length) ?? "";
+  // Signed twice in a season, the second line carries a number: see freshLedgerId.
+  const key = signing?.id.slice(line.length).replace(/~\d+$/, "") ?? "";
   const signed = career.players[key] ?? career.players[`real-${key}`];
   if (signing && signed && signing.round === round)
     moments.push({
@@ -132,7 +134,7 @@ type Seen = Record<string, { at: number; ids: string[] }>;
 
 function readSeen(storage: Pick<Storage, "getItem">): Seen {
   try {
-    const saved: unknown = JSON.parse(storage.getItem(STORAGE_KEY) ?? "{}");
+    const saved: unknown = JSON.parse(storage.getItem(slotKey(STORAGE_KEY)) ?? "{}");
     return saved && typeof saved === "object" && !Array.isArray(saved) ? (saved as Seen) : {};
   } catch {
     return {};
@@ -186,7 +188,7 @@ export function claimMoment(
   const ids = [...new Set([...current, ...shown])].slice(0, EVENTS);
   try {
     storage.setItem(
-      STORAGE_KEY,
+      slotKey(STORAGE_KEY),
       JSON.stringify({
         ...Object.fromEntries(Object.entries(others).slice(1 - STORIES)),
         [story]: { at, ids },

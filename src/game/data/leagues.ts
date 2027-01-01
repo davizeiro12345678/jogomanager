@@ -4,6 +4,7 @@ import { ACCESS_LEAGUES } from "./leagues-access";
 import { EXTRA_LEAGUES } from "./leagues-extra";
 import { WORLD_LEAGUES } from "./leagues-world";
 import { applyLeagueFill } from "./leagues-fill";
+import { FORMER_CLUBS } from "./former-clubs";
 import { applyMembership, CATALOG_ALIASES } from "./league-memberships";
 import { SERIE_D_IDS } from "./serie-d";
 
@@ -1121,6 +1122,8 @@ const BASE_LEAGUES: League[] = [
   ...ACCESS_LEAGUES,
 ];
 
+export { CATALOG_ALIASES };
+
 /** Retain old identities for named rosters and careers from previous catalogs. */
 export const LEGACY_LEAGUES: League[] = BASE_LEAGUES.map((l) => ({
   ...l,
@@ -1166,6 +1169,14 @@ export const LEAGUES: League[] = current;
 export const CLUBS: Record<string, Club> = {
   ...legacyClubs,
   ...Object.fromEntries(LEAGUES.flatMap((l) => l.clubs).map((c) => [c.id, c])),
+  // A club known from its state league plays the season in its division.
+  ...Object.fromEntries(
+    LEAGUES.filter((l) => /^bra\d?$/.test(l.id))
+      .flatMap((l) => l.clubs)
+      .map((c) => [c.id, c]),
+  ),
+  // Last: the first clubs of this list are the ones a draw without a league falls back to.
+  ...Object.fromEntries(FORMER_CLUBS.map((c) => [c.id, c])),
 };
 
 /** The clubs as the game ships them, kept while the open world changes them, to put them back. */
@@ -1174,6 +1185,21 @@ export const officialClubs = new Map<
   Pick<Club, "name" | "short" | "primary" | "secondary" | "strength">
 >();
 
+let reportMissing: ((id: string) => void) | undefined;
+const missing = new Set<string>();
+/** Tells who can fetch a league that a save names and the game does not ship. */
+export function whenLeagueIsMissing(listener: (id: string) => void) {
+  reportMissing = listener;
+  for (const id of missing) listener(id);
+}
+
 export function getLeague(id: string): League {
-  return LEAGUES.find((l) => l.id === id) ?? LEGACY_LEAGUES.find((l) => l.id === id) ?? LEAGUES[0]!;
+  const found = LEAGUES.find((l) => l.id === id) ?? LEGACY_LEAGUES.find((l) => l.id === id);
+  if (found) return found;
+  // The server answers for any id a request brings, so the memory of them is short.
+  if (id && !missing.has(id) && missing.size < 20) {
+    missing.add(id);
+    reportMissing?.(id);
+  }
+  return LEAGUES[0]!;
 }

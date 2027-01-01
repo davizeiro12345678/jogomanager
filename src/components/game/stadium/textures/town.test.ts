@@ -8,7 +8,9 @@ function record(time: "dia" | "noite", club: string) {
   const context = {
     fillStyle: "",
     beginPath() {},
-    arc() {},
+    ellipse() {},
+    scale() {},
+    createLinearGradient: () => ({ addColorStop() {} }),
     fill() {},
     fillRect(x: number, y: number, w: number, h: number) {
       rects.push([x, y, w, h, this.fillStyle]);
@@ -25,7 +27,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 it("builds the same town for a club at any hour, and another one for its rival", () => {
   const blocks = (rects: Rect[]) =>
-    rects.filter(([, , w]) => w > 10 && w < 2048).map(([x, y, w, h]) => [x, y, w, h]);
+    rects.filter(([, , w, h]) => w > 10 && w < 2048 && h > 20).map(([x, y, w, h]) => [x, y, w, h]);
   const home = blocks(record("dia", "vas"));
   expect(home.length).toBeGreaterThan(60);
   expect(blocks(record("dia", "vas"))).toEqual(home);
@@ -35,7 +37,7 @@ it("builds the same town for a club at any hour, and another one for its rival",
 
 it("keeps every block on the ground and closes the whole street", () => {
   const rects = record("noite", "vas");
-  for (const [, y, w, h] of rects.filter(([, , w]) => w > 10)) {
+  for (const [, y, w, h] of rects.filter(([, , w, h]) => w > 10 && h > 20)) {
     expect(y).toBeGreaterThanOrEqual(0);
     expect(y + h).toBeCloseTo(128, 6);
     expect(w).toBeGreaterThan(0);

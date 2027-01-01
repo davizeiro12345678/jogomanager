@@ -35,7 +35,7 @@ export function useCoinService(career: CareerState, paid: PaidCareer, words: Ser
     apply: CareerChange;
     done: string;
   }) {
-    if (!userId || running.current || paid.locked) return;
+    if (career.sandbox || !userId || running.current || paid.locked) return;
     running.current = true;
     setBusy(key);
     try {

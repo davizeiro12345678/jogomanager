@@ -8,7 +8,7 @@ export function useActiveTimeTracking(career: CareerState | null, signedIn: bool
   const lastInteraction = useRef(0);
 
   useEffect(() => {
-    if (!career || !signedIn || !getConfiguredSupabaseClient()) return;
+    if (!career || career.sandbox || !signedIn || !getConfiguredSupabaseClient()) return;
     lastInteraction.current = Date.now();
     const markActive = () => {
       lastInteraction.current = Date.now();

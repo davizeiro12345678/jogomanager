@@ -8,6 +8,8 @@ import { NoCareer, SectionCard } from "@/components/game/screen-kit";
 import { toneFor } from "@/components/ui/hud-tone";
 import { NearViewport } from "@/components/ui/near-viewport";
 import { CLUBS, getLeague } from "@/game/data/leagues";
+import { tableGroups } from "@/game/standings";
+import { leagueClubIds } from "@/game/league-clubs";
 import { pyramidZones } from "@/game/pyramid";
 import { computeTable, roundFixtures } from "@/game/season";
 import type { CareerState } from "@/game/types";
@@ -33,6 +35,13 @@ export function LeaguePage() {
   const table = computeTable(career);
   const position = table.findIndex((r) => r.clubId === career.clubId) + 1;
   const row = table[position - 1];
+  // In a divided league the place is the one in the group, as in the tables below.
+  const group = tableGroups(career.leagueId, leagueClubIds(career), career.fixtures)?.find((ids) =>
+    ids.includes(career.clubId),
+  );
+  const place = group
+    ? table.filter((r) => group.includes(r.clubId)).findIndex((r) => r.clubId === career.clubId) + 1
+    : position;
   const zone = pyramidZones(
     career.leagueId,
     table.length,
@@ -68,7 +77,7 @@ export function LeaguePage() {
           <div className="file-ledger">
             <LedgerEntry
               label={words.position}
-              value={started ? fillMessage(words.place, { n: position }) : "—"}
+              value={started ? fillMessage(words.place, { n: place }) : "—"}
               tone={
                 !started
                   ? undefined

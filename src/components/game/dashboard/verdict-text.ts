@@ -6,6 +6,7 @@ import { fillMessage } from "@/i18n/feature-messages";
 export function verdictText(readiness: MatchReadiness, words: DashboardMessages) {
   const { verdict, out, tired, missing } = readiness;
   if (verdict === "ready") return words.ready;
+  if (verdict === "keeper") return words.noKeeper;
   if (verdict === "short")
     return fillMessage(missing === 1 ? words.shortOne : words.shortMany, { n: missing });
   const players = verdict === "out" ? out : tired;

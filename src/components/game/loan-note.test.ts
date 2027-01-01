@@ -141,6 +141,8 @@ describe.each(NOTES)("a player on loan, in %s", (lang, note) => {
         update: () => true,
         locked: false,
         words: squadMessages(lang),
+        expanded: true,
+        onExpand: () => undefined,
       }),
     );
     const release = talkMessages(lang).liberar;

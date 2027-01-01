@@ -35,8 +35,8 @@ export function clubAttention(career: CareerState): Attention[] {
 
   // The same week and the same calendar as the finance page: one club, one verdict.
   const week = weekOf(career, true);
-  const { endsIn } = cashAhead(career);
-  if (week.risk !== "estável" || endsIn !== null)
+  const { endsIn, overdrawn } = cashAhead(career);
+  if (week.risk !== "estável" || endsIn !== null || overdrawn)
     list.push({ kind: "money", week, endsIn, ...(week.risk === "crítico" ? bad(6) : warn(3)) });
 
   const cornered = career.pressure >= HIGH_PRESSURE || career.approval < TRUST.warn;

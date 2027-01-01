@@ -150,6 +150,20 @@ describe("persistent crowd slots", () => {
     expect(mesh.instanceMatrix.updateRanges).toEqual([{ start: 3999 * 16, count: 16 }]);
     dispose();
   });
+  it("allocates the shirts with the mesh, so nobody sitting down builds a new program", () => {
+    select([]);
+    const { meshes, dispose } = fixture();
+    const attach = observed.memos.find(
+      (value) => Array.isArray(value) && typeof value[0] === "function",
+    ) as ((mesh: THREE.InstancedMesh) => void)[];
+    expect(attach).toHaveLength(3);
+    meshes.forEach((mesh, tier) => {
+      expect(mesh.instanceColor).toBeNull();
+      attach[tier]!(mesh);
+      expect(mesh.instanceColor!.count).toBe(5120);
+    });
+    dispose();
+  });
   it("caps detailed spectators and connects chance/protest uniforms and the stand light without extra draws", () => {
     select(
       Array.from({ length: 500 }, (_, index) => index),

@@ -1,4 +1,5 @@
 import { CLUBS, LEAGUES, getLeague } from "./data/leagues";
+import { FORMER_LEAGUE_NAMES } from "./data/former-league-names";
 import type { CareerState } from "./types";
 
 export type AchievementTier = "bronze" | "prata" | "ouro";
@@ -255,6 +256,8 @@ function promotedGems(state: CareerState): boolean {
 
 /** Avalia o estado da carreira e retorna os ids de conquistas recém-desbloqueadas. */
 export function evaluateAchievements(state: CareerState): string[] {
+  // Free play never counts, wherever it is asked.
+  if (state.sandbox) return [];
   const already = new Set(state.achievements ?? []);
   const unlocked: string[] = [];
   const unlock = (id: string) => {
@@ -273,7 +276,11 @@ export function evaluateAchievements(state: CareerState): string[] {
   if (state.history.some((h) => h.position === 2)) unlock("vice-campeao");
 
   // Any league title, of this division or of one the club has left, is not a cup.
-  const leagueNames = new Set(LEAGUES.map(({ name }) => name));
+  const leagueNames = new Set([
+    ...LEAGUES.map(({ name }) => name),
+    ...FORMER_LEAGUE_NAMES,
+    "Brasileirão Série D",
+  ]);
   const cupTrophies = state.trophies.filter((t) => !leagueNames.has(t.name));
   if (cupTrophies.some((t) => !CONTINENTAL_NAMES.has(t.name))) unlock("campeao-copa");
   if (cupTrophies.some((t) => CONTINENTAL_NAMES.has(t.name))) unlock("campeao-continental");
@@ -329,7 +336,8 @@ export function careerMilestones(state: CareerState): Milestone[] {
       id: "jogos",
       label: "Partidas comandadas",
       value: log.length,
-      target: step(log.length, [10, 50, 100, 250, 500]),
+      // The save keeps the last 400 matches, so a goal above that is never reached.
+      target: step(log.length, [10, 50, 100, 250, 400]),
     },
     { id: "vitorias", label: "Vitórias", value: wins, target: step(wins, [1, 10, 50, 100, 250]) },
     { id: "gols", label: "Gols marcados", value: goals, target: step(goals, [50, 150, 400, 1000]) },

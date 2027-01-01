@@ -8,6 +8,7 @@ import {
   prepareOutput,
   setComposedTarget,
   setOutputHeld,
+  setSideDraws,
   type OutputRenderer,
 } from "./composed-output";
 
@@ -108,6 +109,51 @@ describe("composed output programs", () => {
     expect(done).toHaveBeenCalledWith("ready");
     // Forty meshes in slices of eight, once.
     expect(compile).toHaveBeenCalledTimes(5);
+  });
+
+  it("gives pieces that still join the scene a pass of their own", async () => {
+    const { renderer, programs } = fakeRenderer();
+    const scene = meshes(4);
+    let joining = true;
+    const done = vi.fn();
+    void prepareOutput(renderer, scene, camera, new AbortController().signal, {
+      held: true,
+      joining: () => joining,
+    }).then(done);
+    await vi.advanceTimersByTimeAsync(200);
+    // Cached programs would have ended the wait here, before the merged stands came.
+    expect(done).not.toHaveBeenCalled();
+    scene.add(new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial()));
+    joining = false;
+    await vi.advanceTimersByTimeAsync(100);
+    expect(done).toHaveBeenCalledWith("ready");
+    expect(programs).toHaveLength(5);
+  });
+
+  it("never waits for ever for a piece that does not come", async () => {
+    const { renderer } = fakeRenderer();
+    const done = vi.fn();
+    void prepareOutput(renderer, meshes(1), camera, new AbortController().signal, {
+      held: true,
+      timeoutMs: 400,
+      joining: () => true,
+    }).then(done);
+    await vi.advanceTimersByTimeAsync(600);
+    expect(done).toHaveBeenCalledWith("timed-out");
+  });
+
+  it("prepares what is drawn by hand for the target it is drawn into", async () => {
+    const { renderer, seen, current } = fakeRenderer();
+    setComposedTarget(renderer, target);
+    const scene = meshes(1);
+    const mask = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.ShaderMaterial());
+    const own = {} as THREE.WebGLRenderTarget;
+    setSideDraws(scene.children[0]!, [{ object: mask, target: own }]);
+    void prepareOutput(renderer, scene, camera, new AbortController().signal, { held: true });
+    await vi.advanceTimersByTimeAsync(100);
+    const drawn = seen.filter((entry) => entry.objects.includes(mask));
+    expect(drawn.map((entry) => entry.target)).toEqual([own]);
+    expect(current()).toBeNull();
   });
 
   it("prepares the canvas programs while the composed picture is still in use", async () => {

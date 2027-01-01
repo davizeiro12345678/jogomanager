@@ -1,7 +1,8 @@
 import { useEffect } from "react";
 import type { OnboardingVisit } from "@/game/onboarding";
+import { slotKey } from "@/lib/career-slot";
 
-const key = (clubId: string) => `jm.onboarding:${clubId}`;
+const key = (clubId: string) => slotKey(`jm.onboarding:${clubId}`);
 
 export function readOnboardingVisits(clubId: string): Set<OnboardingVisit> {
   try {

@@ -2,10 +2,18 @@ import { Toaster as Sonner } from "sonner";
 
 type ToasterProps = React.ComponentProps<typeof Sonner>;
 
+/** The library's own colours are too pale to read on its grounds; text needs 4.5. */
+const INK = {
+  "--success-text": "var(--notice-success)",
+  "--warning-text": "var(--notice-warning)",
+  "--info-text": "var(--notice-info)",
+} as React.CSSProperties;
+
 const Toaster = ({ ...props }: ToasterProps) => {
   return (
     <Sonner
       className="toaster group"
+      style={INK}
       toastOptions={{
         classNames: {
           toast:

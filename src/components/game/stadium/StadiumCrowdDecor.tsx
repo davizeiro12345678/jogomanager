@@ -172,13 +172,14 @@ transformed.xz += bannerHang.xz * (0.06 * sin(bannerA) + 0.03 * sin(bannerB));`,
               position={[x * tifo.centerX, tifo.centerY, 0]}
               rotation={[0, x > 0 ? -Math.PI / 2 : Math.PI / 2, 0]}
             >
-              <meshStandardMaterial
+              {/* Matt paper: the shine of the standard material cost a shared chip 0.15 ms. */}
+              <meshLambertMaterial
                 map={mosaic}
-                roughness={0.95}
                 transparent
                 alphaTest={0.28}
                 opacity={0.92}
-                depthWrite={false}
+                // The printed crowd is drawn later: without depth its rows came
+                // back over the letters they stand behind.
                 side={THREE.DoubleSide}
                 forceSinglePass
               />

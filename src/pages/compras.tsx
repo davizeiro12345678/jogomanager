@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { GameShell } from "@/components/game/GameShell";
 import { LedgerEntry } from "@/components/game/LedgerEntry";
 import { EmptyState, SectionCard } from "@/components/game/screen-kit";
+import { ManageSubscription } from "@/components/store/ManageSubscription";
 import { Button } from "@/components/ui/button";
 import { ChangingNumber } from "@/components/ui/changing-number";
 import { StatePanel } from "@/components/ui/content-state";
@@ -137,6 +138,9 @@ export function ComprasPage() {
                   : words.pass}
               </p>
             ) : null}
+            <div className="mb-6 empty:hidden">
+              <ManageSubscription />
+            </div>
 
             <SectionCard
               title={words.history}

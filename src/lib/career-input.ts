@@ -74,7 +74,11 @@ const CareerInput = z.object({
 
 export function parseCareerInput(input: unknown) {
   assertUntrustedJson(input);
-  return CareerInput.parse(input);
+  const parsed = CareerInput.parse(input);
+  // Free play may have any money, squad or rules: it stays on the device.
+  if (Object.hasOwn(parsed.state, "sandbox"))
+    throw new Error("Carreira de jogo livre não vai para a nuvem.");
+  return parsed;
 }
 
 const CareerOwner = z.object({ expectedOwnerId: z.string().uuid() });

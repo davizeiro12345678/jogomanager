@@ -71,7 +71,8 @@ export function mosaicTexture(short: string, a: string, b: string) {
   const key = `${short}|${a}|${b}`;
   const hit = _mosaic.get(key);
   if (hit !== undefined) return hit;
-  const made = cv(256, 128);
+  // Twice the pixels of the grid the cards are laid out in, for a clean cut.
+  const made = cv(512, 256);
   if (!made) {
     _mosaic.set(key, null);
     return null;
@@ -80,19 +81,29 @@ export function mosaicTexture(short: string, a: string, b: string) {
   const letters = cardLetters(short);
   const ink = bannerInk(a, b);
   const rand = rng(0x70f0);
-  // Individual 0.5 m-ish cards in a raked tier. The canvas is transparent,
-  // so gaps expose real stadium geometry and close-range spectators.
+  // Cards of 60 cm in a raked tier. The canvas is transparent, so the heads and
+  // the steps show between the rows and where somebody holds none.
+  ctx.scale(2, 2);
   const cardWidth = 3;
   const cardHeight = 7;
   ctx.clearRect(0, 0, 256, 128);
   for (let y = 0; y < 128; y += cardHeight) {
     for (let x = 0; x < 256; x += cardWidth) {
       const r = rand();
-      if (r < 0.14) continue; // an empty seat or a supporter not holding a card
+      if (r < 0.045) continue; // an empty seat or a supporter not holding a card
       const inked = letters?.((x + 1.5) / 256, 1 - (y + 3.5) / 128);
-      ctx.fillStyle = r < 0.16 ? "#20252b" : inked ? ink : a;
-      ctx.globalAlpha = 0.88 + rand() * 0.12;
-      ctx.fillRect(x + 0.3 + (rand() - 0.5) * 0.35, y + 0.65 + (rand() - 0.5) * 0.45, 2.4, 5.7);
+      const left = x + 0.2 + (rand() - 0.5) * 0.3;
+      const top = y + 0.7 + (rand() - 0.5) * 0.9;
+      ctx.fillStyle = r < 0.06 ? "#20252b" : inked ? ink : a;
+      ctx.fillRect(left, top, 2.65, 5.6);
+      // No two arms hold the paper at the same angle to the light, and the row
+      // above leaves its shade along the top of each one.
+      ctx.fillStyle = "#0a0d12";
+      ctx.globalAlpha = rand() * 0.2;
+      ctx.fillRect(left, top, 2.65, 5.6);
+      ctx.globalAlpha = 0.22;
+      ctx.fillRect(left, top, 2.65, 0.9);
+      ctx.globalAlpha = 1;
     }
   }
   ctx.globalAlpha = 1;

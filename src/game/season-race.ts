@@ -1,6 +1,5 @@
-import { getLeague } from "./data/leagues";
-import { leagueClubIds } from "./pyramid";
-import { tableFromFixtures } from "./standings";
+import { leagueClubIds } from "./league-clubs";
+import { leagueTable } from "./standings";
 import type { CareerState } from "./types";
 
 export interface RaceClub {
@@ -20,17 +19,18 @@ export function seasonRace(
   career: Pick<CareerState, "leagueId" | "leagueClubs" | "fixtures" | "clubId">,
 ): SeasonRace {
   const ids = leagueClubIds(career as CareerState);
-  const played = career.fixtures.filter((f) => f.homeGoals !== null && f.awayGoals !== null);
+  const played = career.fixtures.filter(
+    (f) => !f.stage && f.homeGoals !== null && f.awayGoals !== null,
+  );
   const rounds = played.reduce((last, f) => Math.max(last, f.round), 0);
   const clubs = new Map(
     ids.map((clubId): [string, RaceClub] => [clubId, { clubId, positions: [], points: [] }]),
   );
-  const country = getLeague(career.leagueId).country;
   for (let round = 1; round <= rounds; round++) {
-    const table = tableFromFixtures(
+    const table = leagueTable(
+      career.leagueId,
       ids,
       played.filter((f) => f.round <= round),
-      country,
     );
     table.forEach((row, index) => {
       const club = clubs.get(row.clubId);

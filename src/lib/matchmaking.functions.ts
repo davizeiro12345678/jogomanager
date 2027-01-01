@@ -1,8 +1,9 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
-import { CLUBS } from "@/game/data/leagues";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { CLUBS } from "@/game/data/leagues";
+import { isOnlineClub } from "@/lib/online-clubs";
 
 const JoinRequest = z
   .object({
@@ -38,7 +39,7 @@ export const joinMatchmakingQueue = createServerFn({ method: "POST" })
       return { ok: false, reason: "unavailable" };
     const region = configuredMatchmakingRegion(getServerEnv);
     if (!region) return { ok: false, reason: "unavailable" };
-    if (!Object.hasOwn(CLUBS, data.clubId)) return { ok: false, reason: "invalid_club" };
+    if (!isOnlineClub(CLUBS, data.clubId)) return { ok: false, reason: "invalid_club" };
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const rpc = supabaseAdmin.rpc.bind(supabaseAdmin) as unknown as (
       name: string,

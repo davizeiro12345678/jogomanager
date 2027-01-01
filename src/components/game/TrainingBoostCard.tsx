@@ -8,6 +8,7 @@ import { SectionCard } from "@/components/game/screen-parts";
 import { Button } from "@/components/ui/button";
 import { buttonVariants } from "@/components/ui/button-variants";
 import type { CareerState } from "@/game/types";
+import { useAuthUserId } from "@/hooks/useAuthUserId";
 import type { PaidCareer } from "@/hooks/usePaidCareerChanges";
 import { featureMessageLanguage, fillMessage } from "@/i18n/feature-messages";
 import { useT } from "@/i18n/provider";
@@ -20,6 +21,7 @@ const BOOST_QUERY_KEY = ["training-boost"] as const;
 export function TrainingBoostCard({ career, paid }: { career: CareerState; paid: PaidCareer }) {
   const { lang } = useT();
   const words = serviceMessages(lang);
+  const guest = useAuthUserId() === null;
   const queryClient = useQueryClient();
   const fetchState = useServerFn(getBoostState);
   const activate = useServerFn(activateTrainingBoost);
@@ -45,7 +47,7 @@ export function TrainingBoostCard({ career, paid }: { career: CareerState; paid:
       if (applied) toast.success(words.boostDone);
       else toast.error(words.boostAway);
     } catch {
-      toast.error(words.boostSignIn);
+      toast.error(guest ? words.boostSignIn : words.failed);
     } finally {
       setBusy(false);
     }
@@ -55,7 +57,13 @@ export function TrainingBoostCard({ career, paid }: { career: CareerState; paid:
     <SectionCard title={words.boost}>
       <p className="file-note">{words.boostHint}</p>
       <p role="status" className="mt-2">
-        {boost.isError ? words.boostGuest : fillMessage(words.boostLeft, { n: left })}
+        {guest
+          ? words.boostGuest
+          : boost.data
+            ? fillMessage(words.boostLeft, { n: left })
+            : boost.isError
+              ? words.boostUnread
+              : words.boostReading}
         {until
           ? ` · ${fillMessage(words.boostUntil, {
               day: new Date(until).toLocaleDateString(featureMessageLanguage(lang), {
@@ -74,6 +82,16 @@ export function TrainingBoostCard({ career, paid }: { career: CareerState; paid:
             onClick={() => void start()}
           >
             {until ? words.boostMore : words.boostStart}
+          </Button>
+        ) : // Trying again clears the error; the pressed button stays while the answer is on its way.
+        !guest && boost.isFetched && !boost.data ? (
+          <Button
+            type="button"
+            variant="outline"
+            loading={boost.isFetching}
+            onClick={() => void boost.refetch()}
+          >
+            {words.boostRetry}
           </Button>
         ) : (
           <Link to="/loja" className={buttonVariants({ variant: "outline" })}>

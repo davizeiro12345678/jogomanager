@@ -10,7 +10,7 @@ import { Crest } from "@/components/game/Crest";
 import { Flag } from "@/components/game/Flag";
 import { ManagerPortrait } from "@/components/game/ManagerPortrait";
 import { Button } from "@/components/ui/button";
-import { EmptyState } from "@/components/ui/content-state";
+import { EmptyState, ErrorPanel, SkeletonRows } from "@/components/ui/content-state";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
@@ -24,8 +24,11 @@ import {
   DEFAULT_MANAGER_LOOK,
 } from "@/game/manager-profile";
 import type { ManagerAttributes, ManagerLook, ManagerPersonality } from "@/game/types";
+import { bandMessages } from "@/features/sandbox/band-messages";
 import { preloadCareerOpening, useCareerStart } from "@/hooks/useCareerStart";
+import { useMoreLeagues } from "@/hooks/useMoreLeagues";
 import { useT } from "@/i18n/context";
+import { useSandboxSlot } from "@/hooks/useSandboxSlot";
 import { featureMessageLanguage, fillMessage } from "@/i18n/feature-messages";
 import { managerCreationMessages } from "@/i18n/manager-creation-messages";
 import { leagueCountry, leagueLabel } from "@/lib/league-options";
@@ -71,7 +74,10 @@ async function warmUpSquad(clubId: string) {
   }
 }
 
+const FreePlayBand = lazy(() => import("@/features/sandbox/FreePlayBand"));
+
 export function NewCareer() {
+  const freePlay = useSandboxSlot();
   const navigate = useNavigate();
   const { lang } = useT();
   const text = managerCreationMessages(lang);
@@ -81,7 +87,11 @@ export function NewCareer() {
   const [name, setName] = useState("");
   const nameBlocked = containsProfanity(name);
   const [age, setAge] = useState(38);
+  const more = useMoreLeagues();
   const [catalog, setCatalog] = useState(newCareerLeagues);
+  useEffect(() => {
+    if (more.state === "ready") setCatalog(newCareerLeagues());
+  }, [more.state]);
   const [country, setCountry] = useState(catalog[0]!.id);
   const [look, setLook] = useState<ManagerLook>({
     ...DEFAULT_MANAGER_LOOK,
@@ -214,6 +224,11 @@ export function NewCareer() {
 
   return (
     <main className="career-create" lang={featureMessageLanguage(lang)} dir="ltr">
+      {freePlay ? (
+        <Suspense fallback={null}>
+          <FreePlayBand />
+        </Suspense>
+      ) : null}
       <header className="career-top">
         <Link to="/" className="creation-link">
           <ArrowLeft size={16} aria-hidden="true" />
@@ -244,6 +259,9 @@ export function NewCareer() {
             </Link>
             <Link to="/clube/novo" className="creation-link">
               {text.ownClub}
+            </Link>
+            <Link to="/sandbox" className="creation-link">
+              {bandMessages(lang).badge}
             </Link>
           </p>
         </div>
@@ -326,7 +344,12 @@ export function NewCareer() {
                   />
                 )}
               </Suspense>
-              {step === 3 && (
+              {step !== 3 || more.state === "ready" ? null : more.state === "failed" ? (
+                <ErrorPanel retryLabel={text.retry} onRetry={more.retry} />
+              ) : (
+                <SkeletonRows />
+              )}
+              {step === 3 && more.state === "ready" && (
                 <>
                   <div className="creation-pair">
                     <Field label={text.search}>

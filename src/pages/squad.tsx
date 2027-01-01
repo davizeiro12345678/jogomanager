@@ -5,12 +5,15 @@ import { toast } from "sonner";
 
 import { playerForDisplay } from "@/game/player-development";
 
+import { useAnnouncedUpdate } from "@/components/game/career-change";
 import { GameShell } from "@/components/game/GameShell";
 
 import { LedgerEntry } from "@/components/game/LedgerEntry";
+import { NoClub } from "@/components/game/NoClub";
 import { NoCareer } from "@/components/game/screen-kit";
 import { DressingRoom } from "@/components/game/squad/DressingRoom";
 import { LineupEditor } from "@/components/game/squad/LineupEditor";
+import { openTalk } from "@/components/game/squad/room-talk";
 import { PlayerList } from "@/components/game/squad/PlayerList";
 import { SquadFirst } from "@/components/game/squad/SquadFirst";
 
@@ -75,8 +78,9 @@ function PlayerSheetWindow(props: ComponentProps<Sheet>) {
 
 /** The case to settle and who plays come first; the figures and the list follow. */
 export function SquadPage() {
-  const { career: ready, settling, update, saving, status, isLoading } = useCareer();
-  const paid = usePaidCareerChanges({ career: ready, saving, status, update });
+  const { career: ready, settling, update: save, saving, status, isLoading } = useCareer();
+  const update = useAnnouncedUpdate(save);
+  const paid = usePaidCareerChanges({ career: ready, saving, status, update: save });
   const { locked } = paid;
   // Swapping a starter saves the career; keep the page in place meanwhile.
   const career = ready ?? settling;
@@ -86,12 +90,20 @@ export function SquadPage() {
   const locale = featureMessageLanguage(lang);
   const [sheet, setSheet] = useState<Player | null>(null);
   const [chosen, setChosen] = useState<number | null>(null);
+  const [wholeRoom, setWholeRoom] = useState(false);
   useMarkOnboardingVisit(career?.clubId, "squad");
   useEffect(() => {
     // Only a head start: if it fails, opening a player asks again.
     loadPlayerSheet().catch(() => undefined);
   }, []);
   if (!career) return <NoCareer loading={isLoading} />;
+  // What he would change here belongs to a team this coach no longer has.
+  if (career.sacked)
+    return (
+      <GameShell career={career}>
+        <NoClub />
+      </GameShell>
+    );
 
   const players = Object.values(career.players)
     .filter((p) => p.clubId === career.clubId)
@@ -128,6 +140,12 @@ export function SquadPage() {
             flushSync(() => setChosen(career.lineup.indexOf(pid)));
             document.getElementById("lineup-options")?.focus();
           }}
+          onTalk={(pid) => {
+            if (openTalk(pid)) return;
+            // The room lists three at first, and he may be further down.
+            flushSync(() => setWholeRoom(true));
+            openTalk(pid);
+          }}
         />
 
         <LineupEditor
@@ -139,7 +157,14 @@ export function SquadPage() {
           words={words}
         />
 
-        <DressingRoom career={career} update={update} locked={locked} words={words} />
+        <DressingRoom
+          career={career}
+          update={update}
+          locked={locked}
+          words={words}
+          expanded={wholeRoom}
+          onExpand={setWholeRoom}
+        />
 
         <div className="file-ledger" role="group" aria-label={words.numbers}>
           <LedgerEntry
@@ -193,19 +218,21 @@ export function SquadPage() {
           props={{ players, starters: career.lineup, onOpen: setSheet }}
         />
 
-        <details className="file-more">
-          <summary>
-            <span className="min-w-0 flex-1">
-              <strong>{first.services}</strong>
-              <small>{injured ? first.servicesInjured : first.servicesHint}</small>
-            </span>
-            <ChevronDown size={18} aria-hidden="true" />
-          </summary>
-          <div className="squad-services">
-            <InjuryRecoveryCard career={career} paid={paid} />
-            <CareerUpgradesCard career={career} paid={paid} />
-          </div>
-        </details>
+        {career.sandbox ? null : (
+          <details className="file-more">
+            <summary>
+              <span className="min-w-0 flex-1">
+                <strong>{first.services}</strong>
+                <small>{injured ? first.servicesInjured : first.servicesHint}</small>
+              </span>
+              <ChevronDown size={18} aria-hidden="true" />
+            </summary>
+            <div className="squad-services">
+              <InjuryRecoveryCard career={career} paid={paid} />
+              <CareerUpgradesCard career={career} paid={paid} />
+            </div>
+          </details>
+        )}
       </div>
       {sheet ? (
         <PlayerSheetWindow player={sheet} career={career} onClose={() => setSheet(null)} />

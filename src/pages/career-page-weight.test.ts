@@ -57,6 +57,7 @@ describe("the career's everyday pages do not wait for the 3D engine", () => {
     "news",
     "coletiva",
     "temporada-automatica",
+    "sandbox",
     "transfers",
     "scouting",
     "finances",

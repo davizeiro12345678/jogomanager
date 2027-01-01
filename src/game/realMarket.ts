@@ -16,6 +16,7 @@ import { MAX_TRANSFER_KEY_LENGTH, validTransferText } from "./transfer-inputs";
 import {
   finiteAmount,
   financeLedgerFor,
+  freshLedgerId,
   financialChange,
   validFinancialState,
   wageToEuros,
@@ -327,7 +328,7 @@ export function signRealPlayer(state: CareerState, t: RealTarget, opts: SignOpti
     finances,
     financeLedger: [
       {
-        id: `signing-${state.clubId}-${state.season}-${t.id}`,
+        id: freshLedgerId(state, `signing-${state.clubId}-${state.season}-${t.id}`),
         season: state.season,
         round: state.round,
         kind: "mercado" as const,
@@ -381,7 +382,7 @@ export function sellToClub(
     finances,
     financeLedger: [
       {
-        id: `sale-${state.clubId}-${state.season}-${state.round}-${playerId}`,
+        id: freshLedgerId(state, `sale-${state.clubId}-${state.season}-${state.round}-${playerId}`),
         season: state.season,
         round: state.round,
         kind: "mercado" as const,

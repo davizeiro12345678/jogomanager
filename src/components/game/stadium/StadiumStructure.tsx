@@ -23,6 +23,7 @@ import {
   type StandLight,
 } from "@/game/stadium-stand-light";
 import { crowdWardrobe } from "@/game/bowl-attendance";
+import { isCoarsePointer } from "@/game/device";
 import { stadiumTierInstances, type StadiumTierInstance } from "@/game/stadium-tier-instances";
 import { ktx2, needsKtx2ProceduralFallback, onKtx2Ready } from "@/game/textures/ktx2";
 import { useVisual } from "@/game/visual-settings";
@@ -529,7 +530,9 @@ function BoxedStands({
         }
       />
       <CrowdBackdrop
-        fine={quality === "alta"}
+        // Four times the pixels of one still picture: read, not drawn again. From
+        // the grass the coarse one showed people as rows of printed blocks.
+        fine={quality === "alta" || (quality === "media" && !isCoarsePointer())}
         homeColor={homeColor}
         awayColor={awayColor}
         rings={rings}

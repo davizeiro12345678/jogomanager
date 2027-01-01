@@ -7,6 +7,7 @@ const pt = {
   moneyLoss: "Numa semana com jogo em casa faltam {net}. A folha leva {p}% da receita.",
   moneyLeft: "Numa semana com jogo em casa a folha leva {p}% da receita. Sobram {net}.",
   moneyEnds: "Com os jogos fora, o caixa acaba na rodada {n}.",
+  moneyRed: "O caixa já está negativo: {cash}.",
   moneyDo: "Ver finanças",
   boardLow: "A diretoria está insatisfeita",
   boardEnd: "Seu cargo está em risco",
@@ -42,6 +43,7 @@ const messages: FeatureMessages<keyof typeof pt> = {
     moneyLoss: "A week with a home match is {net} short. Wages take {p}% of the income.",
     moneyLeft: "In a week with a home match, wages take {p}% of the income. {net} is left.",
     moneyEnds: "With away matches, the cash runs out in round {n}.",
+    moneyRed: "Your cash is already below zero: {cash}.",
     moneyDo: "See finances",
     boardLow: "The board is unhappy",
     boardEnd: "Your job is at risk",
@@ -76,6 +78,7 @@ const messages: FeatureMessages<keyof typeof pt> = {
     moneyLeft:
       "En una semana con partido en casa, los salarios se llevan el {p}% de los ingresos. Quedan {net}.",
     moneyEnds: "Con los partidos fuera, la caja se acaba en la jornada {n}.",
+    moneyRed: "La caja ya está en negativo: {cash}.",
     moneyDo: "Ver finanzas",
     boardLow: "La directiva está descontenta",
     boardEnd: "Tu puesto está en riesgo",

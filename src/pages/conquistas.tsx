@@ -31,7 +31,7 @@ export function ConquistasPage() {
   const unlocked = useMemo(() => new Set(unlockedIds), [unlockedIds]);
 
   useEffect(() => {
-    if (!signedIn || unlockedIds.length === 0) return;
+    if (!signedIn || career?.sandbox || unlockedIds.length === 0) return;
     const key = unlockedIds.slice().sort().join(",");
     if (synced.current === key) return;
     synced.current = key;
@@ -39,7 +39,7 @@ export function ConquistasPage() {
     sync().catch(() => {
       synced.current = null;
     });
-  }, [signedIn, unlockedIds, sync]);
+  }, [signedIn, career?.sandbox, unlockedIds, sync]);
 
   if (!career) return <NoCareer loading={isLoading} />;
 

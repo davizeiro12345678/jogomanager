@@ -8,6 +8,7 @@ import type { CareerState } from "@/game/types";
 import { featureMessageLanguage, fillMessage } from "@/i18n/feature-messages";
 import { MILESTONE_ORDER, objectivesMessages } from "@/i18n/objectives-messages";
 import { useT } from "@/i18n/provider";
+import { slotKey } from "@/lib/career-slot";
 
 const ICONS: Record<NextObjective["id"], typeof Target> = {
   pressure: TriangleAlert,
@@ -17,7 +18,7 @@ const ICONS: Record<NextObjective["id"], typeof Target> = {
   season: Flag,
 };
 
-const visitKey = (career: CareerState) => `jm.last-visit:${career.clubId}`;
+const visitKey = (career: CareerState) => slotKey(`jm.last-visit:${career.clubId}`);
 /** Previous visit per club, read once per page load (effects may run twice in development). */
 const previousVisit = new Map<string, number | null>();
 

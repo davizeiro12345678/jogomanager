@@ -1,6 +1,6 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import { ArrowLeft, ArrowRight } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 
 import { AskFirst } from "@/components/game/AskFirst";
 import { ClubCreationReview } from "@/components/game/club-creator/ClubCreationReview";
@@ -26,6 +26,7 @@ import {
 import type { ManagerAttributes, ManagerLook, ManagerPersonality } from "@/game/types";
 import { preloadCareerOpening, useCareerStart } from "@/hooks/useCareerStart";
 import { clubCreationMessages } from "@/i18n/club-creation-messages";
+import { useSandboxSlot } from "@/hooks/useSandboxSlot";
 import { featureMessageLanguage, fillMessage } from "@/i18n/feature-messages";
 import { managerCreationMessages } from "@/i18n/manager-creation-messages";
 import { useT } from "@/i18n/provider";
@@ -75,7 +76,10 @@ function YearInput({ value, onChange }: { value: number; onChange: (year: number
   );
 }
 
+const FreePlayBand = lazy(() => import("@/features/sandbox/FreePlayBand"));
+
 export function NewClubPage() {
+  const freePlay = useSandboxSlot();
   const navigate = useNavigate();
   const { lang } = useT();
   const text = clubCreationMessages(lang);
@@ -251,6 +255,11 @@ export function NewClubPage() {
 
   return (
     <main className="creation" lang={featureMessageLanguage(lang)} dir="ltr">
+      {freePlay ? (
+        <Suspense fallback={null}>
+          <FreePlayBand />
+        </Suspense>
+      ) : null}
       <Link to="/new" className="creation-link">
         <ArrowLeft size={16} aria-hidden="true" />
         {text.back}

@@ -60,6 +60,9 @@ for (const [identity, names] of [
   ["region:CI", ["Ivory Coast", "Costa do Marfim"]],
   ["region:AE", ["Emirados Árabes", "United Arab Emirates"]],
   ["region:CD", ["DR Congo", "RD Congo"]],
+  ["region:BH", ["Bahrain", "Bahrein"]],
+  ["region:MD", ["Moldova", "Moldávia"]],
+  ["region:KG", ["Kyrgyzstan", "Quirguistão"]],
 ] as const) {
   for (const name of names) addAlias(identity, name);
 }

@@ -82,6 +82,12 @@ const COUNTRIES: Record<Confederation, string[]> = {
     "Montenegro",
     "Ilhas Faroé",
     "Andorra",
+    "Irlanda do Norte",
+    "Kosovo",
+    "Moldávia",
+    "Luxemburgo",
+    "Gibraltar",
+    "San Marino",
   ],
   CONMEBOL: [
     "Brasil",
@@ -104,6 +110,7 @@ const COUNTRIES: Record<Confederation, string[]> = {
     "Guatemala",
     "Honduras",
     "Jamaica",
+    "Nicarágua",
   ],
   CAF: [
     "Egito",
@@ -120,6 +127,8 @@ const COUNTRIES: Record<Confederation, string[]> = {
     "Camarões",
     "RD Congo",
     "Zâmbia",
+    "Tanzânia",
+    "Botsuana",
   ],
   AFC: [
     "Arábia Saudita",
@@ -143,6 +152,8 @@ const COUNTRIES: Record<Confederation, string[]> = {
     "Singapura",
     "Hong Kong",
     "Filipinas",
+    "Bahrein",
+    "Quirguistão",
   ],
   OFC: ["Nova Zelândia"],
 };
@@ -324,110 +335,4 @@ export function countryRegulation(country: string, year = REGULATION_BASE_YEAR):
     adapted,
     note,
   };
-}
-
-export interface PromotionRule {
-  direct: number;
-  playoff: number;
-  candidates: number;
-  againstUpper: boolean;
-  source?: string;
-  adapted?: boolean;
-}
-/** Cada chave é a divisão de CIMA de uma ligação explícita em pyramid.ts. */
-export function promotionRule(upper: string, year = REGULATION_BASE_YEAR): PromotionRule {
-  const rules: Record<string, PromotionRule> = {
-    bra: {
-      direct: 2,
-      playoff: 2,
-      candidates: 4,
-      againstUpper: false,
-      source: REGULATION_SOURCES.brazil,
-    },
-    bra2: {
-      direct: 0,
-      playoff: 4,
-      candidates: 8,
-      againstUpper: false,
-      source: REGULATION_SOURCES.brazil,
-    },
-    bra3: {
-      direct: 0,
-      playoff: 6,
-      candidates: 64,
-      againstUpper: false,
-      source: REGULATION_SOURCES.serieD,
-    },
-    eng: {
-      direct: 2,
-      playoff: 1,
-      candidates: year >= 2026 ? 6 : 4,
-      againstUpper: false,
-      source: REGULATION_SOURCES.england,
-    },
-    eng2: {
-      direct: 2,
-      playoff: 1,
-      candidates: 4,
-      againstUpper: false,
-      source: REGULATION_SOURCES.england,
-    },
-    x4396: {
-      direct: 3,
-      playoff: 1,
-      candidates: 4,
-      againstUpper: false,
-      source: REGULATION_SOURCES.england,
-    },
-    x4397: { direct: 1, playoff: 1, candidates: 6, againstUpper: false, adapted: true },
-    esp: {
-      direct: 2,
-      playoff: 1,
-      candidates: 4,
-      againstUpper: false,
-      source: REGULATION_SOURCES.spain,
-    },
-    esp2: { direct: 2, playoff: 2, candidates: 8, againstUpper: false, adapted: true },
-    ita: { direct: 2, playoff: 1, candidates: 6, againstUpper: false, adapted: true },
-    ger: {
-      direct: 2,
-      playoff: 1,
-      candidates: 1,
-      againstUpper: true,
-      source: REGULATION_SOURCES.germany,
-    },
-    ger2: {
-      direct: 2,
-      playoff: 1,
-      candidates: 1,
-      againstUpper: true,
-      source: REGULATION_SOURCES.germany,
-    },
-    fra: {
-      direct: 2,
-      playoff: 1,
-      candidates: 3,
-      againstUpper: true,
-      source: REGULATION_SOURCES.france,
-    },
-    por: {
-      direct: 2,
-      playoff: 1,
-      candidates: 1,
-      againstUpper: true,
-      source: REGULATION_SOURCES.portugal,
-    },
-    por2: {
-      direct: 2,
-      playoff: 1,
-      candidates: 1,
-      againstUpper: true,
-      source: REGULATION_SOURCES.portugal,
-    },
-    mex: { direct: 0, playoff: 0, candidates: 0, againstUpper: false, adapted: true },
-    jpn: { direct: 2, playoff: 1, candidates: 4, againstUpper: false, adapted: true },
-  };
-  return (
-    rules[upper] ?? { direct: 2, playoff: 0, candidates: 0, againstUpper: false, adapted: true }
-  );
 }

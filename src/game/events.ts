@@ -8,7 +8,7 @@ import { makeRng } from "./rng";
 import { computeTable } from "./season";
 import { keepsGoalkeeper } from "./keeps-goalkeeper";
 import { leagueOfClub } from "./club-league";
-import { leagueClubIds } from "./pyramid";
+import { leagueClubIds } from "./league-clubs";
 import { supporterOccupancy } from "./career-world";
 import type { CareerState, JobOffer, NewsItem, Player, ScoutReport, TransferOffer } from "./types";
 
@@ -115,7 +115,8 @@ export function generateJobOffers(state: CareerState, rnd: () => number): JobOff
   if (!doingWell || rnd() > 0.12) return [];
 
   const league = LEAGUES[Math.floor(rnd() * LEAGUES.length)]!;
-  const club = league.clubs[Math.floor(rnd() * league.clubs.length)];
+  const ids = leagueClubIds(state, league.id);
+  const club = CLUBS[ids[Math.floor(rnd() * ids.length)] ?? ""];
   if (!club || club.id === state.clubId) return [];
 
   const leagueId = leagueOfClub(state, club.id) ?? league.id;
@@ -241,7 +242,7 @@ export function pressureDelta(won: boolean, draw: boolean, position: number, obj
 
 /** Verifica risco de demissão e retorna o estado ajustado. */
 export function checkSacking(state: CareerState): CareerState {
-  if (state.pressure < 100 || state.sacked) return state;
+  if (state.pressure < 100 || state.sacked || state.sandbox?.safe) return state;
   const club = CLUBS[state.clubId];
   const rnd = makeRng(`sack-${state.clubId}-${state.season}-${state.round}`);
   // An invitation the news already announced is still open.
@@ -275,8 +276,8 @@ export function checkSacking(state: CareerState): CareerState {
 /** The invitation a manager without a club can always accept, never from the club he left. */
 export function freeAgentOffers(state: CareerState, rnd: () => number): JobOffer[] {
   const league = LEAGUES[Math.floor(rnd() * LEAGUES.length)]!;
-  const weak = league.clubs
-    .filter((club) => club.id !== state.clubId)
+  const weak = leagueClubIds(state, league.id)
+    .flatMap((id) => (id !== state.clubId && CLUBS[id]) || [])
     .sort((a, b) => a.strength - b.strength)[0]!;
   const leagueId = leagueOfClub(state, weak.id) ?? league.id;
   return [

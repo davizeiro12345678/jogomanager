@@ -21,6 +21,7 @@ import {
 } from "@/lib/career-maintenance-loader";
 import { createCareer, deleteCareer, loadCareer, saveCareer } from "@/lib/career.functions";
 import type { CareerResetOutcome } from "@/lib/career-reset";
+import { careerForSlot, isSandboxOwner, isSandboxSlot, sandboxOwner } from "@/lib/career-slot";
 import {
   canMutateCareer,
   canResetCareer,
@@ -232,10 +233,16 @@ export function useSignedIn() {
  */
 export function useCareer() {
   const qc = useQueryClient();
-  const userId = useAuthUserId();
-  const signedIn = userId === undefined ? null : userId !== null;
-  const owner: LocalOwnerId = userId ?? null;
-  const scope = userId ?? "guest";
+  const account = useAuthUserId();
+  const signedIn = account === undefined ? null : account !== null;
+  // Free play never leaves this device, so everything about the cloud sees a
+  // visitor. Only the compartment is its own, one for each account.
+  const sandbox = isSandboxSlot();
+  const userId = sandbox && account !== undefined ? null : account;
+  const owner: LocalOwnerId = sandbox ? sandboxOwner(account ?? null) : (account ?? null);
+  const scope = owner ?? "guest";
+  /** Whose save is open; undefined until the session is known. */
+  const identity = account === undefined ? undefined : owner;
   const tombstoneRef = useRef<CareerTombstone | null>(null);
   const tombstoneScope = useRef(scope);
   const flushingScope = useRef<{ scope: string; identityGeneration: number } | null>(null);
@@ -243,10 +250,10 @@ export function useCareer() {
   const activeSaveCount = useRef(0);
   const mutationGate = useRef(createCareerMutationGate());
   const mountedRef = useRef(true);
-  const identityTrackerRef = useRef(createCareerIdentityTracker(userId));
+  const identityTrackerRef = useRef(createCareerIdentityTracker(identity));
   const identityTracker = identityTrackerRef.current;
   const previousIdentityToken = identityTracker.capture();
-  const identityToken = identityTracker.switchTo(userId);
+  const identityToken = identityTracker.switchTo(identity);
   if (previousIdentityToken.generation !== identityToken.generation) {
     tombstoneRef.current = null;
     tombstoneScope.current = scope;
@@ -260,10 +267,10 @@ export function useCareer() {
     tombstoneRef.current = null;
   }
   const identityGeneration = identityToken.generation;
-  const currentOwner = useRef<string | null | undefined>(userId);
+  const currentOwner = useRef<string | null | undefined>(identity);
   // Updating the ref during render closes the small gap before effects run when
   // a sign-in/sign-out swaps the active account.
-  currentOwner.current = userId;
+  currentOwner.current = identity;
   const isCurrentOwner = useCallback(
     (candidate: LocalOwnerId, candidateGeneration?: number) =>
       currentOwner.current !== undefined &&
@@ -420,6 +427,9 @@ export function useCareer() {
         const [{ migrateCareer }, { openCreatedClub }] = await Promise.all([
           loadCareerMigration(),
           import("@/lib/created-club"),
+          // It throws, and the page offers to try again: "no career" would invite the
+          // player to start another one over a save that is fine.
+          import("@/lib/save-leagues").then(({ bringSaveLeagues }) => bringSaveLeagues(raw)),
         ]);
         ensureActive();
         // The pages read the club's name and colours as soon as they have a career.
@@ -1266,7 +1276,9 @@ export function useCareer() {
   const mutateAsync = mutation.mutateAsync;
   /** Returns whether the change was accepted; a refused one is not kept. */
   const update = useCallback(
-    (next: CareerState): boolean => {
+    (changed: CareerState): boolean => {
+      const next = careerForSlot(changed);
+      if (!next) return false;
       const operationGeneration = identityGeneration;
       const operationOwner = owner;
       const currentEpoch = readCareerEpoch(operationOwner);
@@ -1303,12 +1315,14 @@ export function useCareer() {
           observeOwner: (observe) => {
             const client = getConfiguredSupabaseClient();
             if (!client) {
-              if (operationOwner !== null) throw new Error("Account identity unavailable");
+              if (operationOwner !== null && !isSandboxOwner(operationOwner))
+                throw new Error("Account identity unavailable");
               // Guest-only builds have no auth provider that could switch the save owner.
               return () => undefined;
             }
             const { data } = client.auth.onAuthStateChange((_event, session) => {
-              observe(session?.user.id ?? null);
+              const current = session?.user.id ?? null;
+              observe(isSandboxOwner(operationOwner) ? sandboxOwner(current) : current);
             });
             return () => data.subscription.unsubscribe();
           },
@@ -1405,7 +1419,9 @@ export function useCareer() {
   );
 
   const create = useCallback(
-    async (next: CareerState) => {
+    async (founded: CareerState) => {
+      const next = careerForSlot(founded);
+      if (!next) return false;
       const createOwner = owner;
       const createUser = userId;
       const createGeneration = identityGeneration;

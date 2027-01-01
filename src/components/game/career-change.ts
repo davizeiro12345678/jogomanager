@@ -35,6 +35,16 @@ export function focusTitle(id: string): void {
   title.focus();
 }
 
+/** Keeps a change of the career, or says why it was not kept: a silent button looks broken. */
+export function useAnnouncedUpdate(update: (next: CareerState) => boolean) {
+  const { lang } = useT();
+  return (next: CareerState): boolean => {
+    if (update(next)) return true;
+    toast.error(careerScreenMessages(lang).stillSaving);
+    return false;
+  };
+}
+
 /** For what has no way back in the game, after the player said yes. True when it was done. */
 export function useCareerChange(update: (next: CareerState) => boolean) {
   const { lang } = useT();

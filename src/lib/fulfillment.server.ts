@@ -257,6 +257,43 @@ export async function syncSubscriptionForUser(
   if (walletError) throw new Error(walletError.message);
 }
 
+/** The game writes an owner row for every checkout it opens. A session without one was
+ * made elsewhere in the same Stripe account, such as a manual payment link. */
+export async function isGameCheckoutSession(sessionId: string): Promise<boolean> {
+  const { data, error } = await getStoreServiceSupabase()
+    .from("checkout_session_owners")
+    .select("session_id")
+    .eq("session_id", sessionId)
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  return Boolean(data);
+}
+
+/** True when the subscription was already synced or sells one of the shop's products. */
+export async function isGameSubscription(subscription: Stripe.Subscription): Promise<boolean> {
+  const supabase = getStoreServiceSupabase();
+  const { data: known, error } = await supabase
+    .from("subscriptions")
+    .select("stripe_subscription_id")
+    .eq("stripe_subscription_id", subscription.id)
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  if (known) return true;
+  const keys = (subscription.items?.data ?? []).flatMap(({ price }) =>
+    [price.lookup_key, price.metadata?.["lovable_external_id"]].filter(
+      (key): key is string => typeof key === "string" && key.length > 0,
+    ),
+  );
+  if (!keys.length) return false;
+  const { data: products, error: productError } = await supabase
+    .from("store_products")
+    .select("stripe_lookup_key")
+    .in("stripe_lookup_key", keys)
+    .limit(1);
+  if (productError) throw new Error(productError.message);
+  return Boolean(products?.length);
+}
+
 /** Authenticated subscriptions retain the existing Stripe metadata contract. */
 export async function syncSubscription(
   subscription: Stripe.Subscription,

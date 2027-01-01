@@ -2,12 +2,13 @@ import { ChevronDown } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import { ChoiceGroup } from "@/components/game/ChoiceGroup";
-import { LeagueOptions } from "@/components/game/creation-parts";
+import { LeagueField } from "@/components/game/creation-parts";
 import { GameShell } from "@/components/game/GameShell";
 import { NoClub } from "@/components/game/NoClub";
 import { NoCareer, SectionCard } from "@/components/game/screen-kit";
 import { DevelopmentServicesCard } from "@/components/game/services/DevelopmentServicesCard";
 import { TrainingBoostCard } from "@/components/game/TrainingBoostCard";
+import { drillTip, type DrillTip } from "@/components/game/training-tip";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { HudBar } from "@/components/ui/hud";
@@ -77,6 +78,7 @@ export function TrainingPage() {
     .sort((a, b) => b.ovr - a.ovr)
     .slice(0, 6);
   const part = { career, update, locked };
+  const tip = drillTip(career, condition);
 
   return (
     <GameShell career={career}>
@@ -86,7 +88,7 @@ export function TrainingPage() {
           <p>{done ? fillMessage(words.done, drillWords(done, locale)) : words.open}</p>
         </header>
         <div className="file-stack">
-          <DrillOfTheRound {...part} />
+          <DrillOfTheRound {...part} tip={tip} condition={condition} />
 
           <SectionCard title={words.routine}>
             <p className="file-note mb-4">{words.routineHint}</p>
@@ -151,22 +153,30 @@ export function TrainingPage() {
           </div>
         </div>
 
-        <section aria-labelledby="coins-title">
-          <div className="file-heading">
-            <h2 id="coins-title">{words.coins}</h2>
-          </div>
-          <div className="file-stack file-pair">
-            <DevelopmentServicesCard career={career} paid={paid} mode="training" />
-            <TrainingBoostCard career={career} paid={paid} />
-          </div>
-        </section>
+        {career.sandbox ? null : (
+          <section aria-labelledby="coins-title">
+            <div className="file-heading">
+              <h2 id="coins-title">{words.coins}</h2>
+            </div>
+            <div className="file-stack file-pair">
+              <DevelopmentServicesCard career={career} paid={paid} mode="training" />
+              <TrainingBoostCard career={career} paid={paid} />
+            </div>
+          </section>
+        )}
       </div>
     </GameShell>
   );
 }
 
 /** Opening a drill explains it; only the button inside spends the round. */
-function DrillOfTheRound({ career, update, locked }: PartProps) {
+function DrillOfTheRound({
+  career,
+  update,
+  locked,
+  tip,
+  condition,
+}: PartProps & { tip: DrillTip | null; condition: number }) {
   const { lang } = useT();
   const words = trainingMessages(lang);
   const sectors = tacticsMessages(lang);
@@ -180,8 +190,35 @@ function DrillOfTheRound({ career, update, locked }: PartProps) {
     if (trained && done) result.current?.focus({ preventScroll: true });
   }, [trained, done]);
 
+  const train = (id: string) => {
+    if (update(runDrill(career, id))) setTrained(true);
+  };
+  const first = tip && drillWords(tip.drill, locale);
+
   return (
     <SectionCard title={words.drill}>
+      {tip && first ? (
+        <div className="file-decision tone-good">
+          <div>
+            <h3>{fillMessage(words.tip, first)}</h3>
+            <p>
+              {tip.why === "tired"
+                ? fillMessage(words.tipTired, { n: Math.round(condition) })
+                : fillMessage(words.tipWeak, {
+                    sector: sectors[tip.sector.toLowerCase() as Lowercase<typeof tip.sector>],
+                    n: tip.level,
+                  })}{" "}
+              {first.about}
+            </p>
+          </div>
+          <div className="file-decision-actions">
+            <Button type="button" disabled={locked} onClick={() => train(tip.drill.id)}>
+              {words.apply}
+              <span className="sr-only">: {first.name}</span>
+            </Button>
+          </div>
+        </div>
+      ) : null}
       {done ? null : (
         <>
           <p className="file-note mb-3">{words.drillHint}</p>
@@ -202,6 +239,9 @@ function DrillOfTheRound({ career, update, locked }: PartProps) {
                         })}
                       </small>
                     </span>
+                    {tip?.drill === drill ? (
+                      <span className="file-tag tone-good">{words.tipTag}</span>
+                    ) : null}
                     <ChevronDown size={18} aria-hidden="true" />
                   </summary>
                   <p>{about}</p>
@@ -215,11 +255,10 @@ function DrillOfTheRound({ career, update, locked }: PartProps) {
                   </p>
                   <Button
                     type="button"
+                    variant="outline"
                     className="mt-3"
                     disabled={locked}
-                    onClick={() => {
-                      if (update(runDrill(career, drill.id))) setTrained(true);
-                    }}
+                    onClick={() => train(drill.id)}
                   >
                     {words.apply}
                   </Button>
@@ -283,18 +322,16 @@ function Friendly({ career, update, locked }: PartProps) {
       ) : (
         <div className="file-stack">
           <p className="file-note">{words.friendlyHint}</p>
-          <Field label={words.league}>
-            <NativeSelect
-              value={league}
-              onChange={(e) => {
-                setLeague(e.target.value);
-                setRival("");
-              }}
-            >
-              {/* A copy: catalogue leagues join LEAGUES while the page is open. */}
-              <LeagueOptions leagues={[...LEAGUES]} />
-            </NativeSelect>
-          </Field>
+          <LeagueField
+            label={words.league}
+            // A copy: catalogue leagues join LEAGUES while the page is open.
+            leagues={[...LEAGUES]}
+            value={league}
+            onValueChange={(id) => {
+              setLeague(id);
+              setRival("");
+            }}
+          />
           <Field label={words.rival}>
             <NativeSelect value={rival} onChange={(e) => setRival(e.target.value)}>
               <option value="">{words.pick}</option>

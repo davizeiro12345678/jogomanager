@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { initCareer } from "@/game/career";
 import type { CareerState } from "@/game/types";
-import { detectUnhappy, applyTalk, talkTo } from "@/game/unhappy";
+import { detectUnhappy, applyTalk, settlePromises, talkTo } from "@/game/unhappy";
 import { I18nContext } from "@/i18n/context";
 import { squadMessages } from "@/i18n/squad-messages";
 import { talkAnswer, talkMessages } from "@/i18n/talk-messages";
@@ -57,6 +57,8 @@ function draw() {
         update,
         locked: false,
         words: squadMessages("pt-BR"),
+        expanded: false,
+        onExpand: () => undefined,
       }),
     ),
   );
@@ -86,6 +88,19 @@ function lowStarter(morale: number, settles: boolean) {
 
 beforeEach(() => {
   room.slots = [];
+});
+
+describe("an open promise", () => {
+  it("names the last round that counts, not the one that opens with the verdict", () => {
+    const base = { ...initCareer("bra", "fla", "Ana"), round: 5 };
+    const [pid] = base.lineup as [string, ...string[]];
+    career = applyTalk(base, pid, "prometer", { ok: true } as ReturnType<typeof talkTo>);
+    const said = Number(/ até a rodada (\d+)/.exec(draw())![1]);
+    // As the round after it opens the promise is over, kept or broken.
+    const open = (round: number) => settlePromises({ ...career, round }, []).promises?.length ?? 0;
+    expect(open(said)).toBe(1);
+    expect(open(said + 1)).toBe(0);
+  });
 });
 
 describe("the answer to a talk in the dressing room", () => {

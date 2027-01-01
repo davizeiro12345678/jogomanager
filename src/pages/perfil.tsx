@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { Download, Upload } from "lucide-react";
-import { lazy, Suspense, useRef, useState, type ChangeEvent } from "react";
+import { lazy, Suspense, useEffect, useRef, useState, type ChangeEvent } from "react";
 
 import { ClubHonoursPanel } from "@/components/game/ClubHeritagePanel";
 import { Crest } from "@/components/game/Crest";
@@ -20,11 +20,13 @@ import { AdMetricsPanel } from "@/features/ads/AdMetricsPanel";
 import { SidebarAd } from "@/features/ads/AdZones";
 import { ACHIEVEMENTS, careerMilestones } from "@/game/achievements";
 import { exportCareerFile, importCareerFile } from "@/game/contracts/career-transfer";
+import { isStaleSave } from "@/lib/career-progress";
+import { isSandboxSlot } from "@/lib/career-slot";
 import { openCreatedClub } from "@/lib/created-club";
 import { CLUBS } from "@/game/data/leagues";
 import { formatMoney } from "@/game/economy";
 import { DEFAULT_MANAGER_LOOK } from "@/game/manager-profile";
-import type { ManagerSpell } from "@/game/types";
+import type { CareerState, ManagerSpell } from "@/game/types";
 import { useCareer } from "@/hooks/useCareer";
 import { achievementsMessages, type AchievementsText } from "@/i18n/achievements-messages";
 import { careerScreenMessages } from "@/i18n/career-screen-messages";
@@ -95,6 +97,13 @@ export function Perfil() {
   // Opening a copy saves it: the page stays in place until that save lands.
   const career = ready ?? settling;
   const importRef = useRef<HTMLInputElement>(null);
+  const importButton = useRef<HTMLButtonElement>(null);
+  /** A copy already read, waiting for the player to say that it may take this career's place. */
+  const [copyFile, setCopyFile] = useState<CareerState | null>(null);
+  const copyAsk = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (copyFile) copyAsk.current?.focus();
+  }, [copyFile]);
   const [transfer, setTransfer] = useState<keyof ProfileText | "">("");
   // Once here, the settings stay while the career is read again: coming back
   // from the authenticator app must find the code that app just scanned.
@@ -131,7 +140,7 @@ export function Perfil() {
                 }
               />
             )}
-            {signedIn && status === "empty" ? (
+            {signedIn && status === "empty" && !isSandboxSlot() ? (
               <Suspense fallback={null}>
                 <BringGuestCareer create={create} retry={retry} />
               </Suspense>
@@ -170,11 +179,34 @@ export function Perfil() {
     const input = event.target;
     const file = input.files?.[0];
     if (!file) return;
+    setCopyFile(null);
+    try {
+      const read = importCareerFile(await file.text());
+      // The account keeps whichever went further, so an older copy would only seem to open.
+      // Free play never goes there, and this copy is the only one it has.
+      if (signedIn && !isSandboxSlot() && isStaleSave(career, read)) setTransfer("importOld");
+      else {
+        setTransfer("");
+        setCopyFile(read);
+      }
+    } catch {
+      setTransfer("err_import");
+    } finally {
+      input.value = "";
+    }
+  };
+  /** The question leaves with its buttons, so the one that asked takes the focus. */
+  const closeCopy = () => {
+    setCopyFile(null);
+    importButton.current?.focus();
+  };
+  const openCopy = async (copyRead: CareerState) => {
+    closeCopy();
     let goBack: (() => void) | undefined;
     try {
       goBack = (await import("@/lib/world")).rememberWorld();
       // A club founded on another device has to exist here before any page draws it.
-      const imported = await openCreatedClub(importCareerFile(await file.text()));
+      const imported = await openCreatedClub(copyRead);
       const accepted = update(imported);
       // This career stays open, so its own club has to come back.
       if (!accepted) goBack();
@@ -182,8 +214,6 @@ export function Perfil() {
     } catch {
       goBack?.();
       setTransfer("err_import");
-    } finally {
-      input.value = "";
     }
   };
 
@@ -354,6 +384,7 @@ export function Perfil() {
                     <Download aria-hidden="true" /> {text.export}
                   </Button>
                   <Button
+                    ref={importButton}
                     type="button"
                     variant="outline"
                     onClick={() => importRef.current?.click()}
@@ -369,11 +400,48 @@ export function Perfil() {
                     onChange={importCopy}
                   />
                 </div>
+                {copyFile ? (
+                  <div
+                    ref={copyAsk}
+                    tabIndex={-1}
+                    role="group"
+                    aria-labelledby="copy-question"
+                    className="grid gap-2 rounded-lg border border-border p-4"
+                  >
+                    <p id="copy-question" className="text-sm font-semibold">
+                      {text.importAsk}
+                    </p>
+                    <p className="text-sm text-muted-foreground">
+                      {fillMessage(text.importWhat, {
+                        name: copyFile.managerName,
+                        club:
+                          // A founded club stays in the save after its coach takes another job.
+                          (copyFile.createdClub?.id === copyFile.clubId
+                            ? copyFile.createdClub.name
+                            : CLUBS[copyFile.clubId]?.name) ?? text.noClub,
+                        season: copyFile.season,
+                        round: copyFile.round,
+                      })}
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      <Button
+                        type="button"
+                        variant="destructive"
+                        onClick={() => void openCopy(copyFile)}
+                      >
+                        {text.importYes}
+                      </Button>
+                      <Button type="button" variant="outline" onClick={closeCopy}>
+                        {text.importNo}
+                      </Button>
+                    </div>
+                  </div>
+                ) : null}
                 <AccountNotice text={text} name={transfer} />
                 <p className="text-sm text-muted-foreground">{text.settings}</p>
                 <div className="flex flex-wrap gap-2">
                   {career.sacked ? null : (
-                    <Link to="/match" className={buttonVariants({ variant: "ghost" })}>
+                    <Link to="/pre-jogo" className={buttonVariants({ variant: "ghost" })}>
                       {text.openMatch}
                     </Link>
                   )}
@@ -393,7 +461,7 @@ export function Perfil() {
 
           <div className={GRID}>
             <ClubHonoursPanel clubId={career.clubId} className="md:col-span-2" />
-            <ActivityRanking career={career} signedIn={signedIn} />
+            {career.sandbox ? null : <ActivityRanking career={career} signedIn={signedIn} />}
             <SidebarAd context="profile" />
             <AdMetricsPanel />
           </div>

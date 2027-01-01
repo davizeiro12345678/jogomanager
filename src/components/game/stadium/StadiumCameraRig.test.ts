@@ -8,6 +8,7 @@ import {
   resetCameraInteraction,
 } from "@/game/camera-interaction";
 import type { SimView } from "@/game/sim-contracts";
+import { FIELD_Z } from "@/game/sim-rules";
 import type { CameraMode } from "@/game/camera-modes";
 import { Rig } from "./StadiumCameraRig";
 
@@ -130,6 +131,33 @@ describe("Director camera handoff", () => {
     // Portrait wide shots must remain pitch-side of the near roof.
     if (aspect < 0.6) expect(camera.position.z).toBeLessThan(48);
   });
+
+  it.each([390 / 760, 16 / 10])(
+    "keeps the supporter in one stand, with the ball in the picture, at %f",
+    (aspect) => {
+      const ball = { x: -30, z: 12, vx: 0, vz: 0, height: 0.12, holder: null };
+      const sim = { ball, possession: "home", players: [] } as unknown as SimView;
+      const camera = new PerspectiveCamera(40, aspect, 0.1, 250);
+      camera.position.set(0, 30, 55);
+      Rig({ sim, mode: "fan", goalPulse: { current: 0 }, goalFocus: { current: null } });
+      let lost = 0;
+      let nearest = Number.POSITIVE_INFINITY;
+      // The ball crosses the whole pitch both ways, close to every line.
+      for (let frame = 0; frame < 60 * 40; frame++) {
+        const t = frame / 60;
+        const next = { x: -48 * Math.cos(t * 0.31), z: 30 * Math.cos(t * 0.23) };
+        Object.assign(ball, next, { vx: (next.x - ball.x) * 60, vz: (next.z - ball.z) * 60 });
+        hooks.frame?.({ camera, clock: { elapsedTime: t } }, 1 / 60);
+        if (t < 3) continue;
+        camera.updateMatrixWorld(true);
+        const seen = new Vector3(ball.x, ball.height, ball.z).project(camera);
+        if (Math.abs(seen.x) > 1 || Math.abs(seen.y) > 1 || seen.z > 1) lost++;
+        nearest = Math.min(nearest, camera.position.z);
+      }
+      expect(lost).toBe(0);
+      expect(nearest).toBeGreaterThan(FIELD_Z);
+    },
+  );
 
   it.each([false, true])("reacquires live play after a jump (goal coverage=%s)", (goal) => {
     const ball = { x: -46, z: -30, vx: 0, vz: 0, height: 0.12, holder: null };

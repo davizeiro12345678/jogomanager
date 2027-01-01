@@ -7,6 +7,7 @@ import { useSignedIn } from "@/hooks/useCareer";
 import { cloudPromptMessages } from "@/i18n/cloud-prompt-messages";
 import { useT } from "@/i18n/context";
 import { featureMessageLanguage } from "@/i18n/feature-messages";
+import { isSandboxSlot } from "@/lib/career-slot";
 import { cn } from "@/lib/utils";
 
 /** For a guest, whose career lives only on this device. */
@@ -15,7 +16,7 @@ export function GuestCloudPrompt({ next, compact = false }: { next: string; comp
   const { lang } = useT();
   const words = cloudPromptMessages(lang);
   const id = useId();
-  if (signedIn !== false) return null;
+  if (signedIn !== false || isSandboxSlot()) return null;
 
   return (
     <aside

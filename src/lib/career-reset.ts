@@ -1,4 +1,5 @@
 import { canResetCareer, type CareerHydrationStatus } from "./career-hydration";
+import { isSandboxOwner } from "./career-slot";
 
 export interface CareerResetTombstone {
   generation: number;
@@ -130,7 +131,7 @@ export async function resetCareerSafely(
         return failure("tombstone_persist_failed", tombstone);
       }
       if (!isCurrentOwner(owner)) return failure("identity_changed", tombstone);
-    } else if (owner !== null) {
+    } else if (owner !== null && !isSandboxOwner(owner)) {
       return failure("identity_changed");
     } else if (deps.beginReset && !deps.beginReset(owner)) {
       return failure("lock_unavailable");

@@ -1,11 +1,11 @@
 import { CLUBS } from "./data/leagues";
-import { leagueOfClub } from "./club-league";
+import { leagueOfClub, playsThisSeason } from "./club-league";
 import { keepsGoalkeeper, squadWithout } from "./career-departure";
 import { valueFor } from "./economy";
 import { boardObjective } from "./career-objective";
 import { closeSpell } from "./events";
 import { makeRng } from "./rng";
-import { leagueClubIds } from "./pyramid";
+import { leagueClubIds } from "./league-clubs";
 import { withDevelopmentBase } from "./attributes";
 import {
   financialChange,
@@ -73,7 +73,7 @@ export function isJobOfferEligible(state: CareerState, job: JobOffer): boolean {
     finiteAmount(job.budget) &&
     !!CLUBS[job.clubId] &&
     job.clubId !== state.clubId &&
-    !!leagueOfClub(state, job.clubId)
+    playsThisSeason(state, job.clubId)
   );
 }
 
@@ -237,6 +237,8 @@ export function takeJob(state: CareerState, jobId: string): CareerState {
   };
   // So does the sponsor deal: defaultV3 above already gave the new club its income.
   delete next.sponsorContract;
+  // And the state championship to go back to, which was of the old club.
+  delete next.regionalLeagueId;
   return next;
 }
 
@@ -248,7 +250,9 @@ export function resign(state: CareerState): CareerState {
   const jobOffers = offers.length
     ? offers
     : (() => {
-        const clubId = pickRandomClubId(rnd, state.clubId);
+        let clubId = pickRandomClubId(rnd, state.clubId);
+        for (let tries = 0; tries < 50 && !playsThisSeason(state, clubId); tries++)
+          clubId = pickRandomClubId(rnd, state.clubId);
         const leagueId = leagueOfClub(state, clubId) ?? state.leagueId;
         return [
           {

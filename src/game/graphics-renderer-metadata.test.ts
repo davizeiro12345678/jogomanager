@@ -9,6 +9,29 @@ describe("actual graphics renderer", () => {
     expect(graphicsRendererClass("ANGLE Google SwiftShader")).toBe("software");
     expect(graphicsRendererClass(null)).toBe("unknown");
   });
+  it("asks the driver for its names once, and again after a lost context", () => {
+    let lost = true;
+    let asked = 0;
+    const context = {
+      VERSION: 1,
+      getParameter: (parameter: number) => {
+        asked++;
+        return lost ? null : parameter === 1 ? "WebGL 2.0" : "Intel Iris Xe";
+      },
+      getExtension: () => ({ UNMASKED_RENDERER_WEBGL: 2, UNMASKED_VENDOR_WEBGL: 3 }),
+    };
+    const gl = { capabilities: { isWebGL2: true }, getContext: () => context };
+    expect(rendererMetadata(gl).gpuRenderer).toBeNull();
+    lost = false;
+    expect(rendererMetadata(gl).gpuRenderer).toBe("Intel Iris Xe");
+    asked = 0;
+    expect(rendererMetadata(gl)).toMatchObject({
+      contextVersion: "WebGL 2.0",
+      gpuRenderer: "Intel Iris Xe",
+      rendererClass: "hardware",
+    });
+    expect(asked).toBe(0);
+  });
   it("requires the initialized backend to claim native WebGPU", () => {
     expect(rendererMetadata({ isWebGPURenderer: true }).kind).toBe("unknown");
     expect(

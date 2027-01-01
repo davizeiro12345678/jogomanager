@@ -1,8 +1,9 @@
 import { Link } from "@tanstack/react-router";
-import { useId, useState } from "react";
+import { useId } from "react";
 
 import { ChoiceGroup } from "@/components/game/ChoiceGroup";
 import { GameShell } from "@/components/game/GameShell";
+import { useKeptState } from "@/components/game/kept-state";
 import {
   isRelegation,
   leadStory,
@@ -38,8 +39,8 @@ export function NewsPage() {
   const { lang } = useT();
   const words = newsRoomMessages(lang);
   const record = recordMessages(lang);
-  const [subject, setSubject] = useState<NewsSubject | "all">("all");
-  const [shown, setShown] = useState(PAGE);
+  const [wanted, setSubject] = useKeptState<NewsSubject | "all">("news", "all");
+  const [shown, setShown] = useKeptState<number>("news-shown", PAGE);
   const headline = useId();
   if (!career) return <NoCareer loading={isLoading} />;
 
@@ -47,6 +48,8 @@ export function NewsPage() {
   const lead = leadStory(stories, career);
   const rest = stories.filter((story) => story !== lead);
   const about = (wanted: NewsSubject) => rest.filter((story) => SUBJECT[story.kind] === wanted);
+  // The subject kept from an earlier visit may have no story left.
+  const subject = wanted !== "all" && !about(wanted).length ? "all" : wanted;
   const rounds = newsRounds(subject === "all" ? rest : about(subject), career);
   const when = ({ season, round }: { season: number; round: number }) =>
     season === career.season

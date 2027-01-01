@@ -40,8 +40,17 @@ export function OfferList({
   const money = (value: number) => formatMoney(value, 1, locale);
   // The answered row leaves. With it goes the whole card when it was the last one.
   const focus = offers.length > 1 ? "market-offers" : "market-head";
-  const read = offers.map((offer) => ({ offer, sale: readOffer(career, offer) }));
-  const first = read.find(({ sale }) => sale.allowed)?.offer.id;
+  // Sales nobody can make go last; the rest by what they pay for the player's worth.
+  const rank = ({ sale }: { sale: OfferReading }) =>
+    sale.allowed ? (sale.percent ?? 0) : Number.NEGATIVE_INFINITY;
+  const read = offers
+    .map((offer) => ({ offer, sale: readOffer(career, offer) }))
+    .sort((a, b) => (rank(a) === rank(b) ? 0 : rank(b) - rank(a)));
+  // Only a price that covers his worth deserves to be the button that stands out.
+  const [best] = read;
+  const first = best && rank(best) >= 0 ? best.offer.id : null;
+  const losses = new Set(read.map(({ sale }) => sale.moraleLost));
+  const [shared = 0] = losses.size === 1 ? losses : [];
 
   const heirLine = ({ starter, heir, player }: OfferReading) => {
     if (!starter) return copy.bench;
@@ -56,6 +65,12 @@ export function OfferList({
 
   return (
     <SectionCard id="market-offers" title={words.offers}>
+      {read.length > 1 || shared > 0 ? (
+        <p className="file-note mb-4">
+          {read.length > 1 ? copy.bestFirst : null}{" "}
+          {shared > 0 ? fillMessage(copy.refusingAll, { n: shared }) : null}
+        </p>
+      ) : null}
       <ul ref={rows} className="file-rows">
         {read.map(({ offer, sale }) => {
           const { player, percent } = sale;
@@ -90,7 +105,9 @@ export function OfferList({
                 )}
                 <small>
                   {fillMessage(copy.until, { n: offer.expiresRound })}{" "}
-                  {sale.moraleLost > 0 ? fillMessage(copy.refusing, { n: sale.moraleLost }) : null}
+                  {!shared && sale.moraleLost > 0
+                    ? fillMessage(copy.refusing, { n: sale.moraleLost })
+                    : null}
                 </small>
                 {onLoan || !sale.allowed ? (
                   <small>

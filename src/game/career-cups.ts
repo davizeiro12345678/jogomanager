@@ -1,7 +1,14 @@
 import { CLUBS, getLeague } from "./data/leagues";
 import { countryRegulation } from "./competition-regulations";
 import { applyFinanceEvent } from "./career-finances";
-import { createCups, cupPrize, inGroupStage, nextPhaseName, playCupStage, stageName } from "./cup";
+import {
+  createCups,
+  cupPrize,
+  inGroupStage,
+  nextPhaseName,
+  playCupStage,
+  cupStageName,
+} from "./cup";
 import type { CareerState, CupState, NewsItem } from "./types";
 
 function legacyCupEventBelongsToCurrentClub(state: CareerState, season: number): boolean {
@@ -96,7 +103,7 @@ export function processCups(state: CareerState, round: number, finish = false): 
             season: state.season,
             round,
             kind: "premio",
-            label: `Premiação · ${cup.name} · ${stageName(cup.stage)}`,
+            label: `Premiação · ${cup.name} · ${cupStageName(cup, cup.stage)}`,
             income: prize,
             expense: 0,
           },
@@ -110,7 +117,7 @@ export function processCups(state: CareerState, round: number, finish = false): 
             round,
             kind: "premio",
             title: `${cup.name}: classificado! (${res.userScore} contra ${opp})`,
-            body: `Avanço garantido — ${stageName(res.cup.stage)} pela frente. Premiação de €${prize}M.`,
+            body: `Avanço garantido — ${cupStageName(res.cup, res.cup.stage)} pela frente. Premiação de €${prize}M.`,
           });
       } else {
         pushNews({
@@ -119,7 +126,7 @@ export function processCups(state: CareerState, round: number, finish = false): 
           round,
           kind: "resultado",
           title: `${cup.name}: eliminado (${res.userScore} contra ${opp})`,
-          body: `Fim de caminhada na ${stageName(cup.stage)}.`,
+          body: `Fim de caminhada na ${cupStageName(cup, cup.stage)}.`,
         });
       }
     }

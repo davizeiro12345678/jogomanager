@@ -18,6 +18,8 @@ import { reportSilent } from "../lib/report-silent";
 import { SequentialWorkerQueue } from "./sequential-worker-queue";
 
 import { validMatchCommand } from "./match-command-validation";
+import { loadMoreLeagues } from "./data/more-leagues";
+import type { Club, League } from "./types";
 
 let live: MatchSim | null = null;
 let timer: ReturnType<typeof setInterval> | null = null;
@@ -287,6 +289,13 @@ async function startLive(message: Extract<LiveWorkerRequest, { type: "startLive"
   markMatchWorkerStartup(startupTrace, "ready-posted");
 }
 
+async function unpack({ leagues, clubs }: { leagues?: League[]; clubs?: Club[] }) {
+  if (!leagues?.length && !clubs?.length) return;
+  const { installTravellingClubs, installTravellingLeagues } = await import("./travelling-leagues");
+  installTravellingClubs(clubs ?? []);
+  installTravellingLeagues(leagues ?? []);
+}
+
 async function handleMessage(message: LiveWorkerRequest) {
   if (message.type === "startLive") markMatchWorkerStartup(startupTrace, "start-dequeued");
   if (telemetryReady) await telemetryReady;
@@ -419,7 +428,12 @@ async function handleMessage(message: LiveWorkerRequest) {
     return;
   }
   if (message.type === "advance") {
-    const { advanceRound } = await import("./career");
+    // The page and this worker must see the same leagues, or one seed gives two seasons.
+    const [{ advanceRound }] = await Promise.all([
+      import("./career"),
+      message.withoutPack ? undefined : loadMoreLeagues(),
+    ]);
+    await unpack(message);
     const career = advanceRound(
       message.career,
       message.result,
@@ -431,7 +445,11 @@ async function handleMessage(message: LiveWorkerRequest) {
     return;
   }
   if (message.type === "autoSeason") {
-    const { autoSeason } = await import("./autoplay");
+    const [{ autoSeason }] = await Promise.all([
+      import("./autoplay"),
+      message.withoutPack ? undefined : loadMoreLeagues(),
+    ]);
+    await unpack(message);
     post({
       id: message.id,
       ok: true,

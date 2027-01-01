@@ -2,6 +2,8 @@
  * Random, non-personal identifier for the current local career, used only to
  * group analytics events. It is never derived from the manager name or account.
  */
+import { isSandboxSlot } from "@/lib/career-slot";
+
 const STORAGE_KEY = "jm.career-analytics-id";
 
 function randomId() {
@@ -23,6 +25,8 @@ export function startCareerAnalyticsId(): string {
 }
 
 export function careerAnalyticsId(): string {
+  // The number kept on the device is the normal career's.
+  if (isSandboxSlot()) return randomId();
   try {
     const existing = localStorage.getItem(STORAGE_KEY);
     if (existing) return existing;
@@ -61,6 +65,7 @@ export function markCareerCreatedThisSession(kind: CareerKind, id: string) {
  * session; false for careers created in this session and for repeat opens.
  */
 export function claimCareerReturn(kind: CareerKind, id: string): boolean {
+  if (isSandboxSlot()) return false;
   try {
     if (sessionStorage.getItem(createdKey(kind, id))) return false;
     if (sessionStorage.getItem(returnedKey(kind, id))) return false;
