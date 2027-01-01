@@ -44,9 +44,11 @@ export function rankTable(rows: TableRow[], fixtures: Fixture[], country: string
               ? head!.get(r.clubId)!
               : -fixtures.reduce(
                   (cards, f) =>
-                    cards +
-                    (f.events?.filter((e) => e.kind === "vermelho" && f[e.side] === r.clubId)
-                      .length ?? 0),
+                    f.stage
+                      ? cards
+                      : cards +
+                        (f.events?.filter((e) => e.kind === "vermelho" && f[e.side] === r.clubId)
+                          .length ?? 0),
                   0,
                 );
     const buckets = new Map<number, TableRow[]>();

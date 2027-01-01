@@ -152,16 +152,19 @@ function PreMatch({ career, words }: { career: CareerState; words: PrematchMessa
     );
   };
 
+  const stage = fixture.stage
+    ? [
+        postSeasonStage(competitionMessages(lang), career.leagueId, fixture.stage),
+        fixture.leg === 2 ? words.secondLeg : words.firstLeg,
+      ].join(" · ")
+    : undefined;
+
   return (
     <>
       <section className="prematch-hero" aria-labelledby="prematch-title">
         <p className="prematch-round">
-          {fixture.stage
-            ? [
-                formatFor(career.leagueId)?.name ?? getLeague(career.leagueId).name,
-                postSeasonStage(competitionMessages(lang), career.leagueId, fixture.stage),
-                fixture.leg === 2 ? words.secondLeg : words.firstLeg,
-              ].join(" · ")
+          {stage
+            ? `${formatFor(career.leagueId)?.name ?? getLeague(career.leagueId).name} · ${stage}`
             : `${getLeague(career.leagueId).name} · ${fillMessage(words.round, { n: fixture.round })}`}
         </p>
         <h1 id="prematch-title" className="sr-only">
@@ -224,6 +227,7 @@ function PreMatch({ career, words }: { career: CareerState; words: PrematchMessa
         home={home}
         away={away}
         round={fixture.round}
+        stage={stage}
         clubId={career.clubId}
         words={words}
       />
@@ -269,17 +273,20 @@ function Narration({
   home,
   away,
   round,
+  stage,
   clubId,
   words,
 }: {
   home: Club;
   away: Club;
   round: number;
+  /** Of a knock-out match, which is not a round of the league. */
+  stage: string | undefined;
   clubId: string;
   words: PrematchMessages;
 }) {
-  // The recorded voice only speaks Portuguese.
-  const spoken = useT().lang.startsWith("pt");
+  // The voice only speaks Portuguese, and only announces rounds.
+  const spoken = useT().lang.startsWith("pt") && !stage;
   const [muted, setMuted] = useState(false);
   const [playing, setPlaying] = useState(false);
   const audioRef = useRef<HTMLAudioElement | null>(null);
@@ -318,7 +325,9 @@ function Narration({
     <div className="prematch-narration">
       <p>
         <strong>{words.narration}:</strong>{" "}
-        {fillMessage(words.call, { n: round, home: home.name, away: away.name })}
+        {stage
+          ? fillMessage(words.callStage, { stage, home: home.name, away: away.name })
+          : fillMessage(words.call, { n: round, home: home.name, away: away.name })}
       </p>
       {playing ? (
         <Button

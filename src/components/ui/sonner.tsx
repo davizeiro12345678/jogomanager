@@ -2,11 +2,11 @@ import { Toaster as Sonner } from "sonner";
 
 type ToasterProps = React.ComponentProps<typeof Sonner>;
 
-/** The library's own colours read at 3 to 4.3 on their pale grounds; text needs 4.5. */
+/** The library's own colours are too pale to read on its grounds; text needs 4.5. */
 const INK = {
-  "--success-text": "hsl(140 100% 21%)",
-  "--warning-text": "hsl(31 92% 27%)",
-  "--info-text": "hsl(210 92% 35%)",
+  "--success-text": "var(--notice-success)",
+  "--warning-text": "var(--notice-warning)",
+  "--info-text": "var(--notice-info)",
 } as React.CSSProperties;
 
 const Toaster = ({ ...props }: ToasterProps) => {

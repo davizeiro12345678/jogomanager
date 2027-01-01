@@ -25,6 +25,8 @@ const pt = {
   out: "Não pode jogar",
   tired: "Cansado, {n}%",
   narration: "Narração",
+  callStage:
+    "Boa noite, torcedor! {stage}. De um lado, {home}. Do outro, {away}. Estádio cheio, clima de decisão. Vai começar!",
   call: "Boa noite, torcedor! Rodada {n}. De um lado, {home}. Do outro, {away}. Estádio cheio, clima de decisão. Vai começar!",
   soundOn: "Ligar o som da narração",
   soundOff: "Tirar o som da narração",
@@ -71,6 +73,8 @@ const messages: FeatureMessages<keyof typeof pt> = {
     out: "Cannot play",
     tired: "Tired, {n}%",
     narration: "Commentary",
+    callStage:
+      "Good evening, fans! {stage}. On one side, {home}. On the other, {away}. A full stadium and everything to play for. Here we go!",
     call: "Good evening, fans! Round {n}. On one side, {home}. On the other, {away}. A full stadium and everything to play for. Here we go!",
     soundOn: "Turn the commentary sound on",
     soundOff: "Turn the commentary sound off",
@@ -114,6 +118,8 @@ const messages: FeatureMessages<keyof typeof pt> = {
     out: "No puede jugar",
     tired: "Cansado, {n}%",
     narration: "Relato",
+    callStage:
+      "¡Buenas noches, hinchas! {stage}. De un lado, {home}. Del otro, {away}. Estadio lleno, clima de final. ¡Va a empezar!",
     call: "¡Buenas noches, hinchas! Jornada {n}. De un lado, {home}. Del otro, {away}. Estadio lleno, clima de final. ¡Va a empezar!",
     soundOn: "Activar el sonido del relato",
     soundOff: "Quitar el sonido del relato",

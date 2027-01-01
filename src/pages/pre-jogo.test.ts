@@ -65,7 +65,13 @@ describe("the build-up to a match", () => {
     state.career = career;
     const shown = draw();
     expect(shown).toContain("Brasileirão Série D · Fase de 64 clubes · Jogo de ida");
-    expect(shown).not.toContain("Rodada 11<");
+    expect(shown).not.toContain("Rodada 11");
+    expect(shown).toContain("torcedor! Fase de 64 clubes · Jogo de ida. De um lado");
+    for (const [lang, round] of [
+      ["en", "Round 11"],
+      ["es", "Jornada 11"],
+    ] as const)
+      expect(draw(lang)).not.toContain(round);
     expect(shown).toMatch(/[1-4]º no grupo/);
     expect(shown).not.toContain("Sem jogos");
     expect(draw("en")).toContain("Group place: ");

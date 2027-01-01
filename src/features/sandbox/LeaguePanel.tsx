@@ -2,9 +2,7 @@ import { useMemo, useState } from "react";
 
 import { RangeField } from "@/components/game/RangeField";
 import { SectionCard } from "@/components/game/screen-parts";
-import { leagueOfClub } from "@/game/club-league";
-import { CLUBS, LEAGUES } from "@/game/data/leagues";
-import { leagueClubIds } from "@/game/league-clubs";
+import { CLUBS, getLeague, LEAGUES } from "@/game/data/leagues";
 import * as sandbox from "@/game/sandbox";
 import { fillMessage } from "@/i18n/feature-messages";
 import type { PanelProps } from "./panel";
@@ -12,41 +10,53 @@ import { ClubPick, WaitButton } from "./parts";
 
 const named = (id: string) => CLUBS[id]?.name ?? id;
 
-/** A club of a state league is listed where it plays the season: in its division. */
-const clubsListed = (career: PanelProps["career"], leagueId: string) =>
-  leagueClubIds(career, leagueId).filter((id) => leagueOfClub(career, id) === leagueId);
+type Picked = { leagueId: string; clubId: string };
+
+/** The first club of the league, or of the first league that has one to offer. */
+function firstPick(clubIds: (id: string) => string[], leagueId: string): Picked {
+  const league = [leagueId, ...LEAGUES.map(({ id }) => id)].find((id) => clubIds(id).length)!;
+  return { leagueId: league, clubId: clubIds(league)[0]! };
+}
 
 export function LeaguePanel({ career, text, locked, change }: PanelProps) {
-  const clubIds = (id: string) => clubsListed(career, id);
   // Thousands of clubs are asked for their league, so not at every move of the slider.
-  const listed = useMemo(
-    () => LEAGUES.filter((league) => clubsListed(career, league.id).length > 0),
-    [career],
-  );
+  const clubIds = useMemo(() => sandbox.clubsByPlace(career), [career]);
+  const listed = useMemo(() => LEAGUES.filter(({ id }) => clubIds(id).length > 0), [clubIds]);
   const rivals = (id: string) => clubIds(id).filter((each) => each !== career.clubId);
-  const firstOf = (leagueId: string, ids = clubIds) => ({ leagueId, clubId: ids(leagueId)[0]! });
 
-  const [picked, setStrong] = useState(() => firstOf(career.leagueId, rivals));
+  const [picked, setStrong] = useState<Picked>(() => firstPick(rivals, career.leagueId));
   // A swap may have taken the club out of the league it was chosen from.
   const strong = rivals(picked.leagueId).includes(picked.clubId)
     ? picked
-    : firstOf(picked.leagueId, rivals);
+    : firstPick(rivals, picked.leagueId);
   const original = CLUBS[strong.clubId]?.strength ?? 70;
   const kept = career.sandbox?.strength?.[strong.clubId] ?? original;
   const [draft, setDraft] = useState<number | null>(null);
   const shown = draft ?? kept;
 
-  const [first, setFirst] = useState(() => firstOf(career.leagueId));
-  // Only leagues that can take part: the same country, men with men, women with women.
-  const partners = LEAGUES.filter((league) => {
-    const club = clubIds(league.id)[0];
-    return !!club && sandbox.swapRefusal(career, first.clubId, club) === null;
-  });
-  const [chosen, setSecond] = useState(first);
-  const second = partners.some((league) => league.id === chosen.leagueId)
+  const [from, setFirst] = useState<Picked>(() => firstPick(clubIds, career.leagueId));
+  const first = clubIds(from.leagueId).includes(from.clubId)
+    ? from
+    : firstPick(clubIds, from.leagueId);
+  // Only clubs that can take the place, asked one by one: a league may have both kinds.
+  const open = useMemo(() => {
+    const { country } = getLeague(first.leagueId);
+    return new Map(
+      LEAGUES.filter((league) => league.country === country).map((league) => [
+        league.id,
+        clubIds(league.id).filter(
+          (club) => sandbox.swapRefusal(career, first.clubId, club) === null,
+        ),
+      ]),
+    );
+  }, [career, clubIds, first.leagueId, first.clubId]);
+  const openIds = (id: string) => open.get(id) ?? [];
+  const partners = LEAGUES.filter((league) => openIds(league.id).length > 0);
+  const [chosen, setSecond] = useState<Picked>(first);
+  const second = openIds(chosen.leagueId).includes(chosen.clubId)
     ? chosen
     : partners[0]
-      ? firstOf(partners[0].id)
+      ? firstPick(openIds, openIds(chosen.leagueId).length ? chosen.leagueId : partners[0].id)
       : null;
   const waiting = career.sandbox?.swaps ?? [];
   const taken =
@@ -118,7 +128,7 @@ export function LeaguePanel({ career, text, locked, change }: PanelProps) {
                 label={text.second}
                 leagues={partners}
                 {...second}
-                clubIds={clubIds}
+                clubIds={openIds}
                 text={text}
                 onChange={(leagueId, clubId) => setSecond({ leagueId, clubId })}
               />

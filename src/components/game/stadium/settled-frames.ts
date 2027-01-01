@@ -8,7 +8,8 @@ const LONGEST_MS = 900;
 /**
  * Calls back once the picture moves at its own pace. A shared video chip takes a
  * quarter of a second to swallow the first picture and shows nothing meanwhile:
- * the match is uncovered, and its clock starts, after that. Returns the cancel.
+ * the match is uncovered after that. Its clock already runs under the cover, which
+ * is why the wait is short and has an end. Returns the cancel.
  */
 export function whenFramesSettle(done: () => void): () => void {
   let steady = 0;

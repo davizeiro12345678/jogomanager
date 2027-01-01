@@ -5,8 +5,9 @@ import { takeJob } from "./career-jobs";
 import { pickLineup } from "./career-lineup";
 import { objectiveForStrength } from "./career-objective";
 import { leagueOfClub } from "./club-league";
-import { CLUBS, getLeague } from "./data/leagues";
+import { CLUBS, getLeague, LEAGUES } from "./data/leagues";
 import { leagueClubIds } from "./league-clubs";
+import { REGIONAL_LINKS } from "./pyramid";
 import { generateFixtures } from "./season";
 import { signPlayer, type MarketEntry } from "./transfers";
 import type { CareerState, OperatingPlan, Player, SandboxState, Staff } from "./types";
@@ -238,31 +239,63 @@ export function isSeasonFresh(state: CareerState): boolean {
   );
 }
 
+const isStateLeague = (leagueId: string) => Object.hasOwn(REGIONAL_LINKS, leagueId);
+
+/**
+ * The clubs of each league, by the place they can give up. A club of a state league that also
+ * has a division is listed in the division only: that is the place it plays the season in.
+ */
+export function clubsByPlace(state: CareerState): (leagueId: string) => string[] {
+  const inDivision = new Set(
+    LEAGUES.flatMap((league) => (isStateLeague(league.id) ? [] : leagueClubIds(state, league.id))),
+  );
+  return (leagueId) =>
+    leagueClubIds(state, leagueId).filter((id) => !isStateLeague(leagueId) || !inDivision.has(id));
+}
+
+/** The league a club changes places in: its division, or the state league when it has none. */
+function placeOfClub(state: CareerState, clubId: string): string | undefined {
+  const known = leagueOfClub(state, clubId);
+  if (!known || !isStateLeague(known)) return known;
+  return (
+    LEAGUES.find(
+      (league) => !isStateLeague(league.id) && leagueClubIds(state, league.id).includes(clubId),
+    )?.id ?? known
+  );
+}
+
 /** Why two clubs cannot change places; null when they can. */
 export function swapRefusal(
   state: CareerState,
   a: string,
   b: string,
 ): "unknown" | "same-league" | "country" | null {
-  const [from, to] = [leagueOfClub(state, a), leagueOfClub(state, b)];
+  const [from, to] = [placeOfClub(state, a), placeOfClub(state, b)];
   if (!state.sandbox || !from || !to || a === b) return "unknown";
   // A league that is not in this game is read as the first one.
   const [left, right] = [getLeague(from), getLeague(to)];
   if (left.id !== from || right.id !== to) return "unknown";
   if (from === to) return "same-league";
-  // A club of a state league also plays in a national one: it cannot be there twice.
-  const [here, there] = [leagueClubIds(state, from), leagueClubIds(state, to)];
-  if (!here.includes(a) || !there.includes(b)) return "unknown";
-  if (here.includes(b) || there.includes(a)) return "same-league";
-  return left.country === right.country && isWomensLeague(left) === isWomensLeague(right)
-    ? null
-    : "country";
+  if (left.country !== right.country || isWomensLeague(left) !== isWomensLeague(right))
+    return "country";
+  if (!leagueClubIds(state, from).includes(a) || !leagueClubIds(state, to).includes(b))
+    return "unknown";
+  // One division and one state league at most: nobody plays the same competition twice.
+  const twice = (club: string, leaves: string, enters: string) =>
+    LEAGUES.some(
+      (league) =>
+        league.id !== leaves &&
+        league.country === left.country &&
+        isStateLeague(league.id) === isStateLeague(enters) &&
+        leagueClubIds(state, league.id).includes(club),
+    );
+  return twice(a, from, to) || twice(b, to, from) ? "same-league" : null;
 }
 
 function swapNow(state: CareerState, a: string, b: string): CareerState {
   if (swapRefusal(state, a, b)) return state;
-  const from = leagueOfClub(state, a)!;
-  const to = leagueOfClub(state, b)!;
+  const from = placeOfClub(state, a)!;
+  const to = placeOfClub(state, b)!;
   const place = (league: string, leaves: string, enters: string) =>
     leagueClubIds(state, league).map((id) => (id === leaves ? enters : id));
   const leagueClubs = {
@@ -271,8 +304,9 @@ function swapNow(state: CareerState, a: string, b: string): CareerState {
     [to]: place(to, b, a),
   };
   const next: CareerState = { ...state, leagueClubs };
-  if (state.clubId === a) next.leagueId = to;
-  if (state.clubId === b) next.leagueId = from;
+  // In a state championship the career stays there: only the division changed.
+  if (state.clubId === a && state.leagueId === from) next.leagueId = to;
+  if (state.clubId === b && state.leagueId === to) next.leagueId = from;
   if (![from, to].includes(state.leagueId) && next.leagueId === state.leagueId) return next;
   const ids = leagueClubs[next.leagueId]!;
   next.fixtures = generateFixtures(

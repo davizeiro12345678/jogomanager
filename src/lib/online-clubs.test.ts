@@ -8,13 +8,13 @@ import { isOnlineClub } from "./online-clubs";
 
 describe("clubs of a match against another person", () => {
   it("leaves out the late leagues, even in a server that already loaded them", async () => {
-    expect(isOnlineClub("fla")).toBe(true);
+    expect(isOnlineClub(CLUBS, "fla")).toBe(true);
     await loadMoreLeagues();
     expect(CLUBS["x5767_154161"]).toBeDefined();
-    expect(isOnlineClub("x5767_154161")).toBe(false);
+    expect(isOnlineClub(CLUBS, "x5767_154161")).toBe(false);
     // A big club that also plays a state championship is still offered.
-    for (const id of ["fla", "bot", "pal", "gre"]) expect(isOnlineClub(id)).toBe(true);
-    expect(isOnlineClub("toString")).toBe(false);
+    for (const id of ["fla", "bot", "pal", "gre"]) expect(isOnlineClub(CLUBS, id)).toBe(true);
+    expect(isOnlineClub(CLUBS, "toString")).toBe(false);
   });
 });
 

@@ -44,3 +44,19 @@ it("leaves the knock-out out of the home and away points", () => {
     awayPoints: 3,
   });
 });
+
+it("leaves the red cards of the knock-out out of the last criterion", () => {
+  // Level on everything, and the two never met: only the cards are left.
+  const league = [game("fla", "vas", 1, 0), game("pal", "vas", 1, 0)];
+  const order = (list: Fixture[]) =>
+    tableFromFixtures(["fla", "pal", "vas"], list, "Brasil").map((row) => row.clubId);
+  const sentOff = (stage?: string) =>
+    ({
+      ...game("fla", "bot", 0, 0, stage),
+      events: [{ kind: "vermelho", side: "home" }],
+    }) as unknown as Fixture;
+  expect(order([...league, sentOff("d-b")])).toEqual(order(league));
+  // The same card in the league does decide.
+  expect(order(league)[0]).toBe("fla");
+  expect(order([...league, sentOff()])[0]).toBe("pal");
+});

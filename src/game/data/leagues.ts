@@ -1169,6 +1169,12 @@ export const LEAGUES: League[] = current;
 export const CLUBS: Record<string, Club> = {
   ...legacyClubs,
   ...Object.fromEntries(LEAGUES.flatMap((l) => l.clubs).map((c) => [c.id, c])),
+  // A club known from its state league plays the season in its division.
+  ...Object.fromEntries(
+    LEAGUES.filter((l) => /^bra\d?$/.test(l.id))
+      .flatMap((l) => l.clubs)
+      .map((c) => [c.id, c]),
+  ),
   // Last: the first clubs of this list are the ones a draw without a league falls back to.
   ...Object.fromEntries(FORMER_CLUBS.map((c) => [c.id, c])),
 };
