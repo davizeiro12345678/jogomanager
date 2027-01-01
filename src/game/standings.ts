@@ -153,7 +153,7 @@ export function tableDetails(fixtures: Fixture[], clubId: string) {
     return gf > ga ? 3 : gf === ga ? 1 : 0;
   };
   const home = played.filter((f) => f.home === clubId && !f.stage),
-    away = played.filter((f) => f.away === clubId);
+    away = played.filter((f) => f.away === clubId && !f.stage);
   return {
     form: played
       .slice(-5)

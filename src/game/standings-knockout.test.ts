@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 
-import { tableFromFixtures } from "./standings";
+import { tableDetails, tableFromFixtures } from "./standings";
 import type { Fixture } from "./types";
 
 const game = (home: string, away: string, hg: number, ag: number, stage?: string) =>
@@ -34,4 +34,13 @@ it("leaves the knock-out out of the points and of the head-to-head", () => {
   // The same two scores as rounds of the league do decide.
   const rounds = [...league, game("pal", "fla", 5, 0), game("fla", "pal", 0, 4)];
   expect(tableFromFixtures(clubs, rounds, "Brasil")[0]).toMatchObject({ clubId: "pal", p: 5 });
+});
+
+it("leaves the knock-out out of the home and away points", () => {
+  const league = [game("fla", "pal", 1, 0), game("pal", "fla", 0, 2)];
+  const bracket = [game("fla", "pal", 3, 0, "d-b"), game("pal", "fla", 0, 3, "d-b")];
+  expect(tableDetails([...league, ...bracket], "fla")).toMatchObject({
+    homePoints: 3,
+    awayPoints: 3,
+  });
 });
