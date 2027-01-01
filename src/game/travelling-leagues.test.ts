@@ -57,6 +57,19 @@ describe("a league the worker does not ship", () => {
     expect(play(worker)).toEqual(onPage);
   });
 
+  it("registers nothing under a name every object has", async () => {
+    const worker = await side();
+    const before = Object.getPrototypeOf(worker.CLUBS);
+    for (const id of ["__proto__", "constructor", "toString"])
+      worker.installTravellingLeagues([
+        { ...imported, clubs: [...imported.clubs, { ...imported.clubs[0]!, id }] },
+      ]);
+    expect(Object.getPrototypeOf(worker.CLUBS)).toBe(before);
+    expect(Object.hasOwn(worker.CLUBS, "constructor")).toBe(false);
+    expect(({} as Record<string, unknown>)["strength"]).toBeUndefined();
+    expect(worker.getLeague("af423").clubs).toHaveLength(6);
+  });
+
   it("adds nothing to the message for the leagues the game ships", async () => {
     const page = await side();
     expect(page.travellingLeagues(page.initCareer("bra", "fla", "Treinador"))).toEqual([]);

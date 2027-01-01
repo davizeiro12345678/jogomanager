@@ -26,9 +26,8 @@ const named = new Set(LEGACY_LEAGUES.flatMap((l) => l.clubs.map((c) => c.id)));
 
 const text = await readFile(FILE, "utf8");
 const start = text.indexOf("= {", text.indexOf("LEAGUE_MEMBERSHIPS")) + 2;
-const end = text.indexOf(
-  ";\nexport const CATALOG_ALIASES".replace("\n", text.includes("\r\n") ? "\r\n" : "\n"),
-);
+const newline = text.includes("\r\n") ? "\r\n" : "\n";
+const end = text.indexOf(`;${newline}export const CATALOG_ALIASES`);
 // Seasons are written as constants (S0, S1…) outside the strings.
 const records = JSON.parse(text.slice(start, end).replace(/,(S\d+),/g, ',"$1",'));
 const seasons = Object.fromEntries(
